@@ -92,14 +92,14 @@ test("the plan is written from the picked ideas: scripts from the script pass, s
   // A setup nobody films in is left out; ids are made plain.
   assert.deepEqual(plan.setups.map((setup) => setup.id), ["desk"]);
   assert.deepEqual(plan.videos[0].scenes[1].broll.map((request) => request.what), ["Hay net on the scales"]);
-  assert.deepEqual(written.warnings, ['three-feeding-mistakes scene 2: a B-roll request was dropped because its phrase "three months later" is not said in the scene (A calendar)']);
+  assert.deepEqual(written.warnings, ['three-feeding-mistakes scene 2: a B-roll request was dropped because its phrase "three months later" is not a short phrase said in the scene (A calendar)']);
   const plans = requests.filter((request) => request.schemaName === "launchclip_shoot_plan");
   assert.match(plans[0].input, /Video three-feeding-mistakes: Three feeding mistakes \(short-form\)\n1\. Most people overfeed in winter\.\n2\. Here is what the scales told us after ninety days\.\n3\. Weigh the hay, don't guess it\.\n4\. Save this for later\./);
   assert.match(plans[1].input, /Your last plan had these problems; fix every one:\n- video three-feeding-mistakes scene s1: setup "the-roof" is not one of the plan's setups/);
   assert.match(requests.find((request) => request.input.includes("Three feeding mistakes") && !request.schemaName.startsWith("launchclip_shoot")).input, /Open on this hook, word for word: Most people overfeed in winter\./);
 
   // Run again: the plan is not overwritten unless asked, and scripts already written are kept.
-  await assert.rejects(writePlan(block, { setups: "desk" }, { client }), /shoot-plan\.json is already written; --again writes it anew/);
+  await assert.rejects(writePlan(block, { setups: "desk" }, { client }), /shoot-plan\.json is already written; --again cuts the scenes anew from the scripts in ideas\.json/);
   assert.equal((await readIdeas(block)).ideas[0].script, `${SCRIPTS["Three feeding mistakes"]} Save this for later.`);
 });
 

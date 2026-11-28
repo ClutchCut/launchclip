@@ -1794,7 +1794,7 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 
   ```text
   launchclip shoot plan <block> [--json]             # check shoot-plan.json: every filmed video's scenes say its script word for word
-  launchclip shoot plan <block> --write --setups "<where you can film>" [--duration 45] [--model provider:model] [--again] # write each picked idea's script and the shoot plan
+  launchclip shoot plan <block> --write --setups "<where you can film>" [--duration 45] [--model provider:model] [--again] # write each picked idea's script and the shoot plan; --again cuts the scenes anew
   ```
 
 - `shoot sheet`: Merge every filmed video's scenes into one shoot sheet ordered by setup, so everything filmed in one place is filmed together, with the slate to say before each take and a time estimate. Prints it and writes SHOOT-SHEET.md in the block. launchclip studio <block> shows the same sheet as cue cards and as a page that prints.

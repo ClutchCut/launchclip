@@ -13,7 +13,7 @@ import { writeScript } from "../make/script.js";
 import { parseRubric, scoreItems } from "../scorer.js";
 import { rubricRequirements } from "../scoring/funnel.js";
 import { checkScript, splitSentences } from "../script_check.js";
-import { BROLL_SOURCES, PLAN_FILE, SHOOT_PLAN_SCHEMA, SHOT_SIZES, VIDEO_FORMATS, VIDEO_KINDS, spokenWords, validatePlan } from "./plan.js";
+import { BROLL_PHRASE_WORDS, BROLL_SOURCES, PLAN_FILE, SHOOT_PLAN_SCHEMA, SHOT_SIZES, VIDEO_FORMATS, VIDEO_KINDS, spokenWords, validatePlan } from "./plan.js";
 
 export const IDEAS_SCHEMA = "launchclip.shoot-ideas.v1";
 export const IDEAS_FILE = "ideas.json";
@@ -141,8 +141,9 @@ function scenesFrom(video, sentences, given, warnings) {
     const said = ` ${spokenWords(lines).join(" ")} `;
     const broll = [];
     for (const request of Array.isArray(scene.broll) ? scene.broll : []) {
-      if (said.includes(` ${spokenWords(request?.under).join(" ")} `) && spokenWords(request?.under).length) broll.push({ what: request.what, why: request.why, under: request.under, source: request.source });
-      else warnings.push(`${video.id} scene ${scenes.length + 1}: a B-roll request was dropped because its phrase "${request?.under ?? ""}" is not said in the scene (${request?.what ?? "?"})`);
+      const phrase = spokenWords(request?.under);
+      if (phrase.length && phrase.length <= BROLL_PHRASE_WORDS && said.includes(` ${phrase.join(" ")} `)) broll.push({ what: request.what, why: request.why, under: request.under, source: request.source });
+      else warnings.push(`${video.id} scene ${scenes.length + 1}: a B-roll request was dropped because its phrase "${request?.under ?? ""}" is not a short phrase said in the scene (${request?.what ?? "?"})`);
     }
     scenes.push({ id: `s${scenes.length + 1}`, setup: scene.setup ?? "", lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, ...(broll.length ? { broll } : {}) });
     next = last + 1;
@@ -161,7 +162,7 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
   const picked = doc.ideas.filter((idea) => idea.picked);
   if (!picked.length) throw new Error("no idea is picked: launchclip shoot pick <block> <id>,<id>,…");
   const file = path.join(block, PLAN_FILE);
-  if (!options.again && await readFile(file, "utf8").then(() => true, () => false)) throw new Error(`${file} is already written; --again writes it anew (the takes already filmed are matched against the new plan)`);
+  if (!options.again && await readFile(file, "utf8").then(() => true, () => false)) throw new Error(`${file} is already written; --again cuts the scenes anew from the scripts in ${IDEAS_FILE} (to have a script written again, delete its "script" there)`);
   const filmed = picked.filter((idea) => idea.kind === "filmed");
   if (filmed.length && !String(options.setups ?? "").trim()) throw new Error('say where you can film: --setups "my desk by the window, phone on a tripod, clip-on microphone; the yard gate, handheld"');
   const seconds = Number(options.seconds ?? IDEAS_DEFAULT.SECONDS);
@@ -171,7 +172,7 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
 
   // Scripts first, kept in ideas.json: a run that stops is picked up where it left off.
   for (const idea of picked) {
-    if (idea.script && !options.again) continue;
+    if (idea.script) continue;
     log(`script: ${idea.id}`);
     Object.assign(idea, await scriptFor(idea, doc, { client, seconds }));
     await writeIdeas(block, doc);
@@ -188,7 +189,7 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
         "You are the director of one filming session. Several short videos are filmed in a single sitting by one person with the equipment they describe. Plan it.",
         "setups: the places to film, from the person's own description and nothing else: id (lower-case, a word), where, lighting, camera (position and orientation), audio. Use as few setups as the videos need; most scenes belong in the main one. Move a scene to another setup only when the place itself shows what is being said.",
         "For each video, cut its numbered sentences into scenes: a scene is a run of consecutive sentences said in one take (first and last are sentence numbers, 1-based). Every sentence belongs to exactly one scene, in order. A scene is one to four sentences: short enough to say without a slip.",
-        `For each scene give: setup (a setup id), cue (how to say it: pace, energy, a gesture; specific to these words), framing (where the person sits in the frame and where they look), shot (${SHOT_SIZES.join(", ")}), and broll: at most one request, only where a picture would prove or show what is said: what (what to capture), why, under (a phrase copied exactly from the scene's sentences), source (${BROLL_SOURCES.join(", ")}: film only when the person can shoot it in the places described; draw for numbers, diagrams and comparisons; library otherwise).`,
+        `For each scene give: setup (a setup id), cue (how to say it: pace, energy, a gesture; specific to these words), framing (where the person sits in the frame and where they look), shot (${SHOT_SIZES.join(", ")}), and broll: at most one request, only where a picture would prove or show what is said: what (what to capture), why, under (the three to eight words the picture plays under, copied exactly from the scene's sentences), source (${BROLL_SOURCES.join(", ")}: film only when the person can shoot it in the places described; draw for numbers, diagrams and comparisons; library otherwise).`,
         "Vary the shot size and framing across a video's scenes so the cut between them reads as intended, not as a jump."
       ].join("\n"),
       input: [`Where the person can film, in their words:\n${String(options.setups).trim()}`, ...filmed.map((idea) => `\nVideo ${idea.id}: ${idea.title} (${idea.format})\n${numbered[idea.id].map((sentence, index) => `${index + 1}. ${sentence.text}`).join("\n")}`), problems ? `\nYour last plan had these problems; fix every one:\n${problems.map((line) => `- ${line}`).join("\n")}` : ""].join("\n"),
@@ -200,7 +201,9 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
     });
     const build = (value) => {
       warnings.length = 0;
-      setups = (value?.setups ?? []).map((setup) => ({ ...setup, id: slug(setup.id) }));
+      // A setup is a label on a sheet, not a sentence.
+      const label = (text) => String(text ?? "").trim().replace(/\.$/, "");
+      setups = (value?.setups ?? []).map((setup) => ({ id: slug(setup.id), where: label(setup.where), lighting: label(setup.lighting), camera: label(setup.camera), audio: label(setup.audio) }));
       for (const video of videos.filter((entry) => entry.kind === "filmed")) video.scenes = scenesFrom(video, numbered[video.id], value?.videos?.find((entry) => entry.id === video.id)?.scenes?.map((scene) => ({ ...scene, setup: slug(scene.setup) })), warnings);
       setups = setups.filter((setup) => videos.some((video) => video.scenes?.some((scene) => scene.setup === setup.id)));
       return validatePlan({ schema: SHOOT_PLAN_SCHEMA, title: doc.theme, theme: doc.theme, ...(doc.brand ? { brand: doc.brand } : {}), setups, videos });

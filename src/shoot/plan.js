@@ -12,6 +12,8 @@ export const VIDEO_FORMATS = Object.freeze(SCRIPT_FORMATS.filter((format) => for
 export const SHOT_SIZES = Object.freeze(["wide", "medium", "medium-close", "close"]);
 export const BROLL_SOURCES = Object.freeze(["film", "library", "draw"]);
 export const BLOCK_VIDEOS_MAX = 20;
+// B-roll plays under a phrase, not a paragraph: the cut is placed on these words.
+export const BROLL_PHRASE_WORDS = 10;
 // The estimate: a line is said at 2.5 words a second; a scene costs three times
 // its length to film (a slate, two takes, a breath); a setup takes five minutes
 // to light and frame; a B-roll shot to film takes a minute.
@@ -113,6 +115,7 @@ export function validatePlan(input) {
         if (!BROLL_SOURCES.includes(request?.source)) bad(`${spot}: source must be film (real footage), library or draw`);
         const under = spokenWords(request?.under).join(" ");
         if (!under) bad(`${spot}: under is missing (the spoken phrase it plays under)`);
+        else if (under.split(" ").length > BROLL_PHRASE_WORDS) bad(`${spot}: under is ${under.split(" ").length} words; name the few words the picture plays under (${BROLL_PHRASE_WORDS} at most)`);
         else if (!` ${words.join(" ")} `.includes(` ${under} `)) bad(`${spot}: under "${text(request.under)}" is not said in this scene's lines`);
         broll.push({ id: brollId, what: text(request?.what), why: text(request?.why), under: text(request?.under), source: request?.source });
       }

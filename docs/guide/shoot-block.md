@@ -164,7 +164,7 @@ scene is filmed in one of the block's **setups**.
 | `scenes[].cue` | How to say it. |
 | `scenes[].framing`, `shot` | Where you sit in the frame, and the shot size: `wide`, `medium`, `medium-close` or `close`. |
 | `scenes[].seconds` | The target length. Left out, it follows from the words at 2.5 words a second. |
-| `scenes[].broll[]` | Optional. `what` to capture, `why`, the spoken phrase it plays `under`, and its `source`: `film` (real footage you must shoot), `library` (footage you already have) or `draw` (LaunchClip draws it). |
+| `scenes[].broll[]` | Optional. `what` to capture, `why`, the spoken phrase it plays `under` (ten words at most, said in that scene), and its `source`: `film` (real footage you must shoot), `library` (footage you already have) or `draw` (LaunchClip draws it). |
 
 The check that matters: **a filmed video's scenes say its script word for
 word, in order**. Punctuation and capitals are ignored; a dropped, changed or

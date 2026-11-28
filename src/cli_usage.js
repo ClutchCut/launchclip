@@ -113,7 +113,7 @@ export const USAGE = Object.freeze([
   ["shoot ideas", "shoot ideas <block> \"<theme>\" [--collection <id|dir> | --brand \"...\"] [--count 10] [--pick 5] [--rubric <rubric.json>] [--model provider:model] [--scorer-model <model>] [--json]", {comment: "propose a batch of video ideas, score each hook with the scorer, pick the best; writes ideas.json"}],
   ["shoot pick", "shoot pick <block> <id>,<id>,… [--json]", {comment: "choose which ideas are in the block, in the order they are numbered"}],
   ["shoot plan", "shoot plan <block> [--json]", {comment: "check shoot-plan.json: every filmed video's scenes say its script word for word"}],
-  ["shoot plan", "shoot plan <block> --write --setups \"<where you can film>\" [--duration 45] [--model provider:model] [--again]", {comment: "write each picked idea's script and the shoot plan"}],
+  ["shoot plan", "shoot plan <block> --write --setups \"<where you can film>\" [--duration 45] [--model provider:model] [--again]", {comment: "write each picked idea's script and the shoot plan; --again cuts the scenes anew"}],
   ["shoot sheet", "shoot sheet <block> [--json]", {comment: "one shoot sheet for the whole block, ordered by setup, with a time estimate; writes SHOOT-SHEET.md"}],
   ["shoot ingest", "shoot ingest <block> [footage-folder] [--recording-model base.en] [--json]", {comment: "transcribe the footage locally, cut it at its slates, assign each take to its video and scene; writes takes.json and INGEST-REPORT.md"}],
   ["shoot assign", "shoot assign <block> <take> <video>/<scene>|<video>/broll/<id>|none [--mark good|redo|pickup|none]", {comment: "settle a take by hand"}],
