@@ -3,6 +3,7 @@
 | Guide | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | Install, add it to your AI agent, and make your first video |
+| [The studio](studio.md) | `launchclip studio`: a gallery of every module, effect, transition, caption preset, look and sound, and a review page whose notes your agent picks up |
 | [Example prompts](prompts.md) | Launch videos, demos, explainers, podcast clips, matching a style |
 | [Make it look like you](styles.md) | Style packs, built-in styles, matching your previous videos, captions, motion and camera |
 | [Caption positions and colours](caption-positions.md) | Where captions sit (`top`, `middle`, `low`, `lower-third`, `bottom`) and how their colours follow the background |

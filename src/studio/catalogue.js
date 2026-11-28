@@ -115,6 +115,9 @@ async function build() {
     };
   });
 
+  // Catalogue modules fill the frame; editorial panels sit small in a corner of it, so they come after.
+  modules.sort((a, b) => (a.tags[0] === "editorial panel") - (b.tags[0] === "editorial panel"));
+
   const strip = (kind, name, [width, height]) => (haveScripts ? { type: "strip", url: `/sample/${kind}/${encodeURIComponent(name)}.png`, width, height, frames: FX_FRAMES } : missing(SOURCE_ONLY));
   const effects = [
     ...Object.entries(vfx.VFX_EFFECTS).map(([id, info]) => ({ id, title: id, description: info.use, detail: vfx.VFX_MODULES[id]?.meta?.desc ?? "", tags: ["effect", `sfx ${info.sfx}`], sample: strip("vfx", id, FX_TILE.effect) })),

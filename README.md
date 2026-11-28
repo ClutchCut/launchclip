@@ -31,11 +31,26 @@ You need [Node.js 22+](https://nodejs.org) and FFmpeg (`brew install ffmpeg` on 
 **1. Install**
 
 ```bash
-npm install --global launchclip
+git clone https://github.com/ClutchCut/launchclip.git
+cd launchclip
+npm install
+npm link
 launchclip doctor
 ```
 
+`npm install --global launchclip` does not work yet: `launchclip` and
+`@launchclip/core` are not on npm. Install from the clone, as above, until
+they are.
+
 **2. Add it to your AI agent**
+
+In Claude Code, one line installs the skills and the review-notes hook:
+
+```text
+/plugin install launchclip --marketplace ClutchCut/launchclip
+```
+
+Or copy the skills in from the command line:
 
 ```bash
 launchclip skills install --agent claude    # or: --agent codex
@@ -63,6 +78,20 @@ That's it. Your agent writes it, voices it, designs it, scores it, renders it, c
 
 More in [Example prompts](docs/guide/prompts.md).
 
+## Browse the library, review the draft
+
+```bash
+launchclip studio
+```
+
+One local page, on your machine only. The **gallery** shows every module,
+effect, transition, caption preset, look and sound with a sample you can
+play; type to filter. The **review page** plays your draft over its scene
+timeline: click a scene or drag a range, say what should change, attach the
+frame, approve or reject. Your agent reads the notes and replies on the page,
+so you never retype feedback in the chat. See
+[The studio](docs/guide/studio.md).
+
 ## Make it yours
 
 Start from a built-in style (`editorial-dark`, `bold-creator`, `minimal-tech`, `warm-documentary` or `neon-explainer`), match your previous videos, or write your own: colours, fonts, how things move, camera behaviour, 14 caption styles, and how busy the sound is. It can be a full motion-graphics piece or a minimal edit that keeps your footage up front. See [Make it look like you](docs/guide/styles.md).
@@ -89,6 +118,7 @@ Point LaunchClip at your SaaS codebase and it records your product demo for you:
 ## Learn more
 
 - [Getting started](docs/guide/getting-started.md): install, agents and your first video
+- [The studio](docs/guide/studio.md): the gallery of the library, the review page, and how notes reach your agent
 - [Voice, music and sound effects](docs/guide/sound.md): free built-ins and optional upgrades
 - [Raw footage](docs/guide/raw-footage.md): the base edit for podcasts and talking heads
 - [Effects around you on camera](docs/guide/effects.md): your product name behind your head, your app around you, one effect on a clip with `launchclip fx`

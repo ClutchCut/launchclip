@@ -11,9 +11,15 @@ Everything else (the renderer's browser, the offline voice model, fonts) downloa
 ## Install
 
 ```bash
-npm install --global launchclip
+git clone https://github.com/ClutchCut/launchclip.git
+cd launchclip
+npm install
+npm link
 launchclip doctor
 ```
+
+(`npm install --global launchclip` does not work yet: the packages are not on
+npm.)
 
 `launchclip doctor` checks your setup and tells you exactly what's missing. It never prints secrets.
 
@@ -23,6 +29,10 @@ launchclip doctor
 launchclip skills install --agent claude    # Claude Code
 launchclip skills install --agent codex     # Codex
 ```
+
+In Claude Code you can install the plugin instead, which adds the skills and
+tells Claude about notes you leave on the [review page](studio.md):
+`/plugin install launchclip --marketplace ClutchCut/launchclip`.
 
 This adds the LaunchClip skills to your agent. It's safe to run again; it won't overwrite anything that isn't LaunchClip's. (Claude Code needs version 2.1.203 or newer.)
 
@@ -39,19 +49,12 @@ Your agent plans the story, writes and voices the script, designs every scene, s
 
 Only the changed scenes re-render.
 
+To point at what should change instead of describing it, run
+`launchclip studio` and use the review page: see [The studio](studio.md).
+
 ## It's free to run
 
 With the skill, **your existing AI subscription does the creative work**, so there's no extra AI bill. The voice, music, sound effects and rendering all run on your machine. Add an `ELEVENLABS_API_KEY` later if you want premium voices, composed music or your own sound-effect library. See [Voice, music and sound effects](sound.md).
-
-## Prefer to install from source?
-
-```bash
-git clone https://github.com/ClutchCut/launchclip.git
-cd launchclip
-npm ci
-npm link
-launchclip doctor
-```
 
 ## Licensing
 
