@@ -1775,7 +1775,19 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `studio`: Start the studio, a local web server on 127.0.0.1 (--port, 4400 by default, or the next free port; --no-open does not open a browser). / is the gallery: every module with its description, params and variants, and the effects, transitions, caption presets, looks and sounds, each with a sample made the first time it is shown; type to filter. /review is the review page of a project under the workspace (the current folder by default): it plays the newest file in renders/, shows the scenes on a timeline and takes notes on a scene or a time range, with approve, reject and a screenshot of the frame. Notes are saved in the project as REVIEW-NOTES.json (docs/REVIEW_NOTES.md); launchclip notes reads and answers them. Nothing is rendered and no model is called.
 
   ```text
-  launchclip studio [workspace] [--port 4400] [--no-open] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, and the review page of each project under the workspace, on 127.0.0.1
+  launchclip studio [workspace] [--port 4400] [--no-open] [--lan] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, the review page of each project and the shoot sheet of each shoot block under the workspace, on 127.0.0.1; --lan also gives the shoot sheet, read-only, to devices on the local network
+  ```
+
+- `shoot plan`: Check a block's shoot-plan.json (schema launchclip.shoot-plan.v1): setups, and for each filmed video its scenes, each with the lines to say, a cue, framing, shot size, seconds and optional B-roll requests. A filmed video's scenes must say its script word for word, in order; every problem is listed with where it is. Exits 1 on a plan that cannot be filmed.
+
+  ```text
+  launchclip shoot plan <block> [--json]             # check shoot-plan.json: every filmed video's scenes say its script word for word
+  ```
+
+- `shoot sheet`: Merge every filmed video's scenes into one shoot sheet ordered by setup, so everything filmed in one place is filmed together, with the slate to say before each take and a time estimate. Prints it and writes SHOOT-SHEET.md in the block. launchclip studio <block> shows the same sheet as cue cards and as a page that prints.
+
+  ```text
+  launchclip shoot sheet <block> [--json]            # one shoot sheet for the whole block, ordered by setup, with a time estimate; writes SHOOT-SHEET.md
   ```
 
 - `notes list`: Print the open notes of a project: where each points (scene, time range), what it asks, and its screenshots. With no project, every project at or under the current folder. --all includes the answered ones.
