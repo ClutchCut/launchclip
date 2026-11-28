@@ -5,6 +5,14 @@ import test from "node:test";
 import { EDITORIAL_KINDS } from "@launchclip/core/editorial-core.mjs";
 import { catalogModules, knownModules, resolveModule } from "@launchclip/core/modules.mjs";
 import { resolveStory, validateStory } from "@launchclip/core/story.mjs";
+import { STORY_TRANSITIONS } from "@launchclip/core/story.mjs";
+import { CAPTION_POSITIONS, CAPTION_PRESET_NAMES } from "@launchclip/core/captions.mjs";
+import { VFX_EFFECT_NAMES } from "@launchclip/core/vfx/catalog.mjs";
+import { PLATE_KINDS } from "@launchclip/core/plates.mjs";
+import { WORLD_KINDS } from "@launchclip/core/worlds/index.mjs";
+import { GRAMMAR_NAMES } from "@launchclip/core/grammar.mjs";
+import { FOOTAGE_LAYOUTS } from "@launchclip/core/footage-layout.mjs";
+import { AMBIENT_LEVELS } from "@launchclip/core/ambient.mjs";
 import {
   EDITORIAL_SPECS,
   PHRASE_MODULE_TABLE,
@@ -179,8 +187,57 @@ test("subject-effects.md is generated from the registry and shipped in both skil
   assert.match(reference, /\| masthead \| behind \|/);
   assert.match(reference, /\| dolly-zoom \| behind \|/);
   assert.match(reference, /^### punch-in \(/m, "punch-in steps and blur are documented alongside");
+  for (const module of moduleCatalogue().filter((entry) => entry.needs?.includes("subject"))) {
+    assert.ok(reference.includes(`\n| ${module.id} | `), `subject-effects.md has no row for ${module.id}`);
+    assert.match(reference, new RegExp(`^### ${module.id} \\(`, "m"), `subject-effects.md has no params for ${module.id}`);
+  }
   for (const skill of ["launchclip-create-video", "launchclip-create-video-remotion"]) {
     assert.equal(await readFile(path.join(root, "skills", skill, "references", "subject-effects.md"), "utf8"), reference);
+  }
+});
+
+// Make and the skills offer one library under one set of rules
+// (docs/MAKE_SKILL_PARITY.md). A rule section the planner prompt carries is
+// in a generated skill reference under the same title, or is listed here with
+// where an agent on the skill path gets it instead.
+const PROMPT_ONLY_SECTIONS = {
+  "Fixed inputs": "the request's own lane, format and brand",
+  "Style pack": "the pack in use; SKILL.md covers choosing and reading one",
+  "Cadence profile": "the profile in use; every shipped profile is in references/profiles.md",
+  "Direction map": "the map in use; its rules are references/direction-map.md",
+  "Subjects": "the map's own lines; the routing rules are in references/direction-map.md",
+  "Characters carry the explainer": "the cast in use; SKILL.md states the rules under \"Explainers are carried by characters\"",
+  "Tier rules": "references/storyboard-modules.md states them as the \"Model tiers\" table",
+  "Presenter": "references/subject-effects.md states them under \"Rules\"",
+  "Narration word timings": "the take's own words",
+  "Checks": "the planner's repair loop; SKILL.md names the commands to run"
+};
+
+test("every rule section of the planner prompt is in the skill references", () => {
+  const base = (title) => title.split(" (")[0];
+  // Read from the source, so a section behind an option is covered without building its input.
+  const sections = [...planningPrompt.toString().matchAll(/section\((['"`])(.+?)\1/g)].map((match) => base(match[2]));
+  assert.ok(sections.length >= 30, `found ${sections.length} sections in planningPrompt`);
+  const reference = new Set([...`${storyboardModulesReference()}\n${subjectEffectsReference()}`.matchAll(/^## (.+)$/gm)].map((match) => base(match[1])));
+  const missing = sections.filter((title) => !reference.has(title) && !PROMPT_ONLY_SECTIONS[title]);
+  assert.deepEqual(missing, [], "add the section to storyboardModulesReference(), or to PROMPT_ONLY_SECTIONS with where the skill path gets it");
+  for (const title of Object.keys(PROMPT_ONLY_SECTIONS)) {
+    assert.ok(sections.includes(title), `PROMPT_ONLY_SECTIONS lists "${title}", which planningPrompt no longer has`);
+    assert.ok(!reference.has(title), `"${title}" is in the reference now; take it off PROMPT_ONLY_SECTIONS`);
+  }
+});
+
+test("every transition, caption preset, effect, plate, world, grammar and footage layout is in the planner prompt and the skill reference", () => {
+  const subject = { usable: true, reasons: [], framing: "medium", headroom: 0.2, head: { x: 0.5, y: 0.3, w: 0.2, h: 0.15 } };
+  const prompt = ["motion", "voiceover-motion", "footage-led"].map((lane) => planningPrompt({ tier: "guided", lane, format: portrait, subject, artDirection: "sparks, lightning and smoke on every hit" })).join("\n");
+  assert.match(prompt, /^## Effects \(VFX layer\)$/m, "the brief asks for effects, so the prompt carries them");
+  const reference = storyboardModulesReference();
+  const named = (text, name) => new RegExp(`(^|[^a-z0-9-])${name}([^a-z0-9-]|$)`, "m").test(text);
+  const registries = { transition: STORY_TRANSITIONS, "caption preset": CAPTION_PRESET_NAMES, "caption position": CAPTION_POSITIONS, effect: VFX_EFFECT_NAMES, plate: PLATE_KINDS, world: WORLD_KINDS, grammar: GRAMMAR_NAMES, "footage layout": FOOTAGE_LAYOUTS, "ambient level": AMBIENT_LEVELS };
+  for (const [kind, names] of Object.entries(registries)) {
+    assert.ok(names.length >= 4, `${kind}: the registry is empty`);
+    assert.deepEqual(names.filter((name) => !named(prompt, name)), [], `${kind}s missing from the planner prompt`);
+    assert.deepEqual(names.filter((name) => !named(reference, name)), [], `${kind}s missing from references/storyboard-modules.md`);
   }
 });
 

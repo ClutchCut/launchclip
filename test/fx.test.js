@@ -1,7 +1,7 @@
 // launchclip fx: one module on a clip. The matte and finish are stand-ins
 // (the example's exact matte, no render), so no model runs.
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -47,6 +47,28 @@ test("fx builds a one-scene footage story, mattes the scene's range and finishes
   assert.equal(resolved.base.volume, 1);
   assert.equal(resolved.base.subject.mattes[0].src, "assets/subject/0.000-3.700.webm");
   assert.deepEqual(resolved.scenes.map((scene) => [scene.module, scene.start, scene.end]), [["masthead", 0.2, 3.2]]);
+});
+
+// The footage parity fixtures name one scene per footage module (every
+// overlay, light and subject effect has one), so they are the list of what
+// fx has to be able to put on a clip. Inserts are left out: fx has no insert.
+test("fx builds the scene of every footage parity fixture", async (t) => {
+  const fixtures = fileURLToPath(new URL("fixtures/parity-footage", import.meta.url));
+  const scenes = new Map();
+  for (const name of (await readdir(fixtures)).filter((file) => file.endsWith(".json")).sort()) {
+    const fixture = JSON.parse(await readFile(path.join(fixtures, name), "utf8"));
+    const story = JSON.parse(await readFile(fileURLToPath(new URL(`../${fixture.project}/storyboard.json`, import.meta.url)), "utf8"));
+    const scene = [...(fixture.patch?.scenes ?? []), ...story.scenes].find((entry) => entry.id === fixture.sceneId);
+    if (scene && !scene.insert && !scenes.has(scene.module)) scenes.set(scene.module, scene);
+  }
+  for (const module of ["cinema-bars", "corner-notes", "edge-type", "bar-word", "light-spot", "light-flash", "masthead"]) assert.ok(scenes.has(module), `no footage fixture for ${module}`);
+  const dir = await clip(t);
+  const full = { ...adapters([]), describe: async () => ({ ...SOURCE, width: 1080, height: 1920 }) };
+  const failed = [];
+  for (const [module, scene] of scenes) {
+    await runFx(path.join(dir, "founder.mp4"), module, { at: 0.5, for: 4, params: scene.params ?? {}, ...(scene.layer ? { layer: scene.layer } : {}), out: path.join(dir, module) }, full).catch((error) => failed.push(`${module}: ${error.message}`));
+  }
+  assert.deepEqual(failed, []);
 });
 
 test("fx resolves word anchors from the clip's words and skips matting for a front module", async (t) => {
