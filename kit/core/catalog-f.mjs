@@ -25,6 +25,7 @@ import {abs, el, set, transformString, tw} from './catalog-b-view.mjs';
 import {createFootageBase, headRect} from './catalog-c.mjs';
 import {media} from './catalog-e.mjs';
 import {grammarTweens} from './grammar.mjs';
+import {LIGHT_DEFINITIONS, LIGHT_TIMING_TABLE} from './catalog-f-light.mjs';
 
 const at = 'seconds from scene start (optional; else a matching hit, else a default)';
 
@@ -658,7 +659,8 @@ const TIMING_F = {
   'orbit-cards': {minDuration: 2, leadIn: 0, leadOut: 1.2, gaps: [], rules: []},
   'proof-wall': {minDuration: 2, leadIn: 0, leadOut: 1.2, gaps: [], rules: ['at ≤ scene − 1.2 s − every × items']},
   scrapbook: {minDuration: 2, leadIn: 0, leadOut: 1.4, gaps: [], rules: []},
-  'doodle-outline': {minDuration: 1.5, leadIn: 0, leadOut: 0.9, gaps: [], rules: []}
+  'doodle-outline': {minDuration: 1.5, leadIn: 0, leadOut: 0.9, gaps: [], rules: []},
+  ...LIGHT_TIMING_TABLE
 };
 
 const DEFINITIONS = [
@@ -681,7 +683,9 @@ const DEFINITIONS = [
   {id: 'doodle-outline', describe: 'Footage-led, playful: a hand-drawn marker line traces round the presenter just outside their silhouette and boils on threes, with up to four doodles (heart, star, crown, spark, arrow, bulb) drawing themselves beside their head. For a warm, creator-style beat on a personal line ("I built this", "my favourite part"). Without a traced outline only the doodles draw.',
     params: {doodles: '[{icon: heart | star | crown | spark | arrow | bulb, side?: left | right | top, at?}] 0–4 (default a spark and a heart)', color: 'white (default) | primary | accent', at},
     events: ['trace', 'doodle-<i>'], needs: ['subject'], layer: 'front', aspects: ['9:16', '16:9'], mood: ['playful'],
-    resolve: resolveDoodleOutline, view: doodleOutlineView, timeline: doodleOutlineTimeline}
+    resolve: resolveDoodleOutline, view: doodleOutlineView, timeline: doodleOutlineTimeline},
+  // Person-aware lighting: kit/core/catalog-f-light.mjs.
+  ...LIGHT_DEFINITIONS
 ];
 
 export const MODULES = Object.fromEntries(DEFINITIONS.map(def => [def.id, {describe: def.describe, params: def.params, events: def.events, timing: TIMING_F[def.id], resolve: def.resolve,

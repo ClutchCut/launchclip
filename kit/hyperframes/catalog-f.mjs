@@ -3,6 +3,7 @@
 // hoisted media, and a split module's behind part.
 
 import {catalogFTimeline, catalogFView} from '../core/catalog-f.mjs';
+import {LIGHT_IDS} from '../core/catalog-f-light.mjs';
 import {emitParts} from './catalog-e.mjs';
 
 export function emitCatalogF(model) {
@@ -15,4 +16,5 @@ export const EMITTERS = {
   'proof-wall': emitCatalogF,
   'scrapbook': emitCatalogF,
   'doodle-outline': emitCatalogF,
+  ...Object.fromEntries(LIGHT_IDS.map(id => [id, emitCatalogF])),
 };

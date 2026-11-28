@@ -100,11 +100,12 @@ export function overlayPlan(story, { models } = {}) {
   };
 }
 
-const SUBJECT_ANIMATION = ["subjectCamera", "room", "subjectStyle"];
+const SUBJECT_ANIMATION = ["subjectCamera", "room", "subjectStyle", "subjectLight"];
 const SUBJECT_ANIMATION_NOTES = {
   subjectCamera: "moves the presenter on its own (subjectCamera)",
   room: "hides, dims or blurs the room (room)",
-  subjectStyle: "outlines or shadows the presenter (subjectStyle)"
+  subjectStyle: "outlines or shadows the presenter (subjectStyle)",
+  subjectLight: "relights the presenter (subjectLight)"
 };
 
 /**

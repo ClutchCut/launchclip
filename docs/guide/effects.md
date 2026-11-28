@@ -34,6 +34,23 @@ You don't pick these by hand: the art director chooses them from what you say an
 - **Scrapbook:** paper and crayon scribbles replace the room, you become a paper sticker, and ransom-note letters spell a number above your head.
 - **Doodle outline:** a hand-drawn marker line traces round you and wobbles, with little doodles drawing on beside your head.
 
+**Light on you**
+
+These change the light, not the graphics: the room goes one way, and light falls on you. Each fades in and out over the stretch it covers, and takes a strength from 0 to 1.
+
+- **Spotlight** (`light-spot`): a warm pool of light from above, and the room falls to near-black.
+- **Rim light** (`light-rim`): the room goes dark and cool, and a thin bright line of backlight traces round you.
+- **Low key** (`light-low-key`): almost everything in shadow, with one small light on your face.
+- **Neon** (`light-neon`): your style's main colour lights you from one side and its accent touches the other, dark in between.
+- **Golden hour** (`light-golden-hour`): low warm sun, with soft leaf shadows drifting across the frame.
+- **Silhouette** (`light-silhouette`): the room blows out to bright haze and you become a dark shape with a faint lit edge.
+- **Under light** (`light-under`): warm light from below, the campfire look.
+- **Flash** (`light-flash`): the room drops dark and your style's two colours take turns flashing across you from either side.
+
+Flash is safe for photosensitive viewers by design: it never flashes more than three times a second (two by default), and LaunchClip refuses a faster rate. Use it once and briefly all the same.
+
+![The eight lights on one clip](../images/subject-light.jpg)
+
 **On the frame** (these need no cut-out, so they work on any shot)
 
 - **Cinema bars:** dark bars slide in at the top and bottom like a film crop, with a small title and a running timecode. They can stay for the whole video.
@@ -55,7 +72,8 @@ Then the art director matches effects to what you say. "Meet Ledgerly" suggests 
 
 - `bold-creator` reaches for the playful set.
 - `minimal-tech` and `editorial-dark` prefer the masthead, phone stage and backdrop swap.
-- `warm-documentary` keeps to gentle punch-ins and growth lines.
+- `warm-documentary` keeps to gentle punch-ins, growth lines and golden-hour light.
+- For light, `bold-creator` likes neon and flash, `editorial-dark` the spotlight and low key, and `minimal-tech` the rim light.
 
 See [Make it look like you](styles.md) for the full list.
 
@@ -72,6 +90,12 @@ launchclip fx founder.mp4 masthead --at word:meet --until word:every --params '{
 ```
 
 It finds the words "meet" and "every" in your clip (transcribed locally), cuts you out for that stretch, and renders the whole clip with the masthead behind you. The result is `founder.fx/renders/draft.mp4`.
+
+Lighting works the same way, and needs no settings:
+
+```bash
+launchclip fx founder.mp4 light-rim --at 2 --until 6
+```
 
 - **Timing:** `--at` and `--until` take seconds (`--at 1.5 --for 4`) or a word from the clip (`word:meet`, `word:it#2` for the second "it").
 - **The effect's settings:** `--params` takes JSON, or a `.json` file. The [effects reference](../../skills/launchclip-create-video/references/subject-effects.md) lists what each effect takes.

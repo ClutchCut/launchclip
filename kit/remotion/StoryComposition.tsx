@@ -522,7 +522,7 @@ function subjectPlan(story: any, base: any, layers: any[], layout: any = null) {
     clips,
     ops: clips.length ? subjectCameraOps(cameraModels, { subjectFilterAt: (t: number) => subjectFilterAt(models, t) }) : [],
     rooms: [...models.filter((model: any) => model?.room), ...rooms],
-    styles: models.filter((model: any) => model?.subjectStyle)
+    styles: models.filter((model: any) => model?.subjectStyle || model?.subjectLight)
   };
 }
 
