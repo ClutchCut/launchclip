@@ -46,7 +46,7 @@ With the skill, **your existing AI subscription does the creative work**, so the
 ## Prefer to install from source?
 
 ```bash
-git clone https://github.com/rogerchappel/launchclip.git
+git clone https://github.com/ClutchCut/launchclip.git
 cd launchclip
 npm ci
 npm link
