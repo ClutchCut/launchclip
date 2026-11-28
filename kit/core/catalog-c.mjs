@@ -8,6 +8,10 @@
 //   emphasis-caption  big word-pop over the footage; hides the captions
 //   masthead          one huge word behind the presenter's head (layer behind)
 //   dolly-zoom        the room plate pushes in behind a still presenter
+//   cinema-bars       bars crop the frame top and bottom, with a title and a running counter
+//   corner-notes      small tracked labels type on in the corners, each with a hairline
+//   edge-type         heavy capitals running up one frame edge, letter by letter
+//   bar-word          a bar opens from a line to a word's width and closes again
 //
 // (`callout` is already an editorial kind, a text card, so the anchored
 // sticker is `footage-callout`.)
@@ -41,7 +45,7 @@ import {formatBound, withinBounds} from './bounds.mjs';
 import {motionBlurPx, springValue} from './motion.mjs';
 import {grammarEase, grammarStagger, grammarTweens} from './grammar.mjs';
 import {CATALOG_B_STYLE, carouselZone, contrastRatio, fitText, glyphBoxes, makeCheck, mixColor, r2, rt, setBrandTextScale, textWidth} from './catalog-b-base.mjs';
-import {abs, el, sampleTime, set, svgRoot, transformString, tw} from './catalog-b-view.mjs';
+import {abs, clipInset, el, sampleTime, set, svgRoot, transformString, tw} from './catalog-b-view.mjs';
 import {profileGeometry} from './layout-check.mjs';
 import {subjectCoverShare} from './subject.mjs';
 import {baseMediaStyle} from './story.mjs';
@@ -808,6 +812,342 @@ function dollyZoomTimeline(model, ops) {
 }
 
 // ---------------------------------------------------------------------------
+// Frame furniture: bars and small type dressed over the footage. cinema-bars
+// and corner-notes are decor (small tracked labels, placed inside the safe
+// zone here, since layout-check does not check decor); edge-type and bar-word
+// carry key text. Each takes its colours from the brand and its variant from
+// params.variant, then the style's variants[<module>], then the first listed.
+
+const pickVariant = (b, ctx, id, list) => b.check.oneOf(b.params.variant ?? ctx.variants?.[id] ?? list[0], b.params.variant !== undefined ? 'params.variant' : `style variants.${id}`, list);
+// Small type straight on the footage: a tight dark edge and a soft halo in the brand bg.
+const footageShadow = (u, bg) => `0 ${u(2)}px ${u(3)}px ${bg}e6, 0 0 ${u(16)}px ${bg}99`;
+const bestInk = (colors, fill) => [colors.ink, colors.paper, colors.bg].reduce((best, ink) => (contrastRatio(ink, fill) > contrastRatio(best, fill) ? ink : best));
+// One span per character, so type builds without the line reflowing.
+const charSpans = (text, idOf, style) => [...text].map((char, i) => el('span', idOf(i), style, [char === ' ' ? ' ' : char]));
+
+// cinema-bars: a cinematic crop. Bars slide in at the top and bottom; a small
+// tracked title and a running timecode (or frame number) sit on one row.
+
+export const CINEMA_BARS_VARIANTS = Object.freeze(['solid', 'rule', 'feather']);
+const pad2 = n => String(n).padStart(2, '0');
+
+/** The counter's text at timeline frame f: HH:MM:SS:FF, or "F 00000". */
+export function counterText(kind, f, fps) {
+  if (kind === 'frame') return `F ${String(f).padStart(5, '0')}`;
+  const base = Math.round(fps), s = Math.floor(f / base);
+  return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}:${pad2(f % base)}`;
+}
+
+function resolveCinemaBars(params, ctx) {
+  const T = CATALOG_C_TIMING['cinema-bars'];
+  const b = createFootageBase('cinema-bars', params, ctx, {allowed: ['title', 'counter', 'size', 'slide', 'variant', 'at'], minDuration: T.minDuration});
+  const {check, u, canvas, safe, colors, fps, start, end, duration} = b;
+  const p = b.params;
+  const title = p.title === undefined ? null : check.str(p.title, 'params.title', 32).toUpperCase();
+  const counter = p.counter === undefined ? 'timecode' : check.oneOf(p.counter, 'params.counter', ['timecode', 'frame', 'none']);
+  const size = p.size === undefined ? 0.12 : check.num(p.size, 'params.size', 0.06, 0.16);
+  const slide = p.slide === undefined ? 'both' : check.oneOf(p.slide, 'params.slide', ['both', 'in', 'out', 'none']);
+  const variant = pickVariant(b, ctx, 'cinema-bars', CINEMA_BARS_VARIANTS);
+  b.requireContrast('labels/bars', colors.paper, colors.bg, 'the labels on the bars (brand.colors.paper on brand.colors.bg)');
+  const barH = r2(canvas.height * size);
+  const labelSize = r2(Math.max(b.min.meta, u(28))), lineH = r2(labelSize * 1.3);
+  const dot = u(10), dotGap = u(14);
+  const counterW = counter === 'none' ? 0 : r2(textWidth(counterText(counter, 0, fps), labelSize, 'meta', 0.08) + dot + dotGap);
+  const titleFit = title ? fitText(check, 'params.title', title, {family: 'meta', width: safe.width - (counterW ? counterW + u(40) : 0), preferred: labelSize, min: b.min.meta, maxLines: 1, spacing: 0.2}) : null;
+  // The label row sits in the top bar where the bar reaches far enough into
+  // the safe zone to hold it (16:9); otherwise on the picture just under the
+  // bar (9:16, where the platform's own interface covers the bar).
+  const inBar = barH - safe.y >= lineH;
+  const labelY = r2(inBar ? Math.max(safe.y, (barH - lineH) / 2) : Math.max(safe.y, barH + u(20)));
+  const slideIn = slide === 'both' || slide === 'in';
+  const t0 = b.timeOf('bars', p.at, 'params.at', 0, {min: 0, max: duration - T.leadOut});
+  const outAt = rt(end - T.out);
+  b.events.push({id: `${b.id}-bars`, name: 'bars', time: t0, endTime: rt(t0 + T.in), role: 'enter', ...(slideIn ? {cue: 'whoosh-soft'} : {})});
+  const content = {title, counter, variant, slide, barH, drawH: variant === 'feather' ? r2(barH * 1.5) : barH, fill: colors.bg, ink: colors.paper, rule: colors.primary, ruleH: u(3),
+    labelSize, titleSize: titleFit?.size ?? null, lineH, labelY, inBar, counterW, dot, dotGap, shadow: footageShadow(u, colors.bg),
+    frames: {first: Math.ceil(start * fps - 1e-6), last: Math.ceil(end * fps - 1e-6) - 1}, times: {bars: t0, labels: rt(t0 + (slideIn ? 0.4 : 0)), out: outAt}};
+  return b.finish(content, {rect: {x: 0, y: 0, width: canvas.width, height: r2(Math.max(barH, labelY + lineH))}, role: 'decor', minTextPx: null,
+    motion: {enterEnd: rt(t0 + T.in), exitStart: outAt, exitTo: {opacity: 1}}});
+}
+
+function cinemaBarsView(model) {
+  const {id, fonts} = model;
+  const c = model.content, W = model.canvas.width, H = model.canvas.height, S = model.safe;
+  const off = c.slide === 'both' || c.slide === 'in' ? c.drawH : 0;
+  const bar = (part, top) => el('div', `${id}-${part}`, abs(0, top ? 0 : H - c.drawH, W, c.drawH, {
+    background: c.variant === 'feather' ? `linear-gradient(to ${top ? 'bottom' : 'top'}, ${c.fill} 0%, ${c.fill} 50%, ${c.fill}00 100%)` : c.fill, transform: transformString({y: top ? -off : off})}),
+  c.variant === 'rule' ? [el('div', `${id}-${part}-rule`, abs(0, top ? c.drawH - c.ruleH : 0, W, c.ruleH, {background: c.rule, transform: transformString({scaleX: 0}), transformOrigin: top ? '0% 50%' : '100% 50%'}))] : []);
+  const label = {margin: 0, whiteSpace: 'nowrap', fontFamily: fonts.meta, fontWeight: 600, lineHeight: `${c.lineH}px`, color: c.ink, textShadow: c.shadow, opacity: 0};
+  const kids = [bar('top', true), bar('bottom', false)];
+  if (c.title) kids.push(el('div', `${id}-title`, abs(S.x, c.labelY, undefined, c.lineH, {...label, fontSize: c.titleSize, letterSpacing: '0.2em'}), [c.title]));
+  if (c.counter !== 'none') kids.push(el('div', `${id}-counter`, abs(S.x + S.width - c.counterW, c.labelY, c.counterW, c.lineH, {...label, fontSize: c.labelSize, letterSpacing: '0.08em', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', fontVariantNumeric: 'tabular-nums'}), [
+    el('span', null, {display: 'block', width: c.dot, height: c.dot, borderRadius: '50%', background: c.rule, marginRight: c.dotGap}),
+    el('span', `${id}-count`, {display: 'block', marginRight: '-0.08em'}, [counterText(c.counter, c.frames.first, model.fps)])
+  ]));
+  return kids;
+}
+
+function cinemaBarsTimeline(model, ops) {
+  const {id, start, fps} = model;
+  const c = model.content, T = c.times, K = CATALOG_C_TIMING['cinema-bars'];
+  const slideIn = c.slide === 'both' || c.slide === 'in', slideOut = c.slide === 'both' || c.slide === 'out';
+  for (const [part, sign] of [['top', -1], ['bottom', 1]]) {
+    const away = sign * c.drawH;
+    set(ops, `${id}-${part}`, start, {y: slideIn ? away : 0});
+    if (slideIn) tw(ops, `${id}-${part}`, T.bars, K.in, 'power3.inOut', {y: away}, {y: 0});
+    if (slideOut) tw(ops, `${id}-${part}`, T.out, K.out, 'power3.inOut', {y: 0}, {y: away});
+    if (c.variant === 'rule') {
+      set(ops, `${id}-${part}-rule`, start, {scaleX: 0, scaleY: 1});
+      tw(ops, `${id}-${part}-rule`, T.labels, 0.6, 'power3.inOut', {scaleX: 0}, {scaleX: 1});
+    }
+  }
+  for (const part of [c.title ? 'title' : null, c.counter !== 'none' ? 'counter' : null].filter(Boolean)) {
+    set(ops, `${id}-${part}`, start, {opacity: 0});
+    tw(ops, `${id}-${part}`, T.labels, 0.4, 'power2.out', {opacity: 0}, {opacity: 1});
+    if (slideOut) tw(ops, `${id}-${part}`, T.out, 0.25, 'power2.in', {opacity: 1}, {opacity: 0});
+  }
+  // One set per frame, a pure function of the frame number, so seeking is safe.
+  if (c.counter !== 'none') for (let f = c.frames.first; f <= c.frames.last; f++) set(ops, `${id}-count`, Math.max(0, sampleTime(f / fps)), {text: counterText(c.counter, f, fps)});
+}
+
+// corner-notes: small tracked labels type on in the corners of the safe area
+// in turn, each with a short hairline.
+
+export const CORNER_NOTES_VARIANTS = Object.freeze(['rule', 'bracket', 'tick']);
+// Where 1–4 notes go; two sit on the diagonal.
+const CORNERS = [['tl'], ['tl', 'br'], ['tl', 'tr', 'bl'], ['tl', 'tr', 'bl', 'br']];
+
+function resolveCornerNotes(params, ctx) {
+  const T = CATALOG_C_TIMING['corner-notes'];
+  const b = createFootageBase('corner-notes', params, ctx, {allowed: ['notes', 'color', 'pace', 'variant', 'at'], required: ['notes'], minDuration: T.minDuration});
+  const {check, u, safe, colors, end, duration} = b;
+  const p = b.params;
+  if (!Array.isArray(p.notes) || p.notes.length < 1 || p.notes.length > 4) check.fail('params.notes', 'must be 1–4 short labels');
+  const texts = p.notes.map((note, i) => check.str(note, `params.notes[${i}]`, 24).toUpperCase());
+  const color = b.resolveColor(p.color, 'params.color', 'paper', colors.bg, 'brand.colors.bg (shadow)');
+  const mark = color === colors.primary ? colors.paper : colors.primary;
+  const pace = p.pace === undefined ? 0.035 : check.num(p.pace, 'params.pace', 0.02, 0.08);
+  const variant = pickVariant(b, ctx, 'corner-notes', CORNER_NOTES_VARIANTS);
+  const size = r2(Math.max(b.min.meta, u(28))), lineH = r2(size * 1.3), spacing = 0.18;
+  const line = u(3), arm = u(variant === 'bracket' ? 40 : 72), gap = u(variant === 'bracket' ? 20 : 14);
+  const inset = variant === 'rule' ? 0 : variant === 'bracket' ? gap : line + gap;
+  const maxW = r2(safe.width * 0.47 - inset);
+  const x0 = safe.x, x1 = r2(safe.x + safe.width), y0 = safe.y, y1 = r2(safe.y + safe.height);
+  let cursor = 0;
+  const notes = texts.map((text, index) => {
+    const corner = CORNERS[texts.length - 1][index], top = corner[0] === 't', left = corner[1] === 'l';
+    const width = r2(textWidth(text, size, 'meta', spacing));
+    if (width > maxW) check.fail(`params.notes[${index}]`, `is too long for its corner (${Math.round(width)} px in ${Math.round(maxW)} px); shorten it`);
+    const across = {x: left ? x0 : r2(x1 - arm), y: top ? y0 : r2(y1 - line), width: arm, height: line, axis: 'x', origin: left ? '0% 50%' : '100% 50%'};
+    const down = length => ({x: left ? x0 : r2(x1 - line), y: top ? y0 : r2(y1 - length), width: line, height: length, axis: 'y', origin: top ? '50% 0%' : '50% 100%'});
+    const marks = variant === 'rule' ? [across] : variant === 'bracket' ? [across, down(arm)] : [down(lineH)];
+    const lead = variant === 'rule' ? line + u(12) : variant === 'bracket' ? gap : 0;
+    // The box is maxW wide and the text aligns to its outer edge; a right-aligned line loses its trailing tracking.
+    const box = {x: r2(left ? x0 + inset : x1 - inset - maxW + spacing * size), y: r2(top ? y0 + lead : y1 - lead - lineH), width: maxW};
+    const times = {mark: cursor, type: rt(cursor + 0.22)};
+    cursor = rt(times.type + [...text].length * pace + 0.12);
+    return {index, corner, left, top, text, width, marks, box, times};
+  });
+  const total = rt(cursor - 0.12);
+  const t0 = b.timeOf('notes', p.at, 'params.at', 0.1, {min: 0, max: Math.max(0, duration - total - T.hold)});
+  for (const note of notes) {
+    note.times = {mark: rt(t0 + note.times.mark), type: rt(t0 + note.times.type)};
+    b.events.push({id: `${b.id}-note-${note.index}`, name: note.index ? `note-${note.index}` : 'notes', time: note.times.mark, endTime: rt(note.times.type + [...note.text].length * pace), role: note.index ? 'beat' : 'enter', cue: 'keystroke-soft'});
+  }
+  const done = rt(t0 + total);
+  const boxes = notes.flatMap(note => [...note.marks, {x: note.left ? note.box.x : x1 - inset - note.width, y: note.box.y, width: note.width, height: lineH}]);
+  const bx = Math.min(...boxes.map(r => r.x)), by = Math.min(...boxes.map(r => r.y));
+  const rect = {x: r2(bx), y: r2(by), width: r2(Math.max(...boxes.map(r => r.x + r.width)) - bx), height: r2(Math.max(...boxes.map(r => r.y + r.height)) - by)};
+  const content = {notes, variant, color, mark, size, lineH, spacing, pace, shadow: footageShadow(u, colors.bg), markShadow: `0 0 ${u(8)}px ${colors.bg}80`};
+  return b.finish(content, {rect, role: 'decor', minTextPx: null, motion: {enterEnd: done, exitStart: rt(Math.max(done, end - 0.3))}});
+}
+
+function cornerNotesView(model) {
+  const {id, fonts} = model;
+  const c = model.content;
+  return c.notes.flatMap(n => [
+    ...n.marks.map((m, k) => el('div', `${id}-n${n.index}-m${k}`, abs(m.x, m.y, m.width, m.height, {background: c.mark, boxShadow: c.markShadow, transform: transformString(m.axis === 'x' ? {scaleX: 0} : {scaleY: 0}), transformOrigin: m.origin}))),
+    el('div', `${id}-n${n.index}`, abs(n.box.x, n.box.y, n.box.width, c.lineH, {margin: 0, whiteSpace: 'nowrap', textAlign: n.left ? 'left' : 'right', fontFamily: fonts.meta, fontWeight: 600, fontSize: c.size, lineHeight: `${c.lineH}px`, letterSpacing: `${c.spacing}em`, color: c.color, textShadow: c.shadow}),
+      charSpans(n.text, j => `${id}-n${n.index}-c${j}`, {opacity: 0}))
+  ]);
+}
+
+function cornerNotesTimeline(model, ops) {
+  const {id, start} = model;
+  const c = model.content;
+  for (const n of c.notes) {
+    n.marks.forEach((m, k) => {
+      const hidden = m.axis === 'x' ? {scaleX: 0, scaleY: 1} : {scaleX: 1, scaleY: 0};
+      set(ops, `${id}-n${n.index}-m${k}`, start, hidden);
+      tw(ops, `${id}-n${n.index}-m${k}`, n.times.mark, 0.25, 'power3.out', hidden, {scaleX: 1, scaleY: 1});
+    });
+    [...n.text].forEach((_, j) => {
+      set(ops, `${id}-n${n.index}-c${j}`, start, {opacity: 0});
+      set(ops, `${id}-n${n.index}-c${j}`, rt(n.times.type + j * c.pace), {opacity: 1});
+    });
+  }
+}
+
+// edge-type: heavy capitals running up one edge of the safe area, building
+// letter by letter, with a small tracked line beside them. The block is laid
+// out left to right and turned a quarter turn, so it reads bottom to top and
+// ends at the top of the safe area.
+
+export const EDGE_TYPE_VARIANTS = Object.freeze(['solid', 'outline', 'block']);
+const EDGE_SPACING = 0.02;
+
+function resolveEdgeType(params, ctx) {
+  const T = CATALOG_C_TIMING['edge-type'];
+  const b = createFootageBase('edge-type', params, ctx, {allowed: ['text', 'sub', 'side', 'color', 'stagger', 'variant', 'at'], required: ['text'], minDuration: T.minDuration});
+  const {check, u, safe, colors, portrait, end, duration} = b;
+  const p = b.params;
+  const text = check.str(p.text, 'params.text', 18).toUpperCase();
+  const sub = p.sub === undefined ? null : check.str(p.sub, 'params.sub', 36).toUpperCase();
+  const side = p.side === undefined ? 'left' : check.oneOf(p.side, 'params.side', ['left', 'right']);
+  const variant = pickVariant(b, ctx, 'edge-type', EDGE_TYPE_VARIANTS);
+  const block = variant === 'block';
+  const color = b.resolveColor(p.color, 'params.color', block ? 'primary' : 'paper', colors.bg, block ? 'brand.colors.bg' : 'brand.colors.bg (shadow)');
+  const ink = block ? bestInk(colors, color) : color;
+  if (block) b.requireContrast('text/strip', ink, color, 'params.text on the strip');
+  const stagger = p.stagger === undefined ? grammarStagger(ctx.grammar, 0.05, {max: 0.12}) : check.num(p.stagger, 'params.stagger', 0, 0.12);
+  const run = safe.height, padAlong = block ? u(26) : 0, padAcross = block ? u(6) : 0;
+  const fit = fitText(check, 'params.text', text, {family: 'display', width: run - 2 * padAlong, preferred: u(portrait ? 170 : 150), min: Math.max(b.min.key, u(72)), maxLines: 1, spacing: EDGE_SPACING});
+  const big = r2(fit.size * 0.92 + 2 * padAcross), wordW = r2(textWidth(text, fit.size, 'display', EDGE_SPACING) + 2 * padAlong);
+  const subSize = r2(Math.max(b.min.meta, u(26))), subT = sub ? r2(subSize * 1.3) : 0, gap = sub ? u(14) : 0;
+  const subW = sub ? r2(textWidth(sub, subSize, 'meta', 0.22)) : 0;
+  if (subW > run) check.fail('params.sub', `is too long for the edge (${Math.round(subW)} px in ${Math.round(run)} px); shorten it`);
+  const thick = r2(big + gap + subT);
+  const x = r2(side === 'left' ? safe.x : safe.x + safe.width - thick);
+  const t0 = b.timeOf('title', p.at, 'params.at', 0.05, {min: 0, max: Math.max(0, duration - T.leadOut - stagger * ([...text].length - 1))});
+  const lettersAt = rt(t0 + (block ? 0.2 : 0));
+  const letters = [...text].map((char, i) => ({index: i, char, time: rt(lettersAt + i * stagger)}));
+  const settle = rt(letters.at(-1).time + 0.5);
+  b.events.push({id: `${b.id}-title`, name: 'title', time: t0, endTime: settle, role: 'title', cue: 'whoosh'});
+  const rect = {x, y: safe.y, width: thick, height: r2(Math.min(run, Math.max(wordW, subW)))};
+  // Across the block: the capitals hug the frame edge, the small line sits on the inner side.
+  const content = {text, sub, side, variant, color, ink, size: fit.size, big, padAlong, run, thick, bigY: side === 'left' ? 0 : r2(subT + gap), subY: side === 'left' ? r2(big + gap) : 0, subSize, subT,
+    subInk: colors.paper, backing: `${colors.bg}73`, letters, stagger, rise: r2(fit.size * 0.3), stroke: u(4), shadow: `0 ${u(6)}px ${u(24)}px #00000080`, subShadow: footageShadow(u, colors.bg), times: {title: t0, sub: letters.at(-1).time}};
+  return b.finish(content, {rect, role: 'text', minTextPx: fit.size,
+    motion: {enterEnd: settle, exitStart: rt(Math.max(settle, end - 0.35)), origin: {x: r2(rect.x + rect.width / 2), y: r2(rect.y + rect.height / 2)}}});
+}
+
+function edgeTypeView(model) {
+  const {id, fonts} = model;
+  const c = model.content, S = model.safe;
+  const block = c.variant === 'block', outline = c.variant === 'outline';
+  const letters = charSpans(c.text, i => `${id}-l-${i}`, {display: 'inline-block', opacity: 0, transform: transformString({x: -c.rise})});
+  const kids = [el('div', null, abs(0, c.bigY, c.run, c.big, {display: 'flex', justifyContent: 'flex-end'}), [
+    el('div', `${id}-word`, {boxSizing: 'border-box', height: c.big, padding: `0 ${c.padAlong}px`, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', fontFamily: fonts.display, fontWeight: 400, fontSize: c.size, lineHeight: '0.92', letterSpacing: `${EDGE_SPACING}em`,
+      ...(block ? {background: c.color, color: c.ink, clipPath: clipInset({clipR: 100})} : outline ? {color: c.backing, WebkitTextStroke: `${c.stroke}px ${c.color}`, paintOrder: 'stroke fill'} : {color: c.ink, textShadow: c.shadow})}, letters)
+  ])];
+  if (c.sub) kids.push(el('div', `${id}-sub`, abs(0, c.subY, c.run, c.subT, {margin: 0, textAlign: 'right', whiteSpace: 'nowrap', fontFamily: fonts.meta, fontWeight: 600, fontSize: c.subSize, lineHeight: '1.3', letterSpacing: '0.22em', color: c.subInk, textShadow: c.subShadow, opacity: 0}), [c.sub]));
+  // A quarter turn about the block's top left corner, placed at the bottom of the run.
+  return [el('div', null, abs(model.rect.x, S.y + c.run, c.run, c.thick, {transformOrigin: '0 0', transform: 'rotate(-90deg)'}), kids)];
+}
+
+function edgeTypeTimeline(model, ops) {
+  const {id, start} = model;
+  const c = model.content;
+  if (c.variant === 'block') {
+    set(ops, `${id}-word`, start, {clipR: 100});
+    tw(ops, `${id}-word`, c.times.title, 0.4, 'power3.inOut', {clipR: 100}, {clipR: 0});
+  }
+  for (const letter of c.letters) {
+    const target = `${id}-l-${letter.index}`;
+    set(ops, target, start, {opacity: 0, x: -c.rise});
+    tw(ops, target, letter.time, 0.3, 'power1.out', {opacity: 0}, {opacity: 1});
+    tw(ops, target, letter.time, 0.5, 'power3.out', {x: -c.rise}, {x: 0});
+  }
+  if (c.sub) {
+    set(ops, `${id}-sub`, start, {opacity: 0});
+    tw(ops, `${id}-sub`, c.times.sub, 0.4, 'power2.out', {opacity: 0}, {opacity: 1});
+  }
+}
+
+// bar-word: a thin line stands up, opens into a bar the width of a word, the
+// word builds inside it and a small tab label drops under it; then the bar
+// closes back to the line and the line goes.
+
+export const BAR_WORD_VARIANTS = Object.freeze(['slab', 'ink', 'rule']);
+const BAR_SPACING = 0.02;
+
+function resolveBarWord(params, ctx) {
+  const T = CATALOG_C_TIMING['bar-word'];
+  const b = createFootageBase('bar-word', params, ctx, {allowed: ['word', 'label', 'position', 'align', 'stagger', 'variant', 'at'], required: ['word'], minDuration: T.minDuration});
+  const {check, u, safe, colors, end, duration} = b;
+  const p = b.params;
+  const word = check.str(p.word, 'params.word', 20).toUpperCase();
+  const label = p.label === undefined ? null : check.str(p.label, 'params.label', 28).toUpperCase();
+  const position = p.position === undefined ? 'lower' : check.oneOf(p.position, 'params.position', ['upper', 'lower']);
+  const align = p.align === undefined ? 'left' : check.oneOf(p.align, 'params.align', ['left', 'center']);
+  const variant = pickVariant(b, ctx, 'bar-word', BAR_WORD_VARIANTS);
+  const stagger = p.stagger === undefined ? grammarStagger(ctx.grammar, 0.04, {max: 0.1}) : check.num(p.stagger, 'params.stagger', 0, 0.1);
+  // slab: the primary bar; ink: the dark bar with a primary line and tab; rule: two hairlines straight on the footage.
+  const fill = variant === 'slab' ? colors.primary : variant === 'ink' ? colors.bg : null;
+  const ink = variant === 'slab' ? bestInk(colors, colors.primary) : colors.paper;
+  b.requireContrast('word/bar', ink, fill ?? colors.bg, `params.word on the ${variant} bar`);
+  const tabFill = variant === 'slab' ? colors.bg : variant === 'ink' ? colors.primary : null;
+  const tabInk = variant === 'ink' ? bestInk(colors, colors.primary) : colors.paper;
+  if (label) b.requireContrast('label/tab', tabInk, tabFill ?? colors.bg, 'params.label on its tab');
+  const post = u(8), padX = u(28), padY = u(8);
+  const fit = fitText(check, 'params.word', word, {family: 'display', width: safe.width - post - 2 * padX, preferred: u(104), min: Math.max(b.min.key, u(64)), maxLines: 1, spacing: BAR_SPACING});
+  const barH = r2(fit.size * 1.1 + 2 * padY), barW = r2(Math.min(safe.width - post, textWidth(word, fit.size, 'display', BAR_SPACING) + 2 * padX));
+  const tabSize = r2(Math.max(b.min.meta, u(26))), tabPad = tabFill ? u(14) : 0, tabH = label ? r2(tabSize * 1.3 + u(14)) : 0;
+  const tabX = tabFill ? 0 : post + padX;
+  const tabW = label ? r2(textWidth(label, tabSize, 'meta', 0.16) + 2 * tabPad) : 0;
+  if (tabX + tabW > safe.width) check.fail('params.label', `is too long for its tab (${Math.round(tabW)} px in ${Math.round(safe.width - tabX)} px); shorten it`);
+  const width = r2(Math.max(post + barW, tabX + tabW)), height = r2(barH + tabH);
+  const x = r2(align === 'left' ? safe.x : safe.x + (safe.width - post - barW) / 2);
+  const y = r2(position === 'upper' ? safe.y : safe.y + safe.height - height);
+  const openAt = b.timeOf('open', p.at, 'params.at', 0.05, {min: 0, max: Math.max(0, duration - T.leadOut - stagger * ([...word].length - 1))});
+  const letters = [...word].map((char, i) => ({index: i, char, time: rt(openAt + 0.3 + i * stagger)}));
+  const settle = rt(letters.at(-1).time + 0.35);
+  const closeAt = rt(Math.max(settle, end - T.close));
+  b.events.push({id: `${b.id}-open`, name: 'open', time: openAt, endTime: settle, role: 'title', cue: 'whoosh'});
+  b.events.push({id: `${b.id}-close`, name: 'close', time: closeAt, endTime: end, role: 'release', cue: 'whoosh-soft'});
+  const content = {word, label, position, align, variant, fill, ink, line: colors.primary, rule: variant === 'rule' ? colors.paper : null, ruleH: u(4), tabFill, tabInk, post, padX, size: fit.size, barH, tabSize, tabH, tabPad, tabX,
+    box: {x, y, width, height}, letters, stagger, rise: r2(fit.size * 0.4), shadow: `0 ${u(4)}px ${u(18)}px #00000099`, tabShadow: footageShadow(u, colors.bg), times: {open: openAt, bar: rt(openAt + 0.15), tab: rt(openAt + 0.55), close: closeAt, post: rt(Math.max(closeAt + 0.3, end - 0.2))}};
+  return b.finish(content, {rect: {x, y, width, height}, role: 'text', minTextPx: fit.size, motion: {enterEnd: settle, exitStart: closeAt, exitTo: {opacity: 1}}});
+}
+
+function barWordView(model) {
+  const {id, fonts} = model;
+  const c = model.content, S = model.safe;
+  const letters = charSpans(c.word, i => `${id}-l-${i}`, {display: 'inline-block', opacity: 0, transform: transformString({y: c.rise})});
+  const group = [
+    el('div', `${id}-post`, {width: c.post, height: c.barH, background: c.line, transform: transformString({scaleY: 0}), transformOrigin: '50% 100%'}),
+    el('div', `${id}-bar`, {boxSizing: 'border-box', height: c.barH, padding: `0 ${c.padX}px`, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', overflow: 'hidden', fontFamily: fonts.display, fontWeight: 400, fontSize: c.size, lineHeight: '1.1', letterSpacing: `${BAR_SPACING}em`, color: c.ink, clipPath: clipInset({clipR: 100}),
+      ...(c.fill ? {background: c.fill} : {borderTop: `${c.ruleH}px solid ${c.rule}`, borderBottom: `${c.ruleH}px solid ${c.rule}`, textShadow: c.shadow})}, letters)
+  ];
+  if (c.label) group.push(el('div', `${id}-tab`, abs(c.tabX, c.barH, undefined, c.tabH, {boxSizing: 'border-box', padding: `0 ${c.tabPad}px`, whiteSpace: 'nowrap', fontFamily: fonts.meta, fontWeight: 600, fontSize: c.tabSize, lineHeight: `${c.tabH}px`, letterSpacing: '0.16em', color: c.tabInk,
+    ...(c.tabFill ? {background: c.tabFill} : {textShadow: c.tabShadow}), opacity: 0, transform: transformString({y: -c.tabH / 2})}), [c.label]));
+  // The bar takes the word's real width, so the row places it (left, or centred).
+  return [el('div', null, abs(S.x, c.box.y, S.width, c.barH, {display: 'flex', justifyContent: c.align === 'left' ? 'flex-start' : 'center'}), [el('div', null, {position: 'relative', display: 'flex'}, group)])];
+}
+
+function barWordTimeline(model, ops) {
+  const {id, start, end} = model;
+  const c = model.content, T = c.times;
+  set(ops, `${id}-post`, start, {scaleX: 1, scaleY: 0});
+  tw(ops, `${id}-post`, T.open, 0.2, 'power3.out', {scaleY: 0}, {scaleY: 1});
+  tw(ops, `${id}-post`, T.post, rt(end - T.post), 'power2.in', {scaleY: 1}, {scaleY: 0});
+  set(ops, `${id}-bar`, start, {clipR: 100});
+  tw(ops, `${id}-bar`, T.bar, 0.45, 'power3.inOut', {clipR: 100}, {clipR: 0});
+  tw(ops, `${id}-bar`, T.close, 0.3, 'power3.in', {clipR: 0}, {clipR: 100});
+  for (const letter of c.letters) {
+    const target = `${id}-l-${letter.index}`;
+    set(ops, target, start, {opacity: 0, y: c.rise});
+    tw(ops, target, letter.time, 0.2, 'power1.out', {opacity: 0}, {opacity: 1});
+    tw(ops, target, letter.time, 0.35, 'power3.out', {y: c.rise}, {y: 0});
+  }
+  if (c.label) {
+    set(ops, `${id}-tab`, start, {opacity: 0, y: -c.tabH / 2});
+    tw(ops, `${id}-tab`, T.tab, 0.3, 'power3.out', {opacity: 0, y: -c.tabH / 2}, {opacity: 1, y: 0});
+    tw(ops, `${id}-tab`, T.close, 0.2, 'power2.in', {opacity: 1}, {opacity: 0});
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Registry, root, camera
 
 // Timing constants per module (seconds, scene-relative), the single source for
@@ -819,7 +1159,11 @@ export const CATALOG_C_TIMING = Object.freeze({
   'lower-third': Object.freeze({minDuration: 2, leadOut: 1.2}),
   'emphasis-caption': Object.freeze({minDuration: 0.8, leadOut: 0.45}),
   masthead: Object.freeze({minDuration: 1.5, leadOut: 0.9}),
-  'dolly-zoom': Object.freeze({minDuration: 1.8, hold: 0.2})
+  'dolly-zoom': Object.freeze({minDuration: 1.8, hold: 0.2}),
+  'cinema-bars': Object.freeze({minDuration: 2, leadOut: 1.4, in: 0.7, out: 0.6}),
+  'corner-notes': Object.freeze({minDuration: 2, hold: 0.6}),
+  'edge-type': Object.freeze({minDuration: 1.5, leadOut: 0.9}),
+  'bar-word': Object.freeze({minDuration: 2, leadOut: 1.3, close: 0.55})
 });
 const TIMING_C = {
   'punch-in': {minDuration: CATALOG_C_TIMING['punch-in'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at (and every steps[i].at) ≤ scene − release − ${CATALOG_C_TIMING['punch-in'].releaseHold} s (release 0.3–2 s, default min(0.5, 0.3 × scene))`, `steps at least ${CATALOG_C_TIMING['punch-in'].stepGap} s apart`]},
@@ -828,7 +1172,11 @@ const TIMING_C = {
   'lower-third': {minDuration: CATALOG_C_TIMING['lower-third'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['lower-third'].leadOut, gaps: [], rules: []},
   'emphasis-caption': {minDuration: CATALOG_C_TIMING['emphasis-caption'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['emphasis-caption'].leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['emphasis-caption'].leadOut} s − stagger × (words − 1) (stagger 0–0.3 s, default 0.09)`]},
   masthead: {minDuration: CATALOG_C_TIMING.masthead.minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING.masthead.leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING.masthead.leadOut} s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05)`]},
-  'dolly-zoom': {minDuration: CATALOG_C_TIMING['dolly-zoom'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at ≤ scene − move − release − ${CATALOG_C_TIMING['dolly-zoom'].hold} s (move 1–2.5 s, default min(1.6, 0.6 × scene); release 0.3–1 s, push only)`]}
+  'dolly-zoom': {minDuration: CATALOG_C_TIMING['dolly-zoom'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at ≤ scene − move − release − ${CATALOG_C_TIMING['dolly-zoom'].hold} s (move 1–2.5 s, default min(1.6, 0.6 × scene); release 0.3–1 s, push only)`]},
+  'cinema-bars': {minDuration: CATALOG_C_TIMING['cinema-bars'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['cinema-bars'].leadOut, gaps: [], rules: []},
+  'corner-notes': {minDuration: CATALOG_C_TIMING['corner-notes'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['corner-notes'].hold} s − the typing time (per note: 0.22 s + pace × characters, 0.12 s between notes; pace 0.02–0.08 s, default 0.035)`]},
+  'edge-type': {minDuration: CATALOG_C_TIMING['edge-type'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['edge-type'].leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['edge-type'].leadOut} s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05)`]},
+  'bar-word': {minDuration: CATALOG_C_TIMING['bar-word'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['bar-word'].leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['bar-word'].leadOut} s − stagger × (letters − 1) (stagger 0–0.1 s, default 0.04)`]}
 };
 
 const DEFINITIONS = [
@@ -855,7 +1203,23 @@ const DEFINITIONS = [
   {id: 'dolly-zoom', describe: 'Footage-led, behind the presenter: the room pushes in (or falls away) over one eased beat while the presenter holds still, a dolly zoom for a realisation or a turn. Needs a medium or wide shot and the matte\'s room plate.',
     params: {direction: 'push (default) | pull (starts on a cut, the room falls away)', scale: '1.12–1.6 (default 1.3)', move: 'seconds the zoom takes (1–2.5)', release: 'push: seconds to ease back before the scene end (0.3–1, default 0.5)', at},
     events: ['move', 'release'], needs: ['subject'], layer: 'behind', aspects: ['9:16', '16:9'], mood: ['cinematic', 'dramatic', 'premium'],
-    resolve: resolveDollyZoom, view: dollyZoomView, timeline: dollyZoomTimeline}
+    resolve: resolveDollyZoom, view: dollyZoomView, timeline: dollyZoomTimeline},
+  {id: 'cinema-bars', describe: 'Footage-led: dark bars slide in at the top and bottom as a cinematic crop, with a small tracked title and a running timecode or frame number. Can run a whole clip; keeps the captions.',
+    params: {title: 'string ≤ 32 (optional; uppercased)', counter: 'timecode (default) | frame | none', size: 'each bar as a share of the frame height, 0.06–0.16 (default 0.12)', slide: 'both (default) | in | out | none: whether the bars slide in and out or are simply there (none for a crop over the whole video)',
+      variant: 'solid|rule|feather (optional; default: the style\'s variants["cinema-bars"], else solid): plain bars, bars edged with a primary hairline, or bars that fade into the picture', at},
+    events: ['bars'], variants: CINEMA_BARS_VARIANTS, resolve: resolveCinemaBars, view: cinemaBarsView, timeline: cinemaBarsTimeline},
+  {id: 'corner-notes', describe: 'Footage-led: one to four small tracked labels type on in the corners of the safe area in turn, each with a short hairline: the place, the date, the take, the gear. Keeps the captions.',
+    params: {notes: '1–4 strings ≤ 24 chars (uppercased): top left, top right, bottom left, bottom right; two sit on the diagonal', color: 'paper (default)|primary|accent or #hex (≥ 3:1 on brand bg)', pace: 'seconds per character, 0.02–0.08 (default 0.035)',
+      variant: 'rule|bracket|tick (optional; default: the style\'s variants["corner-notes"], else rule): a hairline over each label, a corner bracket around it, or a short upright beside it', at},
+    events: ['notes', 'note-<i>'], variants: CORNER_NOTES_VARIANTS, resolve: resolveCornerNotes, view: cornerNotesView, timeline: cornerNotesTimeline},
+  {id: 'edge-type', describe: 'Footage-led: heavy capitals run up one edge of the frame, building letter by letter, with a small tracked line beside them: a series, chapter or topic name that leaves the presenter clear.',
+    params: {text: 'string ≤ 18 (uppercased)', sub: 'small line beside it ≤ 36 (optional)', side: 'left (default) | right', color: 'paper (default; primary for block)|primary|accent or #hex (≥ 3:1 on brand bg)', stagger: 'seconds between letters (0–0.12, default 0.05)',
+      variant: 'solid|outline|block (optional; default: the style\'s variants["edge-type"], else solid): filled letters, outlined letters, or letters on a strip of colour', at},
+    events: ['title'], variants: EDGE_TYPE_VARIANTS, resolve: resolveEdgeType, view: edgeTypeView, timeline: edgeTypeTimeline},
+  {id: 'bar-word', describe: 'Footage-led: a thin line opens into a bar the width of a word, the word builds inside it with a small tab label underneath, and it closes back to a line: one term or name worth remembering.',
+    params: {word: 'string ≤ 20, one or two words (uppercased)', label: 'tab under the bar ≤ 28 (optional)', position: 'lower (default, above the caption band) | upper', align: 'left|center', stagger: 'seconds between letters (0–0.1, default 0.04)',
+      variant: 'slab|ink|rule (optional; default: the style\'s variants["bar-word"], else slab): a primary bar, a dark bar with a primary line and tab, or two hairlines straight on the footage', at},
+    events: ['open', 'close'], variants: BAR_WORD_VARIANTS, resolve: resolveBarWord, view: barWordView, timeline: barWordTimeline}
 ];
 
 export const MODULES = Object.fromEntries(DEFINITIONS.map(def => [def.id, {describe: def.describe, params: def.params, events: def.events, timing: TIMING_C[def.id], resolve: def.resolve,

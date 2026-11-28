@@ -1,0 +1,31 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "word",
+  "patch": {
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 16,
+      "platform": "youtube"
+    },
+    "scenes": [
+      {
+        "id": "word",
+        "module": "bar-word",
+        "track": 1,
+        "start": 12.4,
+        "end": 15.6,
+        "params": {
+          "word": "Latency",
+          "label": "The word to know",
+          "variant": "ink",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}

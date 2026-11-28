@@ -100,7 +100,8 @@ export const V1_MODULE_VARIANTS = freeze({
 });
 
 // launchclip.style-seed.v2: v1 plus the lower-third variants, the
-// tactile modules, line-diagram, item-list and audio-visualizer (each variant is drawn by its own key,
+// tactile modules, line-diagram, item-list, audio-visualizer and the frame
+// furniture (cinema-bars, corner-notes, edge-type, bar-word) (each variant is drawn by its own key,
 // so the other picks of a saved seed do not move).
 export const V2_MODULE_VARIANTS = freeze({
   ...V1_MODULE_VARIANTS,
@@ -111,5 +112,9 @@ export const V2_MODULE_VARIANTS = freeze({
   'line-diagram': ['blueprint', 'plain'],
   // orbit needs a subject in params, so a seed never picks it.
   'item-list': ['pills', 'stack', 'fan', 'scatter'],
-  'audio-visualizer': ['bars', 'line', 'ring']
+  'audio-visualizer': ['bars', 'line', 'ring'],
+  'cinema-bars': ['solid', 'rule', 'feather'],
+  'corner-notes': ['rule', 'bracket', 'tick'],
+  'edge-type': ['solid', 'outline', 'block'],
+  'bar-word': ['slab', 'ink', 'rule']
 });
