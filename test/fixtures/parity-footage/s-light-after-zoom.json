@@ -1,0 +1,13 @@
+{
+  "project": "examples/story/subject-light",
+  "mode": "story",
+  "patch": {
+    "scenes": [
+      {"id": "through", "module": "zoom-through", "track": 1, "start": 0.2, "end": 1.4, "params": {}},
+      {"id": "rim", "module": "light-rim", "track": 1, "start": 1.6, "end": 2.9, "params": {}},
+      {"id": "spot", "module": "light-spot", "track": 1, "start": 3.1, "end": 4.4, "params": {}}
+    ]
+  },
+  "times": [0.8, 2.2, 3.7],
+  "threshold": {"ssim": 0.97}
+}
