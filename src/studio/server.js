@@ -1,0 +1,235 @@
+// launchclip studio [workspace]: one local web server with the gallery of the
+// library (/) and the review page of each project under the workspace
+// (/review). It listens on 127.0.0.1 only, serves its own pages, the samples
+// it makes and a project's renders and screenshots, and nothing else. The
+// review page writes notes (src/studio/notes.js); every request that writes
+// must come from a page this server served.
+import { existsSync } from "node:fs";
+import { readFile, readdir, stat } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
+import { catalogue, createSamples } from "./catalogue.js";
+import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
+
+export const STUDIO_PORT = 4400;
+const PAGES = fileURLToPath(new URL("./pages", import.meta.url));
+const VIDEO = /\.(mp4|webm|mov)$/i;
+const BODY_LIMIT = NOTE_LIMITS.shotBytes + 1024;
+
+/**
+ * root + a URL path → the file it names, or null when the path leaves root,
+ * names a dot file or folder, or is not a plain relative path.
+ */
+export function safeJoin(root, relative) {
+  let decoded;
+  try { decoded = decodeURIComponent(String(relative)); } catch { return null; }
+  if (decoded.includes("\0") || decoded.includes("\\")) return null;
+  const parts = decoded.split("/");
+  if (parts.some((part) => part === "" || part.startsWith("."))) return null;
+  const base = path.resolve(root), file = path.resolve(base, ...parts);
+  return file.startsWith(`${base}${path.sep}`) ? file : null;
+}
+
+/** A request that changes something is allowed only from a page of this server. */
+export function writeAllowed(request, port) {
+  const origin = request.headers.origin;
+  return origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`;
+}
+
+/** The Host a browser on this machine sends; anything else is another site's name pointed here. */
+export function hostAllowed(request, port) {
+  return [`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host);
+}
+
+const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
+
+async function renders(project) {
+  const dir = path.join(project, "renders");
+  const out = [];
+  for (const name of await readdir(dir).catch(() => [])) {
+    if (name.startsWith(".") || !VIDEO.test(name)) continue;
+    const info = await stat(path.join(dir, name)).catch(() => null);
+    if (info?.isFile()) out.push({ name, path: `renders/${name}`, modified: info.mtime.toISOString(), bytes: info.size });
+  }
+  return out.sort((a, b) => b.modified.localeCompare(a.modified));
+}
+
+/** Project folders at or under the workspace (three levels down): [{key, dir}], key "." for the workspace itself. */
+export async function findProjects(workspace) {
+  const found = [];
+  let budget = 2000;
+  const walk = async (dir, left) => {
+    if (await isProject(dir)) found.push({ key: path.relative(workspace, dir).split(path.sep).join("/") || ".", dir });
+    if (!left) return;
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
+      await walk(path.join(dir, entry.name), left - 1);
+    }
+  };
+  await walk(workspace, 3);
+  return found;
+}
+
+const sceneLabel = (scene) => {
+  const params = scene.params ?? {};
+  const value = [params.headline, params.title, params.text, params.action, params.quote, params.label, params.value].find((entry) => typeof entry === "string" && entry.trim());
+  return value ? value.trim().slice(0, 80) : "";
+};
+
+async function projectDetail(key, dir) {
+  let story = null, warning = null;
+  if (existsSync(path.join(dir, "storyboard.json"))) {
+    try {
+      // The resolved story: scene times written as anchors become seconds.
+      story = (await (await import("../story_loader.js")).readProjectStory(dir))?.resolved ?? null;
+    } catch (error) {
+      warning = `storyboard.json could not be resolved (${String(error.message).split("\n")[0].slice(0, 200)}); scene times are as written.`;
+      try { story = JSON.parse(await readFile(path.join(dir, "storyboard.json"), "utf8")); } catch { story = null; }
+    }
+  }
+  const scenes = (story?.scenes ?? []).filter((scene) => typeof scene.start === "number" && typeof scene.end === "number")
+    .map((scene) => ({ id: scene.id, module: scene.module ?? "", start: scene.start, end: scene.end, track: Number.isInteger(scene.track) ? scene.track : 0, label: sceneLabel(scene) }));
+  const files = await renders(dir);
+  const notes = await readNotes(dir).catch((error) => { warning = error.message; return { notes: [] }; });
+  return {
+    key, name: key === "." ? path.basename(dir) : key, title: story?.title ?? path.basename(dir),
+    format: story?.format ? { width: story.format.width, height: story.format.height, duration: Number(story.resolved?.duration ?? story.format.duration) || null } : null,
+    scenes, renders: files, latest: files[0] ?? null, notes: notes.notes, notes_file: NOTES_FILE, warning
+  };
+}
+
+async function body(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > BODY_LIMIT) throw Object.assign(new Error("the request is too large"), { status: 413 });
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+/**
+ * Start the studio. options: port (default 4400; the next free one is taken
+ * when it is in use), open (open a browser; default true).
+ * → {url, review, port, workspace, close}
+ */
+export async function startStudio(workspacePath = ".", options = {}, adapters = {}) {
+  const workspace = path.resolve(String(workspacePath));
+  if (!(await stat(workspace).catch(() => null))?.isDirectory()) throw new Error(`${workspace} is not a folder`);
+  const samples = await createSamples();
+  let port = 0;
+
+  const json = (response, status, value) => {
+    const text = JSON.stringify(value);
+    response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(text) });
+    response.end(text);
+  };
+  // Fonts, sample assets and the animation library never change while the server runs: a tile does not fetch them again.
+  const kept = (response) => { const head = response.writeHead.bind(response); response.writeHead = (status, headers) => head(status, { ...headers, "Cache-Control": "private, max-age=86400" }); return response; };
+  const file = (root, relative, request, response) => serveFile(root, { url: `/${relative.split(path.sep).map(encodeURIComponent).join("/")}`, method: request.method, headers: request.headers }, response);
+  const project = async (url) => {
+    const key = url.searchParams.get("p") ?? ".";
+    const dir = key === "." ? workspace : safeJoin(workspace, key);
+    if (!dir || !(await stat(dir).catch(() => null))?.isDirectory() || !(await isProject(dir))) throw fail(404, "no such project");
+    return { key, dir };
+  };
+
+  async function handle(request, response) {
+    if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
+    const url = new URL(request.url, `http://127.0.0.1:${port}`);
+    const route = url.pathname;
+    const reading = request.method === "GET" || request.method === "HEAD";
+    if (!reading && !writeAllowed(request, port)) throw fail(403, "writes are accepted from the studio's own pages only");
+
+    if (reading) {
+      if (route === "/" || route === "/review") return file(PAGES, route === "/" ? "gallery.html" : "review.html", request, response);
+      if (route.startsWith("/static/")) {
+        const target = safeJoin(PAGES, route.slice(8));
+        if (!target) throw fail(404, "not found");
+        return file(PAGES, path.relative(PAGES, target), request, response);
+      }
+      if (route === "/vendor/gsap.min.js") {
+        const library = gsapFile();
+        if (!library) throw fail(404, "not found");
+        return file(path.dirname(library), path.basename(library), request, kept(response));
+      }
+      if (route === "/api/catalogue") return json(response, 200, await catalogue());
+      if (route.startsWith("/sample/")) {
+        const target = safeJoin(samples.root, route.slice(8));
+        const [kind, name, ...deeper] = route.slice(8).split("/");
+        if (!target || !kind || !name) throw fail(404, "not found");
+        // <kind>/<name>.<ext> is a sample, made on demand; anything deeper is a font or asset its page loads.
+        if (!deeper.length) await samples.file(kind, decodeURIComponent(name));
+        return file(samples.root, path.relative(samples.root, target), request, deeper.length ? kept(response) : response);
+      }
+      if (route === "/api/projects") {
+        const all = await findProjects(workspace);
+        return json(response, 200, { workspace: path.basename(workspace), projects: await Promise.all(all.map(async ({ key, dir }) => {
+          const notes = await readNotes(dir).catch(() => ({ notes: [] }));
+          const latest = (await renders(dir))[0] ?? null;
+          return { key, name: key === "." ? path.basename(dir) : key, latest, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
+        })) });
+      }
+      if (route === "/api/project") {
+        const { key, dir } = await project(url);
+        return json(response, 200, await projectDetail(key, dir));
+      }
+      if (route.startsWith("/media/")) {
+        const { dir } = await project(url);
+        const relative = route.slice(7);
+        const target = safeJoin(dir, relative);
+        // Of a project, only its renders and the screenshots on its notes are served.
+        const allowed = target && ((relative.startsWith("renders/") && VIDEO.test(target)) || (relative.startsWith(`${SHOTS_DIR}/`) && /\.(png|jpe?g)$/i.test(target)));
+        if (!allowed) throw fail(404, "not found");
+        return file(dir, path.relative(dir, target), request, response);
+      }
+      throw fail(404, "not found");
+    }
+
+    const { dir } = await project(url);
+    if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)) });
+    if (request.method === "POST" && route === "/api/notes") {
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the note is not JSON"); }
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw fail(400, "the note is not an object");
+      const { note, mark, scene, start, end, shots, render } = fields;
+      return json(response, 201, await addNote(dir, { note, mark, scene, start, end, shots, render, author: "page" }).catch((error) => { throw fail(400, error.message); }));
+    }
+    const id = /^\/api\/notes\/(n\d+)$/.exec(route)?.[1];
+    if (id && request.method === "DELETE") return json(response, 200, await removeNote(dir, id).catch((error) => { throw fail(404, error.message); }));
+    if (id && request.method === "POST" && url.searchParams.get("do") === "reopen") return json(response, 200, await reopenNote(dir, id).catch((error) => { throw fail(404, error.message); }));
+    throw fail(404, "not found");
+  }
+
+  const server = http.createServer((request, response) => {
+    handle(request, response).catch((error) => {
+      if (response.headersSent) { response.end(); return; }
+      json(response, error.status ?? 500, { error: error.status ? error.message : String(error.message ?? error).replace(/\s*\n\s*/g, " ").slice(0, 300) });
+    });
+  });
+  const wanted = options.port == null ? STUDIO_PORT : Number(options.port);
+  if (!Number.isInteger(wanted) || wanted < 0 || wanted > 65535) throw new Error("--port must be a port number");
+  port = await listen(server, wanted);
+  const url = `http://127.0.0.1:${port}/`;
+  const projects = await findProjects(workspace);
+  const review = projects.length ? `${url}review${projects.length === 1 ? `?p=${encodeURIComponent(projects[0].key)}` : ""}` : null;
+  if (options.open !== false) await (adapters.open ?? openBrowser)(review && projects.length === 1 ? review : url);
+  return {
+    url, review, port, workspace, projects: projects.map((entry) => entry.key),
+    close: async () => { await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }); await samples.close(); }
+  };
+}
+
+export function formatStudioSummary(result) {
+  return [
+    `gallery: ${result.url}`,
+    result.review ? `review:  ${result.review}${result.projects.length > 1 ? ` (${result.projects.length} projects)` : ""}` : `review:  no project under ${result.workspace} yet (a folder with storyboard.json or renders/)`,
+    "notes left on the review page: launchclip notes list <project>",
+    "Ctrl+C stops it"
+  ].join("\n") + "\n";
+}
