@@ -4,7 +4,13 @@
 
 ### Added
 
-- Shoot blocks: film several videos in one sitting. `shoot-plan.json`
+- Shoot blocks: film several videos in one sitting. `launchclip shoot ideas
+  <block> "<theme>"` proposes a batch of ideas for a brand, scores each hook
+  with the scorer behind `launchclip score` and picks the best; `launchclip
+  shoot plan <block> --write` writes each picked idea's script with make's
+  script pass and cuts the filmed ones into scenes. The
+  `launchclip-shoot-block` skill takes an agent through the same flow.
+  `shoot-plan.json`
   (`launchclip.shoot-plan.v1`) holds a block's setups and, for each filmed
   video, its scenes: lines, cue, framing, shot size, seconds and B-roll
   requests. `launchclip shoot plan <block>` checks it (a filmed video's scenes

@@ -6,6 +6,7 @@ once. Everything runs on your machine.
 
 ```text
 my-block/
+  ideas.json          the ideas proposed, their scores, and which are picked
   shoot-plan.json     the videos, their scripts, and the scenes to film
   SHOOT-SHEET.md      the sheet, written by `launchclip shoot sheet`
   footage/            the files from your camera
@@ -14,10 +15,68 @@ my-block/
   videos/<id>/        one project per video: its footage, its draft, its review notes
 ```
 
+## Start from a theme
+
+With your agent, say what the block is about and it does the rest of this
+page with you: the `launchclip-shoot-block` skill
+(`launchclip skills install --agent claude --skill launchclip-shoot-block`).
+Headless, three commands get you to a plan:
+
+```bash
+launchclip shoot ideas my-block "A week at the yard in winter" --brand "A small livery yard; for owners of one or two horses"
+```
+
+```text
+A week at the yard in winter: 10 ideas, 5 picked
+
+[x] what-a-vet-bill-hides  passed  faceless, data-explainer
+    What a vet bill hides
+    "A vet bill has 4 parts, and only 1 of them is the vet."
+[x] the-gate-latch-trick  passed  filmed, short-form
+    …
+[ ] why-we-stopped-rugging  failed  filmed, story
+    Why we stopped rugging
+    "We stopped rugging."
+    fails specific_claim
+```
+
+Each idea is **filmed** or **faceless**, has one of the
+script formats of `launchclip make --format`, and a hook. Every hook is scored by the same
+[scorer](scoring.md) as `launchclip score`, against the starter rubric or your
+own (`--rubric`); the rubric's questions are also what the writer is told to
+meet. The best five that did not fail are picked. `--collection <id>` takes
+the brand from a [collection](collections.md): its title and its `RULES.md`.
+Without the scorer's key the ideas are still written, and say plainly that
+they are not scored.
+
+Choose your own five to ten, in the order you want them numbered:
+
+```bash
+launchclip shoot pick my-block the-gate-latch-trick,what-a-vet-bill-hides,three-feeding-mistakes
+```
+
+Then say where you can film, in your own words:
+
+```bash
+launchclip shoot plan my-block --write --duration 40 \
+  --setups "My desk by the window, phone on a tripod, clip-on microphone. Also the yard gate, handheld."
+```
+
+This writes a script for each picked idea with the same script pass and
+checks as `launchclip make`, then cuts each filmed script into scenes: where
+each scene starts and ends, its setup, how to say it, the framing, and any
+B-roll worth filming. The lines of a scene are cut from the script itself, so
+they cannot drift from it. The scripts are kept in `ideas.json`; read them
+before you film, and edit `shoot-plan.json` freely: the check below tells you
+if a scene and its script fall out of step.
+
+Ideas and scripts need a model, as `launchclip make` does (`launchclip doctor
+--models`); a local one works (`--model ollama:<model>`).
+
 ## The plan
 
-`shoot-plan.json` is written by your agent (or by hand) and checked by
-LaunchClip:
+`shoot-plan.json` is written by `shoot plan --write`, by your agent, or by
+hand, and checked by LaunchClip:
 
 ```bash
 launchclip shoot plan my-block
