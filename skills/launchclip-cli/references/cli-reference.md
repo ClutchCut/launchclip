@@ -1251,13 +1251,13 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `skills path`: Print the path of a bundled skill.
 
   ```text
-  launchclip skills path [launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design]
+  launchclip skills path [launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|launchclip-shoot-block]
   ```
 
 - `skills install`: Install the bundled skills for Codex or Claude.
 
   ```text
-  launchclip skills install --agent codex|claude [--skill launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|all] [--force]
+  launchclip skills install --agent codex|claude [--skill launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|launchclip-shoot-block|all] [--force]
   ```
 
 - `style create`: Create a style pack from a video, a style directory or reference media.
@@ -1778,10 +1778,23 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip studio [workspace] [--port 4400] [--no-open] [--lan] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, the review page of each project and the shoot sheet of each shoot block under the workspace, on 127.0.0.1; --lan also gives the shoot sheet, read-only, to devices on the local network
   ```
 
-- `shoot plan`: Check a block's shoot-plan.json (schema launchclip.shoot-plan.v1): setups, and for each filmed video its scenes, each with the lines to say, a cue, framing, shot size, seconds and optional B-roll requests. A filmed video's scenes must say its script word for word, in order; every problem is listed with where it is. Exits 1 on a plan that cannot be filmed.
+- `shoot ideas`: Propose a batch of short-video ideas on a theme for a brand (--collection takes its title, kind and RULES.md; --brand is a line on who the videos are from and for). Each idea has a title, a hook, an angle, a script format (short-form, promo, explainer, data-explainer, story) and a kind: filmed (said to camera) or faceless (voiceover and graphics). Every hook is scored by the scorer behind launchclip score against --rubric (default: the starter rubric), whose questions are also the writer's rules; ideas are ranked passed, review, failed, and the best --pick that did not fail are picked. Without the scorer's key the ideas are written and marked not scored. Needs a model, like launchclip make.
+
+  ```text
+  launchclip shoot ideas <block> "<theme>" [--collection <id|dir> | --brand "..."] [--count 10] [--pick 5] [--rubric <rubric.json>] [--model provider:model] [--scorer-model <model>] [--json] # propose a batch of video ideas, score each hook with the scorer, pick the best; writes ideas.json
+  ```
+
+- `shoot pick`: Set which ideas of ideas.json the block makes. The order given is the order the videos are numbered in, which is what a slate says.
+
+  ```text
+  launchclip shoot pick <block> <id>,<id>,… [--json] # choose which ideas are in the block, in the order they are numbered
+  ```
+
+- `shoot plan`: With --write: write a script for each picked idea with make's script pass and its checks (one repair pass), then cut each filmed script into scenes: the model chooses where scenes start and end, their setup, cue, framing, shot and B-roll, from your own description of where you can film (--setups); the lines themselves are cut from the script, so they cannot differ from it. Scripts are kept in ideas.json, so a stopped run carries on. Without --write: check a block's shoot-plan.json (schema launchclip.shoot-plan.v1): setups, and for each filmed video its scenes, each with the lines to say, a cue, framing, shot size, seconds and optional B-roll requests. A filmed video's scenes must say its script word for word, in order; every problem is listed with where it is. Exits 1 on a plan that cannot be filmed.
 
   ```text
   launchclip shoot plan <block> [--json]             # check shoot-plan.json: every filmed video's scenes say its script word for word
+  launchclip shoot plan <block> --write --setups "<where you can film>" [--duration 45] [--model provider:model] [--again] # write each picked idea's script and the shoot plan
   ```
 
 - `shoot sheet`: Merge every filmed video's scenes into one shoot sheet ordered by setup, so everything filmed in one place is filmed together, with the slate to say before each take and a time estimate. Prints it and writes SHOOT-SHEET.md in the block. launchclip studio <block> shows the same sheet as cue cards and as a page that prints.

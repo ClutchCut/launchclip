@@ -135,7 +135,8 @@ export const SKILLS = [
 
 // Skills that are the same for every renderer: skill name → its folder in skills-src/.
 export const STANDALONE_SKILLS = Object.freeze({
-  'launchclip-character-design': 'character-design'
+  'launchclip-character-design': 'character-design',
+  'launchclip-shoot-block': 'shoot-block'
 });
 
 const INCLUDE = /^<!-- include: (\S+) -->$/;
