@@ -4,17 +4,40 @@
 import path from "node:path";
 import { writeFileAtomic } from "../atomic_write.js";
 import { SHEET_FILE, readPlan } from "./block.js";
+import { formatIdeas, pickIdeas, proposeIdeas, writePlan } from "./ideas.js";
 import { blockVideos, formatMake, makeBlock } from "./make.js";
 import { sheetMarkdown, shootSheet } from "./plan.js";
 import { assignTake, formatIngest, ingestFootage, readTakes, takesReport } from "./takes.js";
 
-export const SHOOT_ACTIONS = Object.freeze(["plan", "sheet", "ingest", "assign", "make", "status"]);
+export const SHOOT_ACTIONS = Object.freeze(["ideas", "pick", "plan", "sheet", "ingest", "assign", "make", "status"]);
 
 /** → {text, json, failed?}: what to print, and whether the command exits 1. */
 export async function runShootCommand([action, target, ...more], flags = {}, io = {}) {
   if (!SHOOT_ACTIONS.includes(action)) throw new Error(`launchclip shoot ${SHOOT_ACTIONS.join("|")} <block>`);
   if (!target) throw new Error(`launchclip shoot ${action} needs the block folder`);
   const block = path.resolve(target);
+  if (action === "ideas") {
+    let brand = typeof flags.brand === "string" ? flags.brand : null, rules = null;
+    if (flags.collection) {
+      // A collection is the brand: its title and kind, and its RULES.md.
+      const { collectionDir } = await import("../collection_cli.js");
+      const { loadCollection, readRules } = await import("../collection.js");
+      const collection = await loadCollection(collectionDir(flags.collection));
+      brand = [`${collection.doc.title} (a ${collection.doc.kind})`, brand].filter(Boolean).join(". ");
+      rules = (await readRules(collection))?.text ?? null;
+    }
+    const doc = await proposeIdeas(block, more.join(" "), { count: flags.count, pick: flags.pick, brand, rules, rubric: flags.rubric, model: flags.model, scorerModel: flags["scorer-model"] }, io.ideas);
+    return { json: doc, text: formatIdeas(doc) };
+  }
+  if (action === "pick") {
+    const doc = await pickIdeas(block, String(more[0] ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+    return { json: doc, text: formatIdeas(doc) };
+  }
+  if (action === "plan" && flags.write) {
+    const written = await writePlan(block, { setups: flags.setups, seconds: flags.duration, model: flags.model, again: Boolean(flags.again) }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.ideas });
+    const flagged = written.scripts.filter((script) => !script.ok);
+    return { json: written, text: [`written: ${written.file}`, ...written.warnings.map((line) => `note: ${line}`), ...flagged.map((script) => `note: the script of ${script.id} still fails a script check after one repair (${script.errors[0]}); read it in ${target}/ideas.json before you film`), `next: launchclip shoot sheet ${target}`].join("\n") + "\n" };
+  }
   if (action === "ingest") {
     const report = await ingestFootage(block, { from: more[0], model: flags["recording-model"] }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.ingest });
     return { json: report, text: formatIngest(report) };

@@ -55,7 +55,7 @@ test("shoot plan and shoot sheet read the block, and a plan that cannot be filme
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(broken));
   await assert.rejects(cli("shoot", "sheet", block), /shoot-plan\.json cannot be filmed yet \(1 problem\):\n  - video feed: the scenes do not say the script word for word: the script goes on after the last scene/);
   await assert.rejects(cli("shoot", "plan", path.dirname(block)), /is not a shoot block: it has no shoot-plan\.json/);
-  await assert.rejects(cli("shoot", "film", block), /launchclip shoot plan\|sheet/);
+  await assert.rejects(cli("shoot", "film", block), /launchclip shoot ideas\|pick\|plan\|sheet/);
 });
 
 test("the studio serves the shoot sheet of each block, and a broken plan as its problems", async (t) => {

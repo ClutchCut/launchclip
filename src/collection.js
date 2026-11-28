@@ -347,7 +347,7 @@ function canonicalJson(value) {
   return JSON.stringify(value ?? null);
 }
 
-async function readRules(collection) {
+export async function readRules(collection) {
   if (!collection.doc.rules) return null;
   const file = insideCollection(collection, collection.doc.rules, "rules");
   if (!existsSync(file)) throw new Error(`rules file ${file} does not exist; write it or set "rules": null in ${collection.file}`);
