@@ -11,7 +11,7 @@ my-block/
   footage/            the files from your camera
   takes.json          every take, and the video and scene it belongs to
   INGEST-REPORT.md    what matched, what is unclear, what is still to film
-  videos/<id>/        one project per video
+  videos/<id>/        one project per video: its footage, its draft, its review notes
 ```
 
 ## The plan
@@ -231,3 +231,65 @@ adds a partial retake after the scene's main take.
 `launchclip shoot status my-block` prints the report again at any time. Run
 `ingest` again after adding footage: only new files are transcribed, and take
 ids, marks and anything you assigned by hand stay as they are.
+
+## Make the block
+
+```bash
+launchclip shoot make my-block --aspect 9:16
+```
+
+```text
+made     feed     my-block/videos/feed/renders/draft.mp4
+made     numbers  my-block/videos/numbers/renders/draft.mp4
+waiting  gate     no take yet for scene s2
+review the drafts: launchclip studio my-block
+```
+
+Every video goes through [`launchclip make`](headless.md) in its own project
+under `videos/`:
+
+- **A filmed video.** Its chosen takes are joined in scene order, slates and
+  spare takes left out, into one recording. Make treats it like any
+  [raw recording](raw-footage.md): pauses, fillers and repeated lines are
+  edited out, and the video is built on what you said. B-roll you filmed is
+  put beside it with a note of the phrase it plays under.
+- **A faceless video.** Its script is voiced exactly as written, and make
+  builds the pictures on that voiceover. It needs no footage, so it can be
+  made before you film anything: `launchclip shoot make my-block --only numbers`.
+
+A filmed video **waits** while a scene has no take, or while an ambiguous take
+may belong to it. The rest of the block is made.
+
+Flags that are not `shoot make`'s own go to every make, so the block shares a
+look: `--aspect`, `--style`, `--renderer`, `--model`, `--voice`, `--quality`.
+
+**How many at once.** Videos are planned a few at a time (`--jobs`, by default
+the machine's plan slots). Renders, the voice and local models take their turn
+in the [machine queue](capacity-and-queue.md), so a block never asks more of
+the machine than one make would: `launchclip queue` shows what is running.
+
+**Disk.** Before anything starts, the free disk is checked against what the
+block needs: 0.4 GB for each video, the footage it uses twice over, and 2 GB
+spare. A block that does not fit is refused, and says so:
+
+```text
+This block needs about 4.1 GB free (4 videos at 0.4 GB, 0.3 GB of footage 2
+times over, 2 GB spare) and my-block has 1.5 GB. Nothing was started. Free
+2.6 GB, or make fewer at a time: --only feed
+```
+
+**Running it again** makes only the videos whose takes or script have changed
+since their draft; `--again` makes them all anew.
+
+## Review
+
+The drafts are ordinary projects, so they appear on the
+[studio's review page](studio.md):
+
+```bash
+launchclip studio my-block
+```
+
+Leave notes on a scene or a time range; your agent picks them up and answers
+them, as for any other draft. `launchclip shoot status my-block` shows where
+every video stands.

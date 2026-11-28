@@ -19,7 +19,12 @@
   B-roll going to the request it fits. A take that could be two things is
   reported as ambiguous and never used until it is settled with `launchclip
   shoot assign` or in the studio's Takes view; `launchclip shoot status`
-  shows what is still to film. See docs/guide/shoot-block.md.
+  shows what is still to film. `launchclip shoot make <block>` takes every
+  video through `launchclip make`, a few at a time and through the machine
+  queue: a filmed video from its chosen takes joined in scene order, a
+  faceless one from its script voiced as written. A video whose footage is
+  not settled waits, and a block the free disk cannot hold is refused with
+  the figure it needs. See docs/guide/shoot-block.md.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption
