@@ -95,10 +95,11 @@ async function sceneIds(dir) {
  * options: wait (seconds to hold for a reply when none is waiting), settleMs (leave
  * a render that changed more recently than this for the next pass),
  * baseline (on a workspace never seen before, record the renders already
- * there as sent instead of sending them).
+ * there as sent instead of sending them), only (send for this project key
+ * and the ones under it, nothing else).
  * → {sent, notes, answered, problems}
  */
-export async function syncReview(workspacePath, channel, { wait = 0, settleMs = 0, baseline = false } = {}, adapters = {}) {
+export async function syncReview(workspacePath, channel, { wait = 0, settleMs = 0, baseline = false, only = null } = {}, adapters = {}) {
   const workspace = path.resolve(String(workspacePath));
   if (!channel.chats.length) throw new Error(`no chat is allow-listed for ${channel.name}; launchclip notes chats lists the chats that have written to the bot`);
   const compress = adapters.compress ?? compressPreview;
@@ -168,7 +169,7 @@ export async function syncReview(workspacePath, channel, { wait = 0, settleMs = 
     async function sendNew() {
       for (const { key, dir } of await findProjects(workspace)) {
         const latest = (await renders(dir))[0];
-        if (!latest || now() - Date.parse(latest.modified) < settleMs) continue;
+        if (!latest || (settleMs && now() - Date.parse(latest.modified) < settleMs) || (only && key !== only && !key.startsWith(`${only}/`))) continue;
         const was = state.sent[key];
         const current = was && was.render === latest.path && was.modified === latest.modified && was.bytes === latest.bytes;
         if (fresh && baseline) { state.sent[key] = { render: latest.path, modified: latest.modified, bytes: latest.bytes, chats: [...channel.chats] }; continue; }
@@ -233,6 +234,21 @@ export async function syncReview(workspacePath, channel, { wait = 0, settleMs = 
   } finally {
     await lock.release();
   }
+}
+
+/**
+ * Where a folder's review state lives: the nearest folder at or above it
+ * (six levels up at most) that has already been reviewed over this channel,
+ * else the folder itself. One bot has one queue of replies, so a project
+ * inside a watched folder must share that folder's record of what was read.
+ * → {workspace, only} (only: the folder's key inside the workspace, or null)
+ */
+export function reviewHome(folderPath, name) {
+  const folder = path.resolve(String(folderPath));
+  for (let dir = folder, level = 0; level <= 6 && path.dirname(dir) !== dir; dir = path.dirname(dir), level += 1) {
+    if (existsSync(path.join(stateDir(dir), `${name}.json`))) return { workspace: dir, only: path.relative(dir, folder).split(path.sep).join("/") || null };
+  }
+  return { workspace: folder, only: null };
 }
 
 /** A pass report as lines; "" when nothing happened. */

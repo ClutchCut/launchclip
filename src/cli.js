@@ -322,15 +322,20 @@ export async function runCli(argv, io = {}) {
       if (report.json?.problems?.length) process.exitCode = 1;
       return;
     } else if (command === "unattended") {
-      const { runUnattended } = await import("./unattended.js");
+      const { runUnattended, stopUnattended } = await import("./unattended.js");
       const workspace = required(positionals[0], "workspace folder");
+      if (flags.stop) {
+        const pid = await stopUnattended(workspace);
+        stdout.write(pid ? `stopped the run with pid ${pid}\n` : "no run is going on this workspace\n");
+        return;
+      }
       // The review chat is used when a bot token is set (the workspace's .env counts); without one the run only makes drafts.
       (await import("./env.js")).loadDotEnv(workspace);
       const { createTelegramChannel, telegramConfig } = await import("./studio/telegram.js");
       const channel = productionAdapters.unattended?.channel ?? (process.env.TELEGRAM_BOT_TOKEN ? createTelegramChannel(telegramConfig()) : null);
       const report = await runUnattended(workspace, { agent: typeof flags.agent === "string" ? flags.agent : undefined, minFreeGb: flags["min-free-gb"], channel }, { log: (line) => stdout.write(`${new Date().toISOString()} ${line}\n`), ...productionAdapters.unattended });
       if (flags.json) stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-      if (report.status === "disk-full" || report.failed.length) process.exitCode = 1;
+      if (report.status === "disk-full" || report.status === "stopped" || report.failed.length) process.exitCode = 1;
       return;
     } else if (command === "preview") {
       const { buildPreview, servePreview, formatPreviewSummary } = await import("./preview.js");
@@ -844,7 +849,7 @@ export function parseFlags(args) {
       index += 1;
       continue;
     }
-    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all") {
+    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop") {
       flags[name] = true;
       continue;
     }

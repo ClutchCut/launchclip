@@ -23,8 +23,10 @@ export const MIN_FREE_GB = 5;
 const REVIEW_NOTES_FILE = "review-notes.md";
 const NEVER_PUBLISH = "Do not publish, post, upload or send the video anywhere, and do not render a final: this run only makes drafts for a person to review.";
 
-const runCommand = (command, args, { cwd, input, shell = false } = {}) => new Promise((resolve, reject) => {
-  const child = spawn(command, args, { cwd, shell, stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"] });
+// Started in a process group of its own, so stopping the run can stop everything it started.
+const runCommand = (command, args, { cwd, input, shell = false, started } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(command, args, { cwd, shell, detached: process.platform !== "win32", stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"] });
+  started?.(child);
   child.on("error", reject);
   child.on("close", (code) => resolve(code ?? 1));
   if (input !== undefined) child.stdin.end(input);
@@ -40,12 +42,24 @@ async function brief(dir) {
 
 const folders = async (dir) => (await readdir(dir, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name).sort();
 
+/** Stop the run that is going on a workspace, and what it started. → the pid stopped, or null when none is going. */
+export async function stopUnattended(workspacePath) {
+  const owner = await readFile(path.join(path.resolve(String(workspacePath)), ".launchclip", "unattended.lock"), "utf8").then(JSON.parse, () => null);
+  if (!Number.isInteger(owner?.pid)) return null;
+  try {
+    // Windows has no signal a process can act on: the whole tree is ended instead.
+    if (process.platform === "win32") await new Promise((resolve) => spawn("taskkill", ["/PID", String(owner.pid), "/T", "/F"], { stdio: "ignore" }).on("close", resolve).on("error", resolve));
+    else process.kill(owner.pid, "SIGTERM");
+  } catch { return null; }
+  return owner.pid;
+}
+
 /**
  * options: agent (a shell command that reads its task on standard input and
  * does the work, instead of launchclip make), minFreeGb, channel (a review
  * channel, or null). Extra launchclip make flags for every draft are read
  * from <workspace>/make-flags.txt ("--aspect 9:16 --duration 45").
- * → {status: "done" | "skipped" | "disk-full", lines, made, revised, failed}
+ * → {status: "done" | "skipped" | "disk-full" | "stopped", made, revised, failed}
  */
 export async function runUnattended(workspacePath, options = {}, adapters = {}) {
   const workspace = path.resolve(String(workspacePath));
@@ -76,6 +90,15 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
       log(error.code === "LOCKED" ? `review: launchclip notes watch is running on this folder; it sends and collects (${when})` : `review: ${error.message}`);
     }
   };
+
+  // Stopping the run (kill, Ctrl+C) stops the make or the agent it started, and ends the run after it.
+  let child = null, stopped = false;
+  const stop = () => {
+    stopped = true;
+    try { if (child) process.platform === "win32" ? child.kill() : process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+  };
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, stop);
+  const started = (process) => { child = process; };
 
   try {
     await review("before the run");
@@ -119,27 +142,30 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
           ? `The draft video project ${path.relative(workspace, item.project)} has open review notes from its reviewer:\n\n${shown}\n\nApply each one to the project, render the draft again (launchclip finish ${path.relative(workspace, item.project)}), then answer each note with: launchclip notes done <id> ${path.relative(workspace, item.project)} --reply "what changed". ${NEVER_PUBLISH}`
           : `Make a draft video from the footage and files in ${path.relative(workspace, source)} into the project folder ${path.relative(workspace, item.project)}. The brief:\n\n${text}\n\nUse the LaunchClip create-video skill if you have it, otherwise launchclip make with --assets and --out. Render a draft (renders/draft.mp4) and stop. ${NEVER_PUBLISH}`;
         log(`${item.name}: ${item.kind === "revise" ? `${item.notes.length} open note(s) to the agent` : "new brief to the agent"}`);
-        code = await exec(options.agent, [], { cwd: workspace, input: `${task}\n`, shell: true });
+        code = await exec(options.agent, [], { cwd: workspace, input: `${task}\n`, shell: true, started });
       } else {
         if (item.kind === "revise" && !text) { log(`${item.name}: inbox/${item.name}/brief.md is gone, so the draft cannot be remade; its notes stay open`); report.failed.push(item.name); continue; }
         // make reads .md files in the assets folder as part of the brief, so the notes reach the script and the plan.
         if (item.kind === "revise") await writeFileAtomic(path.join(source, REVIEW_NOTES_FILE), `# Review notes on the last draft\n\nThe reviewer watched the last draft and asked for these changes. Apply each one.\n\n${item.notes.map((note) => `- ${noteWhere(note)}: ${note.note.replace(/\s*\n\s*/g, " ")}`).join("\n")}\n`);
         log(`${item.name}: ${item.kind === "revise" ? `remaking with ${item.notes.length} open note(s)` : "making a draft"}`);
-        code = await exec(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", text, "--assets", source, "--out", item.project, ...(item.kind === "revise" ? ["--replan"] : []), ...makeFlags], { cwd: workspace });
+        code = await exec(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", text, "--assets", source, "--out", item.project, ...(item.kind === "revise" ? ["--replan"] : []), ...makeFlags], { cwd: workspace, started });
         // 0: finished. 2: rendered, with a gate still failing; a person reviewing it is the point.
-        if (item.kind === "revise" && (code === 0 || code === 2)) {
+        if (item.kind === "revise" && !stopped && (code === 0 || code === 2)) {
           for (const note of item.notes) await replyNote(item.project, note.id, `Remade the draft with this note in the brief${code === 2 ? " (a quality gate still fails: see MAKE.json)" : ""}. Watch the new draft to see whether it landed.`);
         }
       }
+      child = null;
+      if (stopped) { log(`${item.name}: stopped`); report.status = "stopped"; break; }
       if (code === 0 || (code === 2 && !options.agent)) (item.kind === "revise" ? report.revised : report.made).push(item.name);
       else { report.failed.push(item.name); log(`${item.name}: ${options.agent ? "the agent" : "launchclip make"} exited ${code}`); }
     }
 
     await writeFileAtomic(stateFile, `${JSON.stringify(state)}\n`);
-    await review("after the run");
-    log(`run over: ${report.made.length} made, ${report.revised.length} revised, ${report.failed.length} failed${report.status === "disk-full" ? ", stopped for disk space" : ""}`);
+    if (!stopped) await review("after the run");
+    log(`run over: ${report.made.length} made, ${report.revised.length} revised, ${report.failed.length} failed${report.status === "disk-full" ? ", stopped for disk space" : report.status === "stopped" ? ", stopped before the end" : ""}`);
     return report;
   } finally {
+    for (const signal of ["SIGINT", "SIGTERM"]) process.off(signal, stop);
     await lock.release();
   }
 }

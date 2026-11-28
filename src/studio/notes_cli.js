@@ -28,7 +28,7 @@ export async function runNotesCommand(args = [], flags = {}, io = {}) {
       const chats = await channel.listChats();
       return { text: chats.length ? `${chats.map((chat) => `${chat.id}  ${chat.name}`).join("\n")}\n\nAllow one: TELEGRAM_REVIEW_CHATS=${chats[0].id} in your environment or .env\n` : "No chat has written to the bot lately. Open the bot in Telegram, send it any message, and run this again.\n", json: chats };
     }
-    const { formatSync, syncReview, watchReview } = await import("./remote.js");
+    const { formatSync, reviewHome, syncReview, watchReview } = await import("./remote.js");
     if (action === "watch") {
       io.stdout?.write(`watching ${folder}: each new render goes to ${channel.chats.length} chat(s) on ${channel.name}; renders already here are not sent. Ctrl+C stops it\n`);
       await watchReview(folder, channel, { signal: io.signal, log: (text) => io.stdout?.write(text) });
@@ -37,9 +37,11 @@ export async function runNotesCommand(args = [], flags = {}, io = {}) {
     const wait = flags.wait === undefined ? 0 : Number(flags.wait);
     if (!Number.isFinite(wait) || wait < 0) throw new Error("--wait takes a number of seconds");
     // Send first, then listen: one held request is at most 50 s, so a long wait is several passes.
-    let report = await syncReview(folder, channel);
+    // A project inside a folder that is already reviewed uses that folder's record.
+    const { workspace, only } = reviewHome(folder, channel.name);
+    let report = await syncReview(workspace, channel, { only });
     for (let left = wait; left > 0; left -= 50) {
-      const more = await syncReview(folder, channel, { wait: Math.min(left, 50) });
+      const more = await syncReview(workspace, channel, { only, wait: Math.min(left, 50) });
       report = Object.fromEntries(Object.keys(report).map((key) => [key, [...report[key], ...more[key]]]));
     }
     return { text: formatSync(report) || "Nothing new to send and no replies waiting.\n", json: report };

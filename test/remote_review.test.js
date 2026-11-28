@@ -2,6 +2,7 @@
 // real API.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, stat, truncate, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -276,6 +277,14 @@ test("end to end through the CLI: sent once, a reply is a note, notes list shows
   assert.equal(back.chat_id, ME);
   // Posted once.
   assert.equal(await run("notes", "send", root), "Nothing new to send and no replies waiting.\n");
+  // One project of a folder that is already reviewed: the folder's record is used, and only that project is sent.
+  await mkdir(path.join(root, "second", "renders"), { recursive: true });
+  await writeFile(path.join(root, "second", "renders", "draft.mp4"), "two");
+  await writeFile(path.join(project, "renders", "final.mp4"), "a newer render");
+  await utimes(path.join(project, "renders", "final.mp4"), new Date(), new Date(Date.now() + 2000));
+  assert.equal(await run("notes", "send", path.join(root, "second")), `sent second renders/draft.mp4 to chat ${ME}\n`);
+  assert.ok(!existsSync(path.join(root, "second", ".launchclip")), "no second record of what was read");
+  assert.equal(await run("notes", "send", root), `sent demo renders/final.mp4 to chat ${ME}\n`);
   // --json is the report.
   assert.deepEqual(JSON.parse(await run("notes", "send", root, "--json")), { sent: [], notes: [], answered: [], problems: [] });
 });
