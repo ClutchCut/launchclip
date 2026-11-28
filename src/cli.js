@@ -21,7 +21,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "notes", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "module", "subject", "story", "finish", "preview", "publish-manifest", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
+const COMMANDS = new Set(["studio", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "module", "subject", "story", "finish", "preview", "publish-manifest", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -76,8 +76,8 @@ export async function runCli(argv, io = {}) {
   // launchclip sound fetch <target> [flags]
   const soundTarget = command === "sound" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const soundInvocation = command === "sound" ? { action: firstArg, target: soundTarget, flagArgs: soundTarget ? rest.slice(1) : rest } : null;
-  // studio [workspace] and notes <action> [id] [project]: positionals first, then flags.
-  const positionals = command === "studio" || command === "notes" ? commandArgs.slice(0, commandArgs.findIndex((arg) => arg.startsWith("--")) === -1 ? commandArgs.length : commandArgs.findIndex((arg) => arg.startsWith("--"))) : null;
+  // studio [workspace], notes <action> [id] [project] and unattended <workspace>: positionals first, then flags.
+  const positionals = command === "studio" || command === "notes" || command === "unattended" ? commandArgs.slice(0, commandArgs.findIndex((arg) => arg.startsWith("--")) === -1 ? commandArgs.length : commandArgs.findIndex((arg) => arg.startsWith("--"))) : null;
   const collectionInvocation = command === "collection" || command === "recipe" ? parseCollectionInvocation(command, firstArg, rest) : null;
   const moduleInvocation = command === "module" ? parseModuleInvocation(firstArg, rest) : null;
   const subjectInvocation = command === "subject" ? parseSubjectInvocation(firstArg, rest) : null;
@@ -314,8 +314,28 @@ export async function runCli(argv, io = {}) {
       result = report;
     } else if (command === "notes") {
       const { runNotesCommand } = await import("./studio/notes_cli.js");
-      const report = await runNotesCommand(positionals, flags);
+      const stop = new AbortController();
+      // notes watch runs until it is stopped; a held request has nothing to finish.
+      if (positionals[0] === "watch") for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => { stop.abort(); process.exit(0); });
+      const report = await runNotesCommand(positionals, flags, { stdout, signal: stop.signal, ...productionAdapters.notes });
       stdout.write(flags.json ? `${JSON.stringify(report.json, null, 2)}\n` : report.text);
+      if (report.json?.problems?.length) process.exitCode = 1;
+      return;
+    } else if (command === "unattended") {
+      const { runUnattended, stopUnattended } = await import("./unattended.js");
+      const workspace = required(positionals[0], "workspace folder");
+      if (flags.stop) {
+        const pid = await stopUnattended(workspace);
+        stdout.write(pid ? `stopped the run with pid ${pid}\n` : "no run is going on this workspace\n");
+        return;
+      }
+      // The review chat is used when a bot token is set (the workspace's .env counts); without one the run only makes drafts.
+      (await import("./env.js")).loadDotEnv(workspace);
+      const { createTelegramChannel, telegramConfig } = await import("./studio/telegram.js");
+      const channel = productionAdapters.unattended?.channel ?? (process.env.TELEGRAM_BOT_TOKEN ? createTelegramChannel(telegramConfig()) : null);
+      const report = await runUnattended(workspace, { agent: typeof flags.agent === "string" ? flags.agent : undefined, minFreeGb: flags["min-free-gb"], channel }, { log: (line) => stdout.write(`${new Date().toISOString()} ${line}\n`), ...productionAdapters.unattended });
+      if (flags.json) stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      if (report.status === "disk-full" || report.status === "stopped" || report.failed.length) process.exitCode = 1;
       return;
     } else if (command === "preview") {
       const { buildPreview, servePreview, formatPreviewSummary } = await import("./preview.js");
@@ -829,7 +849,7 @@ export function parseFlags(args) {
       index += 1;
       continue;
     }
-    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all") {
+    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop") {
       flags[name] = true;
       continue;
     }
