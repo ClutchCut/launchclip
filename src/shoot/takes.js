@@ -1,0 +1,194 @@
+// The takes of a block: takes.json lists every take found in the footage (or
+// recorded in the studio), which video and scene it belongs to, and how that
+// was decided. ingestFootage() fills it from a folder; assignTake() is how a
+// person settles what could not be decided. Both can be run again: a file is
+// transcribed once, and an assignment made by hand is never overwritten.
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import path from "node:path";
+import { writeFileAtomic } from "../atomic_write.js";
+import { probeMedia } from "../media_trim.js";
+import { transcribeRecording } from "../recording_workflow.js";
+import { readPlan } from "./block.js";
+import { chooseTakes, matchTake, splitAtSlates } from "./match.js";
+
+export const TAKES_SCHEMA = "launchclip.shoot-takes.v1";
+export const TAKES_FILE = "takes.json";
+export const TAKES_DIR = "takes";
+export const FOOTAGE_DIR = "footage";
+export const REPORT_FILE = "INGEST-REPORT.md";
+export const TAKE_MARKS = Object.freeze(["good", "redo", "pickup"]);
+export const FOOTAGE = /\.(mp4|mov|m4v|webm|mkv|mp3|m4a|wav|aac)$/i;
+
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export async function readTakes(block) {
+  let raw;
+  try { raw = await readFile(path.join(block, TAKES_FILE), "utf8"); } catch { return { schema: TAKES_SCHEMA, takes: [] }; }
+  const ledger = JSON.parse(raw);
+  if (ledger.schema !== TAKES_SCHEMA || !Array.isArray(ledger.takes)) throw new Error(`${path.join(block, TAKES_FILE)} is not a ${TAKES_SCHEMA} file`);
+  return ledger;
+}
+
+const writeTakes = (block, ledger) => writeFileAtomic(path.join(block, TAKES_FILE), `${JSON.stringify(ledger, null, 2)}\n`);
+
+/** A take's file as an absolute path (the ledger keeps paths inside the block relative). */
+export const takeFile = (block, take) => path.resolve(block, take.file);
+
+/** Whisper's JSON (or any word list) → [{text, start, end}]; a clip with no speech is an empty list. */
+export function spokenTimeline(transcript) {
+  const entries = Array.isArray(transcript) ? transcript : transcript?.words ?? transcript?.segments?.flatMap((segment) => segment.words ?? []) ?? [];
+  return entries.map((entry) => ({ text: String(entry.word ?? entry.text ?? "").trim(), start: Number(entry.start), end: Number(entry.end) })).filter((word) => word.text && Number.isFinite(word.start) && Number.isFinite(word.end));
+}
+
+async function footageFiles(folder) {
+  const out = [];
+  // A camera card keeps clips a folder or two down (DCIM/100APPLE).
+  const walk = async (dir, left) => {
+    for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => byName.compare(a.name, b.name))) {
+      if (entry.name.startsWith(".")) continue;
+      if (entry.isDirectory()) { if (left) await walk(path.join(dir, entry.name), left - 1); } else if (FOOTAGE.test(entry.name)) out.push(path.join(dir, entry.name));
+    }
+  };
+  await walk(folder, 2);
+  return out;
+}
+
+const round = (value) => Math.round(value * 100) / 100;
+const nextId = (takes) => `t${Math.max(0, ...takes.map((take) => Number(/^t(\d+)$/.exec(take.id)?.[1] ?? 0))) + 1}`;
+const heard = (words) => words.slice(0, 14).map((word) => word.text).join(" ") + (words.length > 14 ? " …" : "");
+
+/**
+ * Transcribe the footage in a folder, cut it at its slates and assign each
+ * take. options: {from (default <block>/footage), model}. adapters:
+ * {transcribe(file, {model}), duration(file), log}.
+ * → the report of formatIngest().
+ */
+export async function ingestFootage(blockPath, options = {}, adapters = {}) {
+  const block = path.resolve(blockPath);
+  const plan = await readPlan(block);
+  const folder = path.resolve(options.from ?? path.join(block, FOOTAGE_DIR));
+  if (!(await stat(folder).catch(() => null))?.isDirectory()) throw new Error(`${folder} is not a folder: put the files from your camera in it, or name the folder: launchclip shoot ingest <block> <folder>`);
+  const files = await footageFiles(folder);
+  if (!files.length) throw new Error(`${folder} has no footage (${FOOTAGE.source.replace(/\\\.\(|\)\$/g, "").split("|").join(", ")})`);
+  const log = adapters.log ?? (() => {});
+  const transcribe = adapters.transcribe ?? transcribeRecording;
+  const duration = adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0);
+  const ledger = await readTakes(block);
+  const cache = path.join(block, TAKES_DIR, "transcripts");
+  await mkdir(cache, { recursive: true });
+
+  for (const [index, file] of files.entries()) {
+    const info = await stat(file);
+    const inside = !path.relative(block, file).startsWith("..");
+    const name = inside ? path.relative(block, file).split(path.sep).join("/") : file;
+    // A transcript is kept under the file's path, size and date: an unchanged file is never transcribed twice.
+    const saved = path.join(cache, `${createHash("sha256").update(`${file}\0${info.size}\0${info.mtimeMs}`).digest("hex").slice(0, 16)}.json`);
+    let transcript;
+    try { transcript = JSON.parse(await readFile(saved, "utf8")); } catch {
+      log(`transcribing ${index + 1} of ${files.length}: ${path.basename(file)}`);
+      const raw = await transcribe(file, { model: options.model ?? "base.en" });
+      transcript = { file: name, duration: round(await duration(file)), words: spokenTimeline(raw) };
+      await writeFileAtomic(saved, JSON.stringify(transcript));
+    }
+    const pieces = splitAtSlates(transcript.words, transcript.duration);
+    // A take found before keeps its id and its mark; one a person settled, or recorded in the studio, keeps its assignment too.
+    const before = ledger.takes.filter((take) => take.file === name);
+    ledger.takes = ledger.takes.filter((take) => take.file !== name);
+    for (const piece of pieces) {
+      const start = round(piece.start), end = round(piece.end);
+      const old = before.find((take) => Math.abs(take.start - start) < 0.05);
+      if (old && (old.by === "hand" || old.source === "studio")) { ledger.takes.push(old); continue; }
+      const decided = matchTake({ words: piece.words, slate: piece.slate, name: path.basename(file) }, plan);
+      ledger.takes.push({ id: old?.id ?? nextId([...ledger.takes, ...before]), file: name, start, end, source: "footage", slate: piece.slate, heard: heard(piece.words), mark: old?.mark ?? null, ...decided });
+    }
+  }
+  ledger.takes.sort((a, b) => byName.compare(a.file, b.file) || a.start - b.start);
+  await writeTakes(block, ledger);
+  const report = takesReport(plan, ledger.takes, { block, folder, files: files.length });
+  await writeFileAtomic(path.join(block, REPORT_FILE), formatIngest(report));
+  return report;
+}
+
+/** What the takes cover: {block, counts, videos: [{id, n, title, scenes: [{id, n, takes, chosen}]}], ambiguous, unmatched, missing, broll, ready} */
+export function takesReport(plan, takes, context = {}) {
+  const { chosen, missing } = chooseTakes(plan, takes);
+  const filmed = plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed");
+  const videos = filmed.map(({ video, n }) => ({
+    id: video.id, n, title: video.title,
+    scenes: video.scenes.map((scene, index) => ({ id: scene.id, n: index + 1, takes: takes.filter((take) => take.status === "assigned" && take.video === video.id && take.scenes.includes(scene.id)).map((take) => take.id), chosen: chosen[`${video.id}/${scene.id}`] ?? [] })),
+    ready: video.scenes.every((scene) => chosen[`${video.id}/${scene.id}`])
+  }));
+  const broll = filmed.flatMap(({ video, n }) => video.scenes.flatMap((scene) => scene.broll ?? []).map((request, index) => ({ video: video.id, n, broll: request.id, slate_n: index + 1, what: request.what, source: request.source, takes: takes.filter((take) => take.status === "assigned" && take.video === video.id && take.broll === request.id).map((take) => take.id) })));
+  const list = (status) => takes.filter((take) => take.status === status).map((take) => ({ id: take.id, file: take.file, start: take.start, end: take.end, heard: take.heard, why: take.why, candidates: take.candidates }));
+  return {
+    ...context, takes: takes.length, assigned: takes.filter((take) => take.status === "assigned").length,
+    videos, ambiguous: list("ambiguous"), unmatched: list("unmatched"), missing,
+    broll_missing: broll.filter((request) => request.source === "film" && !request.takes.length), broll,
+    ready: videos.filter((video) => video.ready).map((video) => video.id)
+  };
+}
+
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+const at = (take) => `${take.file} ${clock(take.start)}–${clock(take.end)}`;
+
+/** The report as text: what matched, what a person must settle, what is still to film. */
+export function formatIngest(report) {
+  const lines = [`# Takes: ${report.assigned} of ${report.takes} assigned`, ""];
+  for (const video of report.videos) {
+    lines.push(`Video ${video.n} (${video.id}) ${video.title}: ${video.ready ? "every scene has a take" : "not complete"}`);
+    for (const scene of video.scenes) lines.push(`  scene ${scene.n} (${scene.id})  ${scene.chosen.length ? `uses ${scene.chosen.join(" + ")}${scene.takes.length > scene.chosen.length ? ` of ${scene.takes.join(", ")}` : ""}` : "MISSING"}`);
+  }
+  if (report.ambiguous.length) {
+    lines.push("", `## Ambiguous (${report.ambiguous.length}): settle each by hand`, "");
+    for (const take of report.ambiguous) lines.push(`- ${take.id}  ${at(take)}  "${take.heard}"`, `  ${take.why}${take.candidates.length ? `; nearest: ${take.candidates.map((entry) => `${entry.video}/${entry.scene ?? `broll/${entry.broll}`} ${Math.round(entry.score * 100)}%`).join(", ")}` : ""}`);
+  }
+  if (report.unmatched.length) {
+    lines.push("", `## Unmatched (${report.unmatched.length}): not used unless you assign them`, "");
+    for (const take of report.unmatched) lines.push(`- ${take.id}  ${at(take)}  ${take.heard ? `"${take.heard}"` : "(no speech)"}`, `  ${take.why}`);
+  }
+  if (report.missing.length) lines.push("", `## Still to film (${report.missing.length})`, "", ...report.missing.map((key) => `- ${key}`));
+  if (report.broll_missing.length) lines.push("", `## B-roll still to film (${report.broll_missing.length})`, "", ...report.broll_missing.map((request) => `- video ${request.n}, b-roll ${request.slate_n}: ${request.what}`));
+  const open = report.ambiguous.length + report.unmatched.length;
+  lines.push("", open ? "Assign a take: launchclip shoot assign <block> <take> <video>/<scene> (or <video>/broll/<id>, or none), or use the Takes view of launchclip studio <block>." : "Nothing is waiting on you.",
+    report.ready.length ? `Ready to make: ${report.ready.join(", ")}.` : "No filmed video has a take for every scene yet.");
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Settle one take by hand. target: "<video>/<scene>", "<video>/<scene>+<scene>",
+ * "<video>/broll/<id>", or "none" (leave it out). mark: good | redo | pickup | null.
+ * → the take as saved.
+ */
+export async function assignTake(blockPath, id, target, { mark } = {}) {
+  const block = path.resolve(blockPath);
+  const plan = await readPlan(block);
+  const ledger = await readTakes(block);
+  const take = ledger.takes.find((entry) => entry.id === id);
+  if (!take) throw new Error(`no take ${id} in ${path.join(block, TAKES_FILE)} (takes: ${ledger.takes.map((entry) => entry.id).join(", ") || "none yet"})`);
+  if (mark !== undefined) {
+    if (mark !== null && !TAKE_MARKS.includes(mark)) throw new Error(`a take is marked ${TAKE_MARKS.join(", ")}, not "${mark}"`);
+    take.mark = mark;
+  }
+  if (target !== undefined) {
+    if (target === "none") Object.assign(take, { status: "unmatched", by: "hand", video: null, scenes: [], broll: null, score: 0, why: "left out by hand", candidates: [] });
+    else {
+      const [videoId, ...rest] = String(target).split("/");
+      const video = plan.videos.find((entry) => entry.id === videoId && entry.kind === "filmed");
+      if (!video) throw new Error(`"${target}": the block has no filmed video ${videoId} (filmed: ${plan.videos.filter((entry) => entry.kind === "filmed").map((entry) => entry.id).join(", ")})`);
+      if (rest[0] === "broll") {
+        const request = video.scenes.flatMap((scene) => scene.broll ?? []).find((entry) => entry.id === rest[1]);
+        if (!request) throw new Error(`"${target}": video ${videoId} has no B-roll ${rest[1] ?? ""}`);
+        Object.assign(take, { status: "assigned", by: "hand", video: video.id, scenes: [], broll: request.id, score: 1, why: null, candidates: [] });
+      } else {
+        const scenes = (rest[0] ?? "").split("+").filter(Boolean);
+        const unknown = scenes.find((scene) => !video.scenes.some((entry) => entry.id === scene));
+        if (!scenes.length || unknown || rest.length !== 1) throw new Error(`"${target}": video ${videoId} has scenes ${video.scenes.map((entry) => entry.id).join(", ")}`);
+        Object.assign(take, { status: "assigned", by: "hand", video: video.id, scenes, broll: null, score: 1, why: null, candidates: [] });
+      }
+    }
+  }
+  await writeTakes(block, ledger);
+  await writeFileAtomic(path.join(block, REPORT_FILE), formatIngest(takesReport(plan, ledger.takes, { block })));
+  return take;
+}

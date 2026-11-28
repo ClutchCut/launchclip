@@ -1790,6 +1790,24 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip shoot sheet <block> [--json]            # one shoot sheet for the whole block, ordered by setup, with a time estimate; writes SHOOT-SHEET.md
   ```
 
+- `shoot ingest`: Sort a folder of footage (default <block>/footage; a camera card's folders are read two levels down) into the block's videos and scenes. Each file is transcribed on this machine with Whisper, once; a long recording is cut at its spoken slates ("video three, scene two"); a take goes to its slate, or without one to the scene whose lines it says, and a clip with no scene to the B-roll request its slate, name or words fit. A take that could be two things, or whose slate and words disagree, is listed as ambiguous and used for nothing until you assign it. Running it again transcribes only new files and keeps take ids, marks and anything assigned by hand.
+
+  ```text
+  launchclip shoot ingest <block> [footage-folder] [--recording-model base.en] [--json] # transcribe the footage locally, cut it at its slates, assign each take to its video and scene; writes takes.json and INGEST-REPORT.md
+  ```
+
+- `shoot assign`: Put a take where it belongs: a scene (feed/s2), several scenes said in one take (feed/s1+s2), a B-roll request (feed/broll/b1) or none to leave it out. --mark good makes it the take used for its scene, redo rules it out, pickup adds it after the scene's main take. Without a mark, the last take of a scene is used.
+
+  ```text
+  launchclip shoot assign <block> <take> <video>/<scene>|<video>/broll/<id>|none [--mark good|redo|pickup|none] # settle a take by hand
+  ```
+
+- `shoot status`: The state of a block's takes: for each filmed video which take each scene uses, the ambiguous and unmatched takes, and the scenes and B-roll still to film.
+
+  ```text
+  launchclip shoot status <block> [--json]           # which scenes have a take, what is ambiguous, what is still to film
+  ```
+
 - `notes list`: Print the open notes of a project: where each points (scene, time range), what it asks, and its screenshots. With no project, every project at or under the current folder. --all includes the answered ones.
 
   ```text
