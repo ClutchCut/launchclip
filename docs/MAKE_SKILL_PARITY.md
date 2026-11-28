@@ -81,7 +81,7 @@ The two skill flavours carry the same generated references and the same
 - **A failed gate exits 2 from `make` and 0 from `finish`.** `make` is the
   headless entry, so its exit code is the verdict. `finish`,
   `story validate`, `layout-check` and `cinematic-check` report `status`;
-  the skills say to read it.
+  `references/cinematic-production.md` says to read it.
 - **The final render.** The skills require the user's approval before
   `--quality high`. `make --quality high` is the user asking for it.
 - **The readiness receipt.** The skills end on `launchclip cinematic-check`
