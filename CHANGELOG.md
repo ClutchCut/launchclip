@@ -24,7 +24,10 @@
   queue: a filmed video from its chosen takes joined in scene order, a
   faceless one from its script voiced as written. A video whose footage is
   not settled waits, and a block the free disk cannot hold is refused with
-  the figure it needs. See docs/guide/shoot-block.md.
+  the figure it needs. The studio's Record view is a teleprompter for
+  filming at the computer: the lines scroll beside the lens at a set pace or
+  by hand, a take is recorded with the browser's camera, and a kept take is
+  saved as an MP4 under its video and scene. See docs/guide/shoot-block.md.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption

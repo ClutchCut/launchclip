@@ -168,7 +168,39 @@ a project or a render, and it cannot change anything.
 
 The phone page shows the sheet; it does not record. A phone's browser does not
 allow camera access on a plain local address, so film with your own camera
-app.
+app. Say each take's slate first, and the footage sorts itself
+([Hand over the footage](#hand-over-the-footage)).
+
+## Or film at your computer: the teleprompter
+
+On the computer running the studio, the **Record** view is a teleprompter that
+records with the computer's own camera:
+
+```bash
+launchclip studio my-block
+```
+
+1. Open **Record** and press **Turn on the camera**. The browser asks once for
+   the camera and microphone. Choose which of each to use; the bar above them
+   moves when the microphone hears you.
+2. The scene's lines sit at the top of the picture, beside the lens, so your
+   eyes stay near it. Set the **text size** and the **pace** (words a minute).
+3. Press **Record** (or `Space`). After a count of three the lines scroll at
+   your pace; the wheel or the arrow keys nudge them. Press **Stop** (or
+   `Space`) when you are done.
+4. Watch it back, then **Keep this take**, **Keep as a pickup** (a part of the
+   scene said again, used after the main take) or **Redo**, which throws it
+   away. **Next scene** moves on, in the shoot sheet's order.
+
+A kept take is saved to `my-block/takes/` as an MP4 and filed under its video
+and scene straight away: no slate, no ingest. The scroll is **timed** or **by
+hand**. It does not follow your voice: browsers recognise speech by sending
+the sound to an online service, and everything here stays on your machine.
+
+It needs FFmpeg (`launchclip doctor`), and works at the `127.0.0.1` address
+only: that is where a browser allows a camera, and the studio accepts a take
+from its own page and nowhere else. You can mix both ways in one block, some
+scenes at the computer and some on a camera.
 
 ## Hand over the footage
 
