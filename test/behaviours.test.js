@@ -95,3 +95,11 @@ test('validation and the HyperFrames timeline: GSAP seeks to the state Remotion 
     tl.kill();
   }
 });
+
+test('HyperFrames says when a behaviour cannot move a scene\'s video', async () => {
+  // The compiler hoists <video> to the root, outside the behaviour's wrapper; Remotion moves the whole scene.
+  const story = {schema: 'launchclip.story.v1', title: 'Behaviour on a clip', lane: 'motion', format: {width: 1080, height: 1920, fps: 30, duration: 6}, brand: {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'inter', meta: 'jetbrains-mono'}},
+    scenes: [{id: 'clip', module: 'clip', start: 0, end: 6, params: {media: {src: 'assets/clip.mp4'}}, behaviour: {kind: 'pendulum'}}]};
+  const {warnings} = await compileStoryToHyperFrames(resolveStory(story), {write: false});
+  assert.ok(warnings.some(warning => /clip: root media does not follow the scene's pendulum behaviour/.test(warning)), warnings.join('\n'));
+});
