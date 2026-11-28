@@ -121,8 +121,10 @@ export function runMeasurements(runId) {
     if (shard) out[`module:${shard[2]}`] = {ssim: shard[3] === 'error' ? null : Number(shard[3]), pass: shard[1] === 'pass'};
     const tap = /Z (ok|not ok) \d+ - (?:footage parity|parity): (?:(story|camera story|finish|background) )?(\S+?)(?:\.json)?(?: \(ambient\))?$/.exec(line);
     if (tap) out[`${tap[2]?.split(' ')[0] ?? 'footage'}:${tap[3]}`] = {ssim: null, pass: tap[1] === 'ok'};
-    const caption = /caption parity: every preset/.test(line) ? /Z (ok|not ok) /.exec(line) : null;
-    if (caption) out['caption:*'] = {ssim: null, pass: caption[1] === 'ok'};
+    // The caption test is one test for every preset and stops at its first failing sample: a pass covers them all, a failure names one.
+    if (/Z ok \d+ - caption parity: every preset/.test(line)) out['caption:*'] = {ssim: null, pass: true};
+    const caption = /error: '(\S+) \S+: ssim (\d\.\d+) < /.exec(line);
+    if (caption) out[`caption:${caption[1]}`] = {ssim: Number(caption[2]), pass: false};
   }
   const dir = mkdtempSync(path.join(os.tmpdir(), 'launchclip-parity-run-'));
   try {
