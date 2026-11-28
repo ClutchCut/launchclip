@@ -204,7 +204,7 @@ overlays, punch-ins and full-frame inserts:
     { "id": "who", "module": "lower-third", "track": 1, "start": 5.8, "end": 8.9,
       "params": { "name": "Ada Park", "title": "Founder" } },
     { "id": "stat", "module": "count-up", "insert": true, "start": 11, "end": 14.2,
-      "in": { "type": "fade", "dur": 0.3 }, "params": { "value": 12, "suffix": " min" } }
+      "in": { "type": "fade", "dur": 0.3 }, "params": { "value": 12, "suffix": " min", "label": "to set up" } }
   ],
   "overlays": [{ "type": "captions" }] }
 ```
