@@ -73,11 +73,14 @@ test("sync copies kit core into both skills and the Remotion kit into assets", a
 
     await writeFile(path.join(remotion, "references/stale.md"), "old\n");
     await writeFile(path.join(remotion, "SKILL.md"), "edited by hand\n");
+    // A copy in the HyperFrames skill whose kit/core source is gone; the scripts kept by hand there stay.
+    await writeFile(path.join(temp, "skills/launchclip-create-video/scripts/removed-from-core.mjs"), "old\n");
     const drift = syncSkills({ root: temp, check: true }).changed;
     assert.deepEqual(
       drift.map((entry) => `${entry.action} ${entry.path}`).sort(),
       [
         "delete skills/launchclip-create-video-remotion/references/stale.md",
+        "delete skills/launchclip-create-video/scripts/removed-from-core.mjs",
         "write skills/launchclip-create-video-remotion/SKILL.md"
       ]
     );
