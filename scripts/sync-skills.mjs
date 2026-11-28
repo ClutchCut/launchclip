@@ -253,7 +253,10 @@ export function planOutputs({ root = ROOT } = {}) {
       managedDirs.push(`${dir}/scripts`);
       for (const script of SHARED_SCRIPTS) files.set(`${dir}/scripts/${script}`, ENGINE_SCRIPTS[script] ? engineScriptCopy(root, script) : readFileSync(path.join(hyperframesScripts, script)));
     } else {
-      for (const script of Object.keys(ENGINE_SCRIPTS)) files.set(`${dir}/scripts/${script}`, engineScriptCopy(root, script));
+      // The scripts kept by hand here are their own source; everything else in
+      // scripts/ is a copy, so a copy whose source is gone is deleted.
+      managedDirs.push(`${dir}/scripts`);
+      for (const script of SHARED_SCRIPTS) files.set(`${dir}/scripts/${script}`, ENGINE_SCRIPTS[script] ? engineScriptCopy(root, script) : readFileSync(path.join(hyperframesScripts, script)));
     }
     for (const file of kitCore) {
       if (SHARED_SCRIPTS.includes(file)) throw new Error(`kit/core/${file} collides with a shared skill script`);

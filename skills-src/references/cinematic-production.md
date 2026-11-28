@@ -523,12 +523,17 @@ Judge sparseness against the format, not a fixed share: `launchclip finish`
 reports the coverage gate's measured missed opportunities and undressed runs in
 `qa/finish/gates.json`, so start from those and look for more.
 
+`launchclip finish`, `story validate`, `layout-check` and `cinematic-check`
+exit 0 when a gate fails: read `status` in the report (`needs-repair` or
+`failed` is not done), never the exit code.
+
 Use `repair` or `replan` and actionable findings when it is not ready. Then run
 the model-free local gate from a LaunchClip checkout or installed CLI:
 
 <!-- renderer: hyperframes -->
 ```bash
 launchclip cinematic-check <project> \
+  --renderer hyperframes \
   --video renders/draft.mp4 \
   --critique qa/critic.json \
   --expect-audio \

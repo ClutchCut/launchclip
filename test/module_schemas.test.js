@@ -163,6 +163,50 @@ test('golden stories, example stories and parity fixtures validate against the m
   assert.deepEqual(problems, []);
 });
 
+// The JSON object around text[at], or null: back to its opening brace, on to the matching close.
+function objectAround(text, at) {
+  let open = at;
+  for (let depth = 0; open >= 0; open--) {
+    if (text[open] === '}') depth++;
+    else if (text[open] === '{' && !depth--) break;
+  }
+  if (open < 0) return null;
+  for (let i = open, depth = 0, quoted = false; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) { if (char === '\\') i++; else if (char === '"') quoted = false; }
+    else if (char === '"') quoted = true;
+    else if (char === '{') depth++;
+    else if (char === '}' && !--depth) return text.slice(open, i + 1);
+  }
+  return null;
+}
+
+const markdownUnder = (dir) => readdirSync(dir, {withFileTypes: true}).flatMap((entry) => entry.isDirectory() ? markdownUnder(path.join(dir, entry.name)) : entry.name.endsWith('.md') ? [path.join(dir, entry.name)] : []);
+
+// A scene an agent copies from a skill has to pass the check the planner's
+// own scenes pass (docs/MAKE_SKILL_PARITY.md). Covers every {"module": "<id>", …}
+// in the skill sources and the CLI skill, hand-written or generated.
+test('every scene example in the skills names a registered module and validates against its schema', () => {
+  const known = knownModules();
+  const problems = [];
+  let examples = 0;
+  for (const file of [...markdownUnder(path.join(ROOT, 'skills-src')), ...markdownUnder(path.join(ROOT, 'skills/launchclip-cli')), path.join(ROOT, 'SKILL.md')]) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/"module":\s*"([a-z0-9-]+)"/g)) {
+      const module = match[1];
+      if (module === 'custom') continue;
+      examples++;
+      const where = `${path.relative(ROOT, file)}:${text.slice(0, match.index).split('\n').length} ${module}`;
+      if (!known.includes(module)) { problems.push(`${where} is not a registered module`); continue; }
+      let scene;
+      try { scene = JSON.parse(objectAround(text, match.index)); } catch { problems.push(`${where}: the example is not valid JSON, so nothing checks it`); continue; }
+      for (const problem of validateModuleParams(module, scene.params ?? {})) problems.push(`${where}${problem.path} ${problem.message}`);
+    }
+  }
+  assert.ok(examples >= 5, `${examples} examples checked`);
+  assert.deepEqual(problems, []);
+});
+
 test('the variant-sheet samples validate against their module schemas', () => {
   const problems = [];
   for (const [module, params] of Object.entries(SAMPLES)) for (const problem of validateModuleParams(module, params)) problems.push(`${module}${problem.path} ${problem.message}`);
