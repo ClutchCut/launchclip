@@ -4,9 +4,10 @@ name: Parity corpus
 # time, in twelve shards: nightly, on demand, and on a pull request that
 # changes the kit, a fixture or the harness. A fixture takes about 14 s on
 # ubuntu-latest (467 fixtures, 107 minutes in all), so a shard of 39 renders
-# in about 9 minutes and finishes with the media suite in ci.yml. The story,
-# background, camera, footage and caption parity tests run nightly and on
-# demand only. Every pull request also renders a rotating slice (the
+# in about 9 minutes and finishes with the media suite in ci.yml. The footage
+# and caption parity tests run with them; the story, background and camera
+# parity tests run nightly and on demand only. Every pull request also
+# renders a rotating slice (the
 # "parity-sample" job in ci.yml).
 on:
   schedule:
@@ -72,21 +73,21 @@ jobs:
             qa/parity-shard/**/*.side-by-side.png
           if-no-files-found: ignore
 
-  # The parity tests outside the per-module corpus: whole stories, backgrounds
-  # and panels, camera moves, the footage-led fixtures and the caption presets.
+  # The parity tests outside the per-module corpus: whole stories, finish
+  # passes, backgrounds, looks and panels, camera moves, the footage-led
+  # fixtures and the caption presets. One job each, so none nears the time
+  # limit: as one job, stories, backgrounds and cameras ran past 60 minutes and
+  # were cancelled every night before the camera stories started. The footage
+  # fixtures also run on a pull request, because a module that sits over a
+  # recording has its only parity fixture there.
   suites:
-    name: ${{ matrix.name }}
-    if: github.event_name != 'pull_request'
+    name: "Suite: ${{ matrix.suite }}"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Stories, backgrounds and cameras
-            files: test/parity.test.js test/parity_camera.test.js
-          - name: Footage and captions
-            files: test/footage_lane.test.js test/caption_presets.test.js
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["footage and captions"]' || '["stories and finish passes", "backgrounds", "looks, panels, plates, lights and fonts", "cameras", "footage and captions"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -107,8 +108,15 @@ jobs:
         run: |
           npx hyperframes browser ensure
           npx remotion browser ensure
-      - name: ${{ matrix.name }}
-        run: node scripts/test.mjs ${{ matrix.files }}
+      - name: ${{ matrix.suite }}
+        run: |
+          case "${{ matrix.suite }}" in
+            stories*) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: (story|finish) " ;;
+            backgrounds) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: background bg-" ;;
+            looks*) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: background (?!bg-)" ;;
+            cameras) node scripts/test.mjs test/parity_camera.test.js ;;
+            footage*) node scripts/test.mjs test/footage_lane.test.js test/caption_presets.test.js ;;
+          esac
         env:
           LAUNCHCLIP_PARITY: "1"
           LAUNCHCLIP_PARITY_MODULES: "0"
@@ -119,4 +127,6 @@ jobs:
           path: |
             qa/parity/**/report.json
             qa/parity-footage/**/report.json
+            qa/parity-captions/**/report.json
+            qa/parity-captions/**/*.side-by-side.png
           if-no-files-found: ignore
