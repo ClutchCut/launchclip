@@ -28,6 +28,7 @@ function mountFrame(media, sample) {
     if (!media.isConnected || media.dataset.live !== "1") return;
     if (error) { media.classList.remove("wait"); media.replaceChildren(placeholder(`No preview: ${error}`)); return; }
     const frame = h("iframe", { src: frameUrl(sample, "bare&muted&"), title: "", tabIndex: -1, loading: "lazy" });
+    if (sample.focus) Object.assign(frame.style, { height: "auto", aspectRatio: `${sample.width} / ${sample.height}`, top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
     frame.setAttribute("aria-hidden", "true");
     media.append(frame, h("span", { class: "hint" }, "hover to play"));
     media.frame = frame;
@@ -37,13 +38,16 @@ function mountFrame(media, sample) {
 function mountStrip(media, sample) {
   media.classList.add("wait");
   const image = new Image();
-  image.onload = () => { media.classList.remove("wait"); media.append(h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } })); };
+  image.onload = () => { media.classList.remove("wait"); media.classList.add("fx"); media.append(h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")`, aspectRatio: `${sample.width} / ${sample.height}` } })); };
   image.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: the effect could not be drawn.")); };
   image.src = sample.url;
 }
 
 addEventListener("message", (event) => {
   if (event.origin !== location.origin) return;
+  // The sample in the detail view plays round and round.
+  const big = dialog.querySelector("iframe");
+  if (big?.contentWindow === event.source) { if (event.data?.type === "launchclip:ended") { say(big, "launchclip:seek", 0); say(big, "launchclip:play"); } return; }
   for (const { el } of tiles) {
     const media = el.media;
     if (!media?.frame || media.frame.contentWindow !== event.source) continue;
@@ -105,7 +109,8 @@ function open(item, group) {
     stage.replaceChildren();
     if (!sample || sample.type === "none") stage.append(placeholder(sample?.why ?? "No sample story draws this variant yet."));
     else if (sample.type === "frame") stage.append(h("iframe", { src: frameUrl(sample, "autoplay&muted&"), title: `${item.id} sample` }));
-    else if (sample.type === "strip") stage.append(h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")`, "--ratio": `${sample.width} / ${sample.height}`, width: "100%" } }));
+    else if (sample.type === "strip") { const strip = h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } }); strip.style.setProperty("--ratio", `${sample.width} / ${sample.height}`); stage.append(strip); }
+    stage.classList.toggle("fx", sample?.type === "strip");
   };
   show(item.sample);
   const chips = (item.variants ?? []).map((name, index) => {
@@ -124,7 +129,7 @@ function open(item, group) {
       copy,
       chips.length ? [h("h4", {}, "Variants"), h("div", { class: "chips" }, chips)] : null,
       item.events?.length ? [h("h4", {}, "Events"), h("div", { class: "tags" }, item.events.map((name) => h("span", { class: "tag" }, name)))] : null,
-      item.params?.length ? [h("h4", {}, "Params"), h("table", { class: "params" }, h("tbody", {}, item.params.map((param) => h("tr", {}, h("td", {}, param.name, param.required ? h("i", { title: "required" }, " *") : null), h("td", {}, [param.type, param.description].filter(Boolean).join(" · "))))))] : null)));
+      item.params?.length ? [h("h4", {}, "Params"), h("table", { class: "params" }, h("tbody", {}, item.params.map((param) => h("tr", {}, h("td", {}, param.name, param.required ? h("i", { title: "required" }, " *") : null), h("td", {}, [param.description.startsWith(param.type) ? "" : param.type, param.description].filter(Boolean).join(" · "))))))] : null)));
   dialog.showModal();
 }
 dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
@@ -174,6 +179,8 @@ async function start() {
     for (const entry of entries) if (entry.isIntersecting) for (const link of nav.children) link.classList.toggle("on", link.getAttribute("href") === `#${entry.target.id}`);
   }, { rootMargin: "-110px 0px -70% 0px" });
   for (const section of main.querySelectorAll(".group")) spy.observe(section);
+  // A link to a section was opened before the section existed.
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 addEventListener("keydown", (event) => {

@@ -192,7 +192,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     }
 
     const { dir } = await project(url);
-    if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)) });
+    if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)).catch((error) => { throw fail(error.status ?? 400, error.message); }) });
     if (request.method === "POST" && route === "/api/notes") {
       let fields;
       try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the note is not JSON"); }

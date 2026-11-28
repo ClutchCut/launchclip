@@ -66,7 +66,8 @@ async function moduleSamples() {
   return out;
 }
 
-const frame = (kind, sample) => ({ type: "frame", url: `/sample/${kind}/${encodeURIComponent(sample.key)}.html`, width: sample.width, height: sample.height, t: sample.t, duration: sample.duration });
+// focus: the tile fills its width with the frame and centres this fraction of its height (the caption band of a portrait frame).
+const frame = (kind, sample) => ({ type: "frame", url: `/sample/${kind}/${encodeURIComponent(sample.key)}.html`, width: sample.width, height: sample.height, t: sample.t, duration: sample.duration, ...(sample.focus ? { focus: sample.focus } : {}) });
 const missing = (why) => ({ type: "none", why });
 
 function paramsOf(schema) {
@@ -129,7 +130,7 @@ async function build() {
 
   const captionItems = Object.entries(captions.CAPTION_PRESETS).map(([id, preset]) => ({
     id, title: id, description: preset.description ?? "", tags: ["captions"],
-    sample: haveScripts ? frame("captions", { key: id, width: 1080, height: 1920, t: 2.1, duration: 6 }) : missing(SOURCE_ONLY)
+    sample: haveScripts ? frame("captions", { key: id, width: 1080, height: 1920, t: 2.1, duration: 6, focus: 0.68 }) : missing(SOURCE_ONLY)
   }));
 
   const lookItems = Object.entries(look.LOOK_INFO).map(([id, info]) => ({
@@ -234,6 +235,9 @@ function png({ width, height, data }) {
 export async function createSamples() {
   const root = await mkdtemp(path.join(os.tmpdir(), "launchclip-studio-"));
   const making = new Map();
+  // One page is built at a time: pages of a kind copy the same fonts into one folder.
+  let line = Promise.resolve();
+  const inTurn = (fn) => (line = line.then(fn, fn));
 
   async function frameSample(kind, key, file) {
     const { story, sourceDir } = await sampleStory(kind, key);
@@ -307,7 +311,7 @@ export async function createSamples() {
       if (!making.has(id)) {
         making.set(id, (async () => {
           await mkdir(path.dirname(file), { recursive: true });
-          await maker[1](kind, name.slice(0, -maker[0].length), file);
+          await (maker[1] === frameSample ? inTurn(() => frameSample(kind, name.slice(0, -5), file)) : maker[1](kind, name.slice(0, -maker[0].length), file));
           return file;
         })().finally(() => making.delete(id)));
       }
