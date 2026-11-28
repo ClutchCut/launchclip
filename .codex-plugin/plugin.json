@@ -6,8 +6,8 @@
     "name": "Roger Chappel",
     "url": "https://github.com/rogerchappel"
   },
-  "homepage": "https://github.com/rogerchappel/launchclip",
-  "repository": "https://github.com/rogerchappel/launchclip",
+  "homepage": "https://github.com/ClutchCut/launchclip",
+  "repository": "https://github.com/ClutchCut/launchclip",
   "license": "MIT",
   "keywords": [
     "cli",
@@ -28,7 +28,7 @@
       "Write",
       "Execute"
     ],
-    "websiteURL": "https://github.com/rogerchappel/launchclip",
+    "websiteURL": "https://github.com/ClutchCut/launchclip",
     "defaultPrompt": [
       "Create a launch video from this repository.",
       "Create a Remotion launch video from this repository.",

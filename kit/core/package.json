@@ -43,13 +43,13 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rogerchappel/launchclip.git",
+    "url": "git+https://github.com/ClutchCut/launchclip.git",
     "directory": "kit/core"
   },
   "bugs": {
-    "url": "https://github.com/rogerchappel/launchclip/issues"
+    "url": "https://github.com/ClutchCut/launchclip/issues"
   },
-  "homepage": "https://github.com/rogerchappel/launchclip/tree/main/kit/core#readme",
+  "homepage": "https://github.com/ClutchCut/launchclip/tree/main/kit/core#readme",
   "publishConfig": {
     "access": "public"
   },
