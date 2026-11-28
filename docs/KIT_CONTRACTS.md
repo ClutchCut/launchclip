@@ -4097,6 +4097,12 @@ Modules may set, all optional (`subjectModelErrors()`; `resolveModule`
 rejects bad values):
 
 - `layer`: the module's default layer (a scene's `layer` wins).
+- `subjectLight`: `{samples: [{t, filter}]}`, one per frame like a camera's
+  samples: a CSS filter on the cut-out, `"none"` or `url(#id)` of an SVG
+  filter the module's own view defines (person-aware lighting,
+  `kit/core/catalog-f-light.mjs`). `subjectFilterAt` appends it to a
+  `subjectStyle` filter; HyperFrames sets it per change
+  (`subjectFilterChanges`), Remotion per frame.
 - `parts`: `{behind, front}` for split modules. HyperFrames emitters return the
   behind half as `out.behind = {html, css?, motion?}` beside their usual
   (front) output; Remotion components are rendered twice with `model.part`
@@ -6343,6 +6349,42 @@ packs can prefer or avoid it.
 | `scrapbook` | split | yes | `word` ≤ 8 (one word, number or claim), `sub` ≤ 20, `at` | `slap`, `letter-<i>` | Paper and scribbles behind (three jittered variants take turns every third frame); `subjectStyle` outline and shadow; `subjectCamera` slaps to 1.12 and settles at 0.82; letters on alternating chips above where the head settles, with a marker ring |
 | `doodle-outline` | front | yes | `doodles` 0–4 `{icon heart/star/crown/spark/arrow/bulb, side left/right/top, at}` (default a spark and a heart), `color` white/primary/accent, `at` | `trace`, `doodle-<i>` | One path per third frame from the outline, pushed out along the edge normal with seeded wobble, shown until the next; frames during the draw-on keep a static dash offset (stepped draw). Doodles beside the head boil on threes (three variants). `framesFace`. No outline: only the doodles |
 | `orbit-cards` | split | yes | `items` 3–6 `{image?, text? ≤ 40}` (real, supplied), `speed` 8–60 °/s, `at` | `orbit` | A tilted ring round the chest, kept above the caption band; each card is drawn in both parts and per-frame sets show it only in the part for its side of the ring (near cards larger) |
+
+### Subject light (`kit/core/catalog-f-light.mjs`)
+
+Eight person-aware lights, registered in catalogue F: `light-spot`,
+`light-rim`, `light-low-key`, `light-neon`, `light-golden-hour`,
+`light-silhouette`, `light-under`, `light-flash`. All are `layer: "split"`,
+`needs: ["subject"]`, both aspects, events `light` and `release`.
+
+Params: `amount` 0–1 (default 1), `in` and `out` seconds 0.1–3 (default 0.6,
+at most 40% of the scene each; `in + out` ≤ the scene), `side` left/right on
+`light-low-key`, `light-neon` and `light-golden-hour`, and `rate` on
+`light-flash` (`FLASH_RATE`: 0.5–3 flashes a second, default 2; 3 is the
+photosensitivity ceiling and a higher value is rejected).
+
+Each draws three layers that ease with the same `power2.inOut` curve:
+
+- **behind** (`<id>-room`): normal-blend washes over the room only.
+- **person** (`model.subjectLight`): one CSS filter per frame on the cut-out,
+  `"none"` or `url(#<id>-lf<n>)`. The filters are SVG filters the behind part
+  defines (one per distinct amount, so about 16 for a default scene). Each
+  pulls the matte edge in a few pixels, grades the presenter with a colour
+  matrix (`toneMatrix`) and adds edge lights cut from the matte: the alpha's
+  complement inside the frame, shifted (`dx`, `dy`) or dilated, is the band
+  that faces the light; it is blurred, kept inside the matte and applied as
+  `base × (1 + gain × light) + add × light`. Nothing in a filter depends on
+  position, and its region is the cut-out's own box (`x=0 y=0 width=1
+  height=1`), so both renderers hang it on their own subject element.
+- **front** (`<id>-shade`): shadows on presenter and room alike (falloff, the
+  key's pool, leaf shadows).
+
+`light-neon` and `light-flash` take their two colours from `brand.colors`
+(primary and accent, each brightened to a light); an accent within 40° of the
+primary's hue is replaced by the primary's opposite, so the two always read
+as two. Without a matte over the scene (`ctx.subject.available` false) a
+light draws nothing and sets no `subjectLight`: the scene plays unlit and the
+compiler's usual "no matte for their time" warning names it.
 
 
 

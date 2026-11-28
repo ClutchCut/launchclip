@@ -58,13 +58,17 @@
       "date-card",
       "masthead",
       "phone-stage",
-      "backdrop-swap"
+      "backdrop-swap",
+      "light-low-key",
+      "light-spot"
     ],
     "avoid": [
       "logo-row",
       "orbit-cards",
       "scrapbook",
-      "doodle-outline"
+      "doodle-outline",
+      "light-flash",
+      "light-neon"
     ],
     "params": {
       "checklist": {

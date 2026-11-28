@@ -4,6 +4,8 @@
 import React from 'react';
 // @ts-ignore plain ESM core module
 import {catalogFTimeline, catalogFView} from '@launchclip/core/catalog-f.mjs';
+// @ts-ignore plain ESM core module
+import {LIGHT_IDS} from '@launchclip/core/catalog-f-light.mjs';
 import {PartsModule} from './CatalogE';
 
 const typed = (id: string): React.FC<{model: any}> => {
@@ -20,3 +22,5 @@ export const OrbitCards = typed('orbit-cards');
 export const ProofWall = typed('proof-wall');
 export const Scrapbook = typed('scrapbook');
 export const DoodleOutline = typed('doodle-outline');
+// Person-aware lighting (kit/core/catalog-f-light.mjs): one component per treatment.
+export const LIGHTS: Record<string, React.FC<{model: any}>> = Object.fromEntries((LIGHT_IDS as string[]).map((id) => [id, typed(id)]));

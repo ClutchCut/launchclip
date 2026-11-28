@@ -51,6 +51,14 @@ Both renderers stack the base recording, behind scenes, the cut-out presenter, f
 | proof-wall | split | yes | 9:16, 16:9 | bold, editorial, launch | "everyone is talking about it", press, reviews or a launch buzz, with real quotes and sources in the brief: proof pins to the wall behind them |
 | scrapbook | split | yes | 9:16, 16:9 | playful | calls out a number or claim in a playful, handmade beat ("100%", "3X", "$0", "free") |
 | doodle-outline | front | yes | 9:16, 16:9 | playful | a warm, personal creator line about the presenter or what they made ("I built this", "my favourite part", "love this") |
+| light-spot | split | yes | 9:16, 16:9 | dramatic, cinematic, premium | the one line that matters, a confession or the honest answer ("the truth is", "the real reason"): a warm spotlight on them, the room near-black |
+| light-rim | split | yes | 9:16, 16:9 | premium, cinematic, dramatic | a serious, premium or after-hours beat ("quietly", "under the hood", "late at night"): the room goes dark and cool, a line of backlight traces them |
+| light-low-key | split | yes | 9:16, 16:9 | dramatic, cinematic, editorial | a hard truth, a warning or a secret ("nobody tells you", "the dark side", "be careful"): shadow, one small key light on the face |
+| light-neon | split | yes | 9:16, 16:9 | bold, launch | night, energy or a bold product beat ("tonight", "nightlife", "let's go"): the brand's two colours light them from either side |
+| light-golden-hour | split | yes | 9:16, 16:9 | cinematic, editorial, premium | a warm, hopeful or nostalgic line ("I remember", "back when", "grateful"): low sun and drifting leaf shadows |
+| light-silhouette | split | yes | 9:16, 16:9 | cinematic, dramatic, premium | mystery or anticipation before a reveal ("imagine", "what if", "picture this"): they become a dark shape on bright haze; keep it short |
+| light-under | split | yes | 9:16, 16:9 | dramatic, cinematic | tells a story or a scare ("story time", "let me tell you a story", "scary"): warm light from below, the campfire look |
+| light-flash | split | yes | 9:16, 16:9 | bold, launch | a burst of energy at a launch or drop ("it's live", "out now", "just dropped"): two colours take turns flashing across them, once and briefly |
 
 ### masthead (keeps captions, behind the presenter, needs the subject)
 Footage-led, behind the presenter: one huge word (a product name or the one idea) rises in letter by letter at the top of the frame, and the presenter's head covers its lower part like a magazine cover. Needs headroom: medium or wide shots.
@@ -177,6 +185,74 @@ params:
 - color: white (default) | primary | accent
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: trace, doodle-<i>
+
+### light-spot (keeps captions, needs the subject)
+Footage-led lighting on the presenter: a warm spotlight from above falls on the presenter and the room drops to near-black. For the one line that matters, a confession or a reveal. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-rim (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark and cool and a thin bright line of backlight traces the presenter. For a serious, premium or tech beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-low-key (keeps captions, needs the subject)
+Footage-led lighting on the presenter: almost everything falls into shadow and one small key light holds the face. For a hard truth, a warning or a secret. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the key light comes from
+events: light, release
+
+### light-neon (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark, the brand's primary colour lights the presenter from one side and its accent touches the other. For night, energy, nightlife or a bold product beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the primary colour comes from
+events: light, release
+
+### light-golden-hour (keeps captions, needs the subject)
+Footage-led lighting on the presenter: low warm sun washes the room and the presenter while soft leaf shadows drift across the frame. For a warm, hopeful or nostalgic line. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the sun is on
+events: light, release
+
+### light-silhouette (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room blows out to bright haze and the presenter becomes a dark shape with a faint lit edge. For mystery, "imagine", or a before-the-reveal beat; the face is not readable, so keep it short. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-under (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark and warm light rises from below, like a campfire or a torch under the chin. For a story, a scare or a "let me tell you a secret" beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-flash (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room drops dark and the brand's two colours take turns flashing across the presenter from either side, at most 3 flashes a second. For a burst of energy, a launch or a drop; use it once, briefly. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- rate: flashes per second, 0.5–3 (default 2; never above 3, the photosensitivity limit)
+events: light, release
 
 ### punch-in (keeps captions)
 Footage-led: a spring zoom on the base recording toward a focus point, timed to a word (a camera on the base, not an overlay). Steps punch in, further in or back out on successive words; blur adds a few frames of zoom blur on each move.

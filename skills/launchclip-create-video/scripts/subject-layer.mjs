@@ -22,6 +22,9 @@
 //   subjectStyle   {outline?: px, color?: #hex, shadow?: boolean}: a sticker
 //                  outline (stacked drop-shadows on the matte's alpha) and a
 //                  soft drop shadow on the cut-out, for the scene window
+//   subjectLight   {samples: [{t, filter}]} one per frame: a CSS filter on the
+//                  cut-out ("none", or url(#id) of an SVG filter the module's
+//                  own view defines), for person-aware lighting
 //
 // Canonical copy: kit/core/subject-layer.mjs.
 
@@ -50,7 +53,7 @@ export function sceneLayerOf(scene, model) {
 
 /** True when a scene's model needs the cut-out subject. */
 export function needsSubject(scene, model) {
-  return sceneLayerOf(scene, model).layer !== "front" || Boolean(model?.subjectCamera) || Boolean(model?.room) || Boolean(model?.subjectStyle);
+  return sceneLayerOf(scene, model).layer !== "front" || Boolean(model?.subjectCamera) || Boolean(model?.room) || Boolean(model?.subjectStyle) || Boolean(model?.subjectLight);
 }
 
 /**
@@ -158,25 +161,27 @@ export function roomStateAt(models, t) {
 
 /** The cut-out's style at timeline t: a CSS filter ("none" when unstyled). */
 export function subjectFilterAt(models, t) {
-  const active = (models ?? []).filter((model) => model?.subjectStyle && t >= model.start - EPS && t < model.end - EPS).sort((a, b) => a.start - b.start);
-  const style = active[active.length - 1]?.subjectStyle;
-  if (!style) return "none";
+  const active = (models ?? []).filter((model) => t >= model?.start - EPS && t < model?.end - EPS).sort((a, b) => a.start - b.start);
+  const style = active.filter((model) => model.subjectStyle).at(-1)?.subjectStyle;
   const parts = [];
-  const outline = Number(style.outline ?? 0);
+  const outline = Number(style?.outline ?? 0);
   if (outline > 0) {
     const color = style.color ?? "#ffffff";
     // Eight offsets round the alpha edge make a solid outline.
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) parts.push(`drop-shadow(${round6(dx * outline)}px ${round6(dy * outline)}px 0 ${color})`);
   }
-  if (style.shadow) parts.push(`drop-shadow(0px ${round6(Math.max(6, outline))}px ${round6(Math.max(12, outline * 2))}px rgba(0, 0, 0, 0.45))`);
+  if (style?.shadow) parts.push(`drop-shadow(0px ${round6(Math.max(6, outline))}px ${round6(Math.max(12, outline * 2))}px rgba(0, 0, 0, 0.45))`);
+  // The light's sample for this frame (set a SAMPLE_LEAD early, like a camera sample).
+  const light = active.filter((model) => model.subjectLight).at(-1)?.subjectLight.samples.findLast((sample) => sampleTime(sample.t) <= t + EPS)?.filter;
+  if (light && light !== "none") parts.push(light);
   return parts.length ? parts.join(" ") : "none";
 }
 
 /** Subject style changes, in time order: [{time, filter}]. */
 export function subjectFilterChanges(models) {
-  const styled = (models ?? []).filter((model) => model?.subjectStyle);
+  const styled = (models ?? []).filter((model) => model?.subjectStyle || model?.subjectLight);
   if (!styled.length) return [];
-  const times = [...new Set(styled.flatMap((model) => [model.start, model.end]))].sort((a, b) => a - b);
+  const times = [...new Set(styled.flatMap((model) => [model.start, model.end, ...(model.subjectLight?.samples ?? []).map((sample) => Math.max(model.start, sampleTime(sample.t)))]))].sort((a, b) => a - b);
   const changes = [];
   let previous = null;
   for (const time of times) {
@@ -212,6 +217,7 @@ export function subjectModelErrors(model) {
       if (style.shadow !== undefined && typeof style.shadow !== "boolean") errors.push("subjectStyle.shadow must be true or false");
     }
   }
+  if (model?.subjectLight !== undefined && !(Array.isArray(model.subjectLight?.samples) && model.subjectLight.samples.every((s) => Number.isFinite(s?.t) && (s.filter === "none" || /^url\(#[\w-]+\)$/.test(String(s.filter)))))) errors.push('subjectLight.samples must be [{t, filter}] with filter "none" or url(#id)');
   if (model?.parts !== undefined && (model.parts === null || typeof model.parts !== "object" || !model.parts.behind || !model.parts.front)) errors.push("parts must be {behind, front}");
   return errors;
 }

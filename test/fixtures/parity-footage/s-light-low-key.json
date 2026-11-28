@@ -1,0 +1,8 @@
+{
+  "project": "examples/story/subject-light",
+  "sceneId": "lowkey",
+  "threshold": {
+    "ssim": 0.87
+  },
+  "threshold_note": "Every sample matches at PSNR 45-47 dB. The frame is almost all near-black, and SSIM drops on the red plane alone (R 0.72-0.82, G and B 0.95-0.97): under the 90-96% dark wash the two renderers quantise the striped room one level apart, from the same video-decode offset in dark tones that every subject fixture carries (s-data-growth: torso luma 52 in HyperFrames, 46 in Remotion). Nothing the module draws differs."
+}

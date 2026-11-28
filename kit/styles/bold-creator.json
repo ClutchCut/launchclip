@@ -59,7 +59,9 @@
       "emphasis-caption",
       "scrapbook",
       "orbit-cards",
-      "doodle-outline"
+      "doodle-outline",
+      "light-neon",
+      "light-flash"
     ],
     "avoid": [
       "excerpt-window",

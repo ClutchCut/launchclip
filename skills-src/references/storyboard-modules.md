@@ -362,6 +362,14 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | "everyone is talking about it", press, reviews or a launch buzz, with real quotes and sources in the brief: proof pins to the wall behind them [footage-led] (needs the subject) | proof-wall |
 | a warm, personal creator line about the presenter or what they made ("I built this", "my favourite part", "love this") [footage-led] (needs the subject) | doodle-outline |
 | calls out a number or claim in a playful, handmade beat ("100%", "3X", "$0", "free") [footage-led] (needs the subject) | scrapbook |
+| the one line that matters, a confession or the honest answer ("the truth is", "the real reason"): a warm spotlight on them, the room near-black [footage-led] (needs the subject) | light-spot |
+| a serious, premium or after-hours beat ("quietly", "under the hood", "late at night"): the room goes dark and cool, a line of backlight traces them [footage-led] (needs the subject) | light-rim |
+| a hard truth, a warning or a secret ("nobody tells you", "the dark side", "be careful"): shadow, one small key light on the face [footage-led] (needs the subject) | light-low-key |
+| night, energy or a bold product beat ("tonight", "nightlife", "let's go"): the brand's two colours light them from either side [footage-led] (needs the subject) | light-neon |
+| a warm, hopeful or nostalgic line ("I remember", "back when", "grateful"): low sun and drifting leaf shadows [footage-led] (needs the subject) | light-golden-hour |
+| mystery or anticipation before a reveal ("imagine", "what if", "picture this"): they become a dark shape on bright haze; keep it short [footage-led] (needs the subject) | light-silhouette |
+| tells a story or a scare ("story time", "let me tell you a story", "scary"): warm light from below, the campfire look [footage-led] (needs the subject) | light-under |
+| a burst of energy at a launch or drop ("it's live", "out now", "just dropped"): two colours take turns flashing across them, once and briefly [footage-led] (needs the subject) | light-flash |
 | says "all you need to do is", "three steps" or runs through a process: rows tick as each is said, beside the presenter (no rect: it places itself above their head or on their chest) [footage-led] | checklist |
 | gives a growth result ("doubled", "took off in week three"): a line kicks up behind their head [footage-led] (needs the subject) | growth-line |
 | turns on a contrast or jumps between takes ("but", "or you can", "instead"): rush into the cut, burst out of the next take [footage-led] | zoom-through |
@@ -1231,6 +1239,74 @@ params:
 - color: white (default) | primary | accent
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: trace, doodle-<i>
+
+### light-spot (keeps captions, needs the subject)
+Footage-led lighting on the presenter: a warm spotlight from above falls on the presenter and the room drops to near-black. For the one line that matters, a confession or a reveal. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-rim (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark and cool and a thin bright line of backlight traces the presenter. For a serious, premium or tech beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-low-key (keeps captions, needs the subject)
+Footage-led lighting on the presenter: almost everything falls into shadow and one small key light holds the face. For a hard truth, a warning or a secret. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the key light comes from
+events: light, release
+
+### light-neon (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark, the brand's primary colour lights the presenter from one side and its accent touches the other. For night, energy, nightlife or a bold product beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the primary colour comes from
+events: light, release
+
+### light-golden-hour (keeps captions, needs the subject)
+Footage-led lighting on the presenter: low warm sun washes the room and the presenter while soft leaf shadows drift across the frame. For a warm, hopeful or nostalgic line. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- side: left (default) | right: the side the sun is on
+events: light, release
+
+### light-silhouette (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room blows out to bright haze and the presenter becomes a dark shape with a faint lit edge. For mystery, "imagine", or a before-the-reveal beat; the face is not readable, so keep it short. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-under (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room goes dark and warm light rises from below, like a campfire or a torch under the chin. For a story, a scare or a "let me tell you a secret" beat. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+events: light, release
+
+### light-flash (keeps captions, needs the subject)
+Footage-led lighting on the presenter: the room drops dark and the brand's two colours take turns flashing across the presenter from either side, at most 3 flashes a second. For a burst of energy, a launch or a drop; use it once, briefly. Needs the cut-out; without it the scene plays unlit.
+params:
+- amount: strength 0–1 (default 1)
+- in: seconds to ease in (0.1–3, default 0.6)
+- out: seconds to ease out (0.1–3, default 0.6)
+- rate: flashes per second, 0.5–3 (default 2; never above 3, the photosensitivity limit)
+events: light, release
 
 ### concept-card (keeps captions)
 A big word or short phrase (≤ 3 words) with a sub-line and, only when one names the idea, an icon from the icon set: free type, a scrim, a glass plate, a sticker or a brand card, beside the presenter or full frame. For naming a claim, a problem or a turn ("Security first", "Too slow", "Now: one click").
@@ -2801,6 +2877,14 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | proof-wall | 2 s | 0 s | scene − 1.2 s | at ≤ scene − 1.2 s − every × items |
 | scrapbook | 2 s | 0 s | scene − 1.4 s | — |
 | doodle-outline | 1.5 s | 0 s | scene − 0.9 s | — |
+| light-spot | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-rim | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-low-key | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-neon | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-golden-hour | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-silhouette | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-under | 1.2 s | 0 s | — | in + out ≤ scene |
+| light-flash | 1.2 s | 0 s | — | in + out ≤ scene |
 | concept-card | 2 s | 0 s | scene − 0.65 s | with no at, the word lands at 0.05 s; the icon pops up to 0.15 s before it and the sub-line follows it by 0.35 s |
 | icon-row | 2 s | 0 s | scene − 0.65 s | items pop in order; with no at, the first pops at 0.05 s and the rest follow by stagger (default 0.18 s) |
 | section-card | 2 s | 0 s | scene − 0.65 s | the kicker and rule land up to 0.25 s before the title (with no at, at 0.25 s) |

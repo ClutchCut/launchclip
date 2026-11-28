@@ -1,0 +1,28 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Subject light example: eight lights on the presenter",
+  "lane": "footage-led",
+  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 12, "platform": "youtube-shorts" },
+  "brand": {
+    "colors": { "bg": "#06070d", "primary": "#ff3d81", "accent": "#46d4ff", "ink": "#06070d", "paper": "#f2eee6" },
+    "fonts": { "display": "anton", "body": "space-grotesk", "meta": "jetbrains-mono" }
+  },
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 0,
+    "subject": {
+      "mattes": [{ "src": "assets/subject/0.000-12.000.webm", "in": 0, "out": 12, "info": "assets/subject/0.000-12.000.json", "plate": "assets/subject/0.000-12.000.plate.jpg" }]
+    }
+  },
+  "scenes": [
+    { "id": "spot", "module": "light-spot", "track": 1, "start": 0.1, "end": 1.4 },
+    { "id": "rim", "module": "light-rim", "track": 1, "start": 1.6, "end": 2.9 },
+    { "id": "lowkey", "module": "light-low-key", "track": 1, "start": 3.1, "end": 4.4 },
+    { "id": "neon", "module": "light-neon", "track": 1, "start": 4.6, "end": 5.9 },
+    { "id": "golden", "module": "light-golden-hour", "track": 1, "start": 6.1, "end": 7.4, "params": { "side": "right" } },
+    { "id": "shape", "module": "light-silhouette", "track": 1, "start": 7.6, "end": 8.9 },
+    { "id": "under", "module": "light-under", "track": 1, "start": 9.1, "end": 10.4 },
+    { "id": "flash", "module": "light-flash", "track": 1, "start": 10.6, "end": 11.9 }
+  ]
+}
