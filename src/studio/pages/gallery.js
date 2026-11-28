@@ -21,10 +21,11 @@ const matches = (item, words) => words.every((word) => item.text.includes(word))
 const words = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
 
 // A sample is made by the server the first time it is asked for; a failure comes back as {error}.
+// The page is fetched at the address the frame will load, so the frame's own load comes from the cache.
 async function available(url) {
-  const response = await fetch(url, { method: "HEAD" });
-  if (response.ok) return null;
-  const detail = await fetch(url).then((r) => r.json()).catch(() => null);
+  const response = await fetch(url);
+  if (response.ok) { await response.arrayBuffer(); return null; }
+  const detail = await response.json().catch(() => null);
   return detail?.error ?? `The server answered ${response.status}.`;
 }
 
@@ -40,11 +41,11 @@ function mount(card) {
     image.src = sample.url;
     return;
   }
-  const url = sampleUrl(sample, prefs);
+  const url = sampleUrl(sample, prefs, `bare&muted&t=${sample.t}`);
   available(url).then((error) => {
     if (!media.isConnected || media.dataset.live !== "1") return;
     if (error) { media.classList.remove("wait"); media.replaceChildren(placeholder(`No preview: ${error}`)); return; }
-    const frame = h("iframe", { src: `${url}&bare&muted&t=${sample.t}`, title: "", tabIndex: -1 });
+    const frame = h("iframe", { src: url, title: "", tabIndex: -1 });
     frame.setAttribute("aria-hidden", "true");
     // A portrait caption sample in a wide card fills the width and rests on the caption band.
     if (sample.focus && prefs.aspect === "l") Object.assign(frame.style, { height: "auto", aspectRatio: "9 / 16", top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
@@ -163,7 +164,7 @@ function open(item) {
     stage.classList.add(tall ? "tall" : "wide");
     stage.style.aspectRatio = "";
     // Always from the beginning, whatever the card was doing.
-    frame = h("iframe", { src: `${sampleUrl(sample, prefs)}&autoplay&muted&t=0`, title: `${item.id} sample` });
+    frame = h("iframe", { src: sampleUrl(sample, prefs, "autoplay&muted&t=0"), title: `${item.id} sample` });
     stage.replaceChildren(frame);
   };
   show(item.sample);

@@ -166,7 +166,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // <kind>/<name>.<ext> is a sample, made on demand; anything deeper is a font or asset its page loads.
         if (!deeper.length) {
           const made = await samples.file(kind, decodeURIComponent(name), await sampleOptions(url.searchParams));
-          return file(samples.root, path.relative(samples.root, made), request, response);
+          // A sample is the same for the life of the server, so a card scrolled back to costs nothing; a footage page follows the presenter clip.
+          return file(samples.root, path.relative(samples.root, made), request, kind === "footage" ? response : kept(response));
         }
         return file(samples.root, path.relative(samples.root, target), request, kept(response));
       }
