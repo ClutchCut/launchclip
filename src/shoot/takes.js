@@ -3,9 +3,12 @@
 // was decided. ingestFootage() fills it from a folder; assignTake() is how a
 // person settles what could not be decided. Both can be run again: a file is
 // transcribed once, and an assignment made by hand is never overwritten.
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { writeFileAtomic } from "../atomic_write.js";
 import { probeMedia } from "../media_trim.js";
 import { transcribeRecording } from "../recording_workflow.js";
@@ -190,5 +193,74 @@ export async function assignTake(blockPath, id, target, { mark } = {}) {
   }
   await writeTakes(block, ledger);
   await writeFileAtomic(path.join(block, REPORT_FILE), formatIngest(takesReport(plan, ledger.takes, { block })));
+  return take;
+}
+
+// What a browser's recorder hands over. Either is turned into a plain MP4 (H.264, AAC, a steady
+// frame rate): a recorder's own file has no length or seek table written, and the edit needs both.
+export const RECORDED_TYPES = Object.freeze({ "video/webm": ".webm", "video/mp4": ".mp4", "video/x-matroska": ".mkv" });
+export const RECORDED_MAX_BYTES = 4e9;
+const exists = (file) => stat(file).then(() => true, () => false);
+
+async function toMp4(source, target) {
+  await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", target], { maxBuffer: 8 * 1024 * 1024 });
+}
+
+/**
+ * Save a take recorded in the studio's teleprompter to the scene it was
+ * recorded for. take: {video, scene, mark, type (the upload's Content-Type)};
+ * body: a readable stream of the recording. The file's name is made here from
+ * the plan's ids, never from what the browser sent.
+ * adapters: {convert(source, target), duration(file)}
+ * → the take as saved.
+ */
+export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId, mark = null, type }, body, adapters = {}) {
+  const block = path.resolve(blockPath);
+  const plan = await readPlan(block);
+  const video = plan.videos.find((entry) => entry.id === videoId && entry.kind === "filmed");
+  const scene = video?.scenes.find((entry) => entry.id === sceneId);
+  if (!scene) throw Object.assign(new Error(`the block has no filmed scene ${videoId}/${sceneId}`), { status: 404 });
+  if (mark !== null && !TAKE_MARKS.includes(mark)) throw Object.assign(new Error(`a take is marked ${TAKE_MARKS.join(", ")}`), { status: 400 });
+  const extension = RECORDED_TYPES[String(type ?? "").split(";")[0].trim().toLowerCase()];
+  if (!extension) throw Object.assign(new Error(`a recorded take is ${Object.keys(RECORDED_TYPES).join(" or ")}, not "${type ?? ""}"`), { status: 415 });
+  const dir = path.join(block, TAKES_DIR);
+  await mkdir(dir, { recursive: true });
+  let n = 1;
+  while (await exists(path.join(dir, `${video.id}-${scene.id}-${n}.mp4`))) n += 1;
+  const target = path.join(dir, `${video.id}-${scene.id}-${n}.mp4`), upload = path.join(dir, `.upload-${process.pid}-${Date.now()}${extension}`);
+  try {
+    let size = 0;
+    const out = createWriteStream(upload);
+    try {
+      for await (const chunk of body) {
+        size += chunk.length;
+        if (size > RECORDED_MAX_BYTES) throw Object.assign(new Error("the take is too large to save"), { status: 413 });
+        if (!out.write(chunk)) await new Promise((resolve) => out.once("drain", resolve));
+      }
+    } finally { await new Promise((resolve) => out.end(resolve)); }
+    if (!size) throw Object.assign(new Error("the take is empty"), { status: 400 });
+    try { await (adapters.convert ?? toMp4)(upload, target); } catch (error) {
+      await rm(target, { force: true });
+      throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)})`), { status: 422 });
+    }
+  } finally { await rm(upload, { force: true }); }
+  const seconds = await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
+  const ledger = await readTakes(block);
+  const take = { id: nextId(ledger.takes), file: path.relative(block, target).split(path.sep).join("/"), start: 0, end: round(seconds), source: "studio", slate: null, heard: scene.lines.split(/\s+/).slice(0, 14).join(" "), mark, status: "assigned", by: "studio", video: video.id, scenes: [scene.id], broll: null, score: 1, why: null, candidates: [] };
+  ledger.takes.push(take);
+  await writeTakes(block, ledger);
+  return take;
+}
+
+/** Remove a take recorded in the studio, and its file. Footage from a camera is never deleted: leave it out instead. */
+export async function removeStudioTake(blockPath, id) {
+  const block = path.resolve(blockPath);
+  const ledger = await readTakes(block);
+  const take = ledger.takes.find((entry) => entry.id === id);
+  if (!take) throw Object.assign(new Error(`no take ${id}`), { status: 404 });
+  if (take.source !== "studio") throw Object.assign(new Error(`${id} is footage from a camera; it is not deleted here (assign it to none to leave it out)`), { status: 400 });
+  ledger.takes = ledger.takes.filter((entry) => entry !== take);
+  await writeTakes(block, ledger);
+  await rm(takeFile(block, take), { force: true });
   return take;
 }

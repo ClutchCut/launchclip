@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { runCli } from "../src/cli.js";
 import { SHEET_FILE } from "../src/shoot/block.js";
 import { PLAN_FILE } from "../src/shoot/plan.js";
 import { TAKES_FILE, TAKES_SCHEMA, readTakes } from "../src/shoot/takes.js";
+import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { samplePlan } from "./helpers/shoot.js";
 
@@ -120,4 +122,61 @@ test("the Takes view reads the takes, plays one from where it lies, and settles 
   const [address] = lanAddresses();
   if (address) for (const target of ["/api/shoot/takes?b=week", "/shoot/take/t1?b=week"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
   assert.equal((await readTakes(block)).takes[0].status, "assigned");
+});
+
+test("a take recorded in the teleprompter is filed under its scene, from the studio's own page only, under a name the server makes", async (t) => {
+  const { root, block } = await workspace();
+  await writeFile(path.join(block, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes: [{ id: "t1", file: "footage/a.mov", start: 0, end: 4, source: "footage", slate: null, heard: "", mark: null, status: "assigned", by: "slate", video: "feed", scenes: ["s1"], broll: null, score: 1, why: null, candidates: [] }] }));
+  const converted = [];
+  const studio = await startStudio(root, { port: 0, open: false, lan: true }, { takes: { convert: async (source, target) => { converted.push(path.extname(source)); await writeFile(target, await readFile(source)); }, duration: async () => 6.5 } });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "video/webm;codecs=vp9,opus" };
+  const post = (query, headers = own, body = "recorded bytes") => request("127.0.0.1", studio.port, `/api/shoot/take?${query}`, { method: "POST", headers, body });
+
+  const saved = await post("b=week&video=feed&scene=s2&mark=good");
+  assert.equal(saved.status, 201);
+  assert.deepEqual([saved.json.id, saved.json.file, saved.json.source, saved.json.by, saved.json.video, saved.json.scenes, saved.json.mark, saved.json.end], ["t2", "takes/feed-s2-1.mp4", "studio", "studio", "feed", ["s2"], "good", 6.5]);
+  assert.equal(await readFile(path.join(block, "takes", "feed-s2-1.mp4"), "utf8"), "recorded bytes");
+  assert.equal((await post("b=week&video=feed&scene=s2", { ...own, "content-type": "video/mp4" })).json.file, "takes/feed-s2-2.mp4");
+  assert.deepEqual(converted, [".webm", ".mp4"]);
+  // The upload itself is gone once it is converted.
+  assert.deepEqual((await readdir(path.join(block, "takes"))).sort(), ["feed-s2-1.mp4", "feed-s2-2.mp4"]);
+
+  // Where a take goes is checked against the plan; nothing in the request names a file.
+  for (const [query, status] of [["b=week&video=..%2F..&scene=s1", 404], ["b=week&video=feed&scene=..%2F..%2Fetc", 404], ["b=week&video=numbers&scene=s1", 404], ["b=week&video=feed", 404], ["b=nope&video=feed&scene=s1", 404], ["b=week&video=feed&scene=s1&mark=best", 400]]) assert.equal((await post(query)).status, status, query);
+  assert.equal((await post("b=week&video=feed&scene=s1", { ...own, "content-type": "text/html" })).status, 415);
+  assert.equal((await post("b=week&video=feed&scene=s1", own, "")).status, 400);
+  // Another site's page, a request with no origin, and another device cannot save a take.
+  assert.equal((await post("b=week&video=feed&scene=s1", { ...own, origin: "https://evil.example" })).status, 403);
+  assert.equal((await post("b=week&video=feed&scene=s1", { host, "content-type": "video/webm" })).status, 403);
+  const [address] = lanAddresses();
+  if (address) assert.equal((await request(address, studio.port, "/api/shoot/take?b=week&video=feed&scene=s1", { method: "POST", headers: { origin: `http://${address}:${studio.port}`, "content-type": "video/webm" }, body: "x" })).status, 403);
+  assert.equal((await readTakes(block)).takes.length, 3);
+
+  // A take recorded here can be removed with its file; footage from a camera cannot.
+  const remove = (id, headers = own) => request("127.0.0.1", studio.port, `/api/shoot/take/${id}?b=week`, { method: "DELETE", headers });
+  assert.equal((await remove("t2", { host })).status, 403);
+  assert.equal((await remove("t2")).status, 200);
+  assert.match((await remove("t1")).json.error, /t1 is footage from a camera; it is not deleted here/);
+  assert.deepEqual([(await readdir(path.join(block, "takes"))), (await readTakes(block)).takes.map((take) => take.id)], [["feed-s2-2.mp4"], ["t1", "t3"]]);
+});
+
+test("a browser's WebM recording is saved as an MP4 the edit reads, and a file that is not video is refused", { skip: mediaSkip(ffmpegMissing()) }, async (t) => {
+  const { root, block } = await workspace();
+  const webm = path.join(root, "recorded.webm");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=321x241:r=25:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2", "-c:v", "libvpx", "-b:v", "200k", "-c:a", "libopus", "-shortest", webm]);
+  const studio = await startStudio(root, { port: 0, open: false });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`;
+  const post = (body) => request("127.0.0.1", studio.port, "/api/shoot/take?b=week&video=gate&scene=s1", { method: "POST", headers: { host, origin: `http://${host}`, "content-type": "video/webm" }, body });
+  const saved = await post(await readFile(webm));
+  assert.equal(saved.status, 201);
+  assert.ok(Math.abs(saved.json.end - 2) < 0.3, `2 s, got ${saved.json.end}`);
+  const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", path.join(block, saved.json.file)]).toString());
+  const video = probe.streams.find((stream) => stream.codec_type === "video");
+  assert.deepEqual([video.codec_name, video.width, video.height, video.r_frame_rate, probe.streams.find((stream) => stream.codec_type === "audio").codec_name], ["h264", 320, 240, "30/1", "aac"]);
+  const bad = await post("this is not a recording");
+  assert.equal(bad.status, 422);
+  assert.match(bad.json.error, /the recording could not be read as video/);
+  assert.deepEqual(await readdir(path.join(block, "takes")), ["gate-s1-1.mp4"]);
 });

@@ -5,7 +5,7 @@ import { h, icon } from "/static/dom.js";
 
 const root = document.getElementById("root"), picker = document.getElementById("block"), views = document.getElementById("views");
 const query = new URLSearchParams(location.search);
-let data = null, sheet = null, steps = [], at = 0, view = ["sheet", "takes"].includes(query.get("view")) ? query.get("view") : "cards";
+let data = null, sheet = null, steps = [], at = 0, view = ["sheet", "takes", "record"].includes(query.get("view")) ? query.get("view") : "cards";
 
 const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 const store = {
@@ -16,6 +16,7 @@ const store = {
 let memory = { done: {}, at: 0 };
 
 function go(next) {
+  if (view !== "cards") return;
   at = Math.max(0, Math.min(steps.length - 1, next));
   memory.at = at;
   store.write(memory);
@@ -105,7 +106,7 @@ function paintSheet() {
 // Takes: what the footage was sorted into, with the ones a person must settle first.
 const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const b = () => `b=${encodeURIComponent(data.block.key)}`;
-let playing = null;
+let playing = null, leaveRecorder = null;
 
 async function assign(take, change) {
   const response = await fetch(`/api/shoot/assign?${b()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ take, ...change }) });
@@ -167,9 +168,16 @@ function paint() {
   views.replaceChildren(...[
     h("a", { href: "#", "aria-current": view === "cards" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("cards"); } }, "Cards"),
     h("a", { href: "#", "aria-current": view === "sheet" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("sheet"); } }, "Sheet"),
+    data.local ? h("a", { href: "#", "aria-current": view === "record" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("record"); } }, "Record") : null,
     data.local ? h("a", { href: "#", "aria-current": view === "takes" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("takes"); } }, "Takes") : null,
     view === "sheet" ? h("a", { href: "#", onclick: (event) => { event.preventDefault(); window.print(); } }, "Print") : null].filter(Boolean));
-  if (view === "sheet") paintSheet(); else if (view === "takes" && data.local) paintTakes().catch(showError); else paintCards();
+  // Leaving the teleprompter lets go of the camera.
+  leaveRecorder?.();
+  leaveRecorder = null;
+  if (view === "sheet") paintSheet();
+  else if (view === "takes" && data.local) paintTakes().catch(showError);
+  else if (view === "record" && data.local) import("/static/record.js").then(({ mountRecorder }) => { if (view === "record") leaveRecorder = mountRecorder(root, { blockKey: data.block.key, sheet }); }).catch(showError);
+  else paintCards();
 }
 
 async function load() {

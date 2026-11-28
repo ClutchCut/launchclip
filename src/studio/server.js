@@ -15,7 +15,7 @@ import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
 import { catalogue, createSamples } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
-import { FOOTAGE, assignTake, readTakes, takeFile, takesReport } from "../shoot/takes.js";
+import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport } from "../shoot/takes.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -157,6 +157,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     return { key, dir };
   };
 
+  let saving = Promise.resolve();
   const block = async (url) => {
     const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
     if (!found) throw fail(404, "no such shoot block");
@@ -244,6 +245,19 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       throw fail(404, "not found");
     }
 
+    if (request.method === "POST" && route === "/api/shoot/take") {
+      // The recording is streamed to the block as it arrives; one take is saved at a time so the list of takes is never written twice at once.
+      const { dir } = await block(url);
+      const mark = url.searchParams.get("mark") || null;
+      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), mark, type: request.headers["content-type"] }, request, adapters.takes));
+      saving = save.catch(() => {});
+      return json(response, 201, await save.catch((error) => { throw fail(error.status ?? 500, error.message); }));
+    }
+    const takeId = /^\/api\/shoot\/take\/(t\d+)$/.exec(route)?.[1];
+    if (takeId && request.method === "DELETE") {
+      const { dir } = await block(url);
+      return json(response, 200, await removeStudioTake(dir, takeId).catch((error) => { throw fail(error.status ?? 500, error.message); }));
+    }
     if (request.method === "POST" && route === "/api/shoot/assign") {
       const { dir } = await block(url);
       let fields;
