@@ -3,6 +3,7 @@
 // inside its amplitude, and GSAP seeking the compiled lines gives the state
 // Remotion draws on every frame.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import gsap from 'gsap';
 import {BEHAVIOURS, BEHAVIOUR_KINDS, BEHAVIOUR_SETTLE, behaviourOps, behaviourTransform} from '@launchclip/core/behaviours.mjs';
@@ -102,4 +103,12 @@ test('HyperFrames says when a behaviour cannot move a scene\'s video', async () 
     scenes: [{id: 'clip', module: 'clip', start: 0, end: 6, params: {media: {src: 'assets/clip.mp4'}}, behaviour: {kind: 'pendulum'}}]};
   const {warnings} = await compileStoryToHyperFrames(resolveStory(story), {write: false});
   assert.ok(warnings.some(warning => /clip: root media does not follow the scene's pendulum behaviour/.test(warning)), warnings.join('\n'));
+});
+
+test('HyperFrames keeps an editorial card whole through its exit when the next plate carries it', async () => {
+  // rack-focus and card-to-card rest the outgoing card's exit opacity (carriedByTransition); Remotion follows exitTo, and so must the emitter's default path.
+  const story = JSON.parse(readFileSync(new URL('../examples/story/behaviours-9x16/storyboard.json', import.meta.url), 'utf8'));
+  const {html} = await compileStoryToHyperFrames(resolveStory(story), {write: false});
+  const exit = id => /\{opacity:([01]),y:-8,/.exec(html.split('\n').find(line => line.includes(`tl.to("#${id}", {opacity:`)))?.[1];
+  assert.deepEqual(['s1', 's2', 's3', 's4'].map(exit), ['1', '0', '1', '0'], 'into rack-focus, glow-wipe, card-to-card, light-leak');
 });
