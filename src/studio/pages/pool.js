@@ -4,6 +4,8 @@
 export const LIVE_LIMIT = 18;
 // A card must stay on screen this long before its preview loads, so scrolling past it costs nothing.
 export const SETTLE_MS = 160;
+// The gap between one preview starting to load and the next.
+export const MOUNT_GAP_MS = 45;
 
 export class LivePool {
   constructor(max = LIVE_LIMIT) { this.max = Math.max(1, max); this.ids = new Set(); }

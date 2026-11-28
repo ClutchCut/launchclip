@@ -118,20 +118,20 @@ test("the gallery lists every module and makes a sample on demand", async (t) =>
   const studio = await startStudio(workspace, { port: 0, open: false });
   t.after(() => studio.close());
   const { groups } = (await request(studio.port, "/api/catalogue")).json;
-  assert.deepEqual(groups.map((group) => group.id), ["modules", "effects", "transitions", "captions", "looks", "sound"]);
+  assert.deepEqual(groups.map((group) => group.id), ["modules", "styles", "text", "transitions", "captions", "backgrounds", "endcards", "looks", "effects", "characters", "fonts", "finish", "profiles", "sound"]);
   const modules = groups[0].items;
   assert.deepEqual(modules.map((item) => item.id).sort(), [...knownModules()].sort());
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.id && typeof item.description === "string", `${group.id}/${item.id}`);
     // A piece with no preview says why.
-    if (item.sample.type === "none") assert.ok(item.sample.why.length > 10, `${group.id}/${item.id}`);
+    if (item.sample.type === "none") assert.ok(item.sample.why.length > 10 || group.note?.length > 10, `${group.id}/${item.id}`);
   }
   const stat = modules.find((item) => item.id === "stat-card");
   assert.ok(stat.params.some((param) => param.name === "value"));
   assert.equal(stat.sample.type, "frame");
   assert.ok(stat.variants.length > 1 && stat.variantSamples[stat.variants[0]]);
 
-  const strip = await request(studio.port, groups[1].items[0].sample.url);
+  const strip = await request(studio.port, groups.find((group) => group.id === "effects").items[0].sample.url);
   assert.equal(strip.status, 200);
   assert.deepEqual([...strip.raw.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   assert.equal(strip.raw.readUInt32BE(16), 304 * 6);

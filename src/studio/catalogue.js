@@ -286,6 +286,8 @@ async function tune(source, options) {
     if (out.brand) { delete out.brand.colors; delete out.brand.fonts; }
     delete out.background; delete out.meta;
     out = applyStyle(out, pack).story;
+    // The style's brand frame labels a whole video with its title; on a one-scene sample it is only clutter.
+    delete out.frame;
   }
   if (options.colors) out.brand = { ...(out.brand ?? {}), colors: { ...(out.brand?.colors ?? {}), ...options.colors } };
   if (options.background) out.background = { kind: options.background };

@@ -4,7 +4,7 @@
 // it is hovered or focused. The bar above the cards chooses how the previews
 // are drawn: the grid's aspect, a style or colours of your own, a background.
 import { clock, h, icon } from "/static/dom.js";
-import { LivePool, SETTLE_MS } from "/static/pool.js";
+import { LivePool, MOUNT_GAP_MS, SETTLE_MS } from "/static/pool.js";
 import { COLOR_ROLES, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "/static/prefs.js";
 
 const main = document.getElementById("main"), nav = document.getElementById("groups"), search = document.getElementById("q"), dialog = document.getElementById("detail"), tools = document.getElementById("tools");
@@ -74,16 +74,27 @@ addEventListener("message", (event) => {
 
 // Cards that have rested on screen hold a preview; the rest hold nothing. A card scrolled past never loads.
 const onScreen = new Set(), settling = new Map();
+// Previews start one after another, a beat apart: a screenful loading in the same frame is what makes a page stutter.
+const queue = [];
+let pump = null;
+function mountSoon(card) {
+  queue.push(card);
+  pump ??= setInterval(() => {
+    const next = queue.shift();
+    if (next && pool.has(next.item.id) && cards.get(next.item.id) === next) mount(next);
+    if (!queue.length) { clearInterval(pump); pump = null; }
+  }, MOUNT_GAP_MS);
+}
 function letIn(card) {
   for (const id of pool.admit(card.item.id)) { const old = cards.get(id); if (old) unmount(old); }
-  mount(card);
+  mountSoon(card);
 }
 function letGo(card) {
   clearTimeout(settling.get(card.item.id)); settling.delete(card.item.id);
   onScreen.delete(card.item.id);
   pool.release(card.item.id); unmount(card);
   // Room was made: a card still on screen that lost its preview to the cap gets it back.
-  for (const id of pool.refill([...onScreen].filter((other) => !settling.has(other)))) { const waiting = cards.get(id); if (waiting) mount(waiting); }
+  for (const id of pool.refill([...onScreen].filter((other) => !settling.has(other)))) { const waiting = cards.get(id); if (waiting) mountSoon(waiting); }
 }
 const near = new IntersectionObserver((entries) => {
   for (const entry of entries) {
@@ -203,7 +214,7 @@ function render() {
   stopSound();
   near.disconnect(); pool.clear(); cards = new Map();
   for (const timer of settling.values()) clearTimeout(timer);
-  settling.clear(); onScreen.clear();
+  settling.clear(); onScreen.clear(); queue.length = 0;
   const query = words();
   const shown = group.items.filter((item) => matches(item, query));
   const rows = !group.items.some((item) => item.sample.type === "frame" || item.sample.type === "strip");
