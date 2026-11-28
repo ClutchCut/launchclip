@@ -28,11 +28,12 @@ export function spokenNumber(tokens, at) {
   return null;
 }
 
-// "scene", or "b-roll" as it is transcribed: b-roll, b roll, be roll, bee roll, broll.
+// "scene", or "b-roll" as it is transcribed.
 function part(tokens, at) {
   if (tokens[at] === "scene" || tokens[at] === "seen") return { kind: "scene", length: 1 };
-  if (tokens[at] === "b-roll" || tokens[at] === "broll") return { kind: "broll", length: 1 };
-  if (["b", "be", "bee"].includes(tokens[at]) && ["roll", "role"].includes(tokens[at + 1])) return { kind: "broll", length: 2 };
+  // After "video N" a transcriber also hears the b as v, p or d: "v -roll", "be roll", "p-roll".
+  if (/^[bvpd]-?rolls?$/.test(tokens[at])) return { kind: "broll", length: 1 };
+  if (/^(b|be|bee|v|p|d)$/.test(tokens[at]) && /^-?(roll|role)s?$/.test(tokens[at + 1] ?? "")) return { kind: "broll", length: 2 };
   return null;
 }
 

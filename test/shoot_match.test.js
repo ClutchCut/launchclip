@@ -12,6 +12,8 @@ test("slates are read as a transcriber writes them", () => {
   assert.deepEqual(read("Okay. Video number two, and scene four. Go."), ["2s4"]);
   assert.deepEqual(read("video to scene for"), ["2s4"]);
   assert.deepEqual(read("Video one, B-roll two. video one be roll three video twenty-two b roll one"), ["1b2", "1b3", "22b1"]);
+  // As Whisper wrote a synthetic voice saying "video three, b-roll two".
+  assert.deepEqual(read("Video 3, v -roll 2 You"), ["3b2"]);
   // Talk about a video is not a slate.
   assert.deepEqual(read("In this video three things matter and the scene is set. Watch the video to the end, scene by scene."), []);
   const [slate] = findSlates(words("um Video three, scene two. Most people", 10));
