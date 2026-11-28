@@ -15,6 +15,7 @@ import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
 import { catalogue, createSamples } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
+import { FOOTAGE, assignTake, readTakes, takeFile, takesReport } from "../shoot/takes.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -156,6 +157,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     return { key, dir };
   };
 
+  const block = async (url) => {
+    const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
+    if (!found) throw fail(404, "no such shoot block");
+    return found;
+  };
+
   async function handle(request, response) {
     const url = new URL(request.url, `http://127.0.0.1:${port}`);
     const route = url.pathname;
@@ -179,6 +186,20 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
         return json(response, 200, { local: !remote, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+      }
+      if (route === "/api/shoot/takes") {
+        const { dir } = await block(url);
+        const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
+        const { takes } = await readTakes(dir);
+        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.filter((video) => video.kind === "filmed").map((video) => ({ id: video.id, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
+      }
+      if (route.startsWith("/shoot/take/")) {
+        // A take is played from where it lies; only files the block's own takes.json names are served.
+        const { dir } = await block(url);
+        const take = (await readTakes(dir)).takes.find((entry) => entry.id === route.slice(12));
+        if (!take || !FOOTAGE.test(take.file)) throw fail(404, "no such take");
+        const target = takeFile(dir, take);
+        return file(path.dirname(target), path.basename(target), request, response);
       }
       if (route.startsWith("/static/")) {
         const target = safeJoin(PAGES, route.slice(8));
@@ -223,6 +244,14 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       throw fail(404, "not found");
     }
 
+    if (request.method === "POST" && route === "/api/shoot/assign") {
+      const { dir } = await block(url);
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the assignment is not JSON"); }
+      const { take, target, mark } = fields ?? {};
+      if (typeof take !== "string" || (target !== undefined && typeof target !== "string")) throw fail(400, "an assignment names a take and where it goes");
+      return json(response, 200, await assignTake(dir, take, target, mark === undefined ? {} : { mark }).catch((error) => { throw fail(400, error.message); }));
+    }
     const { dir } = await project(url);
     if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)).catch((error) => { throw fail(error.status ?? 400, error.message); }) });
     if (request.method === "POST" && route === "/api/notes") {

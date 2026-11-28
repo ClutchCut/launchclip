@@ -7,6 +7,7 @@ import test from "node:test";
 import { runCli } from "../src/cli.js";
 import { SHEET_FILE } from "../src/shoot/block.js";
 import { PLAN_FILE } from "../src/shoot/plan.js";
+import { TAKES_FILE, TAKES_SCHEMA, readTakes } from "../src/shoot/takes.js";
 import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { samplePlan } from "./helpers/shoot.js";
 
@@ -18,7 +19,7 @@ async function workspace(plan = samplePlan()) {
   return { root, block };
 }
 
-function request(host, port, target, { method = "GET", headers = {} } = {}) {
+function request(host, port, target, { method = "GET", headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const call = http.request({ host, port, path: target, method, headers }, (response) => {
       const chunks = [];
@@ -26,7 +27,7 @@ function request(host, port, target, { method = "GET", headers = {} } = {}) {
       response.on("end", () => { const raw = Buffer.concat(chunks).toString("utf8"); let json = null; try { json = JSON.parse(raw); } catch { /* a file */ } resolve({ status: response.statusCode, raw, json }); });
     });
     call.on("error", reject);
-    call.end();
+    call.end(body);
   });
 }
 
@@ -88,4 +89,35 @@ test("with --lan another device gets the shoot sheet, read-only, and nothing els
   assert.equal((await far("/shoot", { headers: { host: `evil.example:${studio.port}` } })).status, 403);
   // On the computer itself everything still works.
   assert.equal((await request("127.0.0.1", studio.port, "/media/renders/draft.mp4?p=video", { headers: { host: `127.0.0.1:${studio.port}` } })).raw, "a draft");
+});
+
+test("the Takes view reads the takes, plays one from where it lies, and settles one from the studio's own page only", async (t) => {
+  const { root, block } = await workspace();
+  await mkdir(path.join(block, "footage"));
+  await writeFile(path.join(block, "footage", "a.mov"), "footage a");
+  await writeFile(path.join(block, "secret.txt"), "not a take");
+  const take = (id, more) => ({ id, file: "footage/a.mov", start: 0, end: 4, source: "footage", slate: null, heard: "what the scales", mark: null, status: "ambiguous", by: null, video: null, scenes: [], broll: null, score: 0, why: "unclear", candidates: [], ...more });
+  await writeFile(path.join(block, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes: [take("t1"), take("t2", { file: "secret.txt" })] }));
+  const studio = await startStudio(root, { port: 0, open: false, lan: true });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "application/json" };
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host }, ...options });
+
+  const info = (await call("/api/shoot/takes?b=week")).json;
+  assert.deepEqual([info.takes.length, info.report.ambiguous.length, info.videos.map((video) => video.id)], [2, 2, ["feed", "gate"]]);
+  assert.equal((await call("/shoot/take/t1?b=week")).raw, "footage a");
+  for (const target of ["/shoot/take/t2?b=week", "/shoot/take/t9?b=week", "/shoot/take/..%2Fsecret.txt?b=week", "/shoot/take/t1?b=nope"]) assert.equal((await call(target)).status, 404, target);
+
+  const post = (fields, headers = own) => call("/api/shoot/assign?b=week", { method: "POST", headers, body: JSON.stringify(fields) });
+  assert.equal((await post({ take: "t1", target: "feed/s2", mark: "good" })).status, 200);
+  assert.deepEqual((await readTakes(block)).takes.map((entry) => [entry.status, entry.by, entry.scenes, entry.mark])[0], ["assigned", "hand", ["s2"], "good"]);
+  assert.match((await post({ take: "t1", target: "../../etc/passwd" })).json.error, /no filmed video \.\./);
+  assert.equal((await post({ take: "t1", target: "feed/s9" })).status, 400);
+  assert.equal((await post({ take: 7 })).status, 400);
+  // A page of another site cannot settle a take, and neither can another device.
+  assert.equal((await post({ take: "t1", target: "none" }, { host, origin: "https://evil.example", "content-type": "application/json" })).status, 403);
+  assert.equal((await post({ take: "t1", target: "none" }, { host, "content-type": "application/json" })).status, 403);
+  const [address] = lanAddresses();
+  if (address) for (const target of ["/api/shoot/takes?b=week", "/shoot/take/t1?b=week"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
+  assert.equal((await readTakes(block)).takes[0].status, "assigned");
 });

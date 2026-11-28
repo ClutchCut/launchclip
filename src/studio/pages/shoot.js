@@ -5,7 +5,7 @@ import { h, icon } from "/static/dom.js";
 
 const root = document.getElementById("root"), picker = document.getElementById("block"), views = document.getElementById("views");
 const query = new URLSearchParams(location.search);
-let data = null, sheet = null, steps = [], at = 0, view = query.get("view") === "sheet" ? "sheet" : "cards";
+let data = null, sheet = null, steps = [], at = 0, view = ["sheet", "takes"].includes(query.get("view")) ? query.get("view") : "cards";
 
 const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 const store = {
@@ -25,7 +25,7 @@ function go(next) {
 function setView(next) {
   view = next;
   const url = new URL(location.href);
-  if (view === "sheet") url.searchParams.set("view", "sheet"); else url.searchParams.delete("view");
+  if (view === "cards") url.searchParams.delete("view"); else url.searchParams.set("view", view);
   history.replaceState(null, "", url);
   paint();
 }
@@ -102,14 +102,74 @@ function paintSheet() {
       sheet.broll.filter((request) => request.source === "film").map((request) => h("article", {}, h("span", { class: "box" }), h("div", {}, h("h3", {}, h("strong", {}, `“${request.slate}”`), ` · ${request.title}`), h("blockquote", {}, request.what), h("p", {}, `${request.why} · under “${request.under}”`))))) : null));
 }
 
+// Takes: what the footage was sorted into, with the ones a person must settle first.
+const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+const b = () => `b=${encodeURIComponent(data.block.key)}`;
+let playing = null;
+
+async function assign(take, change) {
+  const response = await fetch(`/api/shoot/assign?${b()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ take, ...change }) });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `the server answered ${response.status}`);
+  await paintTakes();
+}
+
+function takeRow(take, videos) {
+  const current = take.status !== "assigned" ? "" : take.broll ? `${take.video}/broll/${take.broll}` : `${take.video}/${take.scenes.join("+")}`;
+  const options = [h("option", { value: "", disabled: true, selected: !current && take.by !== "hand" }, "Where does it go?"),
+    ...videos.map((video) => h("optgroup", { label: video.title },
+      video.scenes.map((scene, index) => h("option", { value: `${video.id}/${scene.id}`, selected: current === `${video.id}/${scene.id}` }, `Scene ${index + 1}: ${scene.lines.slice(0, 60)}`)),
+      current && current.includes("+") && current.startsWith(`${video.id}/`) ? h("option", { value: current, selected: true }, `Scenes ${take.scenes.join(", ")} in one take`) : null,
+      video.broll.map((request) => h("option", { value: `${video.id}/broll/${request.id}`, selected: current === `${video.id}/broll/${request.id}` }, `B-roll: ${request.what.slice(0, 60)}`)))),
+    h("option", { value: "none", selected: take.status === "unmatched" && take.by === "hand" }, "Leave it out")];
+  const isVideo = /\.(mp4|mov|m4v|webm|mkv)$/i.test(take.file);
+  const play = h("button", { class: "btn", type: "button", onclick: () => {
+    if (playing) { playing.pause(); playing.remove(); playing = null; }
+    playing = h(isVideo ? "video" : "audio", { src: `/shoot/take/${take.id}?${b()}#t=${take.start},${take.end}`, controls: true, autoplay: true, playsInline: true });
+    row.append(playing);
+  } }, icon("play"), " Play");
+  const row = h("article", { class: `take ${take.status}` },
+    h("header", {}, h("b", {}, take.id), h("span", {}, `${take.file} · ${stamp(take.start)}–${stamp(take.end)}`), take.status === "assigned" ? h("span", { class: "by" }, take.by === "hand" ? "set by hand" : take.by === "studio" ? "recorded here" : `by ${take.by}`) : null),
+    h("p", { class: "heard" }, take.heard ? `“${take.heard}”` : "(no speech)"),
+    take.why ? h("p", { class: "why" }, take.why) : null,
+    h("div", { class: "actions" }, play,
+      h("select", { class: "picker", "aria-label": `Where take ${take.id} goes`, onchange: (event) => assign(take.id, { target: event.target.value }).catch(showError) }, options),
+      take.status === "assigned" && !take.broll ? ["good", "redo", "pickup"].map((mark) => h("button", { class: `btn mark ${take.mark === mark ? "on" : ""}`, type: "button", title: mark === "good" ? "Use this take" : mark === "redo" ? "Do not use this take" : "A part said again: used after the main take", onclick: () => assign(take.id, { mark: take.mark === mark ? null : mark }).catch(showError) }, mark)) : null));
+  return row;
+}
+
+async function paintTakes() {
+  const response = await fetch(`/api/shoot/takes?${b()}`);
+  const info = await response.json();
+  if (!response.ok) throw new Error(info.error ?? `the server answered ${response.status}`);
+  const { takes, report, videos } = info;
+  if (!takes.length) {
+    root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "No takes yet"), h("p", {}, "Put the files from your camera in the block's footage folder, then:"), h("code", {}, "launchclip shoot ingest <block>")));
+    return;
+  }
+  const group = (title, list, note) => (list.length ? h("section", {}, h("h2", {}, `${title} `, h("small", {}, String(list.length))), note ? h("p", { class: "sum" }, note) : null, list.map((take) => takeRow(take, videos))) : null);
+  const open = takes.filter((take) => take.status === "ambiguous"), spare = takes.filter((take) => take.status === "unmatched");
+  const used = new Set(report.videos.flatMap((video) => video.scenes.flatMap((scene) => scene.chosen)));
+  root.replaceChildren(h("main", { class: "sheet takes" },
+    h("h1", {}, "Takes"),
+    h("p", { class: "sum" }, `${report.assigned} of ${report.takes} assigned · ${open.length} to settle · ${report.missing.length} ${report.missing.length === 1 ? "scene" : "scenes"} still to film`),
+    report.missing.length ? h("p", { class: "how" }, `Still to film: ${report.missing.join(", ")}`) : null,
+    group("Settle these", open, "LaunchClip could not tell where these go. Play each and choose."),
+    group("Not used", spare, "No scene fits these. They are left out unless you place them."),
+    report.videos.map((video) => h("section", {}, h("h2", {}, `Video ${video.n}: ${video.title} `, h("small", {}, video.ready ? "every scene has a take" : "not complete")),
+      takes.filter((take) => take.status === "assigned" && take.video === video.id).map((take) => { const row = takeRow(take, videos); if (used.has(take.id)) row.classList.add("used"); return row; })))));
+}
+
+const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "0 20px" } }, error.message)); };
+
 function paint() {
   views.hidden = !sheet;
   if (!sheet) return;
   views.replaceChildren(...[
     h("a", { href: "#", "aria-current": view === "cards" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("cards"); } }, "Cards"),
     h("a", { href: "#", "aria-current": view === "sheet" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("sheet"); } }, "Sheet"),
+    data.local ? h("a", { href: "#", "aria-current": view === "takes" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("takes"); } }, "Takes") : null,
     view === "sheet" ? h("a", { href: "#", onclick: (event) => { event.preventDefault(); window.print(); } }, "Print") : null].filter(Boolean));
-  if (view === "sheet") paintSheet(); else paintCards();
+  if (view === "sheet") paintSheet(); else if (view === "takes" && data.local) paintTakes().catch(showError); else paintCards();
 }
 
 async function load() {
