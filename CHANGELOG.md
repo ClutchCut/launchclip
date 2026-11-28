@@ -4,6 +4,16 @@
 
 ### Added
 
+- Shoot blocks: film several videos in one sitting. `shoot-plan.json`
+  (`launchclip.shoot-plan.v1`) holds a block's setups and, for each filmed
+  video, its scenes: lines, cue, framing, shot size, seconds and B-roll
+  requests. `launchclip shoot plan <block>` checks it (a filmed video's scenes
+  must say its script word for word) and `launchclip shoot sheet <block>`
+  merges every video's scenes into one sheet ordered by setup, with the slate
+  to say before each take and a time estimate. The studio shows the sheet at
+  `/shoot` as cue cards and as a page that prints; `launchclip studio --lan`
+  gives that page, read-only and nothing else, to a phone on the local
+  network. See docs/guide/shoot-block.md.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption

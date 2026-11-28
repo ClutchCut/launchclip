@@ -113,6 +113,12 @@ launchclip notes done n1 out/my-video --reply "Chart now builds under the line t
 The file format, and how to feed notes in from somewhere else, are in
 [REVIEW_NOTES.md](../REVIEW_NOTES.md).
 
+## The shoot sheet
+
+A workspace with a [shoot block](shoot-block.md) gets a third page, **Shoot**:
+the block's shoot sheet as cue cards and as a page that prints. Start the
+studio with `--lan` to open it on a phone beside the camera.
+
 ## Away from the machine
 
 To review from your phone, `launchclip notes send` sends the draft to a chat
