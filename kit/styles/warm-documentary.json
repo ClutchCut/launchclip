@@ -55,7 +55,8 @@
       "date-card",
       "excerpt-window",
       "media-window",
-      "lower-third"
+      "lower-third",
+      "light-golden-hour"
     ],
     "avoid": [
       "kinetic-words",
@@ -72,7 +73,14 @@
       "proof-wall",
       "scrapbook",
       "doodle-outline",
-      "zoom-through"
+      "zoom-through",
+      "light-spot",
+      "light-rim",
+      "light-low-key",
+      "light-neon",
+      "light-silhouette",
+      "light-under",
+      "light-flash"
     ],
     "params": {
       "date-card": {

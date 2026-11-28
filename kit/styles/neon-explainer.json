@@ -56,7 +56,8 @@
       "gauge-compare",
       "flow-compare",
       "equation-lockup",
-      "kinetic-words"
+      "kinetic-words",
+      "light-neon"
     ],
     "avoid": [
       "excerpt-window"

@@ -61,13 +61,16 @@
       "focus-flow",
       "masthead",
       "phone-stage",
-      "backdrop-swap"
+      "backdrop-swap",
+      "light-rim"
     ],
     "avoid": [
       "archive-card",
       "orbit-cards",
       "scrapbook",
-      "doodle-outline"
+      "doodle-outline",
+      "light-flash",
+      "light-under"
     ],
     "params": {
       "checklist": {
