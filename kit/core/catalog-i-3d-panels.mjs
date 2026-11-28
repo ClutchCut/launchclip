@@ -106,7 +106,7 @@ function flipResolve(params, ctx) {
   const images = imagesOf(check, p.images);
   const text = p.word === undefined ? null : check.str(p.word, 'params.word', 10).toUpperCase();
   const CW = canvas.width, CH = canvas.height, even = b.variant === 'shutter';
-  const total = Math.min(CW * 0.92, CH * 1.3), gap = u(22), w = (total - gap * (STRIPS - 1)) / STRIPS, tall = CH * (b.portrait ? 0.8 : 0.84);
+  const total = Math.min(CW * 0.92, CH * 1.56), gap = u(22), w = (total - gap * (STRIPS - 1)) / STRIPS, tall = CH * (b.portrait ? 0.8 : 0.84);
   const cam = camera({tilt: 90, perspective: r2(1.6 * Math.max(CW, CH)), orbit: [-4, 4], zoom: [1, 1.04]});
   cam.pivot = {x: r2(CW / 2), y: r2(CH / 2)};
 
@@ -193,7 +193,8 @@ export const stripFlip = {
 // picture-deck
 
 const DECK_VARIANTS = Object.freeze(['fan', 'stairs', 'spread']);
-const DECK = {w: 440, h: 620, shut: 7, heading: -30, sweep: 60};
+// The camera stays on one side of the deck (heading −48° to −18°), so the fan never closes up behind its front card.
+const DECK = {w: 440, h: 620, shut: 7, heading: -48, sweep: 30};
 const DECK_OPEN = {fan: {y: 150, x: 0, z: 0}, stairs: {y: 120, x: 0, z: 58}, spread: {y: 110, x: 150, z: 0}};
 
 function deckResolve(params, ctx) {
@@ -217,7 +218,7 @@ function deckResolve(params, ctx) {
   if (closeAt < opened - 1e-6) check.fail(p.closeAt === undefined ? 'duration' : 'params.closeAt', `leaves no room to fan ${n} cards: the scene needs a scene of at least ${r2(b.duration + opened - closeAt)} s; lengthen it or lower params.count`);
   const turns = [];
   for (let t = firstTurn; t + 0.3 <= closeAt + 1e-6; t = rt(t + beat)) turns.push(t);
-  const notch = turns.length ? r2(Math.min(14, DECK.sweep / turns.length)) : 0;
+  const notch = turns.length ? r2(Math.min(8, DECK.sweep / turns.length)) : 0;
   const cam = camera({tilt: 78, perspective: r2(2.4 * Math.max(W, H)), orbit: [DECK.heading, r2(DECK.heading + notch * turns.length)], zoom: [1, 1.05]});
   const place = (k, i, spread) => ({x: (i - (n - 1) / 2) * spread.x * k, y: ((n - 1) / 2 - i) * spread.y * k, z: i * spread.z * k});
   const fit = fitScene(cam, W, H, k => ({points: Array.from({length: n}, (_, i) => place(k, i, open)).flatMap(c => [-1, 1].flatMap(sx => [0, 1].map(top => [c.x + sx * DECK.w * k / 2, c.y, c.z + top * DECK.h * k])))}), {kMax: 3});
@@ -283,8 +284,8 @@ function ringResolve(params, ctx) {
   const fit0 = text ? fitText(check, 'params.word', text, {family: 'display', width: W * 0.92, preferred: b.u(b.portrait ? 170 : 130), min: b.min.key}) : null;
   const band = fit0 ? r2(fit0.size * 1.1 + u(28)) : 0, avail = H - band;
   const cam = camera({tilt: world.tilt, perspective: r2(2.2 * Math.max(W, H)), orbit: [0, 0], zoom: [1, 1.04]});
-  // The ring turns under a still camera, so the fit holds every angle of it; the arc fits its front three panels and lets the rest run off.
-  const reach = Math.hypot(world.r, world.w / 2), front = b.variant === 'arc' ? 1.5 * 360 / world.n : 180;
+  // The ring turns under a still camera, so the fit holds every angle of it. The arc fits its front three panels, and a portrait frame the front five, and the rest runs off.
+  const reach = Math.hypot(world.r, world.w / 2), front = b.variant === 'arc' ? 1.5 * 360 / world.n : b.portrait ? 2.5 * 360 / world.n : 180;
   const fit = fitScene(cam, W, avail, k => {
     const points = [];
     for (let a = -front; a <= front + 1e-6; a += front / 12) for (const z of [0, world.h * k]) points.push([reach * k * Math.sin(a * Math.PI / 180), reach * k * Math.cos(a * Math.PI / 180), z]);

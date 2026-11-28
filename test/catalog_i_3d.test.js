@@ -277,7 +277,8 @@ test('picture-deck: cards fan one by one, turn a notch a beat inside the fitted 
   const model = resolve('picture-deck', {count: 7}, '16:9', {duration: 6});
   const c = model.content, ops = catalogHTimeline(model);
   assert.equal(c.cards.length, 7);
-  assert.ok(c.turns.length >= 3 && c.notch > 0 && c.notch <= 14);
+  assert.ok(c.turns.length >= 3 && c.notch > 0 && c.notch <= 8);
+  assert.ok(c.cam.orbit[0] === -48 && c.cam.orbit[1] <= -18, 'the camera stays three-quarter on');
   assert.equal(c.cam.orbit[1], Math.round((c.cam.orbit[0] + c.notch * c.turns.length) * 100) / 100, 'the fit covers the last notch');
   c.turns.forEach((t, j) => { if (j) assert.ok(Math.abs(t - c.turns[j - 1] - 0.5) < 1e-6, 'a notch a beat at 120 bpm'); });
   const end = frameState(ops, model.motion.exitStart);

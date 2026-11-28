@@ -33,7 +33,7 @@ function slabResolve(params, ctx) {
   // World sizes at type size 1: a slab stands 1.42 high, each letter has 0.05 of air each side, a slab is 0.12 deep.
   const cam = camera({tilt: 84, perspective: r2(2.6 * Math.max(W, H)), orbit: [-9, 9], zoom: [1, 1.05]});
   const wide = size => textWidth(text, size, 'display') + n * size * 0.1;
-  const scene = fitScene(cam, W, H, k => ({points: [-1, 1].flatMap(sx => [-1, 1].flatMap(sy => [-0.25, 1.67].map(z => [sx * wide(fit.size * k) / 2, sy * fit.size * k * 0.06, z * fit.size * k])))}), {kMax: 1});
+  const scene = fitScene(cam, W, H, k => ({points: [-1, 1].flatMap(sx => [-1, 1].flatMap(sy => [0, 1.42].map(z => [sx * wide(fit.size * k) / 2, sy * fit.size * k * 0.06, z * fit.size * k])))}), {kMax: 1});
   const size = r2(fit.size * scene.k), slabH = r2(size * 1.42);
   const minText = r2(size * faceScale(cam, [0, 0, slabH / 2]));
   if (minText < b.min.key - 1e-6) check.fail('params.word', `is too long: its capitals would be ${minText} px (at least ${b.min.key}); shorten it`);
