@@ -4,10 +4,11 @@
 import path from "node:path";
 import { writeFileAtomic } from "../atomic_write.js";
 import { SHEET_FILE, readPlan } from "./block.js";
+import { blockVideos, formatMake, makeBlock } from "./make.js";
 import { sheetMarkdown, shootSheet } from "./plan.js";
 import { assignTake, formatIngest, ingestFootage, readTakes, takesReport } from "./takes.js";
 
-export const SHOOT_ACTIONS = Object.freeze(["plan", "sheet", "ingest", "assign", "status"]);
+export const SHOOT_ACTIONS = Object.freeze(["plan", "sheet", "ingest", "assign", "make", "status"]);
 
 /** → {text, json, failed?}: what to print, and whether the command exits 1. */
 export async function runShootCommand([action, target, ...more], flags = {}, io = {}) {
@@ -24,11 +25,23 @@ export async function runShootCommand([action, target, ...more], flags = {}, io 
     const where = take.status !== "assigned" ? "left out" : take.broll ? `${take.video}/broll/${take.broll}` : `${take.video}/${take.scenes.join("+")}`;
     return { json: take, text: `${take.id}: ${where}${take.mark ? `, marked ${take.mark}` : ""}\n` };
   }
+  if (action === "make") {
+    // Flags that are not this command's own go to every launchclip make it starts.
+    const own = new Set(["only", "jobs", "again", "json"]);
+    const makeFlags = Object.entries(flags).filter(([name]) => !own.has(name)).flatMap(([name, value]) => (value === true ? [`--${name}`] : [`--${name}`, String(value)]));
+    const voice = flags["voice-id"] ?? flags.voice;
+    const report = await makeBlock(block, { only: typeof flags.only === "string" ? flags.only.split(",").map((id) => id.trim()).filter(Boolean) : [], jobs: flags.jobs, again: Boolean(flags.again), makeFlags, voiceFlags: voice ? ["--voice", String(voice)] : [] }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.make });
+    return { json: report, text: formatMake(report), failed: report.failed.length > 0 };
+  }
   const plan = await readPlan(block);
   const sheet = shootSheet(plan);
   if (action === "status") {
-    const report = takesReport(plan, (await readTakes(block)).takes, { block });
-    return { json: report, text: formatIngest(report) };
+    const { takes } = await readTakes(block);
+    const report = takesReport(plan, takes, { block });
+    const videos = (await blockVideos(block, plan, takes)).map(({ id, n, title, kind, state, why, render, stale }) => ({ id, n, title, kind, state: state === "ready" && render && stale ? "changed" : state, why, render }));
+    const said = { ready: "ready to make", made: "made", waiting: "waiting", changed: "made, and its takes or script have changed since" };
+    const lines = ["# Videos", "", ...videos.map((video) => `Video ${video.n} (${video.id}) ${video.kind.padEnd(8)} ${said[video.state]}${video.why ? `: ${video.why}` : ""}${video.render ? `  ${video.render}` : ""}`), ""];
+    return { json: { ...report, make: videos }, text: `${lines.join("\n")}\n${takes.length ? formatIngest(report) : "No footage has been ingested yet: launchclip shoot ingest <block> [folder]\n"}` };
   }
   if (action === "plan") {
     const filmed = sheet.videos.filter((video) => video.kind === "filmed").length;

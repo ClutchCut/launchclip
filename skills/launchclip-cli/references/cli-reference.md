@@ -1802,10 +1802,16 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip shoot assign <block> <take> <video>/<scene>|<video>/broll/<id>|none [--mark good|redo|pickup|none] # settle a take by hand
   ```
 
-- `shoot status`: The state of a block's takes: for each filmed video which take each scene uses, the ambiguous and unmatched takes, and the scenes and B-roll still to film.
+- `shoot make`: Make every video of the block with launchclip make, each in its own project under <block>/videos/<id>. A filmed video's chosen takes are joined in scene order (slates and spare takes left out) into one recording, which make edits and builds on like any raw recording; B-roll you filmed goes in beside it with a note of the phrase it plays under. A faceless video's script is voiced as written with launchclip voice and make builds the pictures on that voiceover. A filmed video with a scene still to film, or with an ambiguous take that may belong to it, waits; the others are made. Videos run --jobs at a time (default: the machine's plan slots, launchclip doctor --capacity); renders, the voice and local models wait their turn in the machine queue (launchclip queue). Before anything starts the free disk is checked against what the block needs (0.4 GB a video, the footage used twice over, 2 GB spare) and a block that does not fit is refused with the figure. Flags that are not its own (--aspect, --style, --renderer, --model, --voice, --quality …) go to every make. Running it again makes only videos whose takes or script have changed; --again makes them all anew. Exits 1 when a video failed.
 
   ```text
-  launchclip shoot status <block> [--json]           # which scenes have a take, what is ambiguous, what is still to film
+  launchclip shoot make <block> [--only <id>,<id>] [--jobs <n>] [--again] [make flags] [--json] # every video of the block through launchclip make, a few at a time; refuses a block the free disk cannot hold
+  ```
+
+- `shoot status`: The state of a block: each video (ready to make, waiting and why, made and where), and its takes: for each filmed video which take each scene uses, the ambiguous and unmatched takes, and the scenes and B-roll still to film.
+
+  ```text
+  launchclip shoot status <block> [--json]           # each video's state, which scenes have a take, what is ambiguous, what is still to film
   ```
 
 - `notes list`: Print the open notes of a project: where each points (scene, time range), what it asks, and its screenshots. With no project, every project at or under the current folder. --all includes the answered ones.
