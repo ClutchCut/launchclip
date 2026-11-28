@@ -8,6 +8,9 @@ once. Everything runs on your machine.
 my-block/
   shoot-plan.json     the videos, their scripts, and the scenes to film
   SHOOT-SHEET.md      the sheet, written by `launchclip shoot sheet`
+  footage/            the files from your camera
+  takes.json          every take, and the video and scene it belongs to
+  INGEST-REPORT.md    what matched, what is unclear, what is still to film
   videos/<id>/        one project per video
 ```
 
@@ -166,3 +169,65 @@ a project or a render, and it cannot change anything.
 The phone page shows the sheet; it does not record. A phone's browser does not
 allow camera access on a plain local address, so film with your own camera
 app.
+
+## Hand over the footage
+
+Copy the files from your camera into `my-block/footage/` (or name any folder,
+a camera card included) and run:
+
+```bash
+launchclip shoot ingest my-block
+```
+
+Each file is transcribed on your machine with Whisper, once. A long recording
+is cut at its slates, and every take is given to a video and scene:
+
+1. **By slate.** "Video one, scene three" settles it. Numbers are understood
+   as words or digits, and "b-roll" however it is transcribed.
+2. **By its words**, when there is no slate: the take goes to the scene whose
+   lines it says. One take that runs through several scenes of a video holds
+   all of them.
+3. **B-roll** with no scene goes to the request its slate names, or the one
+   its file name or spoken description fits (`hay-net-scales.mov`).
+
+```text
+# Takes: 7 of 8 assigned
+
+Video 1 (feed) Three feeding mistakes: every scene has a take
+  scene 1 (s1)  uses t2 of t1, t2
+  scene 2 (s2)  uses t6
+  scene 3 (s3)  uses t3
+Video 3 (gate) The gate latch trick: every scene has a take
+  scene 1 (s1)  uses t4
+  scene 2 (s2)  uses t5
+
+## Unmatched (1): not used unless you assign them
+
+- t8  footage/IMG_05.m4a 0:00–0:03  "Right, lunch is at 1, and then we do the paddock."
+  the words fit no scene of this block
+
+Ready to make: feed, gate.
+```
+
+**Nothing is guessed.** A take is *ambiguous* when two videos say the same
+line, when only part of a scene was heard, or when the slate names one scene
+and the words are plainly another. An ambiguous or unmatched take is used for
+nothing until you place it:
+
+```bash
+launchclip shoot assign my-block t6 feed/s2        # a scene
+launchclip shoot assign my-block t9 feed/broll/b1  # a B-roll request
+launchclip shoot assign my-block t8 none           # leave it out
+```
+
+or open the **Takes** view of `launchclip studio my-block`, play each one and
+choose where it goes.
+
+**Which take is used.** The last take of a scene, the same way the recording
+edit keeps the later attempt inside one file. To choose another, mark it:
+`--mark good` uses that take, `--mark redo` rules one out, and `--mark pickup`
+adds a partial retake after the scene's main take.
+
+`launchclip shoot status my-block` prints the report again at any time. Run
+`ingest` again after adding footage: only new files are transcribed, and take
+ids, marks and anything you assigned by hand stay as they are.

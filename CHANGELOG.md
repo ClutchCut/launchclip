@@ -13,7 +13,13 @@
   to say before each take and a time estimate. The studio shows the sheet at
   `/shoot` as cue cards and as a page that prints; `launchclip studio --lan`
   gives that page, read-only and nothing else, to a phone on the local
-  network. See docs/guide/shoot-block.md.
+  network. `launchclip shoot ingest <block> [folder]` transcribes the
+  footage locally, cuts long recordings at their spoken slates and assigns
+  each take to its video and scene: by slate, then by the words said, with
+  B-roll going to the request it fits. A take that could be two things is
+  reported as ambiguous and never used until it is settled with `launchclip
+  shoot assign` or in the studio's Takes view; `launchclip shoot status`
+  shows what is still to film. See docs/guide/shoot-block.md.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption
