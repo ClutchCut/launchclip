@@ -978,6 +978,19 @@ video is not that approval. When the user has not approved yet, deliver
 `renders/draft.mp4`, say plainly that it is the gated draft, and give the
 one command that renders the final once they approve.
 
+**Review page.** After every render the user will look at (prototype, draft
+or final), start `launchclip studio <project> --no-open` in the background and
+give the user the review link it prints
+(`http://127.0.0.1:4400/review?p=...`). There they play the render, pick a
+scene or drag a time range, and leave notes, a screenshot, or an approve or
+reject mark; nothing needs retyping in the chat. Read the notes with
+`launchclip notes list <project>` before the next change (a Claude Code
+session with the LaunchClip plugin is told about new notes by itself), act on
+each one, then answer it with
+`launchclip notes done <id> <project> --reply "what changed"` so the page
+shows it as answered. An approve mark on the page approves that draft; it is
+not the request to render the final.
+
 After approval:
 
 1. Render from the CLI to a stable output path at the requested quality.

@@ -4,6 +4,24 @@
 
 ### Added
 
+- `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
+  gallery and a review page. The gallery lists every module with its
+  description, params and variants, and the effects, transitions, caption
+  presets, looks and sounds, read from the kit's own registries; each has a
+  sample made the first time it is shown (a live page for modules, captions,
+  looks and transitions; a frame strip for effects; a WAV for sounds), and a
+  text filter. The review page plays a project's newest render over its scene
+  timeline and takes notes on a scene or a time range, with a screenshot of
+  the frame and approve or reject. See docs/guide/studio.md.
+- Review notes. Notes from the review page are saved in the project as
+  `REVIEW-NOTES.json` (`launchclip.notes.v1`, documented in
+  docs/REVIEW_NOTES.md). `launchclip notes list` prints the open ones,
+  `launchclip notes done <id> --reply "..."` answers one (the page shows the
+  reply) and `launchclip notes add` adds one from another surface.
+- A Claude Code plugin: `.claude-plugin/` with a marketplace manifest, the
+  existing skills, and a hook that tells a session about review notes it has
+  not been shown. The create-video skill gives the review page link after a
+  render.
 - Person-aware lighting for the footage-led lane: eight modules that light
   the presenter while the room changes, using the local cut-out.
   `light-spot` (a warm pool from above, the room near-black), `light-rim` (a

@@ -11,7 +11,7 @@ without printing credential values.
 Build and link the CLI from source (LaunchClip is not published to npm yet):
 
 ```bash
-git clone https://github.com/rogerchappel/launchclip.git
+git clone https://github.com/ClutchCut/launchclip.git
 cd launchclip
 npm ci
 npm run release:check

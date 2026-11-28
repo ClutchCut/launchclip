@@ -45,7 +45,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rogerchappel/launchclip.git"
+    "url": "git+https://github.com/ClutchCut/launchclip.git"
   },
   "engines": {
     "node": ">=22"
@@ -56,7 +56,9 @@
     "packages/engine"
   ],
   "files": [
+    ".claude-plugin",
     ".codex-plugin",
+    "hooks",
     "bin",
     "examples/motion/golden-timeline.json",
     "examples/hyperframes-local",
@@ -120,9 +122,9 @@
     "three": "0.184.0"
   },
   "bugs": {
-    "url": "https://github.com/rogerchappel/launchclip/issues"
+    "url": "https://github.com/ClutchCut/launchclip/issues"
   },
-  "homepage": "https://github.com/rogerchappel/launchclip#readme",
+  "homepage": "https://github.com/ClutchCut/launchclip#readme",
   "publishConfig": {
     "access": "public"
   },

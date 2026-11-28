@@ -1,0 +1,11 @@
+{
+  "description": "Tells the session about new review notes left on the LaunchClip review page.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/review-notes.mjs\"", "timeout": 10 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/review-notes.mjs\"", "timeout": 10 }] }
+    ]
+  }
+}

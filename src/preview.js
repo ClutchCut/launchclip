@@ -253,7 +253,7 @@ async function readJson(file) {
   try { return JSON.parse(await readFile(file, "utf8")); } catch { return null; }
 }
 
-function listen(server, port) {
+export function listen(server, port) {
   return new Promise((resolve, reject) => {
     const attempt = (candidate, left) => {
       server.once("error", (error) => {
@@ -266,7 +266,7 @@ function listen(server, port) {
   });
 }
 
-async function serveFile(root, request, response) {
+export async function serveFile(root, request, response) {
   const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
   const file = path.resolve(root, `.${pathname.endsWith("/") ? `${pathname}index.html` : pathname}`);
   if (file !== root && !file.startsWith(`${root}${path.sep}`)) { response.writeHead(403); response.end(); return; }
@@ -290,7 +290,7 @@ async function serveFile(root, request, response) {
   createReadStream(file).pipe(response);
 }
 
-async function openBrowser(url) {
+export async function openBrowser(url) {
   const { spawn } = await import("node:child_process");
   const [command, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   try { spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch { /* the URL is printed */ }

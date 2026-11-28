@@ -1,0 +1,29 @@
+// h("div", {class: "x", onclick}, ...children): an element. Text children are text nodes, so nothing a note or a catalogue says is read as markup.
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props ?? {})) {
+    if (value === false || value === null || value === undefined) continue;
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (key === "style" && typeof value === "object") Object.assign(el.style, value);
+    else if (key in el && key !== "list") el[key] = value;
+    else el.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) el.append(child);
+  return el;
+}
+
+export function icon(name) {
+  const paths = {
+    play: '<path d="M4 2.5v11l9-5.5z" fill="currentColor"/>',
+    stop: '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="currentColor"/>',
+    none: '<path d="M2 2l12 12M3.5 5.5v6h9v-1M6 3.5h6.5V9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    check: '<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    camera: '<path d="M2 5h2.6l1-1.5h4.8l1 1.5H14v7.5H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8.6" r="2.3" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+  };
+  const span = document.createElement("span");
+  span.style.display = "contents";
+  span.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${paths[name]}</svg>`;
+  return span.firstChild;
+}
+
+export const clock = (seconds) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;

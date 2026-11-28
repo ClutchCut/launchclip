@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery · LaunchClip Studio</title>
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><i></i>LaunchClip Studio</a>
+  <nav class="tabs"><a href="/" aria-current="page">Gallery</a><a href="/review">Review</a></nav>
+  <label class="search"><input id="q" type="search" placeholder="Filter: chart, quote, glitch, typewriter…" autocomplete="off" spellcheck="false" aria-label="Filter the gallery"><kbd>/</kbd></label>
+</header>
+<nav class="groups" id="groups" aria-label="Sections"></nav>
+<main class="gallery" id="main"><div class="empty"><h3>Loading the library…</h3></div></main>
+<dialog id="detail" aria-label="Piece details"></dialog>
+<script type="module" src="/static/gallery.js"></script>
+</body>
+</html>

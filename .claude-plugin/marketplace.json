@@ -1,0 +1,21 @@
+{
+  "name": "launchclip",
+  "owner": {
+    "name": "Roger Chappel",
+    "url": "https://github.com/rogerchappel"
+  },
+  "metadata": {
+    "description": "LaunchClip: the open-source video engine for coding agents."
+  },
+  "plugins": [
+    {
+      "name": "launchclip",
+      "source": "./",
+      "description": "Skills for making short videos with LaunchClip, and a hook that tells the session about new notes from the local review page.",
+      "homepage": "https://github.com/ClutchCut/launchclip",
+      "repository": "https://github.com/ClutchCut/launchclip",
+      "license": "MIT",
+      "category": "productivity"
+    }
+  ]
+}
