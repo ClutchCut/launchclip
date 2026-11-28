@@ -1,0 +1,24 @@
+{
+  "describe": "brand fonts DM Sans (display), DM Serif Display (body) and Fira Code (meta) on the minimal story",
+  "project": "examples/story/minimal",
+  "times": [
+    1.2,
+    5.5
+  ],
+  "patch": {
+    "brand": {
+      "colors": {
+        "bg": "#06070d",
+        "primary": "#fdb022",
+        "accent": "#46d4ff",
+        "ink": "#06070d",
+        "paper": "#f2eee6"
+      },
+      "fonts": {
+        "display": "dm-sans",
+        "body": "dm-serif-display",
+        "meta": "fira-code"
+      }
+    }
+  }
+}
