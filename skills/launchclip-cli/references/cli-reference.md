@@ -1796,6 +1796,30 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip notes add [project] --note "..." [--mark change|approve|reject] [--scene <id>] [--start <s>] [--end <s>] [--author <name>] [--json] # add a note from somewhere other than the review page
   ```
 
+- `notes send`: Send the newest render of every project at or under the folder to your review chat, each render once, and record what came back: the Approve and Reject buttons become approve and reject notes, a text reply becomes a change note, and a reply that starts with a time (0:12, 0:12-0:15) or a scene id is attached to that moment or scene. The agent's answer to a note from the chat is posted back under it. Telegram is the one channel: TELEGRAM_BOT_TOKEN and TELEGRAM_REVIEW_CHATS (allow-listed chat ids) come from the environment or a git-ignored .env, never the command line. The video is uploaded to Telegram's servers; one over 50 MB goes as a compressed preview. --wait keeps listening for replies that many seconds. Exits 1 when something could not be sent. docs/guide/remote-review.md.
+
+  ```text
+  launchclip notes send [folder] [--wait <seconds>] [--via telegram] [--json] # send each project's newest render to your review chat once, and record the replies there as notes
+  ```
+
+- `notes watch`: Run notes send until stopped: long polling, no open port. Renders already in the folder when it first starts are not sent; each later one is, once. What was sent and read is kept in <folder>/.launchclip/review-channel/, so a restart repeats nothing.
+
+  ```text
+  launchclip notes watch [folder] [--via telegram]   # the same, until stopped: each new render is sent once, replies become notes as they arrive
+  ```
+
+- `notes chats`: List the chats that have written to your bot lately, with their ids, so you can put yours in TELEGRAM_REVIEW_CHATS. Send the bot a message first.
+
+  ```text
+  launchclip notes chats [--via telegram] [--json]   # the chats that have written to your bot, to allow-list one
+  ```
+
+- `unattended`: One run for a scheduler on an always-on machine (docs/guide/unattended.md). Reads the replies waiting in the review chat, remakes each draft under <workspace>/drafts/ that has open change notes, makes a draft for each new <workspace>/inbox/<name>/ folder (footage plus brief.md), and sends the new drafts for review. Drafts are made with launchclip make (extra flags in <workspace>/make-flags.txt), or by the coding agent named in --agent, a shell command that reads its task on standard input. A lock makes a run that starts while another is going do nothing; a render is not started with less than --min-free-gb free (exit 1). Nothing is published: an approval is a note in the project.
+
+  ```text
+  launchclip unattended <workspace> [--agent "<command>"] [--min-free-gb 5] [--json] # one scheduled run: apply open review notes, make a draft for each new inbox/ folder, send the drafts for review; publishes nothing
+  ```
+
 - `preview`: Play a planned video in a browser before any render. The project must be planned (make --stop-after storyboard, make --speed draft, make --refine or finish --plan-only), so it holds PLAYER-MANIFEST.json. The resolved story is compiled to the page the HyperFrames renderer draws, and a player drives that page's timeline from the clock of the mix: play, pause, scrub, mute. Nothing is rendered and no model is called. By default the player is written to .launchclip/preview in the project and served on localhost (--port, 4173 by default; --no-open does not open a browser). --export <dir> writes the same folder of static files (index.html the player, composition.html the video, preview.json, assets, fonts, the animation library) and stops, for a host to serve or embed in a frame; index.html?bare hides the controls, and the page takes launchclip:play, launchclip:pause and launchclip:seek messages and posts launchclip:ready, launchclip:time and launchclip:ended. The sound is the unmastered mix. Run it again after a refine or an edit to the storyboard to see the new plan.
 
   ```text
