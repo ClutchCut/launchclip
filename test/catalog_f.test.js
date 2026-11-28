@@ -7,6 +7,7 @@ import {MODULES, catalogFTimeline, catalogFView} from '@launchclip/core/catalog-
 import {frameState} from '@launchclip/core/catalog-b-view.mjs';
 import {EMITTERS} from '../kit/hyperframes/catalog-f.mjs';
 import {knownModules} from '@launchclip/core/modules.mjs';
+import {LIGHT_IDS} from '@launchclip/core/catalog-f-light.mjs';
 
 const brand = {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'space-grotesk', meta: 'jetbrains-mono'}};
 const subject = {available: true, framing: 'medium', head: {x: 420, y: 560, width: 240, height: 300}, placement: 'measured'};
@@ -18,7 +19,7 @@ const IDS = ['glass-word', 'orbit-cards', 'proof-wall', 'scrapbook', 'doodle-out
 
 test('catalogue F is registered in the module registry, HyperFrames and Remotion', () => {
   for (const id of IDS) assert.ok(knownModules().includes(id), id);
-  assert.deepEqual(Object.keys(EMITTERS).sort(), [...IDS].sort());
+  assert.deepEqual(Object.keys(EMITTERS).sort(), [...IDS, ...LIGHT_IDS].sort());
   const registry = readFileSync(fileURLToPath(new URL('../kit/remotion/catalog/registry-f.ts', import.meta.url)), 'utf8');
   for (const id of IDS) assert.match(registry, new RegExp(`'${id}': \\w+`));
 });
