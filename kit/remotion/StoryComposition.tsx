@@ -784,6 +784,7 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
         {sweepDips.length ? <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes, pointerEvents: "none" }}>{sweepDips}</AbsoluteFill> : null}
         {sweepLights.length ? <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes, mixBlendMode: "screen", pointerEvents: "none" }}>{sweepLights}</AbsoluteFill> : null}
         {light?.over.length ? <LightOver plan={light} zIndex={CAMERA_STACK.scenes} /> : null}
+        {audioReact ? <AudioReact plan={audioReact} t={pictureFrame / fps} zIndex={CAMERA_STACK.scenes} /> : null}
         {vfx ? <VfxCanvas plan={vfx} t={pictureFrame / fps} zIndex={CAMERA_STACK.scenes} /> : null}
         {/* Dot wipes, the frame and captions stack above the overlays, outside the feel's wrapper. */}
         <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes }}>
