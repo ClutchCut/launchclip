@@ -1012,6 +1012,12 @@ The command prints a short summary with the gate results and the next steps.
 A failed stage says what to fix. Run the same command again to resume: the
 script, storyboard, voice, music and rendered segments are reused.
 
+## On a schedule
+
+To have an always-on machine run `make` for every new brief in a folder,
+send each draft to your phone and apply your notes before it makes anything
+new, see [Run unattended](unattended.md).
+
 ## Check a script
 
 `make` checks every script it writes before the voice is recorded, and you can

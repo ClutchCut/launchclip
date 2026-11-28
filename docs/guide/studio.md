@@ -113,6 +113,14 @@ launchclip notes done n1 out/my-video --reply "Chart now builds under the line t
 The file format, and how to feed notes in from somewhere else, are in
 [REVIEW_NOTES.md](../REVIEW_NOTES.md).
 
+## Away from the machine
+
+To review from your phone, `launchclip notes send` sends the draft to a chat
+and turns your replies into the same notes:
+[Review a draft from your phone](remote-review.md). To have a machine make
+drafts on a schedule and apply your notes by itself:
+[Run unattended](unattended.md).
+
 ## Good to know
 
 - An **Approve** on the page approves that draft. Your agent still asks

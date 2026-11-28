@@ -45,7 +45,7 @@ export function hostAllowed(request, port) {
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
 
-async function renders(project) {
+export async function renders(project) {
   const dir = path.join(project, "renders");
   const out = [];
   for (const name of await readdir(dir).catch(() => [])) {

@@ -4,6 +4,8 @@
 |---|---|
 | [Getting started](getting-started.md) | Install, add it to your AI agent, and make your first video |
 | [The studio](studio.md) | `launchclip studio`: a gallery of every module, effect, transition, caption preset, look and sound, and a review page whose notes your agent picks up |
+| [Review a draft from your phone](remote-review.md) | `launchclip notes send` and `notes watch`: a draft goes to a Telegram chat, your taps and replies come back as review notes; what is uploaded, the limits, the setup |
+| [Run unattended](unattended.md) | An always-on Mac or PC that makes drafts from an inbox folder on a schedule, applies your notes before it makes anything new, and never publishes; launchd, cron and Task Scheduler setups |
 | [Example prompts](prompts.md) | Launch videos, demos, explainers, podcast clips, matching a style |
 | [Make it look like you](styles.md) | Style packs, built-in styles, matching your previous videos, captions, motion and camera |
 | [Caption positions and colours](caption-positions.md) | Where captions sit (`top`, `middle`, `low`, `lower-third`, `bottom`) and how their colours follow the background |
