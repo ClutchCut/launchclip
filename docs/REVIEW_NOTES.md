@@ -2,8 +2,8 @@
 
 `REVIEW-NOTES.json` in a project folder holds what a reviewer asked for on a
 draft and what the agent answered. It is the one place feedback lives, so any
-surface that collects feedback (the studio's review page today; a chat thread
-or a hosted review page later) and any agent that acts on it (with or without
+surface that collects feedback (the studio's review page, a chat thread; a
+hosted review page later) and any agent that acts on it (with or without
 hooks) meet at this file.
 
 The guide for people is [guide/studio.md](guide/studio.md). This page is for
@@ -45,7 +45,7 @@ anyone building on the file.
 | `reply` | string or null | What the agent did about it. Set when the note is marked done; kept if it is reopened. |
 | `shots` | array of paths | Screenshots, relative to the project, always under `review-shots/` (PNG or JPEG, at most eight a note, 8 MB each). |
 | `render` | string or null | The render the reviewer was looking at, relative to the project. |
-| `author` | string | Which surface wrote the note: `page` (the review page), `cli`, or the name an adapter gives itself. |
+| `author` | string | Which surface wrote the note: `page` (the review page), `cli`, `telegram` (the chat channel), or the name an adapter gives itself. |
 | `created`, `updated` | ISO 8601 | `updated` changes when the note is answered or reopened. |
 
 Readers must ignore fields they do not know. A change that would break a
@@ -93,28 +93,33 @@ A note reads like this to the agent:
     screenshot: out/launch/review-shots/20261129-101502.jpg
 ```
 
+## Surfaces built on it
+
+**The chat channel** (`launchclip notes send` and `notes watch`,
+[guide/remote-review.md](guide/remote-review.md)) sends the newest render to a
+chat and writes each reply with `addNote`: `author` is the channel's name
+(`telegram`), `render` is the file that was sent, `mark` is `approve` or
+`reject` for a button and `change` for text, and a reply that starts with a
+time or a scene id fills `start`, `end` or `scene`. When a note it wrote
+turns `done`, it posts the `reply` in the chat, once. Its own record (what
+was sent, how far replies were read, what was posted, keyed by `id` and
+`updated` as the hook's is) lives in
+`<workspace>/.launchclip/review-channel/<channel>.json`, never in the notes
+file. Another chat service is another channel object for
+`src/studio/remote.js`; the notes logic does not change.
+
+**An unattended run** (`launchclip unattended`,
+[guide/unattended.md](guide/unattended.md)) has no session to hook into. It
+reads each project's open notes, remakes the draft for the ones marked
+`change` and answers them with `replyNote`, or hands them to a coding agent
+that answers with `launchclip notes done`. `approve` and `reject` notes are
+left as they are: they are the record of the verdict.
+
 ## Building another surface on it
 
-None of these exist yet. The file is shaped so they can be added without
-changing it.
-
-**A chat adapter** (post a draft to a channel, read replies back):
-
-1. Post `render` (the newest file in `renders/`) to the thread.
-2. For each reply, run `launchclip notes add <project> --note "<text>" --author <adapter name>`,
-   with `--start` when the reply names a time and `--mark approve` or
-   `--mark reject` for a tick or a cross.
-3. Poll `launchclip notes list <project> --all --json` and post each note whose
-   `status` turned `done` with its `reply`, once. The adapter keeps its own
-   record of what it has posted (keyed by `id` and `updated`), as the hook
-   does.
+Not built. The file is shaped so it can be added without changing it.
 
 **A hosted review page** uploads the render and the notes file, lets a
 reviewer add notes there, and on the way back adds each new one with
 `launchclip notes add --author <service>`. Ids are assigned by the local
 file, so the service keeps its own id and maps it.
-
-**An unattended run** (a scheduled job on a home machine) has no session to
-hook into. Its loop is: `launchclip notes list <project> --json`; if any note
-is open, make the change, render, `launchclip notes done` each one; exit.
-The studio does not need to be running for any of that: it is only the page.

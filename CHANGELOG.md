@@ -18,6 +18,30 @@
   docs/REVIEW_NOTES.md). `launchclip notes list` prints the open ones,
   `launchclip notes done <id> --reply "..."` answers one (the page shows the
   reply) and `launchclip notes add` adds one from another surface.
+- Review from a phone. `launchclip notes send [folder]` sends each project's
+  newest render to a Telegram chat, once, with Approve and Reject buttons,
+  and records what comes back as review notes: a button is an `approve` or
+  `reject` note, a text reply is a change note, and a reply that starts with
+  a time (`0:12`, `0:12-0:15`) or a scene id is attached to that moment or
+  scene. `launchclip notes watch` does the same until stopped and repeats
+  nothing after a restart; `launchclip notes chats` lists the chats to
+  allow-list. The agent's answer to a note from the chat is posted back under
+  it. Long polling over the Bot HTTP API, no new dependency and no open port;
+  only allow-listed chats are listened to; the token comes from the
+  environment or a git-ignored `.env` and is cut out of every message. The
+  video is uploaded to Telegram's servers; a render over Telegram's 50 MB
+  limit goes as a compressed preview that says so. The channel is one
+  implementation of a small interface (`src/studio/remote.js`). See
+  docs/guide/remote-review.md.
+- `launchclip unattended <workspace>`: one run for a scheduler on an
+  always-on machine. It reads the replies waiting in the review chat, remakes
+  each draft that has open change notes, makes a draft for each new
+  `inbox/<name>/` folder (footage and `brief.md`) with `launchclip make` or
+  with a coding agent in headless mode (`--agent`), and sends the new drafts
+  for review. A lock keeps two runs from overlapping, a render is not started
+  with less than 5 GB free (`--min-free-gb`), and `--stop` ends a run that is
+  going. It publishes nothing: an approval is a note in the project. Setups
+  for launchd, cron and Task Scheduler are in docs/guide/unattended.md.
 - A Claude Code plugin: `.claude-plugin/` with a marketplace manifest, the
   existing skills, and a hook that tells a session about review notes it has
   not been shown. The create-video skill gives the review page link after a
