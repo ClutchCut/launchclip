@@ -127,6 +127,7 @@ jobs:
           path: |
             qa/parity/**/report.json
             qa/parity-footage/**/report.json
+            qa/parity-footage/**/side-*.png
             qa/parity-captions/**/report.json
             qa/parity-captions/**/*.side-by-side.png
           if-no-files-found: ignore
