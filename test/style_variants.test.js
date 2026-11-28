@@ -6,7 +6,7 @@ import test from "node:test";
 import { V1_MODULE_VARIANTS, V2_MODULE_VARIANTS } from "@launchclip/core/style-seed-variants.mjs";
 import { GENERATOR_V1, generateStyle } from "@launchclip/core/style-seed.mjs";
 import { moduleVariants, resolveModule } from "@launchclip/core/modules.mjs";
-import { LOWER_THIRD_VARIANTS, catalogCTimeline, catalogCView } from "@launchclip/core/catalog-c.mjs";
+import { BAR_WORD_VARIANTS, CINEMA_BARS_VARIANTS, CORNER_NOTES_VARIANTS, EDGE_TYPE_VARIANTS, LOWER_THIRD_VARIANTS, catalogCTimeline, catalogCView } from "@launchclip/core/catalog-c.mjs";
 import { emitCatalogC } from "../kit/hyperframes/catalog-c.mjs";
 
 const seedAt = (i) => (Math.imul(i + 1, 2654435761) >>> 0).toString(16).padStart(8, "0");
@@ -22,6 +22,10 @@ test("every frozen variant list still names variants the catalogue draws", () =>
   }
   assert.equal(V1_MODULE_VARIANTS["lower-third"], undefined);
   assert.deepEqual(V2_MODULE_VARIANTS["lower-third"], LOWER_THIRD_VARIANTS);
+  for (const [id, list] of [["cinema-bars", CINEMA_BARS_VARIANTS], ["corner-notes", CORNER_NOTES_VARIANTS], ["edge-type", EDGE_TYPE_VARIANTS], ["bar-word", BAR_WORD_VARIANTS]]) {
+    assert.equal(V1_MODULE_VARIANTS[id], undefined);
+    assert.deepEqual(V2_MODULE_VARIANTS[id], list);
+  }
 });
 
 test("v1 packs keep v1's modules; v2 packs reach every lower-third variant", () => {

@@ -34,6 +34,17 @@ You don't pick these by hand: the art director chooses them from what you say an
 - **Scrapbook:** paper and crayon scribbles replace the room, you become a paper sticker, and ransom-note letters spell a number above your head.
 - **Doodle outline:** a hand-drawn marker line traces round you and wobbles, with little doodles drawing on beside your head.
 
+**On the frame** (these need no cut-out, so they work on any shot)
+
+- **Cinema bars:** dark bars slide in at the top and bottom like a film crop, with a small title and a running timecode. They can stay for the whole video.
+- **Corner notes:** small labels type on in the corners one after another, each with a fine line: the place, the date, the take, the lens.
+- **Edge type:** heavy capitals run up one edge of the frame, letter by letter, with a small line beside them, for a series or chapter name.
+- **Bar word:** a thin line opens into a bar the width of one word, the word builds inside it with a small label underneath, and it closes back to a line.
+
+Each one comes in three looks and takes its colours and fonts from your style.
+
+![Cinema bars, corner notes, edge type and bar word, each in three looks, in portrait and landscape](../images/frame-furniture.jpg)
+
 Effects that show your product, your numbers or what people said only ever use what you supply: screenshots and recordings from your assets, figures with their source, and real quotes. They never invent any.
 
 ## How LaunchClip chooses

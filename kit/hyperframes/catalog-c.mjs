@@ -1,5 +1,5 @@
 // HyperFrames emitters for catalogue C (punch-in, footage-callout,
-// lower-third, emphasis-caption) and the base camera.
+// lower-third, emphasis-caption, the frame furniture) and the base camera.
 //
 // The model comes from kit/core/catalog-c.mjs. Markup is the shared view tree
 // serialised by catalogue B's renderNode, so the DOM matches the Remotion
@@ -41,4 +41,8 @@ export const EMITTERS = {
   'emphasis-caption': emitCatalogC,
   'masthead': emitCatalogC,
   'dolly-zoom': emitCatalogC,
+  'cinema-bars': emitCatalogC,
+  'corner-notes': emitCatalogC,
+  'edge-type': emitCatalogC,
+  'bar-word': emitCatalogC,
 };

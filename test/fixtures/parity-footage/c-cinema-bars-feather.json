@@ -1,0 +1,23 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "bars",
+  "patch": {
+    "scenes": [
+      {
+        "id": "bars",
+        "module": "cinema-bars",
+        "track": 1,
+        "start": 0.4,
+        "end": 4.4,
+        "params": {
+          "title": "Field notes",
+          "variant": "feather",
+          "counter": "frame"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}

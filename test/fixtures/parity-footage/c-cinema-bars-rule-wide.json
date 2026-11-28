@@ -1,0 +1,29 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "bars",
+  "patch": {
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 16,
+      "platform": "youtube"
+    },
+    "scenes": [
+      {
+        "id": "bars",
+        "module": "cinema-bars",
+        "track": 1,
+        "start": 0.4,
+        "end": 4.4,
+        "params": {
+          "title": "Field notes",
+          "variant": "rule"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}
