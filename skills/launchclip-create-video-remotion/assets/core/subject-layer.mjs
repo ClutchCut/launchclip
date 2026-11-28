@@ -177,6 +177,17 @@ export function subjectFilterAt(models, t) {
   return parts.length ? parts.join(" ") : "none";
 }
 
+/**
+ * The filter a layer draws under a camera: the camera's while it carries one
+ * (a blurred camera sample already includes the layer's own), else the
+ * layer's own. A camera's closing "none" stays set for the rest of the
+ * timeline (frameState keeps a prop), so it hands back to the layer's own
+ * filter, as the later tl.set does in HyperFrames.
+ */
+export function layerFilter(camera, own) {
+  return camera && camera !== "none" ? camera : own ?? camera;
+}
+
 /** Subject style changes, in time order: [{time, filter}]. */
 export function subjectFilterChanges(models) {
   const styled = (models ?? []).filter((model) => model?.subjectStyle || model?.subjectLight);

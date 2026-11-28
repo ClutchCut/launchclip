@@ -95,7 +95,7 @@ import { shotZooms, zoomOps } from "@launchclip/core/zooms.mjs";
 // @ts-ignore plain ESM from kit/core
 import { profileGeometry } from "@launchclip/core/layout-check.mjs";
 // @ts-ignore plain ESM from kit/core
-import { needsSubject, roomStateAt, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectFilterAt, subjectSegments, subjectWindows } from "@launchclip/core/subject-layer.mjs";
+import { layerFilter, needsSubject, roomStateAt, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectFilterAt, subjectSegments, subjectWindows } from "@launchclip/core/subject-layer.mjs";
 // @ts-ignore plain ESM from kit/core
 import { propsToStyle } from "@launchclip/core/catalog-b-view.mjs";
 // @ts-ignore plain ESM from kit/core
@@ -453,7 +453,7 @@ export const BaseLayer: React.FC<{ base: any; cameraOps: any[]; offset?: number;
   const camera = cameraStyle(cameraOps, t);
   // A blurred camera sample already carries the room's filter.
   return (
-    <AbsoluteFill style={{ transformOrigin: "50% 50%", ...camera, ...(room ? { opacity: room.opacity, filter: camera.filter ?? room.filter } : {}) }}>
+    <AbsoluteFill style={{ transformOrigin: "50% 50%", ...camera, ...(room ? { opacity: room.opacity, filter: layerFilter(camera.filter, room.filter) } : {}) }}>
       {base.segments.map((segment: any) => {
         const from = Math.round(segment.start * fps), to = Math.round(segment.end * fps);
         return (
@@ -494,7 +494,7 @@ export const SubjectLayer: React.FC<{ base: any; clips: any[]; ops: any[]; offse
 function subjectLayerStyle(ops: any[], styles: any[], t: number): React.CSSProperties {
   const props = ops.length ? subjectCameraAt(ops, t) : null;
   const style: React.CSSProperties = props ? { ...(propsToStyle(props) as React.CSSProperties) } : {};
-  const filter = props?.filter ?? (styles.length ? subjectFilterAt(styles, t) : undefined);
+  const filter = layerFilter(props?.filter, styles.length ? subjectFilterAt(styles, t) : undefined);
   if (filter !== undefined && filter !== "none") style.filter = filter;
   else if (props?.filter === "none") style.filter = "none";
   return style;
