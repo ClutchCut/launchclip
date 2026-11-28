@@ -9,13 +9,19 @@
 //   player (src/preview.js). The tile holds it at a settled frame and plays
 //   it on hover; nothing is rendered.
 // - an effect is a strip of six frames from the VFX painter, as a PNG.
-// - a sound is the procedural kit's WAV (needs ffmpeg).
+// - a sound is the procedural kit's WAV (needs ffmpeg): an effect family, a
+//   palette, a few bars of a music genre or a loop of an ambience bed.
+//
+// A frame sample takes options (sampleOptions): the aspect to draw it in, a
+// built-in style or five brand colours to draw it with, and a background. So
+// one module can be seen in every style without anything being rendered.
 //
 // The sample stories are the ones the contact sheets and parity runs draw
 // (test/fixtures/parity*, scripts/*-sheet.mjs). They ship with the source
 // checkout; without them a tile shows why it has no preview.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -26,6 +32,8 @@ import { PACKAGE_ROOT } from "../runtime_paths.js";
 
 const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
 const FOOTAGE_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity-footage");
+const STYLES_DIR = path.join(PACKAGE_ROOT, "kit", "styles");
+const PROFILES_DIR = path.join(PACKAGE_ROOT, "kit", "profiles");
 const CAPTION_BASE = path.join(PACKAGE_ROOT, "examples", "story", "minimal");
 const SYNTH_SCRIPT = path.join(PACKAGE_ROOT, "src", "scripts", "synth-audio-kit.mjs");
 const SOURCE_ONLY = "Samples come with the source checkout (git clone), not the installed package.";
@@ -35,8 +43,18 @@ const core = (name) => import(`@launchclip/core/${name}`);
 
 const FX_TILE = Object.freeze({ effect: [304, 256], wide: [320, 180] });
 export const FX_FRAMES = 6;
+const FORMATS = Object.freeze({ p: { width: 1080, height: 1920 }, l: { width: 1920, height: 1080 } });
+const BRAND = Object.freeze({ colors: { bg: "#06070d", primary: "#fdb022", accent: "#46d4ff", ink: "#06070d", paper: "#f2eee6" }, fonts: { display: "anton", body: "space-grotesk", meta: "jetbrains-mono" } });
+export const COLOR_ROLES = Object.freeze(["bg", "primary", "accent", "ink", "paper"]);
+// Where a presenter clip of your own goes: <LAUNCHCLIP_HOME>/studio/presenter-9x16.mp4 (and -16x9).
+export const presenterDir = (env = process.env) => path.join(path.resolve(env.LAUNCHCLIP_HOME ?? path.join(os.homedir(), ".launchclip")), "studio");
+export const presenterFile = (aspect, env = process.env) => path.join(presenterDir(env), `presenter-${aspect === "l" ? "16x9" : "9x16"}.mp4`);
+/** Whether the user has put a presenter clip in place, for the page to say so. */
+export const presenterStatus = (env = process.env) => ({ dir: presenterDir(env), portrait: existsSync(presenterFile("p", env)), landscape: existsSync(presenterFile("l", env)) });
 
-/** Module id → its sample stories: [{key, variant, width, height, t, duration}], the default variant in landscape first. */
+const settle = (start, end) => Math.round((start + Math.min((end - start) * 0.62, Math.max(0, end - start - 1))) * 100) / 100;
+
+/** Module id → its sample stories: [{kind, key, variant, native (p | l), t, duration}]. */
 async function moduleSamples() {
   const out = {};
   for (const file of (await readdir(PARITY_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort()) {
@@ -46,11 +64,7 @@ async function moduleSamples() {
     const scene = scenes.find((entry) => entry.id === fixture.sceneId) ?? scenes[0];
     if (!scene?.module || typeof scene.start !== "number" || typeof scene.end !== "number") continue;
     const { width, height, duration } = fixture.story.format ?? {};
-    (out[scene.module] ??= []).push({
-      key: file.slice(0, -5), variant: scene.params?.variant ?? null, width, height, duration,
-      // Past the build, before the exit.
-      t: Math.round((scene.start + Math.min((scene.end - scene.start) * 0.62, Math.max(0, scene.end - scene.start - 1))) * 100) / 100
-    });
+    (out[scene.module] ??= []).push({ kind: "parity", key: file.slice(0, -5), variant: scene.params?.variant ?? null, native: height > width ? "p" : "l", duration, t: settle(scene.start, scene.end) });
   }
   // Modules that sit over a recording have their samples in the footage fixtures: a scene of an example project.
   for (const file of (await readdir(FOOTAGE_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort()) {
@@ -60,14 +74,14 @@ async function moduleSamples() {
       const story = JSON.parse(await readFile(path.join(PACKAGE_ROOT, fixture.project, "storyboard.json"), "utf8"));
       const scene = story.scenes.find((entry) => entry.id === fixture.sceneId);
       if (!scene?.module || out[scene.module] || typeof scene.start !== "number" || typeof scene.end !== "number") continue;
-      out[scene.module] = [{ kind: "footage", key: file.slice(0, -5), variant: null, width: story.format.width, height: story.format.height, duration: story.format.duration, t: Math.round((scene.start + Math.min((scene.end - scene.start) * 0.62, Math.max(0, scene.end - scene.start - 1))) * 100) / 100 }];
+      out[scene.module] = [{ kind: "footage", key: file.slice(0, -5), variant: null, native: story.format.height > story.format.width ? "p" : "l", duration: story.format.duration, t: settle(scene.start, scene.end), footage: true }];
     } catch { /* a fixture that does not read has no sample */ }
   }
   return out;
 }
 
-// focus: the tile fills its width with the frame and centres this fraction of its height (the caption band of a portrait frame).
-const frame = (kind, sample) => ({ type: "frame", url: `/sample/${kind}/${encodeURIComponent(sample.key)}.html`, width: sample.width, height: sample.height, t: sample.t, duration: sample.duration, ...(sample.focus ? { focus: sample.focus } : {}) });
+// tune: the page may ask for it in a style, in brand colours and on a background. fixed: it is drawn in its own aspect only.
+const frame = (kind, sample, extra = {}) => ({ type: "frame", url: `/sample/${kind}/${encodeURIComponent(sample.key)}.html`, t: sample.t, duration: sample.duration, ...(sample.native ? { native: sample.native } : {}), ...extra });
 const missing = (why) => ({ type: "none", why });
 
 function paramsOf(schema) {
@@ -80,41 +94,51 @@ function paramsOf(schema) {
   }));
 }
 
+async function builtinStyles() {
+  const out = [];
+  for (const file of (await readdir(STYLES_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort()) {
+    try { out.push(JSON.parse(await readFile(path.join(STYLES_DIR, file), "utf8"))); } catch { /* skipped */ }
+  }
+  return out;
+}
+
 let built = null;
-/** Everything the gallery lists: {groups: [{id, title, blurb, items}]}. Built once. */
+/** Everything the gallery lists: {groups: [{id, title, blurb, items}], controls}. Built once. */
 export function catalogue() {
   built ??= build();
   return built;
 }
 
 async function build() {
-  const [{ listModuleSchemas }, { catalogModules }, captions, look, transitions, vfx, sound, families] = await Promise.all([
-    core("module-schemas.mjs"), core("modules.mjs"), core("captions.mjs"), core("look.mjs"), core("transitions.mjs"), core("vfx/catalog.mjs"), core("sound/options.mjs"), core("sound/families.mjs")
+  const [{ listModuleSchemas }, { catalogModules }, captions, look, transitions, vfx, sound, families, backgrounds, text, endCard, grade, finish, fonts, cast] = await Promise.all([
+    core("module-schemas.mjs"), core("modules.mjs"), core("captions.mjs"), core("look.mjs"), core("transitions.mjs"), core("vfx/catalog.mjs"), core("sound/options.mjs"), core("sound/families.mjs"),
+    core("backgrounds.mjs"), core("catalog-h-text.mjs"), core("catalog-b-end-card.mjs"), core("grade.mjs"), core("finish.mjs"), core("fonts.mjs"), core("characters/cast.mjs")
   ]);
   const samples = await moduleSamples();
   const definitions = catalogModules();
+  const styles = await builtinStyles();
   const haveScripts = existsSync(path.join(PACKAGE_ROOT, "scripts", "vfx-sheet.mjs"));
   const haveFfmpeg = await promisify(execFile)("ffmpeg", ["-version"]).then(() => true, () => false);
+  const tuned = { tune: true };
 
   const modules = listModuleSchemas().map(({ id, schema }) => {
     const info = schema["x-launchclip-module"] ?? {};
     const own = samples[id] ?? [];
-    // The tile shows the default variant, in landscape when there is one: a row of tiles then reads as one grid.
     const variants = info.variants ?? [];
-    const rank = (sample) => (sample.variant && sample.variant !== variants[0] ? 2 : 0) + (sample.height > sample.width ? 1 : 0);
-    const first = [...own].sort((a, b) => rank(a) - rank(b))[0];
+    // The default variant first; the page asks for the aspect of its grid.
+    const first = [...own].sort((a, b) => Number(Boolean(a.variant && a.variant !== variants[0])) - Number(Boolean(b.variant && b.variant !== variants[0])) || (a.native === "p" ? 0 : 1) - (b.native === "p" ? 0 : 1))[0];
+    const of = (sample) => frame(sample.kind, sample, sample.footage ? { fixed: true, footage: true } : tuned);
     return {
       id, title: id, description: schema.description ?? "",
-      tags: [info.kind === "editorial" ? "editorial panel" : "module", ...(definitions[id]?.aspects ?? []), ...(definitions[id]?.mood ?? [])],
+      tags: [info.kind === "editorial" ? "editorial panel" : first?.footage ? "over footage" : "module", ...(definitions[id]?.aspects ?? []), ...(definitions[id]?.mood ?? [])],
       params: paramsOf(schema), variants, events: info.events ?? [],
-      sample: first ? frame(first.kind ?? "parity", first) : missing(existsSync(PARITY_DIR) ? "No sample story draws this module yet." : SOURCE_ONLY),
+      sample: first ? of(first) : missing(existsSync(PARITY_DIR) ? "No sample story draws this module yet." : SOURCE_ONLY),
       variantSamples: Object.fromEntries(variants.map((name, index) => {
-        const match = [...own].filter((sample) => sample.variant === name || (index === 0 && !sample.variant)).sort((a, b) => (a.height > a.width) - (b.height > b.width))[0];
-        return [name, match ? frame(match.kind ?? "parity", match) : null];
+        const match = own.filter((sample) => sample.variant === name || (index === 0 && !sample.variant)).sort((a, b) => (a.native === "p" ? 0 : 1) - (b.native === "p" ? 0 : 1))[0];
+        return [name, match ? of(match) : null];
       }))
     };
   });
-
   // Catalogue modules fill the frame; editorial panels sit small in a corner of it, so they come after.
   modules.sort((a, b) => (a.tags[0] === "editorial panel") - (b.tags[0] === "editorial panel"));
 
@@ -124,89 +148,204 @@ async function build() {
     ...Object.entries(vfx.VFX_WEATHER).map(([id, mod]) => ({ id, title: id, description: mod.meta?.desc ?? "", tags: ["weather", "loop"], sample: strip("weather", id, FX_TILE.wide) }))
   ];
 
+  const template = (kind, id, t, duration, extra = tuned) => frame(kind, { key: id, t, duration }, extra);
   const transitionItems = transitions.TRANSITION_TYPES.map((id) => ({
     id, title: id, description: "",
     tags: [transitions.VFX_COVER_TRANSITIONS.includes(id) ? "pixel cover" : transitions.CAMERA_TRANSITION_TYPES.includes(id) ? "camera" : transitions.CARRY_TRANSITIONS.includes(id) ? "carries the card" : "transition"],
     sample: id === "cut" ? missing("A cut has nothing to show: one frame is the old scene, the next is the new one.")
-      : id === "overview" ? missing("An overview pulls the camera back over a world story; there is no short sample of one yet.") : frame("transition", { key: id, width: 1920, height: 1080, t: TRANSITION_STORY.cut + 0.22, duration: TRANSITION_STORY.duration })
+      : id === "overview" ? missing("An overview pulls the camera back over a world story; there is no short sample of one yet.") : template("transition", id, TRANSITION_STORY.cut + 0.22, TRANSITION_STORY.duration)
   }));
 
   const captionItems = Object.entries(captions.CAPTION_PRESETS).map(([id, preset]) => ({
     id, title: id, description: preset.description ?? "", tags: ["captions"],
-    sample: haveScripts ? frame("captions", { key: id, width: 1080, height: 1920, t: 2.1, duration: 6, focus: 0.68 }) : missing(SOURCE_ONLY)
+    sample: haveScripts ? template("captions", id, 2.1, 6, { tune: true, fixed: true, native: "p", focus: 0.68 }) : missing(SOURCE_ONLY)
   }));
 
   const lookItems = Object.entries(look.LOOK_INFO).map(([id, info]) => ({
     id, title: id, description: info.describe ?? "", detail: info.honest ?? "", tags: ["look", ...(info.step ? [`${info.step} fps steps`] : [])],
-    sample: haveScripts ? frame("looks", { key: id, width: 1920, height: 1080, t: 2, duration: 6 }) : missing(SOURCE_ONLY)
+    sample: haveScripts ? template("looks", id, 2, 6, {}) : missing(SOURCE_ONLY)
   }));
 
-  const audio = (kind, name) => (haveFfmpeg ? { type: "audio", url: `/sample/${kind}/${encodeURIComponent(name)}.wav` } : missing("Install ffmpeg to hear this."));
+  const styleItems = styles.map((pack) => ({
+    id: pack.name, title: pack.name, description: pack.description ?? "", tags: ["style", pack.brand?.fonts?.display, pack.captions?.preset].filter(Boolean),
+    colors: pack.brand?.colors ?? null, sample: template("style", pack.name, 3.2, 10, {})
+  }));
+  const profileItems = (await readdir(PROFILES_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort().map((file) => {
+    let profile = {};
+    try { profile = JSON.parse(readFileSync(path.join(PROFILES_DIR, file), "utf8")); } catch { /* listed by name */ }
+    return { id: file.slice(0, -5), title: profile.name ?? file.slice(0, -5), description: profile.description ?? "", tags: ["profile", profile.format].filter(Boolean), sample: missing("Nothing to draw.") };
+  });
+
+  const glKinds = new Set(await core("gl-backgrounds.mjs").then((gl) => gl.GL_BACKGROUND_KINDS));
+  const backgroundItems = backgrounds.BACKGROUND_KINDS.map((id) => ({
+    id, title: id, description: "", tags: [glKinds.has(id) ? "WebGL" : "background", ...Object.keys(backgrounds.BACKGROUND_PARAMS[id] ?? {}).slice(0, 3)],
+    sample: id === "logo-pattern" ? missing("Repeats the brand's logo; it needs a logo to draw.") : template("background", id, 2, 5, { tune: true, noBackground: true })
+  }));
+
+  const textItems = Object.entries(text.TEXT_EFFECTS).flatMap(([unit, names]) => names.map((id) => ({ id, title: id, description: `A motion-title variant that animates by ${unit}.`, tags: ["text effect", `by ${unit}`], sample: template("text", id, 0.55, 4) })));
+  const endCardItems = endCard.END_CARD_LAYOUTS.map((layout) => ({
+    id: layout.id, title: layout.id, description: `An end-card layout of the ${layout.family} family, for ${layout.actions.join(", ")}.`, tags: ["end card", layout.family, ...(layout.tags ?? [])],
+    sample: layout.grounds?.every((ground) => ground === "footage") ? missing("This layout sits over footage; there is no short sample of one yet.") : template("endcard", layout.id, 3.2, 4.5)
+  }));
+
+  const AFTER_RENDER = "Not drawn live.";
+  const finishItems = [
+    ...grade.GRADE_PRESET_NAMES.map((id) => ({ id, title: id, description: "A colour grade: the story's grade.preset.", tags: ["grade"], sample: missing(AFTER_RENDER) })),
+    ...finish.FINISH_PASS_NAMES.filter((id) => id !== "grade").map((id) => ({ id, title: id, description: "A finish pass: an entry of the story's finish list.", tags: ["finish pass"], sample: missing(AFTER_RENDER) }))
+  ];
+
+  const characterItems = cast.STARTER_CAST.map((entry) => ({ id: entry.id, title: entry.id, description: entry.description ?? entry.params?.kind ?? "", tags: ["character", entry.params?.kind].filter(Boolean), sample: template("character", entry.id, 1.5, 4, {}) }));
+  const fontItems = Object.keys(fonts.FONT_REGISTRY).map((name) => ({ id: fonts.fontSlug(name), title: name, description: `${fonts.FONT_REGISTRY[name].generic ?? ""} · ${fonts.FONT_LICENSE}`.replace(/^ · /, ""), tags: ["font"], sample: template("font", fonts.fontSlug(name), 2.6, 4) }));
+
+  const audio = (kind, name) => (haveFfmpeg ? { type: "audio", url: `/sample/${kind}/${encodeURIComponent(name)}.wav` } : missing("ffmpeg is not installed, so this sound cannot be made. Install it (brew install ffmpeg) and restart the studio."));
   const soundItems = [
     ...sound.SFX_FAMILY_NAMES.map((id) => ({ id, title: id, description: families.FAMILY_BUILDERS[id]?.intent ?? "", tags: ["effect family"], sample: audio("sfx", id) })),
     ...sound.SOUND_PALETTES.map((id) => ({ id, title: id, description: sound.SOUND_PALETTE_NOTES[id] ?? "", detail: "Plays the impact family in this palette.", tags: ["palette"], sample: audio("palette", id) })),
-    ...sound.AMBIENCE_BEDS.map((id) => ({ id, title: id, description: sound.AMBIENCE_NOTES[id] ?? "", tags: ["ambience bed"], sample: missing("No audio preview for beds yet.") })),
-    ...sound.MUSIC_GENRES.map((id) => ({ id, title: id, description: "", tags: ["music genre"], sample: missing("No audio preview for music yet.") }))
+    ...sound.AMBIENCE_BEDS.map((id) => ({ id, title: id, description: sound.AMBIENCE_NOTES[id] ?? "", tags: ["ambience bed"], sample: audio("ambience", id) })),
+    ...sound.MUSIC_GENRES.map((id) => ({ id, title: id, description: `${MUSIC_PREVIEW_SECONDS} seconds of the built-in ${id} bed.`, tags: ["music genre"], sample: audio("music", id) }))
   ];
 
   return {
     groups: [
       { id: "modules", title: "Modules", blurb: "What a scene draws. A scene names one in its module field and fills its params.", items: modules },
-      { id: "effects", title: "Effects", blurb: "Pixel effects cued on a moment, and weather loops behind a scene.", items: effects },
+      { id: "styles", title: "Styles", blurb: "A whole look in one name: colours, fonts, motion, captions and sound. Pick one above to see every other piece drawn in it.", items: styleItems },
+      { id: "text", title: "Text effects", blurb: "How a title arrives: the variants of the motion-title module.", items: textItems },
       { id: "transitions", title: "Transitions", blurb: "How one scene hands over to the next: a scene's in.type.", items: transitionItems },
-      { id: "captions", title: "Caption presets", blurb: "How the spoken words are set: the captions overlay's preset.", items: captionItems },
+      { id: "captions", title: "Captions", blurb: "How the spoken words are set: the captions overlay's preset.", items: captionItems },
+      { id: "backgrounds", title: "Backgrounds", blurb: "What sits behind the cards: the story's background.kind. The WebGL ones are drawn by a shader.", items: backgroundItems },
+      { id: "endcards", title: "End cards", blurb: "The layouts of the end-card module.", items: endCardItems },
       { id: "looks", title: "Looks", blurb: "One treatment over the whole video: the story's look.", items: lookItems },
+      { id: "effects", title: "Effects", blurb: "Canvas effects cued on a moment, and weather loops behind a scene.", items: effects },
+      { id: "characters", title: "Characters", blurb: "The starter cast: a cast-scene names them by id.", items: characterItems },
+      { id: "fonts", title: "Fonts", blurb: "The bundled faces a brand can name for display, body and meta.", items: fontItems },
+      { id: "finish", title: "Grades and finish", blurb: "Colour grades and the passes run over the rendered frames.", note: "These are applied to the rendered frames, not to the live page, so the gallery cannot draw them. In a source checkout, node scripts/finish-sheet.mjs makes a contact sheet of them.", items: finishItems },
+      { id: "profiles", title: "Profiles", blurb: "Pacing and coverage targets for a kind of video.", note: "A profile is a set of numbers a video is checked against (pace, motion, coverage), so it has no picture of its own.", items: profileItems },
       { id: "sound", title: "Sound", blurb: "Effect families, the palettes that voice them, ambience beds and music genres.", items: soundItems }
-    ]
+    ],
+    controls: {
+      styles: styles.map((pack) => ({ id: pack.name, description: pack.description ?? "", colors: pack.brand?.colors ?? null })),
+      backgrounds: backgrounds.BACKGROUND_KINDS.filter((id) => id !== "logo-pattern"),
+      roles: COLOR_ROLES
+    }
   };
 }
 
-// Two cards and the transition between them; the tile rests part-way through it.
+export const MUSIC_PREVIEW_SECONDS = 8;
 const TRANSITION_STORY = Object.freeze({ cut: 2.2, duration: 5 });
-function transitionStory(type) {
-  const card = (id, start, end, text, icon, tone, extra = {}) => ({ id, module: "concept-card", start, end, params: { text, icon, tone }, ...extra });
-  return {
-    schema: "launchclip.story.v1", title: `Transition: ${type}`, lane: "motion",
-    format: { width: 1920, height: 1080, fps: 30, duration: TRANSITION_STORY.duration },
-    brand: { colors: { bg: "#06070d", primary: "#fdb022", accent: "#46d4ff", ink: "#06070d", paper: "#f2eee6" }, fonts: { display: "anton", body: "space-grotesk", meta: "jetbrains-mono" } },
+const card = (id, start, end, textValue, icon, tone, extra = {}) => ({ id, module: "concept-card", start, end, params: { text: textValue, icon, tone }, ...extra });
+const story = (title, aspect, duration, rest) => ({ schema: "launchclip.story.v1", title, lane: "motion", format: { ...FORMATS[aspect], fps: 30, duration }, brand: structuredClone(BRAND), ...rest });
+
+/** The stories the gallery writes itself, where the kit has a list but no fixture per entry. */
+const TEMPLATES = {
+  // Two cards and the transition between them; the tile rests part-way through it.
+  transition: (type, aspect) => story(`Transition: ${type}`, aspect, TRANSITION_STORY.duration, {
     // pixel-dissolve belongs to the retro look.
     ...(type === "pixel-dissolve" ? { look: "pixel-arcade" } : {}),
     scenes: [card("before", 0, TRANSITION_STORY.cut, "Before", "clock", "accent"), card("after", TRANSITION_STORY.cut, TRANSITION_STORY.duration, "After", "rocket", "primary", { in: { type, dur: 0.6 } })]
-  };
+  }),
+  background: (kind, aspect) => story(`Background: ${kind}`, aspect, 5, { background: { kind }, scenes: [{ id: "title", module: "motion-title", start: 0, end: 5, params: { kicker: "Background", text: kind.replace(/-/g, " ") } }] }),
+  text: (variant, aspect) => story(`Text effect: ${variant}`, aspect, 4, { scenes: [{ id: "title", module: "motion-title", start: 0, end: 4, params: { kicker: "Launch week", text: "Ship the video with the feature", highlight: "video", sub: "One prompt, every format", variant } }] }),
+  endcard: (layout, aspect) => story(`End card: ${layout}`, aspect, 4.5, { scenes: [{ id: "end", module: "end-card", start: 0, end: 4.5, params: { layout, headline: "Ship the video with the feature", url: "example.com/start", handle: "@example", keyword: "DECK", offer: "the launch checklist", slot: "New video every Friday", logo: { src: "assets/brand/mark.svg", ratio: 1, tone: "light", clear: true } } }] }),
+  font: (slug, aspect) => story(`Font: ${slug}`, aspect, 4, { brand: { ...structuredClone(BRAND), fonts: { ...BRAND.fonts, display: slug } }, scenes: [{ id: "title", module: "motion-title", start: 0, end: 4, params: { kicker: "Display face", text: "Sphinx of black quartz, judge my vow", sub: "0123456789 & ? !", variant: "micro-scale-fade" } }] }),
+  character: (id, aspect) => story(`Character: ${id}`, aspect, 4, { world: { kind: "office" }, cast: { style: "flat", characters: [{ id, position: "center" }] }, scenes: [{ id: "room", module: "world", start: 0, end: 4, params: { camera: "drift" } }, { id: "who", module: "cast-scene", track: 1, start: 0, end: 4, params: { set: "standing", cast: [{ id, pose: "wave", expression: "happy", cues: [{ at: 2.2, pose: "point" }] }] } }] })
+};
+const TEMPLATE_KEYS = {
+  transition: async () => (await core("transitions.mjs")).TRANSITION_TYPES,
+  background: async () => (await core("backgrounds.mjs")).BACKGROUND_KINDS,
+  text: async () => Object.values((await core("catalog-h-text.mjs")).TEXT_EFFECTS).flat(),
+  endcard: async () => (await core("catalog-b-end-card.mjs")).END_CARD_LAYOUTS.map((layout) => layout.id),
+  font: async () => { const fonts = await core("fonts.mjs"); return Object.keys(fonts.FONT_REGISTRY).map(fonts.fontSlug); },
+  character: async () => (await core("characters/cast.mjs")).STARTER_IDS
+};
+
+/**
+ * What a page may ask of a frame sample, from its query: {aspect: "p" | "l",
+ * style, colors: {bg, primary, accent, ink, paper}, background}. Anything
+ * that is not a known style, a hex colour or a background kind is dropped.
+ */
+export async function sampleOptions(query) {
+  const get = (name) => (typeof query?.get === "function" ? query.get(name) : query?.[name]) ?? null;
+  const out = { aspect: get("a") === "l" ? "l" : "p" };
+  const style = get("style");
+  if (style && (await builtinStyles()).some((pack) => pack.name === style)) out.style = style;
+  const colors = String(get("c") ?? "").split(",");
+  if (colors.length === COLOR_ROLES.length && colors.every((value) => /^[0-9a-f]{6}$/i.test(value))) out.colors = Object.fromEntries(COLOR_ROLES.map((role, index) => [role, `#${colors[index].toLowerCase()}`]));
+  const background = get("bg");
+  if (background && background !== "logo-pattern" && (await core("backgrounds.mjs")).BACKGROUND_KINDS.includes(background)) out.background = background;
+  return out;
+}
+const optionsKey = (options) => createHash("sha256").update(JSON.stringify([options.aspect, options.style ?? null, options.colors ?? null, options.background ?? null])).digest("hex").slice(0, 10);
+
+/** The story with the page's style, colours and background put over its own. */
+async function tune(source, options) {
+  let out = structuredClone(source);
+  if (options.style) {
+    const pack = (await builtinStyles()).find((entry) => entry.name === options.style);
+    const { applyStyle } = await core("style.mjs");
+    // A style fills only what a story leaves open, so the sample's own colours, fonts and background step aside.
+    if (out.brand) { delete out.brand.colors; delete out.brand.fonts; }
+    delete out.background; delete out.meta;
+    out = applyStyle(out, pack).story;
+  }
+  if (options.colors) out.brand = { ...(out.brand ?? {}), colors: { ...(out.brand?.colors ?? {}), ...options.colors } };
+  if (options.background) out.background = { kind: options.background };
+  return out;
 }
 
 /** The story a frame sample plays: {story (resolved), sourceDir}. */
-async function sampleStory(kind, key) {
+async function sampleStory(kind, key, options) {
   const { resolveStory } = await core("story.mjs");
+  const plain = /^[a-z0-9][a-z0-9-]*$/.test(key);
+  // Drawn as asked; if the sample does not hold together that way (a style it cannot take, an aspect its params do not fit), as designed.
+  const finish = async (source, { fixed = false, styled = true } = {}) => {
+    const shaped = fixed || !source.format ? source : { ...source, format: { ...source.format, ...FORMATS[options.aspect] } };
+    const tries = [() => tune(shaped, styled ? options : {}), () => tune(source, styled ? options : {}), () => shaped, () => source];
+    let failure;
+    for (const attempt of tries) { try { return resolveStory(await attempt()); } catch (error) { failure ??= error; } }
+    throw failure;
+  };
   if (kind === "parity") {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) throw gone("no such sample");
-    const fixture = JSON.parse(await readFile(path.join(PARITY_DIR, `${key}.json`), "utf8"));
+    if (!plain) throw gone("no such sample");
+    const fixture = JSON.parse(await readFile(path.join(PARITY_DIR, `${key}.json`), "utf8").catch(() => { throw gone("no such sample"); }));
     // A fixture that names narration it does not carry is drawn as a silent motion story: the picture is the same.
     const silent = fixture.story.lane === "voiceover-motion" ? { ...fixture.story, lane: "motion", audio: undefined } : fixture.story;
-    return { story: resolveStory(silent), sourceDir: PARITY_DIR };
+    return { story: await finish(silent), sourceDir: PARITY_DIR, retry: () => resolveStory(silent) };
   }
   if (kind === "footage") {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) throw gone("no such sample");
-    const fixture = JSON.parse(await readFile(path.join(FOOTAGE_DIR, `${key}.json`), "utf8"));
+    if (!plain) throw gone("no such sample");
+    const fixture = JSON.parse(await readFile(path.join(FOOTAGE_DIR, `${key}.json`), "utf8").catch(() => { throw gone("no such sample"); }));
     const project = path.resolve(PACKAGE_ROOT, fixture.project);
-    return { story: (await (await import("../story_loader.js")).readProjectStory(project)).resolved, sourceDir: project };
+    return { story: (await (await import("../story_loader.js")).readProjectStory(project)).resolved, sourceDir: project, footage: true };
   }
   if (kind === "captions") {
     const { CAPTION_PRESET_NAMES } = await core("captions.mjs");
     if (!CAPTION_PRESET_NAMES.includes(key)) throw gone("no such caption preset");
     const { captionStory } = await script("parity-captions.mjs");
-    return { story: (await captionStory({ preset: key })).story, sourceDir: CAPTION_BASE };
+    const base = (await captionStory({ preset: key })).story;
+    // The caption sample is a resolved story; only its colours follow the page.
+    if (options.colors) base.brand = { ...base.brand, colors: { ...base.brand.colors, ...options.colors } };
+    return { story: base, sourceDir: CAPTION_BASE };
   }
   if (kind === "looks") {
     const { LOOK_NAMES } = await core("look.mjs");
     if (!LOOK_NAMES.includes(key)) throw gone("no such look");
     const { lookTestStory } = await script("look-sheet.mjs");
-    return { story: resolveStory(lookTestStory(key, { landscape: true })), sourceDir: null };
+    return { story: resolveStory(lookTestStory(key, { landscape: options.aspect === "l" })), sourceDir: null };
   }
-  if (kind === "transition") {
-    const { TRANSITION_TYPES } = await core("transitions.mjs");
-    if (!TRANSITION_TYPES.includes(key)) throw gone("no such transition");
-    return { story: resolveStory(transitionStory(key)), sourceDir: null };
+  if (kind === "style") {
+    const pack = (await builtinStyles()).find((entry) => entry.name === key);
+    if (!pack) throw gone("no such style");
+    const { stylePreviewStory } = await core("style-preview.mjs");
+    const { applyStyle } = await core("style.mjs");
+    // The reel names its style; a project would merge the pack in as it loads, so that is done here.
+    return { story: resolveStory(applyStyle(stylePreviewStory(pack, { aspect: options.aspect === "l" ? "16:9" : "9:16" }), pack).story), sourceDir: null };
+  }
+  if (Object.hasOwn(TEMPLATES, kind)) {
+    if (!(await TEMPLATE_KEYS[kind]()).includes(key)) throw gone(`no such ${kind}`);
+    const source = TEMPLATES[kind](key, options.aspect);
+    const own = kind === "background" ? { ...options, background: undefined } : options;
+    const shaped = async (opts) => resolveStory(await tune(source, opts));
+    try { return { story: await shaped(own), sourceDir: kind === "endcard" ? PARITY_DIR : null, retry: () => resolveStory(source) }; } catch { return { story: resolveStory(source), sourceDir: kind === "endcard" ? PARITY_DIR : null }; }
   }
   throw gone("no such sample");
 }
@@ -230,29 +369,59 @@ function png({ width, height, data }) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
 }
 
+/** How many sample pages one server keeps; the oldest are dropped past it (each is small, but every style and palette makes its own). */
+export const SAMPLE_PAGE_LIMIT = 1500;
+
 /**
- * The sample cache of one server: file(kind, name) → the path of the sample,
- * made if it is not there yet. name carries its extension ("stat-card.html").
- * A kind's samples share one fonts/ and assets/ folder beside their pages.
+ * The sample cache of one server: file(kind, name, options) → the path of the
+ * sample, made if it is not there yet. name carries its extension
+ * ("stat-card.html"); options are sampleOptions() for a page. A kind's pages
+ * share one fonts/ and assets/ folder beside them. made counts the builds.
  */
-export async function createSamples() {
+export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = process.env } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "launchclip-studio-"));
   const making = new Map();
+  const pages = new Set(); // sample pages, oldest first
+  const stats = { made: 0, dropped: 0 };
   // One page is built at a time: pages of a kind copy the same fonts into one folder.
   let line = Promise.resolve();
   const inTurn = (fn) => (line = line.then(fn, fn));
 
-  async function frameSample(kind, key, file) {
-    const { story, sourceDir } = await sampleStory(kind, key);
+  // A presenter clip of the user's own, cut to the sample's length, in place of the drawn stand-in.
+  async function presenterClip(shared, aspect, duration) {
+    const source = presenterFile(aspect, env);
+    if (!existsSync(source)) return null;
+    const name = `assets/presenter-${aspect}-${Math.round(duration * 10)}.mp4`;
+    if (!existsSync(path.join(shared, name))) {
+      await mkdir(path.join(shared, "assets"), { recursive: true });
+      const side = aspect === "p" ? "scale=-2:'min(1280,ih)'" : "scale='min(1280,iw)':-2";
+      await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1", "-i", source, "-t", String(duration), "-an", "-vf", `${side},fps=30`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-g", "15", "-movflags", "+faststart", path.join(shared, name)], { maxBuffer: 1 << 24 });
+    }
+    return name;
+  }
+
+  async function frameSample(kind, key, file, options) {
+    const sample = await sampleStory(kind, key, options);
     const [{ compileStoryToHyperFrames }, { playerPage, gsapFile }] = await Promise.all([import("../../kit/hyperframes/story-compiler.mjs"), import("../preview.js")]);
+    const shared = path.dirname(file);
     const work = await mkdtemp(path.join(root, ".build-"));
     try {
-      const compiled = await compileStoryToHyperFrames(story, { projectDir: work, ...(sourceDir ? { sourceDir } : {}) });
+      const build = (story) => compileStoryToHyperFrames(story, { projectDir: work, ...(sample.sourceDir ? { sourceDir: sample.sourceDir } : {}) });
+      let story = sample.story, compiled;
+      // A sample that resolves in the page's style but does not compile in it is drawn as designed.
+      try { compiled = await build(story); } catch (error) { if (!sample.retry) throw error; story = await sample.retry(); compiled = await build(story); }
       let html = compiled.html;
       const cdn = html.match(/<script src="(https:\/\/[^"]*gsap[^"]*)"><\/script>/);
       if (cdn && gsapFile()) html = html.replace(cdn[0], '<script src="/vendor/gsap.min.js"></script>');
+      const { width, height } = story.format;
+      const duration = Number(story.resolved?.duration ?? story.format.duration);
+      // The stand-in recording gives way to the user's presenter clip, unless the scene uses the stand-in's cut-out (a matte of the drawn figure would sit over the real one).
+      const recording = sample.footage && typeof story.base?.src === "string" && !story.base.subject ? story.base.src : null;
+      if (recording && html.includes(recording)) {
+        const clip = await presenterClip(shared, height > width ? "p" : "l", duration).catch(() => null);
+        if (clip) html = html.replaceAll(recording, clip);
+      }
       // What the page loads goes beside the kind's pages, once; of the copied assets only the ones this page names.
-      const shared = path.dirname(file);
       const walk = async (folder) => {
         for (const entry of await readdir(folder, { withFileTypes: true })) {
           const from = path.join(folder, entry.name), relative = path.relative(work, from).split(path.sep).join("/");
@@ -271,8 +440,6 @@ export async function createSamples() {
         }
       };
       await walk(work);
-      const { width, height } = story.format;
-      const duration = Number(story.resolved?.duration ?? story.format.duration);
       await writeFile(file, playerPage({ title: story.title ?? key, composition_id: compiled.compositionId, format: { width, height, duration }, plan: "full" }, html));
     } finally {
       await rm(work, { recursive: true, force: true });
@@ -287,38 +454,48 @@ export async function createSamples() {
     await writeFile(file, png(sheetPixels(null, { [name]: table[name] }, kind === "vfx" ? FX_TILE.effect : FX_TILE.wide)));
   }
 
+  // The kit script renders one thing per run: an effect family (in a palette), a few bars of a genre, or an ambience loop.
   async function audioSample(kind, name, file) {
     const sound = await core("sound/options.mjs");
-    const family = kind === "palette" ? "impact" : name;
-    if (!(kind === "palette" ? sound.SOUND_PALETTES : sound.SFX_FAMILY_NAMES).includes(name)) throw gone("no such sound");
+    const lists = { sfx: sound.SFX_FAMILY_NAMES, palette: sound.SOUND_PALETTES, music: sound.MUSIC_GENRES, ambience: sound.AMBIENCE_BEDS };
+    if (!lists[kind].includes(name)) throw gone("no such sound");
+    const run = { sfx: [["--only", name], `sfx/${name}.wav`], palette: [["--only", "impact", "--palette", name], "sfx/impact.wav"], music: [["--only", "click", "--bed", String(MUSIC_PREVIEW_SECONDS), "--genre", name], "music/bed.wav"], ambience: [["--only", "click", "--ambience", name], `ambience/${name}.wav`] }[kind];
     const work = await mkdtemp(path.join(root, ".build-"));
     try {
-      await promisify(execFile)(process.execPath, [SYNTH_SCRIPT, work, "--only", family, ...(kind === "palette" ? ["--palette", name] : [])], { maxBuffer: 1 << 26 });
-      await rename(path.join(work, "sfx", `${family}.wav`), file);
+      await promisify(execFile)(process.execPath, [SYNTH_SCRIPT, work, ...run[0]], { maxBuffer: 1 << 26 });
+      await rename(path.join(work, run[1]), file);
     } finally {
       await rm(work, { recursive: true, force: true });
     }
   }
 
-  const MAKERS = { parity: [".html", frameSample], footage: [".html", frameSample], captions: [".html", frameSample], looks: [".html", frameSample], transition: [".html", frameSample], vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample] };
+  const page = [".html", frameSample];
+  const MAKERS = { parity: page, footage: page, captions: page, looks: page, style: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
 
   return {
-    root,
+    root, stats,
     /** → the file, or throws (no such sample, or it could not be made). */
-    async file(kind, name) {
+    async file(kind, name, options = { aspect: "p" }) {
       const maker = Object.hasOwn(MAKERS, kind) ? MAKERS[kind] : null;
       if (!maker || !name.endsWith(maker[0]) || !/^[a-z0-9][a-z0-9-]*\.[a-z]+$/.test(name)) throw gone("no such sample");
-      const file = path.join(root, kind, name);
+      const key = name.slice(0, -maker[0].length);
+      // A page is kept per way of drawing it; a footage page also per presenter clip, so a new clip shows at once.
+      const clip = kind === "footage" ? (await Promise.all(["p", "l"].map((aspect) => stat(presenterFile(aspect, env)).then((info) => info.mtimeMs, () => 0)))).reduce((sum, value) => sum + value, 0) : 0;
+      const file = maker === page ? path.join(root, kind, `${key}~${optionsKey(options)}${clip ? `-${Math.round(clip)}` : ""}.html`) : path.join(root, kind, name);
       if (existsSync(file)) return file;
-      const id = `${kind}/${name}`;
-      if (!making.has(id)) {
-        making.set(id, (async () => {
+      if (!making.has(file)) {
+        making.set(file, (async () => {
           await mkdir(path.dirname(file), { recursive: true });
-          await (maker[1] === frameSample ? inTurn(() => frameSample(kind, name.slice(0, -5), file)) : maker[1](kind, name.slice(0, -maker[0].length), file));
+          await (maker === page ? inTurn(() => frameSample(kind, key, file, options)) : maker[1](kind, key, file));
+          stats.made += 1;
+          if (maker === page) {
+            pages.add(file);
+            for (const old of pages) { if (pages.size <= pageLimit) break; pages.delete(old); stats.dropped += 1; await rm(old, { force: true }); }
+          }
           return file;
-        })().finally(() => making.delete(id)));
+        })().finally(() => making.delete(file)));
       }
-      return making.get(id);
+      return making.get(file);
     },
     close: () => rm(root, { recursive: true, force: true })
   };
