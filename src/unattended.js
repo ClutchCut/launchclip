@@ -12,7 +12,7 @@
 // approval is a note in the project and that is all.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, readdir, statfs } from "node:fs/promises";
+import { readFile, readdir, stat, statfs } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "./atomic_write.js";
 import { holdLock } from "./run_lock.js";
@@ -103,19 +103,29 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
   try {
     await review("before the run");
 
+    // Work that failed is not started again every run (each try may be paid model calls): it waits for its
+    // input to change, which is a newer note for a remake and an edited brief.md for a new draft.
+    state.failed ??= {};
+    const hasRender = async (project) => (await readdir(path.join(project, "renders")).catch(() => [])).some((file) => /\.(mp4|webm|mov)$/i.test(file));
     const work = [];
     for (const name of await folders(drafts)) {
       const project = path.join(drafts, name);
       const open = await readNotes(project).then((data) => data.notes.filter((note) => note.status === "open" && note.mark === "change"), () => []);
-      if (open.length) work.push({ kind: "revise", name, project, notes: open });
+      if (!open.length) continue;
+      const failedAt = state.failed[`revise:${name}`];
+      if (failedAt && !open.some((note) => note.updated > failedAt)) { log(`${name}: the last remake failed and its ${open.length} open note(s) have not changed; not tried again until a note is added (or answer them by hand)`); continue; }
+      work.push({ kind: "revise", name, project, notes: open });
     }
     for (const name of await folders(inbox)) {
       const project = path.join(drafts, name);
-      if (work.some((item) => item.name === name)) continue;
+      if (work.some((item) => item.name === name) || existsSync(path.join(project, "REVIEW-NOTES.json"))) continue;
       const made = await readFile(path.join(project, "MAKE.json"), "utf8").then(JSON.parse, () => null);
-      if (made?.status === "failed") { log(`${name}: the last attempt failed at the ${made.failed_stage} stage and is not retried; fix it, or delete drafts/${name} to start again`); continue; }
-      if (made || (await readdir(path.join(project, "renders")).catch(() => [])).some((file) => /\.(mp4|webm|mov)$/i.test(file))) continue;
-      if (!(await brief(path.join(inbox, name)))) { log(`${name}: no brief.md in inbox/${name} yet; skipped`); continue; }
+      if ((made && made.status !== "failed") || await hasRender(project)) continue;
+      const source = path.join(inbox, name);
+      if (!(await brief(source))) { log(`${name}: no brief.md in inbox/${name} yet; skipped`); continue; }
+      const failedAt = state.failed[`new:${name}`] ?? (made ? (await stat(path.join(project, "MAKE.json"))).mtime.toISOString() : null);
+      const edited = Math.max(...await Promise.all(["brief.md", "brief.txt"].map((file) => stat(path.join(source, file)).then((info) => info.mtimeMs, () => 0))));
+      if (failedAt && edited <= Date.parse(failedAt)) { log(`${name}: the last attempt failed${made?.failed_stage ? ` at the ${made.failed_stage} stage` : ""} and is not tried again until inbox/${name}/brief.md is edited`); continue; }
       work.push({ kind: "new", name, project });
     }
     if (!work.length) log("nothing to make and no open notes");
@@ -144,7 +154,7 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
         log(`${item.name}: ${item.kind === "revise" ? `${item.notes.length} open note(s) to the agent` : "new brief to the agent"}`);
         code = await exec(options.agent, [], { cwd: workspace, input: `${task}\n`, shell: true, started });
       } else {
-        if (item.kind === "revise" && !text) { log(`${item.name}: inbox/${item.name}/brief.md is gone, so the draft cannot be remade; its notes stay open`); report.failed.push(item.name); continue; }
+        if (item.kind === "revise" && !text) { log(`${item.name}: inbox/${item.name}/brief.md is gone, so the draft cannot be remade; its notes stay open`); state.failed[`revise:${item.name}`] = new Date().toISOString(); report.failed.push(item.name); continue; }
         // make reads .md files in the assets folder as part of the brief, so the notes reach the script and the plan.
         if (item.kind === "revise") await writeFileAtomic(path.join(source, REVIEW_NOTES_FILE), `# Review notes on the last draft\n\nThe reviewer watched the last draft and asked for these changes. Apply each one.\n\n${item.notes.map((note) => `- ${noteWhere(note)}: ${note.note.replace(/\s*\n\s*/g, " ")}`).join("\n")}\n`);
         log(`${item.name}: ${item.kind === "revise" ? `remaking with ${item.notes.length} open note(s)` : "making a draft"}`);
@@ -156,8 +166,16 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
       }
       child = null;
       if (stopped) { log(`${item.name}: stopped`); report.status = "stopped"; break; }
-      if (code === 0 || (code === 2 && !options.agent)) (item.kind === "revise" ? report.revised : report.made).push(item.name);
-      else { report.failed.push(item.name); log(`${item.name}: ${options.agent ? "the agent" : "launchclip make"} exited ${code}`); }
+      // An agent that exits 0 has still failed if the draft is not there, or the notes it was given are all still open.
+      const ok = (code === 0 || (code === 2 && !options.agent)) && (item.kind === "new" ? await hasRender(item.project)
+        : await readNotes(item.project).then((data) => item.notes.some((note) => data.notes.find((entry) => entry.id === note.id)?.status === "done"), () => false));
+      const key = `${item.kind}:${item.name}`;
+      if (ok) { delete state.failed[key]; (item.kind === "revise" ? report.revised : report.made).push(item.name); }
+      else {
+        state.failed[key] = new Date().toISOString();
+        report.failed.push(item.name);
+        log(`${item.name}: ${options.agent ? "the agent" : "launchclip make"} ${code === 0 || code === 2 ? (item.kind === "new" ? "finished but left no render" : "finished but answered no note") : `exited ${code}`}`);
+      }
     }
 
     await writeFileAtomic(stateFile, `${JSON.stringify(state)}\n`);

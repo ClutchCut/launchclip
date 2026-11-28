@@ -65,10 +65,13 @@ draft to Telegram's servers.
    review chat, and exits 1. The next run carries on when there is room.
 6. **Sends the new drafts** to the review chat.
 
-What it leaves alone: a draft you approved (the note is the record), a draft
-you rejected (it is not remade without a note saying what to change), and a
-draft whose last attempt failed. A failure is logged every run until you fix
-it or delete `drafts/<name>` to start again.
+What it leaves alone: a draft you approved (the note is the record) and a
+draft you rejected (it is not remade without a note saying what to change).
+
+**Work that failed is not tried again every hour**, because each try can cost
+model calls. A new draft that failed waits until you edit its `brief.md`; a
+remake that failed waits until there is a newer note. The log says so on
+every run until then.
 
 There are two ways for a run to do the making.
 
@@ -121,7 +124,8 @@ voices or models you use.
 Any other agent works if it has a command that takes a task on standard
 input, may write in the workspace and may run `launchclip`. The agent answers
 each note itself with `launchclip notes done`; LaunchClip does not answer for
-it. If the agent exits with an error the notes stay open for the next run.
+it. If the agent exits with an error, leaves no render, or answers none of
+the notes, that counts as failed.
 
 Try either form by hand once before you schedule it, and read what it prints.
 

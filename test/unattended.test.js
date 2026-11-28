@@ -2,12 +2,12 @@
 // or chat is called: the commands it would start are stand-ins.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { addNote, readNotes, replyNote } from "../src/studio/notes.js";
-import { runUnattended } from "../src/unattended.js";
+import { runUnattended, stopUnattended } from "../src/unattended.js";
 
 const ME = "4242";
 
@@ -62,13 +62,38 @@ test("unattended: makes a draft for a new brief, then remakes it when a change n
   const failed = await runUnattended(root, {}, { ...adapters, exec: async () => 1 });
   assert.deepEqual(failed.failed, ["launch"]);
   assert.equal((await readNotes(project)).notes.at(-1).status, "open");
+  // It is not tried again every run: only when a note is added.
+  const before = runs.length;
+  assert.deepEqual((await runUnattended(root, {}, adapters)).failed, []);
+  assert.equal(runs.length, before);
+  assert.ok(lines.some((line) => /the last remake failed and its 1 open note\(s\) have not changed/.test(line)));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await addNote(project, { note: "And a new ending", author: "page" });
+  assert.deepEqual((await runUnattended(root, {}, adapters)).revised, ["launch"]);
+  assert.equal(await stopUnattended(root), null, "no run is going");
+});
+
+test("unattended: a new draft that failed waits for its brief to be edited", async () => {
+  const root = await unattendedWorkspace();
+  const lines = [];
+  let runs = 0;
+  // Exits 0 and leaves nothing: an agent that gave up.
+  const adapters = { exec: async () => { runs += 1; return 0; }, log: (line) => lines.push(line), freeBytes: async () => 100e9 };
+  assert.deepEqual((await runUnattended(root, { agent: "my-agent" }, adapters)).failed, ["launch"]);
+  assert.ok(lines.includes("launch: the agent finished but left no render"));
+  await runUnattended(root, { agent: "my-agent" }, adapters);
+  assert.equal(runs, 1);
+  assert.ok(lines.includes("launch: the last attempt failed and is not tried again until inbox/launch/brief.md is edited"));
+  await utimes(path.join(root, "inbox", "launch", "brief.md"), new Date(), new Date(Date.now() + 60_000));
+  await runUnattended(root, { agent: "my-agent" }, adapters);
+  assert.equal(runs, 2);
 });
 
 test("unattended: refuses to render on a nearly full disk, says so once in the chat, and never overlaps a run", async () => {
   const root = await unattendedWorkspace();
   const lines = [], said = [], runs = [];
   const channel = { name: "telegram", chats: [ME], sendText: async (chat, text) => { said.push([chat, text]); return { message: 1 }; } };
-  const adapters = { exec: async () => { runs.push(1); return 0; }, log: (line) => lines.push(line), freeBytes: async () => 1.5e9, sync: async () => ({ sent: [], notes: [], answered: [], problems: [] }) };
+  const adapters = { exec: async (_command, args) => { runs.push(1); const out = path.join(args[args.indexOf("--out") + 1], "renders"); await mkdir(out, { recursive: true }); await writeFile(path.join(out, "draft.mp4"), "draft"); return 0; }, log: (line) => lines.push(line), freeBytes: async () => 1.5e9, sync: async () => ({ sent: [], notes: [], answered: [], problems: [] }) };
   const report = await runUnattended(root, { channel }, adapters);
   assert.equal(report.status, "disk-full");
   assert.equal(runs.length, 0, "no render was started");
