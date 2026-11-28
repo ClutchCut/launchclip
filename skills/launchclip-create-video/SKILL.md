@@ -98,11 +98,14 @@ into `storyboard.json`, then renders, checks and exports per destination
      on the frames, plates the ones that do not read and renders once more.
 
    A failing guardrail names the fix; repair the storyboard, never the gate.
+   `finish`, `story validate`, `layout-check` and `cinematic-check` exit 0
+   when a gate fails: read `status` in the report (`needs-repair` or `failed`
+   is not done), never the exit code.
 7. **Critic.** A fresh-context critic reviews `qa/critic-sheets/` and the
    draft and writes `qa/critic.json`, citing every evidence ID it reviewed.
    Repair the smallest responsible scene, at most three passes.
 8. **Gate.** Run
-   `launchclip cinematic-check <project> --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
+   `launchclip cinematic-check <project> --renderer hyperframes --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
    to write `CINEMATIC-READINESS.json`. Deliver the draft; render
    `--quality high` only after the user explicitly approves the final.
 

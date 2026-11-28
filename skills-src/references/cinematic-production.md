@@ -529,6 +529,7 @@ the model-free local gate from a LaunchClip checkout or installed CLI:
 <!-- renderer: hyperframes -->
 ```bash
 launchclip cinematic-check <project> \
+  --renderer hyperframes \
   --video renders/draft.mp4 \
   --critique qa/critic.json \
   --expect-audio \

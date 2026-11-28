@@ -1,9 +1,132 @@
+# `make` and the create-video skills: one library, one set of rules
+
+There are two ways to make a video. On the skill path a coding agent follows
+a create-video skill (one flavour renders with HyperFrames, one with
+Remotion) and does the planning itself. On the make path
+`launchclip make "<brief>"` plans with its own prompts. A user gets the same
+library, the same rules and the same gates either way. This page says how
+that is kept true, where the paths differ on purpose, and what is still
+open. The RFC that brought `make` up to the skill is kept below.
+
+## How parity is kept
+
+Both paths read one registry and one set of rule text.
+
+| What | One source | Make reads it as | The skills read it as |
+| --- | --- | --- | --- |
+| Modules, their params, variants and events | `knownModules()`, `moduleCatalogue()` | the "Modules" section of `planningPrompt()`; the long-form director's catalogue | `references/storyboard-modules.md`, generated |
+| Presenter effects and lights | modules that `needs: ['subject']` | offered to a footage-led plan whose presenter can be cut out | `references/subject-effects.md`, generated |
+| Rules: contract, lanes, clip-led footage, script beats, motion, guardrails, anchors, safe zone, captions, cover, effects, layouts | the `…Lines()` functions in `kit/core/planning-prompt.mjs` | sections of `planningPrompt()` | the same sections of `storyboard-modules.md` |
+| Phrase to module | `PHRASE_MODULE_TABLE` | "Phrase → module" | the same table |
+| Direction map, cadence profiles, long form, script formats, skeletons | their `…Reference()` functions | their prompts | generated references |
+| Code | `kit/core`, `kit/hyperframes`, `kit/remotion`, `src/scripts` | imported | copied into each skill by `npm run skills:sync` |
+| Gates on the result | `runFinish` (`src/finish.js`) | `make` calls it | `launchclip finish`, which both flavours require |
+
+Tests fail when any of this drifts:
+
+- `test/planning_prompt.test.js`: every module is in the prompt at every
+  tier and in the generated references; every presenter effect has its row
+  and params in `subject-effects.md`; every rule section of the planner
+  prompt is in a skill reference or on a short list that says where the
+  skill path gets it instead; every transition, caption preset and position,
+  effect, plate, world, grammar, footage layout and ambient level is named
+  in both.
+- `test/module_schemas.test.js`: every `{"module": …}` example in the skill
+  sources and the CLI skill names a registered module and passes
+  `validateModuleParams`.
+- `test/skills_sync.test.js`: the generated skills match `skills-src/` and
+  the kit, including a copy left behind after its source was deleted.
+- `test/fx.test.js`: `launchclip fx` builds the scene of every footage
+  parity fixture, so a new overlay, light or presenter effect with a fixture
+  is checked there too.
+
+A new module needs nothing by hand on either path: register it, run
+`npm run skills:sync`, and both paths have it. A new rule section in the
+planner prompt fails the test until the reference has it.
+
+## What each path can reach
+
+Counted on 2026-11-29, after the footage overlays and the presenter lights
+landed.
+
+| Capability | Total | Make | Skill, HyperFrames | Skill, Remotion | `launchclip fx` |
+| --- | --- | --- | --- | --- | --- |
+| Modules (14 editorial, 153 catalogue; 95 with variants) | 167 | 167: 148 in every plan, the 19 presenter effects in a footage-led plan with a usable presenter | 167 | 167 | any by id; inserts cannot be made |
+| Transitions | 32 | 32 | 32 | 32 | none |
+| Caption presets, positions | 21, 8 | all | all | all | `--captions <style>` |
+| Effects (VFX layer) | 50 | 50, when the brief or style asks for effects | 50 | 50 | none |
+| Backdrop plates, worlds | 25, 28 | all | all | all | none |
+| Motion grammars, footage layouts, ambient levels | 6, 6, 4 | all | all | all | none |
+| Looks, grades, finish passes, backgrounds | 18, 7, 10, 26 | through the style pack only | through the style pack only | the same | `--style` |
+
+The two skill flavours carry the same generated references and the same
+`kit/core` copies, so they cannot differ in what they offer.
+
+## Differences on purpose
+
+- **Long-form `make` offers no presenter effects.** It has no recording, so
+  its director is given the 148 modules that need no presenter.
+- **Effects are opt-in in the planner prompt.** The prompt carries the VFX
+  section only when the brief or the style asks for effects; the reference
+  always has it, marked opt-in.
+- **Looks, grades, finish passes and backgrounds belong to the style.** No
+  planner or reference lists their names. Both paths set them with a style
+  pack (`launchclip style generate --look …`), and `story validate` names
+  the accepted values when one is wrong.
+- **The planner's own checks run only when a model plans.** `story plan`
+  and `make` check the plan for card count, list order, featured assets,
+  minimum shots, the tier, clip share and reading time, and rewrite
+  repeated cards. A hand-written storyboard meets the same rules as text in
+  the reference, and then the same gates in `finish`.
+- **A failed gate exits 2 from `make` and 0 from `finish`.** `make` is the
+  headless entry, so its exit code is the verdict. `finish`,
+  `story validate`, `layout-check` and `cinematic-check` report `status`;
+  the skills say to read it.
+- **The final render.** The skills require the user's approval before
+  `--quality high`. `make --quality high` is the user asking for it.
+- **The readiness receipt.** The skills end on `launchclip cinematic-check`
+  (receipts, the renderer's own check, a `ship` verdict from the critic).
+  `make` runs its critic and repair rounds inside the run and does not write
+  `CINEMATIC-READINESS.json`.
+
+## Open
+
+Found by the 2026-11-29 audit and not fixed there.
+
+1. **The skills still describe renders that skip `finish`.**
+   `skills-src/renderers/*/render.md` and "draft" in
+   `references/cinematic-production.md` give a direct renderer command with
+   `master-loudness.mjs`. A video rendered that way has passed no gate. The
+   quick path and the review rules say `launchclip finish`.
+2. **`cinematic-check` checks less than the skills say.** It validates
+   rendered candidates, the evidence manifest and the critic's citations
+   only for a story marked `phase: 2`; the skills never say to set it, and
+   `standalone-remotion.md` says every storyboard project is phase 2. It
+   reads none of the Markdown planning files `SKILL.md` lists as expected.
+3. **Script checks.** Short `make` repairs the script once and then only
+   warns; long-form and footage-led `make` run no script check. The skills
+   name `launchclip script check`, which exits 1, in the runtime reference
+   but not in the quick path.
+4. **`make` with no model that can see has no critic.** It ends
+   `ready-for-review` with exit 0. The skill path cannot reach `ready`
+   without a `ship` verdict.
+5. **Sixteen modules have no phrase row**, so nothing suggests them from a
+   line of script on either path, though both list them: `set-prop`,
+   `stacked-bar`, `radar-chart`, `sparkline`, `ticker-tape`, `percent-fill`,
+   `polaroid`, `torn-paper`, `tape-note`, `ribbon`, `channel-watermark`,
+   `layer-stack`, `sprout`, `illustration`, `hand-drawn`,
+   `audio-visualizer`.
+6. **`launchclip fx` cannot make an insert**, so a card too wide to sit
+   beside the presenter has no way onto a clip through it.
+7. **`references/animation.md` names `cinematic-check` with no renderer**
+   for both flavours (it is generated from `src/animation_paths.js`).
+
 # RFC: `make` at parity with the create-video skill
 
 ## Why
 
 The create-video skill and `launchclip make` should produce the same quality
-of video from the same brief. Today they do not. A 5-minute `make` news
+of video from the same brief. When this RFC was written they did not. A 5-minute `make` news
 explainer came out as about 85% centred text cards over one backdrop, with a
 hedging, padded script; the same kind of video made through the skill, with an
 agent as director, reads and looks far better.
@@ -14,16 +137,18 @@ decide. In the skill the agent is the director and the critic. In long-form
 
 ## Where the paths differ
 
+As of 2026-11-29, with the phases below landed.
+
 | Skill step | Short `make` | Long `make` |
 | --- | --- | --- |
-| 1. Brief and evidence: sources read, claims frozen in `EVIDENCE.md` | research notes from a web search | the same; aggregator posts end up as the cited source |
-| 2. Concept and story: skeleton, five concepts judged in a fresh context, an edited story, then the script | one script pass | an outline, then one call per chapter |
-| 3. Voice: the script resized to the measured take | one resize pass | one resize pass per chapter, which pads short chapters with filler |
-| 4. Direction map, then storyboard: the model picks a treatment per line, then a catalogue module per scene | **the model writes both**, with repair passes | **rules pick every module** (`directLongForm`); the model only rewrites card words (`long_form_copy.js`) |
-| 5. Candidates for the opening and one risky transition, scored from pixels | none | none |
+| 1. Brief and evidence: sources read, claims frozen in `EVIDENCE.md` | research notes from a web search; primary sources and captures with `--research on` | the same |
+| 2. Concept and story: skeleton, five concepts judged in a fresh context, an edited story, then the script | the same tournament and story (`--concepts off` skips it); a failed stage falls back to one script pass with a warning | the same, with the outline derived from the story |
+| 3. Voice: the script resized to the measured take | a resize pass that only trims | the same per chapter; a short chapter is kept short |
+| 4. Direction map, then storyboard: the model picks a treatment per line, then a catalogue module per scene | the model writes both, with repair passes | the model picks every clause's card per chunk; the rule-made card is the fallback (`--long-form-visuals rules` keeps the old path) |
+| 5. Candidates for the opening and one risky transition, scored from pixels | two openings and one transition, from stills (motion videos only) | none |
 | 6. Draft render with gates | same | same |
-| 7. Fresh-context critic, then repair of the smallest responsible scene, up to three passes | critic only; its verdict is recorded, nothing repairs | the same |
-| 8. Gate: `needs-repair` after three passes is reported, not delivered | the verdict is advisory | the same |
+| 7. Fresh-context critic, then repair of the smallest responsible scene, up to three passes | critic and up to three repair rounds, when the model can see | the same, re-directing the chunks that hold the named scenes |
+| 8. Gate: `needs-repair` after three passes is reported, not delivered | exit 2 (`--allow-needs-repair` exits 0) | the same |
 
 The beat director's fallback (`decide` in `kit/core/beat-director.mjs`) is
 where the text comes from: a clause with no number, date, list or capture gets
