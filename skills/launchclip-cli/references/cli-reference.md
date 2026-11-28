@@ -1772,6 +1772,30 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip finish <candidate-project> --candidate <id> [--into <project>] [--kind opening|transition] [--boundary s3] [--comparison id] [--at 0.4,1.2,2.6] [--music synth|none] [--renderer remotion|hyperframes] # cheap rendered candidate: no paid calls, receipt in <project>/qa/rendered-candidates.json
   ```
 
+- `studio`: Start the studio, a local web server on 127.0.0.1 (--port, 4400 by default, or the next free port; --no-open does not open a browser). / is the gallery: every module with its description, params and variants, and the effects, transitions, caption presets, looks and sounds, each with a sample made the first time it is shown; type to filter. /review is the review page of a project under the workspace (the current folder by default): it plays the newest file in renders/, shows the scenes on a timeline and takes notes on a scene or a time range, with approve, reject and a screenshot of the frame. Notes are saved in the project as REVIEW-NOTES.json (docs/REVIEW_NOTES.md); launchclip notes reads and answers them. Nothing is rendered and no model is called.
+
+  ```text
+  launchclip studio [workspace] [--port 4400] [--no-open] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, and the review page of each project under the workspace, on 127.0.0.1
+  ```
+
+- `notes list`: Print the open notes of a project: where each points (scene, time range), what it asks, and its screenshots. With no project, every project at or under the current folder. --all includes the answered ones.
+
+  ```text
+  launchclip notes list [project] [--all] [--json]   # the open review notes left on the studio's review page
+  ```
+
+- `notes done`: Mark a note done with a reply saying what changed. The review page shows the reply under the note.
+
+  ```text
+  launchclip notes done <id> [project] --reply "what changed" [--json] # mark a note dealt with; the review page shows the reply
+  ```
+
+- `notes add`: Add a note without the review page, for a surface that collects feedback somewhere else. --author names that surface.
+
+  ```text
+  launchclip notes add [project] --note "..." [--mark change|approve|reject] [--scene <id>] [--start <s>] [--end <s>] [--author <name>] [--json] # add a note from somewhere other than the review page
+  ```
+
 - `preview`: Play a planned video in a browser before any render. The project must be planned (make --stop-after storyboard, make --speed draft, make --refine or finish --plan-only), so it holds PLAYER-MANIFEST.json. The resolved story is compiled to the page the HyperFrames renderer draws, and a player drives that page's timeline from the clock of the mix: play, pause, scrub, mute. Nothing is rendered and no model is called. By default the player is written to .launchclip/preview in the project and served on localhost (--port, 4173 by default; --no-open does not open a browser). --export <dir> writes the same folder of static files (index.html the player, composition.html the video, preview.json, assets, fonts, the animation library) and stops, for a host to serve or embed in a frame; index.html?bare hides the controls, and the page takes launchclip:play, launchclip:pause and launchclip:seek messages and posts launchclip:ready, launchclip:time and launchclip:ended. The sound is the unmastered mix. Run it again after a refine or an edit to the storyboard to see the new plan.
 
   ```text
