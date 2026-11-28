@@ -49,5 +49,5 @@ test("warm-documentary keeps to the quiet presenter effects", () => {
   const avoid = new Set(pack("warm-documentary").modules.avoid);
   const subjectEffects = knownModules().filter((id) => ["masthead", "dolly-zoom", "feed-frame", "backdrop-swap", "app-stage", "phone-stage", "pull-back", "growth-line", "punch-in", "zoom-through"].includes(id) || id in CATALOG_F);
   const allowed = subjectEffects.filter((id) => !avoid.has(id)).sort();
-  assert.deepEqual(allowed, ["growth-line", "punch-in"]);
+  assert.deepEqual(allowed, ["growth-line", "light-golden-hour", "punch-in"]);
 });

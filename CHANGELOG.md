@@ -22,6 +22,20 @@
   existing skills, and a hook that tells a session about review notes it has
   not been shown. The create-video skill gives the review page link after a
   render.
+- Person-aware lighting for the footage-led lane: eight modules that light
+  the presenter while the room changes, using the local cut-out.
+  `light-spot` (a warm pool from above, the room near-black), `light-rim` (a
+  dark, cool room and a thin line of backlight round the presenter),
+  `light-low-key` (shadow and one small key on the face), `light-neon` (the
+  brand's primary from one side, its accent from the other),
+  `light-golden-hour` (low sun and drifting leaf shadows),
+  `light-silhouette` (bright haze, the presenter a dark shape), `light-under`
+  (light from below) and `light-flash` (two colours take turns, never more
+  than three flashes a second). Each takes `amount` 0–1 and eases in and out;
+  both renderers draw them; the planner and the starter styles can choose
+  them, and `launchclip fx clip.mp4 light-rim --at 2 --until 6` puts one on a
+  clip. Without a cut-out the scene plays unlit.
+  `examples/story/subject-light/` shows all eight.
 - Frame furniture for the footage-led lane, four overlays that dress the
   frame and leave the presenter clear: `cinema-bars` (bars crop the top and
   bottom, with a small title and a running timecode or frame number; it can

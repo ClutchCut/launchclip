@@ -259,7 +259,7 @@ export function applySubjectFallback(story, resolved, { failed = [], kept = [] }
     const layered = (scene.layer ?? model?.layer ?? "front") !== "front";
     if (!layered && !needsSubject(timed, model)) continue;
     const range = `${hit.range.in}–${hit.range.out} s`;
-    if (catalogue[scene.module]?.needs?.includes("subject") || model?.subjectCamera || model?.subjectStyle || model?.room) {
+    if (catalogue[scene.module]?.needs?.includes("subject") || model?.subjectCamera || model?.subjectStyle || model?.subjectLight || model?.room) {
       skipped.add(scene.id);
       changes.push({ id: scene.id, module: scene.module, action: "skipped", range });
     } else {
