@@ -11,7 +11,7 @@ import {EMITTERS, cameraGsap} from '../kit/hyperframes/catalog-c.mjs';
 import {knownModules, resolveModule} from '@launchclip/core/modules.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom'];
+const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom', 'cinema-bars', 'corner-notes', 'edge-type', 'bar-word'];
 const brand = {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'space-grotesk', meta: 'jetbrains-mono'}};
 const format = {width: 1080, height: 1920, fps: 30, duration: 30};
 const ctx = (overrides = {}) => ({id: 'scene', start: 2, duration: 3, format, brand, aspect: '9:16', ...overrides});
@@ -24,7 +24,11 @@ const PARAMS = {
   'lower-third': {name: 'Ada Park', title: 'Founder, LaunchClip'},
   'emphasis-caption': {text: 'Try it'},
   masthead: {word: 'focus'},
-  'dolly-zoom': {}
+  'dolly-zoom': {},
+  'cinema-bars': {title: 'Field notes'},
+  'corner-notes': {notes: ['Lisbon, PT', 'Take 04']},
+  'edge-type': {text: 'Field notes', sub: 'Episode 04'},
+  'bar-word': {word: 'Latency', label: 'The word to know'}
 };
 
 // Real paused GSAP timeline on plain objects, fed the emitted code.
@@ -244,7 +248,8 @@ test('emphasis-caption: hides captions, pops words on a stagger, outlined for co
 
 test('landscape canvases keep catalogue C boxes in the title-safe zone', () => {
   const wide = {format: {width: 1920, height: 1080, fps: 30}, aspect: '16:9'};
-  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom'].includes(id))) {
+  // cinema-bars is decor on the frame edges; its labels are checked in its own test.
+  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom', 'cinema-bars'].includes(id))) {
     const model = resolve(id, id === 'footage-callout' ? {text: 'Here', point: {x: 0.6, y: 0.5}} : PARAMS[id], wide);
     const r = model.rect;
     assert.ok(r.x >= 96 - 1e-6 && r.x + r.width <= 1824 + 1e-6 && r.y >= 54 - 1e-6, `${id} ${JSON.stringify(r)}`);
@@ -418,4 +423,144 @@ test('masthead: refuses a word the measured head mostly hides', async () => {
   assert.equal(finding.rule, 'subject-text');
   // Without a measured head there is nothing to judge against.
   assert.doesNotThrow(() => resolve('masthead', {word: 'ai'}));
+});
+
+// Frame furniture: cinema-bars, corner-notes, edge-type, bar-word.
+const WIDE = {format: {width: 1920, height: 1080, fps: 30}, aspect: '16:9'};
+const stateAt = (model, t) => frameState(catalogCTimeline(model), t);
+const viewIds = model => { const ids = []; const walk = node => { if (node && typeof node === 'object') { if (node.id) ids.push(node.id); (node.children ?? []).forEach(walk); } }; walk(catalogCView(model)); return ids; };
+
+test('frame furniture: every variant resolves in 9:16 and 16:9, the style picks one, params win', () => {
+  for (const id of ['cinema-bars', 'corner-notes', 'edge-type', 'bar-word']) {
+    const variants = MODULES[id].variants;
+    assert.ok(variants.length >= 3, `${id} has at least three variants`);
+    for (const variant of variants) for (const shape of [{}, WIDE]) {
+      const model = resolve(id, {...PARAMS[id], variant}, shape);
+      assert.equal(model.content.variant, variant);
+      const ids = viewIds(model);
+      for (const op of catalogCTimeline(model)) assert.ok(ids.includes(op.target), `${id} ${variant}: ${op.target} is in the view`);
+      for (const [pair, ratio] of Object.entries(model.contrast)) assert.ok(ratio >= 3, `${id} ${variant}: ${pair} ${ratio}`);
+    }
+    assert.equal(resolve(id, PARAMS[id]).content.variant, variants[0], 'the first variant is the default');
+    assert.equal(resolve(id, PARAMS[id], {variants: {[id]: variants[1]}}).content.variant, variants[1], 'the style picks');
+    assert.equal(resolve(id, {...PARAMS[id], variant: variants[2]}, {variants: {[id]: variants[1]}}).content.variant, variants[2], 'params win');
+    assert.throws(() => resolve(id, PARAMS[id], {variants: {[id]: 'neon'}}), new RegExp(`style variants\\.${id} must be one of`));
+    assert.throws(() => resolve(id, {...PARAMS[id], variant: 'neon'}), /params\.variant must be one of/);
+  }
+});
+
+test('cinema-bars: bars on the frame edges, labels in the safe zone, a counter that runs every frame', () => {
+  const model = resolve('cinema-bars', {title: 'Field notes'});
+  assert.equal(model.layout.role, 'decor');
+  assert.equal(model.content.barH, 230.4);
+  assert.equal(model.content.labelY, 280, '9:16: the labels sit on the picture, at the top of the safe zone');
+  const wide = resolve('cinema-bars', {title: 'Field notes'}, WIDE);
+  assert.ok(wide.content.inBar && wide.content.labelY >= 54 && wide.content.labelY + wide.content.lineH <= wide.content.barH, '16:9: the labels sit inside the top bar');
+  const count = t => stateAt(model, t).get('scene-count').text;
+  assert.equal(count(2), '00:00:02:00');
+  assert.equal(count(2 + 14 / 30), '00:00:02:14');
+  assert.equal(count(4.99), '00:00:04:29');
+  assert.equal(stateAt(resolve('cinema-bars', {counter: 'frame'}), 3).get('scene-count').text, 'F 00090');
+  // The bars slide in from outside the frame and back out.
+  assert.equal(stateAt(model, 2).get('scene-top').y, -230.4);
+  assert.equal(stateAt(model, 2).get('scene-bottom').y, 230.4);
+  assert.equal(stateAt(model, 3.5).get('scene-top').y, 0);
+  assert.ok(stateAt(model, 4.95).get('scene-top').y < -200);
+  assert.equal(stateAt(model, 3.5).get('scene-title').opacity, 1);
+  // slide none: a crop that is simply there, for a whole video.
+  const still = resolve('cinema-bars', {slide: 'none', counter: 'none'}, {start: 0, duration: 30});
+  for (const t of [0, 15, 29.9]) assert.equal(stateAt(still, t).get('scene-top').y, 0);
+  assert.ok(!viewIds(still).includes('scene-count') && !viewIds(still).includes('scene-title'));
+  assert.ok(!still.events.some(event => event.cue), 'bars that do not move make no sound');
+  assert.match(EMITTERS['cinema-bars'](resolve('cinema-bars', {variant: 'rule'})).html, /id="scene-top-rule"/);
+  assert.match(EMITTERS['cinema-bars'](resolve('cinema-bars', {variant: 'feather'})).html, /linear-gradient\(to bottom/);
+  const r = (params, overrides) => MODULES['cinema-bars'].resolve(params, ctx(overrides));
+  assert.throws(() => r({size: 0.3}), /params\.size must be/);
+  assert.throws(() => r({title: 'x'.repeat(33)}), /params\.title must be a string of 1–32/);
+  assert.throws(() => r({counter: 'clock'}), /params\.counter must be one of timecode, frame, none/);
+  assert.throws(() => r({}, {duration: 1.5}), /duration must be between 2/);
+  assert.throws(() => r({at: 2}), /params\.at must fall between 0 s and 1\.6 s/);
+});
+
+test('corner-notes: labels type on in the corners in turn, inside the safe zone', () => {
+  const model = resolve('corner-notes', {notes: ['Lisbon, PT', 'Take 04', '35 mm, f/2', 'Day 2 of 9']}, {duration: 5});
+  const {notes} = model.content;
+  assert.deepEqual(notes.map(note => note.corner), ['tl', 'tr', 'bl', 'br']);
+  assert.deepEqual(notes.map(note => note.text), ['LISBON, PT', 'TAKE 04', '35 MM, F/2', 'DAY 2 OF 9']);
+  for (const note of notes) for (const box of [...note.marks, {x: note.box.x, y: note.box.y, width: note.left ? note.width : note.box.width, height: model.content.lineH}]) {
+    assert.ok(box.x >= 80 - 1e-6 && box.x + box.width <= 940 + 6, `note ${note.index} x ${JSON.stringify(box)}`);
+    assert.ok(box.y >= 280 - 1e-6 && box.y + box.height <= 1160 + 1e-6, `note ${note.index} y ${JSON.stringify(box)}`);
+  }
+  for (let i = 1; i < notes.length; i++) assert.ok(notes[i].times.mark > notes[i - 1].times.type + [...notes[i - 1].text].length * model.content.pace, 'one note finishes before the next starts');
+  const first = notes[0];
+  assert.equal(stateAt(model, first.times.type - 0.01).get('scene-n0-c0').opacity, 0);
+  assert.equal(stateAt(model, first.times.type + 0.001).get('scene-n0-c0').opacity, 1);
+  assert.equal(stateAt(model, first.times.type + 0.001).get('scene-n0-c5').opacity, 0, 'typed one character at a time');
+  assert.equal(stateAt(model, model.motion.enterEnd + 0.01).get('scene-n3-c9').opacity, 1);
+  assert.deepEqual(resolve('corner-notes', {notes: ['A', 'B']}).content.notes.map(note => note.corner), ['tl', 'br'], 'two notes sit on the diagonal');
+  assert.equal(resolve('corner-notes', {notes: ['A'], variant: 'bracket'}).content.notes[0].marks.length, 2);
+  const r = (params, overrides) => MODULES['corner-notes'].resolve(params, ctx(overrides));
+  assert.throws(() => r({}), /params\.notes is required/);
+  assert.throws(() => r({notes: []}), /params\.notes must be 1–4 short labels/);
+  assert.throws(() => r({notes: ['a', 'b', 'c', 'd', 'e']}), /params\.notes must be 1–4 short labels/);
+  assert.throws(() => r({notes: ['x'.repeat(24)]}), /params\.notes\[0\] is too long for its corner/);
+  assert.throws(() => r({notes: ['Lisbon, Portugal', 'Take number four', 'Thirty-five mm', 'Day two of nine']}, {duration: 2}), /lengthen the scene/);
+  assert.throws(() => r({notes: ['A'], color: '#101010'}), /params\.color .* has contrast/);
+});
+
+test('edge-type: capitals turned up one safe edge, built letter by letter', () => {
+  const model = resolve('edge-type', {text: 'Field notes', sub: 'Episode 04'});
+  assert.equal(model.content.text, 'FIELD NOTES');
+  assert.equal(model.rect.x, 80);
+  assert.equal(model.rect.y, 280);
+  assert.ok(model.rect.height <= 880 && model.rect.width < 260, 'a narrow strip down the edge');
+  assert.match(EMITTERS['edge-type'](model).html, /rotate\(-90deg\)/);
+  assert.deepEqual(model.content.letters.slice(0, 3).map(letter => letter.time), [2.05, 2.1, 2.15]);
+  assert.equal(stateAt(model, 2.04).get('scene-l-0').opacity, 0);
+  assert.equal(stateAt(model, model.motion.enterEnd).get('scene-l-10').opacity, 1);
+  assert.equal(stateAt(model, model.motion.enterEnd).get('scene-sub').opacity, 1);
+  const right = resolve('edge-type', {text: 'Field notes', sub: 'Episode 04', side: 'right'});
+  assert.ok(Math.abs(right.rect.x + right.rect.width - 940) < 0.05, 'the right side hugs the right safe edge');
+  assert.ok(right.content.bigY > 0 && right.content.subY === 0, 'the capitals stay on the frame side');
+  const block = resolve('edge-type', {text: 'Field notes', variant: 'block'});
+  assert.ok(block.contrast['text/strip'] >= 3);
+  assert.equal(stateAt(block, 2).get('scene-word').clipR, 100);
+  assert.equal(stateAt(block, 3).get('scene-word').clipR, 0);
+  const long = resolve('edge-type', {text: 'Eighteen letters ok'.slice(0, 18)});
+  assert.ok(long.content.size < model.content.size, 'a long line shrinks to the run');
+  const r = (params, overrides) => MODULES['edge-type'].resolve(params, ctx(overrides));
+  assert.throws(() => r({sub: 'x'}), /params\.text is required/);
+  assert.throws(() => r({text: 'x'.repeat(19)}), /params\.text must be a string of 1–18/);
+  assert.throws(() => r({text: 'Hi', side: 'top'}), /params\.side must be one of left, right/);
+  assert.throws(() => r({text: 'Hi'}, {duration: 1}), /duration must be between 1\.5/);
+});
+
+test('bar-word: a line opens to a bar, the word builds, a tab drops under it, and it closes', () => {
+  const model = resolve('bar-word', {word: 'Latency', label: 'The word to know'});
+  assert.equal(model.content.word, 'LATENCY');
+  assert.equal(model.rect.x, 80);
+  assert.ok(Math.abs(model.rect.y + model.rect.height - 1160) < 0.05, 'bottom edge on the caption gap');
+  const T = model.content.times;
+  assert.equal(stateAt(model, 2).get('scene-post').scaleY, 0);
+  assert.equal(stateAt(model, T.open + 0.21).get('scene-post').scaleY, 1);
+  assert.equal(stateAt(model, T.open + 0.1).get('scene-bar').clipR, 100, 'a thin line first');
+  assert.equal(stateAt(model, 3.5).get('scene-bar').clipR, 0);
+  assert.equal(stateAt(model, 3.5).get('scene-l-6').opacity, 1);
+  assert.equal(stateAt(model, 3.5).get('scene-tab').opacity, 1);
+  assert.equal(stateAt(model, 4.9).get('scene-bar').clipR, 100, 'closed back to the line');
+  assert.ok(stateAt(model, 4.99).get('scene-post').scaleY < 0.2, 'and the line goes');
+  assert.deepEqual(model.events.map(event => event.name), ['open', 'close']);
+  const upper = resolve('bar-word', {word: 'Latency', position: 'upper', align: 'center'});
+  assert.equal(upper.rect.y, 280);
+  assert.ok(Math.abs(upper.rect.x + (upper.content.post + upper.rect.width - upper.content.post) / 2 - 510) < 1, 'centred on the safe zone');
+  assert.ok(!viewIds(upper).includes('scene-tab'));
+  assert.ok(resolve('bar-word', {word: 'Latency', variant: 'ink'}).contrast['word/bar'] > 10);
+  assert.match(EMITTERS['bar-word'](resolve('bar-word', {word: 'Latency', variant: 'rule'})).html, /border-top:/);
+  const dim = {...brand, colors: {...brand.colors, ink: '#3a3a3a', paper: '#555555', bg: '#404040', primary: '#444444'}};
+  assert.throws(() => MODULES['bar-word'].resolve({word: 'Hi'}, ctx({brand: dim})), /params\.word on the slab bar has contrast/);
+  const r = (params, overrides) => MODULES['bar-word'].resolve(params, ctx(overrides));
+  assert.throws(() => r({label: 'x'}), /params\.word is required/);
+  assert.throws(() => r({word: 'x'.repeat(21)}), /params\.word must be a string of 1–20/);
+  assert.throws(() => r({word: 'Hi', position: 'center'}), /params\.position must be one of upper, lower/);
+  assert.throws(() => r({word: 'Hi'}, {duration: 1.5}), /duration must be between 2/);
 });

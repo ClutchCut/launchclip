@@ -230,9 +230,21 @@ overlays, punch-ins and full-frame inserts:
   - `lower-third`: a name and title bar on the caption band edge.
   - `emphasis-caption`: one to three words popped over the footage. It hides
     the captions.
+  - Frame furniture, which dresses the frame and leaves the presenter clear.
+    Each has three variants, picked by the style or by `params.variant`:
+    - `cinema-bars`: bars crop the top and bottom, with a small title and a
+      running timecode or frame number. `slide: "none"` on a scene the length
+      of the video is a crop that is simply there.
+    - `corner-notes`: one to four small labels type on in the corners of the
+      safe area in turn. Do not show it while `cinema-bars` has a title or
+      counter: both use the top of the safe area.
+    - `edge-type`: heavy capitals up the left or right edge, with a small
+      line beside them.
+    - `bar-word`: a line opens into a bar the width of a word, the word
+      builds inside it over a small tab label, and it closes again.
 
   Time each module with a `hits` entry naming its event (`punch`, `point`,
-  `name`, `pop`) on a `word:` anchor.
+  `name`, `pop`, `bars`, `notes`, `title`, `open`) on a `word:` anchor.
 - Keep scene starts on whole frames, so both renderers agree to the frame.
 - Audio: the recording is the voice, and `audio.mix` is only the music/SFX bed,
   at `audio.mix_volume`. Duck the bed against the recording when you build it.
@@ -245,7 +257,8 @@ overlays, punch-ins and full-frame inserts:
 
 `examples/story/footage/` is a complete reference: a generated stand-in
 recording, its edit plan, three punch-ins, two callouts, a lower-third, an
-insert, an emphasis caption and captions.
+insert, an emphasis caption and captions. `examples/story/frame-furniture/` shows
+the four frame furniture modules over the same recording.
 
 ### Rules and notes from the app
 

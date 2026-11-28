@@ -4,6 +4,15 @@
 
 ### Added
 
+- Frame furniture for the footage-led lane, four overlays that dress the
+  frame and leave the presenter clear: `cinema-bars` (bars crop the top and
+  bottom, with a small title and a running timecode or frame number; it can
+  run a whole video), `corner-notes` (small labels type on in the corners in
+  turn), `edge-type` (heavy capitals up one edge, letter by letter) and
+  `bar-word` (a line opens into a bar the width of a word and closes again).
+  Each has three variants, picked by the style's `variants` or
+  `params.variant`, and takes its colours and fonts from the brand. Both
+  renderers draw them; `examples/story/frame-furniture/` shows all four.
 - A per-frame character rig, opt-in with `story.cast.rig: "frame"` (or a
   cast-scene's `params.rig`), for the `rubber-hose`, `stick` and
   `stick-classic` styles: each frame is drawn from a pure function of time,

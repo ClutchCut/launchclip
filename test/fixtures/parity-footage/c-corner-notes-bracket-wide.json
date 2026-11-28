@@ -1,0 +1,34 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "notes",
+  "patch": {
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 16,
+      "platform": "youtube"
+    },
+    "scenes": [
+      {
+        "id": "notes",
+        "module": "corner-notes",
+        "track": 1,
+        "start": 4.8,
+        "end": 8.4,
+        "params": {
+          "notes": [
+            "Lisbon, PT",
+            "Take 04",
+            "35 mm, f/2",
+            "Day 2 of 9"
+          ],
+          "variant": "bracket"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "word",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

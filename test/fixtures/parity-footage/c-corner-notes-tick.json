@@ -1,0 +1,26 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "notes",
+  "patch": {
+    "scenes": [
+      {
+        "id": "notes",
+        "module": "corner-notes",
+        "track": 1,
+        "start": 4.8,
+        "end": 8.4,
+        "params": {
+          "notes": [
+            "Lisbon, PT",
+            "Take 04"
+          ],
+          "variant": "tick",
+          "color": "accent"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}

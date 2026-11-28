@@ -24,7 +24,7 @@ function renderNode(node: ViewNode | string, state: Map<string, FrameProps>, key
   const style = props ? {...(node.style ?? {}), ...propsToStyle(props)} : node.style;
   const attrs: Record<string, unknown> = {...(node.attrs ?? {})};
   if (node.tag === 'img' && typeof attrs.src === 'string') attrs.src = assetUrl(attrs.src as string);
-  const children = node.children ?? [];
+  const children = props && props.text !== undefined ? [String(props.text)] : node.children ?? [];
   return React.createElement(node.tag, {key, id: node.id, style, ...attrs},
     ...(node.tag === 'img' ? [] : children.map((child, index) => renderNode(child, state, index))));
 }
@@ -55,6 +55,10 @@ export const LowerThird = typed('lower-third');
 export const EmphasisCaption = typed('emphasis-caption');
 export const Masthead = typed('masthead');
 export const DollyZoom = typed('dolly-zoom');
+export const CinemaBars = typed('cinema-bars');
+export const CornerNotes = typed('corner-notes');
+export const EdgeType = typed('edge-type');
+export const BarWord = typed('bar-word');
 
 /** Camera op list for a set of resolved models (memoise it per story). */
 export function baseCameraOps(models: any[], options: { roomFilterAt?: (t: number) => string } = {}): any[] {

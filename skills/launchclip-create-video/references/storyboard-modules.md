@@ -369,6 +369,10 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | footage-led claim sticker or label pointing at something on screen [footage-led] | footage-callout |
 | introduces the speaker or a guest by name and title [footage-led] | lower-third |
 | one to three spoken words that deserve a big on-screen pop [footage-led] | emphasis-caption |
+| names or defines one term the viewer should remember ("it's known as", "the word for this is", "we call it"): a bar opens to the word, a small tab label under it, and closes again [footage-led] | bar-word |
+| names the series, chapter or topic for a stretch ("part two", "lesson three", "this week on"): heavy capitals up one edge of the frame, clear of the presenter [footage-led] | edge-type |
+| sets the scene with facts about the shot (the place, the date, the take, the gear): small labels type on in the corners. Not while cinema-bars shows a title or counter (both use the top of the safe area) [footage-led] | corner-notes |
+| a story, a memory or a cinematic stretch ("picture this", "years ago", "the story of"): dark bars crop the footage top and bottom, with a small title and a running timecode; on a higher track it can run under other overlays, or the whole video with slide "none" [footage-led] | cinema-bars |
 | tells a story with people ("meet Maya, a…", "imagine you're…", someone stuck or frustrated, then the product fixes it): animated characters from story.cast act it out in a set, with poses and expressions cued to words; the screen set plays a real capture [motion, voiceover-motion] | cast-scene |
 | puts the story in a place and no photo or clip of it is supplied (an office, a kitchen, a city street at night, a park at dusk, a beach, space): a drawn environment at day, dusk or night as the plate, with characters, cards or captions on higher tracks over it; story.world sets the video-wide place [motion, voiceover-motion] | world |
 | an illustrated story with a recurring cast and dialogue (a series, a heist, a customer story told in episodes) when story.cast lists characters with art: each line plays as a painted scene, the speaker's mouth on its words, a new pose per line, a name card when someone is introduced; only for characters with art in story.cast [motion, voiceover-motion] | sprite-scene |
@@ -908,6 +912,55 @@ params:
 - release: push: seconds to ease back before the scene end (0.3–1, default 0.5)
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: move, release
+
+### cinema-bars (keeps captions)
+Footage-led: dark bars slide in at the top and bottom as a cinematic crop, with a small tracked title and a running timecode or frame number. Can run a whole clip; keeps the captions.
+params:
+- title: string ≤ 32 (optional; uppercased)
+- counter: timecode (default) | frame | none
+- size: each bar as a share of the frame height, 0.06–0.16 (default 0.12)
+- slide: both (default) | in | out | none: whether the bars slide in and out or are simply there (none for a crop over the whole video)
+- variant: solid|rule|feather (optional; default: the style's variants["cinema-bars"], else solid): plain bars, bars edged with a primary hairline, or bars that fade into the picture
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: bars
+variants: solid (default), rule, feather
+
+### corner-notes (keeps captions)
+Footage-led: one to four small tracked labels type on in the corners of the safe area in turn, each with a short hairline: the place, the date, the take, the gear. Keeps the captions.
+params:
+- notes: 1–4 strings ≤ 24 chars (uppercased): top left, top right, bottom left, bottom right; two sit on the diagonal
+- color: paper (default)|primary|accent or #hex (≥ 3:1 on brand bg)
+- pace: seconds per character, 0.02–0.08 (default 0.035)
+- variant: rule|bracket|tick (optional; default: the style's variants["corner-notes"], else rule): a hairline over each label, a corner bracket around it, or a short upright beside it
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: notes, note-<i>
+variants: rule (default), bracket, tick
+
+### edge-type (keeps captions)
+Footage-led: heavy capitals run up one edge of the frame, building letter by letter, with a small tracked line beside them: a series, chapter or topic name that leaves the presenter clear.
+params:
+- text: string ≤ 18 (uppercased)
+- sub: small line beside it ≤ 36 (optional)
+- side: left (default) | right
+- color: paper (default; primary for block)|primary|accent or #hex (≥ 3:1 on brand bg)
+- stagger: seconds between letters (0–0.12, default 0.05)
+- variant: solid|outline|block (optional; default: the style's variants["edge-type"], else solid): filled letters, outlined letters, or letters on a strip of colour
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: title
+variants: solid (default), outline, block
+
+### bar-word (keeps captions)
+Footage-led: a thin line opens into a bar the width of a word, the word builds inside it with a small tab label underneath, and it closes back to a line: one term or name worth remembering.
+params:
+- word: string ≤ 20, one or two words (uppercased)
+- label: tab under the bar ≤ 28 (optional)
+- position: lower (default, above the caption band) | upper
+- align: left|center
+- stagger: seconds between letters (0–0.1, default 0.04)
+- variant: slab|ink|rule (optional; default: the style's variants["bar-word"], else slab): a primary bar, a dark bar with a primary line and tab, or two hairlines straight on the footage
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: open, close
+variants: slab (default), ink, rule
 
 ### product-demo (keeps captions)
 A recorded product flow (launchclip demo record) in a window or full bleed, with zooms to each clicked or typed-into element, accent outlines as actions land, callout pills and click/keystroke SFX, all timed from the flow's action log.
@@ -2720,6 +2773,10 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | emphasis-caption | 0.8 s | 0 s | scene − 0.45 s | at ≤ scene − 0.45 s − stagger × (words − 1) (stagger 0–0.3 s, default 0.09) |
 | masthead | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05) |
 | dolly-zoom | 1.8 s | 0 s | — | at ≤ scene − move − release − 0.2 s (move 1–2.5 s, default min(1.6, 0.6 × scene); release 0.3–1 s, push only) |
+| cinema-bars | 2 s | 0 s | scene − 1.4 s | — |
+| corner-notes | 2 s | 0 s | — | at ≤ scene − 0.6 s − the typing time (per note: 0.22 s + pace × characters, 0.12 s between notes; pace 0.02–0.08 s, default 0.035) |
+| edge-type | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05) |
+| bar-word | 2 s | 0 s | scene − 1.3 s | at ≤ scene − 1.3 s − stagger × (letters − 1) (stagger 0–0.1 s, default 0.04) |
 | product-demo | 2 s | 0 s | scene − 0.2 s | actions[].at: in order; zooms start 1.2 s before each action and settle 0.4 s before it, hold 1.1 s (0.2 s after a click that navigates), and pan to the next action unless the gap is over 2.2 s; callouts[].at ≤ scene − 1 s; each shows 2.2 s by default, must not overlap the next, and ends when its action navigates or the camera leaves it |
 | photo-scene | 2 s | 0 s | scene − 0.8 s | lines[].at in order (default 0.35 s, then 0.45 s apart, scaled by the grammar); the last at least 0.8 s before the scene ends |
 | evidence-clip | 2 s | 0 s | scene − 0.3 s | focus[].at in order; each zooms in over 0.8 s, holds to until (default 2 s after landing) and eases out over 0.7 s unless the next starts first; cursor[].at at least 0.2 s apart; each glide takes up to 0.7 s and lands on the point's time |
