@@ -769,15 +769,17 @@ function clearFace(storyboard, checked, { words, beats, track, checkOptions: bas
   const warnings = [];
   let kept = [];
   for (const drop of [true, false]) {
-    const cleared = fitFaceClear(storyboard, { words, beats, track, drop });
+    const cleared = fitFaceClear(storyboard, { words, beats, track, drop, insert: drop });
     kept = cleared.kept;
-    if (!cleared.moved.length && !cleared.dropped.length) break;
+    if (!cleared.moved.length && !cleared.dropped.length && !cleared.inserted.length) break;
     let candidate = cleared.storyboard;
     const tidied = cleared.dropped.length ? tidyAfterDrop(candidate) : [];
     // A dropped card leaves the map too, or its line fails the plan for naming a scene that is gone.
     // Only with a measured face (a track or a matte): the default head is a guess, and a card dropped on a guess keeps its line's error.
     const measured = cleared.source === "track" || cleared.source === "matte";
-    const direction = cleared.dropped.length && measured ? mapWithoutDropped(base.direction, candidate, cleared.dropped.map((entry) => entry.split(" ")[0])) : base.direction;
+    // A card that became an insert is an insert in the map too: its line cuts away, it is not dressed.
+    const cutAway = cleared.inserted.length ? mapWithInserts(base.direction, cleared.inserted.map((entry) => entry.split(" ")[0])) : base.direction;
+    const direction = cleared.dropped.length && measured ? mapWithoutDropped(cutAway, candidate, cleared.dropped.map((entry) => entry.split(" ")[0])) : cutAway;
     const checkOptions = direction === base.direction ? base : { ...base, direction };
     let rechecked = checkStoryboard(candidate, checkOptions);
     const banded = settleCaptionBand(candidate, rechecked, (story) => checkStoryboard(story, checkOptions), { resolve: (story) => resolveChecked(story, checkOptions) });
@@ -791,6 +793,7 @@ function clearFace(storyboard, checked, { words, beats, track, checkOptions: bas
       continue;
     }
     if (cleared.moved.length) warnings.push(`face: tooling ${cleared.moved.join("; ")}`);
+    if (cleared.inserted.length) warnings.push(...cleared.inserted.map((entry) => `face: tooling ${entry}`));
     if (cleared.dropped.length) warnings.push(...cleared.dropped.map((entry) => `face: tooling ${entry}`), ...tidied);
     warnings.push(...captionBandWarnings(banded));
     return { storyboard: candidate, checked: rechecked, direction, warnings: [...warnings, ...kept.map((entry) => `face: ${entry}`)] };
@@ -994,6 +997,19 @@ export function dropParam(params, path) {
   if (at === null || typeof at !== "object" || at[last] === undefined) return false;
   if (Array.isArray(at)) at.splice(Number(last), 1); else delete at[last];
   return true;
+}
+
+// The map with the lines that dress one of these scenes turned into insert lines. → the map itself when nothing changes
+function mapWithInserts(direction, ids) {
+  if (!Array.isArray(direction?.sections) || !ids?.length) return direction;
+  const map = structuredClone(direction);
+  let changed = false;
+  for (const section of map.sections) for (const line of section?.lines ?? []) {
+    if (line?.treatment !== "dress" || !Array.isArray(line.scenes) || !line.scenes.some((id) => ids.includes(id))) continue;
+    line.treatment = "insert";
+    changed = true;
+  }
+  return changed ? map : direction;
 }
 
 // The map without the scenes a storyboard no longer has (tooling dropped a card that covered the presenter's

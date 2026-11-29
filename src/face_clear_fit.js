@@ -73,12 +73,14 @@ export function presenterHeadLocator(resolved, { infos = [] } = {}) {
  * room fits; else keep it and say so), behind (a card no room fits whose
  * module is made to sit behind the presenter, but which the scene put in
  * front, goes back behind: only over a real cut-out, base.subject mattes),
+ * insert (a card no room fits that draws itself whole becomes a full-frame
+ * insert instead of being dropped),
  * only (scene ids: just these cards, the ones the face rule failed)}.
  * → {storyboard, moved: ["hook moved below the presenter's face (0.5–3 s)"],
  *    dropped: [..], behind: [..], kept: [..], source: "track" | "matte" | "default" | null}
  */
-export function fitFaceClear(storyboard, { words = [], beats = null, track = null, edl = null, subject = null, infos = [], drop = false, behind = false, only = null } = {}) {
-  const none = { storyboard, moved: [], dropped: [], behind: [], kept: [], source: null };
+export function fitFaceClear(storyboard, { words = [], beats = null, track = null, edl = null, subject = null, infos = [], drop = false, behind = false, insert = false, only = null } = {}) {
+  const none = { storyboard, moved: [], dropped: [], behind: [], inserted: [], kept: [], source: null };
   if (!storyboard || storyboard.lane !== "footage-led" || !Array.isArray(storyboard.scenes)) return none;
   const story = { ...storyboard, brand: storyboard.brand ?? DEFAULT_BRAND };
   let resolved;
@@ -91,7 +93,9 @@ export function fitFaceClear(storyboard, { words = [], beats = null, track = nul
   const covered = (t) => inserts.some((scene) => t >= Number(scene.start) && t < Number(scene.end));
   const copy = structuredClone(storyboard);
   const byId = new Map(copy.scenes.map((scene) => [scene?.id, scene]));
-  const moved = [], dropped = [], kept = [], sentBehind = [];
+  const moved = [], dropped = [], kept = [], sentBehind = [], inserted = [];
+  // The spans a full-frame scene already holds: a card made an insert must not land on one.
+  const full = inserts.map((scene) => [Number(scene.start), Number(scene.end)]);
   const cutOut = storyBase(resolved)?.subject.mode === "mattes";
   const drops = new Set();
   for (const scene of resolved.scenes ?? []) {
@@ -116,14 +120,25 @@ export function fitFaceClear(storyboard, { words = [], beats = null, track = nul
       sentBehind.push(`${scene.id} (${scene.module}) set behind the presenter: it covered the face at ${span} and ${why}`);
       continue;
     }
+    // insert: a card that draws itself whole (a list, a figure, a title, an illustration) and has no room beside a
+    // head that fills the frame takes the frame instead: the cut away from the face a close-up needs, with nothing lost.
+    if (insert && standsAlone(scene) && !full.some(([from, to]) => start < to - EPS && end > from + EPS)) {
+      target.insert = true;
+      delete target.track;
+      delete target.layer;
+      if (target.params && Object.hasOwn(target.params, "rect")) { target.params = { ...target.params }; delete target.params.rect; }
+      full.push([start, end]);
+      inserted.push(`${scene.id} (${scene.module}) became a full-frame insert: it covered the presenter's face at ${span} and ${why}${note}`);
+      continue;
+    }
     if (drop) {
       drops.add(scene.id);
       dropped.push(`${scene.id} (${scene.module}) dropped: it covered the presenter's face at ${span} and ${why} (${scene.module === "polaroid" || !placeable(scene) ? "plan it smaller or elsewhere" : "plan it beside the presenter"}${note})`);
     } else kept.push(`${scene.id} (${scene.module}) covers the presenter's face at ${span}; ${why}${note}`);
   }
   if (drops.size) copy.scenes = copy.scenes.filter((scene) => !drops.has(scene?.id));
-  const changed = moved.length || dropped.length || sentBehind.length;
-  return { storyboard: changed ? copy : storyboard, moved, dropped, behind: sentBehind, kept, source: locator.source };
+  const changed = moved.length || dropped.length || sentBehind.length || inserted.length;
+  return { storyboard: changed ? copy : storyboard, moved, dropped, behind: sentBehind, inserted, kept, source: locator.source };
 }
 
 const ZONE_WORDS = { above: "above the presenter's head", below: "below the presenter's face", left: "to the left of the presenter's face", right: "to the right of the presenter's face" };
@@ -148,6 +163,16 @@ function placeable(scene) {
   const definition = catalogModules()[scene.module];
   if (!definition || definition.needs?.includes("subject")) return false;
   return Object.hasOwn(definition.params ?? {}, "rect");
+}
+
+// A card that is whole without the recording under it, so it can take the frame: the modules that lay themselves out in a
+// rect, and the ones marked standalone. The footage modules (a callout that points into the picture, a lower third, a word
+// on the frame) are drawn for the recording and are not.
+function standsAlone(scene) {
+  if (isEditorialKind(scene.module)) return true;
+  const definition = catalogModules()[scene.module];
+  if (!definition || definition.needs?.includes("subject")) return false;
+  return Boolean(definition.standalone) || Object.hasOwn(definition.params ?? {}, "rect");
 }
 
 // A module made to sit behind the presenter (its definition's default layer
