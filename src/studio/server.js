@@ -5,8 +5,8 @@
 // review page writes notes (src/studio/notes.js); every request that writes
 // must come from a page this server served. With --lan it also answers other
 // devices on the local network, and gives them the shoot sheet and nothing else.
-import { existsSync } from "node:fs";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { createWriteStream, existsSync } from "node:fs";
+import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -15,7 +15,11 @@ import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
 import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
-import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport } from "../shoot/takes.js";
+import { blockOverview } from "../shoot/overview.js";
+import { makeBlock } from "../shoot/make.js";
+import { selectMakeModel } from "../make/models.js";
+import { createShootJobs } from "./shoot_jobs.js";
+import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -54,6 +58,10 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
   return Object.values(interfaces).flat().filter((entry) => entry && entry.family === "IPv4" && !entry.internal).map((entry) => entry.address);
 }
 // What another device may ask for: the shoot sheet page, what it loads, and its data. Reads only.
+// A dropped file may be a long recording; anything larger is copied into the folder by hand.
+const FOOTAGE_MAX_BYTES = 20e9;
+// Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
+const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -158,6 +166,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   };
 
   let saving = Promise.resolve();
+  const jobs = createShootJobs();
   const block = async (url) => {
     const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
     if (!found) throw fail(404, "no such shoot block");
@@ -188,6 +197,13 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
         return json(response, 200, { local: !remote, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
+      if (route === "/api/shoot/overview") {
+        // The block home: where the block is, what to do next, and what a long job is saying.
+        const found = await block(url);
+        const overview = await blockOverview(found.dir, { key: found.key, freeBytes: adapters.freeBytes });
+        return json(response, 200, { ...overview, name: path.basename(found.dir), folder: found.dir, phone: lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(found.key)}` : null, lan: Boolean(options.lan), make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+      }
+      if (route === "/api/shoot/job") return json(response, 200, { job: jobs.get((await block(url)).dir) });
       if (route === "/api/shoot/takes") {
         const { dir } = await block(url);
         const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
@@ -261,6 +277,38 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     if (takeId && request.method === "DELETE") {
       const { dir } = await block(url);
       return json(response, 200, await removeStudioTake(dir, takeId).catch((error) => { throw fail(error.status ?? 500, error.message); }));
+    }
+    if (request.method === "POST" && route === "/api/shoot/footage") {
+      // A file dropped on the Film page goes into the block's footage folder, under its own name made safe.
+      const { dir } = await block(url);
+      const name = path.basename(String(url.searchParams.get("name") ?? "")).replace(/[^\w .()-]+/g, "_").replace(/^\.+/, "");
+      if (!name || !FOOTAGE.test(name)) throw fail(415, "footage is a video or sound file (mp4, mov, m4v, webm, mkv, mp3, m4a, wav, aac)");
+      const folder = path.join(dir, FOOTAGE_DIR);
+      await mkdir(folder, { recursive: true });
+      let target = path.join(folder, name);
+      // A second file of the same name is kept beside the first, not over it.
+      for (let n = 2; existsSync(target); n += 1) target = path.join(folder, `${path.parse(name).name}-${n}${path.extname(name)}`);
+      const partial = `${target}.part`;
+      try {
+        let size = 0;
+        const out = createWriteStream(partial);
+        try {
+          for await (const chunk of request) { size += chunk.length; if (size > FOOTAGE_MAX_BYTES) throw fail(413, "the file is too large to take through the page; copy it into the block's footage folder instead"); if (!out.write(chunk)) await new Promise((resolve) => out.once("drain", resolve)); }
+        } finally { await new Promise((resolve) => out.end(resolve)); }
+        if (!size) throw fail(400, "the file is empty");
+        await rename(partial, target);
+      } finally { await rm(partial, { force: true }); }
+      return json(response, 201, { file: `${FOOTAGE_DIR}/${path.basename(target)}` });
+    }
+    if (request.method === "POST" && (route === "/api/shoot/sort" || route === "/api/shoot/make")) {
+      const found = await block(url);
+      if (route === "/api/shoot/sort") return json(response, 202, { job: jobs.start(found.dir, "sort", (log) => (adapters.ingest ?? ingestFootage)(found.dir, {}, { log, ...adapters.ingestAdapters })) });
+      // The page says so before the button; the server holds the line too.
+      if (!adapters.make && !makeModelReady(adapters.env ?? process.env)) throw fail(409, "launchclip make has no model set up on this computer; the agent path starts from launchclip shoot make --prepare");
+      let fields = {};
+      try { fields = JSON.parse((await body(request)).toString("utf8") || "{}"); } catch { throw fail(400, "the request is not JSON"); }
+      const only = Array.isArray(fields.only) ? fields.only.filter((id) => typeof id === "string") : [];
+      return json(response, 202, { job: jobs.start(found.dir, "make", (log) => (adapters.make ?? makeBlock)(found.dir, { only, makeFlags: [] }, { log, ...adapters.makeAdapters })) });
     }
     if (request.method === "POST" && route === "/api/shoot/assign") {
       const { dir } = await block(url);
