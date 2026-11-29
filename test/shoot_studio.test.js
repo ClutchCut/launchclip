@@ -225,14 +225,14 @@ test("the block home's routes: the overview, footage dropped on the page, and so
   // One job at a time for a block: a second press while one runs gets the running job, not another.
   const sort = (await call("/api/shoot/sort?b=week", { method: "POST", headers: own })).json.job;
   assert.deepEqual([sort.kind, sort.running], ["sort", true]);
-  assert.equal((await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: "{}" })).json.job.kind, "sort");
+  assert.equal((await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ with: "key" }) })).json.job.kind, "sort");
   release();
   let job;
   for (let n = 0; n < 50 && (job = (await call("/api/shoot/job?b=week")).json.job).running; n += 1) await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual([job.running, job.lines, job.result, job.error], [false, ["transcribing 1 of 1: a.mov"], { takes: 2, assigned: 1 }, null]);
   assert.equal((await call("/api/shoot/overview?b=week")).json.job.kind, "sort");
 
-  const make = await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ only: ["gate", 7] }) });
+  const make = await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ only: ["gate", 7], with: "key" }) });
   assert.equal(make.status, 202);
   for (let n = 0; n < 50 && (job = (await call("/api/shoot/job?b=week")).json.job).running; n += 1) await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(job.result.made, [{ id: "gate" }]);
@@ -251,6 +251,6 @@ test("making from the page is refused when launchclip make has no model set up",
   const host = `127.0.0.1:${studio.port}`;
   const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host, origin: `http://${host}`, "content-type": "application/json" }, ...options });
   assert.equal((await call("/api/shoot/overview?b=week")).json.make_model, false);
-  const refused = await call("/api/shoot/make?b=week", { method: "POST", body: "{}" });
+  const refused = await call("/api/shoot/make?b=week", { method: "POST", body: JSON.stringify({ with: "key" }) });
   assert.deepEqual([refused.status, /no model key on this computer; hand this to your agent/.test(refused.json.error)], [409, true]);
 });

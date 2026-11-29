@@ -46,29 +46,45 @@ export function mountHome(root, ctx) {
   }
   const again = { changed: () => refresh().catch(ctx.showError), showError: ctx.showError };
 
+  // The agent's yes is asked for where it is needed: after the main button is pressed, the first time only.
+  let asking = false;
   function stepRow(step, overview) {
     const next = overview.next === step.id, action = step.action;
-    // Making is the agent's work when the person has one; launchclip make with a key is the other way. What is missing is said before the button, not after it.
     const make = action?.do === "make", agent = overview.agent ?? { configured: null, detected: [] };
     const full = make && overview.make && !overview.make.fits ? `${overview.make.line} Free some space first.` : null;
-    const canAgent = make && Boolean(agent.configured), canKey = make && overview.make_model;
-    const blocked = full ?? (make && !canAgent && !canKey ? "" : null);
-    const running = overview.job?.running;
-    const button = (label, primary, how) => h("button", { class: `btn${primary ? " primary" : ""}`, type: "button", disabled: Boolean(action.do && running), onclick: () => act({ ...action, with: how }).catch(ctx.showError) }, label, primary ? h("kbd", {}, "Enter") : null);
+    const running = Boolean(action?.do && overview.job?.running);
+    const enter = (primary) => (primary ? h("kbd", {}, "Enter") : null);
+    let main = null, body = [];
+    if (make && !full) {
+      // Local making runs on the person's own agent. launchclip make with an API key costs money: it is offered, never the default.
+      const mine = agent.configured ?? agent.detected[0] ?? null;
+      const viaAgent = () => act({ ...action, with: "agent" }).catch(ctx.showError);
+      const viaKey = () => { if (window.confirm("launchclip make plans each video with your API key, and that is billed to you. Go ahead?")) act({ ...action, with: "key" }).catch(ctx.showError); };
+      // While the agent's question is open its own Yes is the one button; Not now closes it.
+      if (mine && !(asking && !agent.configured)) main = h("button", { class: `btn${next ? " primary" : ""}`, type: "button", disabled: running, onclick: () => (agent.configured ? viaAgent() : ((asking = true), paint(overview))) }, `${action.label} with ${mine.name === "Your agent" ? "your agent" : mine.name}`, enter(next));
+      body = [
+        agent.configured ? agreedLine(agent, again) : null,
+        !agent.configured && asking ? consent(agent, { showError: ctx.showError, changed: () => { asking = false; viaAgent(); } }) : null,
+        !agent.configured && asking ? h("button", { class: "btn quiet", type: "button", onclick: () => { asking = false; paint(overview); } }, "Not now") : null,
+        // A make that is running, or has just ended, is shown here, where it was started.
+        agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? (overview.job?.kind === "make" ? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") }) : null),
+        agent.configured || asking ? null : pasteAsk(overview.asks?.make ?? "Make the videos of this shoot block", mine ? { label: "Or paste this into your agent yourself" } : undefined),
+        overview.make_model ? h("button", { class: "btn quiet paid", type: "button", disabled: running, onclick: viaKey }, "Or use launchclip make with your API key (billed to you)")
+          : mine ? null : h("span", { class: "fine" }, KEY_HINT)
+      ].filter(Boolean);
+    } else if (action?.label) {
+      const blocked = full !== null;
+      main = h("button", { class: `btn${next && !blocked ? " primary" : ""}`, type: "button", disabled: blocked || running, onclick: () => act(action).catch(ctx.showError) }, action.label, enter(next && !blocked));
+    }
     return h("div", { class: `step${step.done ? " done" : ""}${next ? " next" : ""}` },
       h("span", { class: "n" }, step.done ? icon("check") : String(step.n)),
       h("div", { class: "what" }, h("b", {}, step.title), h("span", {}, step.state),
         step.problem ? h("pre", { class: "problem-text" }, step.problem) : null,
         action?.ask && next ? ask(action) : null,
-        full ? h("span", { class: "blocked" }, full) : make && overview.make ? h("span", { class: "fine" }, overview.make.line) : null,
-        make && !full ? [agreedLine(agent, again), consent(agent, again),
-          canAgent ? null : pasteAsk(overview.asks?.make ?? "Make the videos of this shoot block", agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined),
-          canKey || canAgent ? null : h("span", { class: "fine" }, KEY_HINT)] : null),
-      make && !full ? h("div", { class: "pair" },
-          canAgent ? button(`${action.label} with your agent`, next, "agent") : null,
-          canKey ? button(canAgent ? "Use launchclip make (API key)" : `${action.label} with launchclip make (uses your API key)`, next && !canAgent, "key") : null)
-        : action?.label ? h("button", { class: `btn${next && blocked === null ? " primary" : ""}`, type: "button", disabled: blocked !== null || (action.do && running), onclick: () => act(action).catch(ctx.showError) }, action.label, next && blocked === null ? h("kbd", {}, "Enter") : null)
-        : step.done ? h("span", { class: "donetag" }, "Done") : null);
+        full ? h("span", { class: "blocked" }, full) : make && overview.make ? h("span", { class: "fine" }, overview.make.line) : null),
+      main ?? (step.done ? h("span", { class: "donetag" }, "Done") : null),
+      // What a step needs beyond one line (the agent's question, the sentence to paste) takes the row's full width under it.
+      body.length ? h("div", { class: "step-body" }, body) : null);
   }
 
   function paint(overview) {
@@ -78,7 +94,8 @@ export function mountHome(root, ctx) {
       h("div", { class: "flow" },
         h("h2", { class: "label" }, "Where this block is"),
         overview.steps.map((step) => stepRow(step, overview)),
-        agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") })),
+        // A job that belongs to no step (sorting footage) is shown under the steps; a make is shown in step 5.
+        overview.steps.some((step) => step.action?.do === "make") && ["agent", "make"].includes(overview.job?.kind) ? null : agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") })),
       overview.videos.length ? h("aside", { class: "videos" },
         h("h2", { class: "label" }, "Videos in this block"),
         overview.videos.map((video) => h("div", { class: "video" },
