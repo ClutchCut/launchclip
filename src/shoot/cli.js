@@ -34,7 +34,7 @@ export async function runShootCommand([action, target, ...more], flags = {}, io 
     return { json: doc, text: formatIdeas(doc) };
   }
   if (action === "plan" && flags.write) {
-    const written = await writePlan(block, { setups: flags.setups, seconds: flags.duration, model: flags.model, again: Boolean(flags.again) }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.ideas });
+    const written = await writePlan(block, { setups: flags.setups, aspect: flags.aspect, seconds: flags.duration, model: flags.model, again: Boolean(flags.again) }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.ideas });
     const flagged = written.scripts.filter((script) => !script.ok);
     return { json: written, text: [`written: ${written.file}`, ...written.warnings.map((line) => `note: ${line}`), ...flagged.map((script) => `note: the script of ${script.id} still fails a script check after one repair (${script.errors[0]}); read it in ${target}/ideas.json before you film`), `next: launchclip shoot sheet ${target}`].join("\n") + "\n" };
   }

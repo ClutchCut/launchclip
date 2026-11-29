@@ -17,6 +17,7 @@ import { probeMedia } from "../media_trim.js";
 import { PACKAGE_ROOT } from "../runtime_paths.js";
 import { StorageError } from "../storage_check.js";
 import { VIDEOS_DIR, readPlan } from "./block.js";
+import { cropFit, framingNote, shownSize } from "./framing.js";
 import { readTakes, takeFile, takesReport } from "./takes.js";
 
 const run = promisify(execFile);
@@ -131,6 +132,17 @@ async function prepare(block, plan, entry, adapters) {
   if (video.kind === "filmed") {
     const joined = await (adapters.join ?? joinTakes)(entry.segments, path.join(assets, entry.segments.every((segment) => /\.(mp3|m4a|wav|aac)$/i.test(segment.file)) ? "recording.m4a" : "recording.mp4"));
     brief.push("", `The presenter says the script to camera in ${path.basename(joined.file)}: it is the base of the video, slates and spare takes already removed.`);
+    // A recording that does not have the video's shape: how much a crop keeps, where the head is, and whether to crop at all.
+    const aspect = adapters.aspect ?? plan.aspect ?? null;
+    const frame = joined.video && aspect ? shownSize(await (adapters.probe ?? probeMedia)(joined.file).catch(() => null)) : null;
+    if (frame) {
+      const first = cropFit(frame, aspect);
+      const head = first.fits ? null : await (adapters.subjectHead ?? subjectHead)(joined.file).catch(() => null);
+      const fit = cropFit(frame, aspect, head);
+      const note = framingNote(path.basename(joined.file), frame, aspect, fit);
+      await writeFileAtomic(path.join(work, "framing.json"), `${JSON.stringify({ recording: path.basename(joined.file), frame, aspect, ...fit }, null, 2)}\n`);
+      if (note) { brief.push("", note); entry.framing = note; }
+    }
     // B-roll from an earlier make that is no longer assigned must not stay beside the recording.
     for (const name of await readdir(assets)) if (name.startsWith("broll-")) await rm(path.join(assets, name), { force: true });
     for (const request of entry.broll) {
@@ -159,6 +171,13 @@ async function prepare(block, plan, entry, adapters) {
   }
   await writeFileAtomic(path.join(assets, "brief.md"), `${brief.filter((line) => line !== null).join("\n")}\n`);
   return ["--assets", assets, "--out", entry.project, "--format", video.format, ...args];
+}
+
+// The presenter's head in a recording, as shares of the frame, from the local subject probe; null when there is no person or no probe.
+async function subjectHead(file) {
+  const { stdout } = await run(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "subject", "probe", file, "--json"], { maxBuffer: 16 * 1024 * 1024 });
+  const report = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
+  return report.usable && report.head ? report.head : null;
 }
 
 function spawned(command, args, { cwd, label, log }) {
@@ -203,9 +222,13 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
     for (let video = queue.shift(); video; video = queue.shift()) {
       try {
         const source = plan.videos.find((item) => item.id === video.id);
-        const args = await prepare(block, plan, video, { ...adapters, exec, voiceFlags: options.voiceFlags ?? [] });
+        const makeFlags = options.makeFlags ?? [];
+        const given = makeFlags.includes("--aspect") ? makeFlags[makeFlags.indexOf("--aspect") + 1] : null;
+        const args = await prepare(block, plan, video, { ...adapters, exec, voiceFlags: options.voiceFlags ?? [], makeFlags, aspect: given });
+        // The plan's shape is the videos' shape, unless the command says another.
+        if (plan.aspect && !given) args.push("--aspect", plan.aspect);
         // --prepare stops here: the project has its recording (or voiceover), B-roll and brief, and an agent builds the video in it.
-        if (options.prepare) { report.prepared.push({ id: video.id, project: video.project }); continue; }
+        if (options.prepare) { report.prepared.push({ id: video.id, project: video.project, ...(video.framing ? { framing: video.framing } : {}) }); continue; }
         log(`${video.id}: making (${video.kind})`);
         const before = await latestRender(video.project).then((file) => (file ? stat(file).then((info) => info.mtimeMs) : 0));
         const code = await exec(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", `${source.title}. ${source.hook ?? ""}`.trim(), ...args, ...(video.stale ? ["--replan"] : []), ...(options.makeFlags ?? [])], { cwd: block, label: video.id });
@@ -213,7 +236,7 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
         // 0: finished. 2: rendered with a quality gate still failing; a person reviewing it is the point.
         if ((code === 0 || code === 2) && render && (await stat(render)).mtimeMs > before) {
           await writeFileAtomic(path.join(video.project, "shoot", "made.json"), `${JSON.stringify({ inputs: video.inputs, made: new Date().toISOString(), exit: code })}\n`);
-          report.made.push({ id: video.id, render, ...(code === 2 ? { note: "a quality gate still fails: see MAKE.json" } : {}) });
+          report.made.push({ id: video.id, render, ...(code === 2 ? { note: "a quality gate still fails: see MAKE.json" } : {}), ...(video.framing ? { framing: video.framing } : {}) });
         } else report.failed.push({ id: video.id, why: code === 0 || code === 2 ? "launchclip make finished but left no new render" : `launchclip make exited ${code}; see ${path.join(video.project, "MAKE.json")}` });
       } catch (error) {
         report.failed.push({ id: video.id, why: String(error.message).split("\n")[0] });
@@ -225,8 +248,8 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
 
 export function formatMake(report) {
   const lines = [];
-  for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`);
-  for (const item of report.prepared ?? []) lines.push(`prepared ${item.id}  ${path.join(item.project, "assets")}`);
+  for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`, ...(item.framing ? [`         ${item.framing}`] : []));
+  for (const item of report.prepared ?? []) lines.push(`prepared ${item.id}  ${path.join(item.project, "assets")}`, ...(item.framing ? [`         ${item.framing}`] : []));
   if (report.prepared?.length) lines.push("each project has its footage and brief.md in assets/; no model was called and nothing was rendered");
   for (const id of report.already) lines.push(`made     ${id}  already, and nothing it was made from has changed (--again makes it anew)`);
   for (const item of report.waiting) lines.push(`waiting  ${item.id}  ${item.why}`);

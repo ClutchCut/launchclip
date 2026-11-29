@@ -12,6 +12,11 @@ export const VIDEO_FORMATS = Object.freeze(SCRIPT_FORMATS.filter((format) => for
 export const SHOT_SIZES = Object.freeze(["wide", "medium", "medium-close", "close"]);
 export const BROLL_SOURCES = Object.freeze(["film", "library", "draw"]);
 export const BLOCK_VIDEOS_MAX = 20;
+// The shape the block's videos are made in, when the plan says: it decides how to hold the camera.
+export const BLOCK_ASPECTS = Object.freeze(["9:16", "16:9", "1:1"]);
+const HOLD = Object.freeze({ "9:16": "Film upright: these videos are tall (9:16). A camera held sideways loses two thirds of its picture.", "16:9": "Film sideways: these videos are wide (16:9).", "1:1": "These videos are square (1:1): film upright and keep yourself in the middle of the frame." });
+/** What the person filming is told about how to hold the camera, or null when the plan does not say the shape. */
+export const holdLine = (aspect) => HOLD[aspect] ?? null;
 // B-roll plays under a phrase, not a paragraph: the cut is placed on these words.
 export const BROLL_PHRASE_WORDS = 10;
 // The estimate: a line is said at 2.5 words a second; a scene costs three times
@@ -68,6 +73,7 @@ export function validatePlan(input) {
   const bad = (message) => { errors.push(message); };
   if (!input || typeof input !== "object" || Array.isArray(input)) return { plan: null, errors: ["the plan is not a JSON object"] };
   if (input.schema !== SHOOT_PLAN_SCHEMA) bad(`schema must be "${SHOOT_PLAN_SCHEMA}"`);
+  if (input.aspect !== undefined && !BLOCK_ASPECTS.includes(input.aspect)) bad(`aspect must be one of ${BLOCK_ASPECTS.join(", ")}: the shape the videos are made in`);
   const setups = [];
   for (const [index, entry] of (Array.isArray(input.setups) ? input.setups : []).entries()) {
     const id = text(entry?.id), label = `setup ${id || index + 1}`;
@@ -135,7 +141,7 @@ export function validatePlan(input) {
   }
   if (videos.some((video) => video.kind === "filmed") && !setups.length) bad("setups is empty: a block with a filmed video needs at least one setup");
   for (const setup of setups) if (setup.id && !videos.some((video) => video.scenes?.some((scene) => scene.setup === setup.id))) bad(`setup ${setup.id}: no scene uses it`);
-  return { plan: { schema: SHOOT_PLAN_SCHEMA, title: text(input.title) || "Shoot block", ...(text(input.brand) ? { brand: text(input.brand) } : {}), ...(text(input.theme) ? { theme: text(input.theme) } : {}), setups, videos }, errors };
+  return { plan: { schema: SHOOT_PLAN_SCHEMA, title: text(input.title) || "Shoot block", ...(BLOCK_ASPECTS.includes(input.aspect) ? { aspect: input.aspect } : {}), ...(text(input.brand) ? { brand: text(input.brand) } : {}), ...(text(input.theme) ? { theme: text(input.theme) } : {}), setups, videos }, errors };
 }
 
 /** The checked plan, or an error listing everything wrong with it. */
@@ -170,7 +176,7 @@ export function shootSheet(plan) {
   const speaking = setups.reduce((sum, setup) => sum + setup.seconds, 0);
   const toFilm = broll.filter((request) => request.source === "film").length;
   return {
-    title: plan.title,
+    title: plan.title, ...(plan.aspect ? { aspect: plan.aspect, hold: holdLine(plan.aspect) } : {}),
     videos: numbered.map((video) => ({ n: video.n, id: video.id, title: video.title, kind: video.kind, format: video.format, hook: video.hook ?? null, scenes: video.scenes?.length ?? 0, seconds: (video.scenes ?? []).reduce((sum, scene) => sum + scene.seconds, 0) })),
     setups, broll,
     estimate: { scenes: setups.reduce((sum, setup) => sum + setup.items.length, 0), speaking_seconds: speaking, broll_to_film: toFilm, minutes: Math.ceil((speaking * ESTIMATE.TAKES) / 60 + setups.length * ESTIMATE.SETUP_MINUTES + toFilm * ESTIMATE.BROLL_MINUTES) }
@@ -184,6 +190,7 @@ export function sheetMarkdown(sheet) {
   const filmed = sheet.videos.filter((video) => video.kind === "filmed"), faceless = sheet.videos.filter((video) => video.kind === "faceless");
   const lines = [`# ${sheet.title}: shoot sheet`, "",
     `${filmed.length} to film, ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"}, about ${sheet.estimate.minutes} minutes (${span(sheet.estimate.speaking_seconds)} of speaking).${faceless.length ? ` ${faceless.length} faceless, nothing to film.` : ""}`, "",
+    ...(sheet.hold ? [sheet.hold, ""] : []),
     "Before each take, say its slate out loud, then leave a second of quiet.", ""];
   for (const video of sheet.videos) lines.push(`- Video ${video.n}: ${video.title} (${video.kind === "filmed" ? `${video.scenes} scenes, ${span(video.seconds)}` : "faceless"})`);
   for (const [index, setup] of sheet.setups.entries()) {
