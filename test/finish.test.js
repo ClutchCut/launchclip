@@ -458,7 +458,7 @@ test("repairLayout moves cards off the face and fits the caption band even besid
   assert.deepEqual(none, { storyboard: story, changes: [] });
 });
 
-test("repairLayout drops a card that fits nowhere clear of the face instead of failing the render", async () => {
+test("repairLayout cuts away to a card that fits nowhere clear of the face instead of failing the render", async () => {
   // A production failure: a card over 81% of the presenter's head for 3 s, in
   // a close shot with no room beside, above or below it. The run had been paid for.
   const HEAD = { x: 0.5, y: 0.5, w: 0.96, h: 0.96 };
@@ -475,8 +475,9 @@ test("repairLayout drops a card that fits nowhere clear of the face instead of f
   const finding = { rule: "subject-face", severity: "error", ids: ["proposed-roof-card"], at: 4, detail: "proposed-roof-card covers the presenter's face for 3.07 s from 4 s" };
   const ctx = { copy: story };
   const repaired = await repairLayout(ctx, { findings: [finding] }, { resolveOptions: () => ({ track }) });
-  assert.deepEqual(repaired.storyboard.scenes.map((scene) => scene.id), ["kept-card"], repaired.changes.join("\n"));
-  assert.match(repaired.changes.join("\n"), /face: tooling proposed-roof-card .*dropped/);
+  // The card is kept and the video cuts away to it: a full-frame insert has no face under it.
+  assert.deepEqual(repaired.storyboard.scenes.map((scene) => [scene.id, Boolean(scene.insert)]), [["proposed-roof-card", true], ["kept-card", false]], repaired.changes.join("\n"));
+  assert.match(repaired.changes.join("\n"), /face: tooling proposed-roof-card .*became a full-frame insert/);
   assert.equal(story.scenes.length, 2, "the input is not mutated");
   // A card on the base track is the picture itself: it is never dropped, so the error stands.
   const base = { ...story, scenes: [{ ...story.scenes[0], track: 0, insert: true }] };
