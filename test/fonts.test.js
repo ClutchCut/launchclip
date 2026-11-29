@@ -21,7 +21,8 @@ test("every registered face is a pinned dependency file on disk", () => {
     assert.equal(require(`${item.package}/package.json`).license, item.license);
     for (const face of item.faces) {
       const file = require.resolve(`${item.package}/files/${face.file}`);
-      assert.ok(statSync(file).size > 10_000, `${face.file} is a real font file`);
+      // A pixel face (Silkscreen) is a few KB of squares; anything smaller is a stub.
+      assert.ok(statSync(file).size > 5_000, `${face.file} is a real font file`);
       assert.match(face.weight, /^[1-9]00( [1-9]00)?$/);
       assert.ok(["normal", "italic"].includes(face.style));
     }
@@ -31,8 +32,11 @@ test("every registered face is a pinned dependency file on disk", () => {
 
 // Seeded styles (docs/SEEDED_STYLES_RFC.md §3.5) want 25+ families in curated
 // pairings; every registered file ships in the npm package and the Remotion
-// bundle, so the faces together stay inside a size budget.
-const FONT_BYTES_BUDGET = 1_500_000;
+// bundle, so the faces together stay inside a size budget. The theme faces
+// (docs/THEMES_RFC.md §4 gap 3: comic, stencil, marker, didone, wide, pixel,
+// technical mono) raised it from 1.5 MB; a project still loads only the role
+// defaults and the families its brand names.
+const FONT_BYTES_BUDGET = 1_600_000;
 
 test("the registry holds 25 families inside the font size budget", () => {
   assert.ok(Object.keys(FONT_REGISTRY).length >= 25);
@@ -95,8 +99,9 @@ test("width scales compare a family with its role default", () => {
   assert.ok(fontWidthScale("unbounded", "display") > 1.8);
   assert.ok(fontWidthScale("Syne", "body") > 1.1);
   for (const item of Object.values(FONT_REGISTRY)) {
-    assert.ok(item.advance.upper > 0.3 && item.advance.upper < 1, item.family);
-    assert.ok(item.advance.lower > 0.3 && item.advance.lower < 1, item.family);
+    // Press Start 2P is a full-em pixel face, so 1 is a real advance.
+    assert.ok(item.advance.upper > 0.3 && item.advance.upper <= 1, item.family);
+    assert.ok(item.advance.lower > 0.3 && item.advance.lower <= 1, item.family);
   }
 });
 

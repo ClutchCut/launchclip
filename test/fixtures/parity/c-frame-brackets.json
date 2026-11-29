@@ -1,0 +1,49 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 5
+    },
+    "brand": {
+      "colors": {
+        "bg": "#05070d",
+        "primary": "#46d4ff",
+        "accent": "#ff4fd8",
+        "paper": "#eaf6ff",
+        "ink": "#05070d"
+      },
+      "fonts": {
+        "display": "krona-one",
+        "body": "inter",
+        "meta": "share-tech-mono"
+      }
+    },
+    "scenes": [
+      {
+        "id": "title",
+        "module": "hook-title",
+        "start": 0,
+        "end": 5,
+        "params": {
+          "eyebrow": "Target acquired",
+          "headline": "Signal locked"
+        }
+      },
+      {
+        "id": "frame",
+        "module": "frame",
+        "track": 1,
+        "start": 0.3,
+        "end": 5,
+        "params": {
+          "variant": "brackets"
+        }
+      }
+    ]
+  },
+  "sceneId": "frame"
+}

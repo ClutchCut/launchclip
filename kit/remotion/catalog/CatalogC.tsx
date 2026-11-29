@@ -56,6 +56,7 @@ export const EmphasisCaption = typed('emphasis-caption');
 export const Masthead = typed('masthead');
 export const DollyZoom = typed('dolly-zoom');
 export const CinemaBars = typed('cinema-bars');
+export const Frame = typed('frame');
 export const CornerNotes = typed('corner-notes');
 export const EdgeType = typed('edge-type');
 export const BarWord = typed('bar-word');

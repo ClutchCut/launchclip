@@ -1,0 +1,21 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "frame",
+  "patch": {
+    "scenes": [
+      {
+        "id": "frame",
+        "module": "frame",
+        "track": 1,
+        "start": 0.4,
+        "end": 4.4,
+        "params": {
+          "variant": "letterbox", "label": "Chapter one", "sub": "Spring 1994"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}

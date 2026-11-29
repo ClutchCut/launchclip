@@ -9,6 +9,7 @@
 //   masthead          one huge word behind the presenter's head (layer behind)
 //   dolly-zoom        the room plate pushes in behind a still presenter
 //   cinema-bars       bars crop the frame top and bottom, with a title and a running counter
+//   frame             a border round the picture: hairline, gutter, notched, brackets, letterbox
 //   corner-notes      small tracked labels type on in the corners, each with a hairline
 //   edge-type         heavy capitals running up one frame edge, letter by letter
 //   bar-word          a bar opens from a line to a word's width and closes again
@@ -910,6 +911,126 @@ function cinemaBarsTimeline(model, ops) {
   if (c.counter !== 'none') for (let f = c.frames.first; f <= c.frames.last; f++) set(ops, `${id}-count`, Math.max(0, sampleTime(f / fps)), {text: counterText(c.counter, f, fps)});
 }
 
+// frame: a border around the whole picture, in one of five looks a theme
+// reaches for (docs/THEMES_RFC.md §4 gap 2). Everything sits in a band along
+// the frame's edges, so the face in the middle and the caption band stay
+// clear; only the letterbox carries text, in its top bar as cinema-bars does.
+
+export const FRAME_VARIANTS = Object.freeze(['hairline', 'gutter', 'notched', 'brackets', 'letterbox']);
+
+function resolveFrame(params, ctx) {
+  const T = CATALOG_C_TIMING.frame;
+  const b = createFootageBase('frame', params, ctx, {allowed: ['variant', 'color', 'inset', 'label', 'sub', 'at'], minDuration: T.minDuration});
+  const {check, u, canvas, safe, colors, start, end, duration} = b;
+  const p = b.params;
+  const variant = pickVariant(b, ctx, 'frame', FRAME_VARIANTS);
+  const W = canvas.width, H = canvas.height;
+  const color = b.resolveColor(p.color, 'params.color', variant === 'notched' || variant === 'brackets' ? 'primary' : 'paper', colors.bg, 'brand.colors.bg');
+  const inset = u(p.inset === undefined ? (variant === 'gutter' ? 28 : 36) : check.num(p.inset, 'params.inset', 12, 90));
+  const line = u(variant === 'hairline' ? 2 : variant === 'gutter' ? 6 : 4);
+  const t0 = b.timeOf('frame', p.at, 'params.at', 0, {min: 0, max: duration - T.leadOut});
+  b.events.push({id: `${b.id}-frame`, name: 'frame', time: t0, endTime: rt(t0 + T.in), role: 'enter', cue: 'whoosh-soft'});
+  const box = {x: inset, y: inset, width: r2(W - 2 * inset), height: r2(H - 2 * inset)};
+  const content = {variant, color, line, inset, box, ink: colors.ink, paper: colors.paper, fill: colors.bg, times: {in: t0}};
+  if (variant === 'hairline') content.mark = u(26);
+  if (variant === 'notched') content.notch = u(44);
+  if (variant === 'brackets') content.arm = u(72);
+  let rect = {x: 0, y: 0, width: W, height: H};
+  if (variant === 'letterbox') {
+    const label = p.label === undefined ? null : check.str(p.label, 'params.label', 32).toUpperCase();
+    const sub = p.sub === undefined ? null : check.str(p.sub, 'params.sub', 32).toUpperCase();
+    if (label || sub) b.requireContrast('labels/bars', colors.paper, colors.bg, 'the labels on the bars (brand.colors.paper on brand.colors.bg)');
+    const barH = r2(H * 0.1), size = r2(Math.max(b.min.meta, u(26))), lineH = r2(size * 1.3);
+    // In the top bar when it reaches far enough into the safe zone (16:9), else just under it.
+    const inBar = barH - safe.y >= lineH;
+    const labelY = r2(inBar ? Math.max(safe.y, (barH - lineH) / 2) : Math.max(safe.y, barH + u(18)));
+    const half = r2(safe.width / 2 - u(20));
+    const fit = (text, path) => (text ? fitText(check, path, text, {family: 'meta', width: half, preferred: size, min: b.min.meta, maxLines: 1, spacing: 0.2}).size : null);
+    Object.assign(content, {label, sub, barH, lineH, labelY, labelSize: fit(label, 'params.label'), subSize: fit(sub, 'params.sub'), shadow: footageShadow(u, colors.bg)});
+    rect = {x: 0, y: 0, width: W, height: r2(Math.max(barH, labelY + lineH))};
+  }
+  return b.finish(content, {rect, role: 'decor', minTextPx: null, motion: {enterEnd: rt(t0 + T.in), exitStart: rt(end - T.out), exitTo: {opacity: 0}}});
+}
+
+function frameView(model) {
+  const {id, fonts} = model;
+  const c = model.content, W = model.canvas.width, H = model.canvas.height, B = c.box, L = c.line;
+  const bar = (part, x, y, w, h, extra = {}) => el('div', `${id}-${part}`, abs(x, y, w, h, {background: c.color, ...extra}));
+  // The four sides of a box, each drawn on from one end.
+  const sides = (prefix, r, w, gap = 0) => [
+    bar(`${prefix}-top`, r.x + gap, r.y, r.width - 2 * gap, w, {transformOrigin: '0% 50%'}),
+    bar(`${prefix}-right`, r.x + r.width - w, r.y + gap, w, r.height - 2 * gap, {transformOrigin: '50% 0%'}),
+    bar(`${prefix}-bottom`, r.x + gap, r.y + r.height - w, r.width - 2 * gap, w, {transformOrigin: '100% 50%'}),
+    bar(`${prefix}-left`, r.x, r.y + gap, w, r.height - 2 * gap, {transformOrigin: '50% 100%'})
+  ];
+  if (c.variant === 'hairline') {
+    // Registration marks: a ringed crosshair centred on each side, out in the margin.
+    const m = c.mark, o = r2(c.inset / 2);
+    const marks = [[W / 2, o], [W - o, H / 2], [W / 2, H - o], [o, H / 2]].map(([x, y], i) => el('div', `${id}-mark-${i}`, abs(r2(x - m / 2), r2(y - m / 2), m, m, {opacity: 0}), [
+      el('div', null, abs(r2(m * 0.2), r2(m * 0.2), r2(m * 0.6), r2(m * 0.6), {boxSizing: 'border-box', border: `${L}px solid ${c.color}`, borderRadius: '50%'})),
+      el('div', null, abs(0, r2((m - L) / 2), m, L, {background: c.color})),
+      el('div', null, abs(r2((m - L) / 2), 0, L, m, {background: c.color}))
+    ]));
+    return [...sides('side', B, L), ...marks];
+  }
+  if (c.variant === 'gutter') {
+    // A comic panel: a paper gutter round the edge and an ink rule inside it.
+    const g = c.inset;
+    return [
+      el('div', `${id}-gutter`, abs(0, 0, W, H, {boxSizing: 'border-box', border: `${g}px solid ${c.paper}`, opacity: 0})),
+      ...sides('side', B, L).map(node => ({...node, style: {...node.style, background: c.ink}}))
+    ];
+  }
+  if (c.variant === 'notched') {
+    // Sides that stop short of the corners, and a diagonal across each cut corner.
+    const n = c.notch;
+    const corners = [[B.x, B.y, '135deg'], [B.x + B.width - n, B.y, '45deg'], [B.x + B.width - n, B.y + B.height - n, '135deg'], [B.x, B.y + B.height - n, '45deg']].map(([x, y, angle], i) => el('div', `${id}-notch-${i}`, abs(r2(x), r2(y), n, n, {
+      opacity: 0, background: `linear-gradient(${angle}, transparent calc(50% - ${r2(L * 0.71)}px), ${c.color} calc(50% - ${r2(L * 0.71)}px), ${c.color} calc(50% + ${r2(L * 0.71)}px), transparent calc(50% + ${r2(L * 0.71)}px))`})));
+    return [...sides('side', B, L, n), ...corners];
+  }
+  if (c.variant === 'brackets') {
+    const a = c.arm;
+    return [[B.x, B.y, 1, 1], [B.x + B.width, B.y, -1, 1], [B.x + B.width, B.y + B.height, -1, -1], [B.x, B.y + B.height, 1, -1]].flatMap(([x, y, sx, sy], i) => [
+      bar(`bracket-${i}-h`, r2(sx > 0 ? x : x - a), r2(sy > 0 ? y : y - L), a, L, {transformOrigin: sx > 0 ? '0% 50%' : '100% 50%'}),
+      bar(`bracket-${i}-v`, r2(sx > 0 ? x : x - L), r2(sy > 0 ? y : y - a), L, a, {transformOrigin: sy > 0 ? '50% 0%' : '50% 100%'})
+    ]);
+  }
+  // letterbox
+  const S = model.safe;
+  const label = {margin: 0, whiteSpace: 'nowrap', fontFamily: fonts.meta, fontWeight: 600, lineHeight: `${c.lineH}px`, color: c.paper, textShadow: c.shadow, letterSpacing: '0.2em', opacity: 0};
+  const kids = [el('div', `${id}-top`, abs(0, 0, W, c.barH, {background: c.fill})), el('div', `${id}-bottom`, abs(0, H - c.barH, W, c.barH, {background: c.fill}))];
+  if (c.label) kids.push(el('div', `${id}-label`, abs(S.x, c.labelY, undefined, c.lineH, {...label, fontSize: c.labelSize}), [c.label]));
+  if (c.sub) kids.push(el('div', `${id}-sub`, abs(S.x + S.width / 2, c.labelY, S.width / 2, c.lineH, {...label, fontSize: c.subSize, textAlign: 'right'}), [c.sub]));
+  return kids;
+}
+
+function frameTimeline(model, ops) {
+  const {id, start} = model;
+  const c = model.content, t = c.times.in, K = CATALOG_C_TIMING.frame;
+  const draw = (target, axis, at) => {
+    const zero = axis === 'x' ? {scaleX: 0} : {scaleY: 0}, one = axis === 'x' ? {scaleX: 1} : {scaleY: 1};
+    set(ops, target, start, zero);
+    tw(ops, target, at, K.in, 'power3.inOut', zero, one);
+  };
+  const fade = (target, at, dur = 0.4) => { set(ops, target, start, {opacity: 0}); tw(ops, target, at, dur, 'power2.out', {opacity: 0}, {opacity: 1}); };
+  if (c.variant === 'letterbox') {
+    for (const [part, sign] of [['top', -1], ['bottom', 1]]) {
+      set(ops, `${id}-${part}`, start, {y: sign * c.barH});
+      tw(ops, `${id}-${part}`, t, K.in, 'power3.inOut', {y: sign * c.barH}, {y: 0});
+    }
+    for (const part of [c.label ? 'label' : null, c.sub ? 'sub' : null].filter(Boolean)) fade(`${id}-${part}`, rt(t + 0.4));
+    return;
+  }
+  if (c.variant === 'brackets') {
+    for (let i = 0; i < 4; i++) { draw(`${id}-bracket-${i}-h`, 'x', rt(t + i * 0.08)); draw(`${id}-bracket-${i}-v`, 'y', rt(t + i * 0.08)); }
+    return;
+  }
+  for (const side of ['top', 'right', 'bottom', 'left']) draw(`${id}-side-${side}`, side === 'top' || side === 'bottom' ? 'x' : 'y', t);
+  if (c.variant === 'hairline') for (let i = 0; i < 4; i++) fade(`${id}-mark-${i}`, rt(t + K.in * 0.6 + i * 0.06));
+  if (c.variant === 'gutter') fade(`${id}-gutter`, t, 0.3);
+  if (c.variant === 'notched') for (let i = 0; i < 4; i++) fade(`${id}-notch-${i}`, rt(t + K.in * 0.7), 0.2);
+}
+
 // corner-notes: small tracked labels type on in the corners of the safe area
 // in turn, each with a short hairline.
 
@@ -1163,7 +1284,8 @@ export const CATALOG_C_TIMING = Object.freeze({
   'cinema-bars': Object.freeze({minDuration: 2, leadOut: 1.4, in: 0.7, out: 0.6}),
   'corner-notes': Object.freeze({minDuration: 2, hold: 0.6}),
   'edge-type': Object.freeze({minDuration: 1.5, leadOut: 0.9}),
-  'bar-word': Object.freeze({minDuration: 2, leadOut: 1.3, close: 0.55})
+  'bar-word': Object.freeze({minDuration: 2, leadOut: 1.3, close: 0.55}),
+  frame: Object.freeze({minDuration: 1.5, leadOut: 0.9, in: 0.6, out: 0.4})
 });
 const TIMING_C = {
   'punch-in': {minDuration: CATALOG_C_TIMING['punch-in'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at (and every steps[i].at) ≤ scene − release − ${CATALOG_C_TIMING['punch-in'].releaseHold} s (release 0.3–2 s, default min(0.5, 0.3 × scene))`, `steps at least ${CATALOG_C_TIMING['punch-in'].stepGap} s apart`]},
@@ -1176,6 +1298,7 @@ const TIMING_C = {
   'cinema-bars': {minDuration: CATALOG_C_TIMING['cinema-bars'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['cinema-bars'].leadOut, gaps: [], rules: []},
   'corner-notes': {minDuration: CATALOG_C_TIMING['corner-notes'].minDuration, leadIn: 0, leadOut: null, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['corner-notes'].hold} s − the typing time (per note: 0.22 s + pace × characters, 0.12 s between notes; pace 0.02–0.08 s, default 0.035)`]},
   'edge-type': {minDuration: CATALOG_C_TIMING['edge-type'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['edge-type'].leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['edge-type'].leadOut} s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05)`]},
+  frame: {minDuration: CATALOG_C_TIMING.frame.minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING.frame.leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING.frame.leadOut} s`]},
   'bar-word': {minDuration: CATALOG_C_TIMING['bar-word'].minDuration, leadIn: 0, leadOut: CATALOG_C_TIMING['bar-word'].leadOut, gaps: [], rules: [`at ≤ scene − ${CATALOG_C_TIMING['bar-word'].leadOut} s − stagger × (letters − 1) (stagger 0–0.1 s, default 0.04)`]}
 };
 
@@ -1208,6 +1331,10 @@ const DEFINITIONS = [
     params: {title: 'string ≤ 32 (optional; uppercased)', counter: 'timecode (default) | frame | none', size: 'each bar as a share of the frame height, 0.06–0.16 (default 0.12)', slide: 'both (default) | in | out | none: whether the bars slide in and out or are simply there (none for a crop over the whole video)',
       variant: 'solid|rule|feather (optional; default: the style\'s variants["cinema-bars"], else solid): plain bars, bars edged with a primary hairline, or bars that fade into the picture', at},
     events: ['bars'], variants: CINEMA_BARS_VARIANTS, resolve: resolveCinemaBars, view: cinemaBarsView, timeline: cinemaBarsTimeline},
+  {id: 'frame', describe: 'A border round the whole picture in a theme\'s look: a hairline with registration marks, a comic panel gutter, a notched sci-fi frame, corner brackets, or a labelled letterbox. It sits on the frame\'s edges, so the face and the captions stay clear; on a higher track it can run a whole video.',
+    params: {variant: 'hairline|gutter|notched|brackets|letterbox (optional; default: the style\'s variants["frame"], else hairline)', color: 'line colour: paper (default; primary for notched and brackets)|primary|accent or #hex (≥ 3:1 on brand bg)',
+      inset: 'px at 1080 from the edge to the line, 12–90 (default 36; the gutter\'s width for gutter, default 28)', label: 'letterbox only: a small tracked label at the top left ≤ 32 (uppercased)', sub: 'letterbox only: a second label at the top right ≤ 32', at},
+    events: ['frame'], variants: FRAME_VARIANTS, resolve: resolveFrame, view: frameView, timeline: frameTimeline},
   {id: 'corner-notes', describe: 'Footage-led: one to four small tracked labels type on in the corners of the safe area in turn, each with a short hairline: the place, the date, the take, the gear. Keeps the captions.',
     params: {notes: '1–4 strings ≤ 24 chars (uppercased): top left, top right, bottom left, bottom right; two sit on the diagonal', color: 'paper (default)|primary|accent or #hex (≥ 3:1 on brand bg)', pace: 'seconds per character, 0.02–0.08 (default 0.035)',
       variant: 'rule|bracket|tick (optional; default: the style\'s variants["corner-notes"], else rule): a hairline over each label, a corner bracket around it, or a short upright beside it', at},

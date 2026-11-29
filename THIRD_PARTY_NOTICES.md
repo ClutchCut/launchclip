@@ -148,19 +148,26 @@ may not be sold on their own.
 
 | Family | Package | Copyright holder (from the package LICENSE) |
 |---|---|---|
+| Abril Fatface | `@fontsource/abril-fatface@5.3.0` | TypeTogether |
 | Anton | `@fontsource/anton@5.3.0` | The Anton Project Authors |
 | Archivo Black | `@fontsource/archivo-black@5.3.0` | The Archivo Black Project Authors |
+| Bangers | `@fontsource/bangers@5.3.0` | The Bangers Project Authors |
 | Bebas Neue | `@fontsource/bebas-neue@5.3.0` | The Bebas Neue Project Authors |
 | Big Shoulders Display | `@fontsource-variable/big-shoulders-display@5.3.0` | Google Inc. |
+| Bodoni Moda | `@fontsource-variable/bodoni-moda@5.3.0` | The Bodoni Moda Project Authors |
 | Bricolage Grotesque | `@fontsource-variable/bricolage-grotesque@5.3.0` | The Bricolage Grotesque Project Authors |
+| Caveat Brush | `@fontsource/caveat-brush@5.3.0` | Google Inc. |
+| Comic Neue | `@fontsource/comic-neue@5.3.0` | The Comic Neue Project Authors |
 | DM Sans | `@fontsource-variable/dm-sans@5.3.0` | The DM Sans Project Authors |
 | DM Serif Display | `@fontsource/dm-serif-display@5.3.0` | Adobe Systems Incorporated (Reserved Font Name 'Source'); Google LLC |
 | Fira Code | `@fontsource-variable/fira-code@5.3.0` | The Fira Code Project Authors |
 | Fraunces | `@fontsource-variable/fraunces@5.3.0` | The Fraunces Project Authors |
+| IBM Plex Mono | `@fontsource/ibm-plex-mono@5.3.0` | IBM Corp. |
 | Instrument Serif | `@fontsource/instrument-serif@5.3.0` | The Instrument Serif Project Authors |
 | Inter | `@fontsource-variable/inter@5.3.0` | The Inter Project Authors |
 | Inter Tight | `@fontsource-variable/inter-tight@5.3.0` | The Inter Project Authors |
 | JetBrains Mono | `@fontsource-variable/jetbrains-mono@5.3.0` | The JetBrains Mono Project Authors |
+| Krona One | `@fontsource/krona-one@5.3.0` | Sorkin Type Co |
 | Lexend | `@fontsource-variable/lexend@5.3.0` | The Lexend Project Authors |
 | Manrope | `@fontsource-variable/manrope@5.3.0` | The Manrope Project Authors |
 | Montserrat | `@fontsource-variable/montserrat@5.3.0` | The Montserrat Project Authors |
@@ -168,6 +175,10 @@ may not be sold on their own.
 | Outfit | `@fontsource-variable/outfit@5.3.0` | The Outfit Project Authors |
 | Playfair Display | `@fontsource-variable/playfair-display@5.3.0` | The Playfair Display Project Authors (Reserved Font Name "Playfair Display") |
 | Plus Jakarta Sans | `@fontsource-variable/plus-jakarta-sans@5.3.0` | The Plus Jakarta Sans Project Authors |
+| Press Start 2P | `@fontsource/press-start-2p@5.3.0` | The Press Start 2P Project Authors |
+| Saira Stencil One | `@fontsource/saira-stencil-one@5.3.0` | The Saira Stencil Project Authors |
+| Share Tech Mono | `@fontsource/share-tech-mono@5.3.0` | Carrois Type Design, Ralph du Carrois |
+| Silkscreen | `@fontsource/silkscreen@5.3.0` | The Silkscreen Project Authors |
 | Sora | `@fontsource-variable/sora@5.3.0` | The Sora Project Authors |
 | Space Grotesk | `@fontsource-variable/space-grotesk@5.3.0` | The Space Grotesk Project Authors |
 | Space Mono | `@fontsource/space-mono@5.3.0` | The Space Mono Project Authors |

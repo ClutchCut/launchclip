@@ -58,7 +58,9 @@ Flash is safe for photosensitive viewers by design: it never flashes more than t
 - **Edge type:** heavy capitals run up one edge of the frame, letter by letter, with a small line beside them, for a series or chapter name.
 - **Bar word:** a thin line opens into a bar the width of one word, the word builds inside it with a small label underneath, and it closes back to a line.
 
-Each one comes in three looks and takes its colours and fonts from your style.
+- **Frame:** a border round the whole picture, in five looks: a hairline with registration marks, a comic panel gutter, a notched sci-fi frame, corner brackets, or a letterbox with a label or two. It stays on the edges, so your face and the captions are clear, and it can run under a whole video.
+
+Each one comes in several looks and takes its colours and fonts from your style.
 
 ![Cinema bars, corner notes, edge type and bar word, each in three looks, in portrait and landscape](../images/frame-furniture.jpg)
 
