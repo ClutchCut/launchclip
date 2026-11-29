@@ -7,7 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 import { catalogue, createSamples, presenterFile, sampleOptions } from "../src/studio/catalogue.js";
-import { LIVE_LIMIT, LivePool } from "../src/studio/pages/pool.js";
+import { LIVE_LIMIT, LivePool, liveLimits } from "../src/studio/pages/pool.js";
 import { DEFAULT_PREFS, PREFS_KEY, cleanPrefs, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "../src/studio/pages/prefs.js";
 
 const LISTS = { styles: ["bold-creator", "minimal-tech"], backgrounds: ["mesh", "paper"], tabs: ["modules", "sound"] };
@@ -65,6 +65,24 @@ test("the live pool never holds more previews than its limit", () => {
   for (let n = 0; n < 200; n += 1) { pool.admit(`n${n % 17}`); assert.ok(pool.size <= 3); }
   assert.equal(pool.clear().length, 3);
   assert.equal(new LivePool(0).max, 1);
+});
+
+test("a phone holds fewer previews and waits longer before loading one", () => {
+  const desk = liveLimits({ width: 1440, height: 900 });
+  assert.deepEqual(desk.limit, LIVE_LIMIT);
+  // Narrow, short (a phone on its side) or touch: each is a phone.
+  for (const screen of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1024, height: 1366, coarse: true }, { width: 700, height: 900 }]) {
+    const phone = liveLimits(screen);
+    assert.ok(phone.limit <= 6 && phone.limit < desk.limit && phone.settle > desk.settle && phone.gap > desk.gap && phone.margin <= desk.margin, JSON.stringify(screen));
+  }
+  assert.deepEqual(liveLimits({ width: 701, height: 501 }), desk);
+  assert.deepEqual(liveLimits(), desk);
+  // The pool follows a limit that changes (the phone is turned).
+  const pool = new LivePool(desk.limit);
+  for (let n = 0; n < 10; n += 1) pool.admit(`n${n}`);
+  pool.max = liveLimits({ width: 390, height: 844 }).limit;
+  assert.equal(pool.admit("one-more").length, 5);
+  assert.equal(pool.size, 6);
 });
 
 test("sample options: only a known style, hex colours and a known background get through", async () => {

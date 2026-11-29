@@ -85,6 +85,8 @@ function paintPins() {
 // A click on a scene picks it; a drag picks a range; a click on empty time moves the playhead.
 function timelinePointer(down) {
   if (down.button !== 0) return;
+  // By touch a swipe along the timeline scrubs (a range is set with the Start here and End here buttons); with a mouse a drag marks a range.
+  const scrubs = down.pointerType !== "mouse";
   const box = ui.timeline.getBoundingClientRect();
   const at = (event) => Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * duration();
   const from = at(down), scene = down.target.closest(".scene");
@@ -94,12 +96,13 @@ function timelinePointer(down) {
     if (!dragged && Math.abs(event.clientX - down.clientX) < 5) return;
     dragged = true;
     const to = at(event);
+    if (scrubs) { seek(to); return; }
     target = { kind: "range", scene: null, start: Math.round(Math.min(from, to) * 10) / 10, end: Math.round(Math.max(from, to) * 10) / 10 };
     paintSelection();
   };
   const up = () => {
     ui.timeline.removeEventListener("pointermove", move);
-    if (dragged) { seek(target.start); return; }
+    if (dragged) { if (!scrubs) seek(target.start); return; }
     if (scene) {
       const picked = detail.scenes.find((entry) => entry.id === scene.dataset.id);
       target = { kind: "range", scene: picked.id, start: picked.start, end: picked.end };
@@ -201,6 +204,16 @@ function build() {
   ui.clock = h("span", { class: "clock" });
   ui.timeline = h("div", { class: "timeline", onpointerdown: timelinePointer });
   ui.where = h("div", { class: "where" });
+  // For a thumb: the scenes as a strip of buttons, and the two ends of a range set from the playhead.
+  let markedStart = null;
+  const mark = (end) => {
+    if (!end) { markedStart = Math.round(t * 10) / 10; target = { kind: "range", scene: null, start: markedStart, end: markedStart }; }
+    else { const from = Math.min(markedStart ?? 0, t), to = Math.max(markedStart ?? 0, t); target = { kind: "range", scene: null, start: Math.round(from * 10) / 10, end: Math.round(to * 10) / 10 }; }
+    paintSelection();
+  };
+  ui.touchbar = h("div", { class: "touchbar" },
+    h("div", { class: "marks" }, h("button", { class: "btn", type: "button", onclick: () => mark(false) }, "Start here"), h("button", { class: "btn", type: "button", onclick: () => mark(true) }, "End here")),
+    detail.scenes.length ? h("div", { class: "scene-strip", role: "group", "aria-label": "Scenes" }, detail.scenes.filter((scene) => scene.track === 0).map((scene) => h("button", { class: "chip", type: "button", title: scene.label || scene.module, onclick: () => { target = { kind: "range", scene: scene.id, start: scene.start, end: scene.end }; seek(scene.start); paintSelection(); } }, scene.id))) : null);
   ui.text = h("textarea", { placeholder: "What should change here?", "aria-label": "Note", onkeydown: (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit("change"); } });
   ui.shots = h("div", { class: "shots", hidden: true });
   ui.error = h("div", { class: "error", hidden: true, role: "alert" });
@@ -213,7 +226,8 @@ function build() {
       h("div", { class: "meta" }, h("strong", {}, detail.title), renders ?? (detail.latest ? h("span", {}, `${detail.latest.name} · rendered ${ago(detail.latest.modified)}`) : null), h("span", { style: { flex: 1 } }), ui.clock),
       detail.warning ? h("div", { class: "warn" }, detail.warning) : null,
       ui.timeline,
-      h("div", { class: "tip" }, detail.scenes.length ? "Click a scene to note on it, drag across the timeline for a time range, or click empty time to move the playhead." : "This project has no storyboard.json, so there are no scenes to show. Drag across the timeline for a time range.")),
+      ui.touchbar,
+      h("div", { class: "tip" }, detail.scenes.length ? (matchMedia("(pointer: coarse)").matches ? "Tap a scene to note on it, swipe along the timeline to scrub, and set a range with Start here and End here." : "Click a scene to note on it, drag across the timeline for a time range, or click empty time to move the playhead.") : "This project has no storyboard.json, so there are no scenes to show. Drag across the timeline for a time range.")),
     h("aside", { class: "side" },
       h("div", { class: "composer" }, ui.where, ui.text, ui.shots,
         h("div", { class: "actions" }, frameButton, h("span", { class: "grow" }), h("button", { class: "btn primary", type: "button", title: "Add the note (Cmd or Ctrl + Enter)", onclick: () => submit("change") }, "Add note")),
@@ -245,6 +259,11 @@ async function start() {
   build();
   setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 4000);
 }
+
+// A phone's keyboard covers the bottom of the page: the note box is brought back into view when it opens, and while it resizes the page.
+const keepNoteInView = () => { if (document.activeElement === ui.text) ui.text.scrollIntoView({ block: "center", behavior: "smooth" }); };
+addEventListener("focusin", (event) => { if (event.target === ui.text && matchMedia("(pointer: coarse)").matches) setTimeout(keepNoteInView, 320); });
+window.visualViewport?.addEventListener("resize", keepNoteInView);
 
 addEventListener("keydown", (event) => {
   if (event.code === "Space" && video && !/^(TEXTAREA|INPUT|SELECT|BUTTON|VIDEO)$/.test(document.activeElement?.tagName ?? "")) { event.preventDefault(); if (video.paused) video.play().catch(() => {}); else video.pause(); }

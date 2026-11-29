@@ -11,6 +11,15 @@
 
 ### Added
 
+- The studio's gallery and review page have a phone layout. Gallery: tabs
+  that scroll sideways, two cards to a row, the shape, style and background
+  controls in a bar at the bottom, tap a picture to play it (one at a time)
+  and tap its name to open it, a full-screen detail view with play, scrub and
+  restart for a thumb, and at most six live previews. Review: the video
+  first, a swipe along the timeline to scrub, scene buttons, Start here and
+  End here for a range, and a note box that stays above the keyboard. Touch
+  targets are at least 44 px and nothing scrolls sideways, upright or on its
+  side.
 - Studio, Shoot section: the draft with its timeline. A rendered video
   plays above rows of scenes, graphics and voice; the selected scene lists
   what is on screen, each item one click from a note about it. When the
