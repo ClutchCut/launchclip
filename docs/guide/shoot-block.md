@@ -249,18 +249,33 @@ two ways to film side by side. **Open the teleprompter** takes the whole
 window:
 
 1. Press `Space` to turn on the camera. The browser asks once for the camera
-   and microphone. The preview shows the part of the picture a tall video
-   keeps, between two dashed lines: stay inside it.
-2. Press `Space` to record. After a count of three the scene's lines move at
-   your pace, the sentence to say now at full brightness beside the lens.
+   and microphone. The picture fills the window, behind the lines, darkened
+   where the words are so they read over a bright room. For a vertical video
+   two dashed lines mark the part that is kept: stay inside them.
+2. Press `Space` to record. After a count of three in the middle of the
+   window the scene's lines move at your pace, the sentence to say now at
+   full brightness. While it records the window has a red border and a `REC`
+   badge with the time.
 3. Press `Space` again to **keep the take and move to the next scene**. The
    take is saved while you carry on. `R` throws the take away and starts the
    scene again; `P` keeps it as a pickup (a part said again, used after the
    main take) and stays on the scene; `Esc` stops without keeping.
 4. `[` and `]` change the speed, `-` and `+` the text size, the up and down
    arrows move the current sentence, the left and right arrows change scene.
-   The text can be mirrored for a glass in front of the lens. Every setting,
-   and the scene you were on, is still there after a refresh.
+
+**On a prompter's display.** Drag the window to the display in front of the
+lens. `F` is the clean view: only the picture, the lines, the recording state
+and the scene; the controls come back while the mouse moves, or with `F` or
+`Esc`. `Shift` `F` makes that window full screen. The text and the picture
+follow the window's size and shape; in a tall window the kept part of a
+vertical video fills it.
+
+**Settings** (`S`) open at the side and close again: speed, text size, how
+the lines move (`T`), what is behind the text (`B`: the picture, or plain
+black for beam-splitter glass in a bright room), mirrored text for a glass
+(`M`), a mirrored picture (`V`), the camera and microphone, and the takes of
+the scene. The recording itself is never mirrored. Every setting, and the
+scene you were on, is still there after a refresh.
 
 A kept take is saved to `my-block/takes/` as an MP4 and filed under its video
 and scene straight away: no slate, no ingest. The scroll is **timed** or **by
