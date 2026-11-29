@@ -110,7 +110,21 @@ test("the storyboard's routes: state, the live preview, keep and undo, and plan 
 
   const state = (await call("/api/shoot/storyboard?b=week&v=feed")).json;
   assert.deepEqual([state.planned, state.video, state.rendered, state.preview, state.changes], [true, { id: "feed", n: 1, title: "Three feeding mistakes", kind: "filmed", key: "week/videos/feed" }, false, "/shoot/sb/week/feed/index.html", []]);
-  assert.equal((await call("/api/shoot/storyboard?b=week&v=gate")).json.planned, false);
+  // The storyboard is there from the plan on: a video that is only a plan has its cards, and one that is planned has its scenes among them.
+  const unplanned = (await call("/api/shoot/storyboard?b=week&v=gate")).json;
+  assert.deepEqual([unplanned.planned, unplanned.stage, unplanned.cards.map((card) => [card.id, card.source, card.state]), unplanned.to_film, unplanned.notes, unplanned.latest], [false, "plan", [["s1", "film", "to film"], ["s2", "film", "to film"]], { total: 2, done: 0 }, [], null]);
+  assert.deepEqual([state.stage, state.cards.filter((card) => card.scene).map((card) => card.scene)], ["planned", ["hook", "list"]]);
+  assert.deepEqual((await call("/api/shoot/storyboard?b=week&v=numbers")).json.cards.map((card) => card.source), ["voice"]);
+  // A note on a card of a video that has no folder yet makes the folder and keeps the note; the page reads it back with the cards.
+  const note = (fields, headers = { ...own, "content-type": "application/json" }, v = "gate") => call(`/api/shoot/storyboard/note?b=week&v=${v}`, { method: "POST", headers, body: JSON.stringify(fields) });
+  assert.equal((await note({ note: "Say it slower", card: "s2", start: 4, end: 8 })).status, 201);
+  assert.equal((await note({ note: "Keep this one as it is.", card: "s1", mark: "approve" })).json.mark, "approve");
+  assert.deepEqual((await call("/api/shoot/storyboard?b=week&v=gate")).json.notes.map((entry) => [entry.scene, entry.mark, entry.note]), [["s2", "change", "Say it slower"], ["s1", "approve", "Keep this one as it is."]]);
+  assert.equal(JSON.parse(await readFile(path.join(block, "videos", "gate", "REVIEW-NOTES.json"), "utf8")).notes.length, 2);
+  assert.equal((await note({ card: "s1" })).status, 400);
+  assert.equal((await note({ note: "x" }, { ...own, "content-type": "application/json" }, "nope")).status, 404);
+  assert.equal((await note({ note: "x" }, { host, "content-type": "application/json" })).status, 403);
+  assert.equal((await note({ note: "x" }, { host, origin: "https://evil.example", "content-type": "application/json" })).status, 403);
   for (const target of ["/api/shoot/storyboard?b=week&v=nope", "/api/shoot/storyboard?b=week&v=..%2F..", "/api/shoot/storyboard?b=nope&v=feed", "/shoot/sb/week/gate/index.html", "/shoot/sb/week/nope/index.html"]) assert.equal((await call(target)).status, 404, target);
   assert.equal((await call(state.preview)).raw, "player of Feed by weight");
   assert.equal((await call("/shoot/sb/week/feed/..%2F..%2Fstoryboard.json")).status, 404);

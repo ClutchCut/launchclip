@@ -73,7 +73,7 @@ test("the task names the block's skill, the video and the commands, and forbids 
   assert.match(agentTask("note", { video: { id: "feed", n: 1 } }), /launchclip notes list videos\/feed/);
   assert.match(agentTask("approve", { video: { id: "feed", n: 1 } }), /launchclip finish videos\/feed --quality draft/);
   assert.match(agentTask("plan", { video: { id: "feed", n: 1 } }), /--plan-only/);
-  assert.throws(() => agentTask("publish"), /make, plan, approve or note/);
+  assert.throws(() => agentTask("publish"), /make, plan, build, approve or note/);
 });
 
 test("an agent's stream of events is shown in plain words: what it says, the command it runs, the file it writes", () => {
@@ -232,7 +232,9 @@ test("with an agent agreed to, the pages' own make, plan and approve routes star
   assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"], with: "key" })).json.job.kind, "make");
   await done();
   assert.deepEqual(tasks, ["Plan these videos of this shoot block: feed, up to a storyboard each, and stop there: render nothing.", "Plan video 1 (feed) of this shoot block and stop at the storyboard: nothing is rendered."]);
-  // An approval is of a storyboard that exists.
-  assert.equal((await post("/api/shoot/storyboard/approve?b=week&v=feed&sha=x")).status, 409);
+  // Make my video on the plan's own cards, before any scene is planned: the agent builds the video from the plan.
+  assert.equal((await post("/api/shoot/storyboard/approve?b=week&v=feed")).status, 202);
+  await done();
+  assert.match(tasks.at(-1), /pressed Make my video: build it and render its draft/);
   assert.equal(existsSync(path.join(block, "videos", "feed", "renders")), false);
 });

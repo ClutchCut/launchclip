@@ -106,7 +106,7 @@ export function agentAsk(kind, { video } = {}) {
 }
 
 /**
- * The task the agent is given on standard input. kind: make | plan | approve | note.
+ * The task the agent is given on standard input. kind: make | plan | build | approve | note.
  * options: {only: [video ids], video: {id, n}, note (one note's id), sha (the storyboard approved)}.
  */
 export function agentTask(kind, { only = [], video, note, sha } = {}) {
@@ -122,6 +122,11 @@ export function agentTask(kind, { only = [], video, note, sha } = {}) {
       `Plan video ${video?.n} (${video?.id}) of this shoot block and stop at the storyboard: nothing is rendered.`,
       `Run \`launchclip shoot make . --prepare --only ${video?.id}\`, build ${project} as the skill's "Building a filmed video yourself" section says up to its storyboard, then \`launchclip finish ${project} --plan-only\`. The person checks the storyboard in the studio before anything renders.`
     ],
+    build: [
+      `The person looked at the storyboard of video ${video?.n} (${video?.id}) as shoot-plan.json lays it out and pressed Make my video: build it and render its draft.`,
+      `Run \`launchclip shoot status .\`, then \`launchclip shoot make . --prepare --only ${video?.id}\`, read \`launchclip notes list ${project}\` (a note on a card says what to keep or change), then build ${project} as the skill's "Building a filmed video yourself" section says (a faceless one as "Building a faceless video yourself"): every drawn request of the plan becomes its graphic on its phrase. \`launchclip layout-check ${project}\`, then \`launchclip finish ${project} --quality draft\`.`,
+      `Read the gates in ${project}/finish.json, fix what one names and render again; if one still fails, say which and why. Do not weaken or skip a gate. Then answer the approval note: \`launchclip notes done <id> ${project} --reply "what was made, and any gate that fails"\`.`
+    ],
     approve: [
       `The person approved the storyboard of video ${video?.n} (${video?.id}) as it is now${sha ? ` (storyboard.json sha256 ${sha})` : ""}: render its draft from that plan, unchanged.`,
       `Run \`launchclip notes list ${project}\`, then \`launchclip finish ${project} --quality draft\` with the flags it was planned with. Read the gates in ${project}/finish.json. If a gate fails, do not change the approved plan to pass it: say which gate and why in your answer. Then answer the approval note: \`launchclip notes done <id> ${project} --reply "what was rendered, and any gate that fails"\`.`
@@ -131,7 +136,7 @@ export function agentTask(kind, { only = [], video, note, sha } = {}) {
       `Run \`launchclip notes list ${project}\`. Change only the scene ${note ? "the note" : "a note"} names in ${project}/storyboard.json. When ${project}/renders/ holds no draft, plan again (\`launchclip finish ${project} --plan-only\`): nothing is rendered. When it holds one, render that scene alone and splice it in (\`launchclip finish ${project} --scene <id>\` with the draft's flags): never a full render for a one-scene note. Then answer ${note ? "it" : "each note"} with \`launchclip notes done <id> ${project} --reply "what changed"\`. The skill's sections "The storyboard, before a render" and "A note on a rendered draft" say the same in full.`
     ]
   }[kind];
-  if (!steps) throw Object.assign(new Error("an agent task is make, plan, approve or note"), { status: 400 });
+  if (!steps) throw Object.assign(new Error("an agent task is make, plan, build, approve or note"), { status: 400 });
   return [steps[0], "", skill, "", ...steps.slice(1), "", NEVER, ""].join("\n");
 }
 

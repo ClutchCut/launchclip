@@ -4,7 +4,7 @@
 // it makes and a project's renders and screenshots, and nothing else. The
 // review page writes notes (src/studio/notes.js); every request that writes
 // must come from a page this server served. With --lan it also answers other
-// devices on the local network, and gives them the shoot sheet and nothing else.
+// devices on the local network, and gives them the shot list and nothing else.
 import { createWriteStream, existsSync } from "node:fs";
 import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
@@ -22,7 +22,8 @@ import { createShootJobs } from "./shoot_jobs.js";
 import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, onPath, readAgent, runAgent } from "./agent.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
-import { acceptChange, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
+import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
+import { videoCards } from "../shoot/cards.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -60,7 +61,7 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 export function lanAddresses(interfaces = os.networkInterfaces()) {
   return Object.values(interfaces).flat().filter((entry) => entry && entry.family === "IPv4" && !entry.internal).map((entry) => entry.address);
 }
-// What another device may ask for: the shoot sheet page, what it loads, and its data. Reads only.
+// What another device may ask for: the shot list page, what it loads, and its data. Reads only.
 // A dropped file may be a long recording; anything larger is copied into the folder by hand.
 const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
@@ -205,7 +206,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     const remote = !LOOPBACK.has(request.socket.remoteAddress);
     if (remote) {
       if (!lan.some((address) => request.headers.host === `${address}:${port}`)) throw fail(403, "this server answers its own addresses only");
-      if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shoot sheet only; everything else is on the computer running the studio");
+      if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shot list only; everything else is on the computer running the studio");
     } else if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     if (!reading && !writeAllowed(request, port)) throw fail(403, "writes are accepted from the studio's own pages only");
 
@@ -217,10 +218,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const key = url.searchParams.get("b") ?? blocks[0]?.key;
         const block = blocks.find((entry) => entry.key === key);
         const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
-        if (!block) return json(response, 200, { local: !remote, blocks: list, block: null });
+        // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
+        const access = remote ? "list" : "full";
+        if (!block) return json(response, 200, { local: !remote, access, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
-        return json(response, 200, { local: !remote, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+        return json(response, 200, { local: !remote, access, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
       if (route === "/api/shoot/overview") {
         // The block home: where the block is, what to do next, and what a long job is saying.
@@ -241,7 +244,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const video = await blockVideo(found, url.searchParams.get("v"));
         const state = await storyboardState(video.dir);
         const { dir, ...shown } = video;
-        return json(response, 200, { video: shown, ...state, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
+        // The storyboard is there from the plan on: cards from the plan, the takes kept so far and, once planned, the planned scenes.
+        const [plan, taken, notes, files] = [await readPlan(found.dir), await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
+        const board = videoCards(plan, video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
+        return json(response, 200, { video: shown, ...state, stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
@@ -374,6 +380,16 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       if (!jobs.stop(found.dir)) throw fail(409, "nothing that can be stopped is running on this block");
       return json(response, 202, { job: jobs.get(found.dir) });
     }
+    if (request.method === "POST" && route === "/api/shoot/storyboard/note") {
+      // A note on a card. A video that is only a plan has no folder yet: the note makes it, so it can be said before anything else exists.
+      const video = await blockVideo(await block(url), url.searchParams.get("v"));
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the note is not JSON"); }
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw fail(400, "the note is not an object");
+      await mkdir(video.dir, { recursive: true });
+      const { note, mark, card, start, end } = fields;
+      return json(response, 201, await addNote(video.dir, { note, mark, scene: card, start, end, author: "page" }).catch((error) => { throw fail(400, error.message); }));
+    }
     const change = /^\/api\/shoot\/storyboard\/(accept|undo)$/.exec(route)?.[1];
     if (request.method === "POST" && change) {
       const video = await blockVideo(await block(url), url.searchParams.get("v"));
@@ -387,11 +403,11 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       // With an agent agreed to, the buttons that plan and render are its work: the page needs to know nothing more.
       const agent = await readAgent(env);
       if (agent) {
-        const approving = route.endsWith("/approve"), planned = approving ? await storyboardState(video.dir) : null;
-        if (planned && !planned.planned) throw fail(409, "this video has no storyboard to approve yet");
+        // Approved as planned scenes: render that plan. Approved as the plan's cards, before any scene is planned: build the video from the plan.
+        const approving = route.endsWith("/approve"), state = approving ? await storyboardState(video.dir) : null, planned = state?.planned ? state : null;
         const seen = url.searchParams.get("sha");
         if (planned && seen && seen !== planned.sha) throw fail(409, "the storyboard changed since this page showed it; look at it again, then approve");
-        return json(response, 202, { job: await startAgent(found, agent, approving ? "approve" : "plan", { video, sha: planned?.sha }) });
+        return json(response, 202, { job: await startAgent(found, agent, !approving ? "plan" : planned ? "approve" : "build", { video, sha: planned?.sha }) });
       }
       if (!adapters.make && !makeModelReady(env)) throw fail(409, "launchclip make has no model key on this computer; hand this to your agent instead (it needs no key)");
       const makeFlags = route.endsWith("/approve") ? ["--stop-after", "storyboard", "--approve", "storyboard"] : ["--stop-after", "storyboard"];
@@ -468,7 +484,7 @@ export function formatStudioSummary(result) {
     `gallery: ${result.url}`,
     result.review ? `review:  ${result.review}${result.projects.length > 1 ? ` (${result.projects.length} projects)` : ""}` : `review:  no project under ${result.workspace} yet (a folder with storyboard.json or renders/)`,
     ...(result.shoot ? [`shoot:   ${result.shoot}`] : []),
-    ...(result.phone ? [`phone:   ${result.phone} (the shoot sheet only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
+    ...(result.phone ? [`phone:   ${result.phone} (the shot list only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
     "notes left on the review page: launchclip notes list <project>",
     "Ctrl+C stops it"
   ].join("\n") + "\n";

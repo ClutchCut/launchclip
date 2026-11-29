@@ -1,6 +1,6 @@
 ---
 name: launchclip-shoot-block
-description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, shot list, shoot sheet, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
+description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, shot list, shot list, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
 ---
 
 # LaunchClip shoot block
@@ -14,7 +14,7 @@ finished drafts.
 <block>/
   ideas.json          the ideas proposed, their scores, which are picked
   shoot-plan.json     the videos, their scripts, the scenes to film   (the contract)
-  SHOOT-SHEET.md      the sheet, ordered by setup
+  SHOT-LIST.md      the sheet, ordered by setup
   footage/            files from the person's camera
   takes/              takes recorded in the studio's teleprompter
   takes.json          every take and the video and scene it belongs to
@@ -32,7 +32,7 @@ Every command reads the block folder and is safe to run again.
    to ten.
 2. **Scripts and the plan.** Write each picked video's script, check it, cut
    the filmed ones into scenes, and write `shoot-plan.json`.
-3. **The sheet.** `launchclip shoot sheet <block>`, then hand the person the
+3. **The sheet.** `launchclip shoot list <block>`, then hand the person the
    pages to film from.
 4. **Filming.** The person films. Faceless videos need no footage: start
    them now (step 6 with `--only`).
@@ -149,12 +149,12 @@ shot size and framing between a video's scenes so each cut reads as meant.
 ## 3 and 4. The sheet, and filming
 
 ```bash
-launchclip shoot sheet <block>
+launchclip shoot list <block>
 launchclip studio <block> --lan
 ```
 
-`shoot sheet` prints the sheet (every scene, grouped by setup, with the slate
-to say before each take and a time estimate) and writes `SHOOT-SHEET.md`.
+`shoot list` prints the sheet (every scene, grouped by setup, with the slate
+to say before each take and a time estimate) and writes `SHOT-LIST.md`.
 `studio` prints the addresses to give the person:
 
 - `shoot:` on the computer. **Overview** shows the five steps and the next

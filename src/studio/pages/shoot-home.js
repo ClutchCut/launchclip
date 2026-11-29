@@ -85,7 +85,9 @@ export function mountHome(root, ctx) {
           h("b", {}, video.title),
           h("span", { class: video.state === "made" ? "good" : video.state === "ready" ? "ready" : "" },
             video.kind === "filmed" && video.state !== "made" ? `${video.filmed} of ${video.scenes} ${video.scenes === 1 ? "scene" : "scenes"}${video.broll_to_film ? ` · ${video.broll_to_film} B-roll ${video.broll_to_film === 1 ? "shot" : "shots"} to film` : ""}${video.state === "ready" ? " · ready to make" : video.state === "changed" ? " · changed since its draft" : ""}` : waiting[video.state] ?? video.state),
-          video.render ? h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null))) : null));
+          h("div", { class: "row-actions" },
+            h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard"),
+            video.render ? h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null)))) : null));
     // Enter does the highlighted thing, when it is a button.
     key = (event) => {
       if (event.key !== "Enter" || event.metaKey || event.ctrlKey || /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(event.target.tagName)) return;
@@ -162,10 +164,10 @@ export function mountFilm(root, ctx) {
           h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter")),
         h("div", { class: "way" },
           h("small", {}, "Phone or camera"), h("b", {}, "Film it yourself, with cue cards"),
-          h("p", {}, "Open the cue cards on your phone, or print the shoot sheet. Say the slate before each take, then drop the files into this block and press Sort footage."),
+          h("p", {}, "Open the cue cards on your phone, or print the shot list. Say the slate before each take, then drop the files into this block and press Sort footage."),
           h("ul", {}, h("li", {}, "Does not use this computer's camera."),
             overview.phone ? h("li", {}, "Phone on the same wifi: ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, ""))) : h("li", {}, "To open the cards on a phone, start the studio with ", h("code", {}, "--lan"), "; it then shows the address here.")),
-          h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shoot sheet")))),
+          h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")))),
       drop));
   }
 
@@ -198,9 +200,8 @@ export function mountDrafts(root, ctx) {
         h("span", {}, video.state === "waiting" && video.why ? `Waiting: ${video.why}` : said[video.state] ?? video.state),
         h("div", { class: "row-actions" },
           video.render ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null,
-          // Planned and nothing rendered: the storyboard is the thing to look at. Rendered too: it is still there to change the plan.
-          video.planned ? h("button", { class: `btn${video.render ? "" : " primary"}`, type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, video.render ? "Storyboard" : "Check the storyboard")
-            : video.state === "ready" ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Plan a storyboard first") : null)))),
+          // The storyboard is the whole video from the plan on: it is always there, and is the thing to open until there is a draft.
+          h("button", { class: `btn${video.render ? "" : " primary"}`, type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard"))))),
       drafts.length ? null : h("p", {}, h("button", { class: "btn", type: "button", onclick: () => ctx.setView("overview") }, "Open the Overview"))));
   }).catch(ctx.showError);
   return () => { gone = true; };

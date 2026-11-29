@@ -8,7 +8,7 @@ once. Everything runs on your machine.
 my-block/
   ideas.json          the ideas proposed, their scores, and which are picked
   shoot-plan.json     the videos, their scripts, and the scenes to film
-  SHOOT-SHEET.md      the sheet, written by `launchclip shoot sheet`
+  SHOT-LIST.md      the sheet, written by `launchclip shoot list`
   footage/            the files from your camera
   takes.json          every take, and the video and scene it belongs to
   INGEST-REPORT.md    what matched, what is unclear, what is still to film
@@ -182,15 +182,15 @@ Every other mistake (a scene in a setup that does not exist, a B-roll phrase
 that is not in its scene, too many words for the seconds given) is listed in
 the same pass. A block holds up to 20 videos.
 
-## The shoot sheet
+## The shot list
 
 ```bash
-launchclip shoot sheet my-block
+launchclip shoot list my-block
 ```
 
 merges every video's scenes into one sheet **ordered by setup**: everything
 filmed at the desk, then everything filmed at the gate, whichever videos the
-scenes belong to. It prints the sheet and writes `SHOOT-SHEET.md`.
+scenes belong to. It prints the sheet and writes `SHOT-LIST.md`.
 
 Each scene has a **slate**, the words to say out loud before the take:
 `"video one, scene three"`. Videos and scenes keep their number from the plan,
@@ -214,7 +214,7 @@ launchclip studio my-block --lan
 
 ```text
 shoot:   http://127.0.0.1:4400/shoot?b=my-block
-phone:   http://192.168.0.20:4400/shoot?b=my-block (the shoot sheet only, for devices on this network)
+phone:   http://192.168.0.20:4400/shoot?b=my-block (the shot list only, for devices on this network)
 ```
 
 Open the `phone:` address on a phone or tablet on the same Wi-Fi and stand it
@@ -228,7 +228,7 @@ beside the camera.
   **Print** prints it, a setup to a page.
 
 Without `--lan` the studio answers on `127.0.0.1` only. With it, another
-device is given the shoot sheet and nothing else: it cannot open the gallery,
+device is given the shot list and nothing else: it cannot open the gallery,
 a project or a render, and it cannot change anything.
 
 The phone page shows the sheet; it does not record. A phone's browser does not
@@ -249,18 +249,33 @@ two ways to film side by side. **Open the teleprompter** takes the whole
 window:
 
 1. Press `Space` to turn on the camera. The browser asks once for the camera
-   and microphone. The preview shows the part of the picture a tall video
-   keeps, between two dashed lines: stay inside it.
-2. Press `Space` to record. After a count of three the scene's lines move at
-   your pace, the sentence to say now at full brightness beside the lens.
+   and microphone. The picture fills the window, behind the lines, darkened
+   where the words are so they read over a bright room. For a vertical video
+   two dashed lines mark the part that is kept: stay inside them.
+2. Press `Space` to record. After a count of three in the middle of the
+   window the scene's lines move at your pace, the sentence to say now at
+   full brightness. While it records the window has a red border and a `REC`
+   badge with the time.
 3. Press `Space` again to **keep the take and move to the next scene**. The
    take is saved while you carry on. `R` throws the take away and starts the
    scene again; `P` keeps it as a pickup (a part said again, used after the
    main take) and stays on the scene; `Esc` stops without keeping.
 4. `[` and `]` change the speed, `-` and `+` the text size, the up and down
    arrows move the current sentence, the left and right arrows change scene.
-   The text can be mirrored for a glass in front of the lens. Every setting,
-   and the scene you were on, is still there after a refresh.
+
+**On a prompter's display.** Drag the window to the display in front of the
+lens. `F` is the clean view: only the picture, the lines, the recording state
+and the scene; the controls come back while the mouse moves, or with `F` or
+`Esc`. `Shift` `F` makes that window full screen. The text and the picture
+follow the window's size and shape; in a tall window the kept part of a
+vertical video fills it.
+
+**Settings** (`S`) open at the side and close again: speed, text size, how
+the lines move (`T`), what is behind the text (`B`: the picture, or plain
+black for beam-splitter glass in a bright room), mirrored text for a glass
+(`M`), a mirrored picture (`V`), the camera and microphone, and the takes of
+the scene. The recording itself is never mirrored. Every setting, and the
+scene you were on, is still there after a refresh.
 
 A kept take is saved to `my-block/takes/` as an MP4 and filed under its video
 and scene straight away: no slate, no ingest. The scroll is **timed** or **by
@@ -439,24 +454,38 @@ to your own agent, after asking once and showing the command it starts
 ([The studio](studio.md#your-agent-started-from-the-page)). With no agent on
 the computer the page gives you the sentence to paste into yours.
 
-## Check the storyboard before it renders
+## The storyboard: the whole video, from the plan to the draft
 
-A video that is planned but not rendered can be looked at first. In the
-studio, **Drafts** shows **Check the storyboard** on such a video: each scene
-is a frame of the live preview, with its time range and what is said in it.
-Click a scene and say what should change. That is a note on the scene, the
-same notes the review page keeps, and your agent reads it with `launchclip
-notes list`. When the agent has changed the plan and answered, the reply and
-the changed frame appear on the page by themselves, with **Looks right** and
-**Undo**. Undo puts the plan back as it was before that change (and before
-any change made after it). Nothing is rendered until **Approve and make the
-video** (`Shift` `Enter`).
+Every video of a block has a **Storyboard** from the moment it is planned. It
+is the video card by card, in the order the viewer sees it. Each card says
+what is said, what is on screen, and where the picture comes from:
 
-A video is planned by `launchclip make ... --stop-after storyboard` (the
-page's **Plan a storyboard first** does this for one video when `launchclip
-make` has a model set up) or by an agent ending its build with `launchclip
-finish <project> --plan-only`. Without a model on this computer, approving
-leaves an approval note for the agent instead of starting a render.
+| Card | Means |
+|---|---|
+| You, to camera | A scene you film. It shows its take once there is one. |
+| B-roll you film | A shot you collect, under the phrase it plays over. |
+| B-roll from the library | Found for you. |
+| Graphic | A motion or drawn scene, made for you. |
+| Voice and pictures | A line of a faceless video. |
+
+The **shot list** is the same cards, those you film or collect, grouped by
+where you film them. The storyboard says how many are done and opens it.
+
+Click a card to **Keep** it (`K`) or **Change** it (`C`): a change is a note
+on that card, the same notes the review page keeps, and your agent reads it
+with `launchclip notes list`. One button follows the video: **Film these**
+while a scene is still to film, then **Make my video**, then **Open the
+draft**. B-roll still to collect never holds the video back.
+
+Before the video is planned the cards are the plan in words. Once it is
+planned (`launchclip make ... --stop-after storyboard`, or an agent ending
+its build with `launchclip finish <project> --plan-only`) each card is a
+frame of the live preview, and the scenes the plan added (a title, a list, a
+figure) are cards too. When the agent has changed the plan and answered a
+note, the reply and the changed frame appear by themselves, with **Looks
+right** and **Undo**; undo puts the plan back as it was before that change
+(and before any change made after it). Nothing is rendered on this screen at
+any stage, so a round of changes takes seconds.
 
 ## The draft and its timeline
 

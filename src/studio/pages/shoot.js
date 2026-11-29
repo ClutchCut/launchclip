@@ -1,6 +1,6 @@
 // The Shoot section of the studio: one block (a sitting of several videos)
 // at a time. This file is the shell every device gets: the block's row under
-// the studio's bar, the cue cards (one scene a screen) and the shoot sheet
+// the studio's bar, the cue cards (one scene a screen) and the shot list
 // (the whole block on a page that prints). The views that change things
 // (the block home, Film, the teleprompter, Takes, Drafts) are loaded on the
 // computer running the studio only; another device is given the cue cards.
@@ -9,6 +9,8 @@ import { h, icon } from "/static/dom.js";
 const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
 const query = new URLSearchParams(location.search);
 const LOCAL_VIEWS = ["overview", "film", "takes", "drafts", "teleprompter", "storyboard", "draft"], ANY_VIEWS = ["cards", "sheet"];
+// What the server says this device may use: every page and action, or the cue cards and the shot list only.
+const full = () => data?.access === "full";
 let data = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
 
 export const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
@@ -31,10 +33,10 @@ function setView(next, { replace = false, video = null } = {}) {
 addEventListener("popstate", () => { view = new URLSearchParams(location.search).get("view"); if (data) { settleView(); paint(); } });
 
 function settleView() {
-  const allowed = data.local ? [...LOCAL_VIEWS, ...ANY_VIEWS] : ANY_VIEWS;
+  const allowed = full() ? [...LOCAL_VIEWS, ...ANY_VIEWS] : ANY_VIEWS;
   // Without a plan there is nothing to film from: the block home says what is missing.
-  if (!sheet) view = data.local ? "overview" : "cards";
-  else if (!allowed.includes(view)) view = data.local ? "overview" : "cards";
+  if (!sheet) view = full() ? "overview" : "cards";
+  else if (!allowed.includes(view)) view = full() ? "overview" : "cards";
 }
 
 // The block's own row, under the studio's bar: which block, where it stands, and its places.
@@ -45,9 +47,9 @@ function paintBlockbar(state) {
   blockbar.hidden = false;
   blockbar.replaceChildren(
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
-    data.local
+    full()
       ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts", ["drafts", "storyboard", "draft"].includes(view)))
-      : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shoot sheet")));
+      : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shot list")));
 }
 /** A view says where the block stands, in the block's row. */
 function setState(text) { const el = document.getElementById("blockstate"); if (el) el.textContent = text; }
@@ -99,8 +101,8 @@ function endCard() {
   return h("div", { class: "card end-card" },
     h("h2", {}, left ? `${left} ${left === 1 ? "scene" : "scenes"} left to film` : "That is every scene"),
     toFilm.length ? h("div", {}, h("p", {}, "B-roll to film before you pack up:"), h("ul", {}, toFilm.map((request) => h("li", {}, h("strong", {}, `“${request.slate}” `), request.what, h("small", {}, `${request.why} · under “${request.under}”`))))) : null,
-    h("p", {}, data.local ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Film page, or into the block's footage folder, and press Sort footage."),
-    data.local ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("film") }, "Add the footage")) : null);
+    h("p", {}, full() ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Film page, or into the block's footage folder, and press Sort footage."),
+    full() ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("film") }, "Add the footage")) : null);
 }
 
 function paintCards() {
@@ -127,10 +129,10 @@ function mainAction() {
   go(at + 1);
 }
 
-// The shoot sheet: the whole block on one page, and the page that prints.
+// The shot list: the whole block on one page, and the page that prints.
 function paintSheet() {
   const filmed = sheet.videos.filter((video) => video.kind === "filmed"), faceless = sheet.videos.length - filmed.length;
-  setState("Shoot sheet · everything filmed in one place is together");
+  setState("Shot list · everything filmed in one place is together");
   root.replaceChildren(h("main", { class: "sheet" },
     h("div", { class: "sheet-top" }, h("h1", {}, sheet.title), h("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print")),
     h("p", { class: "sum" }, `${filmed.length} to film · ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"} · about ${sheet.estimate.minutes} minutes${faceless ? ` · ${faceless} faceless, nothing to film` : ""}`),
@@ -194,8 +196,8 @@ async function load() {
   data = await response.json();
   if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
   // Another device is given the cue cards and the sheet only: the studio's other pages stay on the computer.
-  if (!data.local) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; document.body.classList.add("remote"); }
-  if (data.blocks.length > 1 && data.local) {
+  if (!full()) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; document.body.classList.add("remote"); }
+  if (data.blocks.length > 1 && full()) {
     picker.hidden = false;
     picker.replaceChildren(...data.blocks.map((block) => h("option", { value: block.key, selected: block.key === data.block?.key }, block.name)));
     picker.onchange = () => { location.search = `?b=${encodeURIComponent(picker.value)}`; };
@@ -210,7 +212,7 @@ async function load() {
     steps.push({ type: "end" });
     memory = { done: {}, at: 0, ...store.read() };
     at = Math.min(Number(memory.at) || 0, steps.length - 1);
-  } else if (!data.local) {
+  } else if (!full()) {
     root.replaceChildren(h("div", { class: "problem" }, h("h3", {}, "This block has no plan to film from yet"), h("p", {}, "The cue cards appear here once its plan is written, on the computer running the studio.")));
     paintBlockbar();
     return;

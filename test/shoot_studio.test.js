@@ -42,23 +42,27 @@ async function cli(...argv) {
   return { out, code };
 }
 
-test("shoot plan and shoot sheet read the block, and a plan that cannot be filmed stops both", async () => {
+test("shoot plan and shot list read the block, and a plan that cannot be filmed stops both", async () => {
   const { block } = await workspace();
   assert.match((await cli("shoot", "plan", block)).out, /Stable week: the plan can be filmed\.\n  video 1  filmed   short-form     Three feeding mistakes \(3 scenes\)/);
-  const sheet = await cli("shoot", "sheet", block);
+  const sheet = await cli("shoot", "list", block);
   assert.match(sheet.out, /## Setup 2: Yard gate/);
   assert.equal(await readFile(path.join(block, SHEET_FILE), "utf8"), sheet.out.split("\nwritten to ")[0]);
-  assert.equal(JSON.parse((await cli("shoot", "sheet", block, "--json")).out).sheet.estimate.minutes, 12);
+  assert.equal(JSON.parse((await cli("shoot", "list", block, "--json")).out).sheet.estimate.minutes, 12);
+  // The old word still runs it, and a list written under the old name is replaced, not left beside the new one.
+  await writeFile(path.join(block, "SHOOT-SHEET.md"), "old");
+  assert.equal((await cli("shoot", "sheet", block)).out, sheet.out);
+  assert.deepEqual((await readdir(block)).filter((name) => /SHEET|LIST/.test(name)), ["SHOT-LIST.md"]);
 
   const broken = samplePlan();
   broken.videos[0].scenes.pop();
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(broken));
-  await assert.rejects(cli("shoot", "sheet", block), /shoot-plan\.json cannot be filmed yet \(1 problem\):\n  - video feed: the scenes do not say the script word for word: the script goes on after the last scene/);
+  await assert.rejects(cli("shoot", "list", block), /shoot-plan\.json cannot be filmed yet \(1 problem\):\n  - video feed: the scenes do not say the script word for word: the script goes on after the last scene/);
   await assert.rejects(cli("shoot", "plan", path.dirname(block)), /is not a shoot block: it has no shoot-plan\.json/);
-  await assert.rejects(cli("shoot", "film", block), /launchclip shoot ideas\|pick\|plan\|sheet/);
+  await assert.rejects(cli("shoot", "film", block), /launchclip shoot ideas\|pick\|plan\|list/);
 });
 
-test("the studio serves the shoot sheet of each block, and a broken plan as its problems", async (t) => {
+test("the studio serves the shot list of each block, and a broken plan as its problems", async (t) => {
   const { root, block } = await workspace();
   const studio = await startStudio(root, { port: 0, open: false });
   t.after(() => studio.close());
@@ -66,14 +70,17 @@ test("the studio serves the shoot sheet of each block, and a broken plan as its 
   assert.equal(studio.phone, null);
   const get = (target, options) => request("127.0.0.1", studio.port, target, { headers: { host: `127.0.0.1:${studio.port}` }, ...options });
   assert.match((await get("/shoot")).raw, /<script type="module" src="\/static\/shoot\.js">/);
+  // The teleprompter and the file its decisions live in are served to the computer itself.
+  for (const target of ["/static/record.js", "/static/teleprompter-logic.js"]) assert.equal((await get(target)).status, 200, target);
   const data = (await get("/api/shoot")).json;
+  assert.equal(data.access, "full");
   assert.deepEqual([data.local, data.blocks, data.block.sheet.setups.map((setup) => setup.items.length)], [true, [{ key: "week", name: "week" }], [2, 3]]);
   assert.equal((await get("/api/shoot?b=nope")).json.block, null);
   await writeFile(path.join(block, PLAN_FILE), "{");
   assert.match((await get("/api/shoot?b=week")).json.block.error, /shoot-plan\.json is not JSON/);
 });
 
-test("with --lan another device gets the shoot sheet, read-only, and nothing else", async (t) => {
+test("with --lan another device gets the shot list, read-only, and nothing else", async (t) => {
   const [address] = lanAddresses();
   if (!address) return t.skip("this machine has no local network address");
   const { root } = await workspace();
@@ -84,7 +91,8 @@ test("with --lan another device gets the shoot sheet, read-only, and nothing els
   assert.equal(studio.phone, `http://${address}:${studio.port}/shoot?b=week`);
   const far = (target, options = {}) => request(address, studio.port, target, options);
   for (const target of ["/shoot", "/static/shoot.js", "/static/shoot.css", "/static/dom.js", "/static/studio.css"]) assert.equal((await far(target)).status, 200, target);
-  assert.equal((await far("/api/shoot")).json.local, false);
+  // Another device is told it has the list only, which is what the page then shows.
+  assert.deepEqual([(await far("/api/shoot")).json.local, (await far("/api/shoot")).json.access], [false, "list"]);
   for (const target of ["/", "/review", "/api/projects", "/api/project?p=video", "/media/renders/draft.mp4?p=video", "/static/review.js", "/api/catalogue", "/shoot/../review", "/static/shoot.js/../review.js"]) assert.equal((await far(target)).status, 403, target);
   assert.equal((await far("/api/shoot", { method: "POST", headers: { origin: `http://${address}:${studio.port}` } })).status, 403);
   // Another site's name pointed at this address is refused.
@@ -232,7 +240,7 @@ test("the block home's routes: the overview, footage dropped on the page, and so
 
   // Another device gets none of it, and none of the pages that drive it.
   const [address] = lanAddresses();
-  if (address) for (const target of ["/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/record.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
+  if (address) for (const target of ["/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/record.js", "/static/teleprompter-logic.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
   if (address) assert.equal((await request(address, studio.port, "/api/shoot/footage?b=week&name=a.mp4", { method: "POST", headers: { origin: `http://${address}:${studio.port}` }, body: "x" })).status, 403);
 });
 

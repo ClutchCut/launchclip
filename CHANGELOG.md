@@ -2,8 +2,30 @@
 
 ## Unreleased
 
+### Changed
+
+- The shoot sheet is now the **shot list**, everywhere a person reads it:
+  the studio's pages, `launchclip shoot list` (`shoot sheet` still runs it),
+  the file it writes (`SHOT-LIST.md`; a `SHOOT-SHEET.md` from before is
+  replaced by it), the guide and the skills.
+
 ### Added
 
+- One storyboard per video, from the plan to the draft. Every video of a
+  shoot block has a Storyboard from the moment it is planned: a card for
+  each thing the viewer sees, saying what is said, what is on screen and
+  where the picture comes from (you to camera, B-roll to collect, library,
+  graphic, faceless voice). Cards show their take once filmed and become
+  live frames once the video is planned. Each card has Keep and Change, and
+  one button follows the stage: Film these, Make my video, Open the draft.
+  The shot list is the same cards, those to film or collect.
+- Teleprompter: the camera's picture fills the window behind the lines, so
+  the window can sit on a prompter's display in front of the lens. A clean
+  view (`F`) leaves only the picture, the lines, the recording state and the
+  scene, and the browser's full screen is one key away (`Shift` `F`). The
+  settings collapse to the side (`S`); plain black behind the text (`B`) is
+  there for beam-splitter glass. Text and picture follow the window's size
+  and shape, and a red border and a `REC` badge show a take is running.
 - Studio, Shoot section: the draft with its timeline. A rendered video
   plays above rows of scenes, graphics and voice; the selected scene lists
   what is on screen, each item one click from a note about it. When the

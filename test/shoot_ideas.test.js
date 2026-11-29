@@ -126,7 +126,7 @@ test("shoot ideas, pick and plan --write from the command line", async () => {
   assert.match(out, /2 picked/);
   out = "";
   await runCli(["shoot", "plan", block, "--write", "--setups", "My desk by the window", "--duration", "30"], io);
-  assert.match(out, /^written: .*shoot-plan\.json\n(note: the script of .*\n)*next: launchclip shoot sheet /);
+  assert.match(out, /^written: .*shoot-plan\.json\n(note: the script of .*\n)*next: launchclip shoot list /);
   out = "";
   await runCli(["shoot", "plan", block], io);
   assert.match(out, /video 1 {2}filmed {3}short-form {5}The gate latch trick \(1 scenes\)\n {2}video 2 {2}faceless data-explainer What a vet bill hides/);

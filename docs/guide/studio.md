@@ -193,12 +193,12 @@ launchclip notes done n1 out/my-video --reply "Chart now builds under the line t
 The file format, and how to feed notes in from somewhere else, are in
 [REVIEW_NOTES.md](../REVIEW_NOTES.md).
 
-## The shoot sheet
+## The shot list
 
 A workspace with a [shoot block](shoot-block.md) gets a third section,
 **Shoot**. The block's title and its own tabs sit under the studio's bar:
 **Overview** (the five steps of the block and the next thing to do), **Film**
-(the teleprompter, or cue cards and the shoot sheet for a phone or camera, and
+(the teleprompter, or cue cards and the shot list for a phone or camera, and
 a place to drop footage), **Takes** (what needs you first, then every scene
 and what is ready to make) and **Drafts**. A video that is planned and not
 yet rendered opens as its **storyboard**: scenes as live frames, notes on a
