@@ -4,6 +4,12 @@
 
 ### Added
 
+- Shoot blocks: a plan can say the shape of its videos (`"aspect": "9:16"`).
+  The shoot sheet and cue cards then say how to hold the camera, `launchclip
+  shoot make` gives the shape to every video, and a recording filmed the
+  other way round is measured: how much of the picture a crop keeps and how
+  much of it the presenter's head would fill, with what to do about it.
+
 - The studio gallery covers more of the kit and is lighter to use. New
   sections: styles (each built-in style's preview reel), text effects,
   backgrounds (WebGL ones included), end-card layouts, characters, fonts,

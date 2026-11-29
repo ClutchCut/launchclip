@@ -160,6 +160,15 @@ to say before each take and a time estimate) and writes `SHOOT-SHEET.md`.
   own camera and **says the slate before each take** ("video three, scene
   two"; "video three, b-roll one").
 
+Put the videos' shape in the plan (`"aspect": "9:16"` for shorts): the sheet
+then tells the person to film upright, and `shoot make` measures any
+recording filmed the other way. When it reports that the head would fill the
+crop, do not crop into the face: in that video's storyboard keep the whole
+recording in view with `"sections": [{"id": "all", "start": 0, "end":
+<duration>, "layout": "stacked", "side": "bottom", "share": 0.45, "panel":
+"bg"}]` and `"fit": "contain"` on the base. When it gives a point instead,
+use it as `base.focus`.
+
 Tell the person the estimate and which way of filming suits them. The studio
 runs until stopped; start it in the background and leave it running.
 
