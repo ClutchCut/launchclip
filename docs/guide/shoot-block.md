@@ -434,6 +434,25 @@ Each project gets its joined recording (or voiceover), any B-roll and a
 agent then makes each video in its folder the way it makes any video from a
 recording.
 
+## Check the storyboard before it renders
+
+A video that is planned but not rendered can be looked at first. In the
+studio, **Drafts** shows **Check the storyboard** on such a video: each scene
+is a frame of the live preview, with its time range and what is said in it.
+Click a scene and say what should change. That is a note on the scene, the
+same notes the review page keeps, and your agent reads it with `launchclip
+notes list`. When the agent has changed the plan and answered, the reply and
+the changed frame appear on the page by themselves, with **Looks right** and
+**Undo**. Undo puts the plan back as it was before that change (and before
+any change made after it). Nothing is rendered until **Approve and make the
+video** (`Shift` `Enter`).
+
+A video is planned by `launchclip make ... --stop-after storyboard` (the
+page's **Plan a storyboard first** does this for one video when `launchclip
+make` has a model set up) or by an agent ending its build with `launchclip
+finish <project> --plan-only`. Without a model on this computer, approving
+leaves an approval note for the agent instead of starting a render.
+
 ## Review
 
 The drafts are ordinary projects, so they appear on the

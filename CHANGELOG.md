@@ -4,6 +4,13 @@
 
 ### Added
 
+- Studio, Shoot section: a storyboard before rendering. A planned video
+  opens as its scenes, each a frame of the live preview with its time range.
+  A note on a scene goes to the agent through the notes store; the reply and
+  the changed frame come back without a reload, with Looks right and Undo on
+  each change (undo restores the plan files kept from before it). Approve
+  and make renders the plan in the project. `launchclip shoot make` passed
+  `--stop-after storyboard` now reports the video as planned, not failed.
 - Studio, Shoot section: one flow through a block. The block's title, state
   and tabs (Overview, Film, Takes, Drafts) sit under the studio's bar. The
   Overview shows the five steps with where each stands and one next action;

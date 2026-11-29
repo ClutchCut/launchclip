@@ -2,6 +2,7 @@
 // plan, film, sort footage, make and review) each with its state in a line
 // and what moves it forward, the videos of the block, and what a make would
 // need. Read from the block folder every time; nothing is kept in memory.
+import { existsSync } from "node:fs";
 import { readFile, statfs } from "node:fs/promises";
 import path from "node:path";
 import { FOOTAGE_DIR, readTakes, takesReport } from "./takes.js";
@@ -54,7 +55,9 @@ export async function blockOverview(block, options = {}) {
       id: video.id, n: video.n, title: video.title, kind: video.kind, format: video.format, seconds: video.seconds, scenes: video.scenes,
       filmed: mine ? mine.scenes.filter((scene) => scene.chosen.length).length : 0, broll_to_film: brollToFilm,
       state: state.state === "ready" && state.render && state.stale ? "changed" : state.state, why: state.why,
-      render: state.render ? path.relative(block, state.render).split(path.sep).join("/") : null, project: `videos/${video.id}`
+      render: state.render ? path.relative(block, state.render).split(path.sep).join("/") : null, project: `videos/${video.id}`,
+      // Planned and playable, nothing rendered from this plan yet: its storyboard can be checked first.
+      planned: existsSync(path.join(state.project, "PLAYER-MANIFEST.json"))
     };
   });
   const ready = made.filter((video) => video.state === "ready");

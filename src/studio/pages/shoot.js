@@ -8,7 +8,7 @@ import { h, icon } from "/static/dom.js";
 
 const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
 const query = new URLSearchParams(location.search);
-const LOCAL_VIEWS = ["overview", "film", "takes", "drafts", "teleprompter"], ANY_VIEWS = ["cards", "sheet"];
+const LOCAL_VIEWS = ["overview", "film", "takes", "drafts", "teleprompter", "storyboard"], ANY_VIEWS = ["cards", "sheet"];
 let data = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
 
 export const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
@@ -19,9 +19,11 @@ const store = {
 };
 
 /** Go to a view of the block. The address keeps it, so a refresh or the back button lands in the same place. */
-function setView(next, { replace = false } = {}) {
+function setView(next, { replace = false, video = null } = {}) {
   view = next;
   const url = new URL(location.href);
+  // Which video a view is about (the storyboard) rides in the address too.
+  if (video) url.searchParams.set("v", video); else url.searchParams.delete("v");
   url.searchParams.set("view", view);
   history[replace ? "replaceState" : "pushState"](null, "", url);
   paint();
@@ -44,7 +46,7 @@ function paintBlockbar(state) {
   blockbar.replaceChildren(
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
     data.local
-      ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts"))
+      ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts", view === "drafts" || view === "storyboard"))
       : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shoot sheet")));
 }
 /** A view says where the block stands, in the block's row. */
@@ -171,6 +173,7 @@ function paint() {
   else if (view === "drafts") mount("/static/shoot-home.js", "mountDrafts");
   else if (view === "takes") mount("/static/shoot-takes.js", "mountTakes");
   else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
+  else if (view === "storyboard") mount("/static/shoot-storyboard.js", "mountStoryboard");
 }
 
 function empty() {

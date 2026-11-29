@@ -16,7 +16,7 @@ const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds
 // A long job the page started, shown where it was started: what it is doing now, then how it ended.
 function jobPanel(job, { onDone } = {}) {
   if (!job) return null;
-  const what = job.kind === "sort" ? "Sorting the footage" : "Making the videos";
+  const what = job.kind === "sort" ? "Sorting the footage" : job.kind === "plan" ? "Planning the storyboard" : "Making the videos";
   if (job.running) return h("div", { class: "job running", role: "status" }, h("b", {}, `${what}…`), h("span", {}, job.lines.at(-1) ?? "starting"), h("small", {}, "This runs on this computer. You can carry on; this page keeps up."));
   if (job.error) return h("div", { class: "job failed", role: "alert" }, h("b", {}, `${what} stopped`), h("pre", {}, job.error));
   if (job.kind === "make" && job.result) {
@@ -179,7 +179,11 @@ export function mountDrafts(root, ctx) {
       h("div", { class: "list" }, overview.videos.map((video) => h("div", { class: "video" },
         h("small", {}, `Video ${video.n} · ${video.kind}`), h("b", {}, video.title),
         h("span", {}, video.state === "waiting" && video.why ? `Waiting: ${video.why}` : said[video.state] ?? video.state),
-        video.render ? h("a", { class: "btn primary", href: `/review?p=${encodeURIComponent(ctx.key === "." ? video.project : `${ctx.key}/${video.project}`)}` }, "Review the draft") : null))),
+        h("div", { class: "row-actions" },
+          video.render ? h("a", { class: "btn primary", href: `/review?p=${encodeURIComponent(ctx.key === "." ? video.project : `${ctx.key}/${video.project}`)}` }, "Review the draft") : null,
+          // Planned and nothing rendered: the storyboard is the thing to look at. Rendered too: it is still there to change the plan.
+          video.planned ? h("button", { class: `btn${video.render ? "" : " primary"}`, type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, video.render ? "Storyboard" : "Check the storyboard")
+            : video.state === "ready" ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Plan a storyboard first") : null)))),
       drafts.length ? null : h("p", {}, h("button", { class: "btn", type: "button", onclick: () => ctx.setView("overview") }, "Open the Overview"))));
   }).catch(ctx.showError);
   return () => { gone = true; };
