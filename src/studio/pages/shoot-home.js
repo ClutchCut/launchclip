@@ -71,7 +71,7 @@ export function mountHome(root, ctx) {
           h("b", {}, video.title),
           h("span", { class: video.state === "made" ? "good" : video.state === "ready" ? "ready" : "" },
             video.kind === "filmed" && video.state !== "made" ? `${video.filmed} of ${video.scenes} ${video.scenes === 1 ? "scene" : "scenes"}${video.broll_to_film ? ` · ${video.broll_to_film} B-roll ${video.broll_to_film === 1 ? "shot" : "shots"} to film` : ""}${video.state === "ready" ? " · ready to make" : video.state === "changed" ? " · changed since its draft" : ""}` : waiting[video.state] ?? video.state),
-          video.render ? h("a", { class: "btn quiet", href: `/review?p=${encodeURIComponent(ctx.key === "." ? video.project : `${ctx.key}/${video.project}`)}` }, "Review the draft") : null))) : null));
+          video.render ? h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null))) : null));
     // Enter does the highlighted thing, when it is a button.
     key = (event) => {
       if (event.key !== "Enter" || event.metaKey || event.ctrlKey || /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(event.target.tagName)) return;
@@ -175,12 +175,12 @@ export function mountDrafts(root, ctx) {
     const said = { ready: "Ready to make", waiting: "Waiting on footage", changed: "Its takes or script changed since this draft", made: "Draft made" };
     root.replaceChildren(h("main", { class: "drafts" },
       h("h1", {}, drafts.length ? "Watch each draft and say what should change" : "No drafts yet"),
-      h("p", { class: "lead" }, drafts.length ? "A draft opens on the review page: point at a scene or a moment and leave a note. Your agent picks the notes up and answers them there." : "A video appears here once it is made. The Overview shows what can be made now."),
+      h("p", { class: "lead" }, drafts.length ? "A draft opens with its timeline: click a scene and say what should change. Your agent changes that scene, renders it alone, and the draft here updates." : "A video appears here once it is made. The Overview shows what can be made now."),
       h("div", { class: "list" }, overview.videos.map((video) => h("div", { class: "video" },
         h("small", {}, `Video ${video.n} · ${video.kind}`), h("b", {}, video.title),
         h("span", {}, video.state === "waiting" && video.why ? `Waiting: ${video.why}` : said[video.state] ?? video.state),
         h("div", { class: "row-actions" },
-          video.render ? h("a", { class: "btn primary", href: `/review?p=${encodeURIComponent(ctx.key === "." ? video.project : `${ctx.key}/${video.project}`)}` }, "Review the draft") : null,
+          video.render ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null,
           // Planned and nothing rendered: the storyboard is the thing to look at. Rendered too: it is still there to change the plan.
           video.planned ? h("button", { class: `btn${video.render ? "" : " primary"}`, type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, video.render ? "Storyboard" : "Check the storyboard")
             : video.state === "ready" ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Plan a storyboard first") : null)))),
