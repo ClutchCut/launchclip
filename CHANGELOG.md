@@ -13,6 +13,14 @@
   in the background and shows the 9:16 guide; Takes puts what needs you
   first and says what is ready to make. Sorting and making run as jobs the
   page follows.
+- Sound in the studio gallery says what each sound is. Every row shows what
+  the audio measures as (length, hits, register, tone or noise, pitch
+  movement) and marks a sound whose measurements contradict its label. An
+  effect family's text is labelled "Use for", since it says when to use the
+  sound, not how it sounds. A palette is heard on five families in a row
+  where it used to play one low impact. A tick and a cross on each row flag a
+  sound as right or wrong with an optional few words; flags are saved as
+  `GALLERY-FLAGS.json` and `launchclip notes flags` lists them.
 - Shoot blocks: a plan can say the shape of its videos (`"aspect": "9:16"`).
   The shoot sheet and cue cards then say how to hold the camera, `launchclip
   shoot make` gives the shape to every video, and a recording filmed the

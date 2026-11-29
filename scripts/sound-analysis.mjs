@@ -4,6 +4,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
+// What a sound does over time (hits, attack, decay, pitch and brightness movement) and whether that fits its label.
+export { checkSound, describeShape, soundShape, toMono } from '../src/studio/sound_facts.js';
+
 const run = promisify(execFile);
 const RATE = 48000;
 const FFT = 2048;

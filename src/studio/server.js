@@ -20,6 +20,7 @@ import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
+import { readFlags, setFlag } from "./flags.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -241,6 +242,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         }
         return file(samples.root, path.relative(samples.root, target), request, kept(response));
       }
+      if (route === "/api/sound") return json(response, 200, await samples.facts(String(url.searchParams.get("kind")), String(url.searchParams.get("id"))));
+      if (route === "/api/flags") return json(response, 200, await readFlags(workspace));
       if (route === "/api/projects") {
         const all = await findProjects(workspace);
         return json(response, 200, { workspace: path.basename(workspace), projects: await Promise.all(all.map(async ({ key, dir }) => {
@@ -317,6 +320,13 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const { take, target, mark } = fields ?? {};
       if (typeof take !== "string" || (target !== undefined && typeof target !== "string")) throw fail(400, "an assignment names a take and where it goes");
       return json(response, 200, await assignTake(dir, take, target, mark === undefined ? {} : { mark }).catch((error) => { throw fail(400, error.message); }));
+    }
+    if (request.method === "POST" && route === "/api/flags") {
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the flag is not JSON"); }
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw fail(400, "the flag is not an object");
+      const { piece, verdict, note, measured } = fields;
+      return json(response, 200, { flag: await setFlag(workspace, { piece, verdict: verdict ?? null, note, measured }).catch((error) => { throw fail(400, error.message); }) });
     }
     const { dir } = await project(url);
     if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)).catch((error) => { throw fail(error.status ?? 400, error.message); }) });

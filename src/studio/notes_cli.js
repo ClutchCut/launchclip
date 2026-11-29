@@ -12,6 +12,7 @@ import { NOTES_FILE, addNote, findNoteProjects, formatNotes, readNotes, replyNot
  *   send [folder] [--wait seconds]   send each project's newest render to the review chat once, record the replies
  *   watch [folder]                   the same, until stopped
  *   chats                            the chats that have written to the bot, to allow-list one
+ *   flags [folder]                   what was flagged in the gallery as sounding wrong (or right)
  * io: {stdout, signal, channel (tests)}.
  */
 export async function runNotesCommand(args = [], flags = {}, io = {}) {
@@ -67,5 +68,10 @@ export async function runNotesCommand(args = [], flags = {}, io = {}) {
     const note = await addNote(rest[0] ?? ".", { note: flags.note, mark: flags.mark, scene: flags.scene, start: flags.start, end: flags.end, author: flags.author ?? "cli" });
     return { text: `${note.id} added to ${path.join(rest[0] ?? ".", NOTES_FILE)}\n`, json: note };
   }
-  throw new Error(`Unknown notes action: ${action}; use list, done or add`);
+  if (action === "flags") {
+    const { formatFlags, readFlags } = await import("./flags.js");
+    const { flags: all } = await readFlags(rest[0] ?? ".");
+    return { text: formatFlags(all), json: all };
+  }
+  throw new Error(`Unknown notes action: ${action}; use list, done, add or flags`);
 }
