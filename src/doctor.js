@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
+import { installCommand, missingPackages } from "./install_check.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { hyperframesToolInfo } from "./toolchain.js";
 import { DEFAULT_SUBJECT_MODEL, modelStatus, onnxRuntimeAvailable } from "./subject/models.js";
@@ -48,13 +49,16 @@ export async function diagnoseInstallation(options = {}) {
   // Local footage generation (--generate local:<workflow>): a ComfyUI server the user runs.
   const comfyui = await (options.comfyuiStatus ?? comfyuiStatus)(env);
   const rasterizer = await firstAvailable(["magick", "convert", "sips"], commandAvailable);
+  // Packages package.json lists that are not installed: a checkout pulled since its last npm install.
+  const notInstalled = (options.missingPackages ?? missingPackages)();
   const nodeSupported = nodeMajor >= MINIMUM_NODE_MAJOR;
   const coreReady = nodeSupported && missingPackageFiles.length === 0;
-  const renderToolsReady = ffmpeg && ffprobe;
+  const renderToolsReady = ffmpeg && ffprobe && notInstalled.length === 0;
   const apiCredentialConfigured = Boolean(env.OPENAI_API_KEY || env.ANTHROPIC_API_KEY);
   const issues = [];
   if (!nodeSupported) issues.push(`Node.js ${MINIMUM_NODE_MAJOR} or newer is required.`);
   if (missingPackageFiles.length) issues.push(`Installed package is missing ${missingPackageFiles.length} required file(s).`);
+  if (notInstalled.length) issues.push(`${notInstalled.length} package${notInstalled.length === 1 ? "" : "s"} a render needs ${notInstalled.length === 1 ? "is" : "are"} not installed (${notInstalled.slice(0, 3).join(", ")}${notInstalled.length > 3 ? ", …" : ""}). Run: ${installCommand()}`);
   if (!ffmpeg) issues.push("ffmpeg is required for local video rendering.");
   if (!ffprobe) issues.push("ffprobe is required for media inspection.");
 
@@ -70,7 +74,10 @@ export async function diagnoseInstallation(options = {}) {
     package: {
       root: PACKAGE_ROOT,
       complete: missingPackageFiles.length === 0,
-      missing: missingPackageFiles
+      missing: missingPackageFiles,
+      // Dependencies package.json lists that are not installed; `fix` is the command that installs them.
+      not_installed: notInstalled,
+      ...(notInstalled.length ? { fix: installCommand() } : {})
     },
     renderers: {
       hyperframes: hyperframesToolInfo(),
