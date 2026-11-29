@@ -283,6 +283,13 @@ export function sortTake(piece, plan) {
   // Several scenes in one take: cut it between them, if every part is clearly its scene.
   const slated = whole.by === "slate" ? whole.scenes[0] : null;
   const parts = runs.map((run) => single(run.from, run.to, run.scene, run.scene === slated && run === runs.find((entry) => entry.scene === slated) ? "slate" : "words"));
+  // Two parts cut from one recording never share audio: where their margins would overlap, both stop at the middle.
+  for (let i = 1; i < parts.length; i += 1) {
+    if (parts[i - 1].end <= parts[i].start) continue;
+    const middle = Math.round(((parts[i - 1].end + parts[i].start) / 2) * 100) / 100;
+    parts[i - 1].end = middle;
+    parts[i].start = middle;
+  }
   if ((!slated || runs[0].scene === slated) && parts.every((part) => part.score >= MATCH.SURE)) return parts;
   const names = said.map((id) => `${video.id}/${id}`);
   return [{ ...whole, status: "ambiguous", by: null, video: null, scenes: [], score: 0,

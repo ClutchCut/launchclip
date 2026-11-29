@@ -118,6 +118,17 @@ test("a cut never falls inside the take's last word, even when the transcriber's
   assert.deepEqual([take.scenes, take.trimmed.after, take.end], [["s1"], "The people who", 3.12]);
 });
 
+test("two scenes said with no pause between them are cut at one point, so no sound is used twice", () => {
+  const words = said("I film ten videos in forty minutes. The trick is one shoot sheet. Everything at the desk first, then everything on the sofa.");
+  // The transcriber's times for the two words at the cut run into each other.
+  words[6].end = 2.9;
+  words[7].start = 2.84;
+  const takes = sortTake({ start: 0, end: 12, words, slate: null, name: "x.mp4" }, PLAN);
+  assert.deepEqual(takes.map((take) => take.scenes[0]), ["s1", "s2"]);
+  assert.equal(takes[0].end, takes[1].start);
+  assert.ok(takes[0].end > 2.8 && takes[0].end < 2.95, String(takes[0].end));
+});
+
 test("a phrase two scenes share is not a change of scene", () => {
   // "the footage" and "at the desk" echo other scenes; one stray pair does not start a run.
   const words = said("The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. It fixes only that.");
