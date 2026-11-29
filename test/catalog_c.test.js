@@ -11,7 +11,7 @@ import {EMITTERS, cameraGsap} from '../kit/hyperframes/catalog-c.mjs';
 import {knownModules, resolveModule} from '@launchclip/core/modules.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom', 'cinema-bars', 'corner-notes', 'edge-type', 'bar-word'];
+const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom', 'cinema-bars', 'corner-notes', 'edge-type', 'bar-word', 'frame'];
 const brand = {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'space-grotesk', meta: 'jetbrains-mono'}};
 const format = {width: 1080, height: 1920, fps: 30, duration: 30};
 const ctx = (overrides = {}) => ({id: 'scene', start: 2, duration: 3, format, brand, aspect: '9:16', ...overrides});
@@ -28,7 +28,8 @@ const PARAMS = {
   'cinema-bars': {title: 'Field notes'},
   'corner-notes': {notes: ['Lisbon, PT', 'Take 04']},
   'edge-type': {text: 'Field notes', sub: 'Episode 04'},
-  'bar-word': {word: 'Latency', label: 'The word to know'}
+  'bar-word': {word: 'Latency', label: 'The word to know'},
+  frame: {label: 'Chapter one', sub: 'Spring 1994'}
 };
 
 // Real paused GSAP timeline on plain objects, fed the emitted code.
@@ -249,7 +250,7 @@ test('emphasis-caption: hides captions, pops words on a stagger, outlined for co
 test('landscape canvases keep catalogue C boxes in the title-safe zone', () => {
   const wide = {format: {width: 1920, height: 1080, fps: 30}, aspect: '16:9'};
   // cinema-bars is decor on the frame edges; its labels are checked in its own test.
-  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom', 'cinema-bars'].includes(id))) {
+  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom', 'cinema-bars', 'frame'].includes(id))) {
     const model = resolve(id, id === 'footage-callout' ? {text: 'Here', point: {x: 0.6, y: 0.5}} : PARAMS[id], wide);
     const r = model.rect;
     assert.ok(r.x >= 96 - 1e-6 && r.x + r.width <= 1824 + 1e-6 && r.y >= 54 - 1e-6, `${id} ${JSON.stringify(r)}`);
@@ -431,7 +432,7 @@ const stateAt = (model, t) => frameState(catalogCTimeline(model), t);
 const viewIds = model => { const ids = []; const walk = node => { if (node && typeof node === 'object') { if (node.id) ids.push(node.id); (node.children ?? []).forEach(walk); } }; walk(catalogCView(model)); return ids; };
 
 test('frame furniture: every variant resolves in 9:16 and 16:9, the style picks one, params win', () => {
-  for (const id of ['cinema-bars', 'corner-notes', 'edge-type', 'bar-word']) {
+  for (const id of ['cinema-bars', 'corner-notes', 'edge-type', 'bar-word', 'frame']) {
     const variants = MODULES[id].variants;
     assert.ok(variants.length >= 3, `${id} has at least three variants`);
     for (const variant of variants) for (const shape of [{}, WIDE]) {
@@ -447,6 +448,25 @@ test('frame furniture: every variant resolves in 9:16 and 16:9, the style picks 
     assert.throws(() => resolve(id, PARAMS[id], {variants: {[id]: 'neon'}}), new RegExp(`style variants\\.${id} must be one of`));
     assert.throws(() => resolve(id, {...PARAMS[id], variant: 'neon'}), /params\.variant must be one of/);
   }
+});
+
+test('frame: every variant keeps to a band along the edges, clear of the face and the captions', () => {
+  for (const variant of MODULES.frame.variants) for (const shape of [{}, WIDE]) {
+    const model = resolve('frame', {...PARAMS.frame, variant}, shape);
+    const {width: W, height: H} = model.canvas;
+    const walk = (node, ox = 0, oy = 0) => {
+      const st = node.style ?? {}, x = ox + (st.left ?? 0), y = oy + (st.top ?? 0);
+      if (node.id && node.id !== 'scene' && st.position === 'absolute' && st.width !== undefined) {
+        const box = {x, y, width: st.width, height: st.height ?? 0};
+        // The gutter's own box is the whole canvas; its border is what shows.
+        if (!node.id.endsWith('-gutter')) assert.ok(box.x + box.width <= 0.12 * W || box.x >= 0.88 * W || box.y + box.height <= 0.17 * H || box.y >= 0.9 * H, `${variant} ${W}x${H}: ${node.id} ${JSON.stringify(box)} reaches into the picture`);
+      }
+      for (const child of node.children ?? []) if (child && typeof child === 'object') walk(child, x, y);
+    };
+    walk(catalogCView(model));
+    assert.ok(stateAt(model, 3.5).size > 0);
+  }
+  assert.throws(() => resolve('frame', {inset: 200}), /params\.inset/);
 });
 
 test('cinema-bars: bars on the frame edges, labels in the safe zone, a counter that runs every frame', () => {

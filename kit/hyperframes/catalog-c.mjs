@@ -42,6 +42,7 @@ export const EMITTERS = {
   'masthead': emitCatalogC,
   'dolly-zoom': emitCatalogC,
   'cinema-bars': emitCatalogC,
+  frame: emitCatalogC,
   'corner-notes': emitCatalogC,
   'edge-type': emitCatalogC,
   'bar-word': emitCatalogC,

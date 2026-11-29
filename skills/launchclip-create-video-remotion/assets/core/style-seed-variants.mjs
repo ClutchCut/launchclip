@@ -122,5 +122,7 @@ export const V2_MODULE_VARIANTS = freeze({
   'cinema-bars': ['solid', 'rule', 'feather'],
   'corner-notes': ['rule', 'bracket', 'tick'],
   'edge-type': ['solid', 'outline', 'block'],
-  'bar-word': ['slab', 'ink', 'rule']
+  'bar-word': ['slab', 'ink', 'rule'],
+  // The themes' border (docs/THEMES_RFC.md §4 gap 2), drawn by its own key too.
+  frame: ['hairline', 'gutter', 'notched', 'brackets', 'letterbox']
 });

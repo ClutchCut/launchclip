@@ -1,0 +1,49 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 5
+    },
+    "brand": {
+      "colors": {
+        "bg": "#f3eee4",
+        "primary": "#e4572e",
+        "accent": "#2b6cb0",
+        "paper": "#15131a",
+        "ink": "#15131a"
+      },
+      "fonts": {
+        "display": "bangers",
+        "body": "comic-neue",
+        "meta": "comic-neue"
+      }
+    },
+    "scenes": [
+      {
+        "id": "title",
+        "module": "hook-title",
+        "start": 0,
+        "end": 5,
+        "params": {
+          "eyebrow": "Meanwhile",
+          "headline": "The build finally passed"
+        }
+      },
+      {
+        "id": "frame",
+        "module": "frame",
+        "track": 1,
+        "start": 0.3,
+        "end": 5,
+        "params": {
+          "variant": "gutter"
+        }
+      }
+    ]
+  },
+  "sceneId": "frame"
+}

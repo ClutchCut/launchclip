@@ -33,6 +33,11 @@ export const SHEET = Object.freeze([
   {label: 'halftone dot', finish: [{pass: 'halftone', cell: 12}]},
   {label: 'halftone line', finish: [{pass: 'halftone', cell: 10, mode: 'line', angle: 30}]},
   {label: 'halftone duotone', finish: [{pass: 'halftone', cell: 10, mode: 'duotone'}]},
+  {label: 'scratches 0.8', finish: [{pass: 'scratches', amount: 0.8, density: 0.8}]},
+  {label: 'dust 0.8', finish: [{pass: 'dust', amount: 0.8, density: 0.6}]},
+  {label: 'photocopy', finish: [{pass: 'photocopy'}]},
+  {label: 'light-leak 0.7', finish: [{pass: 'light-leak', amount: 0.7}]},
+  {label: 'archive: film + scratches + dust', finish: [{pass: 'grade', preset: 'warm-film', strength: 0.35}, {pass: 'scratches'}, {pass: 'dust'}, {pass: 'grain', amount: 0.05}]},
   {label: 'crt + bloom + grain', finish: [{pass: 'crt', scan: 0.45, grille: 0.25}, {pass: 'bloom', threshold: 0.7, strength: 0.8}, {pass: 'grain', amount: 0.06}]}
 ]);
 

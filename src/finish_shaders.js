@@ -287,6 +287,33 @@ vec4 effect(vec2 p) {
 }`,
     uniforms: (q) => ({ u_frames: q.frames, u_band: q.band, u_colour: rgb(q.colour), u_seed: q.seed, ...hits(q.at) })
   },
+  // A light leak: two warm blooms off the frame's edges that drift along
+  // them (seeded phases, `speed` cycles a minute-ish), shaped by slow fbm and
+  // screened over the picture. A function of the frame alone.
+  "light-leak": {
+    body: `uniform float u_amount;
+uniform vec3 u_colour;
+uniform float u_speed;
+uniform float u_seed;
+vec4 effect(vec2 p) {
+  vec3 c = px(p).rgb;
+  uint k = uint(u_seed) * 613u + 29u;
+  vec3 h = hash3(uvec3(k, 3u, 5u));
+  float t = u_frame / u_fps * u_speed * 0.25;
+  vec2 uv = p / u_res;
+  // One bloom drifts down the left edge, the other along the top or right; each waxes and wanes.
+  vec2 a = vec2(-0.15, 0.5 + 0.45 * sin(6.2832 * (t + h.x)));
+  vec2 b = h.z < 0.5 ? vec2(0.5 + 0.45 * sin(6.2832 * (t * 0.7 + h.y)), -0.15) : vec2(1.15, 0.5 + 0.45 * cos(6.2832 * (t * 0.8 + h.y)));
+  float wa = 0.6 + 0.4 * sin(6.2832 * (t * 1.3 + h.y)), wb = 0.6 + 0.4 * cos(6.2832 * (t * 1.1 + h.x));
+  vec2 asp = vec2(u_res.x / u_res.y, 1.0);
+  float i = wa * exp(-dot((uv - a) * asp, (uv - a) * asp) / 0.22) + wb * exp(-dot((uv - b) * asp, (uv - b) * asp) / 0.16);
+  i *= 0.7 + 0.6 * fbm(uv * 2.5 + vec2(t * 0.6, 0.0), k);
+  vec3 light = u_colour * clamp(i, 0.0, 1.0) * u_amount * 1.4;
+  // Screen, warmer where it is strongest.
+  return vec4(1.0 - (1.0 - c) * (1.0 - light), 1.0);
+}`,
+    uniforms: (q) => ({ u_amount: q.amount, u_colour: rgb(q.colour), u_speed: q.speed, u_seed: q.seed })
+  },
   // A CRT: luma sharp, chroma smeared sideways and red shifted (YIQ), a
   // barrel curve, scanlines, an aperture grille, a tracking band that rolls
   // up the screen and slips rows sideways (hashed by row and frame), and an
@@ -383,6 +410,103 @@ vec4 effect(vec2 p) {
   return vec4(floor(clamp(c, 0.0, 1.0) * 255.0) / 255.0, 1.0);
 }`,
     uniforms: () => ({})
+  },
+  // Photocopy: each channel's contrast crushed toward black or paper, through
+  // a toner noise that boils every second frame, dark toner specks, and
+  // horizontal drum streaks that hold for 6 frames. Colour survives the crush.
+  photocopy: {
+    body: `uniform float u_amount;
+uniform float u_toner;
+uniform float u_streaks;
+uniform float u_seed;
+vec4 effect(vec2 p) {
+  vec3 c = px(p).rgb;
+  float k = min(u_res.x, u_res.y) / 1080.0;
+  uint s = uint(u_seed) * 131u + 7u;
+  uint boil = uint(floor(u_frame / 2.0)), hold = uint(floor(u_frame / 6.0));
+  float n = vnoise(p / (2.0 * k), s + boil * 17u) - 0.5;
+  vec3 crushed = smoothstep(0.3, 0.7, c + n * 0.35 * u_toner);
+  // Drum streaks: rows darkened (or burnt out) along the feed, by a 1-D noise of y.
+  float row = vnoise(vec2(0.5, p.y / (6.0 * k)), s + 401u + hold * 31u);
+  float streak = smoothstep(0.78, 0.95, row) * u_streaks;
+  crushed *= 1.0 - streak * 0.55;
+  // Toner specks: a few dark dots per 1080 px tile.
+  vec3 d = hash3(uvec3(ivec2(floor(p / (3.0 * k))) + 65536, s + 900u + boil));
+  crushed *= 1.0 - step(1.0 - 0.012 * u_toner, d.x) * 0.8;
+  return vec4(mix(c, crushed, u_amount), 1.0);
+}`,
+    uniforms: (q) => ({ u_amount: q.amount, u_toner: q.toner, u_streaks: q.streaks, u_seed: q.seed })
+  },
+  // Film scratches: up to eight vertical lines, each alive for a seeded run
+  // of frames at a seeded x that jitters a pixel or two per frame, broken
+  // along its length by noise; most print light (emulsion gone), some dark.
+  scratches: {
+    body: `uniform float u_amount;
+uniform float u_density;
+uniform float u_width;
+uniform float u_seed;
+vec4 effect(vec2 p) {
+  vec3 c = px(p).rgb;
+  float k = min(u_res.x, u_res.y) / 1080.0, w = u_width * k;
+  uint s = uint(u_seed) * 337u + 11u;
+  float mark = 0.0, sign_ = 1.0;
+  for (int i = 0; i < 8; i++) {
+    // Each slot lives 4–24 frames; its run index picks a fresh line.
+    vec3 life = hash3(uvec3(uint(i), s, 77u));
+    float span = 4.0 + floor(life.x * 20.0);
+    uint run = uint(floor((u_frame + life.y * span) / span));
+    vec3 h = hash3(uvec3(uint(i), run, s));
+    if (h.x > u_density) continue;
+    vec3 j = hash3(uvec3(uint(i), uint(u_frame), s + 5u));
+    float x = h.y * u_res.x + (j.x - 0.5) * 2.0 * k;
+    float d = (p.x - x) / w;
+    float line = exp(-d * d);
+    // Broken along its length, and fading out at one end.
+    float along = smoothstep(0.35, 0.6, vnoise(vec2(float(i) * 7.0, p.y / (40.0 * k)), s + run));
+    float v = line * along * (0.5 + 0.5 * h.z);
+    if (v > mark) { mark = v; sign_ = h.z < 0.75 ? 1.0 : -1.0; }
+  }
+  c = sign_ > 0.0 ? mix(c, vec3(0.95, 0.94, 0.9), mark * u_amount) : c * (1.0 - mark * u_amount * 0.8);
+  return vec4(c, 1.0);
+}`,
+    uniforms: (q) => ({ u_amount: q.amount, u_density: q.density, u_width: q.width, u_seed: q.seed })
+  },
+  // Dust: a fresh scatter each frame on a 90 px (1080p) lattice: a cell holds
+  // a speck by `density`, a round dot or a short curled hair, dark or light.
+  dust: {
+    body: `uniform float u_amount;
+uniform float u_density;
+uniform float u_size;
+uniform float u_seed;
+float speck(vec2 p, ivec2 g, float cell, float k, uint s) {
+  vec3 h = hash3(uvec3(g + 65536, s));
+  if (h.x > u_density * 0.5) return 0.0;
+  vec3 e = hash3(uvec3(g + 65536, s + 3u));
+  vec2 o = (vec2(g) + 0.2 + 0.6 * e.xy) * cell;
+  float r = (1.0 + 3.0 * e.z) * u_size * k;
+  vec2 d = p - o;
+  if (h.y < 0.75) return 1.0 - smoothstep(r * 0.6, r, length(d));
+  // A hair: a thin arc of radius 6r through the speck.
+  float a = h.z * 6.2832;
+  vec2 dir = vec2(cos(a), sin(a));
+  float along = dot(d, dir), off = dot(d, vec2(-dir.y, dir.x)) - along * along / (12.0 * r);
+  return (1.0 - smoothstep(0.4 * k * u_size, 1.2 * k * u_size, abs(off))) * (1.0 - smoothstep(4.0 * r, 6.0 * r, abs(along)));
+}
+vec4 effect(vec2 p) {
+  vec3 c = px(p).rgb;
+  float k = min(u_res.x, u_res.y) / 1080.0, cell = 90.0 * k;
+  uint s = uint(u_seed) * 769u + uint(u_frame) * 2654435761u + 23u;
+  ivec2 g = ivec2(floor(p / cell));
+  float m = 0.0, light = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = g + ivec2(x, y);
+    float v = speck(p, q, cell, k, s);
+    if (v > m) { m = v; light = hash3(uvec3(q + 65536, s + 9u)).x < 0.3 ? 1.0 : 0.0; }
+  }
+  c = light > 0.5 ? mix(c, vec3(0.92), m * u_amount) : c * (1.0 - m * u_amount * 0.85);
+  return vec4(c, 1.0);
+}`,
+    uniforms: (q) => ({ u_amount: q.amount, u_density: q.density, u_size: q.size, u_seed: q.seed })
   },
   // Film grain after the grade: value noise on a size-px lattice, a fresh
   // field each frame (hash of cell, frame and seed), strongest in the

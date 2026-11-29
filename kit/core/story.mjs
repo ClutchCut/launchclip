@@ -175,9 +175,13 @@ export const STORY_FINISH_PASSES = Object.freeze({
   aberration: Object.freeze({ px: [0.5, 4, 1.5], falloff: [0, 1, 1] }),
   "zoom-blur": Object.freeze({ amount: [0, 0.5, 0.12], centre: [0, 1, [0.5, 0.5]], samples: [4, 24, 16], at: Object.freeze({ times: STORY_FINISH_TIMES, default: [] }) }),
   burn: Object.freeze({ at: Object.freeze({ times: STORY_FINISH_TIMES, default: "cuts" }), frames: [8, 14, 10], band: [0.02, 0.3, 0.08], colour: "#ff6a1a", seed: [0, 999999, 0] }),
+  "light-leak": Object.freeze({ amount: [0, 1, 0.45], colour: "#ff8a3d", speed: [0, 2, 0.4], seed: [0, 999999, 0] }),
   crt: Object.freeze({ scan: [0, 1, 0.35], grille: [0, 1, 0.25], bleed: [0, 1, 0.4], curvature: [0, 0.15, 0.04], tracking: [0, 1, 0.2], powerOn: false }),
   halftone: Object.freeze({ cell: [4, 48, 10], angle: [0, 90, 45], ink: "#15131a", paper: "#f3eee4", accent: "#e4572e", mode: Object.freeze(["dot", "line", "duotone"]) }),
+  photocopy: Object.freeze({ amount: [0, 1, 0.6], toner: [0, 1, 0.5], streaks: [0, 1, 0.4], seed: [0, 999999, 0] }),
   grade: null,
+  scratches: Object.freeze({ amount: [0, 1, 0.5], density: [0, 1, 0.4], width: [0.5, 4, 1.2], seed: [0, 999999, 0] }),
+  dust: Object.freeze({ amount: [0, 1, 0.5], density: [0, 1, 0.35], size: [0.5, 3, 1], seed: [0, 999999, 0] }),
   grain: Object.freeze({ amount: [0, 1, 0.06], size: [1, 4, 1.5], mono: true, seed: [0, 999999, 0] })
 });
 // Named finishes: story.finish (or a style pack's finish) may be one of these
