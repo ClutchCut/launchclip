@@ -31,7 +31,7 @@ import { SETS } from './characters/sets.mjs';
 import { compositionPromptLines } from './composition.mjs';
 import { ACTION_VERBS } from './direction.mjs';
 import { COVER_MAX_WORDS, COVER_SECONDS } from './story.mjs';
-import { clipLedLines } from './clip-led.mjs';
+import { CLIP_LED_DENSITY, clipLedLines, clipLedPlan } from './clip-led.mjs';
 import { explainerDirectionLines, explainerStoryboardLines } from './explainer.mjs';
 import { DEFAULT_BRAND } from './default-brand.mjs';
 import { CYCLE_KINDS, DARK_PLATE_KINDS, PLATE_KINDS, PLATE_NOTES } from './plates.mjs';
@@ -1270,6 +1270,23 @@ export function layoutLines({ format } = {}) {
   ];
 }
 
+// The clip-led rule for the reference: both modes at a sample density, with
+// the bands a plan gets when its cadence profile measures no clip share.
+function clipLedReferenceLines() {
+  const mode = (density) => clipLedLines(clipLedPlan({ lane: 'voiceover-motion', density, densitySource: 'sample', clips: 1 })).map((line) => `- ${line}`);
+  return [
+    `A narrated video with supplied footage and a density dial (a style's or the story's \`dials.density\`) under ${CLIP_LED_DENSITY.mixed} gives part of its runtime to full-frame \`clip\` scenes; at ${CLIP_LED_DENSITY.mixed} or more, or with no footage, motion graphics carry it and no rule applies. \`launchclip story plan\` and \`make\` check the share. The figures below are for the sample density named; a cadence profile that measures \`clip_share\` or \`shot_seconds\` sets its own.`,
+    '',
+    `Clip-led (density under ${CLIP_LED_DENSITY.clipLed}):`,
+    '',
+    ...mode(0.2),
+    '',
+    `Mixed (density ${CLIP_LED_DENSITY.clipLed} to ${CLIP_LED_DENSITY.mixed}):`,
+    '',
+    ...mode(0.4)
+  ];
+}
+
 export function storyboardModulesReference() {
   const lines = [
     '# Storyboard modules',
@@ -1290,6 +1307,8 @@ export function storyboardModulesReference() {
     ...section('Art direction (write it before any scene)', artDirectionLines().map((line) => `- ${line}`)),
     ...section('Contract', contractLines().map((line) => `- ${line}`)),
     ...section('Lane rules', laneRules().map((line) => `- ${line}`)),
+    ...section('Footage and graphics (density)', clipLedReferenceLines()),
+    ...section('Script beats', scriptBeatLines().map((line) => `- ${line}`)),
     ...section('Motion grammar and camera', motionLines().map((line) => `- ${line}`)),
     ...section('Direction guardrails (finish gates fail these)', guardrailLines().map((line) => `- ${line}`)),
     ...section('Time anchors', anchorLines().map((line) => `- ${line}`)),
@@ -1303,6 +1322,7 @@ export function storyboardModulesReference() {
     ...section('3D data objects', objectLines().map((line) => `- ${line}`)),
     ...section('Satisfying motion (weight, piles and live numbers)', satisfyingLines().map((line) => `- ${line}`)),
     ...section('Interface scenes (ui-scene)', interfaceLines().map((line) => `- ${line}`)),
+    ...section('Cover (Shorts)', coverLines().map((line) => `- ${line}`)),
     ...section('Effects (VFX layer, opt-in)', vfxLines().map((line) => `- ${line}`)),
     ...section('Footage layouts (sections)', layoutLines()),
     ...section('Phrase → module', ['| The script… | Module |', '| --- | --- |', ...phraseLines()]),

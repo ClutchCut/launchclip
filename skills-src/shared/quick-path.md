@@ -99,7 +99,7 @@ into `storyboard.json`, then renders, checks and exports per destination
    Repair the smallest responsible scene, at most three passes.
 8. **Gate.** Run
 <!-- renderer: hyperframes -->
-   `launchclip cinematic-check <project> --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
+   `launchclip cinematic-check <project> --renderer hyperframes --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
 <!-- /renderer -->
 <!-- renderer: remotion -->
    `launchclip cinematic-check <project> --renderer remotion --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
