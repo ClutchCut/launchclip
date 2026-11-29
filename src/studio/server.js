@@ -21,7 +21,8 @@ import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
-import { acceptChange, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
+import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
+import { videoCards } from "../shoot/cards.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -226,7 +227,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const video = await blockVideo(found, url.searchParams.get("v"));
         const state = await storyboardState(video.dir);
         const { dir, ...shown } = video;
-        return json(response, 200, { video: shown, ...state, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+        // The storyboard is there from the plan on: cards from the plan, the takes kept so far and, once planned, the planned scenes.
+        const [plan, taken, notes, files] = [await readPlan(found.dir), await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
+        const board = videoCards(plan, video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
+        return json(response, 200, { video: shown, ...state, stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
@@ -330,6 +334,16 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         await rename(partial, target);
       } finally { await rm(partial, { force: true }); }
       return json(response, 201, { file: `${FOOTAGE_DIR}/${path.basename(target)}` });
+    }
+    if (request.method === "POST" && route === "/api/shoot/storyboard/note") {
+      // A note on a card. A video that is only a plan has no folder yet: the note makes it, so it can be said before anything else exists.
+      const video = await blockVideo(await block(url), url.searchParams.get("v"));
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the note is not JSON"); }
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw fail(400, "the note is not an object");
+      await mkdir(video.dir, { recursive: true });
+      const { note, mark, card, start, end } = fields;
+      return json(response, 201, await addNote(video.dir, { note, mark, scene: card, start, end, author: "page" }).catch((error) => { throw fail(400, error.message); }));
     }
     const change = /^\/api\/shoot\/storyboard\/(accept|undo)$/.exec(route)?.[1];
     if (request.method === "POST" && change) {
