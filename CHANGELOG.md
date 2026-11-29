@@ -249,6 +249,14 @@
 
 ### Fixed
 
+- A talking head filmed close for a tall video no longer comes out as a bare
+  face. The planner is told when the presenter's head fills the video's frame
+  and plans full-frame inserts instead of cards over the presenter, and a
+  list, figure, title or illustration that tooling would have dropped for
+  covering the face takes the frame as an insert (`face: tooling … became a
+  full-frame insert`). Cards drawn for the recording itself (a callout, a
+  lower third) are still dropped.
+
 - `launchclip shoot ingest`: a take that runs through several scenes with no
   slate between them is cut in the pause and each part filed under its own
   scene (it was filed whole under one, and the other scene reported missing);
