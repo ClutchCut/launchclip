@@ -1,124 +1,191 @@
-// The gallery: every piece of the library from /api/catalogue, grouped, with a
-// sample per tile. A sample is asked for when its tile nears the screen, and a
-// played page is dropped again when it is far from it.
-import { h, icon } from "/static/dom.js";
+// The gallery: every piece of the library from /api/catalogue, a section at a
+// time. Only the open section is on the page, only the cards on screen hold a
+// preview (LivePool caps how many), and a preview rests on a still frame until
+// it is hovered or focused. The bar above the cards chooses how the previews
+// are drawn: the grid's aspect, a style or colours of your own, a background.
+import { clock, h, icon } from "/static/dom.js";
+import { LivePool, MOUNT_GAP_MS, SETTLE_MS } from "/static/pool.js";
+import { COLOR_ROLES, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "/static/prefs.js";
 
-const main = document.getElementById("main"), nav = document.getElementById("groups"), search = document.getElementById("q"), dialog = document.getElementById("detail");
-const tiles = []; // {item, group, el, text}
+const main = document.getElementById("main"), nav = document.getElementById("groups"), search = document.getElementById("q"), dialog = document.getElementById("detail"), tools = document.getElementById("tools");
+const pool = new LivePool();
+let data = null, lists = null, prefs = null, group = null;
+let cards = new Map(); // id → {item, el, media}: the open section's cards
 let playing = null; // the sound that is playing: {audio, button}
+let storage = null;
+try { storage = window.localStorage; } catch { storage = null; }
 
-const frameUrl = (sample, extra = "") => `${sample.url}?${extra}t=${sample.t}`;
 const say = (frame, type, time) => frame.contentWindow?.postMessage({ type, time }, location.origin);
-
-function placeholder(why) {
-  return h("div", { class: "none" }, icon("none"), h("span", {}, why));
-}
+const placeholder = (why) => h("div", { class: "none" }, icon("none"), h("span", {}, why));
+const matches = (item, words) => words.every((word) => item.text.includes(word));
+const words = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
 
 // A sample is made by the server the first time it is asked for; a failure comes back as {error}.
+// The page is fetched at the address the frame will load, so the frame's own load comes from the cache.
 async function available(url) {
-  const response = await fetch(url, { method: "HEAD" });
-  if (response.ok) return null;
-  const detail = await fetch(url).then((r) => r.json()).catch(() => null);
+  const response = await fetch(url);
+  if (response.ok) { await response.arrayBuffer(); return null; }
+  const detail = await response.json().catch(() => null);
   return detail?.error ?? `The server answered ${response.status}.`;
 }
 
-function mountFrame(media, sample) {
+function mount(card) {
+  const { media, item } = card, sample = item.sample;
+  if (media.dataset.live === "1") return;
+  media.dataset.live = "1";
   media.classList.add("wait");
-  available(sample.url).then((error) => {
+  if (sample.type === "strip") {
+    const image = new Image();
+    image.onload = () => { if (media.dataset.live !== "1") return; media.classList.remove("wait"); media.classList.add("fx"); media.replaceChildren(h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")`, aspectRatio: `${sample.width} / ${sample.height}` } })); };
+    image.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: the effect could not be drawn.")); };
+    image.src = sample.url;
+    return;
+  }
+  const url = sampleUrl(sample, prefs, `bare&muted&t=${sample.t}`);
+  available(url).then((error) => {
     if (!media.isConnected || media.dataset.live !== "1") return;
     if (error) { media.classList.remove("wait"); media.replaceChildren(placeholder(`No preview: ${error}`)); return; }
-    const frame = h("iframe", { src: frameUrl(sample, "bare&muted&"), title: "", tabIndex: -1, loading: "lazy" });
-    if (sample.focus) Object.assign(frame.style, { height: "auto", aspectRatio: `${sample.width} / ${sample.height}`, top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
+    const frame = h("iframe", { src: url, title: "", tabIndex: -1 });
     frame.setAttribute("aria-hidden", "true");
-    media.append(frame, h("span", { class: "hint" }, "hover to play"));
+    // A portrait caption sample in a wide card fills the width and rests on the caption band.
+    if (sample.focus && prefs.aspect === "l") Object.assign(frame.style, { height: "auto", aspectRatio: "9 / 16", top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
+    media.replaceChildren(frame, h("span", { class: "hint" }, "hover to play"));
     media.frame = frame;
   });
 }
 
-function mountStrip(media, sample) {
-  media.classList.add("wait");
-  const image = new Image();
-  image.onload = () => { media.classList.remove("wait"); media.classList.add("fx"); media.append(h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")`, aspectRatio: `${sample.width} / ${sample.height}` } })); };
-  image.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: the effect could not be drawn.")); };
-  image.src = sample.url;
+function unmount(card) {
+  const { media } = card;
+  if (media.dataset.live !== "1") return;
+  media.dataset.live = "0"; media.frame = null; media.hovered = false;
+  media.className = "media"; media.replaceChildren();
 }
 
 addEventListener("message", (event) => {
   if (event.origin !== location.origin) return;
-  // The sample in the detail view plays round and round.
-  const big = dialog.querySelector("iframe");
-  if (big?.contentWindow === event.source) { if (event.data?.type === "launchclip:ended") { say(big, "launchclip:seek", 0); say(big, "launchclip:play"); } return; }
-  for (const { el } of tiles) {
-    const media = el.media;
+  for (const { media } of cards.values()) {
     if (!media?.frame || media.frame.contentWindow !== event.source) continue;
-    if (event.data?.type === "launchclip:ready") { media.classList.remove("wait"); media.classList.add("ready"); }
-    // A hovered tile loops.
+    if (event.data?.type === "launchclip:ready") { media.classList.remove("wait"); media.classList.add("ready"); if (media.hovered) say(media.frame, "launchclip:play"); }
+    // A hovered card loops.
     if (event.data?.type === "launchclip:ended" && media.hovered) { say(media.frame, "launchclip:seek", 0); say(media.frame, "launchclip:play"); }
     return;
   }
 });
 
+// Cards that have rested on screen hold a preview; the rest hold nothing. A card scrolled past never loads.
+const onScreen = new Set(), settling = new Map();
+// Previews start one after another, a beat apart: a screenful loading in the same frame is what makes a page stutter.
+const queue = [];
+let pump = null;
+function mountSoon(card) {
+  queue.push(card);
+  pump ??= setInterval(() => {
+    const next = queue.shift();
+    if (next && pool.has(next.item.id) && cards.get(next.item.id) === next) mount(next);
+    if (!queue.length) { clearInterval(pump); pump = null; }
+  }, MOUNT_GAP_MS);
+}
+function letIn(card) {
+  for (const id of pool.admit(card.item.id)) { const old = cards.get(id); if (old) unmount(old); }
+  mountSoon(card);
+}
+function letGo(card) {
+  clearTimeout(settling.get(card.item.id)); settling.delete(card.item.id);
+  onScreen.delete(card.item.id);
+  pool.release(card.item.id); unmount(card);
+  // Room was made: a card still on screen that lost its preview to the cap gets it back.
+  for (const id of pool.refill([...onScreen].filter((other) => !settling.has(other)))) { const waiting = cards.get(id); if (waiting) mountSoon(waiting); }
+}
 const near = new IntersectionObserver((entries) => {
   for (const entry of entries) {
-    const media = entry.target, sample = media.sample;
-    if (entry.isIntersecting && media.dataset.live !== "1") {
-      media.dataset.live = "1";
-      if (sample.type === "frame") mountFrame(media, sample); else mountStrip(media, sample);
-    } else if (!entry.isIntersecting && media.dataset.live === "1" && sample.type === "frame") {
-      // Far off screen: the page and its timeline are let go.
-      media.dataset.live = "0"; media.frame = null; media.className = "media"; media.replaceChildren();
-    }
+    const card = cards.get(entry.target.dataset.id);
+    if (!card) continue;
+    const id = card.item.id;
+    if (!entry.isIntersecting) { letGo(card); continue; }
+    onScreen.add(id);
+    if (!settling.has(id) && !pool.has(id)) settling.set(id, setTimeout(() => { settling.delete(id); if (onScreen.has(id)) letIn(card); }, SETTLE_MS));
   }
-}, { rootMargin: "500px 0px" });
+}, { rootMargin: "40px 0px" });
 
-function tile(item, group) {
-  const sample = item.sample;
-  const variants = item.variants?.length > 1 ? h("span", { class: "tag var" }, `${item.variants.length} variants`) : null;
-  if (group.id === "sound") {
-    const button = h("button", { class: "play", type: "button", disabled: sample.type !== "audio", title: sample.type === "audio" ? `Play ${item.id}` : sample.why, "aria-label": `Play ${item.id}`, onclick: () => playSound(sample.url, button) }, icon("play"));
-    return h("div", { class: "row" }, button, h("div", { class: "text" }, h("div", { class: "name" }, item.title), h("div", { class: "desc", title: item.description }, item.description || sample.why || "")), h("span", { class: "tag" }, item.tags[0]));
-  }
-  const media = h("div", { class: "media" });
-  media.sample = sample;
-  if (sample.type === "none") media.append(placeholder(sample.why)); else near.observe(media);
-  const el = h("button", { class: "tile", type: "button", onclick: () => open(item, group) },
-    media,
-    h("div", { class: "body" }, h("div", { class: "name" }, item.title), h("div", { class: "desc" }, item.description || " "), h("div", { class: "tags" }, variants, item.tags.slice(0, 3).map((tag) => h("span", { class: "tag" }, tag)))));
-  el.media = media;
-  el.addEventListener("pointerenter", () => { media.hovered = true; if (media.frame) say(media.frame, "launchclip:play"); });
-  el.addEventListener("pointerleave", () => { media.hovered = false; if (media.frame) { say(media.frame, "launchclip:pause"); say(media.frame, "launchclip:seek", sample.t); } });
-  return el;
+function play(card, on) {
+  const { media, item } = card;
+  media.hovered = on;
+  if (on) for (const id of pool.admit(item.id)) { const old = cards.get(id); if (old && old !== card) unmount(old); }
+  if (!media.frame) return;
+  if (on) say(media.frame, "launchclip:play"); else { say(media.frame, "launchclip:pause"); say(media.frame, "launchclip:seek", item.sample.t); }
 }
 
-function playSound(url, button) {
+function row(item) {
+  const sample = item.sample;
+  const button = sample.type === "audio"
+    ? h("button", { class: "play", type: "button", title: `Play ${item.id}`, "aria-label": `Play ${item.id}`, onclick: () => playSound(sample.url, button, status) }, icon("play"))
+    : h("span", { class: "play off", title: sample.why }, icon("none"));
+  const status = h("div", { class: "desc", title: item.description }, item.description || "");
+  return h("div", { class: "row", "data-id": item.id }, button, h("div", { class: "text" }, h("div", { class: "name" }, item.title), status, sample.type === "none" && !group.note ? h("div", { class: "why" }, sample.why) : null), h("span", { class: "tag" }, item.tags[0]));
+}
+
+function card(item) {
+  const sample = item.sample;
+  const media = h("div", { class: "media", "data-id": item.id });
+  if (sample.type === "frame") media.style.aspectRatio = prefs.aspect === "l" ? "16 / 9" : "9 / 16";
+  else if (sample.type === "strip") media.style.aspectRatio = `${sample.width} / ${sample.height}`;
+  else media.style.aspectRatio = group.items.some((other) => other.sample.type === "frame") ? (prefs.aspect === "l" ? "16 / 9" : "9 / 16") : "16 / 9";
+  const el = h("button", { class: "tile", type: "button", "data-id": item.id, onclick: () => open(item) },
+    media,
+    h("div", { class: "body" }, h("div", { class: "name" }, item.title), item.description ? h("div", { class: "desc" }, item.description) : null,
+      h("div", { class: "tags" }, item.variants?.length > 1 ? h("span", { class: "tag var" }, `${item.variants.length} variants`) : null, item.colors ? h("span", { class: "swatches" }, COLOR_ROLES.map((role) => h("i", { style: { background: item.colors[role] }, title: `${role} ${item.colors[role]}` }))) : null, item.tags.slice(0, 2).map((tag) => h("span", { class: "tag" }, tag)))));
+  const entry = { item, el, media };
+  if (sample.type === "none") media.append(placeholder(sample.why)); else near.observe(media);
+  el.addEventListener("pointerenter", () => play(entry, true));
+  el.addEventListener("pointerleave", () => play(entry, false));
+  el.addEventListener("focus", () => play(entry, true));
+  el.addEventListener("blur", () => play(entry, false));
+  return entry;
+}
+
+function stopSound() {
+  if (!playing) return;
+  playing.audio.pause(); playing.button.classList.remove("on", "busy"); playing.button.replaceChildren(icon("play")); playing = null;
+}
+
+function playSound(url, button, status) {
   const same = playing?.button === button;
-  if (playing) { playing.audio.pause(); playing.button.classList.remove("on"); playing.button.replaceChildren(icon("play")); playing = null; }
+  stopSound();
   if (same) return;
   const audio = new Audio(url);
   playing = { audio, button };
-  button.classList.add("on"); button.replaceChildren(icon("stop"));
-  const done = () => { if (playing?.audio === audio) { button.classList.remove("on"); button.replaceChildren(icon("play")); playing = null; } };
+  // The first play makes the sound (a second or two for music); the button says so.
+  button.classList.add("busy"); button.replaceChildren(icon("stop"));
+  const done = () => { if (playing?.audio === audio) stopSound(); };
+  audio.oncanplay = () => { button.classList.remove("busy"); button.classList.add("on"); };
   audio.onended = done;
-  audio.onerror = () => { done(); button.disabled = true; button.title = "This sound could not be made."; };
+  audio.onerror = () => { done(); button.disabled = true; button.title = "This sound could not be made."; status.textContent = "This sound could not be made. The studio's terminal says why."; };
   audio.play().catch(done);
 }
 
-function open(item, group) {
+function open(item) {
   const stage = h("div", { class: "stage" });
+  let frame = null;
   const show = (sample) => {
-    stage.replaceChildren();
-    if (!sample || sample.type === "none") stage.append(placeholder(sample?.why ?? "No sample story draws this variant yet."));
-    else if (sample.type === "frame") stage.append(h("iframe", { src: frameUrl(sample, "autoplay&muted&"), title: `${item.id} sample` }));
-    else if (sample.type === "strip") { const strip = h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } }); strip.style.setProperty("--ratio", `${sample.width} / ${sample.height}`); stage.append(strip); }
-    stage.classList.toggle("fx", sample?.type === "strip");
+    frame = null;
+    stage.className = "stage";
+    if (!sample || sample.type === "none") { stage.replaceChildren(placeholder(sample?.why ?? "No sample story draws this variant yet.")); stage.style.aspectRatio = "16 / 9"; return; }
+    if (sample.type === "strip") { const strip = h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } }); strip.style.setProperty("--ratio", `${sample.width} / ${sample.height}`); stage.classList.add("fx"); stage.style.aspectRatio = `${sample.width} / ${sample.height}`; stage.replaceChildren(strip); return; }
+    const tall = sampleAspect(sample, prefs) === "p";
+    stage.classList.add(tall ? "tall" : "wide");
+    stage.style.aspectRatio = "";
+    // Always from the beginning, whatever the card was doing.
+    frame = h("iframe", { src: sampleUrl(sample, prefs, "autoplay&muted&t=0"), title: `${item.id} sample` });
+    stage.replaceChildren(frame);
   };
   show(item.sample);
+  const restart = h("button", { class: "btn", type: "button", onclick: () => { if (frame) { say(frame, "launchclip:seek", 0); say(frame, "launchclip:play"); } } }, "Restart");
   const chips = (item.variants ?? []).map((name, index) => {
     const sample = item.variantSamples?.[name];
     const chip = h("button", { class: `chip${index === 0 ? " on" : ""}`, type: "button", disabled: !sample, title: sample ? "" : "No sample of this variant", onclick: () => { for (const other of chips) other.classList.toggle("on", other === chip); show(sample); } }, index === 0 ? `${name} (default)` : name);
     return chip;
   });
-  const copy = h("button", { class: "btn copy", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy id"; }, 1200); } }, "Copy id");
+  const copy = h("button", { class: "btn", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy id"; }, 1200); } }, "Copy id");
   dialog.replaceChildren(
     h("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => dialog.close() }, "×"),
     h("div", { class: "detail" }, stage, h("div", { class: "info" },
@@ -126,66 +193,116 @@ function open(item, group) {
       h("div", { class: "tags", style: { marginBottom: "10px" } }, h("span", { class: "tag" }, group.title), item.tags.map((tag) => h("span", { class: "tag" }, tag))),
       item.description ? h("p", { class: "lead" }, item.description) : null,
       item.detail ? h("p", { class: "more" }, item.detail) : null,
-      copy,
+      h("div", { class: "actions" }, item.sample.type === "frame" ? restart : null, copy),
+      item.sample.type === "frame" ? h("p", { class: "more" }, `${clock(item.sample.duration)} long. Play, pause and scrub under the picture.`) : null,
+      item.colors ? [h("h4", {}, "Colours"), h("div", { class: "chips" }, COLOR_ROLES.map((role) => h("span", { class: "chip swatch" }, h("i", { style: { background: item.colors[role] } }), `${role} ${item.colors[role]}`)))] : null,
       chips.length ? [h("h4", {}, "Variants"), h("div", { class: "chips" }, chips)] : null,
       item.events?.length ? [h("h4", {}, "Events"), h("div", { class: "tags" }, item.events.map((name) => h("span", { class: "tag" }, name)))] : null,
       item.params?.length ? [h("h4", {}, "Params"), h("table", { class: "params" }, h("tbody", {}, item.params.map((param) => h("tr", {}, h("td", {}, param.name, param.required ? h("i", { title: "required" }, " *") : null), h("td", {}, [param.description.startsWith(param.type) ? "" : param.type, param.description].filter(Boolean).join(" · "))))))] : null)));
   dialog.showModal();
 }
+// The sample in the detail view plays round and round.
+addEventListener("message", (event) => {
+  const big = dialog.querySelector("iframe");
+  if (event.origin === location.origin && big?.contentWindow === event.source && event.data?.type === "launchclip:ended") { say(big, "launchclip:seek", 0); say(big, "launchclip:play"); }
+});
 dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
 dialog.addEventListener("close", () => dialog.replaceChildren());
 
+/** Draw the open section: its matching cards and nothing else. */
+function render() {
+  stopSound();
+  near.disconnect(); pool.clear(); cards = new Map();
+  for (const timer of settling.values()) clearTimeout(timer);
+  settling.clear(); onScreen.clear(); queue.length = 0;
+  const query = words();
+  const shown = group.items.filter((item) => matches(item, query));
+  const rows = !group.items.some((item) => item.sample.type === "frame" || item.sample.type === "strip");
+  const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
+  for (const item of shown) {
+    if (rows) { grid.append(row(item)); continue; }
+    const entry = card(item);
+    cards.set(item.id, entry);
+    grid.append(entry.el);
+  }
+  const footage = group.id === "modules" && shown.some((item) => item.sample.footage);
+  const presenter = data.controls.presenter;
+  main.replaceChildren(h("section", { class: "group", id: group.id },
+    h("h2", {}, group.title, h("small", {}, query.length ? `${shown.length} of ${group.items.length}` : group.items.length)),
+    h("p", {}, group.blurb),
+    group.note ? h("p", { class: "note" }, group.note) : null,
+    footage && !(presenter.portrait || presenter.landscape) ? h("p", { class: "note" }, "Cards tagged “over footage” show a drawn stand-in for the presenter. To see them on a real person, save a clip of your own as ", h("code", {}, `${presenter.dir}/presenter-9x16.mp4`), " and reload.") : null,
+    shown.length ? grid : h("div", { class: "empty" }, h("h3", {}, "Nothing here matches"), h("p", {}, "Try a module id, a word from its description, a variant or a param name."))));
+  for (const link of nav.children) {
+    const count = data.groups.find((entry) => entry.id === link.dataset.id).items.filter((item) => matches(item, query)).length;
+    link.classList.toggle("on", link.dataset.id === group.id);
+    link.classList.toggle("none", !count);
+    link.querySelector("b").textContent = count;
+  }
+  tools.classList.toggle("idle", !group.items.some((item) => item.sample.tune || item.sample.type === "frame"));
+}
+
+function openTab(id, { keep = false } = {}) {
+  group = data.groups.find((entry) => entry.id === id) ?? data.groups[0];
+  prefs = savePrefs(storage, { ...prefs, tab: group.id }, lists);
+  history.replaceState(null, "", `${location.pathname}${search.value ? `?q=${encodeURIComponent(search.value)}` : ""}#${group.id}`);
+  render();
+  if (!keep) scrollTo({ top: 0 });
+}
+
 function filter() {
-  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-  const counts = new Map();
-  for (const entry of tiles) {
-    const on = words.every((word) => entry.text.includes(word));
-    entry.el.hidden = !on;
-    if (on) counts.set(entry.group.id, (counts.get(entry.group.id) ?? 0) + 1);
+  const query = words();
+  // A search with nothing in the open section moves to the first section that has something.
+  if (query.length && !group.items.some((item) => matches(item, query))) {
+    const other = data.groups.find((entry) => entry.items.some((item) => matches(item, query)));
+    if (other) { openTab(other.id); return; }
   }
-  let any = false;
-  for (const section of main.querySelectorAll(".group")) {
-    const count = counts.get(section.id) ?? 0;
-    section.hidden = !count; any ||= count > 0;
-    section.querySelector("h2 small").textContent = count;
-    const link = nav.querySelector(`a[href="#${section.id}"]`);
-    link.querySelector("b").textContent = count; link.classList.toggle("none", !count);
-  }
-  document.getElementById("nothing").hidden = any;
-  history.replaceState(null, "", words.length ? `?q=${encodeURIComponent(search.value)}${location.hash}` : `${location.pathname}${location.hash}`);
+  openTab(group.id, { keep: true });
+}
+
+function buildTools() {
+  const set = (change) => { prefs = savePrefs(storage, { ...prefs, ...change }, lists); buildTools(); render(); };
+  const custom = Boolean(prefs.colors);
+  const style = h("select", { "aria-label": "Style the previews are drawn in", onchange: (event) => {
+    const value = event.target.value;
+    if (value === "custom") { const base = data.controls.styles.find((entry) => entry.id === prefs.style)?.colors ?? { bg: "#06070d", primary: "#fdb022", accent: "#46d4ff", ink: "#06070d", paper: "#f2eee6" }; set({ style: "", colors: base }); }
+    else set({ style: value, colors: null });
+  } }, h("option", { value: "" }, "As designed"), data.controls.styles.map((entry) => h("option", { value: entry.id, selected: !custom && prefs.style === entry.id, title: entry.description }, entry.id)), h("option", { value: "custom", selected: custom }, "My colours…"));
+  let timer = null;
+  const colors = custom ? h("span", { class: "colors" }, COLOR_ROLES.map((role) => h("label", { title: role }, h("input", { type: "color", value: prefs.colors[role], "aria-label": `${role} colour`, oninput: (event) => { const next = { ...prefs.colors, [role]: event.target.value }; clearTimeout(timer); timer = setTimeout(() => { prefs = savePrefs(storage, { ...prefs, colors: next }, lists); render(); }, 350); } }), h("span", {}, role)))) : null;
+  const background = h("select", { "aria-label": "Background the previews are drawn on", onchange: (event) => set({ background: event.target.value }) }, h("option", { value: "" }, "As designed"), data.controls.backgrounds.map((id) => h("option", { value: id, selected: prefs.background === id }, id)));
+  const seg = (value, label) => h("button", { type: "button", class: prefs.aspect === value ? "on" : "", "aria-pressed": String(prefs.aspect === value), onclick: () => set({ aspect: value }) }, label);
+  const changed = prefs.style || prefs.colors || prefs.background;
+  tools.replaceChildren(...[
+    h("label", {}, h("span", {}, "Style"), style), colors,
+    h("label", {}, h("span", {}, "Background"), background),
+    changed ? h("button", { class: "btn quiet", type: "button", onclick: () => set({ style: "", colors: null, background: "" }) }, "Reset") : null,
+    h("span", { class: "grow" }),
+    h("span", { class: "seg", role: "group", "aria-label": "Card shape" }, seg("p", "9:16"), seg("l", "16:9"))
+  ].filter(Boolean));
 }
 
 async function start() {
   const response = await fetch("/api/catalogue");
-  const data = await response.json();
+  data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "the catalogue could not be read");
-  main.replaceChildren();
-  for (const group of data.groups) {
-    const grid = h("div", { class: group.id === "sound" ? "grid rows" : "grid" });
-    for (const item of group.items) {
-      const el = tile(item, group);
-      tiles.push({ item, group, el, text: [item.id, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), group.title].join(" ").toLowerCase() });
-      grid.append(el);
-    }
-    main.append(h("section", { class: "group", id: group.id }, h("h2", {}, group.title, h("small", {}, group.items.length)), h("p", {}, group.blurb), grid));
-    nav.append(h("a", { href: `#${group.id}` }, group.title, h("b", {}, group.items.length)));
-  }
-  main.append(h("div", { class: "empty", id: "nothing", hidden: true }, h("h3", {}, "Nothing matches"), h("p", {}, "Try a module id, a word from its description, a variant or a param name.")));
+  for (const entry of data.groups) for (const item of entry.items) item.text = [item.id, item.title, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), entry.title].join(" ").toLowerCase();
+  lists = { styles: data.controls.styles.map((entry) => entry.id), backgrounds: data.controls.backgrounds, tabs: data.groups.map((entry) => entry.id) };
+  prefs = loadPrefs(storage, lists);
+  nav.replaceChildren(...data.groups.map((entry) => h("a", { href: `#${entry.id}`, "data-id": entry.id, onclick: (event) => { event.preventDefault(); openTab(entry.id); } }, entry.title, h("b", {}, entry.items.length))));
   search.value = new URLSearchParams(location.search).get("q") ?? "";
   search.addEventListener("input", filter);
+  buildTools();
+  const wanted = location.hash.slice(1);
+  openTab(lists.tabs.includes(wanted) ? wanted : prefs.tab || lists.tabs[0]);
   if (search.value) filter();
-  // The section in view is marked in the bar.
-  const spy = new IntersectionObserver((entries) => {
-    for (const entry of entries) if (entry.isIntersecting) for (const link of nav.children) link.classList.toggle("on", link.getAttribute("href") === `#${entry.target.id}`);
-  }, { rootMargin: "-110px 0px -70% 0px" });
-  for (const section of main.querySelectorAll(".group")) spy.observe(section);
-  // A link to a section was opened before the section existed.
-  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 addEventListener("keydown", (event) => {
-  if (event.key === "/" && document.activeElement !== search && !dialog.open) { event.preventDefault(); search.focus(); search.select(); }
+  if (event.key === "/" && document.activeElement !== search && !dialog.open && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) { event.preventDefault(); search.focus(); search.select(); }
   if (event.key === "Escape" && document.activeElement === search) { search.value = ""; filter(); search.blur(); }
 });
+// A tab left in the background holds no previews.
+document.addEventListener("visibilitychange", () => { if (document.hidden) { stopSound(); for (const entry of cards.values()) unmount(entry); pool.clear(); } else if (group) render(); });
 
 start().catch((error) => { main.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The library could not be loaded"), h("p", {}, error.message))); });
