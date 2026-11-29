@@ -44,6 +44,9 @@ export function spokenTimeline(transcript) {
   return entries.map((entry) => ({ text: String(entry.word ?? entry.text ?? "").trim(), start: Number(entry.start), end: Number(entry.end) })).filter((word) => word.text && Number.isFinite(word.start) && Number.isFinite(word.end));
 }
 
+// Whether a file has an audio stream. A file that cannot be probed is taken to have one, so the transcriber says what is wrong with it.
+const hasAudio = (file) => probeMedia(file).then((probe) => (probe.streams ?? []).some((stream) => stream.codec_type === "audio"), () => true);
+
 async function footageFiles(folder) {
   const out = [];
   // A camera card keeps clips a folder or two down (DCIM/100APPLE).
@@ -88,8 +91,10 @@ export async function ingestFootage(blockPath, options = {}, adapters = {}) {
     const saved = path.join(cache, `${createHash("sha256").update(`${file}\0${info.size}\0${info.mtimeMs}`).digest("hex").slice(0, 16)}.json`);
     let transcript;
     try { transcript = JSON.parse(await readFile(saved, "utf8")); } catch {
-      log(`transcribing ${index + 1} of ${files.length}: ${path.basename(file)}`);
-      const raw = await transcribe(file, { model: options.model ?? "base.en" });
+      // A clip with no sound (a screen recording, a muted B-roll shot) has nothing to transcribe: it is sorted by its name.
+      const silent = !(await (adapters.hasAudio ?? hasAudio)(file));
+      log(silent ? `no sound in ${path.basename(file)}: sorted by its name` : `transcribing ${index + 1} of ${files.length}: ${path.basename(file)}`);
+      const raw = silent ? { segments: [] } : await transcribe(file, { model: options.model ?? "base.en" });
       transcript = { file: name, duration: round(await duration(file)), words: spokenTimeline(raw) };
       await writeFileAtomic(saved, JSON.stringify(transcript));
     }
