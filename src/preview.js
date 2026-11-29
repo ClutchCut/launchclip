@@ -433,7 +433,8 @@ function playerScript(info) {
       // The mix is the clock while it runs; the wall clock carries on without it.
       if (waiting) { /* the clock holds */ }
       else if (master && !master.paused && !master.ended && master.readyState > 2) t = master.currentTime;
-      else t += (now - last) / 1000;
+      // A frame advances the wall clock by a tenth of a second at most: after the page stalls (a busy machine, a hidden tab) it plays on from where it was, where it used to jump ahead by the whole stall.
+      else t += Math.min(now - last, 100) / 1000;
       if (t >= D) { t = D; pause(); post("launchclip:ended"); }
       draw(); post("launchclip:time");
     }
