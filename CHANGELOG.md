@@ -4,6 +4,11 @@
 
 ### Added
 
+- Studio, Shoot section: the draft with its timeline. A rendered video
+  plays above rows of scenes, graphics and voice; the selected scene lists
+  what is on screen, each item one click from a note about it. When the
+  agent renders the changed scene alone (`finish --scene`), the new draft
+  replaces the old one on the page at the same moment in the video.
 - Studio, Shoot section: a storyboard before rendering. A planned video
   opens as its scenes, each a frame of the live preview with its time range.
   A note on a scene goes to the agent through the notes store; the reply and
