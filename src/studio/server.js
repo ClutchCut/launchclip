@@ -19,7 +19,7 @@ import { blockOverview } from "../shoot/overview.js";
 import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
-import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, readAgent, runAgent } from "./agent.js";
+import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, onPath, readAgent, runAgent } from "./agent.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
 import { acceptChange, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
@@ -172,7 +172,16 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   const jobs = createShootJobs();
   const env = adapters.env ?? process.env;
   // Who can do the making: the agent the person agreed to, an agent they could agree to, and whether launchclip make has a key.
-  const helpers = async () => ({ agent: await agentState({ env, installed: adapters.agentInstalled }), make_model: makeModelReady(env) });
+  // The pages ask every few seconds: which programs are installed is looked up once in a while, not on every poll.
+  const seen = new Map();
+  const installed = adapters.agentInstalled ?? ((bin) => {
+    const kept = seen.get(bin);
+    if (kept && Date.now() - kept.at < 30000) return kept.is;
+    const is = onPath(bin);
+    seen.set(bin, { at: Date.now(), is });
+    return is;
+  });
+  const helpers = async () => ({ agent: await agentState({ env, installed }), make_model: makeModelReady(env) });
   const fields = async (request) => { try { const value = JSON.parse((await body(request)).toString("utf8") || "{}"); if (value && typeof value === "object" && !Array.isArray(value)) return value; } catch { /* said below */ } throw fail(400, "the request is not a JSON object"); };
   const block = async (url) => {
     const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
@@ -338,7 +347,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       return json(response, 201, { file: `${FOOTAGE_DIR}/${path.basename(target)}` });
     }
     // The person's yes to one installed agent command, kept for this user; and taking it back. No request carries a command.
-    if (route === "/api/agent" && request.method === "POST") return json(response, 200, { configured: await agreeAgent(String((await fields(request)).id ?? ""), { env, installed: adapters.agentInstalled }).catch((error) => { throw fail(error.status ?? 500, error.message); }), detected: [] });
+    if (route === "/api/agent" && request.method === "POST") return json(response, 200, { configured: await agreeAgent(String((await fields(request)).id ?? ""), { env, installed }).catch((error) => { throw fail(error.status ?? 500, error.message); }), detected: [] });
     if (route === "/api/agent" && request.method === "DELETE") { await forgetAgent(env); return json(response, 200, (await helpers()).agent); }
     if (request.method === "POST" && route === "/api/shoot/agent") {
       // Hand a task to the agent the person agreed to: make the block, plan or render one video, or work its notes.

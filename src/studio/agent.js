@@ -34,7 +34,8 @@ const NEVER = "Everything stays on this computer: do not publish, post, upload o
 
 const home = (env) => env.LAUNCHCLIP_HOME || path.join(os.homedir(), ".launchclip");
 const configFile = (env) => path.join(home(env), "agent.json");
-const onPath = (bin) => new Promise((resolve) => execFile(process.platform === "win32" ? "where" : "which", [bin], (error) => resolve(!error)));
+/** Whether a program is on the PATH. */
+export const onPath = (bin) => new Promise((resolve) => execFile(process.platform === "win32" ? "where" : "which", [bin], (error) => resolve(!error)));
 
 /** The agent CLIs installed on this machine: [{id, name, command, allows}]. */
 export async function detectAgents({ installed = onPath } = {}) {
