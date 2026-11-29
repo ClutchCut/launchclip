@@ -7,9 +7,11 @@ import {existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {FIXTURE_ALLOWLIST, moduleCoverage} from '../scripts/parity-coverage.mjs';
+import {CAPABILITY_ALLOWLIST, inventory} from '../scripts/parity-inventory.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const report = await moduleCoverage();
+const all = await inventory();
 const list = ids => ids.join(', ');
 
 test('every module has a HyperFrames emitter', () => {
@@ -34,4 +36,26 @@ test('the fixture allowlist only names known modules that still have no fixture'
   assert.deepEqual(report.unknownAllowlist, [], `not a module: ${list(report.unknownAllowlist)}`);
   assert.deepEqual(report.staleAllowlist, [], `these now have a fixture, so remove them from FIXTURE_ALLOWLIST: ${list(report.staleAllowlist)}`);
   for (const [id, reason] of Object.entries(FIXTURE_ALLOWLIST)) assert.ok(typeof reason === 'string' && reason.length > 0, `${id} needs a reason`);
+});
+
+// The same rule for everything that is not a module (scripts/parity-inventory.mjs,
+// docs/PARITY_INVENTORY.md): transitions, behaviours, captions, backgrounds,
+// plates, panels, looks, grades, finish passes, VFX, lights and fonts.
+test('every parity check points at a project that is in the repo', () => {
+  assert.deepEqual(all.missing.map(source => `${source.suite}: ${source.name} → ${source.missing}`), [], 'examples/ is gitignored: add the project with git add -f');
+});
+
+test('every capability outside the modules is drawn by a parity check, or is on the allowlist', () => {
+  const rows = all.families.flatMap(family => family.rows.map(row => ({...row, key: `${family.title}: ${row.id}`})));
+  assert.deepEqual(rows.filter(row => !row.by.length && !row.allowlisted).map(row => row.key), [], 'add a fixture or a story that draws each (docs/PARITY_INVENTORY.md says where each family\'s checks live)');
+  assert.deepEqual(rows.filter(row => row.by.length && row.allowlisted).map(row => row.key), [], 'these now have a parity check, so remove them from CAPABILITY_ALLOWLIST');
+  assert.deepEqual(Object.keys(CAPABILITY_ALLOWLIST).filter(key => !rows.some(row => row.key === key)), [], 'not a capability');
+});
+
+test('every designed variant of a module has a per-module parity fixture', () => {
+  assert.deepEqual(all.modules.filter(module => module.fixtures.length && module.variantsMissing.length).map(module => `${module.id}: ${module.variantsMissing.join(', ')}`), []);
+});
+
+test('a threshold below 0.97 says why', () => {
+  assert.deepEqual(all.lowered.filter(source => !source.note).map(source => `${source.suite}: ${source.name}`), [], 'add a threshold_note (CONTRIBUTING.md, "Add a parity fixture")');
 });

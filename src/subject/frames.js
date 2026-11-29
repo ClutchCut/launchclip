@@ -41,6 +41,8 @@ export async function* readFrames(src, { start = 0, duration, width, height, fps
  */
 export function openMatteWriter(out, { width, height, fps, crf = 32, ffmpeg = "ffmpeg" }) {
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0",
+    // BT.709, and tagged as such: an untagged matte is read as BT.601 by one renderer and BT.709 by the other.
+    "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
     "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", String(crf), "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-auto-alt-ref", "0", "-an", out];
   const child = spawn(ffmpeg, args, { stdio: ["pipe", "ignore", "pipe"] });
   let stderr = "";

@@ -1,0 +1,29 @@
+{
+  "project": "examples/story/footage",
+  "sceneId": "name",
+  "patch": {
+    "scenes": [
+      {
+        "id": "name",
+        "module": "lower-third",
+        "track": 1,
+        "start": 5.8,
+        "end": 8.9,
+        "params": {
+          "name": "Ada Park",
+          "title": "Founder, LaunchClip",
+          "variant": "pill"
+        },
+        "hits": [
+          {
+            "at": "word:ada",
+            "event": "name"
+          }
+        ]
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}
