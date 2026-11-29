@@ -99,6 +99,7 @@ import { PLAYER_MANIFEST_FILE, writePlayerManifest } from "./player_manifest.js"
 import { captionBandErrors, captionBandWarnings, fitCaptionBand } from "./caption_band_fit.js";
 import { captionVisibilityGate } from "./caption_visibility.js";
 import { fitFaceClear } from "./face_clear_fit.js";
+import { withInstallHint } from "./install_check.js";
 import { tidyAfterDrop } from "./scene_drop.js";
 import { fitSceneTimings } from "./timing_fit.js";
 
@@ -1079,7 +1080,7 @@ async function runPlanStep(ctx, stages) {
     entry.details = { files: ctx.plan.files, bytes: ctx.plan.bytes, checks: ctx.plan.checks.status, failed };
   } catch (error) {
     entry.status = "failed";
-    entry.error = error.message;
+    entry.error = withInstallHint(error.message);
   }
   entry.seconds = round3((ctx.adapters.now() - started) / 1000);
   return entry;
@@ -1143,7 +1144,7 @@ async function runStage(ctx, definition) {
     }
   } catch (error) {
     entry.status = "failed";
-    entry.error = error.message;
+    entry.error = withInstallHint(error.message);
   }
   entry.seconds = round3((ctx.adapters.now() - started) / 1000);
   return entry;

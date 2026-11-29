@@ -95,6 +95,27 @@ test("--prepare joins the takes and voices the script, and stops before launchcl
   assert.deepEqual((await makeBlock(dir, {}, later.adapters)).made.map((item) => item.id).sort(), ["feed", "gate", "numbers"]);
 });
 
+test("what the recording edit did to a filmed video's takes is said with its draft", async () => {
+  const { editNote, formatMake } = await import("../src/shoot/make.js");
+  assert.equal(editNote({ status: "ready" }), null);
+  assert.match(editNote({ status: "candidate", qa_status: "needs-semantic-review" }), /^pauses, fillers and repeats were cut, but the cut has not been reviewed: listen to it before you post/);
+  assert.match(editNote({ status: "failed" }), /^the takes are in the video unedited: the recording edit failed/);
+  assert.match(editNote({ status: "needs-attention" }), /unedited: the recording edit stopped at needs-attention/);
+  // make leaves the edit's state in MAKE.json; shoot make reads it for each filmed video.
+  const dir = await block(ALL);
+  const { adapters } = fakes();
+  const exec = adapters.exec;
+  adapters.exec = async (command, args, context) => {
+    const code = await exec(command, args, context);
+    if (args[1] === "make") await writeFile(path.join(args[args.indexOf("--out") + 1], "MAKE.json"), JSON.stringify({ base_edit: { status: "candidate", qa_status: "needs-semantic-review" } }));
+    return code;
+  };
+  const report = await makeBlock(dir, { only: ["gate", "numbers"] }, adapters);
+  assert.match(report.made.find((item) => item.id === "gate").edit, /has not been reviewed/);
+  assert.equal(report.made.find((item) => item.id === "numbers").edit, undefined, "a faceless video has no recording to edit");
+  assert.match(formatMake(report), /\n {9}gate: pauses, fillers and repeats were cut, but the cut has not been reviewed/);
+});
+
 test("a video whose footage is not settled waits, and the rest are made", async () => {
   const dir = await block([take("t1", "feed", ["s1"]), take("t4", "gate", ["s1"]), take("t5", "gate", ["s2"]), take("t8", null, [], { status: "ambiguous", by: null, why: "unclear", candidates: [{ video: "gate", scene: "s2", score: 0.5 }] })]);
   const { adapters } = fakes({ fail: ["numbers"] });

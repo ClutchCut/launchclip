@@ -213,7 +213,9 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
         // 0: finished. 2: rendered with a quality gate still failing; a person reviewing it is the point.
         if ((code === 0 || code === 2) && render && (await stat(render)).mtimeMs > before) {
           await writeFileAtomic(path.join(video.project, "shoot", "made.json"), `${JSON.stringify({ inputs: video.inputs, made: new Date().toISOString(), exit: code })}\n`);
-          report.made.push({ id: video.id, render, ...(code === 2 ? { note: "a quality gate still fails: see MAKE.json" } : {}) });
+          // What the recording edit did to the takes is said with the draft: a person is never handed unedited or unreviewed takes unknowingly.
+          const edit = video.kind === "filmed" ? await readFile(path.join(video.project, "MAKE.json"), "utf8").then((text) => JSON.parse(text).base_edit ?? null, () => null) : null;
+          report.made.push({ id: video.id, render, ...(code === 2 ? { note: "a quality gate still fails: see MAKE.json" } : {}), ...(edit ? { edit: editNote(edit) } : {}) });
         } else report.failed.push({ id: video.id, why: code === 0 || code === 2 ? "launchclip make finished but left no new render" : `launchclip make exited ${code}; see ${path.join(video.project, "MAKE.json")}` });
       } catch (error) {
         report.failed.push({ id: video.id, why: String(error.message).split("\n")[0] });
@@ -223,9 +225,16 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
   return report;
 }
 
+/** What make's recording edit did with a filmed video's takes, in a line; null when it was edited and checked. */
+export function editNote(edit) {
+  if (edit.status === "ready" || edit.status === "supplied") return null;
+  if (edit.status === "candidate") return "pauses, fillers and repeats were cut, but the cut has not been reviewed: listen to it before you post (launchclip edit-recording … --qa-decisions records a review)";
+  return `the takes are in the video unedited: the recording edit ${edit.status === "failed" ? "failed" : `stopped at ${edit.status}`} (see MAKE.json)`;
+}
+
 export function formatMake(report) {
   const lines = [];
-  for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`);
+  for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`, ...(item.edit ? [`         ${item.id}: ${item.edit}`] : []));
   for (const item of report.prepared ?? []) lines.push(`prepared ${item.id}  ${path.join(item.project, "assets")}`);
   if (report.prepared?.length) lines.push("each project has its footage and brief.md in assets/; no model was called and nothing was rendered");
   for (const id of report.already) lines.push(`made     ${id}  already, and nothing it was made from has changed (--again makes it anew)`);
