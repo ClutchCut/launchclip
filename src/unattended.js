@@ -139,7 +139,8 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
       if (!(await brief(source))) { log(`${name}: no brief.md in inbox/${name} yet; skipped`); continue; }
       const failedAt = state.failed[`new:${name}`] ?? (made ? (await stat(path.join(project, "MAKE.json"))).mtime.toISOString() : null);
       const edited = Math.max(...await Promise.all(["brief.md", "brief.txt"].map((file) => stat(path.join(source, file)).then((info) => info.mtimeMs, () => 0))));
-      if (failedAt && edited <= Date.parse(failedAt)) { log(`${name}: the last attempt failed${made?.failed_stage ? ` at the ${made.failed_stage} stage` : ""} and is not tried again until inbox/${name}/brief.md is edited`); continue; }
+      // The failure time is kept to the millisecond and a file time is finer: compare whole milliseconds, or a brief written in the same millisecond counts as edited.
+      if (failedAt && Math.floor(edited) <= Date.parse(failedAt)) { log(`${name}: the last attempt failed${made?.failed_stage ? ` at the ${made.failed_stage} stage` : ""} and is not tried again until inbox/${name}/brief.md is edited`); continue; }
       work.push({ kind: "new", name, project });
     }
     if (!work.length) log("nothing to make and no open notes");
