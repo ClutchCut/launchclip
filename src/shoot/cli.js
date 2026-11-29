@@ -50,10 +50,10 @@ export async function runShootCommand([action, target, ...more], flags = {}, io 
   }
   if (action === "make") {
     // Flags that are not this command's own go to every launchclip make it starts.
-    const own = new Set(["only", "jobs", "again", "json"]);
+    const own = new Set(["only", "jobs", "again", "prepare", "json"]);
     const makeFlags = Object.entries(flags).filter(([name]) => !own.has(name)).flatMap(([name, value]) => (value === true ? [`--${name}`] : [`--${name}`, String(value)]));
     const voice = flags["voice-id"] ?? flags.voice;
-    const report = await makeBlock(block, { only: typeof flags.only === "string" ? flags.only.split(",").map((id) => id.trim()).filter(Boolean) : [], jobs: flags.jobs, again: Boolean(flags.again), makeFlags, voiceFlags: voice ? ["--voice", String(voice)] : [] }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.make });
+    const report = await makeBlock(block, { only: typeof flags.only === "string" ? flags.only.split(",").map((id) => id.trim()).filter(Boolean) : [], jobs: flags.jobs, again: Boolean(flags.again), prepare: Boolean(flags.prepare), makeFlags, voiceFlags: voice ? ["--voice", String(voice)] : [] }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.make });
     return { json: report, text: formatMake(report), failed: report.failed.length > 0 };
   }
   const plan = await readPlan(block);

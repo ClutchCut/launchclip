@@ -99,6 +99,7 @@ import { PLAYER_MANIFEST_FILE, writePlayerManifest } from "./player_manifest.js"
 import { captionBandErrors, captionBandWarnings, fitCaptionBand } from "./caption_band_fit.js";
 import { captionVisibilityGate } from "./caption_visibility.js";
 import { fitFaceClear } from "./face_clear_fit.js";
+import { tidyAfterDrop } from "./scene_drop.js";
 import { fitSceneTimings } from "./timing_fit.js";
 
 // Validate's layout repairs (repairLayout) run at most this many times: one
@@ -1910,6 +1911,7 @@ export async function repairLayout(ctx, layout, { resolveOptions, infos = async 
       if (cleared.moved.length) changes.push(`face: tooling ${cleared.moved.join("; ")}`);
       changes.push(...cleared.behind.map((entry) => `face: tooling ${entry}`));
       changes.push(...cleared.dropped.map((entry) => `face: tooling ${entry}`));
+      if (cleared.dropped.length) { storyboard = structuredClone(storyboard); changes.push(...tidyAfterDrop(storyboard)); }
     }
     // The face rule samples the head through every camera and layout move;
     // the fit judges a card by one box. A card the rule still fails after a
@@ -1929,6 +1931,9 @@ export async function repairLayout(ctx, layout, { resolveOptions, infos = async 
     if (stuck.length) {
       storyboard = { ...storyboard, scenes: storyboard.scenes.filter((scene) => !stuck.includes(scene?.id)) };
       changes.push(...stuck.map((id) => `face: tooling ${id} dropped: it still covered the presenter's face and no move cleared it (plan it beside the presenter)`));
+      // Nothing may still point at a card that came out: the story is checked again as it now stands.
+      storyboard = structuredClone(storyboard);
+      changes.push(...tidyAfterDrop(storyboard));
     }
   }
   // Captions that lose contrast on the background (a fixed caption colour on a

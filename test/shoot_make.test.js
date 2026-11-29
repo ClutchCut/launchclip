@@ -76,6 +76,20 @@ test("a block is made: filmed videos from their last takes in scene order, facel
   assert.deepEqual([changed.made.map((item) => item.id), third.joins, third.calls[0].includes("--replan")], [["gate"], [{ out: "recording.mp4", takes: ["t4", "t7"] }], true]);
 });
 
+test("--prepare joins the takes and voices the script, and stops before launchclip make", async () => {
+  const dir = await block(ALL);
+  const { calls, joins, adapters } = fakes();
+  const report = await makeBlock(dir, { prepare: true }, adapters);
+  assert.deepEqual([report.prepared.map((item) => item.id).sort(), report.made, report.failed], [["feed", "gate", "numbers"], [], []]);
+  assert.equal(joins.length, 2);
+  // The voice is local; no make, so no model and no render.
+  assert.deepEqual(calls.map(([action]) => action), ["voice"]);
+  assert.match(await readFile(path.join(dir, "videos", "feed", "assets", "brief.md"), "utf8"), /^# Three feeding mistakes/);
+  // Nothing was made, so a later shoot make still makes all three.
+  const later = fakes();
+  assert.deepEqual((await makeBlock(dir, {}, later.adapters)).made.map((item) => item.id).sort(), ["feed", "gate", "numbers"]);
+});
+
 test("a video whose footage is not settled waits, and the rest are made", async () => {
   const dir = await block([take("t1", "feed", ["s1"]), take("t4", "gate", ["s1"]), take("t5", "gate", ["s2"]), take("t8", null, [], { status: "ambiguous", by: null, why: "unclear", candidates: [{ video: "gate", scene: "s2", score: 0.5 }] })]);
   const { adapters } = fakes({ fail: ["numbers"] });

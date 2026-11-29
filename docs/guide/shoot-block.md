@@ -372,6 +372,19 @@ times over, 2 GB spare) and my-block has 1.5 GB. Nothing was started. Free
 **Running it again** makes only the videos whose takes or script have changed
 since their draft; `--again` makes them all anew.
 
+**With your agent directing.** `launchclip make` plans each video with a model
+of its own. If you would rather your agent build the videos (or no model is
+set up for the CLI), stop one step earlier:
+
+```bash
+launchclip shoot make my-block --prepare
+```
+
+Each project gets its joined recording (or voiceover), any B-roll and a
+`brief.md` in `assets/`; no model is called and nothing is rendered. Your
+agent then makes each video in its folder the way it makes any video from a
+recording.
+
 ## Review
 
 The drafts are ordinary projects, so they appear on the
