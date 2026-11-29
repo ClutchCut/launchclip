@@ -7,7 +7,7 @@
 // devices on the local network, and gives them the shot list and nothing else.
 // With --tailscale it is also reached over HTTPS at the machine's name on the
 // person's tailnet (src/studio/tailscale.js), where a phone's browser gets
-// the Shoot pages and can record takes; it still listens on 127.0.0.1 only.
+// the Shoot section and can record takes; it still listens on 127.0.0.1 only.
 import { createWriteStream, existsSync } from "node:fs";
 import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
@@ -69,10 +69,16 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
 const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
 const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
-// What a device on the tailnet may ask for: the Shoot pages, what they load, the block's data and its takes.
-const TAILNET_READS = /^\/(shoot(\/take\/[^/]+)?|api\/shoot(\/[\w/-]+)?|static\/(shoot[\w-]*\.(js|css)|record\.js|teleprompter-logic\.js|qr\.js|dom\.js|studio\.css))$/;
-// And what it may change: a take it recorded is saved, and a take recorded in the studio can be removed.
-const tailnetWrite = (method, route) => (method === "POST" && route === "/api/shoot/take") || (method === "DELETE" && /^\/api\/shoot\/take\/t\d+$/.test(route));
+// What a device on the tailnet is given: the Shoot section whole (its pages, the block's data, takes, storyboards and their previews,
+// sorting and making), and the project behind a video of a block (its renders and notes). Not the gallery, the review pages or any other project.
+const TAILNET_PAGES = /^\/(shoot(\/(take|sb)\/.+)?|static\/(shoot[\w-]*\.(js|css)|record\.js|teleprompter-logic\.js|qr\.js|dom\.js|studio\.css))$/;
+const BLOCK_VIDEO = /(^|\/)videos\/[^/]+$/;
+export function tailnetAllowed(method, route, project) {
+  const reading = method === "GET" || method === "HEAD";
+  if (/^\/api\/shoot(\/[\w/-]+)?$/.test(route)) return reading || method === "POST" || (method === "DELETE" && /^\/api\/shoot\/take\/t\d+$/.test(route));
+  if (/^\/(api\/project|api\/shots|api\/notes(\/n\d+)?|media\/.+)$/.test(route)) return BLOCK_VIDEO.test(project ?? "") && !/(^|\/)\.\.?(\/|$)/.test(project); // no way back up to another project
+  return reading && TAILNET_PAGES.test(route);
+}
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -207,7 +213,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     // Tailscale hands its requests over from this machine, under the tailnet name: that exact Host, and nothing else that is not 127.0.0.1.
     const viaTailnet = !remote && Boolean(tailnet?.host) && request.headers.host === tailnet.host;
     if (viaTailnet) {
-      if (reading ? !TAILNET_READS.test(route) : !tailnetWrite(request.method, route)) throw fail(403, "a device on your tailnet gets the Shoot pages and records takes; everything else is on the computer running the studio");
+      if (!tailnetAllowed(request.method, route, url.searchParams.get("p"))) throw fail(403, "a device on your tailnet gets the Shoot pages; the gallery, the review pages and other projects are on the computer running the studio");
     } else if (!remote && !hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     if (!reading && !(viaTailnet ? request.headers.origin === tailnet.origin : writeAllowed(request, port))) throw fail(403, "writes are accepted from the studio's own pages only");
     const phoneAddress = (key) => (tailnet?.origin ? `${tailnet.origin}/shoot?b=${encodeURIComponent(key)}` : lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(key)}` : null);
@@ -221,7 +227,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const block = blocks.find((entry) => entry.key === key);
         const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
         // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
-        // A device on the tailnet has the pages in full and is told it is one: what stays on the computer (sorting, making) is refused here and not offered there.
+        // A device on the tailnet has the Shoot pages in full and is told it is one, so the page does not offer the gallery and review it would be refused.
         const access = remote ? "list" : "full";
         if (!block) return json(response, 200, { local: !remote, access, tailnet: viaTailnet, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.

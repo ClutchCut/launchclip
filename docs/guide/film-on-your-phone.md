@@ -87,14 +87,16 @@ tailnet.
   computer hands requests to it, so `--tailscale` does not open the studio
   to your wifi. (`--lan` is separate and still gives the local network the
   shot list and cue cards only.)
-- Through the tailnet address a device gets the Shoot pages, the block's
-  data and its takes, and can save and remove takes. The gallery, the
-  review pages, your projects, sorting footage and making videos are
+- Through the tailnet address a device gets the Shoot section whole: the
+  block home, Film, the teleprompter, Takes, the storyboards and drafts with
+  their notes, and sorting footage and making the videos. The gallery, the
+  review pages and every project that is not a video of a shoot block are
   refused: those stay on the computer.
 - Writes are accepted only from the studio's own page at exactly that
   HTTPS address.
-- Everyone on your tailnet can open the address. On a tailnet you share
-  with other people, they can too.
+- Everyone on your tailnet can open the address and do what the Shoot pages
+  do, which includes making videos with whatever model the computer is set
+  up to use. On a tailnet you share with other people, they can too.
 
 ## What a phone's browser cannot promise
 
