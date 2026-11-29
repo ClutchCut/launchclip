@@ -478,7 +478,7 @@ const ICON_ROW_VIEWS = {
     const rows = [rule(0)];
     c.items.forEach((item, i) => {
       rows.push(flow(`${id}-item-${item.index}`, B.width, L.rowH, {...hidden, display: 'flex', alignItems: 'center', gap: L.gap}, [
-        flowText(null, L.num, {fontFamily: fonts.display, fontSize: L.numSize, lineHeight: '1', color: c.numberColor, whiteSpace: 'nowrap'}, String(i + 1).padStart(2, '0')),
+        flowText(null, L.num, {fontFamily: fonts.display, fontSize: L.numSize, lineHeight: '1', color: c.numberColor, whiteSpace: 'nowrap', flexShrink: 0}, String(i + 1).padStart(2, '0')),
         flowText(null, L.labelW, {fontFamily: fonts.body, fontWeight: 600, fontSize: L.labelSize, lineHeight: '1.2', color: c.labelColor}, item.label),
         item.icon ? flow(null, L.icon, L.icon, {}, [iconNode(item.icon, {size: L.icon, color: c.iconMuted})]) : null
       ].filter(Boolean)));
