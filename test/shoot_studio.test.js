@@ -70,6 +70,8 @@ test("the studio serves the shot list of each block, and a broken plan as its pr
   assert.equal(studio.phone, null);
   const get = (target, options) => request("127.0.0.1", studio.port, target, { headers: { host: `127.0.0.1:${studio.port}` }, ...options });
   assert.match((await get("/shoot")).raw, /<script type="module" src="\/static\/shoot\.js">/);
+  // The teleprompter and the file its decisions live in are served to the computer itself.
+  for (const target of ["/static/record.js", "/static/teleprompter-logic.js"]) assert.equal((await get(target)).status, 200, target);
   const data = (await get("/api/shoot")).json;
   assert.deepEqual([data.local, data.blocks, data.block.sheet.setups.map((setup) => setup.items.length)], [true, [{ key: "week", name: "week" }], [2, 3]]);
   assert.equal((await get("/api/shoot?b=nope")).json.block, null);
@@ -236,7 +238,7 @@ test("the block home's routes: the overview, footage dropped on the page, and so
 
   // Another device gets none of it, and none of the pages that drive it.
   const [address] = lanAddresses();
-  if (address) for (const target of ["/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/record.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
+  if (address) for (const target of ["/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/record.js", "/static/teleprompter-logic.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
   if (address) assert.equal((await request(address, studio.port, "/api/shoot/footage?b=week&name=a.mp4", { method: "POST", headers: { origin: `http://${address}:${studio.port}` }, body: "x" })).status, 403);
 });
 
