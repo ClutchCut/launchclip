@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
-import { catalogue, createSamples } from "./catalogue.js";
+import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport } from "../shoot/takes.js";
@@ -212,14 +212,18 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         if (!library) throw fail(404, "not found");
         return file(path.dirname(library), path.basename(library), request, kept(response));
       }
-      if (route === "/api/catalogue") return json(response, 200, await catalogue());
+      if (route === "/api/catalogue") { const all = await catalogue(); return json(response, 200, { ...all, controls: { ...all.controls, presenter: presenterStatus() } }); }
       if (route.startsWith("/sample/")) {
         const target = safeJoin(samples.root, route.slice(8));
         const [kind, name, ...deeper] = route.slice(8).split("/");
         if (!target || !kind || !name) throw fail(404, "not found");
         // <kind>/<name>.<ext> is a sample, made on demand; anything deeper is a font or asset its page loads.
-        if (!deeper.length) await samples.file(kind, decodeURIComponent(name));
-        return file(samples.root, path.relative(samples.root, target), request, deeper.length ? kept(response) : response);
+        if (!deeper.length) {
+          const made = await samples.file(kind, decodeURIComponent(name), await sampleOptions(url.searchParams));
+          // A sample is the same for the life of the server, so a card scrolled back to costs nothing; a footage page follows the presenter clip.
+          return file(samples.root, path.relative(samples.root, made), request, kind === "footage" ? response : kept(response));
+        }
+        return file(samples.root, path.relative(samples.root, target), request, kept(response));
       }
       if (route === "/api/projects") {
         const all = await findProjects(workspace);

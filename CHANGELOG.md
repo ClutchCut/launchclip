@@ -4,6 +4,19 @@
 
 ### Added
 
+- The studio gallery covers more of the kit and is lighter to use. New
+  sections: styles (each built-in style's preview reel), text effects,
+  backgrounds (WebGL ones included), end-card layouts, characters, fonts,
+  grades and finish passes, and profiles. Each section is a tab and only the
+  open one is on the page; a card rests on a still frame, plays on hover or
+  focus, and at most 18 previews are alive at once. Cards are tall 9:16 by
+  default with a 16:9 switch, and the detail view always starts a sample from
+  the beginning, with a Restart button. A bar above the cards redraws every
+  live preview in a built-in style, in five colours of your own, or on a
+  chosen background; the choices are remembered. Music genres and ambience
+  beds now play. A presenter clip saved at
+  `~/.launchclip/studio/presenter-9x16.mp4` replaces the drawn stand-in in the
+  footage cards that need no cut-out. See docs/guide/studio.md.
 - Shoot blocks: film several videos in one sitting. `launchclip shoot ideas
   <block> "<theme>"` proposes a batch of ideas for a brand, scores each hook
   with the scorer behind `launchclip score` and picks the best; `launchclip
