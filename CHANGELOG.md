@@ -4,6 +4,62 @@
 
 ### Added
 
+- The studio gallery covers more of the kit and is lighter to use. New
+  sections: styles (each built-in style's preview reel), text effects,
+  backgrounds (WebGL ones included), end-card layouts, characters, fonts,
+  grades and finish passes, and profiles. Each section is a tab and only the
+  open one is on the page; a card rests on a still frame, plays on hover or
+  focus, and at most 18 previews are alive at once. Cards are tall 9:16 by
+  default with a 16:9 switch, and the detail view always starts a sample from
+  the beginning, with a Restart button. A bar above the cards redraws every
+  live preview in a built-in style, in five colours of your own, or on a
+  chosen background; the choices are remembered. Music genres and ambience
+  beds now play. A presenter clip saved at
+  `~/.launchclip/studio/presenter-9x16.mp4` replaces the drawn stand-in in the
+  footage cards that need no cut-out. See docs/guide/studio.md.
+- Shoot blocks: film several videos in one sitting. `launchclip shoot ideas
+  <block> "<theme>"` proposes a batch of ideas for a brand, scores each hook
+  with the scorer behind `launchclip score` and picks the best; `launchclip
+  shoot plan <block> --write` writes each picked idea's script with make's
+  script pass and cuts the filmed ones into scenes. The
+  `launchclip-shoot-block` skill takes an agent through the same flow.
+  `shoot-plan.json`
+  (`launchclip.shoot-plan.v1`) holds a block's setups and, for each filmed
+  video, its scenes: lines, cue, framing, shot size, seconds and B-roll
+  requests. `launchclip shoot plan <block>` checks it (a filmed video's scenes
+  must say its script word for word) and `launchclip shoot sheet <block>`
+  merges every video's scenes into one sheet ordered by setup, with the slate
+  to say before each take and a time estimate. The studio shows the sheet at
+  `/shoot` as cue cards and as a page that prints; `launchclip studio --lan`
+  gives that page, read-only and nothing else, to a phone on the local
+  network. `launchclip shoot ingest <block> [folder]` transcribes the
+  footage locally, cuts long recordings at their spoken slates and assigns
+  each take to its video and scene: by slate, then by the words said, with
+  B-roll going to the request it fits. A take that could be two things is
+  reported as ambiguous and never used until it is settled with `launchclip
+  shoot assign` or in the studio's Takes view; `launchclip shoot status`
+  shows what is still to film. `launchclip shoot make <block>` takes every
+  video through `launchclip make`, a few at a time and through the machine
+  queue: a filmed video from its chosen takes joined in scene order, a
+  faceless one from its script voiced as written. A video whose footage is
+  not settled waits, and a block the free disk cannot hold is refused with
+  the figure it needs. The studio's Record view is a teleprompter for
+  filming at the computer: the lines scroll beside the lens at a set pace or
+  by hand, a take is recorded with the browser's camera, and a kept take is
+  saved as an MP4 under its video and scene. See docs/guide/shoot-block.md.
+- Six 3D picture-panel scenes, drawn by both renderers on the CSS 3D rig.
+  `strip-flip` (five tall picture strips flip on the beat while a word
+  builds across them), `picture-deck` (a deck of picture cards fans open in
+  depth, turns a notch a beat and closes), `picture-ring` (tall panels on a
+  ring, one landing in a thin frame every bar), `picture-hall` (a slow dolly
+  down a gallery corridor, a backdrop), `column-word` (a word built from
+  tall slabs that drop in column by column and lock solid) and `bokeh-sweep`
+  (out-of-focus lights lifted by a sweep of light, a backdrop). Each takes
+  the user's own `images` where it shows pictures and otherwise draws
+  plates in the style's palette, has three variants, lands on `params.bpm`,
+  and paints no ground, so it sits over footage.
+- Three more bundled font families: Montserrat and Inter Tight (variable)
+  and Space Mono Bold, all OFL-1.1.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption
@@ -18,6 +74,30 @@
   docs/REVIEW_NOTES.md). `launchclip notes list` prints the open ones,
   `launchclip notes done <id> --reply "..."` answers one (the page shows the
   reply) and `launchclip notes add` adds one from another surface.
+- Review from a phone. `launchclip notes send [folder]` sends each project's
+  newest render to a Telegram chat, once, with Approve and Reject buttons,
+  and records what comes back as review notes: a button is an `approve` or
+  `reject` note, a text reply is a change note, and a reply that starts with
+  a time (`0:12`, `0:12-0:15`) or a scene id is attached to that moment or
+  scene. `launchclip notes watch` does the same until stopped and repeats
+  nothing after a restart; `launchclip notes chats` lists the chats to
+  allow-list. The agent's answer to a note from the chat is posted back under
+  it. Long polling over the Bot HTTP API, no new dependency and no open port;
+  only allow-listed chats are listened to; the token comes from the
+  environment or a git-ignored `.env` and is cut out of every message. The
+  video is uploaded to Telegram's servers; a render over Telegram's 50 MB
+  limit goes as a compressed preview that says so. The channel is one
+  implementation of a small interface (`src/studio/remote.js`). See
+  docs/guide/remote-review.md.
+- `launchclip unattended <workspace>`: one run for a scheduler on an
+  always-on machine. It reads the replies waiting in the review chat, remakes
+  each draft that has open change notes, makes a draft for each new
+  `inbox/<name>/` folder (footage and `brief.md`) with `launchclip make` or
+  with a coding agent in headless mode (`--agent`), and sends the new drafts
+  for review. A lock keeps two runs from overlapping, a render is not started
+  with less than 5 GB free (`--min-free-gb`), and `--stop` ends a run that is
+  going. It publishes nothing: an approval is a note in the project. Setups
+  for launchd, cron and Task Scheduler are in docs/guide/unattended.md.
 - A Claude Code plugin: `.claude-plugin/` with a marketplace manifest, the
   existing skills, and a hook that tells a session about review notes it has
   not been shown. The create-video skill gives the review page link after a

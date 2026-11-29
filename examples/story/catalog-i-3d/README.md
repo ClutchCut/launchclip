@@ -27,6 +27,13 @@ from the scene start): wide bars that span the rect, one-line names, the
 
 ![glass-bars-3d before and after the hero-scale fix](hero-scale.before-after.jpg)
 
+The picture panels (`strip-flip`, `picture-deck`, `picture-ring`,
+`picture-hall`, `column-word`, `bokeh-sweep`): Remotion stills from the parity
+run, landscape above (four with pictures, from the drawn test assets) and
+portrait below (palette plates).
+
+![The six picture-panel scenes in 16:9 and 9:16](panels.sheet.jpg)
+
 Reproduce it:
 
 ```bash

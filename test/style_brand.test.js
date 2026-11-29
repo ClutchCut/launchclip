@@ -22,7 +22,7 @@ import { validateStory } from "@launchclip/core/story.mjs";
 const STYLES = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "kit", "styles");
 const seedAt = (i) => (Math.imul(i + 1, 2654435761) >>> 0).toString(16).padStart(8, "0");
 const BUNDLED = new Set(Object.values(FONT_REGISTRY).map((entry) => entry.slug));
-const NORTHWIND = { name: "Northwind", colors: ["#0b3d91", "#f2a900", "#ffffff"], fonts: { display: "Montserrat", body: "Inter" }, tone: "friendly", industry: "coffee roasting", logo: { src: "assets/logo.svg" } };
+const NORTHWIND = { name: "Northwind", colors: ["#0b3d91", "#f2a900", "#ffffff"], fonts: { display: "Poppins", body: "Inter" }, tone: "friendly", industry: "coffee roasting", logo: { src: "assets/logo.svg" } };
 
 test("brand inputs normalise: roles by alias, hex forms, logo SVG colours, tone words", () => {
   const brand = normalizeBrand({ colors: { Background: "#FFF", secondary: "0b3d91", extra: "#123456" }, logo: '<svg><path fill="#E4002B"/><path fill="#e4002b"/><circle stroke="rgb(0, 0, 0)"/></svg>', tone: "Warm, friendly", references: ["assets/a.jpg"] });
@@ -43,7 +43,7 @@ test("brand roles: given roles stay, then the first chromatic colour is primary 
 });
 
 test("brand fonts map to bundled OFL families and report each swap", () => {
-  const { fonts, substituted } = brandFonts(normalizeBrand({ fonts: { display: "Montserrat", body: "Space Grotesk", meta: "Consolas" } }));
+  const { fonts, substituted } = brandFonts(normalizeBrand({ fonts: { display: "Poppins", body: "Space Grotesk", meta: "Consolas" } }));
   assert.deepEqual(fonts, { display: "outfit", body: "space-grotesk", meta: "jetbrains-mono" });
   assert.deepEqual(substituted.map((entry) => entry.role), ["display", "meta"]);
 });

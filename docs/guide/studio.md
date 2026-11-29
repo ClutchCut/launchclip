@@ -27,25 +27,79 @@ rendered and no model is called.
 
 ## The gallery
 
-![The gallery: tiles for each module with a live sample](../images/studio-gallery.jpg)
+![The gallery: tall cards for each module, each a live sample](../images/studio-gallery.jpg)
 
-Six sections: **Modules** (what a scene draws), **Effects**, **Transitions**,
-**Caption presets**, **Looks** and **Sound**. Type in the filter (press `/`)
-to narrow all of them at once by name, description, variant or param: try
-`chart`, `quote`, `glitch` or `typewriter`.
+Each section of the library is a tab, and only the open one is on the page:
+**Modules** (what a scene draws), **Styles**, **Text effects**,
+**Transitions**, **Captions**, **Backgrounds** (the WebGL ones included),
+**End cards**, **Looks**, **Effects**, **Characters**, **Fonts**, **Grades and
+finish**, **Profiles** and **Sound**. Type in the filter (press `/`) to narrow
+by name, description, variant or param: try `chart`, `quote`, `glitch` or
+`typewriter`. The count on each tab shows where the matches are.
 
-- Hover a tile to play it. A sample is made the first time its tile comes on
-  screen, so the page opens straight away.
-- Click a tile for the detail view: a larger player, the full description,
-  every param with its type and meaning, and the module's variants (click one
-  to see it).
-- Sound rows have a play button. They need FFmpeg.
-- A tile with no sample says why instead of showing a broken picture.
+- A card rests on a still frame. Hover it (or tab to it) to play it. Only the
+  cards on screen hold a preview, and at most 18 at once, so a long section
+  stays light.
+- Click a card for the detail view. Its sample always starts from the
+  beginning, with play, pause and a scrub bar under the picture and a
+  **Restart** button beside it, next to the full description, every param and
+  the module's variants (click one to see it).
+- A piece that cannot be drawn says why instead of showing a broken picture.
+  Grades and finish passes are applied to rendered frames, so they are listed
+  without a preview.
 
-![A module's detail view: the sample, its variants and its params](../images/studio-detail.jpg)
+![A module's detail view: the sample from the start, its variants and its params](../images/studio-detail.jpg)
 
-The same list is available to an agent as data at
-`http://127.0.0.1:4400/api/catalogue`.
+### Card shape, style, colours and background
+
+The bar under the tabs changes how every preview is drawn, and the gallery
+remembers your choices in the browser:
+
+- **9:16 / 16:9** switches the cards between tall and wide. A sample is
+  redrawn in that shape where the piece supports it.
+- **Style** draws the previews in one of the built-in styles
+  (`bold-creator`, `minimal-tech`, …): its colours, fonts and background.
+  Choose **My colours…** for five colour pickers (background, primary,
+  accent, ink, paper) to see a module in a brand's own palette.
+- **Background** puts every preview on one background kind.
+
+Nothing is rendered for any of this: the preview is a live page, redrawn with
+the new story. Looks, effects, characters and the style reels keep their own
+colours.
+
+![The same modules drawn in a built-in style on another background](../images/studio-styled.jpg)
+
+### Sound
+
+Every row in **Sound** plays: effect families, the twelve palettes, ambience
+beds and eight seconds of each music genre. A sound is made the first time
+you play it (a second or two for music) and kept while the studio runs. They
+need FFmpeg; without it each row says so.
+
+### Your own presenter in the footage cards
+
+The modules that sit over a recording (lower thirds, callouts, frame
+furniture, the lights) are shown over a drawn stand-in, because LaunchClip
+ships no footage of a real person. To see them on one, save a clip of your own
+here and reload the gallery:
+
+```text
+~/.launchclip/studio/presenter-9x16.mp4
+```
+
+(`$LAUNCHCLIP_HOME/studio/` if you set `LAUNCHCLIP_HOME`.) A good clip is
+portrait, 1080 by 1920, at least 20 seconds, one person from the chest up with
+their eyes about a third of the way down the frame, a still camera, and no
+captions or graphics burned in. A shorter clip loops. The clip stays on your
+machine.
+
+Cards that put graphics *behind* the presenter or light them (the `light-*`
+modules, `masthead`, `dolly-zoom`, `glass-word` and the like) need a cut-out
+of the person as well, so they keep the stand-in for now.
+
+### For an agent
+
+The same list is available as data at `http://127.0.0.1:4400/api/catalogue`.
 
 The samples are the stories LaunchClip's own tests draw, so they come with a
 source checkout (`git clone`). They are kept in a temporary folder while the
@@ -112,6 +166,22 @@ launchclip notes done n1 out/my-video --reply "Chart now builds under the line t
 
 The file format, and how to feed notes in from somewhere else, are in
 [REVIEW_NOTES.md](../REVIEW_NOTES.md).
+
+## The shoot sheet
+
+A workspace with a [shoot block](shoot-block.md) gets a third page, **Shoot**:
+the block's shoot sheet as cue cards and as a page that prints, a
+teleprompter that records with the computer's camera, and the takes of the
+block. Start the studio with `--lan` to open the cue cards on a phone beside
+the camera.
+
+## Away from the machine
+
+To review from your phone, `launchclip notes send` sends the draft to a chat
+and turns your replies into the same notes:
+[Review a draft from your phone](remote-review.md). To have a machine make
+drafts on a schedule and apply your notes by itself:
+[Run unattended](unattended.md).
 
 ## Good to know
 

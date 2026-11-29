@@ -7554,6 +7554,51 @@ Parity fixtures: `test/fixtures/parity/h-{glass-bars-3d,coin-stack,rack-shelf,de
 (every variant in portrait, the default in landscape, plus the staircase
 marker, token discs and price rail cases).
 
+### Catalogue I: 3D picture panels (`catalog-i-3d-panels.mjs`, `-backdrops.mjs`, `-slabs.mjs`)
+
+Six showpiece scenes of flat panels on the same CSS 3D rig, registered
+through `catalog-i-3d.mjs`. The rig's rules above hold for all of them.
+
+- **Pictures.** `params.images` is 1–12 project `assets/` paths, shown in
+  order and repeated, each an `<img>` with `object-fit: cover`. Without
+  images a panel is a plate from `plates(colors, seed)`: seven two-tone
+  fields in the palette (primary, accent and their mixes with paper and bg),
+  each with one disc of light placed by the scene id. Nothing is lit, glows
+  or casts a shadow.
+- **No ground.** No module paints behind its panels, so each sits over a
+  background, a plate or footage on a lower track. `strip-flip`,
+  `picture-hall` and `bokeh-sweep` fill the canvas (`bleed`); the others fit
+  the module rect.
+- **Beats.** `params.bpm` (60–200, default 120) sets the grid, counted from
+  the module's `at` (`beatsOf`; a loop fits whole beats to the scene). Moves
+  that land use `LAND` (`back.out(1.2)`, about 4% overshoot). The two
+  backdrops are not on the grid: the hall's dolly is one linear tween and
+  the sweep crosses a whole number of times in the scene.
+- **Scattered orders** are `scatter(n, seed)`: a sort by `hashUnit` of the
+  scene id, the same on every render.
+- **A flip** is a `rotation` on a point of the floor (the strip's vertical
+  axis) holding two faces back to back with `backface-visibility: hidden`.
+  Each face stacks its pictures; the one facing away takes its next (an
+  opacity `set`) once the flip that hid it has landed.
+- **Type** is set by the browser, one element per letter (`letterRow`), so
+  any registered face fits. `column-word` gives each letter a cell the width
+  of its glyph (an unseen copy sizes it) and cuts the cell into slabs in
+  percentages, each slab showing its column of the glyph and carrying side
+  and top faces.
+
+| Module | Variants | Params (beyond bpm, at, rect) | Events | Motion |
+| --- | --- | --- | --- | --- |
+| `strip-flip` | scatter, cascade, shutter | `word` ≤ 10, `images`, `wordAt`, `dropAt` | build, word, drop | Five strips of staggered heights and depths snap open an eighth of a beat apart, then flip a half turn on every beat (scatter: two a beat in a seeded order; cascade: one a beat, left to right; shutter: five level strips together every other beat). The word lands a letter every half beat, holds three beats and falls out letter by letter. A scene under 5 s brings the word in after one beat and sets its letters closer |
+| `picture-deck` | fan, stairs, spread | `count` 3–9 (6), `images`, `closeAt` | build, close | The slab sits a beat, the cards part in depth a quarter beat apart (stairs: each also steps up; spread: back and across), the camera, always to one side (heading −48° to −18°), turns a notch (at most 8°) on every beat, and the cards close on the last beat that leaves room. The fit holds the whole sweep |
+| `picture-ring` | ring, crown, arc | `word` ≤ 14, `images` | build, turn-&lt;k&gt; | The ring spins in 1.5 panels and lands in 0.7 s, then turns one panel every four beats; a thin frame stands where the front panel lands and the word sets under it. crown looks down on the ring; arc is a ring of eighteen with only its front three panels fitted, and a portrait frame fits the front five of any ring |
+| `picture-hall` | hall, offset, low | `speed` 0.25–3 (1), `images` | build | One linear dolly from the first frame to the last, one frame passing every 2 s ÷ speed. Each frame fades in between 6 and 2.5 perspectives ahead and out as it passes the camera (linear opacity tweens timed from its depth). offset moves the vanishing point left; low drops it and hangs the pictures above the eye line. No text |
+| `column-word` | drop, rise, stagger | `word` ≤ 8 (one word), `tone`, `dropAt` | build, lock, drop | Letters start a beat apart (half a beat from five letters) in a seeded order, their columns 0.07 s apart, each slab a ghost at 30% until its letter locks solid one step later; the word holds under a ±9° orbit and falls out. drop: tone slabs from above, letters cut out; rise: dark slabs from below, letters in the tone; stagger: uneven slab heights |
+| `bokeh-sweep` | diagonal, rise, pulse | `count` 6–40 (18) | build | Discs in primary and accent (every fifth in paper), the large ones faintest, drift out and home once a crossing; a broad band of light (pulse: a ring from the centre) crosses about every 4 s and each disc lifts (opacity × 2.6, scale 1.14) as it arrives. Screen blend on a dark ground, multiply on a light one. No text |
+
+Parity fixtures: `test/fixtures/parity/h-{strip-flip,picture-deck,picture-ring,picture-hall,column-word,bokeh-sweep}-*.json`
+(every variant in portrait, the default in landscape, and four cases with
+images in landscape).
+
 ### Catalogue I: exploded view (`catalog-i-exploded.mjs`)
 
 `exploded-view` draws one object as solid parts in a fixed 30° isometric

@@ -86,19 +86,19 @@ test("brand flags: colours with roles, fonts, tone words, an SVG logo read from 
   try {
     await writeFile(path.join(dir, "logo.svg"), '<svg><rect fill="#E4002B"/></svg>');
     await writeFile(path.join(dir, "brand.json"), JSON.stringify({ name: "Base", industry: "bakery" }));
-    const brand = await brandFlags({ brand: "brand.json", name: "Northwind", colors: "#0b3d91,accent=#f2a900", fonts: "Montserrat,Inter", "brand-tone": "warm, friendly", logo: "logo.svg", reference: ["shop.jpg"] }, { cwd: dir, colors: async () => ["#3b2a20"] });
+    const brand = await brandFlags({ brand: "brand.json", name: "Northwind", colors: "#0b3d91,accent=#f2a900", fonts: "Poppins,Inter", "brand-tone": "warm, friendly", logo: "logo.svg", reference: ["shop.jpg"] }, { cwd: dir, colors: async () => ["#3b2a20"] });
     assert.equal(brand.name, "Northwind");
     assert.equal(brand.industry, "bakery");
     assert.deepEqual(brand.colors, ["#0b3d91", { role: "accent", hex: "#f2a900" }]);
-    assert.deepEqual(brand.fonts, ["Montserrat", "Inter"]);
+    assert.deepEqual(brand.fonts, ["Poppins", "Inter"]);
     assert.equal(brand.logo.src, "logo.svg");
     assert.match(brand.logo.svg, /E4002B/);
     assert.deepEqual(brand.references, [{ src: "shop.jpg", colors: ["#3b2a20"] }]);
     assert.equal(await brandFlags({}, { cwd: dir }), undefined);
-    const result = await styleGenerateCommand({ seed: "7f3a91c2", name: "Northwind", colors: "primary=#0b3d91,bg=#ffffff,#f2a900", fonts: "Montserrat,Inter" }, { cwd: dir, clock: () => "2026-10-28T00:00:00Z" });
+    const result = await styleGenerateCommand({ seed: "7f3a91c2", name: "Northwind", colors: "primary=#0b3d91,bg=#ffffff,#f2a900", fonts: "Poppins,Inter" }, { cwd: dir, clock: () => "2026-10-28T00:00:00Z" });
     assert.equal(result.pack.brand.colors.primary, "#0b3d91");
     assert.ok(result.adjusted.some((entry) => entry.role === "accent"));
-    assert.ok(result.substituted.some((entry) => entry.from === "Montserrat"));
+    assert.ok(result.substituted.some((entry) => entry.from === "Poppins"));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

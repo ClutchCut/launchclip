@@ -119,7 +119,10 @@ Point LaunchClip at your SaaS codebase and it records your product demo for you:
 
 - [Getting started](docs/guide/getting-started.md): install, agents and your first video
 - [The studio](docs/guide/studio.md): the gallery of the library, the review page, and how notes reach your agent
+- [Review a draft from your phone](docs/guide/remote-review.md): a draft goes to a Telegram chat, your replies come back as notes
+- [Run unattended](docs/guide/unattended.md): an always-on machine that makes drafts on a schedule and never publishes
 - [Voice, music and sound effects](docs/guide/sound.md): free built-ins and optional upgrades
+- [A shoot block](docs/guide/shoot-block.md): film several videos in one sitting from one shoot sheet
 - [Raw footage](docs/guide/raw-footage.md): the base edit for podcasts and talking heads
 - [Effects around you on camera](docs/guide/effects.md): your product name behind your head, your app around you, one effect on a clip with `launchclip fx`
 - [Finish in your editor](docs/guide/editors.md): export to Final Cut Pro, Premiere Pro or DaVinci Resolve

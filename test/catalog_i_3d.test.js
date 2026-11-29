@@ -239,3 +239,109 @@ test('glass-bars-3d: bars reach readable height within about 0.6 s of the scene 
   for (const i of model.content.bars.keys()) assert.ok(frameState(ops, 0.6).get(`scene-g${i}`).scaleY >= 0.75, `bar ${i} at 0.6 s`);
   assert.ok(frameState(ops, 0.9).get('scene-g1').scaleY >= 0.97);
 });
+
+test('picture panels: images are project assets, and plates stand in from the palette', () => {
+  for (const id of ['strip-flip', 'picture-deck', 'picture-ring', 'picture-hall']) {
+    assert.throws(() => resolve(id, {images: ['https://example.com/a.jpg']}), /params\.images\[0\] must be a project-local assets\/ path/, id);
+    assert.throws(() => resolve(id, {images: []}), /params\.images must be an array of 1–12 entries/, id);
+    const tags = model => { const out = []; walk(catalogHView(model), node => { if (node.tag === 'img') out.push(node.attrs.src); }); return out; };
+    assert.deepEqual(tags(resolve(id, {})), [], `${id}: no images, no <img>`);
+    assert.ok(new Set(tags(resolve(id, {images: ['assets/a.jpg', 'assets/b.jpg']}))).size === 2, `${id}: both pictures are used`);
+    const plain = JSON.stringify(catalogHView(resolve(id, {})));
+    for (const role of ['primary', 'accent']) assert.ok(plain.includes(brand.colors[role]), `${id}: plates carry the ${role} colour`);
+  }
+});
+
+test('strip-flip: every flip is a half turn that lands before the next, and a hidden face takes the next picture', () => {
+  for (const variant of VARIANTS['strip-flip']) {
+    const model = resolve('strip-flip', {word: 'Launch', variant}, '9:16', {duration: 6});
+    const c = model.content, ops = catalogHTimeline(model);
+    assert.equal(c.strips.length, 5);
+    for (const [i, s] of c.strips.entries()) {
+      assert.ok(s.flips.length >= 1, `${variant}: strip ${i} flips`);
+      s.flips.forEach((t, j) => { if (j) assert.ok(t - s.flips[j - 1] >= c.flipDur - 1e-6, `${variant}: strip ${i} lands before it turns again`); });
+      assert.equal(frameState(ops, model.motion.exitStart).get(`scene-s${i}`).rotation, 180 * s.flips.length, `${variant}: strip ${i} rests face on`);
+      // Layer j is lit only after flip j − 2 has landed, when its face points away.
+      for (const op of ops.filter(o => o.type === 'set' && o.target.startsWith(`scene-p${i}-`) && o.props.opacity === 1)) assert.ok(s.flips.some(t => Math.abs(t + c.flipDur - op.time) < 1e-6), op.target);
+    }
+  }
+  const order = id => resolve('strip-flip', {}, '9:16', {id}).content.strips.map(s => s.enterAt);
+  assert.deepEqual(order('scene'), order('scene'), 'the scattered order is seeded by the scene id');
+  assert.throws(() => resolve('strip-flip', {word: 'Much too long'}), /params\.word must be a string of 1–10 characters/);
+  // A short scene still builds, holds and drops the word.
+  const short = resolve('strip-flip', {word: 'Launch'}, '9:16', {duration: 3.5});
+  assert.ok(short.content.word.dropAt >= short.content.word.at + 5 * short.content.word.step + 0.3 - 1e-6);
+});
+
+test('picture-deck: cards fan one by one, turn a notch a beat inside the fitted sweep, and close to the slab', () => {
+  const model = resolve('picture-deck', {count: 7}, '16:9', {duration: 6});
+  const c = model.content, ops = catalogHTimeline(model);
+  assert.equal(c.cards.length, 7);
+  assert.ok(c.turns.length >= 3 && c.notch > 0 && c.notch <= 8);
+  assert.ok(c.cam.orbit[0] === -48 && c.cam.orbit[1] <= -18, 'the camera stays three-quarter on');
+  assert.equal(c.cam.orbit[1], Math.round((c.cam.orbit[0] + c.notch * c.turns.length) * 100) / 100, 'the fit covers the last notch');
+  c.turns.forEach((t, j) => { if (j) assert.ok(Math.abs(t - c.turns[j - 1] - 0.5) < 1e-6, 'a notch a beat at 120 bpm'); });
+  const end = frameState(ops, model.motion.exitStart);
+  for (let i = 0; i < 7; i++) assert.deepEqual([end.get(`scene-k${i}`).x, end.get(`scene-k${i}`).y], [0, 0], `card ${i} is back in the slab`);
+  assert.throws(() => resolve('picture-deck', {count: 12}), /params\.count must be an integer between 3 and 9/);
+  assert.throws(() => resolve('picture-deck', {count: 9}, '9:16', {duration: 2}), /needs a scene of at least/);
+});
+
+test('picture-ring: one panel a bar, and the front panel lands square in the frame', () => {
+  const model = resolve('picture-ring', {word: 'Line-up', bpm: 120}, '9:16', {duration: 8});
+  const c = model.content, ops = catalogHTimeline(model);
+  assert.deepEqual(c.turns.map(t => Math.round((t - c.buildAt) * 100) / 100), [2, 4, 6]);
+  for (const [j, t] of c.turns.entries()) assert.ok(Math.abs(frameState(ops, t + c.turnDur).get('scene-ring').rotation - 360 / c.n * (j + 1)) < 0.01);
+  assert.deepEqual(model.events.filter(e => e.name.startsWith('turn-')).map(e => e.name), ['turn-0', 'turn-1', 'turn-2']);
+});
+
+test('picture-hall: an even dolly, every frame clear by the time it passes the camera', () => {
+  const model = resolve('picture-hall', {speed: 2});
+  const c = model.content, ops = catalogHTimeline(model);
+  const run = ops.filter(op => op.target === 'scene-run' && op.type === 'tween');
+  assert.equal(run.length, 1);
+  assert.equal(run[0].ease, 'none');
+  assert.equal(c.travel, 2 * resolve('picture-hall', {speed: 1}).content.travel);
+  for (const t of [model.start, model.start + 2.2, model.end - 0.1]) {
+    const state = frameState(ops, t), moved = state.get('scene-run').y;
+    for (const f of c.frames) {
+      const z = (f.y + moved) / c.cam.perspective, opacity = state.get(`scene-f${f.id}`).opacity;
+      assert.ok(opacity >= -1e-6 && opacity <= 1 + 1e-6);
+      if (z >= 0.45 || z <= -6) assert.ok(opacity < 0.02, `frame ${f.id} at depth ${z} is gone`);
+      if (z >= -2.5 && z <= 0.15) assert.ok(opacity > 0.98, `frame ${f.id} at depth ${z} is clear`);
+    }
+  }
+  assert.throws(() => resolve('picture-hall', {speed: 9}), /params\.speed/);
+});
+
+test('column-word: letters lock in a scattered order, every slab ghosted until its letter locks', () => {
+  const model = resolve('column-word', {word: 'Sold'}, '16:9', {duration: 6});
+  const c = model.content, ops = catalogHTimeline(model);
+  assert.deepEqual(c.cells.map(cell => cell.ch), ['S', 'O', 'L', 'D']);
+  assert.equal(new Set(c.cells.map(cell => cell.lockAt)).size, 4);
+  for (const [i, cell] of c.cells.entries()) for (const [j, s] of cell.slabs.entries()) {
+    assert.equal(frameState(ops, s.at + 0.01).get(`scene-f${i}-${j}`).opacity, 0.3);
+    assert.equal(frameState(ops, cell.lockAt).get(`scene-f${i}-${j}`).opacity, 1);
+    assert.equal(frameState(ops, cell.lockAt).get(`scene-c${i}-${j}`).y, 0);
+  }
+  assert.equal(resolve('column-word', {word: 'Win'}).content.cells.map(cell => cell.k).join(), '4,1,3', 'wide letters take four columns, an I one');
+  assert.throws(() => resolve('column-word', {word: 'no way'}), /params\.word must be one word/);
+  assert.throws(() => resolve('column-word', {}), /params\.word/);
+});
+
+test('bokeh-sweep: a whole number of crossings, each disc lifted as the light reaches it, and home at the end', () => {
+  for (const variant of VARIANTS['bokeh-sweep']) {
+    const model = resolve('bokeh-sweep', {count: 12, variant}, '9:16', {duration: 8});
+    const c = model.content, ops = catalogHTimeline(model);
+    assert.equal(c.discs.length, 12);
+    assert.equal(c.crossings, 2);
+    for (const [i, d] of c.discs.entries()) {
+      const hit = model.start + d.along * c.period;
+      assert.ok(Math.abs(frameState(ops, hit + 0.1).get(`scene-d${i}`).opacity - d.peak) < 1e-6, `${variant}: disc ${i} is lit at the crossing`);
+      const home = frameState(ops, model.start + c.period).get(`scene-d${i}`);
+      assert.deepEqual([home.x, home.y], [0, 0], `${variant}: disc ${i} is home after a crossing`);
+    }
+  }
+  assert.ok(JSON.stringify(catalogHView(resolve('bokeh-sweep', {}, '9:16', {brand: light}))).includes('multiply'), 'light stains a light ground');
+  assert.throws(() => resolve('bokeh-sweep', {count: 100}), /params\.count must be an integer between 6 and 40/);
+});

@@ -159,15 +159,18 @@ may not be sold on their own.
 | Fraunces | `@fontsource-variable/fraunces@5.3.0` | The Fraunces Project Authors |
 | Instrument Serif | `@fontsource/instrument-serif@5.3.0` | The Instrument Serif Project Authors |
 | Inter | `@fontsource-variable/inter@5.3.0` | The Inter Project Authors |
+| Inter Tight | `@fontsource-variable/inter-tight@5.3.0` | The Inter Project Authors |
 | JetBrains Mono | `@fontsource-variable/jetbrains-mono@5.3.0` | The JetBrains Mono Project Authors |
 | Lexend | `@fontsource-variable/lexend@5.3.0` | The Lexend Project Authors |
 | Manrope | `@fontsource-variable/manrope@5.3.0` | The Manrope Project Authors |
+| Montserrat | `@fontsource-variable/montserrat@5.3.0` | The Montserrat Project Authors |
 | Oswald | `@fontsource-variable/oswald@5.3.0` | The Oswald Project Authors |
 | Outfit | `@fontsource-variable/outfit@5.3.0` | The Outfit Project Authors |
 | Playfair Display | `@fontsource-variable/playfair-display@5.3.0` | The Playfair Display Project Authors (Reserved Font Name "Playfair Display") |
 | Plus Jakarta Sans | `@fontsource-variable/plus-jakarta-sans@5.3.0` | The Plus Jakarta Sans Project Authors |
 | Sora | `@fontsource-variable/sora@5.3.0` | The Sora Project Authors |
 | Space Grotesk | `@fontsource-variable/space-grotesk@5.3.0` | The Space Grotesk Project Authors |
+| Space Mono | `@fontsource/space-mono@5.3.0` | The Space Mono Project Authors |
 | STIX Two Math | `@fontsource/stix-two-math@5.3.0` | The STIX Fonts Project Authors |
 | STIX Two Text | `@fontsource-variable/stix-two-text@5.3.0` | The STIX Fonts Project Authors |
 | Syne | `@fontsource-variable/syne@5.3.0` | The Syne Project Authors |

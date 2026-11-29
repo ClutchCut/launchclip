@@ -19,6 +19,10 @@ export const BUNDLED_SKILLS = [
   {
     name: "launchclip-character-design",
     description: "Design an animated character, save it as a character file and check its sheet."
+  },
+  {
+    name: "launchclip-shoot-block",
+    description: "Plan several videos, film them in one sitting from one shoot sheet, and make them all."
   }
 ];
 
