@@ -81,10 +81,12 @@ test("a finish look adds its passes; the story's own entries win, pass by pass",
   assert.equal(resolveFinish({ ...base, look: "hologram" }), null, "an SVG look adds no pass");
 });
 
-test("stained glass and silkscreen compile, change the frame and are seek-pure", { skip: media, timeout: 120_000 }, async (t) => {
+// The texture passes at full strength, so each one marks a small test frame.
+const LOUD = { "stained-glass": { cell: 16 }, silkscreen: { cell: 4 }, scratches: { amount: 1, density: 1, width: 3 }, dust: { amount: 1, density: 1, size: 3 }, photocopy: { amount: 1, toner: 1, streaks: 1 }, "light-leak": { amount: 1 } };
+test("stained glass, silkscreen and the texture passes compile, change the frame and are seek-pure", { skip: media, timeout: 240_000 }, async (t) => {
   const dir = await scratch(t);
-  for (const pass of ["stained-glass", "silkscreen"]) {
-    const chain = resolveFinish({ finish: [{ pass, ...(pass === "stained-glass" ? { cell: 16 } : { cell: 4 }) }] });
+  for (const pass of Object.keys(LOUD)) {
+    const chain = resolveFinish({ finish: [{ pass, ...LOUD[pass] }] });
     await runFinishPass({ input: path.join(dir, "in%03d.png"), output: path.join(dir, `${pass}%03d.png`), chain, width: W, height: H, fps: 30, kind: "image" });
     await runFinishPass({ input: path.join(dir, "in005.png"), output: path.join(dir, `${pass}-alone.png`), chain, width: W, height: H, fps: 30, frameStart: 4, kind: "image" });
     assert.ok(rgbOf(path.join(dir, `${pass}004.png`)).equals(rgbOf(path.join(dir, `${pass}-alone.png`))), `${pass}: frame 4 differs between the sequence and a seek`);
