@@ -204,10 +204,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const key = url.searchParams.get("b") ?? blocks[0]?.key;
         const block = blocks.find((entry) => entry.key === key);
         const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
-        if (!block) return json(response, 200, { local: !remote, blocks: list, block: null });
+        // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
+        const access = remote ? "list" : "full";
+        if (!block) return json(response, 200, { local: !remote, access, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
-        return json(response, 200, { local: !remote, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+        return json(response, 200, { local: !remote, access, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
       if (route === "/api/shoot/overview") {
         // The block home: where the block is, what to do next, and what a long job is saying.
