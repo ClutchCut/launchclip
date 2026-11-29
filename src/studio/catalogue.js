@@ -102,6 +102,18 @@ async function builtinStyles() {
   return out;
 }
 
+/** A theme's texture and transitions in words, for its style card; null without a theme. */
+function themeDetail(pack) {
+  const { texture, transitions } = pack.theme ?? {};
+  const finish = typeof texture?.finish === "string" ? [texture.finish] : (texture?.finish ?? []).map((entry) => entry.pass);
+  const backdrop = typeof texture?.background === "string" ? texture.background : texture?.background?.kind;
+  const parts = [
+    finish.length || texture?.grain ? `Texture: ${[...finish, texture?.grain ? `grain ${texture.grain}` : null].filter(Boolean).join(", ")} over the rendered frames${backdrop ? `, on a ${backdrop} backdrop` : ""}.` : backdrop ? `Texture: a ${backdrop} backdrop.` : null,
+    transitions?.length ? `Transitions: ${transitions.join(", ")} and cut only.` : null
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ") : null;
+}
+
 let built = null;
 /** Everything the gallery lists: {groups: [{id, title, blurb, items}], controls}. Built once. */
 export function catalogue() {
@@ -167,7 +179,7 @@ async function build() {
   }));
 
   const styleItems = styles.map((pack) => ({
-    id: pack.name, title: pack.name, description: pack.description ?? "", tags: ["style", pack.brand?.fonts?.display, pack.captions?.preset].filter(Boolean),
+    id: pack.name, title: pack.name, description: pack.description ?? "", detail: themeDetail(pack), tags: ["style", pack.brand?.fonts?.display, pack.captions?.preset].filter(Boolean),
     colors: pack.brand?.colors ?? null, sample: template("style", pack.name, 3.2, 10, {})
   }));
   const profileItems = (await readdir(PROFILES_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort().map((file) => {
@@ -225,7 +237,7 @@ async function build() {
       { id: "sound", title: "Sound", blurb: "Effect families, the palettes that voice them, ambience beds and music genres.", items: soundItems }
     ],
     controls: {
-      styles: styles.map((pack) => ({ id: pack.name, description: pack.description ?? "", colors: pack.brand?.colors ?? null })),
+      styles: styles.map((pack) => ({ id: pack.name, description: pack.description ?? "", colors: pack.brand?.colors ?? null, transitions: pack.theme?.transitions ?? null })),
       backgrounds: backgrounds.BACKGROUND_KINDS.filter((id) => id !== "logo-pattern"),
       roles: COLOR_ROLES
     }

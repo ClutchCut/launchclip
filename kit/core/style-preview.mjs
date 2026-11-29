@@ -63,7 +63,9 @@ export function stylePreviewStory(style, { aspect = '16:9', title, kicker, durat
   const feel = style.motion?.feel ?? {};
   const grammar = style.motion?.grammar;
   const seconds = (typeof grammar === 'object' ? grammar?.duration?.transition : null) ?? 0.6;
-  const preference = Array.isArray(style.motion?.transition_preference) ? style.motion.transition_preference.filter((type) => PREVIEWABLE.has(type)) : [];
+  // A theme's own transitions, else the pack's preference.
+  const listed = style.theme?.transitions ?? style.motion?.transition_preference;
+  const preference = Array.isArray(listed) ? listed.filter((type) => PREVIEWABLE.has(type)) : [];
   const [into, out] = [preference[0] ?? 'push', preference[1] ?? preference[0] ?? 'fade'];
   // Beat lengths: the card keeps a module's 2 s minimum and the chart takes
   // the rest, the longest beat.
