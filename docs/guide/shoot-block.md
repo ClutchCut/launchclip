@@ -233,7 +233,8 @@ a project or a render, and it cannot change anything.
 
 The phone page shows the sheet; it does not record. A phone's browser does not
 allow camera access on a plain local address, so film with your own camera
-app. Say each take's slate first, and the footage sorts itself
+app, or start the studio with `--tailscale` and record in the phone's browser
+([Film on your phone](film-on-your-phone.md)). Say each take's slate first, and the footage sorts itself
 ([Hand over the footage](#hand-over-the-footage)).
 
 ## Or film at your computer: the teleprompter

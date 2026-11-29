@@ -91,3 +91,13 @@ export function pictureRects(view, video, aspect) {
   guide.top = (view.height - guide.height) / 2;
   return { picture, guide };
 }
+
+/**
+ * How long to wait before sending a kept take again, or null when sending it again cannot help.
+ * attempt: how many tries have failed before this one (0 for the first); status: the HTTP status, or null when the studio was not reached.
+ * A phone drops off wifi for a moment; a take the studio refused (not video, no such scene) is refused the same way next time.
+ */
+export function uploadRetryDelay(attempt, status) {
+  const worthIt = status === null || status === 408 || status === 429 || status >= 500;
+  return worthIt ? [2000, 5000, 15000][attempt] ?? null : null;
+}

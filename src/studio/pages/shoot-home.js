@@ -2,6 +2,7 @@
 // block that say where it stands and offer the one next thing to do. Loaded
 // on the computer running the studio only.
 import { h, icon } from "/static/dom.js";
+import { qrPath } from "/static/qr.js";
 
 const POLL_MS = 1500;
 const api = (path, key, extra = "") => `${path}?b=${encodeURIComponent(key)}${extra}`;
@@ -100,6 +101,17 @@ export function mountHome(root, ctx) {
 }
 
 /** Film: the two ways to film side by side, and a place to drop footage already shot. */
+// The address a phone opens, as a code to point its camera at and as text to type.
+function phoneCode(address) {
+  const { d, side } = qrPath(address);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${side} ${side}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `QR code for ${address}`);
+  svg.innerHTML = `<rect width="${side}" height="${side}" fill="#fff"/><path d="${d}" fill="#000"/>`;
+  return h("div", { class: "phone-code" }, svg, h("code", { class: "addr" }, address.replace(/^https:\/\//, "")));
+}
+
 export function mountFilm(root, ctx) {
   let gone = false, timer = null, uploads = [];
   const open = (view) => (event) => { event.preventDefault(); ctx.setView(view); };
@@ -141,15 +153,20 @@ export function mountFilm(root, ctx) {
       h("p", { class: "lead" }, `${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} across ${overview.videos.filter((video) => video.kind === "filmed").length} ${overview.videos.filter((video) => video.kind === "filmed").length === 1 ? "video" : "videos"}, in ${c.setups} ${c.setups === 1 ? "setup" : "setups"}. About ${c.minutes} minutes. You can mix both ways.`),
       h("div", { class: "ways" },
         h("div", { class: "way" },
-          h("small", {}, "On this computer"), h("b", {}, "Record with the teleprompter"),
-          h("p", {}, "Your lines scroll beside the lens while this computer's camera records. Each take is filed under its video and scene the moment you keep it."),
-          h("ul", {}, h("li", {}, "Asks for your camera and microphone when you start."), h("li", {}, "Nothing is uploaded; takes stay in this block's folder.")),
+          h("small", {}, ctx.tailnet ? "On this phone" : "On this computer"), h("b", {}, "Record with the teleprompter"),
+          h("p", {}, ctx.tailnet ? "Your lines scroll over the picture while this phone's camera records. Each take you keep is sent to the computer running the studio and filed under its video and scene." : "Your lines scroll over the picture while this computer's camera records. Each take is filed under its video and scene the moment you keep it."),
+          h("ul", {}, h("li", {}, "Asks for your camera and microphone when you start."), h("li", {}, ctx.tailnet ? "Takes go to your own computer over your tailnet, and nowhere else." : "Nothing is uploaded; takes stay in this block's folder.")),
           h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter")),
         h("div", { class: "way" },
           h("small", {}, "Phone or camera"), h("b", {}, "Film it yourself, with cue cards"),
           h("p", {}, "Open the cue cards on your phone, or print the shot list. Say the slate before each take, then drop the files into this block and press Sort footage."),
           h("ul", {}, h("li", {}, "Does not use this computer's camera."),
-            overview.phone ? h("li", {}, "Phone on the same wifi: ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, ""))) : h("li", {}, "To open the cards on a phone, start the studio with ", h("code", {}, "--lan"), "; it then shows the address here.")),
+            ctx.tailnet ? null
+              : overview.phone_films ? h("li", {}, "Your phone can film too: open this on it, with Tailscale on.")
+                : overview.tailscale_problem ? h("li", { class: "bad" }, overview.tailscale_problem)
+                  : overview.phone ? h("li", {}, "Phone on the same wifi (cue cards and the shot list): ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, "")))
+                    : h("li", {}, "To film with your phone's browser, start the studio with ", h("code", {}, "--tailscale"), "; for the cue cards alone on the same wifi, ", h("code", {}, "--lan"), ".")),
+          !ctx.tailnet && overview.phone_films ? phoneCode(overview.phone) : null,
           h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")))),
       drop));
   }
