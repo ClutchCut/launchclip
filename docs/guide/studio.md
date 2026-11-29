@@ -195,11 +195,14 @@ The file format, and how to feed notes in from somewhere else, are in
 
 ## The shoot sheet
 
-A workspace with a [shoot block](shoot-block.md) gets a third page, **Shoot**:
-the block's shoot sheet as cue cards and as a page that prints, a
-teleprompter that records with the computer's camera, and the takes of the
-block. Start the studio with `--lan` to open the cue cards on a phone beside
-the camera.
+A workspace with a [shoot block](shoot-block.md) gets a third section,
+**Shoot**. The block's title and its own tabs sit under the studio's bar:
+**Overview** (the five steps of the block and the next thing to do), **Film**
+(the teleprompter, or cue cards and the shoot sheet for a phone or camera, and
+a place to drop footage), **Takes** (what needs you first, then every scene
+and what is ready to make) and **Drafts**. Start the studio with `--lan` to
+open the cue cards on a phone beside the camera; another device gets the cue
+cards and the sheet, and nothing else.
 
 ## Away from the machine
 

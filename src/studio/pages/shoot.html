@@ -8,12 +8,13 @@
 <link rel="stylesheet" href="/static/shoot.css">
 </head>
 <body class="shoot">
-<header class="bar">
+<header class="bar" id="bar">
   <a class="brand" href="/" id="home"><i></i><span>LaunchClip Studio</span></a>
-  <nav class="tabs" id="views" hidden></nav>
+  <nav class="tabs" id="sections"><a href="/">Gallery</a><a href="/review">Review</a><a href="/shoot" aria-current="page">Shoot</a></nav>
   <span class="grow"></span>
   <select class="picker" id="block" aria-label="Shoot block" hidden></select>
 </header>
+<div class="blockbar" id="blockbar" hidden></div>
 <div id="root"><div class="empty"><h3>Loading…</h3></div></div>
 <script type="module" src="/static/shoot.js"></script>
 </body>
