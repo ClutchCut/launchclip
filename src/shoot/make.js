@@ -160,10 +160,9 @@ async function prepare(block, plan, entry, adapters) {
 
 function spawned(command, args, { cwd, label, log }) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    const say = (chunk) => { for (const line of String(chunk).split("\n")) if (line.trim()) log(`${label}: ${line.trim()}`); };
-    child.stdout.on("data", say);
-    child.stderr.on("data", say);
+    // make says what it is doing on stderr; its report (stdout) is in the project's MAKE.json, and the progress lines are for programs.
+    const child = spawn(command, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
+    child.stderr.on("data", (chunk) => { for (const line of String(chunk).split("\n")) if (line.trim() && !line.startsWith("launchclip:progress")) log(`${label}: ${line.trim()}`); });
     child.on("error", (error) => { log(`${label}: ${error.message}`); resolve(127); });
     child.on("close", (code) => resolve(code ?? 1));
   });
