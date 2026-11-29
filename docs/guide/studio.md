@@ -131,6 +131,23 @@ The samples are the stories LaunchClip's own tests draw, so they come with a
 source checkout (`git clone`). They are kept in a temporary folder while the
 server runs and removed when it stops.
 
+## On a phone
+
+Both pages are laid out for a phone as well as a laptop. In the gallery the
+section tabs scroll sideways, cards are two to a row (one when wide), and the
+shape, style and background controls sit in a bar at the bottom. There is no
+hover on a touch screen, so **tap a card's picture to play it** (one plays at
+a time; tap again to stop) and **tap its name to open it**. The detail view
+fills the screen, with its own play, scrub and restart sized for a thumb. A
+phone keeps at most six previews alive.
+
+On the review page the video comes first. Tap a scene on the timeline or in
+the strip of scene buttons under it, swipe along the timeline to scrub, and
+set a time range with **Start here** and **End here**. The note box moves
+back into view when the keyboard opens.
+
+![On a phone: the detail view, the review page and its notes](../images/studio-phone-detail-review.jpg)
+
 ## The review page
 
 ![The review page: the draft, its scene timeline, and notes with the agent's reply](../images/studio-review.jpg)
