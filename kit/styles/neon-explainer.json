@@ -134,6 +134,11 @@
           "pass": "bloom",
           "threshold": 0.75,
           "strength": 0.5
+        },
+        {
+          "pass": "light-leak",
+          "amount": 0.25,
+          "colour": "#ff4fd8"
         }
       ],
       "grain": 0.03,

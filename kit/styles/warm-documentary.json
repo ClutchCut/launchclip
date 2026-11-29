@@ -145,7 +145,28 @@
   },
   "theme": {
     "texture": {
-      "finish": "subtle-film",
+      "finish": [
+        {
+          "pass": "grade",
+          "preset": "warm-film",
+          "strength": 0.35
+        },
+        {
+          "pass": "scratches",
+          "amount": 0.35,
+          "density": 0.3
+        },
+        {
+          "pass": "dust",
+          "amount": 0.4,
+          "density": 0.25
+        },
+        {
+          "pass": "grain",
+          "amount": 0.04,
+          "size": 1.2
+        }
+      ],
       "background": {
         "kind": "paper",
         "params": {
