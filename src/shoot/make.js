@@ -194,7 +194,7 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
 
   const exec = adapters.exec ?? ((command, args, context) => spawned(command, args, { ...context, log }));
   const jobs = Math.max(1, Math.min(work.length, Number(options.jobs) || resolveSlots().slots.plan));
-  log(`making ${work.length} ${work.length === 1 ? "video" : "videos"}, ${jobs} at a time (${gb(need.bytes)} GB needed, ${gb(free)} GB free)`);
+  log(`${options.prepare ? "preparing" : "making"} ${work.length} ${work.length === 1 ? "video" : "videos"}, ${jobs} at a time (${gb(need.bytes)} GB needed, ${gb(free)} GB free)`);
   const queue = [...work];
   await Promise.all(Array.from({ length: jobs }, async () => {
     for (let video = queue.shift(); video; video = queue.shift()) {
