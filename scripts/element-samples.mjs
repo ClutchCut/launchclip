@@ -96,6 +96,12 @@ export const SAMPLES = Object.freeze({
   'rack-shelf': {title: 'The line-up, shelf by shelf', rows: [{label: 'Atlas', value: 10, cells: ['$10', '84 pts'], icon: 'sparkle'}, {label: 'Nova', value: 5, cells: ['$5', '78 pts'], icon: 'sparkle'}, {label: 'Mini', value: 0.5, cells: ['$0.50', '62 pts'], icon: 'sparkle'}], format: {style: 'currency'}, focus: 1},
   'device-box': {title: 'One inference node, live', name: 'INFERENCE NODE 01', readout: {label: 'requests', to: 1284}, clock: {start: '03:17:42'}},
   'paper-stack': {title: 'The audit, section by section', items: [{label: 'Feynman rules', detail: 'p. 1', status: 'ok'}, {label: 'Loop terms', detail: 'pp. 3–5', status: 'ok', size: 1.5}, {label: 'Counterterms', detail: 'p. 14', status: 'flag'}, {label: 'Late times', detail: 'p. 18', status: 'ok'}]},
+  'strip-flip': {word: 'Launch'},
+  'picture-deck': {count: 6},
+  'picture-ring': {word: 'The line-up'},
+  'picture-hall': {speed: 1},
+  'column-word': {word: 'Sold'},
+  'bokeh-sweep': {count: 18},
   'planet-family': {title: 'One family, three sizes', bodies: [{kind: 'moon', name: 'Luna', tagline: 'fast and cheap'}, {kind: 'earth', name: 'Terra', tagline: 'mid-range value'}, {kind: 'sun', name: 'Sol', tagline: 'the flagship'}]},
   'glass-bars-3d': {title: 'Price per 1M output tokens', data: [{label: 'Nova', value: 10, display: '$10'}, {label: 'Atlas', value: 50, display: '$50'}, {label: 'Orbit', value: 20, display: '$20'}], highlight: 1, source: 'Vendor price lists, Oct 2026'},
   'race-bars': {title: 'Time to fix 40 issues', rows: [{label: 'By hand', time: 126, icon: 'user'}, {label: 'Old agent', time: 74, icon: 'bot'}, {label: 'New agent', time: 42, icon: 'zap', tone: 'primary'}], format: {unit: 'min'}},
@@ -121,7 +127,7 @@ export const SAMPLES = Object.freeze({
 });
 
 /** Scene length (s) for a module whose sample cannot fit the default 4 s scene. */
-export const SAMPLE_DURATIONS = Object.freeze({'layer-stack': 10});
+export const SAMPLE_DURATIONS = Object.freeze({'layer-stack': 10, 'strip-flip': 6, 'picture-deck': 6, 'picture-ring': 6, 'column-word': 6});
 
 /** Extra parity cases beyond one per variant: {name, module, variant, shape, params, duration?}. */
 const JOURNEY = {pins: [{lon: -0.13, lat: 51.5, label: 'London'}, {lon: 31.24, lat: 30.04, label: 'Cairo'}, {lon: 72.88, lat: 19.08, label: 'Mumbai'}, {lon: 100.5, lat: 13.75, label: 'Bangkok', sub: 'Day 40'}],
@@ -146,6 +152,10 @@ export const EXTRA_SAMPLES = Object.freeze([
   {name: 'device-frame-laptop-image', module: 'device-frame', variant: 'dark', shape: 'landscape', params: {device: 'laptop', image: 'assets/screens/dashboard.png', caption: 'A real screenshot in the frame'}},
   {name: 'map-highlight-world', module: 'map-highlight', variant: 'pins', shape: 'landscape', params: {highlight: [{country: 'USA', value: '41%'}, {country: 'Brazil', value: '12%'}, {country: 'India', value: '19%'}, {country: 'Australia', value: '7%'}], focus: 'world'}},
   {name: 'glass-bars-3d-staircase-marker', module: 'glass-bars-3d', variant: 'staircase', shape: 'landscape', params: {title: 'The line-up, by price', data: [{label: 'Atlas Max', value: 50, display: '$50'}, {label: 'Atlas', value: 10, display: '$10'}, {label: 'Nova', value: 5, display: '$5'}, {label: 'Nova Mini', value: 0.5, display: '$0.50'}], highlight: 2, marker: {text: '59.3%', label: 'best score', steps: [0, 1, 2]}}},
+  {name: 'strip-flip-images', module: 'strip-flip', variant: 'shutter', shape: 'landscape', duration: 6, params: {word: 'Summer', images: ['assets/shots/ridge.svg', 'assets/people/mira.svg', 'assets/shots/boards.svg', 'assets/people/jonah.svg', 'assets/screens/dashboard.png', 'assets/people/sol.svg']}},
+  {name: 'picture-deck-images', module: 'picture-deck', variant: 'stairs', shape: 'landscape', duration: 6, params: {count: 5, images: ['assets/shots/ridge.svg', 'assets/people/mira.svg', 'assets/shots/boards.svg', 'assets/people/jonah.svg', 'assets/screens/dashboard.png', 'assets/people/sol.svg']}},
+  {name: 'picture-ring-images', module: 'picture-ring', variant: 'crown', shape: 'landscape', duration: 6, params: {images: ['assets/shots/ridge.svg', 'assets/people/mira.svg', 'assets/shots/boards.svg', 'assets/people/jonah.svg', 'assets/screens/dashboard.png', 'assets/people/sol.svg']}},
+  {name: 'picture-hall-images', module: 'picture-hall', variant: 'offset', shape: 'landscape', params: {speed: 1.5, images: ['assets/shots/ridge.svg', 'assets/people/mira.svg', 'assets/shots/boards.svg', 'assets/people/jonah.svg', 'assets/screens/dashboard.png', 'assets/people/sol.svg']}},
   {name: 'exploded-view-phone', module: 'exploded-view', variant: 'default', shape: 'portrait', params: {object: 'phone'}},
   {name: 'exploded-view-battery', module: 'exploded-view', variant: 'default', shape: 'landscape', params: {title: 'One weak cell limits the pack', object: 'battery'}},
   {name: 'coin-stack-tokens', module: 'coin-stack', variant: 'cylinders', shape: 'landscape', params: {title: 'Tokens on the same job', stacks: [{label: 'Previous', value: 1, count: 4, display: '1×'}, {label: 'New', value: 3, count: 12, display: '≈3×'}], highlight: 1}},

@@ -47,6 +47,19 @@
   filming at the computer: the lines scroll beside the lens at a set pace or
   by hand, a take is recorded with the browser's camera, and a kept take is
   saved as an MP4 under its video and scene. See docs/guide/shoot-block.md.
+- Six 3D picture-panel scenes, drawn by both renderers on the CSS 3D rig.
+  `strip-flip` (five tall picture strips flip on the beat while a word
+  builds across them), `picture-deck` (a deck of picture cards fans open in
+  depth, turns a notch a beat and closes), `picture-ring` (tall panels on a
+  ring, one landing in a thin frame every bar), `picture-hall` (a slow dolly
+  down a gallery corridor, a backdrop), `column-word` (a word built from
+  tall slabs that drop in column by column and lock solid) and `bokeh-sweep`
+  (out-of-focus lights lifted by a sweep of light, a backdrop). Each takes
+  the user's own `images` where it shows pictures and otherwise draws
+  plates in the style's palette, has three variants, lands on `params.bpm`,
+  and paints no ground, so it sits over footage.
+- Three more bundled font families: Montserrat and Inter Tight (variable)
+  and Space Mono Bold, all OFL-1.1.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption

@@ -94,6 +94,7 @@ npm install --save-exact remotion@4.0.543 @remotion/cli@4.0.543 \
   @fontsource-variable/bricolage-grotesque@5.3.0 \
   @fontsource-variable/dm-sans@5.3.0 @fontsource-variable/fira-code@5.3.0 \
   @fontsource-variable/fraunces@5.3.0 @fontsource-variable/inter@5.3.0 \
+  @fontsource-variable/inter-tight@5.3.0 @fontsource-variable/montserrat@5.3.0 \
   @fontsource-variable/jetbrains-mono@5.3.0 @fontsource-variable/lexend@5.3.0 \
   @fontsource-variable/manrope@5.3.0 @fontsource-variable/oswald@5.3.0 \
   @fontsource-variable/outfit@5.3.0 \
@@ -104,6 +105,7 @@ npm install --save-exact remotion@4.0.543 @remotion/cli@4.0.543 \
   @fontsource-variable/unbounded@5.3.0 @fontsource/anton@5.3.0 \
   @fontsource/archivo-black@5.3.0 @fontsource/bebas-neue@5.3.0 \
   @fontsource/dm-serif-display@5.3.0 @fontsource/instrument-serif@5.3.0 \
+  @fontsource/space-mono@5.3.0 \
   @fontsource/stix-two-math@5.3.0 @fontsource/young-serif@5.3.0
 ```
 
@@ -392,9 +394,9 @@ Every `delayRender()` must reach `continueRender()` or `cancelRender()`.
 
 `kit/core/fonts.mjs` is the font registry both renderers share: Anton, Archivo
 Black, Bebas Neue, Big Shoulders Display, Bricolage Grotesque, DM Sans, DM
-Serif Display, Fira Code, Fraunces, Instrument Serif, Inter, JetBrains Mono,
-Lexend, Manrope, Oswald, Outfit, Playfair Display, Plus Jakarta Sans, Sora,
-Space Grotesk, STIX Two Math, STIX Two Text, Syne, Unbounded and Young Serif,
+Serif Display, Fira Code, Fraunces, Instrument Serif, Inter, Inter Tight,
+JetBrains Mono, Lexend, Manrope, Montserrat, Oswald, Outfit, Playfair Display,
+Plus Jakarta Sans, Sora, Space Grotesk, Space Mono (bold), STIX Two Math, STIX Two Text, Syne, Unbounded and Young Serif,
 each from a pinned `@fontsource` package (OFL-1.1, latin subset). Every
 composition calls `ensureFonts(brand)` from `kit/remotion/fonts.ts`, which:
 

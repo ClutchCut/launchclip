@@ -193,6 +193,7 @@ Mixed (density 0.35 to 0.5):
 ## 3D data objects
 
 - Catalogue I modules (glass-bars-3d, coin-stack, rack-shelf, device-box, paper-stack, planet-family) are real 3D objects drawn from data under a slow orbiting or dollying camera. Use one for the hero beat of a chapter (the price line-up, the cost gap, the model family), not for every number: a flat bar-chart or stat-card keeps the pace between them.
+- The picture-panel modules (strip-flip, picture-deck, picture-ring, picture-hall, column-word, bokeh-sweep) are showpieces timed to a beat (params.bpm, 120 by default). Give strip-flip, picture-deck and picture-ring a scene of 5 s or more and params.images when the user supplied pictures (never invent a path; without images they draw plates in the style's colours). picture-hall and bokeh-sweep are backdrops that fill the canvas and carry no text: put the line on a higher track over them. At most one of these in a chapter.
 - exploded-view is the object as the explanation: a server, a phone or a battery pack (params.object) drawn in isometric, coming apart into labelled parts with exactly one lit part, then snapping back. Use it when the script is about what is inside the thing, in a scene of 4 s or more, and say which part is the point in the title; it has no arrows, so do not ask it to point.
 - Build, do not cut: give one 3D scene 2–4 states on the words that name them (bars grow, then the lit bar on "half the price"; trays stack, then the focus tray slides out on its name; the marker hops step to step; the readout counts while the narration talks about load; each paper section gets its check or flag on its word).
 - Values, prices, scores and statuses come from the brief or assets only. Names are short (≤ 24, planets ≤ 16): the modules fail when text no longer fits at key size on its face, so shorten the copy or use fewer items rather than shrinking it.
@@ -457,6 +458,12 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | talks about a server, GPU or box running live ("one GPU", "on a single node", "it has been up for", "requests so far"): the device lands with a screen counting requests and an uptime clock | device-box |
 | walks through a long document, report or paper section by section, with what passed and what failed ("chapter by chapter", "page 14", "the audit found", "red flags"): sections land as a stack and each gets a check or a red flag (books, or a folder that opens, as variants) | paper-stack |
 | introduces a product family from small to large ("the small one, the mid one, the flagship", "three sizes", "light, standard and pro"): each member as a moon, earth, sun or galaxy with its name and tagline, the camera tracking across | planet-family |
+| opens a video or turns a chapter on a set of the user's own pictures and one word ("meet the range", "this is summer", "new in"): five tall picture strips flip on the beat while the word builds across them | strip-flip |
+| shows a set as a whole ("every piece in the collection", "all twelve designs", "our portfolio"): a deck of picture cards fans open in depth, turns card to card and closes | picture-deck |
+| goes through a line-up one at a time ("one by one", "round the team", "each of our rooms"): tall picture panels on a ring, one landing in the frame every bar | picture-ring |
+| talks over a body of work or a stretch of time with no single thing to show ("ten years of projects", "everything we have made"): a slow dolly down a gallery corridor of pictures, a backdrop for a headline on a higher track | picture-hall |
+| lands the one word a chapter turns on ("Sold.", "Free.", "Done.", "2027."): the word built from tall slabs that drop in column by column and lock solid | column-word |
+| needs a quiet ground under type or footage with nothing to illustrate (a thank-you, a sign-off, a pause): out-of-focus lights in the style's colours and a slow sweep, a backdrop for a line on a higher track | bokeh-sweep |
 | explains what a machine is made of or which part inside it matters ("inside a server", "what is in your phone", "one weak cell", "under the hood"): an isometric drawing of the object comes apart into its parts, one of them lit, then snaps back | exploded-view |
 | reads an official benchmark chart or a score against cost or size ("on the chart", "cost per task", "the official numbers vs the re-run"): series lines draw on, one glows, guides and callouts land one at a time, an official chart and a re-run side by side | scatter-plot |
 | says one thing is N times faster or finishes first ("3× faster", "in half the time"): rows fill like progress bars at their own speeds and the winner gets its badge | race-bars |
@@ -2437,6 +2444,72 @@ params:
 events: build, body-0, body-1, body-2, body-3, body-4
 variants: track (default), lineup
 
+### strip-flip (keeps captions)
+Five tall picture strips of staggered heights, standing in depth, flip about their vertical axes on the beat in a scattered order, each turning to a new picture, while one big word builds across them letter by letter and then drops out. A showpiece for an opener, a montage of the user's own photos or a chapter turn; without images the strips are plates in the style's colours. Draws no ground, so it sits over footage.
+params:
+- word: string ≤ 10, set in capitals across the strips (optional)
+- images: assets/… pictures, 1–12, shown in order and repeated (optional; else each panel is a plate in tones of the style's palette)
+- bpm: beats per minute the motion lands on, 60–200 (default 120)
+- at: the strips open: seconds from scene start (optional; else a matching hit, else a default)
+- wordAt: the first letter (event word): seconds from scene start (optional; else a matching hit, else a default)
+- dropAt: the word drops out (event drop): seconds from scene start (optional; else a matching hit, else a default)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). scatter: two strips a beat in a scattered order; cascade: one strip a beat, left to right; shutter: five level strips flip together every other beat
+events: build, word, drop
+variants: scatter (default), cascade, shutter
+
+### picture-deck (keeps captions)
+A deck of thin portrait picture cards seen three-quarter on: it sits as one slab, fans open in depth card by card, turns a notch on every beat so each picture catches the eye in turn, then closes back into the slab. For "all of these" (a portfolio, a product range, a set of posts or screenshots the user supplied); without images the cards are plates in the style's colours. Draws no ground, so it sits over footage.
+params:
+- count: cards, 3–9 (default 6)
+- images: assets/… pictures, 1–12, shown in order and repeated (optional; else each panel is a plate in tones of the style's palette)
+- bpm: beats per minute the motion lands on, 60–200 (default 120)
+- at: the deck is in place: seconds from scene start (optional; else a matching hit, else a default)
+- closeAt: the deck closes (event close; default: the last beat that leaves room): seconds from scene start (optional; else a matching hit, else a default)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). fan: the cards part straight back in depth; stairs: each card back also steps up; spread: the cards part back and across
+events: build, close
+variants: fan (default), stairs, spread
+
+### picture-ring (keeps captions)
+About ten tall picture panels on a ring: it spins in and lands, then turns one panel at every bar line with a hard landing, the front panel inside a thin frame, with an optional big word under it. Its motion repeats bar to bar, so it holds for as long as the scene runs. For a line-up that comes round one at a time (products, people, places the user supplied); without images the panels are plates in the style's colours. Draws no ground, so it sits over footage.
+params:
+- word: string ≤ 14, set in capitals under the ring (optional)
+- images: assets/… pictures, 1–12, shown in order and repeated (optional; else each panel is a plate in tones of the style's palette)
+- bpm: beats per minute the motion lands on, 60–200 (default 120); a bar is four beats
+- at: the ring spins in: seconds from scene start (optional; else a matching hit, else a default)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). ring: ten panels at eye level; crown: the ring seen from above; arc: a wide ring of eighteen, only its front in frame
+events: build, turn-<k>
+variants: ring (default), crown, arc
+
+### picture-hall (keeps captions)
+A backdrop: a slow, even dolly down an endless gallery corridor, thin portrait frames with pictures on both walls coming out of the distance and passing the camera. It never lands or cuts, so put a headline or a number on a higher track over it, or run it under narration about a body of work, a history or a collection. Fills the canvas; without images the frames hold plates in the style's colours. Draws no ground, so it sits over footage.
+params:
+- speed: dolly speed, 0.25–3 (default 1: one frame passes every two seconds)
+- images: assets/… pictures, 1–12, shown in order and repeated (optional; else each panel is a plate in tones of the style's palette)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). hall: down the middle; offset: the camera near the left wall, the right wall looming; low: a low camera, the pictures above the eye line
+events: build
+variants: hall (default), offset, low
+
+### bokeh-sweep (keeps captions)
+A backdrop: out-of-focus discs of light in the style's two colours (a few in its paper tone) hang over the ground while a broad sweep of light crosses the frame about every four seconds and lifts each disc as it passes. It crosses a whole number of times in the scene, so it loops. Put type on a higher track over it; it carries none. Fills the canvas and draws no ground, so it sits over footage.
+params:
+- count: discs, 6–40 (default 18)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). diagonal: the sweep crosses corner to corner; rise: it climbs from the bottom; pulse: a ring of light spreads from the centre
+events: build
+variants: diagonal (default), rise, pulse
+
+### column-word (keeps captions)
+One big word built from tall slabs, each a column of a heavy capital in the style's display face, standing in 3D under a slow orbit: the letters drop in column by column in a scattered order, ghosted until each locks solid, hold, then drop out. For the one word a chapter turns on (a name, a verdict, a number). Draws no ground, so it sits over footage.
+params:
+- word: one word ≤ 8, letters and digits (& ! ? allowed), set in capitals
+- tone: slab tone: primary | accent | paper | #rrggbb (default primary)
+- bpm: beats per minute the motion lands on, 60–200 (default 120)
+- at: the first letter drops: seconds from scene start (optional; else a matching hit, else a default)
+- dropAt: the word drops out (event drop; default: just before the exit): seconds from scene start (optional; else a matching hit, else a default)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first). drop: slabs in the tone fall from above, the letters cut out of them; rise: dark slabs rise from below, the letters in the tone; stagger: tone slabs of uneven heights
+- rect: {x, y, width, height} canvas px inside the safe zone (optional) [guided and bespoke tiers only]
+events: build, lock, drop
+variants: drop (default), rise, stagger
+
 ### exploded-view (keeps captions)
 One object as an isometric drawing of solid parts, in four tones with a single lit accent part and ink outlines, that comes apart along its axes, holds with its labels beside it, and snaps back. Built-in objects: server, phone, battery; or a parts list.
 params:
@@ -2996,6 +3069,12 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | device-box | 2 s | 0.5 s | scene − 0.65 s | the device lands from at and its screen powers on within about 1.2 s; the readout counts from its at to the end of the scene; the clock ticks on whole seconds |
 | paper-stack | 2 s | 0.5 s | scene − 0.65 s | the stack lands bottom first within about 1.4 s (the folder lands, opens about 0.8 s later and its files rise); statuses pop top to bottom after the build, up to 0.8 s apart |
 | planet-family | 2 s | 0.5 s | scene − 0.65 s | the first body shows with the build; each next body on its cue, at least 0.75 s apart (default: spread to the end of the scene) |
+| strip-flip | 2 s | 0.5 s | scene − 0.65 s | the strips open within a beat of at and flip on every beat from two beats after it; the word builds a letter every half beat from wordAt (default three beats after at; one beat, and closer letters, in a scene under 5 s) and drops three beats after its last letter, or just before the exit |
+| picture-deck | 2 s | 0.5 s | scene − 0.65 s | the deck fans a beat after at, a card every quarter beat (at most 0.12 s apart); it turns on every beat after the fan and closes on the last beat that leaves room before the exit |
+| picture-ring | 2 s | 0.5 s | scene − 0.65 s | the ring lands 0.7 s after at and turns one panel every four beats from a bar after at |
+| picture-hall | 2 s | 0.5 s | scene − 0.65 s | the dolly runs at one rate from the first frame to the last; nothing is timed to an event |
+| bokeh-sweep | 2 s | 0.5 s | scene − 0.65 s | the sweep crosses once about every four seconds, a whole number of times in the scene; nothing is timed to an event |
+| column-word | 2 s | 0.5 s | scene − 0.65 s | a letter starts on every beat (every half beat for five letters or more; closer in a short scene) from at, and locks solid one step later; the word drops out at dropAt, at least 0.3 s after the last letter locks |
 | exploded-view | 2 s | 0.5 s | scene − 0.65 s | the explode takes about 1.1 s from at, the outermost part first; the snap back takes 0.6 s and ends before the exit; needs a scene of 4 s or more |
 | layer-stack | 2 s | 0.5 s | scene − 0.65 s | the scene is at least 20 beats at params.bpm (10 s at 120); after beat 20 it holds the opening frame; hook 0–3, play 3–6, tilt 6, one layer a beat from 7, snap 16, payoff 17–19, clear by 20 |
 | scatter-plot | 2 s | 0.5 s | scene − 0.65 s | the axes draw in 0.6 s from at; each series line draws in 0.9 s on its cue; default cues follow the build 0.45–0.8 s apart and squeeze to fit the scene |
