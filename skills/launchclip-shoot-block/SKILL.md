@@ -164,12 +164,11 @@ to say before each take and a time estimate) and writes `SHOOT-SHEET.md`.
 
 Put the videos' shape in the plan (`"aspect": "9:16"` for shorts): the sheet
 then tells the person to film upright, and `shoot make` measures any
-recording filmed the other way. When it reports that the head would fill the
-crop, do not crop into the face: in that video's storyboard keep the whole
-recording in view with `"sections": [{"id": "all", "start": 0, "end":
-<duration>, "layout": "stacked", "side": "bottom", "share": 0.45, "panel":
-"bg"}]` and `"fit": "contain"` on the base. When it gives a point instead,
-use it as `base.focus`.
+recording filmed the other way (the teleprompter records with the computer's
+camera, which is sideways). When it reports that the head would fill the
+crop, do not crop into the face: build that video stacked, as "A recording
+filmed sideways" below says. When it gives a point instead, use it as
+`base.focus`.
 
 Tell the person the estimate and which way of filming suits them. The studio
 runs until stopped; start it in the background and leave it running.
@@ -220,7 +219,10 @@ It makes several at a time and can take a while: run it in the background and
 report as drafts land.
 
 `shoot make` needs a model of its own for the plan of each video (`launchclip
-doctor --models`). For each filmed video it prints what the recording edit did
+doctor --models` says which keys it finds and where it looked;
+`~/.launchclip/.env` is read wherever the command is started). With no key,
+or when the person works with you, build the videos yourself, as below: that
+needs no key at all. For each filmed video it prints what the recording edit did
 to the takes: reviewed, cut but not reviewed (make cannot review its own cut,
 with or without a key: it uses the cut and says so), or unedited because the
 edit stopped. Pass that on to the person; never hand over a draft as edited
@@ -229,15 +231,28 @@ when it is not.
 ## Building a filmed video yourself
 
 When there is no model for the CLI, or the person wants you to direct, you are
-the editor and the reviewer. This is the whole path; it calls no model.
+the editor and the reviewer. This is the whole path; it calls no model. The
+studio's **Make**, **Approve** and scene notes start you on it with a task on
+standard input: do what the task names, by these steps.
 
 ```bash
-launchclip shoot make <block> --prepare
+launchclip shoot status <block>
+launchclip shoot make <block> --prepare [--only <id>,<id>] [--aspect 9:16]
 ```
 
 joins each filmed video's takes into `videos/<id>/assets/recording.mp4`
 (voices a faceless script into `assets/voiceover.wav`), with any B-roll and a
-`brief.md`. Then, in each `videos/<id>/`:
+`brief.md`. Pass `--aspect 9:16` when the plan names no `aspect`: without a
+shape nothing is measured, and `brief.md` will not say that a recording was
+filmed sideways. Read each `brief.md`: it says how the recording was framed
+and which B-roll was asked for and not filmed.
+
+A project folder that already holds a `recording/` from other footage (an
+earlier join) is not cleared: move the old folder aside before you edit the
+new recording, never over it. Never delete, move or overwrite anything in
+`takes/` or `footage/`.
+
+Then, in each `videos/<id>/` of a filmed video:
 
 **1. Edit the recording, and review the cut.**
 
@@ -253,7 +268,10 @@ and why) and `joins.json` (each join, measured).
 
 - Compare the rendered transcript with the video's script in
   `shoot-plan.json`. Every sentence whole, in order, nothing said twice,
-  nothing begun and dropped.
+  nothing begun and dropped. A word the person said differently from the
+  script ("shot list" for "shoot sheet", two sentences joined with "and") is
+  in `recording/source-transcript.json` too: that is their delivery, not a
+  fault of the cut, and no finding. The captions follow what was said.
 - `issues` marked `"blocking": false` (timing differences between the two
   transcribers) need nothing. A blocking `asr-disagreement` is two
   transcribers hearing different words: settle it from the script, as a
@@ -278,8 +296,11 @@ launchclip edit-recording assets/recording.mp4 --out recording --aspect 9:16 --q
 ```
 
 `"status": "ready"` publishes `recording/edit-plan.json` and
-`recording/words.json` (the words on the edited timeline). Copy the words into
-`NARRATION.json` (`{"schema_version":"launchclip.narration.v1","provider":"recording","words":[{"text","start","end"}]}`).
+`recording/words.json` (the words on the edited timeline, a bare list of
+`{"word", "start", "end"}`). Write them into `NARRATION.json` with each
+`word` renamed `text`
+(`{"schema_version":"launchclip.narration.v1","provider":"recording","words":[{"text","start","end"}]}`).
+Their last `end` is the video's `format.duration`.
 
 **2. Find the presenter.**
 
@@ -297,7 +318,8 @@ create-video skill does for any recording (`references/recorded-video.md`):
 `"lane": "footage-led"`, `"base": {"src": "assets/recording.mp4", "edl":
 "recording/edit-plan.json", "fit": "cover"}`, `"audio": {"words":
 "NARRATION.json"}`, captions as an overlay (`{"type": "captions", "style":
-"word-highlight", "position": "lower-third"}`).
+"word-highlight", "position": "lower-third"}`; in a stacked video the
+position is `"seam"`, see below).
 
 Choose each scene from what is being said at that moment, not from a
 template. What the library has for a person on camera:
@@ -311,6 +333,7 @@ template. What the library has for a person on camera:
 | a phrase to sit beside the person | `edge-type`, `footage-callout` | at the edge, off the face |
 | a list of things named one by one | a full-frame **insert** (`"insert": true`): `icon-row` with `"variant": "list"` and `"surface": "plate"` (large numerals, a rule under each row, free type), or `item-list` | one item for each thing said, each `at` its word; a title that finishes the sentence ("AI is moving into") |
 | a number, a comparison | an insert: `count-up`, `compare` … | the figure lands on its word |
+| B-roll the plan asked for that was not filmed (`brief.md` says so) | the row above that fits the phrase: a list row, a card, a drawn insert on the phrase's words | never a made-up screen or clip standing in for the real thing; tell the person the shot is missing and what covers its line |
 | B-roll the person filmed | a `clip` insert (`{"id": "broll-1", "module": "clip", "insert": true, "start": 3.2, "end": 5, "params": {"media": {"src": "assets/broll-1.mp4"}}}`), or a `media-window` when there is room beside the person | `brief.md` names each file and the phrase it plays under: start the scene on the phrase's first word and end it on its last, so the cut away and the cut back land on the words. Captions stay on over it |
 
 Rules that decide whether it passes:
@@ -348,6 +371,43 @@ Rules that decide whether it passes:
   window after the scene starts (`launchclip layout-check` names the window);
   start the scene a beat before the word.
 
+**A recording filmed sideways (stacked).** When `brief.md` says a 9:16 crop
+would fill the frame with the head, the presenter goes in the lower half
+under a graphics panel, and the storyboard changes in five places:
+
+- **The base keeps the whole head.** `"fit": "cover"` is worked out against
+  the whole canvas and cuts the forehead; `"fit": "contain"` alone leaves a
+  small letterboxed picture. Crop the sides of the recording to the window's
+  shape instead: for a 16:9 recording `"base": {…, "fit": "contain", "crop":
+  {"left": 0.184, "right": 0.184}}` with sections of `"share": 0.5`. The head
+  is whole and about 40% of the width. Shift the two crops when
+  `subject probe` puts the head off centre.
+- **Stacked sections cover only the stretches where the face shows**:
+  `{"id": "open", "start": 0, "end": 3, "layout": "stacked", "side":
+  "bottom", "share": 0.5, "panel": "bg", "transition": {"type": "cut"}}`.
+  Leave the time of each full-frame insert outside every section: an insert
+  inside a stacked section is laid out for the panel and leaves the lower
+  half of the frame empty.
+- **Captions go on the seam**: `{"type": "captions", "style":
+  "word-highlight", "position": "seam"}`. `lower-third` lands on the face.
+- **A panel scene is an overlay with a `rect` in the panel**, above the
+  captions: `"track": 1` and `"rect": {"x": 80, "y": 280, "width": 860,
+  "height": 520}` at share 0.5. Without a rect a card can land on the face.
+  `hook-title`, `concept-card`, `icon-row` and a three-row `checklist` fit;
+  `count-up` and a four-row checklist do not (put those in an insert). Give
+  an insert's own card a rect in the middle of the frame (`"y": 420,
+  "height": 660`), so it does not sit at the top with nothing under it.
+- **The gates measure a full-frame presenter**, and a stacked video passes
+  them like this: no stretch of face longer than 4 seconds without an insert
+  (the density gate does not count the presenter's window, so their third of
+  the frame reads as empty); inserts for at least 15% of the length; and the
+  panel left empty across the pauses between sentences, about 8% of the
+  length in all (coverage tops out at 92%). Opening changes: two `punch-in`
+  steps inside the first 3 seconds do it.
+
+Never put a figure on screen that the person did not say or the brief does
+not give: "a few minutes" is not "4 min".
+
 **4. Write `DIRECTION.json`**: every word of the narration in a line, each
 line with what it is (`intent`) and how it is treated (`dress` and `insert`
 name their scenes; `face` and `camera` say why):
@@ -370,6 +430,18 @@ launchclip finish . --quality draft
 `finish` prints its gates. Fix what fails in the storyboard and run it again;
 do not report a draft as done with a failed gate. Then look at the draft
 yourself (stills at several moments) before you show it.
+
+## Building a faceless video yourself
+
+After `--prepare`, `videos/<id>/assets/voiceover.wav` is the script said as
+written by a local voice (not the person's: tell them), and
+`shoot/voiceover.json` has its words. Copy that file to `NARRATION.json`,
+then write the storyboard the way the create-video skill writes any
+voiceover video: `"lane": "voiceover-motion"`, `"audio": {"voice":
+"assets/voiceover.wav", "words": "NARRATION.json"}`, a scene for each
+sentence from the module table of `references/storyboard-modules.md`,
+captions on, and a `DIRECTION.json` with profile `animated-explainer-reel`.
+Then `launchclip layout-check .` and `launchclip finish . --quality draft`.
 
 ## The storyboard, before a render
 
