@@ -390,6 +390,16 @@ without rendering:
    to render: `launchclip finish <project>` with the same flags, without
    `--plan-only`.
 
+## A note on a rendered draft
+
+**Open the draft** shows the render with its timeline, and a note left there
+names its scene. Change that scene in `storyboard.json`, then render it alone:
+`launchclip finish <project> --scene <id>` with the flags of the draft (it
+re-renders that scene, splices it into the draft and reuses the rest; about
+half a minute). Answer with `launchclip notes done`. The page picks up the
+new render by itself. A note saying a change was undone means the plan files
+were restored: read `storyboard.json` again and render that scene from it.
+
 ## Review
 
 The drafts are ordinary projects. `launchclip studio <block>` lists them on
