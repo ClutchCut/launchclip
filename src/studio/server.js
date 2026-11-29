@@ -21,6 +21,7 @@ import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
+import { acceptChange, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -174,6 +175,15 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     return found;
   };
 
+  // A video of a block, by its id in the plan: the id is looked up, never joined into a path as given.
+  const blockVideo = async (found, id) => {
+    const plan = await readPlan(found.dir).catch(() => null);
+    const index = plan?.videos.findIndex((video) => video.id === id) ?? -1;
+    if (index < 0) throw fail(404, "no such video in this block");
+    const video = plan.videos[index];
+    return { id: video.id, n: index + 1, title: video.title, kind: video.kind, dir: path.join(found.dir, "videos", video.id), key: found.key === "." ? `videos/${video.id}` : `${found.key}/videos/${video.id}` };
+  };
+
   async function handle(request, response) {
     const url = new URL(request.url, `http://127.0.0.1:${port}`);
     const route = url.pathname;
@@ -210,6 +220,24 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
         const { takes } = await readTakes(dir);
         return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed").map(({ video, n }) => ({ id: video.id, n, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
+      }
+      if (route === "/api/shoot/storyboard") {
+        const found = await block(url);
+        const video = await blockVideo(found, url.searchParams.get("v"));
+        const state = await storyboardState(video.dir);
+        const { dir, ...shown } = video;
+        return json(response, 200, { video: shown, ...state, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+      }
+      // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
+      const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
+      if (frame) {
+        const found = (await findBlocks(workspace)).find((entry) => entry.key === decodeURIComponent(frame[1]));
+        if (!found) throw fail(404, "no such shoot block");
+        const video = await blockVideo(found, decodeURIComponent(frame[2]));
+        const state = await storyboardState(video.dir);
+        if (!state.planned) throw fail(404, "this video is not planned yet");
+        const root = await storyboardPreview(video.dir, state.sha, adapters);
+        return file(root, decodeURIComponent(frame[3]), request, response);
       }
       if (route.startsWith("/shoot/take/")) {
         // A take is played from where it lies; only files the block's own takes.json names are served.
@@ -302,6 +330,20 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         await rename(partial, target);
       } finally { await rm(partial, { force: true }); }
       return json(response, 201, { file: `${FOOTAGE_DIR}/${path.basename(target)}` });
+    }
+    const change = /^\/api\/shoot\/storyboard\/(accept|undo)$/.exec(route)?.[1];
+    if (request.method === "POST" && change) {
+      const video = await blockVideo(await block(url), url.searchParams.get("v"));
+      const id = String(url.searchParams.get("c") ?? "");
+      return json(response, 200, await (change === "undo" ? undoChange : acceptChange)(video.dir, id).catch((error) => { throw fail(/^no change/.test(error.message) ? 404 : 409, error.message); }));
+    }
+    if (request.method === "POST" && (route === "/api/shoot/storyboard/plan" || route === "/api/shoot/storyboard/approve")) {
+      // Planning stops with the video playable and nothing rendered; approving renders the plan that is in the project.
+      const found = await block(url);
+      const video = await blockVideo(found, url.searchParams.get("v"));
+      if (!adapters.make && !makeModelReady(adapters.env ?? process.env)) throw fail(409, "launchclip make has no model set up on this computer; ask your agent to plan or render this video");
+      const makeFlags = route.endsWith("/approve") ? ["--stop-after", "storyboard", "--approve", "storyboard"] : ["--stop-after", "storyboard"];
+      return json(response, 202, { job: jobs.start(found.dir, route.endsWith("/approve") ? "make" : "plan", (log) => (adapters.make ?? makeBlock)(found.dir, { only: [video.id], makeFlags, again: true }, { log, ...adapters.makeAdapters })) });
     }
     if (request.method === "POST" && (route === "/api/shoot/sort" || route === "/api/shoot/make")) {
       const found = await block(url);

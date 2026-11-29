@@ -202,7 +202,7 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
   const unknown = (options.only ?? []).filter((id) => !plan.videos.some((video) => video.id === id));
   if (unknown.length) throw new Error(`--only ${unknown.join(",")}: the block's videos are ${plan.videos.map((video) => video.id).join(", ")}`);
   const all = (await blockVideos(block, plan, (await readTakes(block)).takes)).filter((video) => !options.only?.length || options.only.includes(video.id));
-  const report = { block, made: [], prepared: [], waiting: all.filter((video) => video.state === "waiting").map(({ id, why }) => ({ id, why })), failed: [], already: [] };
+  const report = { block, made: [], prepared: [], planned: [], waiting: all.filter((video) => video.state === "waiting").map(({ id, why }) => ({ id, why })), failed: [], already: [] };
   const work = [];
   for (const video of all) {
     if (video.state === "made" && !options.again) report.already.push(video.id);
@@ -239,7 +239,9 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
           // What the recording edit did to the takes is said with the draft: a person is never handed unedited or unreviewed takes unknowingly.
           const edit = video.kind === "filmed" ? await readFile(path.join(video.project, "MAKE.json"), "utf8").then((text) => JSON.parse(text).base_edit ?? null, () => null) : null;
           report.made.push({ id: video.id, render, ...(code === 2 ? { note: "a quality gate still fails: see MAKE.json" } : {}), ...(edit ? { edit: editNote(edit) } : {}), ...(video.framing ? { framing: video.framing } : {}) });
-        } else report.failed.push({ id: video.id, why: code === 0 || code === 2 ? "launchclip make finished but left no new render" : `launchclip make exited ${code}; see ${path.join(video.project, "MAKE.json")}` });
+        // 3 with a player manifest: the run stopped at its storyboard as asked (--stop-after storyboard). Planned, not failed.
+        } else if (code === 3 && existsSync(path.join(video.project, "PLAYER-MANIFEST.json"))) report.planned.push({ id: video.id, project: video.project });
+        else report.failed.push({ id: video.id, why: code === 0 || code === 2 ? "launchclip make finished but left no new render" : `launchclip make exited ${code}; see ${path.join(video.project, "MAKE.json")}` });
       } catch (error) {
         report.failed.push({ id: video.id, why: String(error.message).split("\n")[0] });
       }
@@ -259,6 +261,7 @@ export function formatMake(report) {
   const lines = [];
   for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`, ...(item.edit ? [`         ${item.id}: ${item.edit}`] : []), ...(item.framing ? [`         ${item.framing}`] : []));
   for (const item of report.prepared ?? []) lines.push(`prepared ${item.id}  ${path.join(item.project, "assets")}`, ...(item.framing ? [`         ${item.framing}`] : []));
+  for (const item of report.planned ?? []) lines.push(`planned  ${item.id}  ${item.project}  (nothing rendered: launchclip preview ${item.project} plays it; --approve storyboard renders it)`);
   if (report.prepared?.length) lines.push("each project has its footage and brief.md in assets/; no model was called and nothing was rendered");
   for (const id of report.already) lines.push(`made     ${id}  already, and nothing it was made from has changed (--again makes it anew)`);
   for (const item of report.waiting) lines.push(`waiting  ${item.id}  ${item.why}`);
