@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { PLAN_FILE } from "../src/shoot/plan.js";
+import { lanAddresses, startStudio } from "../src/studio/server.js";
+import { acceptChange, changedScenes, storyboardPreview, storyboardState, undoChange } from "../src/studio/storyboard.js";
+import { samplePlan } from "./helpers/shoot.js";
+
+const STORY = ".launchclip/finish/story.resolved.json";
+const story = (headline, extra = []) => ({ scenes: [{ id: "hook", start: 0, end: 2, params: { headline } }, { id: "list", start: 2, end: 5, params: { title: "Three things" } }, ...extra] });
+
+// A planned project as `finish --plan-only` leaves it: the authored storyboard, the resolved story and the manifest that names it.
+async function planned(dir, headline = "Feed by weight") {
+  await mkdir(path.join(dir, path.dirname(STORY)), { recursive: true });
+  await writeFile(path.join(dir, "PLAYER-MANIFEST.json"), JSON.stringify({ story: STORY, format: { width: 1080, height: 1920, duration: 5 }, files: [{ path: STORY }, { path: "NARRATION.json" }, { path: "assets/recording.mp4" }, { path: "../outside.json" }] }));
+  await writeFile(path.join(dir, "NARRATION.json"), JSON.stringify({ words: [{ text: "Feed", start: 0.1, end: 0.4, extra: 1 }] }));
+  await replan(dir, headline);
+  return dir;
+}
+async function replan(dir, headline, extra) {
+  await writeFile(path.join(dir, "storyboard.json"), JSON.stringify({ authored: headline }));
+  await writeFile(path.join(dir, STORY), JSON.stringify(story(headline, extra)));
+}
+const temp = () => mkdtemp(path.join(os.tmpdir(), "launchclip-storyboard-"));
+
+test("the scenes that differ between two plans are named: altered, added and removed", () => {
+  assert.deepEqual(changedScenes(story("a"), story("b")), ["hook"]);
+  assert.deepEqual(changedScenes(story("a"), story("a", [{ id: "end", start: 5, end: 6 }])), ["end"]);
+  assert.deepEqual(changedScenes(story("a", [{ id: "end" }]), story("a")), ["end"]);
+  assert.deepEqual(changedScenes(story("a"), story("a")), []);
+  assert.deepEqual(changedScenes(null, story("a")), ["hook", "list"]);
+});
+
+test("a change to the plan is noticed, can be kept, and undo puts the plan back with nothing re-planned", async () => {
+  const dir = await temp();
+  assert.deepEqual(await storyboardState(dir), { planned: false });
+  await planned(dir);
+  const first = await storyboardState(dir);
+  assert.deepEqual([first.planned, first.changes, first.duration, first.words], [true, [], 5, [{ text: "Feed", start: 0.1, end: 0.4 }]]);
+  assert.equal((await storyboardState(dir)).sha, first.sha);
+
+  await replan(dir, "Weigh the feed");
+  const second = await storyboardState(dir, { now: new Date("2026-11-29T00:00:00Z") });
+  assert.notEqual(second.sha, first.sha);
+  assert.deepEqual(second.changes, [{ id: "c1", at: "2026-11-29T00:00:00.000Z", scenes: ["hook"], status: "new" }]);
+  // Reading again records nothing new.
+  assert.equal((await storyboardState(dir)).changes.length, 1);
+  assert.equal((await acceptChange(dir, "c1")).status, "accepted");
+
+  await replan(dir, "Weigh it", [{ id: "end", start: 5, end: 6 }]);
+  assert.deepEqual((await storyboardState(dir)).changes.map((change) => [change.id, change.scenes, change.status]), [["c1", ["hook"], "accepted"], ["c2", ["hook", "end"], "new"]]);
+  // Undoing the first change takes the one built on it too, and the authored storyboard goes back with the resolved one.
+  assert.deepEqual(await undoChange(dir, "c1"), { undone: ["c1", "c2"], sha: first.sha });
+  assert.deepEqual(JSON.parse(await readFile(path.join(dir, "storyboard.json"), "utf8")), { authored: "Feed by weight" });
+  const back = await storyboardState(dir);
+  assert.deepEqual([back.sha, back.changes.map((change) => change.status)], [first.sha, ["undone", "undone"]]);
+  await assert.rejects(undoChange(dir, "c1"), /already undone/);
+  await assert.rejects(undoChange(dir, "c9"), /no change c9/);
+  // A file the manifest names outside the project is never copied or put back.
+  const kept = await readdir(path.join(dir, ".launchclip/storyboard-history", first.sha));
+  assert.deepEqual(kept.sort(), [".launchclip", "NARRATION.json", "PLAYER-MANIFEST.json", "storyboard.json"]);
+});
+
+test("the preview is built when the plan is not the one it was built from, and once for requests that arrive together", async () => {
+  const dir = await planned(await temp());
+  let builds = 0;
+  const buildPreview = async (project) => { builds += 1; await mkdir(path.join(project, ".launchclip/preview"), { recursive: true }); await writeFile(path.join(project, ".launchclip/preview/preview.json"), JSON.stringify({ story_sha256: (await storyboardState(project)).sha })); await writeFile(path.join(project, ".launchclip/preview/index.html"), "player"); };
+  const { sha } = await storyboardState(dir);
+  await Promise.all([storyboardPreview(dir, sha, { buildPreview }), storyboardPreview(dir, sha, { buildPreview })]);
+  await storyboardPreview(dir, sha, { buildPreview });
+  assert.equal(builds, 1);
+  await replan(dir, "Weigh the feed");
+  await storyboardPreview(dir, (await storyboardState(dir)).sha, { buildPreview });
+  assert.equal(builds, 2);
+});
+
+function request(host, port, target, { method = "GET", headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const call = http.request({ host, port, path: target, method, headers }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => { const raw = Buffer.concat(chunks).toString("utf8"); let json = null; try { json = JSON.parse(raw); } catch { /* a file */ } resolve({ status: response.statusCode, raw, json }); });
+    });
+    call.on("error", reject);
+    call.end(body);
+  });
+}
+
+test("the storyboard's routes: state, the live preview, keep and undo, and plan and approve as jobs with the right flags", async (t) => {
+  const root = await temp(), block = path.join(root, "week");
+  await mkdir(block);
+  await writeFile(path.join(block, PLAN_FILE), JSON.stringify(samplePlan()));
+  const project = await planned(path.join(block, "videos", "feed"));
+  const made = [];
+  const studio = await startStudio(root, { port: 0, open: false, lan: true }, {
+    buildPreview: async (dir) => { await mkdir(path.join(dir, ".launchclip/preview"), { recursive: true }); await writeFile(path.join(dir, ".launchclip/preview/preview.json"), JSON.stringify({ story_sha256: (await storyboardState(dir)).sha })); await writeFile(path.join(dir, ".launchclip/preview/index.html"), `player of ${JSON.parse(await readFile(path.join(dir, STORY), "utf8")).scenes[0].params.headline}`); },
+    make: async (dir, options) => { made.push(options); return { made: [], planned: options.only.map((id) => ({ id })), failed: [], waiting: [] }; }
+  });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}` };
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host }, ...options });
+
+  const state = (await call("/api/shoot/storyboard?b=week&v=feed")).json;
+  assert.deepEqual([state.planned, state.video, state.rendered, state.preview, state.changes], [true, { id: "feed", n: 1, title: "Three feeding mistakes", kind: "filmed", key: "week/videos/feed" }, false, "/shoot/sb/week/feed/index.html", []]);
+  assert.equal((await call("/api/shoot/storyboard?b=week&v=gate")).json.planned, false);
+  for (const target of ["/api/shoot/storyboard?b=week&v=nope", "/api/shoot/storyboard?b=week&v=..%2F..", "/api/shoot/storyboard?b=nope&v=feed", "/shoot/sb/week/gate/index.html", "/shoot/sb/week/nope/index.html"]) assert.equal((await call(target)).status, 404, target);
+  assert.equal((await call(state.preview)).raw, "player of Feed by weight");
+  assert.equal((await call("/shoot/sb/week/feed/..%2F..%2Fstoryboard.json")).status, 404);
+  // The scene's note goes through the notes the review page already uses, under the video's own project.
+  assert.equal((await call("/api/notes?p=week/videos/feed", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ note: "Shorter", scene: "hook", start: 0, end: 2 }) })).status, 201);
+  assert.equal((await call("/api/project?p=week/videos/feed")).json.notes[0].scene, "hook");
+
+  await replan(project, "Weigh the feed");
+  assert.deepEqual((await call("/api/shoot/storyboard?b=week&v=feed")).json.changes.map((change) => [change.id, change.scenes]), [["c1", ["hook"]]]);
+  assert.equal((await call(state.preview)).raw, "player of Weigh the feed");
+  const settle = (what, id, headers = own) => call(`/api/shoot/storyboard/${what}?b=week&v=feed&c=${id}`, { method: "POST", headers });
+  assert.equal((await settle("undo", "c1", { host })).status, 403);
+  assert.equal((await settle("undo", "c1", { host, origin: "https://evil.example" })).status, 403);
+  assert.equal((await settle("undo", "c7")).status, 404);
+  assert.equal((await settle("accept", "c1")).json.status, "accepted");
+  assert.deepEqual((await settle("undo", "c1")).json.undone, ["c1"]);
+  assert.equal((await settle("undo", "c1")).status, 409);
+  assert.equal((await call(state.preview)).raw, "player of Feed by weight");
+
+  const job = async (what) => { const started = await call(`/api/shoot/storyboard/${what}?b=week&v=feed`, { method: "POST", headers: own }); for (let n = 0; n < 50 && (await call("/api/shoot/job?b=week")).json.job.running; n += 1) await new Promise((resolve) => setTimeout(resolve, 10)); return started; };
+  assert.deepEqual([(await job("plan")).json.job.kind, (await job("approve")).json.job.kind], ["plan", "make"]);
+  assert.deepEqual(made.map((options) => [options.only, options.makeFlags, options.again]), [[["feed"], ["--stop-after", "storyboard"], true], [["feed"], ["--stop-after", "storyboard", "--approve", "storyboard"], true]]);
+  assert.equal((await call("/api/shoot/storyboard/approve?b=week&v=nope", { method: "POST", headers: own })).status, 404);
+
+  const [address] = lanAddresses();
+  if (address) for (const target of ["/api/shoot/storyboard?b=week&v=feed", "/shoot/sb/week/feed/index.html", "/static/shoot-storyboard.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
+});
+
+test("planning or approving from the page is refused when launchclip make has no model set up", async (t) => {
+  const root = await temp(), block = path.join(root, "week");
+  await mkdir(block);
+  await writeFile(path.join(block, PLAN_FILE), JSON.stringify(samplePlan()));
+  const studio = await startStudio(root, { port: 0, open: false }, { env: {} });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`;
+  for (const what of ["plan", "approve"]) assert.equal((await request("127.0.0.1", studio.port, `/api/shoot/storyboard/${what}?b=week&v=feed`, { method: "POST", headers: { host, origin: `http://${host}` } })).status, 409, what);
+});
