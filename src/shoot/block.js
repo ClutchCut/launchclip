@@ -8,7 +8,8 @@ import { PLAN_FILE, checkPlan } from "./plan.js";
 export const SHEET_FILE = "SHOOT-SHEET.md";
 export const VIDEOS_DIR = "videos";
 
-export const isBlock = (dir) => existsSync(path.join(dir, PLAN_FILE));
+// A block is a folder with a plan, or with the ideas a plan will be written from.
+export const isBlock = (dir) => existsSync(path.join(dir, PLAN_FILE)) || existsSync(path.join(dir, "ideas.json"));
 
 /** The block's checked plan. Throws naming the file when it is missing, not JSON, or cannot be filmed. */
 export async function readPlan(block) {
