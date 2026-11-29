@@ -7,10 +7,10 @@
 // pace or by hand: they do not follow the voice, because browsers recognise
 // speech by sending the sound to a service.
 import { h, icon } from "/static/dom.js";
+import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent } from "/static/teleprompter-logic.js";
 
 const PREFS = "launchclip.shoot.teleprompter";
 const TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
-const SIZE = { min: 28, max: 104, step: 6 }, PACE = { min: 90, max: 230, step: 10 };
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const wordCount = (text) => text.trim().split(/\s+/).filter(Boolean).length;
 /** A scene's lines as the sentences read one at a time. */
@@ -20,14 +20,15 @@ export function mountRecorder(root, ctx) {
   const { sheet } = ctx, blockKey = ctx.key;
   const scenes = sheet.setups.flatMap((setup, setupIndex) => setup.items.map((item) => ({ item, setup, setupIndex, sentences: sentencesOf(item.lines) })));
   const b = `b=${encodeURIComponent(blockKey)}`;
-  let prefs = { size: 56, wpm: 150, mode: "timed", mirrorText: false, mirrorPreview: true, camera: "", microphone: "", at: {} };
-  try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREFS)) }; } catch { /* first visit */ }
+  let stored = null;
+  try { stored = localStorage.getItem(PREFS); } catch { /* a private window */ }
+  const prefs = readPrefs(stored);
   const remember = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* a private window */ } };
 
   let at = Math.min(Number(prefs.at?.[blockKey]) || 0, Math.max(0, scenes.length - 1));
   let state = "off"; // off | idle | count | rec | done (after the last scene)
   let stream = null, recorder = null, chunks = [], takes = [], devices = { video: [], audio: [] };
-  let line = 0, lineStarted = 0, started = 0, counting = 0, countTimer = null, frame = 0, meter = null, gone = false, message = null, afterStop = null, showDevices = false;
+  let line = 0, lineStarted = 0, started = 0, counting = 0, countTimer = null, frame = 0, meter = null, gone = false, message = null, afterStop = null;
   const saves = []; // takes on their way to the block: {label, state: "saving" | "saved" | "failed", blob, target, mark, error}
   const ui = {};
 
@@ -86,12 +87,15 @@ export function mountRecorder(root, ctx) {
     if (restart) lineStarted = performance.now();
     placeLines();
   }
-  function placeLines() {
+  function placeLines({ instant = false } = {}) {
     if (!ui.lines) return;
+    // Lines that were just drawn again are put where they were, not slid there from the top.
+    if (instant) ui.lines.style.transition = "none";
     [...ui.lines.children].forEach((el, index) => { el.classList.toggle("now", index === line); el.classList.toggle("said", index < line); });
     const current = ui.lines.children[line];
     // The current sentence sits a third of the way down, where the eye rests nearest the lens.
     if (current) ui.lines.style.transform = `${prefs.mirrorText ? "scaleX(-1) " : ""}translateY(${Math.round(ui.stage.clientHeight * 0.3 - current.offsetTop)}px)`;
+    if (instant) { void ui.lines.offsetHeight; ui.lines.style.transition = ""; }
   }
   function tick(now) {
     frame = requestAnimationFrame(tick);
@@ -195,7 +199,7 @@ export function mountRecorder(root, ctx) {
     await loadTakes();
     paint();
   }
-  const adjust = (key, by, range) => { prefs[key] = Math.max(range.min, Math.min(range.max, prefs[key] + by)); remember(); if (key === "size") { ui.lines.style.fontSize = `min(${prefs.size}px, 9vw)`; placeLines(); } paintSettings(); };
+  const adjust = (key, by, range) => { prefs[key] = Math.max(range.min, Math.min(range.max, prefs[key] + by)); remember(); paint(); };
 
   function paintSaves() {
     if (!ui.saves) return;
@@ -211,17 +215,68 @@ export function mountRecorder(root, ctx) {
   }
   function paintSettings() {
     if (!ui.settings) return;
-    const stepper = (label, value, less, more, keys) => h("div", { class: "set" }, h("small", {}, label), h("div", { class: "stepper" }, h("button", { class: "btn", type: "button", "aria-label": `${label}: less`, onclick: less }, "−"), h("b", {}, value), h("button", { class: "btn", type: "button", "aria-label": `${label}: more`, onclick: more }, "+")), h("span", { class: "keys" }, keys.map((key) => h("kbd", {}, key))));
+    const keysOf = (keys) => h("span", { class: "keys" }, keys.map((key) => h("kbd", {}, key)));
+    const stepper = (label, value, less, more, keys) => h("div", { class: "set" }, h("small", {}, label), h("div", { class: "stepper" }, h("button", { class: "btn", type: "button", "aria-label": `${label}: less`, onclick: less }, "−"), h("b", {}, value), h("button", { class: "btn", type: "button", "aria-label": `${label}: more`, onclick: more }, "+")), keysOf(keys));
+    const choice = (label, options, current, pick, key) => h("div", { class: "set" }, h("small", {}, label), h("div", { class: "chips" }, options.map(([value, text]) => h("button", { class: `chip${current === value ? " on" : ""}`, type: "button", "aria-pressed": String(current === value), onclick: () => pick(value) }, text))), keysOf([key]));
     const pickDevice = (label, key, list) => h("label", { class: "set" }, h("small", {}, label), h("select", { class: "picker", disabled: state !== "idle", onchange: (event) => { prefs[key] = event.target.value; remember(); openCamera().catch(broke); } },
       list.map((device, index) => h("option", { value: device.deviceId, selected: (prefs[key] || stream?.[key === "camera" ? "getVideoTracks" : "getAudioTracks"]()[0]?.getSettings().deviceId) === device.deviceId }, device.label || `${label} ${index + 1}`))));
     ui.settings.replaceChildren(...[
-      stepper("Speed", `${prefs.wpm} wpm`, () => adjust("wpm", -PACE.step, PACE), () => adjust("wpm", PACE.step, PACE), ["[", "]"]),
-      stepper("Text", `${prefs.size}`, () => adjust("size", -SIZE.step, SIZE), () => adjust("size", SIZE.step, SIZE), ["−", "+"]),
-      h("div", { class: "set" }, h("small", {}, "Lines move"), h("div", { class: "chips" }, ["timed", "manual"].map((mode) => h("button", { class: `chip${prefs.mode === mode ? " on" : ""}`, type: "button", onclick: () => { prefs.mode = mode; remember(); paintSettings(); } }, mode === "timed" ? "At the speed" : "By hand")), h("span", { class: "keys" }, h("kbd", {}, "↑"), h("kbd", {}, "↓")))),
-      h("label", { class: "set check" }, h("input", { type: "checkbox", checked: prefs.mirrorText, onchange: (event) => { prefs.mirrorText = event.target.checked; remember(); placeLines(); } }), h("span", {}, "Mirror the text (for a glass in front of the lens)")),
-      h("label", { class: "set check" }, h("input", { type: "checkbox", checked: prefs.mirrorPreview, onchange: (event) => { prefs.mirrorPreview = event.target.checked; remember(); ui.cam?.classList.toggle("mirror", prefs.mirrorPreview); } }), h("span", {}, "Mirror the preview (the recording never is)")),
-      stream ? h("button", { class: "btn quiet", type: "button", onclick: () => { showDevices = !showDevices; paintSettings(); } }, showDevices ? "Hide camera and microphone" : "Camera and microphone") : null,
-      stream && showDevices ? [pickDevice("Camera", "camera", devices.video), pickDevice("Microphone", "microphone", devices.audio)] : null].flat().filter(Boolean));
+      stepper("Speed", `${prefs.wpm} wpm`, () => act("slower"), () => act("faster"), ["[", "]"]),
+      stepper("Text", `${sizePercent(prefs.size)}%`, () => act("smaller"), () => act("larger"), ["−", "+"]),
+      choice("Lines move", [["timed", "At the speed"], ["manual", "By hand"]], prefs.mode, (value) => set("mode", value), "T"),
+      choice("Behind the text", [["picture", "The picture"], ["black", "Plain black"]], prefs.backdrop, (value) => set("backdrop", value), "B"),
+      choice("Text", [[false, "Normal"], [true, "Mirrored"]], prefs.mirrorText, (value) => set("mirrorText", value), "M"),
+      choice("Picture", [[true, "Mirrored"], [false, "As filmed"]], prefs.mirrorPreview, (value) => set("mirrorPreview", value), "V"),
+      h("p", { class: "tp-hint" }, "Mirrored text is for a glass in front of the lens; plain black keeps a bright room from washing the words out on it. The recording is never mirrored."),
+      stream ? pickDevice("Camera", "camera", devices.video) : null,
+      stream ? pickDevice("Microphone", "microphone", devices.audio) : null].filter(Boolean));
+  }
+
+  // The view is built once and kept: the camera's picture is its background, and a video element that leaves the page stops.
+  const cam = h("video", { class: "tp-cam", autoplay: true, muted: true, playsInline: true });
+  const guideEl = h("i", { class: "tp-guide", hidden: true }, h("small", {}));
+  const over = h("div", { class: "tp-over" });
+  const view = h("main", { class: "tp" }, cam, h("i", { class: "tp-scrim" }), guideEl, over);
+  let clean = false, peekTimer = null;
+  const aspect = sheet.aspect ?? "9:16";
+
+  // The picture is placed so the part that is kept fills the window, whatever its shape, and the guide marks that part.
+  function placeGuide() {
+    const { picture, guide } = stream ? pictureRects({ width: view.clientWidth, height: view.clientHeight }, { width: cam.videoWidth, height: cam.videoHeight }, aspect) : { picture: null, guide: null };
+    if (picture) Object.assign(cam.style, { left: `${picture.left}px`, top: `${picture.top}px`, width: `${picture.width}px`, height: `${picture.height}px` });
+    guideEl.hidden = !guide || prefs.backdrop !== "picture";
+    if (!guide) return;
+    Object.assign(guideEl.style, { left: `${guide.left}px`, top: `${guide.top}px`, width: `${guide.width}px`, height: `${guide.height}px` });
+    guideEl.firstChild.textContent = `${aspect} is kept`;
+  }
+  cam.addEventListener("loadedmetadata", placeGuide);
+  cam.addEventListener("resize", placeGuide);
+  // In the clean view the controls come back while the mouse moves, and go again when it rests.
+  const peek = () => { if (!clean) return; view.classList.add("peek"); clearTimeout(peekTimer); peekTimer = setTimeout(() => view.classList.remove("peek"), 2500); };
+  view.addEventListener("mousemove", peek);
+
+  function set(key, value) { prefs[key] = value; remember(); paint(); }
+  /** Everything a key or a button can ask for goes through here, so both do exactly the same. */
+  function act(action) {
+    if (action === "main") return main();
+    if (action === "redo") return redo();
+    if (action === "pickup") return pickup();
+    if (action === "stop") return stop(() => paint());
+    if (action === "clean") { clean = !clean; view.classList.remove("peek"); return paint(); }
+    if (action === "fullscreen") return document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen?.().catch(() => { message = "This browser did not allow full screen for this window."; paint(); });
+    if (action === "panel") return set("panel", !prefs.panel);
+    if (action === "backdrop") return set("backdrop", prefs.backdrop === "black" ? "picture" : "black");
+    if (action === "mirrorText") return set("mirrorText", !prefs.mirrorText);
+    if (action === "mirrorPreview") return set("mirrorPreview", !prefs.mirrorPreview);
+    if (action === "mode") return set("mode", prefs.mode === "timed" ? "manual" : "timed");
+    if (action === "lineDown") return setLine(line + 1);
+    if (action === "lineUp") return setLine(line - 1);
+    if (action === "nextScene") return go(at + 1);
+    if (action === "previousScene") return go(at - 1);
+    if (action === "faster") return adjust("wpm", PACE.step, PACE);
+    if (action === "slower") return adjust("wpm", -PACE.step, PACE);
+    if (action === "larger") return adjust("size", SIZE.step, SIZE);
+    if (action === "smaller") return adjust("size", -SIZE.step, SIZE);
   }
 
   function paint() {
@@ -229,71 +284,76 @@ export function mountRecorder(root, ctx) {
     if (!scenes.length) { root.replaceChildren(h("main", { class: "tp" }, h("div", { class: "tp-none" }, h("h1", {}, "Nothing to film"), h("p", {}, "Every video of this block is faceless."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("overview") }, "Back to the block")))); return; }
     const { item, setup, sentences } = scene();
     const live = state === "rec", busy = live || state === "count";
-    const back = h("a", { class: "tp-back", href: "?view=film", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("film"); } }, `← ${sheet.title}`);
-    ui.timer = h("b", {}, "");
-    const status = live ? h("span", { class: "rec" }, h("i"), "REC ", ui.timer) : state === "count" ? h("span", { class: "rec soon" }, "Starting…") : state === "off" ? h("span", { class: "rec off" }, "Camera off") : h("span", { class: "rec off" }, "Ready");
-    const top = h("header", { class: "tp-top" }, back, h("b", {}, "Teleprompter"), h("span", {}, `Scene ${at + 1} of ${scenes.length}`), status,
-      h("div", { class: "progress", role: "presentation" }, scenes.map((entry, index) => h("i", { class: [index === at ? "on" : "", takes.some((take) => take.status === "assigned" && take.video === entry.item.video_id && take.scenes.includes(entry.item.scene_id)) ? "done" : ""].join(" ") }))));
+    if (view.parentNode !== root) root.replaceChildren(view);
+    if (cam.srcObject !== stream) cam.srcObject = stream;
+    cam.classList.toggle("mirror", prefs.mirrorPreview);
+    view.className = `tp ${state}${clean ? " clean" : ""}${prefs.panel ? " open" : ""}${prefs.backdrop === "black" || !stream ? " black" : ""}${view.classList.contains("peek") ? " peek" : ""}`;
+    placeGuide();
 
-    ui.lines = h("div", { class: "tp-lines", style: { fontSize: `min(${prefs.size}px, 9vw)` } }, sentences.map((text) => h("p", {}, text)));
+    const back = h("a", { class: "tp-back", href: "?view=film", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("film"); } }, `← ${sheet.title}`);
+    const top = h("header", { class: "tp-top" }, back, h("b", {}, "Teleprompter"),
+      h("span", { class: "tp-tools" },
+        h("button", { class: "btn quiet", type: "button", title: "Only the picture, the lines and the recording state; move the mouse to bring the controls back", onclick: () => act("clean") }, "Clean view ", h("kbd", {}, "F")),
+        document.fullscreenEnabled ? h("button", { class: "btn quiet", type: "button", onclick: () => act("fullscreen") }, document.fullscreenElement ? "Leave full screen " : "Full screen ", h("kbd", {}, "⇧F")) : null,
+        h("button", { class: "btn quiet", type: "button", "aria-expanded": String(prefs.panel), onclick: () => act("panel") }, prefs.panel ? "Hide settings " : "Settings ", h("kbd", {}, "S"))));
+
+    // Always on screen, in every view: whether it is recording, which scene, and whether a take is still on its way to disk.
+    ui.timer = h("b", {}, "");
+    const unsaved = saves.filter((entry) => entry.state !== "saved");
+    const status = h("div", { class: "tp-status" },
+      live ? h("span", { class: "rec" }, h("i"), "REC ", ui.timer) : state === "count" ? h("span", { class: "rec soon" }, "Starting…") : h("span", { class: "rec off" }, state === "off" ? "Camera off" : "Ready"),
+      h("span", { class: "tp-scene" }, `Scene ${at + 1} of ${scenes.length}`),
+      h("div", { class: "progress", role: "presentation" }, scenes.map((entry, index) => h("i", { class: [index === at ? "on" : "", takes.some((take) => take.status === "assigned" && take.video === entry.item.video_id && take.scenes.includes(entry.item.scene_id)) ? "done" : ""].join(" ") }))),
+      unsaved.length ? h("span", { class: `tp-saving${unsaved.some((entry) => entry.state === "failed") ? " failed" : ""}` }, unsaved.some((entry) => entry.state === "failed") ? "A take was not saved: open Settings" : "saving…") : null,
+      clean ? h("span", { class: "tp-clean-hint" }, "Move the mouse, or press F, for the controls") : null);
+
+    ui.lines = h("div", { class: "tp-lines", style: { fontSize: `calc(${(prefs.size / DEFAULT_PREFS.size).toFixed(3)} * clamp(22px, 2.2vw + 2.6vh, 132px))` } }, sentences.map((text) => h("p", {}, text)));
     ui.count = h("div", { class: "tp-count", hidden: state !== "count" }, String(counting));
     ui.stage = h("div", { class: `tp-stage ${state}` },
-      h("div", { class: "tp-where" }, `Video ${item.video} · ${item.title} · ${setup.where}`),
+      h("div", { class: "tp-where" }, h("b", {}, `Video ${item.video} · ${item.title} · ${setup.where}`), h("span", {}, `${item.cue} · ${item.shot}, ${item.framing}`)),
       state === "done" ? h("div", { class: "tp-done" }, h("h1", {}, "That was the last scene"), h("p", {}, "Every take you kept is in the block. Check them, or go back over a scene."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes")) : ui.lines,
-      ui.count,
       message ? h("p", { class: "tp-message", role: "alert" }, message) : null);
 
     const mainLabel = state === "off" ? "Turn on the camera" : state === "idle" ? (kept().length ? "Record another take" : "Record") : state === "count" ? "Cancel" : at < scenes.length - 1 ? "Keep take, next scene" : "Keep take, finish";
-    const buttons = h("div", { class: "tp-buttons" },
-      h("button", { class: "btn", type: "button", disabled: !busy, onclick: redo }, "Redo ", h("kbd", {}, "R")),
-      h("button", { class: `btn primary${live ? " live" : ""}`, type: "button", disabled: state === "done", onclick: main }, state === "off" ? icon("camera") : null, ` ${mainLabel} `, h("kbd", {}, "Space")),
-      h("button", { class: "btn", type: "button", disabled: !live, title: "Keep this as a part said again, and stay on the scene", onclick: pickup }, "Pickup ", h("kbd", {}, "P")));
+    const controls = h("div", { class: "tp-controls" },
+      h("div", { class: "tp-buttons" },
+        h("button", { class: "btn", type: "button", disabled: !busy, onclick: () => act("redo") }, "Redo ", h("kbd", {}, "R")),
+        h("button", { class: `btn primary${live ? " live" : ""}`, type: "button", disabled: state === "done", onclick: () => act("main") }, state === "off" ? icon("camera") : null, ` ${mainLabel} `, h("kbd", {}, "Space")),
+        h("button", { class: "btn", type: "button", disabled: !live, title: "Keep this as a part said again, and stay on the scene", onclick: () => act("pickup") }, "Pickup ", h("kbd", {}, "P"))),
+      h("div", { class: "tp-nav" }, h("button", { class: "btn quiet", type: "button", disabled: busy || at === 0, onclick: () => act("previousScene") }, h("kbd", {}, "←"), " Previous scene"), h("button", { class: "btn quiet", type: "button", disabled: busy || at === scenes.length - 1, onclick: () => act("nextScene") }, "Next scene ", h("kbd", {}, "→"))));
 
-    ui.cam = h("video", { class: `cam${prefs.mirrorPreview ? " mirror" : ""}`, autoplay: true, muted: true, playsInline: true });
-    if (stream) ui.cam.srcObject = stream;
-    // The part of the picture a tall video keeps: stay inside it.
-    const guide = stream && sheet.aspect !== "16:9" ? h("i", { class: `guide${sheet.aspect === "1:1" ? " square" : ""}` }, h("small", {}, sheet.aspect === "1:1" ? "1:1" : "9:16")) : null;
     ui.level = h("i", {});
     ui.kept = h("div", { class: "tp-kept" });
     ui.saves = h("div", { class: "tp-saves" });
     ui.settings = h("div", { class: "tp-settings" });
-    const side = h("aside", { class: "tp-side" },
-      h("div", { class: "tp-preview" }, stream ? [ui.cam, guide] : h("div", { class: "off" }, "The camera preview appears here.", h("small", {}, "It asks for your camera and microphone when you press Space.")), stream ? h("small", { class: "cap" }, guide ? `Camera preview · ${sheet.aspect === "1:1" ? "1:1" : "9:16"} guide` : "Camera preview") : null),
-      stream ? h("div", { class: "level", title: "Microphone level" }, ui.level) : null,
-      h("dl", {}, h("dt", {}, "How"), h("dd", {}, item.cue), h("dt", {}, "Frame"), h("dd", {}, `${item.shot}, ${item.framing}`)),
+    const side = h("aside", { class: "tp-side", hidden: !prefs.panel, "aria-label": "Settings" },
+      stream ? h("div", { class: "level", title: "Microphone level" }, ui.level) : h("p", { class: "tp-hint" }, "The picture appears behind the lines once the camera is on. It asks for your camera and microphone when you press Space."),
       ui.settings, ui.kept, ui.saves,
       h("p", { class: "tp-foot" }, "Takes are saved in this block's folder on this computer. Nothing is uploaded."));
 
-    const nav = h("div", { class: "tp-nav" }, h("button", { class: "btn quiet", type: "button", disabled: busy || at === 0, onclick: () => go(at - 1) }, h("kbd", {}, "←"), " Previous scene"), h("button", { class: "btn quiet", type: "button", disabled: busy || at === scenes.length - 1, onclick: () => go(at + 1) }, "Next scene ", h("kbd", {}, "→")));
-    root.replaceChildren(h("main", { class: "tp" }, top, h("div", { class: "tp-body" }, h("div", { class: "tp-main" }, ui.stage, buttons, nav), side)));
+    over.replaceChildren(top, status, h("div", { class: "tp-body" }, ui.stage, side), controls, ui.count);
     paintSettings();
     paintKept();
     paintSaves();
-    placeLines();
+    placeLines({ instant: true });
   }
 
   const keys = (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
-    const key = event.key;
-    if (key === " " || key === "Enter") { event.preventDefault(); if (event.target.tagName === "BUTTON") event.target.blur(); main(); }
-    else if (key === "r" || key === "R") redo();
-    else if (key === "p" || key === "P") pickup();
-    else if (key === "Escape" && (state === "rec" || state === "count")) stop(() => paint());
-    else if (key === "ArrowDown") { event.preventDefault(); setLine(line + 1); }
-    else if (key === "ArrowUp") { event.preventDefault(); setLine(line - 1); }
-    else if (key === "ArrowRight") go(at + 1);
-    else if (key === "ArrowLeft") go(at - 1);
-    else if (key === "]") adjust("wpm", PACE.step, PACE);
-    else if (key === "[") adjust("wpm", -PACE.step, PACE);
-    else if (key === "+" || key === "=") adjust("size", SIZE.step, SIZE);
-    else if (key === "-" || key === "_") adjust("size", -SIZE.step, SIZE);
+    const action = keyAction({ key: event.key, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, typing: /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) }, state, { clean });
+    if (!action) return;
+    event.preventDefault();
+    // A button that has the focus would also fire on Space: the key is the teleprompter's alone.
+    if (event.target.tagName === "BUTTON") event.target.blur();
+    act(action);
   };
   // A take being recorded or still being saved would be lost with the page: ask first.
   const leaving = (event) => { if (state === "rec" || saves.some((entry) => entry.state !== "saved")) { event.preventDefault(); event.returnValue = ""; } };
-  const resized = () => placeLines();
+  const resized = () => { placeLines(); placeGuide(); };
+  const screened = () => paint();
   addEventListener("keydown", keys);
   addEventListener("beforeunload", leaving);
   addEventListener("resize", resized);
+  document.addEventListener("fullscreenchange", screened);
   frame = requestAnimationFrame(tick);
   loadTakes().then(paint, paint);
 
@@ -302,6 +362,9 @@ export function mountRecorder(root, ctx) {
     removeEventListener("keydown", keys);
     removeEventListener("beforeunload", leaving);
     removeEventListener("resize", resized);
+    document.removeEventListener("fullscreenchange", screened);
+    clearTimeout(peekTimer);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     cancelAnimationFrame(frame);
     closeCamera();
   };
