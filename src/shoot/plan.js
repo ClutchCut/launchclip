@@ -185,10 +185,10 @@ export function shootSheet(plan) {
 
 const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 
-/** The sheet as Markdown, for the terminal and for SHOOT-SHEET.md. */
+/** The sheet as Markdown, for the terminal and for SHOT-LIST.md. */
 export function sheetMarkdown(sheet) {
   const filmed = sheet.videos.filter((video) => video.kind === "filmed"), faceless = sheet.videos.filter((video) => video.kind === "faceless");
-  const lines = [`# ${sheet.title}: shoot sheet`, "",
+  const lines = [`# ${sheet.title}: shot list`, "",
     `${filmed.length} to film, ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"}, about ${sheet.estimate.minutes} minutes (${span(sheet.estimate.speaking_seconds)} of speaking).${faceless.length ? ` ${faceless.length} faceless, nothing to film.` : ""}`, "",
     ...(sheet.hold ? [sheet.hold, ""] : []),
     "Before each take, say its slate out loud, then leave a second of quiet.", ""];
