@@ -211,10 +211,12 @@ function mount(root, ctx, mode) {
     const lane = (name, blocks) => h("div", { class: "dr-lane" }, h("small", {}, name), h("div", { class: "dr-track" }, blocks));
     const step = length > 40 ? 10 : length > 12 ? 5 : 1, ticks = [];
     for (let t = 0; t <= length; t += step) ticks.push(h("span", { style: { left: `${(t / length) * 100}%` } }, clock(t)));
-    const seek = (event) => { const box = event.currentTarget.getBoundingClientRect(); if (player.readyState) player.currentTime = Math.max(0, Math.min(length, ((event.clientX - box.left) / box.width) * length)); };
+    // A click, or a finger or the mouse dragged along the rows, moves through the video. The time is read off the track itself, whatever the label beside it takes.
+    const seek = (event) => { const box = (event.currentTarget.querySelector(".dr-track") ?? event.currentTarget).getBoundingClientRect(); if (player.readyState) player.currentTime = Math.max(0, Math.min(length, ((event.clientX - box.left) / box.width) * length)); };
+    const drag = (event) => { if (event.buttons || event.pointerType === "touch") seek(event); };
     shell.lanes.replaceChildren(
       h("div", { class: "dr-lane" }, h("small", {}, ""), h("div", { class: "dr-ruler" }, ticks)),
-      h("div", { class: "dr-rows", onclick: seek },
+      h("div", { class: "dr-rows", onclick: seek, onpointermove: drag },
         lane("Scenes", list.filter((scene) => !scene.track).map(block)),
         list.some((scene) => scene.track) ? lane("Graphics", list.filter((scene) => scene.track).map(block)) : null,
         state.words?.length ? lane("Voice", phrases(state.words).map((phrase) => h("span", { class: "dr-voice", style: place(phrase.start, phrase.end), title: phrase.text }, phrase.text))) : null,
