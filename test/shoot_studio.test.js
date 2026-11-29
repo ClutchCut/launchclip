@@ -252,5 +252,5 @@ test("making from the page is refused when launchclip make has no model set up",
   const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host, origin: `http://${host}`, "content-type": "application/json" }, ...options });
   assert.equal((await call("/api/shoot/overview?b=week")).json.make_model, false);
   const refused = await call("/api/shoot/make?b=week", { method: "POST", body: "{}" });
-  assert.deepEqual([refused.status, /no model set up/.test(refused.json.error)], [409, true]);
+  assert.deepEqual([refused.status, /no model key on this computer; hand this to your agent/.test(refused.json.error)], [409, true]);
 });

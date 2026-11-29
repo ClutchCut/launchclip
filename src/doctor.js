@@ -93,6 +93,8 @@ export async function diagnoseInstallation(options = {}) {
       comfyui,
       yt_dlp: { available: ytDlp, required_for_rendering: false }
     },
+    // Where keys are looked for, in the order read; whether each file is there. Never a value.
+    env_files: await envFileReport(options, env),
     credentials: {
       openai_api_key: Boolean(env.OPENAI_API_KEY),
       anthropic_api_key: Boolean(env.ANTHROPIC_API_KEY),
@@ -130,7 +132,13 @@ export async function diagnoseInstallation(options = {}) {
  */
 export async function diagnoseModels(options = {}) {
   const { checkModelAccess } = await import("./make/models.js");
-  return checkModelAccess({ probeLocal: true, ...options });
+  return { ...(await checkModelAccess({ probeLocal: true, ...options })), env_files: await envFileReport(options, options.env ?? process.env) };
+}
+
+// The .env files a command started here reads, shell first: [{file, found}].
+async function envFileReport(options, env) {
+  const { envFiles } = await import("./env.js");
+  return Promise.all(envFiles([], { cwd: options.cwd, env }).map(async (file) => ({ file, found: await hasFile(file) })));
 }
 
 // The person cut-out (subject stage): onnxruntime-node and the default model.

@@ -226,3 +226,12 @@ test('the hero bob chains end to start in floating point too (no overlap for Hyp
     assert.ok(Math.abs(ops[i - 1].duration - 0.7) < 1e-5);
   }
 });
+
+test('icon-row list: the numerals fit their column in a wide display face, so "02" never breaks over two lines', () => {
+  const list = (display) => resolve('icon-row', {title: 'The hour goes on', variant: 'list', items: [{label: 'Finding the good take'}, {label: 'Trimming silence'}, {label: 'Lining up captions'}]}, {lane: 'motion', brand: {...brand, fonts: {...brand.fonts, display}}}).content.layout;
+  const narrow = list('anton'), wide = list('fraunces');
+  assert.equal(wide.mode, 'numbered');
+  // A narrow face keeps the large numeral; a wide one is set smaller, to its column.
+  assert.equal(narrow.numSize, Math.floor(narrow.num * 0.86));
+  assert.ok(wide.numSize < wide.num * 0.7, `${wide.numSize} in a ${wide.num} px column`);
+});
