@@ -205,7 +205,7 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 .tp-done, .tp-none { display: grid; gap: 14px; align-content: center; justify-items: start; height: 100%; max-width: 60ch; }
 .tp-none { margin: auto; } .tp-done h1, .tp-none h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; } .tp-done p, .tp-none p { margin: 0; color: #ffffffc0; font-size: 16px; }
 .tp-controls { flex: none; padding: 10px clamp(20px, 5vw, 72px) 14px; background: linear-gradient(transparent, #000000b3); }
-.tp-buttons { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 14px; }
+.tp-buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); gap: 14px; }
 .tp-buttons .btn { min-height: 60px; font-size: 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 2px; }
 .tp-buttons .btn:not(.primary) { background: #171a22e6; } .tp-buttons .btn:disabled { opacity: 0.55; }
 .tp-buttons .btn svg { width: 18px; height: 18px; margin-right: 6px; }
@@ -428,6 +428,7 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
   .tp-top { gap: 6px; padding: 0 8px; } .tp-back { max-width: 24vw; }
   .tp-tools { flex-wrap: nowrap; gap: 0; } .shoot .tp-tools .btn { padding-inline: 9px; font-size: 14px; }
   .tp-side { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); z-index: 30; padding-bottom: calc(18px + env(safe-area-inset-bottom)); } .tp-side-close { display: inline-flex; }
+  .tp-buttons { gap: 8px; } .shoot .tp-buttons .btn { padding-inline: 8px; white-space: normal; line-height: 1.15; }
   .tp-status { padding-inline: 14px; } .tp-controls { padding-inline: 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) and (max-width: 950px) {
