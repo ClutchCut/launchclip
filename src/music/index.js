@@ -64,7 +64,8 @@ export function parseMusicDuck(value) {
  * flag: --music synth|elevenlabs|none (wins); env: for ELEVENLABS_API_KEY;
  * fallback: --music elevenlabs without a key plays the synth bed with a
  * warning instead of failing (make asks for this; finish alone stays strict).
- * Default: elevenlabs when the key is set and the story does not choose, else synth.
+ * Default: synth. ElevenLabs is paid, so it is used only when the flag or the
+ * story names it (make passes --music elevenlabs itself when the key is set).
  * → {provider, ...spec, reason, warnings: []}
  */
 export function resolveMusicChoice(audio, { flag, env = process.env, fallback = false } = {}) {
@@ -91,7 +92,7 @@ export function resolveMusicChoice(audio, { flag, env = process.env, fallback = 
     return { ...spec, provider: "synth", reason: "audio.music elevenlabs without a key", warnings };
   }
   if (spec.provider) return { ...spec, reason: `audio.music ${spec.provider}`, warnings };
-  return { ...spec, provider: hasKey ? "elevenlabs" : "synth", reason: hasKey ? "default: ELEVENLABS_API_KEY is set" : "default: no ELEVENLABS_API_KEY", warnings };
+  return { ...spec, provider: "synth", reason: hasKey ? "default: synth (ElevenLabs is paid; ask for it with --music elevenlabs)" : "default: no ELEVENLABS_API_KEY", warnings };
 }
 
 /**

@@ -1,6 +1,6 @@
 ---
 name: launchclip-shoot-block
-description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, shot list, shot list, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
+description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, a shot list, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
 ---
 
 # LaunchClip shoot block
@@ -38,7 +38,11 @@ Every command reads the block folder and is safe to run again.
    them now (step 6 with `--only`).
 5. **Ingest.** Sort the footage into videos and scenes; settle what is
    unclear with the person.
-6. **Make.** `launchclip shoot make <block>`; drafts go to review.
+6. **Make.** `launchclip shoot make <block>`, or build each video yourself
+   (below).
+7. **Review in the studio.** The person reviews every video in the studio,
+   not in this chat: first the storyboard, then the draft. See "The review
+   loop" below; it applies to filmed and faceless videos alike.
 
 Do steps 1 to 3 yourself, as below, or let the CLI's own model do them:
 
@@ -436,16 +440,15 @@ name their scenes; `face` and `camera` say why):
   {"words":[24,27],"intent":"claim","treatment":"face","why":"the verdict is said eye to eye"}]}]}
 ```
 
-**5. Check, then render.**
+**5. Check, then plan.**
 
 ```bash
 launchclip layout-check .     # fix every error it names; read its warnings
-launchclip finish . --quality draft
+launchclip finish . --plan-only
 ```
 
-`finish` prints its gates. Fix what fails in the storyboard and run it again;
-do not report a draft as done with a failed gate. Then look at the draft
-yourself (stills at several moments) before you show it.
+Then follow "The review loop" below: the person approves the storyboard in
+the studio before anything renders.
 
 ## Building a faceless video yourself
 
@@ -457,7 +460,32 @@ voiceover video: `"lane": "voiceover-motion"`, `"audio": {"voice":
 "assets/voiceover.wav", "words": "NARRATION.json"}`, a scene for each
 sentence from the module table of `references/storyboard-modules.md`,
 captions on, and a `DIRECTION.json` with profile `animated-explainer-reel`.
-Then `launchclip layout-check .` and `launchclip finish . --quality draft`.
+Then `launchclip layout-check .` and `launchclip finish . --plan-only`, and
+follow "The review loop" below.
+
+## The review loop
+
+The studio is where the person reviews. Do not review the video for them in
+this chat, do not run a critic they did not ask for, and do not render again
+and again on your own judgement: each round goes through their notes.
+
+1. **Plan.** `launchclip finish <project> --plan-only` (seconds, renders
+   nothing). Fix what `layout-check` and the plan's checks name.
+2. **Hand over the storyboard.** Make sure the studio is running
+   (`launchclip studio <block>`, with `--tailscale` when they use a phone) and
+   give them the link to the video under **Drafts**, **Check the storyboard**.
+   Stop and wait for their notes; work them as below.
+3. **Render once**, on their approval: `launchclip finish <project> --quality
+   draft` with the same flags. Fix a failed gate before you hand it over; do
+   not report a draft as done with a failed gate.
+4. **Hand over the draft**: the link to **Open the draft**. Stop and wait.
+   Work each note on the scene it names (`--scene <id>`), and answer it with
+   `launchclip notes done`.
+5. **Finals** only when they approve the draft, and ask first.
+
+Music: `finish` uses the free synth bed unless told otherwise. Pass `--music
+elevenlabs` only when the person has asked for paid music in this
+conversation; a key in `.env` is not a yes.
 
 ## The storyboard, before a render
 
@@ -488,9 +516,9 @@ half a minute). Answer with `launchclip notes done`. The page picks up the
 new render by itself. A note saying a change was undone means the plan files
 were restored: read `storyboard.json` again and render that scene from it.
 
-## Review
+## Review page
 
 The drafts are ordinary projects. `launchclip studio <block>` lists them on
-its review page, and notes left there reach you as for any draft
-(`launchclip notes list <block>`): apply each, render again, and answer it
-with `launchclip notes done`. Ask before rendering finals.
+its review page too, and notes left there reach you as for any draft
+(`launchclip notes list <block>`): apply each, render the scene again, and
+answer it with `launchclip notes done`.

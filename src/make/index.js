@@ -2413,7 +2413,9 @@ async function stageSubject(ctx) {
 async function finishInputs(ctx, stage = "finish") {
   const { adapters, options } = ctx;
   // A run that cannot have its ElevenLabs track still finishes, on the synth bed (src/finish.js musicFallback).
-  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(options.music != null ? { music: String(options.music).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
+  // make keeps its ElevenLabs bed when the key is set; finish alone defaults to synth.
+  const makeMusic = options.music ?? (!ctx.routing.music && ctx.env.ELEVENLABS_API_KEY ? "elevenlabs" : null);
+  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(makeMusic != null ? { music: String(makeMusic).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
   const musicNote = options.music != null ? `--music ${options.music}` : ctx.routing.music ? `the supplied track assets/${ctx.routing.music.path}` : (ctx.env.ELEVENLABS_API_KEY ? "ElevenLabs (ELEVENLABS_API_KEY is set; PAID unless the music lock or cache has the track)" : "the synth bed (no ELEVENLABS_API_KEY)");
   const sfxNote = finishOptions.sfx === "generated" ? "generated per event (ElevenLabs sound effects; PAID unless the project lock or cache has them)" : finishOptions.sfx;
   // An animated story's --generate answers its story shots and plates in finish (src/generate/story.js).
@@ -2504,7 +2506,7 @@ async function stagePlan(ctx) {
     steps: Object.fromEntries(stages.filter((stage) => !["skipped", "blocked"].includes(stage.status) || stage.name === "sound").map((stage) => [stage.name, stage.seconds]))
   };
   for (const name of failedChecks) report.warnings.push(`plan: the ${name} check fails on the planned story (plan.checks.gates.${name} in ${MAKE_PATHS.report}); the render's gate would fail the same way`);
-  const flags = [`--renderer ${ctx.renderer}`, ...(ctx.quality !== "draft" ? [`--quality ${ctx.quality}`] : []), ...(options.music != null ? [`--music ${String(options.music).toLowerCase()}`] : []), `--sfx ${finishOptions.sfx}`].join(" ");
+  const flags = [`--renderer ${ctx.renderer}`, ...(ctx.quality !== "draft" ? [`--quality ${ctx.quality}`] : []), ...(finishOptions.music != null ? [`--music ${finishOptions.music}`] : []), `--sfx ${finishOptions.sfx}`].join(" ");
   // A draft's last milestone: the project is playable in a browser player.
   if (report.draft) ctx.mark("player");
   ctx.stop = {
