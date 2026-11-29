@@ -225,12 +225,13 @@ function mount(root, ctx, mode) {
       : draft ? (approved ? "Approved." : arrived ? "Rendered again just now: the changed scene is in the draft." : "Watch it, click a scene, say what should change.")
         : approved && !state.make_model ? "Approved. Your agent renders it from here." : "Check the plan before anything renders.";
     const made = !draft && state.job && !state.job.running && state.job.kind === "make" && state.job.result?.made?.length;
-    shell.top.replaceChildren(back,
+    // replaceChildren writes a null as the word "null": the parts that are not there are left out.
+    shell.top.replaceChildren(...[back,
       h("div", { class: "sb-which" }, h("b", {}, `Video ${video.n} · ${video.title}`), h("span", {}, status)),
       draft ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard") : null,
       made ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft")
         : h("button", { class: "btn primary", type: "button", disabled: Boolean(job) || (approved && (draft || !state.make_model)), onclick: () => approve() },
-          draft ? (approved ? "Approved" : "Approve video") : state.make_model ? "Approve and make the video" : approved ? "Approved" : "Approve the storyboard", approved && (draft || !state.make_model) ? null : h("kbd", {}, "⇧ Enter")));
+          draft ? (approved ? "Approved" : "Approve video") : state.make_model ? "Approve and make the video" : approved ? "Approved" : "Approve the storyboard", approved && (draft || !state.make_model) ? null : h("kbd", {}, "⇧ Enter"))].filter(Boolean));
     if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
       shell.hint.replaceChildren(
         h("p", { class: "lead" }, "Each frame is the plan, playing live. Click a scene to talk about it; a change here takes seconds."),
