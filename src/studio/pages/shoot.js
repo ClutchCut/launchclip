@@ -56,6 +56,7 @@ function setupCard({ setup, setupIndex }) {
       h("div", {}, h("dt", {}, "Camera"), h("dd", {}, setup.camera)),
       h("div", {}, h("dt", {}, "Sound"), h("dd", {}, setup.audio)),
       setup.notes ? h("div", {}, h("dt", {}, "Note"), h("dd", {}, setup.notes)) : null),
+    sheet.hold ? h("p", { class: "hold" }, sheet.hold) : null,
     h("p", { class: "count" }, `${setup.items.length} ${setup.items.length === 1 ? "scene" : "scenes"} here, ${span(setup.seconds)} of speaking.`));
 }
 
@@ -88,6 +89,7 @@ function paintSheet() {
   root.replaceChildren(h("main", { class: "sheet" },
     h("h1", {}, sheet.title),
     h("p", { class: "sum" }, `${filmed.length} to film · ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"} · about ${sheet.estimate.minutes} minutes${faceless ? ` · ${faceless} faceless, nothing to film` : ""}`),
+    sheet.hold ? h("p", { class: "how hold" }, sheet.hold) : null,
     h("p", { class: "how" }, "Before each take, say its slate out loud, then leave a second of quiet."),
     h("ol", { class: "videos" }, sheet.videos.map((video) => h("li", {}, `Video ${video.n}: ${video.title} `, h("small", {}, video.kind === "filmed" ? `${video.scenes} scenes, ${span(video.seconds)}` : "faceless")))),
     sheet.setups.map((setup, index) => h("section", {},

@@ -142,3 +142,7 @@ body.shoot #root { flex: 1; display: flex; flex-direction: column; min-height: 0
   .panel { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .stage .live i { animation: none; } }
+
+/* How to hold the camera: said once per setup, where it cannot be missed. */
+.setup-card .hold { margin: 0; color: var(--accent); font-size: clamp(17px, 2.4vw, 22px); font-weight: 600; }
+.sheet .how.hold { color: var(--accent); font-weight: 600; }
