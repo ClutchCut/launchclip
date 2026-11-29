@@ -109,6 +109,13 @@ export async function undoChange(project, id) {
   return { undone: undone.map((entry) => entry.id), sha: change.from };
 }
 
+/** The planned video's resolved story, or null when the video is not planned (or its plan cannot be read). */
+export async function plannedStory(project) {
+  const manifest = await readJson(path.join(project, MANIFEST)).catch(() => null);
+  if (!manifest || typeof manifest.story !== "string" || path.isAbsolute(manifest.story) || manifest.story.split(/[\\/]/).includes("..")) return null;
+  return readJson(path.join(project, manifest.story)).catch(() => null);
+}
+
 const building = new Map();
 /** The preview folder of the plan as it is now, built when the plan changed. One build at a time for a project. → the folder */
 export async function storyboardPreview(project, wanted, adapters = {}) {
