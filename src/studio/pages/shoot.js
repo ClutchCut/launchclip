@@ -155,7 +155,7 @@ function paintSheet() {
 const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "12px 20px 0" } }, error.message)); };
 
 // What the views loaded on the computer are given: the block, how to move, and how to say where the block stands.
-const context = () => ({ key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
+const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
 
 function paint() {
   // Leaving a view lets go of what it held (the camera, a timer).
@@ -197,6 +197,8 @@ async function load() {
   if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
   // Another device is given the cue cards and the sheet only: the studio's other pages stay on the computer.
   if (!full()) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; document.body.classList.add("remote"); }
+  // A device on the tailnet has the Shoot pages in full, and not the gallery or the review pages: their links are not offered.
+  else if (data.tailnet) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; }
   if (data.blocks.length > 1 && full()) {
     picker.hidden = false;
     picker.replaceChildren(...data.blocks.map((block) => h("option", { value: block.key, selected: block.key === data.block?.key }, block.name)));

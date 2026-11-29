@@ -5,6 +5,9 @@
 // review page writes notes (src/studio/notes.js); every request that writes
 // must come from a page this server served. With --lan it also answers other
 // devices on the local network, and gives them the shot list and nothing else.
+// With --tailscale it is also reached over HTTPS at the machine's name on the
+// person's tailnet (src/studio/tailscale.js), where a phone's browser gets
+// the Shoot section and can record takes; it still listens on 127.0.0.1 only.
 import { createWriteStream, existsSync } from "node:fs";
 import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
@@ -15,6 +18,7 @@ import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
 import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
+import { runTailscale, serveStudio } from "./tailscale.js";
 import { blockOverview } from "../shoot/overview.js";
 import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
@@ -65,6 +69,16 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
 const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
 const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
+// What a device on the tailnet is given: the Shoot section whole (its pages, the block's data, takes, storyboards and their previews,
+// sorting and making), and the project behind a video of a block (its renders and notes). Not the gallery, the review pages or any other project.
+const TAILNET_PAGES = /^\/(shoot(\/(take|sb)\/.+)?|static\/(shoot[\w-]*\.(js|css)|record\.js|teleprompter-logic\.js|qr\.js|dom\.js|studio\.css))$/;
+const BLOCK_VIDEO = /(^|\/)videos\/[^/]+$/;
+export function tailnetAllowed(method, route, project) {
+  const reading = method === "GET" || method === "HEAD";
+  if (/^\/api\/shoot(\/[\w/-]+)?$/.test(route)) return reading || method === "POST" || (method === "DELETE" && /^\/api\/shoot\/take\/t\d+$/.test(route));
+  if (/^\/(api\/project|api\/shots|api\/notes(\/n\d+)?|media\/.+)$/.test(route)) return BLOCK_VIDEO.test(project ?? "") && !/(^|\/)\.\.?(\/|$)/.test(project); // no way back up to another project
+  return reading && TAILNET_PAGES.test(route);
+}
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -152,6 +166,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   const samples = await createSamples();
   const lan = options.lan ? lanAddresses(adapters.interfaces) : [];
   let port = 0;
+  // Set once the port is known: {host, origin, stop} when Tailscale serves the studio, {problem} when it was asked to and cannot.
+  let tailnet = null;
 
   const json = (response, status, value) => {
     const text = JSON.stringify(value);
@@ -193,8 +209,14 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     if (remote) {
       if (!lan.some((address) => request.headers.host === `${address}:${port}`)) throw fail(403, "this server answers its own addresses only");
       if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shot list only; everything else is on the computer running the studio");
-    } else if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
-    if (!reading && !writeAllowed(request, port)) throw fail(403, "writes are accepted from the studio's own pages only");
+    }
+    // Tailscale hands its requests over from this machine, under the tailnet name: that exact Host, and nothing else that is not 127.0.0.1.
+    const viaTailnet = !remote && Boolean(tailnet?.host) && request.headers.host === tailnet.host;
+    if (viaTailnet) {
+      if (!tailnetAllowed(request.method, route, url.searchParams.get("p"))) throw fail(403, "a device on your tailnet gets the Shoot pages; the gallery, the review pages and other projects are on the computer running the studio");
+    } else if (!remote && !hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
+    if (!reading && !(viaTailnet ? request.headers.origin === tailnet.origin : writeAllowed(request, port))) throw fail(403, "writes are accepted from the studio's own pages only");
+    const phoneAddress = (key) => (tailnet?.origin ? `${tailnet.origin}/shoot?b=${encodeURIComponent(key)}` : lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(key)}` : null);
 
     if (reading) {
       if (route === "/" || route === "/review") return file(PAGES, route === "/" ? "gallery.html" : "review.html", request, response);
@@ -205,17 +227,18 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const block = blocks.find((entry) => entry.key === key);
         const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
         // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
+        // A device on the tailnet has the Shoot pages in full and is told it is one, so the page does not offer the gallery and review it would be refused.
         const access = remote ? "list" : "full";
-        if (!block) return json(response, 200, { local: !remote, access, blocks: list, block: null });
+        if (!block) return json(response, 200, { local: !remote, access, tailnet: viaTailnet, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
-        return json(response, 200, { local: !remote, access, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+        return json(response, 200, { local: !remote, access, tailnet: viaTailnet, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
       if (route === "/api/shoot/overview") {
         // The block home: where the block is, what to do next, and what a long job is saying.
         const found = await block(url);
         const overview = await blockOverview(found.dir, { key: found.key, freeBytes: adapters.freeBytes });
-        return json(response, 200, { ...overview, name: path.basename(found.dir), folder: found.dir, phone: lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(found.key)}` : null, lan: Boolean(options.lan), make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+        return json(response, 200, { ...overview, name: path.basename(found.dir), folder: found.dir, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), tailscale_problem: tailnet?.problem ?? null, lan: Boolean(options.lan), make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
       }
       if (route === "/api/shoot/job") return json(response, 200, { job: jobs.get((await block(url)).dir) });
       if (route === "/api/shoot/takes") {
@@ -411,15 +434,21 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   if (!Number.isInteger(wanted) || wanted < 0 || wanted > 65535) throw new Error("--port must be a port number");
   port = await listen(server, wanted, options.lan ? "0.0.0.0" : "127.0.0.1");
   const url = `http://127.0.0.1:${port}/`;
+  // Asked for by its option only: one Serve mapping is turned on, and the same one is turned off when the studio closes.
+  if (options.tailscale) {
+    const served = await serveStudio(port, adapters.tailscale ?? runTailscale);
+    tailnet = served.ok ? served : { problem: served.problem };
+  }
   const projects = await findProjects(workspace);
   const review = projects.length ? `${url}review${projects.length === 1 ? `?p=${encodeURIComponent(projects[0].key)}` : ""}` : null;
   if (options.open !== false) await (adapters.open ?? openBrowser)(review && projects.length === 1 ? review : url);
   const blocks = await findBlocks(workspace);
   const shootPath = blocks.length ? `shoot${blocks.length === 1 ? `?b=${encodeURIComponent(blocks[0].key)}` : ""}` : null;
   return {
-    shoot: shootPath && `${url}${shootPath}`, phone: shootPath && lan.length ? `http://${lan[0]}:${port}/${shootPath}` : null, lan: Boolean(options.lan),
+    shoot: shootPath && `${url}${shootPath}`, phone: shootPath && (tailnet?.origin ? `${tailnet.origin}/${shootPath}` : lan.length ? `http://${lan[0]}:${port}/${shootPath}` : null), lan: Boolean(options.lan),
+    tailscale: options.tailscale ? (tailnet.origin ? { origin: tailnet.origin, started: tailnet.started, https_port: tailnet.port } : { problem: tailnet.problem }) : null,
     url, review, port, workspace, projects: projects.map((entry) => entry.key),
-    close: async () => { await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }); await samples.close(); }
+    close: async () => { await tailnet?.stop?.().catch(() => {}); await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }); await samples.close(); }
   };
 }
 
@@ -428,7 +457,11 @@ export function formatStudioSummary(result) {
     `gallery: ${result.url}`,
     result.review ? `review:  ${result.review}${result.projects.length > 1 ? ` (${result.projects.length} projects)` : ""}` : `review:  no project under ${result.workspace} yet (a folder with storyboard.json or renders/)`,
     ...(result.shoot ? [`shoot:   ${result.shoot}`] : []),
-    ...(result.phone ? [`phone:   ${result.phone} (the shot list only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
+    ...(result.tailscale?.origin
+      ? [result.phone ? `phone:   ${result.phone} (the Shoot pages, filming included, for your own devices on Tailscale)` : `phone:   ${result.tailscale.origin}/shoot (no shoot block in this folder yet)`,
+        result.tailscale.started ? `         Tailscale serves it on port ${result.tailscale.https_port} until the studio stops` : `         Tailscale was already serving it on port ${result.tailscale.https_port}; that is left as it is`]
+      : result.tailscale?.problem ? result.tailscale.problem.split("\n").map((line, index) => `${index ? "        " : "phone:  "} ${line}`)
+        : result.phone ? [`phone:   ${result.phone} (the shot list only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
     "notes left on the review page: launchclip notes list <project>",
     "Ctrl+C stops it"
   ].join("\n") + "\n";
