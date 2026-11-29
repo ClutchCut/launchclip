@@ -13,7 +13,7 @@ import { writeFileAtomic } from "../atomic_write.js";
 import { probeMedia } from "../media_trim.js";
 import { transcribeRecording } from "../recording_workflow.js";
 import { readPlan } from "./block.js";
-import { chooseTakes, matchTake, splitAtSlates } from "./match.js";
+import { chooseTakes, sortTake, splitAtSlates } from "./match.js";
 
 export const TAKES_SCHEMA = "launchclip.shoot-takes.v1";
 export const TAKES_FILE = "takes.json";
@@ -59,7 +59,6 @@ async function footageFiles(folder) {
 
 const round = (value) => Math.round(value * 100) / 100;
 const nextId = (takes) => `t${Math.max(0, ...takes.map((take) => Number(/^t(\d+)$/.exec(take.id)?.[1] ?? 0))) + 1}`;
-const heard = (words) => words.slice(0, 14).map((word) => word.text).join(" ") + (words.length > 14 ? " …" : "");
 
 /**
  * Transcribe the footage in a folder, cut it at its slates and assign each
@@ -99,11 +98,15 @@ export async function ingestFootage(blockPath, options = {}, adapters = {}) {
     const before = ledger.takes.filter((take) => take.file === name);
     ledger.takes = ledger.takes.filter((take) => take.file !== name);
     for (const piece of pieces) {
-      const start = round(piece.start), end = round(piece.end);
-      const old = before.find((take) => Math.abs(take.start - start) < 0.05);
-      if (old && (old.by === "hand" || old.source === "studio")) { ledger.takes.push(old); continue; }
-      const decided = matchTake({ words: piece.words, slate: piece.slate, name: path.basename(file) }, plan);
-      ledger.takes.push({ id: old?.id ?? nextId([...ledger.takes, ...before]), file: name, start, end, source: "footage", slate: piece.slate, heard: heard(piece.words), mark: old?.mark ?? null, ...decided });
+      // What a person settled in this stretch of the file stays as they left it.
+      const settled = before.filter((take) => (take.by === "hand" || take.source === "studio") && take.start >= piece.start - 0.05 && take.start < piece.end);
+      if (settled.length) { ledger.takes.push(...settled); continue; }
+      // One piece can hold several takes: a person who runs on into the next scene, or starts a scene again.
+      for (const decided of sortTake({ ...piece, name: path.basename(file) }, plan)) {
+        const start = round(decided.start), end = round(decided.end);
+        const old = before.find((take) => Math.abs(take.start - start) < 0.05 && !ledger.takes.includes(take));
+        ledger.takes.push({ id: old?.id ?? nextId([...ledger.takes, ...before]), file: name, source: "footage", mark: old?.mark ?? null, ...decided, start, end });
+      }
     }
   }
   ledger.takes.sort((a, b) => byName.compare(a.file, b.file) || a.start - b.start);
@@ -127,6 +130,10 @@ export function takesReport(plan, takes, context = {}) {
   return {
     ...context, takes: takes.length, assigned: takes.filter((take) => take.status === "assigned").length,
     videos, ambiguous: list("ambiguous"), unmatched: list("unmatched"), missing,
+    // Takes that held more than one attempt at their scene: which was kept and what was cut off.
+    retakes: takes.filter((take) => take.status === "assigned" && take.attempts).map((take) => ({ id: take.id, file: take.file, start: take.start, end: take.end, ...take.attempts })),
+    // Takes whose ends held words that are not the scene's (talk before it, a sentence begun after it): what was cut off.
+    trimmed: takes.filter((take) => take.status === "assigned" && take.trimmed).map((take) => ({ id: take.id, file: take.file, start: take.start, end: take.end, ...take.trimmed })),
     broll_missing: broll.filter((request) => request.source === "film" && !request.takes.length), broll,
     ready: videos.filter((video) => video.ready).map((video) => video.id)
   };
@@ -149,6 +156,14 @@ export function formatIngest(report) {
   if (report.unmatched.length) {
     lines.push("", `## Unmatched (${report.unmatched.length}): not used unless you assign them`, "");
     for (const take of report.unmatched) lines.push(`- ${take.id}  ${at(take)}  ${take.heard ? `"${take.heard}"` : "(no speech)"}`, `  ${take.why}`);
+  }
+  if (report.retakes?.length) {
+    lines.push("", `## Started again inside a take (${report.retakes.length}): the attempt that says the scene best is kept`, "");
+    for (const take of report.retakes) lines.push(`- ${take.id}  ${at(take)}  attempt ${take.kept} of ${take.count} kept`, ...take.dropped.map((attempt) => `  dropped ${clock(attempt.start)}–${clock(attempt.end)}  "${attempt.heard}"`));
+  }
+  if (report.trimmed?.length) {
+    lines.push("", `## Cut off the ends (${report.trimmed.length}): words that are not the scene's`, "");
+    for (const take of report.trimmed) lines.push(`- ${take.id}  ${at(take)}${take.before ? `  before: "${take.before}"` : ""}${take.after ? `  after: "${take.after}"` : ""}`);
   }
   if (report.missing.length) lines.push("", `## Still to film (${report.missing.length})`, "", ...report.missing.map((key) => `- ${key}`));
   if (report.broll_missing.length) lines.push("", `## B-roll still to film (${report.broll_missing.length})`, "", ...report.broll_missing.map((request) => `- video ${request.n}, b-roll ${request.slate_n}: ${request.what}`));

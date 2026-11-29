@@ -107,6 +107,8 @@ test("the Takes view reads the takes, plays one from where it lies, and settles 
 
   const info = (await call("/api/shoot/takes?b=week")).json;
   assert.deepEqual([info.takes.length, info.report.ambiguous.length, info.videos.map((video) => video.id)], [2, 2, ["feed", "gate"]]);
+  // Each video carries its number, so the page can say whose "Scene 1" an option is.
+  assert.deepEqual(info.videos.map((video) => [video.n, video.title]), [[1, "Three feeding mistakes"], [3, "The gate latch trick"]]);
   assert.equal((await call("/shoot/take/t1?b=week")).raw, "footage a");
   for (const target of ["/shoot/take/t2?b=week", "/shoot/take/t9?b=week", "/shoot/take/..%2Fsecret.txt?b=week", "/shoot/take/t1?b=nope"]) assert.equal((await call(target)).status, 404, target);
 

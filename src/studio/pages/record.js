@@ -208,7 +208,7 @@ export function mountRecorder(root, { blockKey, sheet }) {
       h("dl", {}, h("dt", {}, "How"), h("dd", {}, item.cue), h("dt", {}, "Frame"), h("dd", {}, `${item.shot}, ${item.framing}`), h("dt", {}, "Light"), h("dd", {}, setup.lighting), h("dt", {}, "Sound"), h("dd", {}, setup.audio)),
       item.broll.length ? h("p", { class: "hint" }, `B-roll for this scene: ${item.broll.map((request) => request.what).join("; ")}`) : null,
       h("div", { class: "kept" }, h("h4", {}, kept.length ? `Takes kept (${kept.length})` : "No take kept yet"),
-        kept.map((take, index) => h("div", { class: "row" }, h("span", {}, `Take ${index + 1} · ${clock(take.end - take.start)}${take.mark ? ` · ${take.mark}` : ""}${take.source === "studio" ? "" : " · from the camera"}`), take.source === "studio" ? h("button", { class: "btn quiet", type: "button", disabled: busy, onclick: () => remove(take) }, "Remove") : null)),
+        kept.map((take, index) => h("div", { class: "row" }, h("span", {}, `Take ${index + 1} · ${clock(take.end - take.start)}${take.mark ? ` · ${take.mark}` : ""}${take.source === "studio" ? "" : ` · from footage (${take.file.split("/").pop()})`}`), take.source === "studio" ? h("button", { class: "btn quiet", type: "button", disabled: busy, onclick: () => remove(take) }, "Remove") : null)),
         kept.length > 1 ? h("p", { class: "hint" }, "The last take is used, unless one is marked good.") : null),
       stream ? h("div", { class: "sets" },
         h("div", { class: "level", title: "Microphone level" }, ui.level),
