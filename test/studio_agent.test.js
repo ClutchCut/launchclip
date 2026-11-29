@@ -220,7 +220,10 @@ test("with an agent agreed to, the pages' own make, plan and approve routes star
   const post = (target, body = {}) => request(studio.port, target, { method: "POST", headers: own, body: JSON.stringify(body) });
   const done = () => until(async () => (await request(studio.port, "/api/shoot/job?b=week", { headers: own })).json.job, (job) => job && !job.running);
 
-  assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"] })).json.job.kind, "make");
+  // A key on the computer is not a yes to spend it: with no agent agreed, Make is refused until the key is asked for by name.
+  const unasked = await post("/api/shoot/make?b=week", { only: ["feed"] });
+  assert.deepEqual([unasked.status, /say yes to one, or ask for launchclip make with your API key by name/.test(unasked.json.error)], [409, true]);
+  assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"], with: "key" })).json.job.kind, "make");
   assert.deepEqual((await done()).result.made, [{ id: "by-key" }]);
 
   await saveAgent({ command: "true" }, env);
