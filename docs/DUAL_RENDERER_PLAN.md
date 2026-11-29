@@ -276,6 +276,85 @@ window's drop shadow and ring on a twin element under the video
 on its video, so that shadow is missing under HyperFrames; its fixture passes
 because the shadow is faint.
 
+### Parity audit, 2026-11-29
+
+[`PARITY_INVENTORY.md`](PARITY_INVENTORY.md) is the current table: every
+module with its variants, and every transition, behaviour, caption preset
+and position, background, plate, panel, look, grade, finish pass, VFX
+effect, lighting preset and font, with the parity check that draws it, its
+threshold and what CI last measured. `node scripts/parity-inventory.mjs`
+regenerates it. The counts in "Parity coverage" above are from 2026-11-10
+and are kept as history.
+
+What the audit found:
+
+- **Checks that never ran.** `examples/story/css-transitions-9x16` was
+  listed in `STORY_PARITY` and never committed (`examples/` is gitignored),
+  so the only parity check for wipe, clock-wipe, card-flip and the
+  behaviours failed every night. The nightly "Stories, backgrounds and
+  cameras" job passed its 60 minutes and was cancelled before the camera
+  stories started, so none of those ran in CI either. The footage fixtures,
+  the only fixtures for a module that sits over a recording, did not run on
+  pull requests: the eight lights merged without a Linux measurement, and
+  two of them fail there (below).
+- **Capabilities with no check.** 84 of 268 ids outside the modules were
+  drawn by no parity check: all 14 behaviours, 7 transitions (wipe,
+  clock-wipe, card-flip, rack-focus, glow-wipe, card-to-card, light-leak),
+  12 VFX effects, 9 weather types, 11 looks, 6 grade presets, the 3 lighting
+  presets, 17 fonts, the video plate and 4 caption positions. Seven designed
+  module variants had no fixture. All have one now, and
+  `test/module_coverage.test.js` fails for a new one without.
+- **One renderer only.** Remotion did not draw `audio.react` layers under a
+  camera plan. Remotion dropped a person's light and a room's dim after any
+  blurred camera move (a light after a zoom-through measured 0.8125; 0.9801
+  fixed). HyperFrames faded an editorial card out before a rack-focus or
+  card-to-card that should carry it whole. HyperFrames leaves a scene's video
+  still under a behaviour, and now says so.
+
+- **Linux only.** Every caption fixture measured 0.965 to 0.969 at one
+  sample, and the test reported only the first (`bounce`). It was not the
+  captions: the card entering under them sat a pixel lower in Remotion,
+  because the batch A module shell wrote a 2D translate where GSAP writes
+  `translate3d()` mid-tween. The shell matches GSAP now, as batch B's did.
+- **Colour tags.** The person matte and the example recordings were
+  untagged; HyperFrames read them as BT.601 and Remotion as BT.709. Mattes
+  are written as BT.709 and tagged now, and the light example is
+  regenerated.
+
+The two lowered light thresholds are not restored. `light-low-key` (0.87)
+and `light-under` (0.94) measure 0.911 and 0.964 on macOS after the colour
+fix (0.884 and 0.953 before) and failed their lowered thresholds on Linux
+before it (0.726 and 0.867). Two causes remain. Remotion draws every video
+frame two levels darker than HyperFrames, which reproduces the source
+exactly. And under `light-under` the presenter's dark clothing comes out
+eight levels of red lower in Remotion than the light's tone matrix gives
+from Remotion's own unlit pixels, while HyperFrames matches the matrix to
+the level; the colour tags, the operating system and Chrome's GL backend
+are ruled out. The fixtures' notes carry the numbers.
+
+Still open, found by reading both code paths (no fixture catches them yet):
+
+- HyperFrames keeps `<video>` on the root, so a video follows only the x, y,
+  opacity and blur of its scene's transition. That is known for zoom and
+  iris; it holds as well for wipe, clock-wipe, card-flip, glow-wipe,
+  before-after, rack-focus, light-sweep, push-blur and card-to-card, for a
+  behaviour, and for the isometric look's plane. "Open renderer gaps" below
+  has the fix.
+- A video plate, or a module that mixes a video with other markup, that is
+  shorter than its window goes blank in HyperFrames and holds its last frame
+  in Remotion.
+- `before-after` on a video: the grade is replaced by the scene's
+  transition filter in HyperFrames.
+- `background` on a letterboxed `<video>` (`media-window`, the stage
+  modules with `fit: contain`) is not drawn by HyperFrames.
+- `checklist` variant `outline`: a row that turns active has a grey check
+  border until its time in Remotion, accent throughout in HyperFrames.
+- A `base` recording outside the footage-led lane, with a camera plan, is
+  not mounted by Remotion.
+- Light sweeps sit over the light's over-group and the VFX canvas in
+  HyperFrames and under them in Remotion's camera path.
+- `custom` modules get a fuller `model` in HyperFrames than in Remotion.
+
 ### Custom modules in both renderers
 
 Custom modules were Remotion-only: under HyperFrames a `custom` scene drew a
