@@ -15,6 +15,7 @@
 // The same pass fixes pace errors (paceErrors): a short video's shot under
 // SHORT_FORM_HOLD grows the same way, but is never merged or dropped for it.
 
+import { tidyAfterDrop } from "./scene_drop.js";
 import { moduleTiming } from "@launchclip/core/modules.mjs";
 import { resolveStory } from "@launchclip/core/story.mjs";
 
@@ -168,6 +169,8 @@ export function fitDurations(storyboard, errors, { words = [], beats = null, dir
     copy.scenes[i].end = round(Math.min(end, times[i].end));
   }
   copy.scenes = copy.scenes.filter((_, i) => !removed.has(i));
+  // A scene merged away or dropped is gone from the story's own references too.
+  if (removed.size) tidyAfterDrop(copy);
   return { storyboard: copy, direction: direction && renamed.size ? renameScenes(direction, renamed) : direction, changed };
 }
 

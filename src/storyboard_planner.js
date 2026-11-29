@@ -51,6 +51,7 @@ import { captionVisibilityGate } from "./caption_visibility.js";
 import { captionBandFor } from "./layout_check.js";
 import { fitDiagrams } from "./diagram_fit.js";
 import { fitFaceClear } from "./face_clear_fit.js";
+import { tidyAfterDrop } from "./scene_drop.js";
 import { checkConstraints, constraintsPrompt, enforceHiddenLines, fillConstraints, hasConstraints, reconcileMap } from "./constraints.js";
 import { featuredPrompt, unusedFeatured } from "./asset_understanding.js";
 import { bareNotesLine, mediaNotesLine, snapMediaWindows } from "./inventory_notes.js";
@@ -995,46 +996,6 @@ export function dropParam(params, path) {
   return true;
 }
 
-/**
- * After tooling takes scenes out of a storyboard, nothing in it may still
- * lean on them: the story was valid with them, and must be without. The
- * moments name only scenes that are left; the scene that is now first has no
- * cut into it; the one that is now last has none to ring past; and a cut that
- * two scenes now share is a J or an L, not both. Changes the storyboard.
- * → what was taken off, as warnings
- */
-export function tidyAfterDrop(storyboard) {
-  const scenes = Array.isArray(storyboard?.scenes) ? storyboard.scenes.filter((scene) => scene && typeof scene === "object") : [];
-  const notes = [];
-  const ids = new Set(scenes.map((scene) => scene.id));
-  const direction = storyboard?.direction;
-  if (Array.isArray(direction?.moments)) {
-    const kept = direction.moments.filter((id) => ids.has(id));
-    if (kept.length !== direction.moments.length) {
-      notes.push(`direction: tooling took ${direction.moments.filter((id) => !ids.has(id)).join(", ")} off direction.moments (no longer in the storyboard)`);
-      if (kept.length) direction.moments = kept; else delete direction.moments;
-    }
-  }
-  const off = (scene, field, why) => {
-    if (scene?.sound?.[field] === undefined) return;
-    delete scene.sound[field];
-    if (!Object.keys(scene.sound).length) delete scene.sound;
-    notes.push(`sound: tooling took ${field} off ${scene.id} (${why})`);
-  };
-  // First, last and the scene before are counted as the story validation counts them: among the track-0 scenes, in order.
-  const cutting = scenes.filter((scene) => (scene.track ?? 0) === 0);
-  for (const scene of scenes) {
-    const place = cutting.indexOf(scene), before = place > 0 ? cutting[place - 1] : null;
-    if (place === 0) { off(scene, "prelap", "it is now the first scene"); off(scene, "into", "it is now the first scene"); }
-    if (place === cutting.length - 1) off(scene, "tail", "it is now the last scene");
-    if (before?.sound?.tail !== undefined) {
-      off(scene, "prelap", `${before.id} now rings over the same cut`);
-      if (scene.sound?.into === "silence") off(scene, "into", `${before.id} now rings over the same cut`);
-    }
-  }
-  return notes;
-}
-
 // The map without the scenes a storyboard no longer has (tooling dropped a card that covered the presenter's
 // face): a line left with no scene holds on the presenter. → the map itself when nothing changes
 function mapWithoutDropped(direction, storyboard, dropped) {
@@ -1680,3 +1641,5 @@ function nonEmpty(value) {
 function message(error) {
   return String(error?.message ?? error).replace(/\b(?:sk|sess)-[a-z0-9_-]{12,}\b/gi, "[REDACTED]");
 }
+
+export { tidyAfterDrop };

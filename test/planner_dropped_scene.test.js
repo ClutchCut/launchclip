@@ -43,3 +43,21 @@ test("tidyAfterDrop: two scenes that now share a cut keep one lead, and a storyb
   assert.deepEqual(tidyAfterDrop(whole), []);
   assert.equal(JSON.stringify(whole), before);
 });
+
+test("finish's layout repair: a card dropped for covering the presenter leaves no reference behind", async () => {
+  const { repairLayout } = await import("../src/finish.js");
+  // The layout check says "on-face" covers the face; the repair has no room to move it, so it comes out.
+  const plan = story([ok("opener", 1), { id: "on-face", module: "emphasis-caption", track: 1, start: 6, end: 9, energy: 1, params: { text: "Already here" }, sound: { tail: 0.3 } }], ["on-face", "opener"]);
+  const layout = { status: "failed", findings: [{ severity: "error", rule: "subject-face", ids: ["on-face"], message: "on-face covers the presenter's face" }] };
+  const ctx = { copy: plan, warnings: [] };
+  const repaired = await repairLayout(ctx, layout, { resolveOptions: () => ({ words: [] }) });
+  if (repaired.storyboard.scenes.some((scene) => scene.id === "on-face")) {
+    // First pass leaves an untouched card in; the second takes it out, as finish's loop does.
+    ctx.copy = repaired.storyboard;
+    Object.assign(repaired, await repairLayout(ctx, layout, { resolveOptions: () => ({ words: [] }) }));
+  }
+  assert.deepEqual(repaired.storyboard.scenes.map((scene) => scene.id), ["opener"]);
+  assert.deepEqual(repaired.storyboard.direction.moments, ["opener"]);
+  assert.deepEqual(validateStory(repaired.storyboard).errors, []);
+  assert.ok(repaired.changes.some((line) => /^direction: tooling took on-face off direction\.moments/.test(line)), repaired.changes.join("\n"));
+});
