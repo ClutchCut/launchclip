@@ -153,7 +153,7 @@ function paintSheet() {
 const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "12px 20px 0" } }, error.message)); };
 
 // What the views loaded on the computer are given: the block, how to move, and how to say where the block stands.
-const context = () => ({ key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
+const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
 
 function paint() {
   // Leaving a view lets go of what it held (the camera, a timer).

@@ -7,7 +7,7 @@
 // pace or by hand: they do not follow the voice, because browsers recognise
 // speech by sending the sound to a service.
 import { h, icon } from "/static/dom.js";
-import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent } from "/static/teleprompter-logic.js";
+import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent, uploadRetryDelay } from "/static/teleprompter-logic.js";
 
 const PREFS = "launchclip.shoot.teleprompter";
 const TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
@@ -37,22 +37,30 @@ export function mountRecorder(root, ctx) {
   const loadTakes = () => fetch(`/api/shoot/takes?${b}`).then((response) => (response.ok ? response.json() : null)).then((data) => { if (data) takes = data.takes; }, () => {});
   const broke = (error) => { message = `Something went wrong: ${error.message}`; paint(); };
 
+  let awake = null, hiddenInTake = false;
+  async function keepAwake(on) {
+    try {
+      if (on && !awake && document.visibilityState === "visible") { awake = (await navigator.wakeLock?.request("screen")) ?? null; awake?.addEventListener("release", () => { awake = null; }); }
+      else if (!on && awake) await awake.release();
+    } catch { /* not allowed here: the screen keeps its own timer */ }
+  }
+
   // The camera
   async function openCamera() {
     message = null;
-    if (!navigator.mediaDevices?.getUserMedia) { message = "This browser cannot use a camera on this address. Open the studio at http://127.0.0.1 in Chrome, Edge, Firefox or Safari on this computer."; return paint(); }
+    if (!navigator.mediaDevices?.getUserMedia) { message = "This browser cannot use a camera on this address. On the computer, open the studio at http://127.0.0.1 in Chrome, Edge, Firefox or Safari; on a phone, open the https address the Film page shows when the studio is started with --tailscale."; return paint(); }
     closeCamera();
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { deviceId: prefs.camera ? { exact: prefs.camera } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+        video: { deviceId: prefs.camera ? { exact: prefs.camera } : undefined, facingMode: prefs.camera ? undefined : "user", width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
         audio: { deviceId: prefs.microphone ? { exact: prefs.microphone } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
     } catch (error) {
       // A camera unplugged since last time: fall back to whatever is there.
       if (error.name === "OverconstrainedError" && (prefs.camera || prefs.microphone)) { prefs.camera = ""; prefs.microphone = ""; remember(); return openCamera(); }
-      message = error.name === "NotAllowedError" ? "The browser was not allowed to use the camera and microphone. Allow them for this page (the camera icon in the address bar), then press Space again."
-        : error.name === "NotFoundError" ? "No camera or microphone was found. Plug one in, then press Space again."
-          : error.name === "NotReadableError" ? "The camera is in use by another app. Close it there, then press Space again." : `The camera could not be opened (${error.message}).`;
+      message = error.name === "NotAllowedError" ? "The browser was not allowed to use the camera and microphone. Allow them for this page (the camera icon in the address bar), then try again."
+        : error.name === "NotFoundError" ? "No camera or microphone was found. Plug one in, then try again."
+          : error.name === "NotReadableError" ? "The camera is in use by another app. Close it there, then try again." : `The camera could not be opened (${error.message}).`;
       stream = null;
       state = "off";
       return paint();
@@ -68,6 +76,7 @@ export function mountRecorder(root, ctx) {
       meter = { context, analyser, data: new Uint8Array(analyser.fftSize) };
     }
     state = "idle";
+    keepAwake(true);
     paint();
   }
   function closeCamera() {
@@ -150,25 +159,48 @@ export function mountRecorder(root, ctx) {
     saves.unshift(entry);
     send(entry);
   }
-  async function send(entry) {
+  // The take goes to the studio in the background, with how far it has got; one that does not arrive is tried again by itself, then offered by hand.
+  const upload = (entry) => new Promise((resolve, reject) => {
+    const call = new XMLHttpRequest();
+    call.open("POST", `/api/shoot/take?${b}&${entry.target}${entry.mark ? `&mark=${entry.mark}` : ""}`);
+    call.setRequestHeader("Content-Type", entry.blob.type.split(";")[0]);
+    call.upload.onprogress = (event) => { if (event.lengthComputable) { entry.sent = event.loaded / event.total; paintSaving(); } };
+    call.onload = () => { let answer = {}; try { answer = JSON.parse(call.responseText); } catch { /* not ours */ } resolve({ status: call.status, answer }); };
+    call.onerror = call.ontimeout = () => reject(new Error("the studio could not be reached"));
+    call.send(entry.blob);
+  });
+  async function send(entry, attempt = 0) {
     entry.state = "saving";
     entry.error = null;
+    entry.sent = 0;
     paintSaves();
+    let status = null;
     try {
-      const response = await fetch(`/api/shoot/take?${b}&${entry.target}${entry.mark ? `&mark=${entry.mark}` : ""}`, { method: "POST", headers: { "Content-Type": entry.blob.type.split(";")[0] }, body: entry.blob });
-      const saved = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(saved.error ?? `the server answered ${response.status}`);
+      const { status: answered, answer } = await upload(entry);
+      status = answered;
+      if (status < 200 || status >= 300) throw new Error(answer.error ?? `the server answered ${status}`);
       entry.state = "saved";
-      entry.seconds = saved.end;
+      entry.seconds = answer.end;
       entry.blob = null;
       await loadTakes();
     } catch (error) {
-      // The take is still held here: it can be sent again once the problem is fixed.
-      entry.state = "failed";
+      // The take is still held here: it is sent again by itself while that can help, and by hand after that.
+      const wait = gone ? null : uploadRetryDelay(attempt, status);
       entry.error = error.message;
+      entry.state = wait === null ? "failed" : "waiting";
+      if (wait !== null) setTimeout(() => { if (!gone && entry.state === "waiting") send(entry, attempt + 1); }, wait);
     }
     if (!gone) { paintSaves(); paintKept(); }
   }
+  // Whether a take is still on its way, said where it is always in view.
+  function paintSaving() {
+    if (!ui.saving) return;
+    const unsaved = saves.filter((entry) => entry.state !== "saved"), failed = unsaved.some((entry) => entry.state === "failed"), going = unsaved.find((entry) => entry.state === "saving");
+    ui.saving.hidden = !unsaved.length;
+    ui.saving.className = `tp-saving${failed ? " failed" : ""}`;
+    ui.saving.textContent = failed ? "A take was not saved: open Settings" : going ? `saving… ${Math.round((going.sent ?? 0) * 100)}%` : "not sent yet: trying again…";
+  }
+
 
   // The three things to do with a take, and the one before there is a take.
   function main() {
@@ -202,9 +234,10 @@ export function mountRecorder(root, ctx) {
   const adjust = (key, by, range) => { prefs[key] = Math.max(range.min, Math.min(range.max, prefs[key] + by)); remember(); paint(); };
 
   function paintSaves() {
+    paintSaving();
     if (!ui.saves) return;
     ui.saves.replaceChildren(...saves.slice(0, 4).map((entry) => h("div", { class: `save ${entry.state}` },
-      h("span", {}, entry.label), h("b", {}, entry.state === "saving" ? "saving…" : entry.state === "saved" ? `saved · ${clock(entry.seconds ?? 0)}` : "not saved"),
+      h("span", {}, entry.label), h("b", {}, entry.state === "saving" ? "saving…" : entry.state === "waiting" ? "trying again…" : entry.state === "saved" ? `saved · ${clock(entry.seconds ?? 0)}` : "not saved"),
       entry.state === "failed" ? [h("small", {}, entry.error), h("button", { class: "btn quiet", type: "button", onclick: () => send(entry) }, "Try again")] : null)));
   }
   function paintKept() {
@@ -227,7 +260,7 @@ export function mountRecorder(root, ctx) {
       choice("Behind the text", [["picture", "The picture"], ["black", "Plain black"]], prefs.backdrop, (value) => set("backdrop", value), "B"),
       choice("Text", [[false, "Normal"], [true, "Mirrored"]], prefs.mirrorText, (value) => set("mirrorText", value), "M"),
       choice("Picture", [[true, "Mirrored"], [false, "As filmed"]], prefs.mirrorPreview, (value) => set("mirrorPreview", value), "V"),
-      h("p", { class: "tp-hint" }, "Mirrored text is for a glass in front of the lens; plain black keeps a bright room from washing the words out on it. The recording is never mirrored."),
+      h("p", { class: "tp-hint" }, "Mirrored text is for a glass in front of the lens; plain black keeps a bright room from washing the words out on it. The recording is never mirrored. By hand, the lines move with the arrow keys or a tap on them."),
       stream ? pickDevice("Camera", "camera", devices.video) : null,
       stream ? pickDevice("Microphone", "microphone", devices.audio) : null].filter(Boolean));
   }
@@ -254,6 +287,7 @@ export function mountRecorder(root, ctx) {
   // In the clean view the controls come back while the mouse moves, and go again when it rests.
   const peek = () => { if (!prefs.clean) return; view.classList.add("peek"); clearTimeout(peekTimer); peekTimer = setTimeout(() => view.classList.remove("peek"), 2500); };
   view.addEventListener("mousemove", peek);
+  view.addEventListener("touchstart", peek, { passive: true });
 
   function set(key, value) { prefs[key] = value; remember(); paint(); }
   /** Everything a key or a button can ask for goes through here, so both do exactly the same. */
@@ -299,17 +333,19 @@ export function mountRecorder(root, ctx) {
 
     // Always on screen, in every view: whether it is recording, which scene, and whether a take is still on its way to disk.
     ui.timer = h("b", {}, "");
-    const unsaved = saves.filter((entry) => entry.state !== "saved");
+    ui.saving = h("span", { class: "tp-saving", hidden: true });
+    const touch = matchMedia("(pointer: coarse)").matches;
     const status = h("div", { class: "tp-status" },
       live ? h("span", { class: "rec" }, h("i"), "REC ", ui.timer) : state === "count" ? h("span", { class: "rec soon" }, "Starting…") : h("span", { class: "rec off" }, state === "off" ? "Camera off" : "Ready"),
       h("span", { class: "tp-scene" }, `Scene ${at + 1} of ${scenes.length}`),
       h("div", { class: "progress", role: "presentation" }, scenes.map((entry, index) => h("i", { class: [index === at ? "on" : "", takes.some((take) => take.status === "assigned" && take.video === entry.item.video_id && take.scenes.includes(entry.item.scene_id)) ? "done" : ""].join(" ") }))),
-      unsaved.length ? h("span", { class: `tp-saving${unsaved.some((entry) => entry.state === "failed") ? " failed" : ""}` }, unsaved.some((entry) => entry.state === "failed") ? "A take was not saved: open Settings" : "saving…") : null,
-      prefs.clean ? h("span", { class: "tp-clean-hint" }, "Move the mouse, or press F, for the controls") : null);
+      ui.saving,
+      prefs.clean ? h("span", { class: "tp-clean-hint" }, touch ? "Tap for the controls" : "Move the mouse, or press F, for the controls") : null);
 
     ui.lines = h("div", { class: "tp-lines", style: { fontSize: `calc(${(prefs.size / DEFAULT_PREFS.size).toFixed(3)} * clamp(22px, 2.2vw + 2.6vh, 132px))` } }, sentences.map((text) => h("p", {}, text)));
     ui.count = h("div", { class: "tp-count", hidden: state !== "count" }, String(counting));
-    ui.stage = h("div", { class: `tp-stage ${state}` },
+    // With no keyboard (a phone), a tap on the lines moves them on when they move by hand.
+    ui.stage = h("div", { class: `tp-stage ${state}`, onclick: () => { if (prefs.mode === "manual" && state === "rec") setLine(line + 1); } },
       h("div", { class: "tp-where" }, h("b", {}, `Video ${item.video} · ${item.title} · ${setup.where}`), h("span", {}, `${item.cue} · ${item.shot}, ${item.framing}`)),
       state === "done" ? h("div", { class: "tp-done" }, h("h1", {}, "That was the last scene"), h("p", {}, "Every take you kept is in the block. Check them, or go back over a scene."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes")) : ui.lines,
       message ? h("p", { class: "tp-message", role: "alert" }, message) : null);
@@ -327,9 +363,10 @@ export function mountRecorder(root, ctx) {
     ui.saves = h("div", { class: "tp-saves" });
     ui.settings = h("div", { class: "tp-settings" });
     const side = h("aside", { class: "tp-side", hidden: !prefs.panel, "aria-label": "Settings" },
+      h("button", { class: "btn quiet tp-side-close", type: "button", onclick: () => act("panel") }, "Done"),
       stream ? h("div", { class: "level", title: "Microphone level" }, ui.level) : h("p", { class: "tp-hint" }, "The picture appears behind the lines once the camera is on. It asks for your camera and microphone when you press Space."),
       ui.settings, ui.kept, ui.saves,
-      h("p", { class: "tp-foot" }, "Takes are saved in this block's folder on this computer. Nothing is uploaded."));
+      h("p", { class: "tp-foot" }, touch ? "Takes are saved in this block's folder on the computer running the studio. Keep this page open and the screen on while you record: a locked screen, a call or another app can end a take." : "Takes are saved in this block's folder on this computer. Nothing is uploaded."));
 
     over.replaceChildren(top, status, h("div", { class: "tp-body" }, ui.stage, side), controls, ui.count);
     paintSettings();
@@ -338,6 +375,13 @@ export function mountRecorder(root, ctx) {
     placeLines({ instant: true });
   }
 
+  // The screen stays on while the camera is: a phone that dims and locks mid-take ends the recording.
+  const shown = () => {
+    if (document.visibilityState === "hidden") { if (state === "rec") hiddenInTake = true; return; }
+    keepAwake(Boolean(stream));
+    if (hiddenInTake && state === "rec") { message = "This page was in the background during the take, and the browser may have stopped the camera for that time. Check the take, or do it again."; paint(); }
+    hiddenInTake = false;
+  };
   const keys = (event) => {
     const action = keyAction({ key: event.key, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, typing: /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) }, state, { clean: prefs.clean });
     if (!action) return;
@@ -354,6 +398,7 @@ export function mountRecorder(root, ctx) {
   addEventListener("beforeunload", leaving);
   addEventListener("resize", resized);
   document.addEventListener("fullscreenchange", screened);
+  document.addEventListener("visibilitychange", shown);
   frame = requestAnimationFrame(tick);
   loadTakes().then(paint, paint);
   // Already allowed (a refresh mid-scene, say): the picture comes straight back, without a key.
@@ -365,6 +410,8 @@ export function mountRecorder(root, ctx) {
     removeEventListener("beforeunload", leaving);
     removeEventListener("resize", resized);
     document.removeEventListener("fullscreenchange", screened);
+    document.removeEventListener("visibilitychange", shown);
+    keepAwake(false);
     clearTimeout(peekTimer);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     cancelAnimationFrame(frame);
