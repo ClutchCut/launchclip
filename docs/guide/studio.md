@@ -209,6 +209,64 @@ scene. Start the studio with `--lan` to
 open the cue cards on a phone beside the camera; another device gets the cue
 cards and the sheet, and nothing else.
 
+## Your agent, started from the page
+
+On the Shoot pages, **Make**, **Approve** and a note on a scene are work for
+your coding agent: it reads LaunchClip's shoot-block skill and builds the
+video, on your own subscription. LaunchClip needs no model key for this.
+
+The first time, the page looks for an agent program on this computer and asks.
+It shows the exact command it would start:
+
+```text
+claude -p "Do the task given on standard input." --permission-mode acceptEdits --allowedTools "Bash(launchclip *),Read,Edit,Write,Glob,Grep" --output-format stream-json --verbose
+codex exec --sandbox workspace-write -
+```
+
+Nothing is started until you press **Yes** on that page. The yes is kept for
+your user account in `~/.launchclip/agent.json`, and **Stop using it** on the
+page takes it back.
+
+- **What the agent may do.** It is started in the block's folder. With the
+  first command it may read and change files there and run `launchclip`, and
+  nothing else: no other program, no web. With the second it works in its
+  workspace sandbox, with no network. LaunchClip passes no wider permission
+  and never a flag that skips the agent's own checks.
+- **What it is told.** The block, the video, the note, the skill file to read,
+  the commands to start from, and three rules: nothing leaves the computer,
+  the footage is not deleted or overwritten, and no paid call is made.
+- **Storyboard first.** **Make** has the agent plan each video up to its
+  storyboard and stop: nothing is rendered. You look at the storyboard, and
+  **Approve** renders the plan you approved. An approval carries the plan's
+  fingerprint; if the plan changed since the page showed it, the approval is
+  refused and you look again.
+- **One note, one scene.** A note you send names its scene; the agent changes
+  that scene only. Before a render that takes seconds; on a rendered draft
+  that scene is rendered alone and spliced in, never the whole video.
+- **While it works** the page shows what it is doing in plain words (what it
+  says, the command it runs, the file it writes), with a **Stop** button.
+  Stop ends the agent and everything it started; what it had finished stays.
+  Each run keeps its full output in `.launchclip/agent-runs/` in the block.
+- **One job a block.** While an agent, a sort or a make is running on a block,
+  a second request is refused and says so. A note you send meanwhile is saved;
+  send it again, or ask, when the job ends.
+- **A different agent.** Start the studio with your own headless command, one
+  that takes its task on standard input:
+  `launchclip studio my-block --agent "<command>"`. It is kept the same way.
+  A page can only say yes to a command from the list above; no request to the
+  server carries a command of its own.
+- **No agent on this computer?** The page shows the one sentence to paste into
+  your agent, with a copy button, and updates by itself when the work is done.
+- **A model key and no agent?** The page offers `launchclip make` instead and
+  labels it as using your API key. Keys go in `~/.launchclip/.env`
+  ([Headless](headless.md)).
+
+The server listens on this computer only, and starts an agent only for a
+request from its own page: another site open in your browser, or another
+device on the network with `--lan`, cannot. With `--tailscale`, your own
+phone on your tailnet has the Shoot pages, so it can start and stop the agent
+you agreed to; the yes itself is given, and taken back, on the computer only.
+
 ## Away from the machine
 
 To review from your phone, `launchclip notes send` sends the draft to a chat
@@ -224,5 +282,7 @@ drafts on a schedule and apply your notes by itself:
 - The server serves a project's `renders/` videos and note screenshots and
   nothing else from it. It refuses writes that do not come from its own
   pages.
+- An agent started from the page bills however your agent does. LaunchClip
+  itself makes no paid call for it.
 - No render yet? The page still shows the scenes, and you can leave notes on
   them.

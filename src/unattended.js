@@ -24,13 +24,27 @@ const REVIEW_NOTES_FILE = "review-notes.md";
 const NEVER_PUBLISH = "Do not publish, post, upload or send the video anywhere, and do not render a final: this run only makes drafts for a person to review.";
 
 // Started in a process group of its own, so stopping the run can stop everything it started.
-const runCommand = (command, args, { cwd, input, shell = false, started } = {}) => new Promise((resolve, reject) => {
-  const child = spawn(command, args, { cwd, shell, detached: process.platform !== "win32", stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"] });
+// onLine: what the command prints is handed over a line at a time instead of going to this process's own output.
+// env: the child's environment, when it is not this process's.
+export const runCommand = (command, args, { cwd, input, shell = false, started, onLine, env } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(command, args, { cwd, shell, env, detached: process.platform !== "win32", stdio: [input === undefined ? "ignore" : "pipe", onLine ? "pipe" : "inherit", onLine ? "pipe" : "inherit"] });
   started?.(child);
   child.on("error", reject);
   child.on("close", (code) => resolve(code ?? 1));
-  if (input !== undefined) child.stdin.end(input);
+  if (onLine) for (const stream of [child.stdout, child.stderr]) {
+    let rest = "";
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk) => { const lines = (rest + chunk).split(/\r?\n/); rest = lines.pop(); for (const line of lines) if (line.trim()) onLine(line); });
+    stream.on("end", () => { if (rest.trim()) onLine(rest); });
+  }
+  // An agent that never reads its input closes the pipe: that is its business, not an error of ours.
+  if (input !== undefined) { child.stdin.on("error", () => {}); child.stdin.end(input); }
 });
+
+/** Stop a command runCommand started, and what it started. */
+export function stopCommand(child) {
+  try { process.platform === "win32" ? child.kill() : process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+}
 
 async function brief(dir) {
   for (const name of ["brief.md", "brief.txt"]) {
@@ -95,7 +109,7 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
   let child = null, stopped = false;
   const stop = () => {
     stopped = true;
-    try { if (child) process.platform === "win32" ? child.kill() : process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+    if (child) stopCommand(child);
   };
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, stop);
   const started = (process) => { child = process; };
@@ -125,7 +139,8 @@ export async function runUnattended(workspacePath, options = {}, adapters = {}) 
       if (!(await brief(source))) { log(`${name}: no brief.md in inbox/${name} yet; skipped`); continue; }
       const failedAt = state.failed[`new:${name}`] ?? (made ? (await stat(path.join(project, "MAKE.json"))).mtime.toISOString() : null);
       const edited = Math.max(...await Promise.all(["brief.md", "brief.txt"].map((file) => stat(path.join(source, file)).then((info) => info.mtimeMs, () => 0))));
-      if (failedAt && edited <= Date.parse(failedAt)) { log(`${name}: the last attempt failed${made?.failed_stage ? ` at the ${made.failed_stage} stage` : ""} and is not tried again until inbox/${name}/brief.md is edited`); continue; }
+      // The failure time is kept to the millisecond and a file time is finer: compare whole milliseconds, or a brief written in the same millisecond counts as edited.
+      if (failedAt && Math.floor(edited) <= Date.parse(failedAt)) { log(`${name}: the last attempt failed${made?.failed_stage ? ` at the ${made.failed_stage} stage` : ""} and is not tried again until inbox/${name}/brief.md is edited`); continue; }
       work.push({ kind: "new", name, project });
     }
     if (!work.length) log("nothing to make and no open notes");

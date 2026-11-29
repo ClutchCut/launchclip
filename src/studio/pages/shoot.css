@@ -327,6 +327,11 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .dr-over { position: absolute; inset: 0; pointer-events: none; } .dr-over .dr-track { height: 100%; background: none; }
 .dr-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; }
 @media (max-width: 980px) { .dr .sb-scenes { overflow: visible; } .dr-watch { flex-direction: column; } .dr-screen { max-width: none; max-height: 70vh; width: 100%; } .dr-contents { overflow: visible; } .dr-lane { grid-template-columns: 52px minmax(0, 1fr); } }
+/* Handing work to the person's agent (shoot-agent.js): the question before one is started, its command, its lines as it runs. */
+.agent-consent { padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; } .agent-offer { display: grid; gap: 6px; } .agent-offer p { font-size: 14px; }
+.agent-consent code, .agent-line code { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; } .agent-consent .btn, .ask > .btn { justify-self: start; }
+.agent-line .btn { padding: 2px 8px; font-size: 12px; } .agent-lines { max-height: 14em; overflow: auto; color: var(--dim); }
+.step > .pair { display: grid; gap: 8px; align-content: start; }
 
 /* The storyboard before a video is planned: each card is the plan in words, marked by where its picture comes from */
 .sb-words { display: flex; flex-direction: column; justify-content: center; gap: 10px; height: 100%; padding: 16px; background: var(--surface); text-align: left; white-space: normal; }

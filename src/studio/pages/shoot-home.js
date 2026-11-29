@@ -2,9 +2,12 @@
 // block that say where it stands and offer the one next thing to do. Loaded
 // on the computer running the studio only.
 import { h, icon } from "/static/dom.js";
+import { KEY_HINT, agentJob, agreedLine, consent, pasteAsk } from "/static/shoot-agent.js";
 import { qrPath } from "/static/qr.js";
 
 const POLL_MS = 1500;
+// With no job of this page running, an agent in a terminal may be doing the work: the page looks again this often.
+const IDLE_POLL_MS = 5000;
 const api = (path, key, extra = "") => `${path}?b=${encodeURIComponent(key)}${extra}`;
 async function call(method, url, body) {
   const response = await fetch(url, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -32,28 +35,39 @@ function jobPanel(job, { onDone } = {}) {
 
 /** The block home: five steps with where the block is, and one highlighted next action. */
 export function mountHome(root, ctx) {
-  let gone = false, timer = null;
+  let gone = false, timer = null, shown = "";
   const ask = (action) => h("div", { class: "ask" },
     h("small", {}, "Ask your agent"), h("p", {}, `“${action.ask}”`),
     h("small", {}, "or in a terminal"), h("code", {}, action.command));
 
   async function act(action) {
     if (action.view) return ctx.setView(action.view);
-    if (action.do === "make") { await call("POST", api("/api/shoot/make", ctx.key), { only: action.only ?? [] }); return refresh(); }
+    if (action.do === "make") { await call("POST", api("/api/shoot/make", ctx.key), { only: action.only ?? [], ...(action.with === "key" ? { with: "key" } : {}) }); return refresh(); }
   }
+  const again = { changed: () => refresh().catch(ctx.showError), showError: ctx.showError };
 
   function stepRow(step, overview) {
     const next = overview.next === step.id, action = step.action;
-    // Making needs a model for the plan of each video and room on the disk: said before the button, not after it.
-    const blocked = action?.do === "make" ? (!overview.make_model ? "launchclip make has no model set up on this computer, so it cannot plan the videos. Ask your agent to build them: it starts from launchclip shoot make --prepare." : overview.make && !overview.make.fits ? `${overview.make.line} Free some space first.` : null) : null;
+    // Making is the agent's work when the person has one; launchclip make with a key is the other way. What is missing is said before the button, not after it.
+    const make = action?.do === "make", agent = overview.agent ?? { configured: null, detected: [] };
+    const full = make && overview.make && !overview.make.fits ? `${overview.make.line} Free some space first.` : null;
+    const canAgent = make && Boolean(agent.configured), canKey = make && overview.make_model;
+    const blocked = full ?? (make && !canAgent && !canKey ? "" : null);
     const running = overview.job?.running;
+    const button = (label, primary, how) => h("button", { class: `btn${primary ? " primary" : ""}`, type: "button", disabled: Boolean(action.do && running), onclick: () => act({ ...action, with: how }).catch(ctx.showError) }, label, primary ? h("kbd", {}, "Enter") : null);
     return h("div", { class: `step${step.done ? " done" : ""}${next ? " next" : ""}` },
       h("span", { class: "n" }, step.done ? icon("check") : String(step.n)),
       h("div", { class: "what" }, h("b", {}, step.title), h("span", {}, step.state),
         step.problem ? h("pre", { class: "problem-text" }, step.problem) : null,
         action?.ask && next ? ask(action) : null,
-        blocked ? h("span", { class: "blocked" }, blocked) : action?.do === "make" && overview.make ? h("span", { class: "fine" }, overview.make.line) : null),
-      action?.label ? h("button", { class: `btn${next && !blocked ? " primary" : ""}`, type: "button", disabled: Boolean(blocked) || (action.do && running), onclick: () => act(action).catch(ctx.showError) }, action.label, next && !blocked ? h("kbd", {}, "Enter") : null)
+        full ? h("span", { class: "blocked" }, full) : make && overview.make ? h("span", { class: "fine" }, overview.make.line) : null,
+        make && !full ? [agreedLine(agent, again), consent(agent, again),
+          canAgent ? null : pasteAsk(overview.asks?.make ?? "Make the videos of this shoot block", agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined),
+          canKey || canAgent ? null : h("span", { class: "fine" }, KEY_HINT)] : null),
+      make && !full ? h("div", { class: "pair" },
+          canAgent ? button(`${action.label} with your agent`, next, "agent") : null,
+          canKey ? button(canAgent ? "Use launchclip make (API key)" : `${action.label} with launchclip make (uses your API key)`, next && !canAgent, "key") : null)
+        : action?.label ? h("button", { class: `btn${next && blocked === null ? " primary" : ""}`, type: "button", disabled: blocked !== null || (action.do && running), onclick: () => act(action).catch(ctx.showError) }, action.label, next && blocked === null ? h("kbd", {}, "Enter") : null)
         : step.done ? h("span", { class: "donetag" }, "Done") : null);
   }
 
@@ -64,7 +78,7 @@ export function mountHome(root, ctx) {
       h("div", { class: "flow" },
         h("h2", { class: "label" }, "Where this block is"),
         overview.steps.map((step) => stepRow(step, overview)),
-        jobPanel(overview.job, { onDone: () => ctx.setView("drafts") })),
+        agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") })),
       overview.videos.length ? h("aside", { class: "videos" },
         h("h2", { class: "label" }, "Videos in this block"),
         overview.videos.map((video) => h("div", { class: "video" },
@@ -91,9 +105,12 @@ export function mountHome(root, ctx) {
     if (gone) return;
     const overview = await call("GET", api("/api/shoot/overview", ctx.key));
     if (gone) return;
-    paint(overview);
+    // The free space moves by the byte; what is shown of it is the line.
+    const now = JSON.stringify({ ...overview, make: overview.make && [overview.make.line, overview.make.fits] });
+    if (now !== shown) { shown = now; paint(overview); }
     // While a job runs the page keeps up with it; a finished one stays as it ended.
-    if (overview.job?.running) timer = setTimeout(() => refresh().catch(ctx.showError), POLL_MS);
+    // Repainting would take the focus from a button: idle, the page is drawn again only when something changed.
+    timer = setTimeout(() => refresh().catch(ctx.showError), overview.job?.running ? POLL_MS : IDLE_POLL_MS);
   }
   root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "Reading the block…")));
   refresh().catch(ctx.showError);

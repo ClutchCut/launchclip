@@ -450,6 +450,11 @@ Each project gets its joined recording (or voiceover), any B-roll and a
 agent then makes each video in its folder the way it makes any video from a
 recording.
 
+In the studio this is the main way: **Make** on the Overview hands the block
+to your own agent, after asking once and showing the command it starts
+([The studio](studio.md#your-agent-started-from-the-page)). With no agent on
+the computer the page gives you the sentence to paste into yours.
+
 ## The storyboard: the whole video, from the plan to the draft
 
 Every video of a block has a **Storyboard** from the moment it is planned. It

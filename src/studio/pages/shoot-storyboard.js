@@ -4,6 +4,7 @@
 // `launchclip notes` already share); the agent's reply and the changed frame
 // arrive here by themselves, with "Looks right" and "Undo" on each change.
 import { h } from "/static/dom.js";
+import { KEY_HINT, agreedLine, consent, handOff, pasteAsk, stopJob } from "/static/shoot-agent.js";
 
 const POLL_MS = 2000;
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -69,9 +70,11 @@ function mount(root, ctx, mode) {
     if (!scene || !note || sending) return;
     sending = true; problem = null; paint();
     try {
-      await call("POST", `/api/shoot/storyboard/note${query}`, { note, card: scene.id, start: scene.start, end: scene.end, mark: "change" });
+      const made = await call("POST", `/api/shoot/storyboard/note${query}`, { note, card: scene.id, start: scene.start, end: scene.end, mark: "change" });
       input.value = "";
       remember({ [`text.${selected}`]: "" });
+      // A note on a planned or rendered scene goes to the agent the person agreed to, for that scene alone; with none, it waits to be asked for.
+      if (state.agent?.configured && state.planned) await handOff(ctx.key, "note", { video: state.video.id, note: made.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
     } catch (error) { problem = error.message; }
     sending = false;
     await refresh();
@@ -85,12 +88,14 @@ function mount(root, ctx, mode) {
     await refresh();
   };
 
+  const canRun = () => Boolean(state.agent?.configured) || state.make_model;
   async function approve() {
     problem = null;
     try {
       // The approval is a note too: an agent building the video sees it where it sees every other note.
+      // The server starts the person's agent when they agreed to one, else launchclip make on a key. An approval of a planned storyboard carries its fingerprint, and is refused if the plan changed since.
+      if (!draft && canRun()) await call("POST", `/api/shoot/storyboard/approve${query}${state.sha ? `&sha=${encodeURIComponent(state.sha)}` : ""}`);
       await call("POST", `/api/shoot/storyboard/note${query}`, { note: draft ? "Draft approved." : "Storyboard approved: render this video.", mark: "approve" });
-      if (!draft && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
     } catch (error) { problem = error.message; }
     await refresh();
   }
@@ -252,7 +257,8 @@ function mount(root, ctx, mode) {
     const format = project?.format ?? { width: aw || 9, height: ah || 16 };
     const typing = document.activeElement === input, caret = typing ? [input.selectionStart, input.selectionEnd] : null;
     if (shell.main.parentNode !== root) root.replaceChildren(shell.main);
-    const status = job ? `${job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}` : waiting ? `${waiting} ${waiting === 1 ? "note is" : "notes are"} with your agent` : fresh ? `${fresh} ${fresh === 1 ? "change" : "changes"} to look at`
+    const agent = state.agent ?? { configured: null, detected: [] }, again = { changed: () => refresh(), showError: ctx.showError };
+    const status = job ? `${job.kind === "agent" ? "Your agent is working" : job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}` : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : waiting ? `${waiting} ${waiting === 1 ? "note is" : "notes are"} with your agent` : fresh ? `${fresh} ${fresh === 1 ? "change" : "changes"} to look at`
       : draft ? (approved ? "Approved." : arrived ? "Rendered again just now: the changed scene is in the draft." : "Watch it, click a scene, say what should change.")
         : left ? "Every scene of the video, in order. The ones marked to film are yours." : approved ? "Approved. It is being made, or waiting for your agent." : state.planned ? "Check the plan before anything renders." : "Everything is filmed. Keep or change each card, then make it.";
     const made = !draft && state.job && !state.job.running && state.job.kind === "make" && state.job.result?.made?.length;
@@ -267,6 +273,7 @@ function mount(root, ctx, mode) {
       h("div", { class: "sb-which" }, h("b", {}, `Video ${video.n} · ${video.title}`), h("span", {}, status)),
       draft ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard") : null,
       !draft && state.latest ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Draft") : null,
+      job?.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null,
       main].filter(Boolean));
     if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
       const counts = Object.entries(list.reduce((sum, scene) => ({ ...sum, [scene.card.source]: (sum[scene.card.source] ?? 0) + 1 }), {})).map(([source, count]) => `${count} ${SOURCE[source].toLowerCase()}`).join(" · ");
@@ -275,7 +282,10 @@ function mount(root, ctx, mode) {
           : "This is the whole video, card by card: what you say, what is on screen, and where each picture comes from. Nothing is rendered here."),
         h("p", { class: "sb-count" }, counts, film.total ? [" · ", h("a", { href: "?view=sheet", onclick: (event) => { event.preventDefault(); ctx.setView("sheet"); } }, `Shot list: ${film.done} of ${film.total} filmed`)] : null),
         !left && extra ? h("p", { class: "sb-count" }, `${extra} B-roll ${extra === 1 ? "shot is" : "shots are"} still to collect. The video can be made without ${extra === 1 ? "it" : "them"}: that stretch stays on you.`) : null,
-        !left && !state.make_model && !approved ? h("p", { class: "sb-note" }, "launchclip make has no model set up on this computer, so Make my video leaves the approval for your agent instead of starting here.") : null].filter(Boolean));
+        // Who makes the video on the button: said here, with the question before any agent is started and the sentence to paste when there is none.
+        ...(left ? [] : [agreedLine(agent, again), consent(agent, again),
+          agent.configured ? null : h("p", { class: "sb-note" }, state.make_model ? "Make my video uses launchclip make, on your API key." : `Make my video leaves the approval for your agent; nothing starts from this page. ${KEY_HINT}`),
+          canRun() ? null : pasteAsk(state.asks.approve, agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined)])].filter(Boolean));
       const cards = list.map((scene, index) => card(scene, index, format)), order = list.map((scene) => scene.id).join("|");
       for (const sceneId of [...frames.keys()]) if (!list.some((scene) => scene.id === sceneId)) frames.delete(sceneId);
       if (order !== shell.order) { shell.strip.replaceChildren(...cards); shell.order = order; }
