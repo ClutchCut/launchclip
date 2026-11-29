@@ -8,7 +8,7 @@ once. Everything runs on your machine.
 my-block/
   ideas.json          the ideas proposed, their scores, and which are picked
   shoot-plan.json     the videos, their scripts, and the scenes to film
-  SHOOT-SHEET.md      the sheet, written by `launchclip shoot sheet`
+  SHOT-LIST.md      the sheet, written by `launchclip shoot list`
   footage/            the files from your camera
   takes.json          every take, and the video and scene it belongs to
   INGEST-REPORT.md    what matched, what is unclear, what is still to film
@@ -182,15 +182,15 @@ Every other mistake (a scene in a setup that does not exist, a B-roll phrase
 that is not in its scene, too many words for the seconds given) is listed in
 the same pass. A block holds up to 20 videos.
 
-## The shoot sheet
+## The shot list
 
 ```bash
-launchclip shoot sheet my-block
+launchclip shoot list my-block
 ```
 
 merges every video's scenes into one sheet **ordered by setup**: everything
 filmed at the desk, then everything filmed at the gate, whichever videos the
-scenes belong to. It prints the sheet and writes `SHOOT-SHEET.md`.
+scenes belong to. It prints the sheet and writes `SHOT-LIST.md`.
 
 Each scene has a **slate**, the words to say out loud before the take:
 `"video one, scene three"`. Videos and scenes keep their number from the plan,
@@ -214,7 +214,7 @@ launchclip studio my-block --lan
 
 ```text
 shoot:   http://127.0.0.1:4400/shoot?b=my-block
-phone:   http://192.168.0.20:4400/shoot?b=my-block (the shoot sheet only, for devices on this network)
+phone:   http://192.168.0.20:4400/shoot?b=my-block (the shot list only, for devices on this network)
 ```
 
 Open the `phone:` address on a phone or tablet on the same Wi-Fi and stand it
@@ -228,7 +228,7 @@ beside the camera.
   **Print** prints it, a setup to a page.
 
 Without `--lan` the studio answers on `127.0.0.1` only. With it, another
-device is given the shoot sheet and nothing else: it cannot open the gallery,
+device is given the shot list and nothing else: it cannot open the gallery,
 a project or a render, and it cannot change anything.
 
 The phone page shows the sheet; it does not record. A phone's browser does not

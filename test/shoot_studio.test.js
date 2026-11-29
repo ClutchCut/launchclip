@@ -42,23 +42,27 @@ async function cli(...argv) {
   return { out, code };
 }
 
-test("shoot plan and shoot sheet read the block, and a plan that cannot be filmed stops both", async () => {
+test("shoot plan and shot list read the block, and a plan that cannot be filmed stops both", async () => {
   const { block } = await workspace();
   assert.match((await cli("shoot", "plan", block)).out, /Stable week: the plan can be filmed\.\n  video 1  filmed   short-form     Three feeding mistakes \(3 scenes\)/);
-  const sheet = await cli("shoot", "sheet", block);
+  const sheet = await cli("shoot", "list", block);
   assert.match(sheet.out, /## Setup 2: Yard gate/);
   assert.equal(await readFile(path.join(block, SHEET_FILE), "utf8"), sheet.out.split("\nwritten to ")[0]);
-  assert.equal(JSON.parse((await cli("shoot", "sheet", block, "--json")).out).sheet.estimate.minutes, 12);
+  assert.equal(JSON.parse((await cli("shoot", "list", block, "--json")).out).sheet.estimate.minutes, 12);
+  // The old word still runs it, and a list written under the old name is replaced, not left beside the new one.
+  await writeFile(path.join(block, "SHOOT-SHEET.md"), "old");
+  assert.equal((await cli("shoot", "sheet", block)).out, sheet.out);
+  assert.deepEqual((await readdir(block)).filter((name) => /SHEET|LIST/.test(name)), ["SHOT-LIST.md"]);
 
   const broken = samplePlan();
   broken.videos[0].scenes.pop();
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(broken));
-  await assert.rejects(cli("shoot", "sheet", block), /shoot-plan\.json cannot be filmed yet \(1 problem\):\n  - video feed: the scenes do not say the script word for word: the script goes on after the last scene/);
+  await assert.rejects(cli("shoot", "list", block), /shoot-plan\.json cannot be filmed yet \(1 problem\):\n  - video feed: the scenes do not say the script word for word: the script goes on after the last scene/);
   await assert.rejects(cli("shoot", "plan", path.dirname(block)), /is not a shoot block: it has no shoot-plan\.json/);
-  await assert.rejects(cli("shoot", "film", block), /launchclip shoot ideas\|pick\|plan\|sheet/);
+  await assert.rejects(cli("shoot", "film", block), /launchclip shoot ideas\|pick\|plan\|list/);
 });
 
-test("the studio serves the shoot sheet of each block, and a broken plan as its problems", async (t) => {
+test("the studio serves the shot list of each block, and a broken plan as its problems", async (t) => {
   const { root, block } = await workspace();
   const studio = await startStudio(root, { port: 0, open: false });
   t.after(() => studio.close());
@@ -75,7 +79,7 @@ test("the studio serves the shoot sheet of each block, and a broken plan as its 
   assert.match((await get("/api/shoot?b=week")).json.block.error, /shoot-plan\.json is not JSON/);
 });
 
-test("with --lan another device gets the shoot sheet, read-only, and nothing else", async (t) => {
+test("with --lan another device gets the shot list, read-only, and nothing else", async (t) => {
   const [address] = lanAddresses();
   if (!address) return t.skip("this machine has no local network address");
   const { root } = await workspace();

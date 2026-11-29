@@ -4,7 +4,7 @@
 // it makes and a project's renders and screenshots, and nothing else. The
 // review page writes notes (src/studio/notes.js); every request that writes
 // must come from a page this server served. With --lan it also answers other
-// devices on the local network, and gives them the shoot sheet and nothing else.
+// devices on the local network, and gives them the shot list and nothing else.
 import { createWriteStream, existsSync } from "node:fs";
 import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
@@ -59,7 +59,7 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 export function lanAddresses(interfaces = os.networkInterfaces()) {
   return Object.values(interfaces).flat().filter((entry) => entry && entry.family === "IPv4" && !entry.internal).map((entry) => entry.address);
 }
-// What another device may ask for: the shoot sheet page, what it loads, and its data. Reads only.
+// What another device may ask for: the shot list page, what it loads, and its data. Reads only.
 // A dropped file may be a long recording; anything larger is copied into the folder by hand.
 const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
@@ -191,7 +191,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     const remote = !LOOPBACK.has(request.socket.remoteAddress);
     if (remote) {
       if (!lan.some((address) => request.headers.host === `${address}:${port}`)) throw fail(403, "this server answers its own addresses only");
-      if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shoot sheet only; everything else is on the computer running the studio");
+      if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shot list only; everything else is on the computer running the studio");
     } else if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     if (!reading && !writeAllowed(request, port)) throw fail(403, "writes are accepted from the studio's own pages only");
 
@@ -412,7 +412,7 @@ export function formatStudioSummary(result) {
     `gallery: ${result.url}`,
     result.review ? `review:  ${result.review}${result.projects.length > 1 ? ` (${result.projects.length} projects)` : ""}` : `review:  no project under ${result.workspace} yet (a folder with storyboard.json or renders/)`,
     ...(result.shoot ? [`shoot:   ${result.shoot}`] : []),
-    ...(result.phone ? [`phone:   ${result.phone} (the shoot sheet only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
+    ...(result.phone ? [`phone:   ${result.phone} (the shot list only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
     "notes left on the review page: launchclip notes list <project>",
     "Ctrl+C stops it"
   ].join("\n") + "\n";
