@@ -55,5 +55,5 @@ export function agentJob(job, key, { changed, showError, onDone } = {}) {
     job.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(key).then(changed, showError) }, "Stop") : null);
   if (job.error) return h("div", { class: "job failed", role: "alert" }, h("b", {}, "Your agent stopped with an error"), lines, h("pre", {}, job.error));
   return h("div", { class: `job ${job.result?.stopped ? "failed" : "done"}` }, h("b", {}, job.result?.stopped ? "Stopped. What it had finished is kept." : "Your agent has finished"), lines,
-    onDone && !job.result?.stopped ? h("button", { class: "btn", type: "button", onclick: onDone }, "Review the drafts") : null);
+    onDone && !job.result?.stopped ? h("button", { class: "btn", type: "button", onclick: onDone }, "See what it made") : null);
 }

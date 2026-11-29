@@ -219,7 +219,7 @@ The first time, the page looks for an agent program on this computer and asks.
 It shows the exact command it would start:
 
 ```text
-claude -p "Do the task given on standard input." --permission-mode acceptEdits --allowedTools "Bash(launchclip *),Read,Edit,Write,Glob,Grep"
+claude -p "Do the task given on standard input." --permission-mode acceptEdits --allowedTools "Bash(launchclip *),Read,Edit,Write,Glob,Grep" --output-format stream-json --verbose
 codex exec --sandbox workspace-write -
 ```
 
@@ -235,8 +235,18 @@ page takes it back.
 - **What it is told.** The block, the video, the note, the skill file to read,
   the commands to start from, and three rules: nothing leaves the computer,
   the footage is not deleted or overwritten, and no paid call is made.
-- **While it works** the page shows what it prints, with a **Stop** button.
+- **Storyboard first.** **Make** has the agent plan each video up to its
+  storyboard and stop: nothing is rendered. You look at the storyboard, and
+  **Approve** renders the plan you approved. An approval carries the plan's
+  fingerprint; if the plan changed since the page showed it, the approval is
+  refused and you look again.
+- **One note, one scene.** A note you send names its scene; the agent changes
+  that scene only. Before a render that takes seconds; on a rendered draft
+  that scene is rendered alone and spliced in, never the whole video.
+- **While it works** the page shows what it is doing in plain words (what it
+  says, the command it runs, the file it writes), with a **Stop** button.
   Stop ends the agent and everything it started; what it had finished stays.
+  Each run keeps its full output in `.launchclip/agent-runs/` in the block.
 - **One job a block.** While an agent, a sort or a make is running on a block,
   a second request is refused and says so. A note you send meanwhile is saved;
   send it again, or ask, when the job ends.

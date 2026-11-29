@@ -352,13 +352,17 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     if (request.method === "POST" && route === "/api/shoot/agent") {
       // Hand a task to the agent the person agreed to: make the block, plan or render one video, or work its notes.
       const found = await block(url);
-      const { task, video: id, only } = await fields(request);
+      const { task, video: id, only, note, sha } = await fields(request);
       const agent = await readAgent(env);
       if (!agent) throw fail(409, "no agent is set up yet: the page asks before it starts one");
       if (jobs.busy(found.dir)) throw fail(409, `this block is busy (${jobs.get(found.dir).kind}); one job runs on a block at a time. Stop it, or ask again when it ends`);
       if (!["make", "plan", "approve", "note"].includes(task)) throw fail(400, "an agent task is make, plan, approve or note");
       const video = task === "make" ? null : await blockVideo(found, id);
-      const text = agentTask(task, { only: Array.isArray(only) ? only.filter((entry) => typeof entry === "string" && /^[\w-]+$/.test(entry)) : [], video });
+      // An approval is of the storyboard the person was looking at: a plan changed since then is looked at again first.
+      const planned = task === "approve" ? await storyboardState(video.dir) : null;
+      if (planned && !planned.planned) throw fail(409, "this video has no storyboard to approve yet");
+      if (planned && sha !== planned.sha) throw fail(409, "the storyboard changed since this page showed it; look at it again, then approve");
+      const text = agentTask(task, { only: Array.isArray(only) ? only.filter((entry) => typeof entry === "string" && /^[\w-]+$/.test(entry)) : [], video, note: /^n\d+$/.test(String(note)) ? note : undefined, sha: planned?.sha });
       return json(response, 202, { job: jobs.start(found.dir, "agent", (log, control) => (adapters.runAgent ?? runAgent)(found.dir, text, { command: agent.command, log, control, env })) });
     }
     if (request.method === "POST" && route === "/api/shoot/job/stop") {

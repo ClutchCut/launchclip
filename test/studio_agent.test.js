@@ -8,7 +8,8 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { AGENT_PRESETS, SKILL_FILE, agentState, agentTask, agreeAgent, readAgent, runAgent, saveAgent } from "../src/studio/agent.js";
+import { readdir } from "node:fs/promises";
+import { AGENT_PRESETS, SKILL_FILE, agentState, agentTask, agreeAgent, plainLines, readAgent, runAgent, saveAgent } from "../src/studio/agent.js";
 import { envFiles, loadCliEnv, userEnvFile } from "../src/env.js";
 import { diagnoseInstallation, diagnoseModels } from "../src/doctor.js";
 import { formatModelAccess } from "../src/make/models.js";
@@ -44,7 +45,7 @@ test("an agent is offered only when its program is installed, and a yes is kept 
   assert.deepEqual(state.detected.map((entry) => [entry.id, entry.command]), [["claude", AGENT_PRESETS[0].command]]);
   // What the offered commands may do is narrow: files and launchclip, never a bypass of the agent's own permission checks.
   for (const preset of AGENT_PRESETS) assert.doesNotMatch(preset.command, /dangerously|bypass|--yolo|danger-full-access/);
-  assert.match(AGENT_PRESETS[0].command, /--allowedTools "Bash\(launchclip \*\),Read,Edit,Write,Glob,Grep"/);
+  assert.match(AGENT_PRESETS[0].command, /--allowedTools "Bash\(launchclip \*\),Read,Edit,Write,Glob,Grep" --output-format stream-json --verbose$/);
   await assert.rejects(agreeAgent("codex", { env, installed }), /not one LaunchClip found installed/);
   await assert.rejects(agreeAgent("rm -rf ~", { env, installed }), /not one LaunchClip found installed/);
   assert.equal(await readAgent(env), null);
@@ -59,11 +60,32 @@ test("the task names the block's skill, the video and the commands, and forbids 
   const make = agentTask("make", { only: ["feed", "gate"] });
   assert.ok(make.includes(SKILL_FILE) && existsSync(SKILL_FILE));
   assert.match(make, /launchclip shoot make \. --prepare --only feed,gate/);
+  // Storyboard first: Make plans and stops; only an approval renders, and it renders the plan that was approved.
+  assert.match(make, /up to a storyboard each, and stop there: render nothing/);
+  assert.match(make, /launchclip finish <project> --plan-only/);
+  assert.doesNotMatch(make, /--quality draft`/);
+  assert.match(agentTask("approve", { video: { id: "feed", n: 1 }, sha: "abc123" }), /storyboard\.json sha256 abc123\): render its draft from that plan, unchanged/);
+  // One note, one scene: the note is named, and a rendered draft gets that scene alone.
+  const one = agentTask("note", { video: { id: "feed", n: 1 }, note: "n4" });
+  assert.match(one, /left note n4 on video 1 \(feed\)\. Apply that one note and nothing else/);
+  assert.match(one, /launchclip finish videos\/feed --scene <id>.*never a full render for a one-scene note/);
   assert.match(make, /do not publish, post, upload or send anything anywhere, do not delete or overwrite the footage in takes\/ or footage\/, and make no paid call/);
   assert.match(agentTask("note", { video: { id: "feed", n: 1 } }), /launchclip notes list videos\/feed/);
   assert.match(agentTask("approve", { video: { id: "feed", n: 1 } }), /launchclip finish videos\/feed --quality draft/);
   assert.match(agentTask("plan", { video: { id: "feed", n: 1 } }), /--plan-only/);
   assert.throws(() => agentTask("publish"), /make, plan, approve or note/);
+});
+
+test("an agent's stream of events is shown in plain words: what it says, the command it runs, the file it writes", () => {
+  const event = (content) => JSON.stringify({ type: "assistant", message: { content } });
+  assert.deepEqual(plainLines("plain output"), ["plain output"]);
+  assert.deepEqual(plainLines("{not json"), ["{not json"]);
+  assert.deepEqual(plainLines(event([{ type: "text", text: "Reading the skill.\n\nThen the plan." }])), ["Reading the skill.", "Then the plan."]);
+  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Bash", input: { command: "launchclip shoot status .\nsecond line" } }])), ["running: launchclip shoot status ."]);
+  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Edit", input: { file_path: "/block/videos/feed/storyboard.json" } }, { type: "tool_use", name: "Read", input: { file_path: "/x/SKILL.md" } }, { type: "tool_use", name: "Glob", input: {} }])), ["writing storyboard.json", "reading SKILL.md", "using Glob"]);
+  assert.deepEqual(plainLines(JSON.stringify({ type: "system", subtype: "init" })), []);
+  assert.deepEqual(plainLines(JSON.stringify({ type: "result", subtype: "success", result: "done" })), []);
+  assert.deepEqual(plainLines(JSON.stringify({ type: "result", is_error: true, result: "limit reached" })), ["the agent ended with an error: limit reached"]);
 });
 
 test("runAgent gives the task on standard input in the block, streams lines, puts launchclip on PATH, and holds a lock", { skip: process.platform === "win32" }, async () => {
@@ -76,6 +98,9 @@ test("runAgent gives the task on standard input in the block, streams lines, put
   assert.equal(path.basename(lines[2]), "week");
   assert.equal(lines[3], path.join(env.LAUNCHCLIP_HOME, "bin", "launchclip"));
   assert.equal(existsSync(path.join(block, ".launchclip", "agent.lock")), false);
+  // Each run keeps a log: the command, the task, and every line as printed.
+  const [record] = await readdir(path.join(block, ".launchclip", "agent-runs"));
+  assert.match(await readFile(path.join(block, ".launchclip", "agent-runs", record), "utf8"), /^\$ cat; pwd; command -v launchclip\n\nthe task\n\n---\nthe task\n/);
   await assert.rejects(runAgent(block, "x", { command: "exit 3", env }), /exited with code 3/);
   // A second run on the block while one is going is refused, not started.
   const control = {};
@@ -100,7 +125,10 @@ test("the studio starts an agent only after a yes from its own page, one job a b
   // Before a yes: the page is told what could be used, and nothing can be started.
   const before = (await call("/api/shoot/overview?b=week")).json;
   assert.deepEqual([before.agent.configured, before.agent.detected.map((entry) => entry.id), before.make_model], [null, ["claude"], false]);
-  assert.match(before.asks.make, /launchclip-shoot-block skill/);
+  assert.match(before.asks.make, /launchclip-shoot-block skill, and stop at their storyboards/);
+  // An approval needs a storyboard, and the one the page showed.
+  const unplanned = await post("/api/shoot/agent?b=week", { task: "approve", video: "feed", sha: "x" });
+  assert.equal(unplanned.status, 409);
   const early = await post("/api/shoot/agent?b=week", { task: "make" });
   assert.deepEqual([early.status, /no agent is set up yet/.test(early.json.error)], [409, true]);
   assert.equal(existsSync(path.join(block, "agent-was-here.txt")), false);
@@ -122,7 +150,7 @@ test("the studio starts an agent only after a yes from its own page, one job a b
   const started = await post("/api/shoot/agent?b=week", { task: "make", only: ["feed", "x; rm -rf ."] });
   assert.deepEqual([started.status, started.json.job.kind, started.json.job.running], [202, "agent", true]);
   const running = await until(async () => (await call("/api/shoot/job?b=week")).json.job, (job) => job.lines.includes("step one"));
-  assert.deepEqual(running.lines, [`starting: sh ${stub}`, "Make these videos of this shoot block: feed.", "step one"]);
+  assert.deepEqual(running.lines, [`starting: sh ${stub}`, "Plan these videos of this shoot block: feed, up to a storyboard each, and stop there: render nothing.", "step one"]);
   assert.equal(running.stoppable, true);
   assert.equal(await readFile(path.join(block, "agent-was-here.txt"), "utf8"), "working\n");
 

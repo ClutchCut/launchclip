@@ -64,11 +64,11 @@ function mount(root, ctx, mode) {
     if (!scene || !note || sending) return;
     sending = true; problem = null; paint();
     try {
-      await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note, scene: scene.id, start: scene.start, end: scene.end, mark: "change" });
+      const made = await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note, scene: scene.id, start: scene.start, end: scene.end, mark: "change" });
       input.value = "";
       remember({ [`text.${selected}`]: "" });
       // The note goes to the agent the person agreed to; with none, it waits to be asked for.
-      if (state.agent?.configured) await handOff(ctx.key, "note", { video: state.video.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
+      if (state.agent?.configured) await handOff(ctx.key, "note", { video: state.video.id, note: made.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
     } catch (error) { problem = error.message; }
     sending = false;
     await refresh();
@@ -86,9 +86,10 @@ function mount(root, ctx, mode) {
     problem = null;
     try {
       // The approval is a note too: an agent building the video sees it where it sees every other note.
-      await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note: draft ? "Draft approved." : "Storyboard approved: render this video.", mark: "approve" });
-      if (!draft && state.agent?.configured) await handOff(ctx.key, "approve", { video: state.video.id });
-      else if (!draft && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
+      // The approval is of the plan on screen: its fingerprint goes with it, and the server refuses one for a plan that has changed.
+      if (!draft && state.agent?.configured) await handOff(ctx.key, "approve", { video: state.video.id, sha: state.sha });
+      await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note: draft ? "Draft approved." : `Storyboard approved: render this video. (plan ${String(state.sha).slice(0, 12)})`, mark: "approve" });
+      if (!draft && !state.agent?.configured && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
     } catch (error) { problem = error.message; }
     await refresh();
   }
