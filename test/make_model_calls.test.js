@@ -181,8 +181,19 @@ test("mapLimit keeps results in item order whatever finishes first, and throws t
 test("a limiter starts tasks in the order they were handed in, at most its limit at once", async () => {
   const run = createLimiter(2);
   const events = [];
-  const task = (name, ms) => run(async () => { events.push(`start ${name}`); await tick(ms); events.push(`end ${name}`); return name; });
-  assert.deepEqual(await Promise.all([task("a", 12), task("b", 2), task("c", 2)]), ["a", "b", "c"]);
+  // Each task ends when the test lets it: the order is decided here, not by timers a busy machine can reorder.
+  const release = {};
+  const task = (name) => run(async () => { events.push(`start ${name}`); await new Promise((resolve) => { release[name] = resolve; }); events.push(`end ${name}`); return name; });
+  const all = Promise.all([task("a"), task("b"), task("c")]);
+  await tick(1);
+  assert.deepEqual(events, ["start a", "start b"], "the third waits for a place");
+  release.b();
+  await tick(1);
+  assert.deepEqual(events, ["start a", "start b", "end b", "start c"]);
+  release.c();
+  await tick(1);
+  release.a();
+  assert.deepEqual(await all, ["a", "b", "c"]);
   assert.deepEqual(events, ["start a", "start b", "end b", "start c", "end c", "end a"]);
   await assert.rejects(run(async () => { throw new Error("task failed"); }), /task failed/);
   assert.equal(await run(() => "still runs"), "still runs");
