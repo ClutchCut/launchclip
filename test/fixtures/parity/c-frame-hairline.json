@@ -1,0 +1,49 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 5
+    },
+    "brand": {
+      "colors": {
+        "bg": "#111110",
+        "primary": "#c9a227",
+        "accent": "#e4572e",
+        "paper": "#f2ece0",
+        "ink": "#111110"
+      },
+      "fonts": {
+        "display": "bodoni-moda",
+        "body": "inter",
+        "meta": "ibm-plex-mono"
+      }
+    },
+    "scenes": [
+      {
+        "id": "title",
+        "module": "hook-title",
+        "start": 0,
+        "end": 5,
+        "params": {
+          "eyebrow": "Issue 12",
+          "headline": "The quiet return of print"
+        }
+      },
+      {
+        "id": "frame",
+        "module": "frame",
+        "track": 1,
+        "start": 0.3,
+        "end": 5,
+        "params": {
+          "variant": "hairline"
+        }
+      }
+    ]
+  },
+  "sceneId": "frame"
+}

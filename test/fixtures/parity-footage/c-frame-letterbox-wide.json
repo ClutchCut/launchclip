@@ -1,0 +1,30 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "frame",
+  "patch": {
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 16,
+      "platform": "youtube"
+    },
+    "scenes": [
+      {
+        "id": "frame",
+        "module": "frame",
+        "track": 1,
+        "start": 0.4,
+        "end": 4.4,
+        "params": {
+          "variant": "letterbox",
+          "label": "Chapter one",
+          "sub": "Spring 1994"
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}
