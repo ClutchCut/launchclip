@@ -233,7 +233,8 @@ a project or a render, and it cannot change anything.
 
 The phone page shows the sheet; it does not record. A phone's browser does not
 allow camera access on a plain local address, so film with your own camera
-app. Say each take's slate first, and the footage sorts itself
+app, or start the studio with `--tailscale` and record in the phone's browser
+([Film on your phone](film-on-your-phone.md)). Say each take's slate first, and the footage sorts itself
 ([Hand over the footage](#hand-over-the-footage)).
 
 ## Or film at your computer: the teleprompter
@@ -449,24 +450,38 @@ Each project gets its joined recording (or voiceover), any B-roll and a
 agent then makes each video in its folder the way it makes any video from a
 recording.
 
-## Check the storyboard before it renders
+## The storyboard: the whole video, from the plan to the draft
 
-A video that is planned but not rendered can be looked at first. In the
-studio, **Drafts** shows **Check the storyboard** on such a video: each scene
-is a frame of the live preview, with its time range and what is said in it.
-Click a scene and say what should change. That is a note on the scene, the
-same notes the review page keeps, and your agent reads it with `launchclip
-notes list`. When the agent has changed the plan and answered, the reply and
-the changed frame appear on the page by themselves, with **Looks right** and
-**Undo**. Undo puts the plan back as it was before that change (and before
-any change made after it). Nothing is rendered until **Approve and make the
-video** (`Shift` `Enter`).
+Every video of a block has a **Storyboard** from the moment it is planned. It
+is the video card by card, in the order the viewer sees it. Each card says
+what is said, what is on screen, and where the picture comes from:
 
-A video is planned by `launchclip make ... --stop-after storyboard` (the
-page's **Plan a storyboard first** does this for one video when `launchclip
-make` has a model set up) or by an agent ending its build with `launchclip
-finish <project> --plan-only`. Without a model on this computer, approving
-leaves an approval note for the agent instead of starting a render.
+| Card | Means |
+|---|---|
+| You, to camera | A scene you film. It shows its take once there is one. |
+| B-roll you film | A shot you collect, under the phrase it plays over. |
+| B-roll from the library | Found for you. |
+| Graphic | A motion or drawn scene, made for you. |
+| Voice and pictures | A line of a faceless video. |
+
+The **shot list** is the same cards, those you film or collect, grouped by
+where you film them. The storyboard says how many are done and opens it.
+
+Click a card to **Keep** it (`K`) or **Change** it (`C`): a change is a note
+on that card, the same notes the review page keeps, and your agent reads it
+with `launchclip notes list`. One button follows the video: **Film these**
+while a scene is still to film, then **Make my video**, then **Open the
+draft**. B-roll still to collect never holds the video back.
+
+Before the video is planned the cards are the plan in words. Once it is
+planned (`launchclip make ... --stop-after storyboard`, or an agent ending
+its build with `launchclip finish <project> --plan-only`) each card is a
+frame of the live preview, and the scenes the plan added (a title, a list, a
+figure) are cards too. When the agent has changed the plan and answered a
+note, the reply and the changed frame appear by themselves, with **Looks
+right** and **Undo**; undo puts the plan back as it was before that change
+(and before any change made after it). Nothing is rendered on this screen at
+any stage, so a round of changes takes seconds.
 
 ## The draft and its timeline
 
