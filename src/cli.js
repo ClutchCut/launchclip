@@ -303,6 +303,8 @@ export async function runCli(argv, io = {}) {
       result = report;
     } else if (command === "studio") {
       const { startStudio, formatStudioSummary } = await import("./studio/server.js");
+      // --agent "<command>": the person's own headless agent command, typed by them, kept for this user (src/studio/agent.js).
+      if (flags.agent !== undefined) await (await import("./studio/agent.js")).saveAgent({ command: flags.agent === true ? "" : String(flags.agent) }, productionAdapters.studio?.env);
       const studio = await startStudio(positionals[0] ?? ".", { port: flags.port, open: !flags["no-open"], lan: Boolean(flags.lan) }, productionAdapters.studio);
       // Ctrl+C removes the samples the server made.
       for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => studio.close().finally(() => process.exit(0)));

@@ -19,6 +19,7 @@ import { blockOverview } from "../shoot/overview.js";
 import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
+import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, readAgent, runAgent } from "./agent.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
 import { acceptChange, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
@@ -169,6 +170,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
 
   let saving = Promise.resolve();
   const jobs = createShootJobs();
+  const env = adapters.env ?? process.env;
+  // Who can do the making: the agent the person agreed to, an agent they could agree to, and whether launchclip make has a key.
+  const helpers = async () => ({ agent: await agentState({ env, installed: adapters.agentInstalled }), make_model: makeModelReady(env) });
+  const fields = async (request) => { try { const value = JSON.parse((await body(request)).toString("utf8") || "{}"); if (value && typeof value === "object" && !Array.isArray(value)) return value; } catch { /* said below */ } throw fail(400, "the request is not a JSON object"); };
   const block = async (url) => {
     const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
     if (!found) throw fail(404, "no such shoot block");
@@ -212,8 +217,9 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // The block home: where the block is, what to do next, and what a long job is saying.
         const found = await block(url);
         const overview = await blockOverview(found.dir, { key: found.key, freeBytes: adapters.freeBytes });
-        return json(response, 200, { ...overview, name: path.basename(found.dir), folder: found.dir, phone: lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(found.key)}` : null, lan: Boolean(options.lan), make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+        return json(response, 200, { ...overview, name: path.basename(found.dir), folder: found.dir, phone: lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(found.key)}` : null, lan: Boolean(options.lan), ...(await helpers()), asks: { make: agentAsk("make") }, job: jobs.get(found.dir) });
       }
+      if (route === "/api/agent") return json(response, 200, (await helpers()).agent);
       if (route === "/api/shoot/job") return json(response, 200, { job: jobs.get((await block(url)).dir) });
       if (route === "/api/shoot/takes") {
         const { dir } = await block(url);
@@ -226,7 +232,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const video = await blockVideo(found, url.searchParams.get("v"));
         const state = await storyboardState(video.dir);
         const { dir, ...shown } = video;
-        return json(response, 200, { video: shown, ...state, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, make_model: makeModelReady(adapters.env ?? process.env), job: jobs.get(found.dir) });
+        return json(response, 200, { video: shown, ...state, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
@@ -331,6 +337,26 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       } finally { await rm(partial, { force: true }); }
       return json(response, 201, { file: `${FOOTAGE_DIR}/${path.basename(target)}` });
     }
+    // The person's yes to one installed agent command, kept for this user; and taking it back. No request carries a command.
+    if (route === "/api/agent" && request.method === "POST") return json(response, 200, { configured: await agreeAgent(String((await fields(request)).id ?? ""), { env, installed: adapters.agentInstalled }).catch((error) => { throw fail(error.status ?? 500, error.message); }), detected: [] });
+    if (route === "/api/agent" && request.method === "DELETE") { await forgetAgent(env); return json(response, 200, (await helpers()).agent); }
+    if (request.method === "POST" && route === "/api/shoot/agent") {
+      // Hand a task to the agent the person agreed to: make the block, plan or render one video, or work its notes.
+      const found = await block(url);
+      const { task, video: id, only } = await fields(request);
+      const agent = await readAgent(env);
+      if (!agent) throw fail(409, "no agent is set up yet: the page asks before it starts one");
+      if (jobs.busy(found.dir)) throw fail(409, `this block is busy (${jobs.get(found.dir).kind}); one job runs on a block at a time. Stop it, or ask again when it ends`);
+      if (!["make", "plan", "approve", "note"].includes(task)) throw fail(400, "an agent task is make, plan, approve or note");
+      const video = task === "make" ? null : await blockVideo(found, id);
+      const text = agentTask(task, { only: Array.isArray(only) ? only.filter((entry) => typeof entry === "string" && /^[\w-]+$/.test(entry)) : [], video });
+      return json(response, 202, { job: jobs.start(found.dir, "agent", (log, control) => (adapters.runAgent ?? runAgent)(found.dir, text, { command: agent.command, log, control, env })) });
+    }
+    if (request.method === "POST" && route === "/api/shoot/job/stop") {
+      const found = await block(url);
+      if (!jobs.stop(found.dir)) throw fail(409, "nothing that can be stopped is running on this block");
+      return json(response, 202, { job: jobs.get(found.dir) });
+    }
     const change = /^\/api\/shoot\/storyboard\/(accept|undo)$/.exec(route)?.[1];
     if (request.method === "POST" && change) {
       const video = await blockVideo(await block(url), url.searchParams.get("v"));
@@ -341,7 +367,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       // Planning stops with the video playable and nothing rendered; approving renders the plan that is in the project.
       const found = await block(url);
       const video = await blockVideo(found, url.searchParams.get("v"));
-      if (!adapters.make && !makeModelReady(adapters.env ?? process.env)) throw fail(409, "launchclip make has no model set up on this computer; ask your agent to plan or render this video");
+      if (!adapters.make && !makeModelReady(env)) throw fail(409, "launchclip make has no model key on this computer; hand this to your agent instead (it needs no key)");
       const makeFlags = route.endsWith("/approve") ? ["--stop-after", "storyboard", "--approve", "storyboard"] : ["--stop-after", "storyboard"];
       return json(response, 202, { job: jobs.start(found.dir, route.endsWith("/approve") ? "make" : "plan", (log) => (adapters.make ?? makeBlock)(found.dir, { only: [video.id], makeFlags, again: true }, { log, ...adapters.makeAdapters })) });
     }
@@ -349,7 +375,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const found = await block(url);
       if (route === "/api/shoot/sort") return json(response, 202, { job: jobs.start(found.dir, "sort", (log) => (adapters.ingest ?? ingestFootage)(found.dir, {}, { log, ...adapters.ingestAdapters })) });
       // The page says so before the button; the server holds the line too.
-      if (!adapters.make && !makeModelReady(adapters.env ?? process.env)) throw fail(409, "launchclip make has no model set up on this computer; the agent path starts from launchclip shoot make --prepare");
+      if (!adapters.make && !makeModelReady(env)) throw fail(409, "launchclip make has no model key on this computer; hand this to your agent instead (it needs no key)");
       let fields = {};
       try { fields = JSON.parse((await body(request)).toString("utf8") || "{}"); } catch { throw fail(400, "the request is not JSON"); }
       const only = Array.isArray(fields.only) ? fields.only.filter((id) => typeof id === "string") : [];
