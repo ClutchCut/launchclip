@@ -20,7 +20,9 @@ function pairs(words) {
 
 /** The share of the scene's word pairs that the take says, 0–1. Retakes and extra words in the take do not lower it. */
 export function saidShare(lines, heard) {
-  const want = pairs(spokenWords(lines)), got = pairs(Array.isArray(heard) ? heard : spokenWords(heard));
+  // A transcriber writes "40" where the script says "forty".
+  const plain = (token) => (token in NUMBERS ? String(NUMBERS[token]) : token);
+  const want = pairs(spokenWords(lines).map(plain)), got = pairs((Array.isArray(heard) ? heard : spokenWords(heard)).map(plain));
   if (!want.size) return 0;
   let hit = 0;
   for (const pair of want) if (got.has(pair)) hit += 1;
@@ -129,4 +131,134 @@ export function chooseTakes(plan, takes) {
     chosen[key] = [main.id, ...mine.slice(mine.indexOf(main) + 1).filter((take) => take.mark === "pickup").map((take) => take.id)];
   }
   return { chosen, missing };
+}
+
+// ---------------------------------------------------------------------------
+// Inside one take. A person forgets the slate and runs straight on into the
+// next scene, or stumbles and starts the scene again. The plan's lines are
+// known, so both are read from the words: sortTake() cuts a take where it
+// passes from one scene to the next, and keeps the attempt that says the
+// scene best.
+
+const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+// A scene's run of words must be at least this long to count; fewer is a phrase two scenes happen to share.
+const RUN_WORDS = 3;
+const PAD = Object.freeze({ BEFORE: 0.2, AFTER: 0.3 });
+
+/** One token of a line as it is compared with a transcript: "forty" and "40" are the same word. */
+const same = (token) => (token in NUMBERS ? String(NUMBERS[token]) : token);
+/** A take's words as tokens, one per timed word (a word that is only punctuation is ""). */
+const tokensOf = (words) => words.map((word) => same(spokenWords(word.text ?? word.word).join("")));
+const linesOf = (lines) => spokenWords(lines).map(same);
+const share = (lines, tokens) => {
+  const want = pairs(linesOf(lines)), got = pairs(tokens.filter(Boolean));
+  let hit = 0;
+  for (const pair of want) if (got.has(pair)) hit += 1;
+  return want.size ? hit / want.size : 0;
+};
+
+/**
+ * Which scene of the video each word of a take belongs to: a word pair said in
+ * exactly one scene marks its two words. → [{scene, from, to}] runs in the
+ * order said (from/to are word indexes, to exclusive); words no scene claims
+ * stay with the run before them.
+ */
+export function sceneRuns(words, video) {
+  const tokens = tokensOf(words);
+  const owner = new Map();
+  for (const scene of video.scenes) for (const pair of pairs(linesOf(scene.lines))) owner.set(pair, owner.has(pair) && owner.get(pair) !== scene.id ? null : scene.id);
+  const labels = tokens.map(() => null);
+  let last = -1;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!tokens[i]) continue;
+    if (last >= 0) {
+      const scene = owner.get(`${tokens[last]} ${tokens[i]}`);
+      if (scene) { labels[last] = scene; labels[i] = scene; }
+    }
+    last = i;
+  }
+  const runs = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    if (!labels[i]) continue;
+    const run = runs.at(-1);
+    if (run && run.scene === labels[i]) { run.last = i; run.count += 1; } else runs.push({ scene: labels[i], first: i, last: i, count: 1 });
+  }
+  // A few words that echo another scene are not a change of scene: a run says a fair part of its scene.
+  const kept = [];
+  const lines = Object.fromEntries(video.scenes.map((scene) => [scene.id, scene.lines]));
+  for (const run of runs.filter((entry) => entry.count >= RUN_WORDS && share(lines[entry.scene], tokens.slice(entry.first, entry.last + 1)) >= MATCH.MAYBE)) {
+    const before = kept.at(-1);
+    if (before && before.scene === run.scene) { before.last = run.last; before.count += run.count; } else kept.push({ ...run });
+  }
+  // Each run ends where the longest pause before the next one starts falls.
+  return kept.map((run, index) => {
+    const next = kept[index + 1], previous = kept[index - 1];
+    const cutBefore = (a, b) => { let at = b.first, gap = -1; for (let i = a.last + 1; i <= b.first; i += 1) { const pause = words[i].start - words[i - 1].end; if (pause > gap) { gap = pause; at = i; } } return at; };
+    return { scene: run.scene, from: previous ? cutBefore(previous, run) : 0, to: next ? cutBefore(run, next) : words.length };
+  });
+}
+
+/**
+ * The attempt at a scene to keep, when a take holds more than one: an attempt
+ * starts wherever the scene's opening words are said. The attempt that says
+ * the most of the scene wins; the later of two equal ones.
+ * → {from, to, attempts: [{from, to, score}], kept (index into attempts)}
+ */
+export function bestAttempt(words, scene) {
+  const tokens = tokensOf(words), opening = linesOf(scene.lines).slice(0, 2);
+  const starts = [];
+  if (opening.length === 2) for (let i = 0; i < tokens.length - 1; i += 1) {
+    let j = i + 1;
+    while (j < tokens.length && !tokens[j]) j += 1;
+    if (tokens[i] === opening[0] && tokens[j] === opening[1]) starts.push(i);
+  }
+  if (starts.length < 2) return { from: 0, to: words.length, attempts: [], kept: 0 };
+  const attempts = starts.map((from, index) => ({ from: index === 0 ? 0 : from, to: starts[index + 1] ?? words.length })).map((attempt) => ({ ...attempt, score: Math.round(share(scene.lines, tokens.slice(attempt.from, attempt.to)) * 100) / 100 }));
+  let kept = 0;
+  attempts.forEach((attempt, index) => { if (attempt.score >= attempts[kept].score) kept = index; });
+  return { from: attempts[kept].from, to: attempts[kept].to, attempts, kept };
+}
+
+const quote = (words) => words.slice(0, 14).map((word) => word.text ?? word.word).join(" ") + (words.length > 14 ? " …" : "");
+
+/**
+ * Decide one piece of a recording (what lies between two slates, or a whole
+ * file), cutting it when it runs through several scenes. piece: {start, end,
+ * words, slate, name}. → the takes it holds, in order: each {start, end,
+ * heard, slate, …matchTake()'s decision, attempts?: {count, kept, dropped: [{start, end, heard}]}}.
+ */
+export function sortTake(piece, plan) {
+  const whole = { start: piece.start, end: piece.end, slate: piece.slate, heard: quote(piece.words), ...matchTake(piece, plan) };
+  if (whole.status !== "assigned" || whole.broll) return [whole];
+  const video = plan.videos.find((entry) => entry.id === whole.video);
+  const runs = sceneRuns(piece.words, video);
+  const said = [...new Set(runs.map((run) => run.scene))];
+  const tokens = tokensOf(piece.words);
+  const spans = (from, to) => ({
+    start: from === 0 ? piece.start : Math.round(Math.max(piece.words[from - 1].end, piece.words[from].start - PAD.BEFORE) * 100) / 100,
+    end: to >= piece.words.length ? piece.end : Math.round(Math.min(piece.words[to].start, piece.words[to - 1].end + PAD.AFTER) * 100) / 100
+  });
+  const single = (from, to, sceneId, by) => {
+    const scene = video.scenes.find((entry) => entry.id === sceneId);
+    const words = piece.words.slice(from, to);
+    const best = bestAttempt(words, scene);
+    const kept = words.slice(best.from, best.to);
+    const take = { ...spans(from + best.from, from + best.to), slate: by === "slate" ? piece.slate : null, heard: quote(kept), status: "assigned", by, video: video.id, scenes: [scene.id], broll: null, score: Math.round(share(scene.lines, tokens.slice(from + best.from, from + best.to)) * 100) / 100, why: null, candidates: [] };
+    if (best.attempts.length > 1) take.attempts = { count: best.attempts.length, kept: best.kept + 1, dropped: best.attempts.filter((_, index) => index !== best.kept).map((attempt) => ({ ...spans(from + attempt.from, from + attempt.to), heard: quote(words.slice(attempt.from, attempt.to)) })) };
+    return take;
+  };
+  // One scene (or none recognised, with a slate): the take as it was decided, trimmed to its best attempt.
+  if (said.length <= 1) {
+    const sceneId = whole.by === "slate" ? whole.scenes[0] : said[0] ?? whole.scenes[0];
+    const take = single(0, piece.words.length, sceneId, whole.by);
+    return [{ ...take, score: whole.by === "slate" ? whole.score : take.score, why: whole.why }];
+  }
+  // Several scenes in one take: cut it between them, if every part is clearly its scene.
+  const slated = whole.by === "slate" ? whole.scenes[0] : null;
+  const parts = runs.map((run) => single(run.from, run.to, run.scene, run.scene === slated && run === runs.find((entry) => entry.scene === slated) ? "slate" : "words"));
+  if ((!slated || runs[0].scene === slated) && parts.every((part) => part.score >= MATCH.SURE)) return parts;
+  const names = said.map((id) => `${video.id}/${id}`);
+  return [{ ...whole, status: "ambiguous", by: null, video: null, scenes: [], score: 0,
+    why: slated && runs[0].scene !== slated ? `the slate names ${video.id}/${slated}, but the take starts with the words of ${video.id}/${runs[0].scene} and runs through ${said.length} scenes` : `it runs through ${said.length} scenes (${names.join(", ")}) and could not be cut cleanly between them; assign it to ${video.id}/${said.join("+")} to use it for all of them, or to one`,
+    candidates: parts.map((part) => ({ video: video.id, scene: part.scenes[0], score: part.score })).slice(0, 4) }];
 }

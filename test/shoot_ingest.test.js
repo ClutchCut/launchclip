@@ -38,18 +38,20 @@ test("ingest assigns by slate, then by words, and reports what is ambiguous, unm
     ["t2", "footage/IMG_01.mov", "assigned", "slate", "feed", "s1"],
     ["t3", "footage/IMG_01.mov", "assigned", "slate", "feed", "s1"],
     ["t4", "footage/IMG_01.mov", "assigned", "slate", "feed", "s3"],
-    ["t5", "footage/IMG_02.mov", "assigned", "words", "gate", "s1+s2"],
-    ["t6", "footage/IMG_03.mov", "ambiguous", null, null, null],
-    ["t7", "footage/IMG_04.mov", "unmatched", null, null, null]
+    // One clip that runs through both scenes, with no slate: cut between them.
+    ["t5", "footage/IMG_02.mov", "assigned", "words", "gate", "s1"],
+    ["t6", "footage/IMG_02.mov", "assigned", "words", "gate", "s2"],
+    ["t7", "footage/IMG_03.mov", "ambiguous", null, null, null],
+    ["t8", "footage/IMG_04.mov", "unmatched", null, null, null]
   ]);
   // The later of two takes of a scene is the one used.
   const first = report.videos[0].scenes[0];
   assert.equal(first.takes.length, 2);
   assert.deepEqual(first.chosen, [first.takes[1]]);
-  assert.deepEqual([report.takes, report.assigned, report.missing, report.ready], [7, 5, ["feed/s2"], ["gate"]]);
+  assert.deepEqual([report.takes, report.assigned, report.missing, report.ready], [8, 6, ["feed/s2"], ["gate"]]);
   assert.deepEqual(report.broll_missing, []);
   const text = await readFile(path.join(dir, REPORT_FILE), "utf8");
-  assert.match(text, /# Takes: 5 of 7 assigned/);
+  assert.match(text, /# Takes: 6 of 8 assigned/);
   assert.match(text, /scene 2 \(s2\) {2}MISSING/);
   assert.match(text, /## Ambiguous \(1\): settle each by hand\n\n- t\d {2}footage\/IMG_03\.mov 0:00–1:00 {2}"what the scales told us last year was different"\n {2}the words are nearest feed\/s2, but only \d+% of it was heard; nearest: feed\/s2 \d+%/);
   assert.match(text, /## Unmatched \(1\)[^]*the words fit no scene of this block/);
@@ -85,7 +87,7 @@ test("shoot ingest, assign and status from the command line", async () => {
   let out = "";
   const io = { stdout: { write: (text) => { out += text; } }, stderr: { write: () => {} }, productionAdapters: { shoot: { ingest: adapters() } } };
   await runCli(["shoot", "ingest", dir], io);
-  assert.match(out, /# Takes: 5 of 7 assigned/);
+  assert.match(out, /# Takes: 6 of 8 assigned/);
   const { takes } = await readTakes(dir);
   const vague = takes.find((take) => take.status === "ambiguous"), spare = takes.find((take) => take.status === "unmatched");
   out = "";

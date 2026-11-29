@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { bestAttempt, sceneRuns, sortTake } from "../src/shoot/match.js";
+import { PLAN_FILE, SHOOT_PLAN_SCHEMA, checkPlan } from "../src/shoot/plan.js";
+import { REPORT_FILE, ingestFootage, readTakes } from "../src/shoot/takes.js";
+
+const scene = (id, lines) => ({ id, setup: "desk", lines, cue: "Plain", framing: "Centre", shot: "medium" });
+const PLAN = checkPlan({
+  schema: SHOOT_PLAN_SCHEMA, title: "Ten in forty",
+  setups: [{ id: "desk", where: "Desk", lighting: "Window", camera: "Tripod", audio: "Clip-on" }],
+  videos: [
+    { id: "sheet", title: "One shoot sheet", kind: "filmed", format: "short-form",
+      script: "I film ten videos in forty minutes. The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. A slate before each take sorts the footage, and it fixes only the first one.",
+      scenes: [scene("s1", "I film ten videos in forty minutes."), scene("s2", "The trick is one shoot sheet. Everything at the desk first, then everything on the sofa."), scene("s3", "A slate before each take sorts the footage, and it fixes only the first one.")] },
+    { id: "light", title: "One light", kind: "filmed", format: "short-form", script: "Face the window and turn the lamp off.", scenes: [scene("s1", "Face the window and turn the lamp off.")] }
+  ]
+});
+const [SHEET] = PLAN.videos;
+
+// "…|2|…" is a pause of that many seconds; each word takes 0.3 s with 0.1 s after it.
+function said(text, from = 0) {
+  const out = [];
+  let at = from;
+  for (const part of text.split(/\s+/).filter(Boolean)) {
+    const pause = /^\|(\d+(?:\.\d+)?)\|$/.exec(part);
+    if (pause) { at += Number(pause[1]); continue; }
+    out.push({ text: part, start: Math.round(at * 100) / 100, end: Math.round((at + 0.3) * 100) / 100 });
+    at += 0.4;
+  }
+  return out;
+}
+const piece = (text, slate = null) => { const words = said(text); return { start: 0, end: words.at(-1).end + 1, words, slate, name: "CAM_001.mp4" }; };
+const r = (value) => Math.round(value * 100) / 100;
+const brief = (takes) => takes.map((take) => [take.status, take.by, take.scenes.join("+"), take.score]);
+
+test("a take that runs straight on into the next scene, with no slate, is cut in the pause between them", () => {
+  // As a transcriber writes it: digits for the numbers, its own punctuation.
+  const run = piece("I film 10 videos in 40 minutes. |2| The trick is one shoot sheet. Everything at the desk first, then everything on the sofa.");
+  const takes = sortTake(run, PLAN);
+  assert.deepEqual(brief(takes), [["assigned", "words", "s1", 1], ["assigned", "words", "s2", 1]]);
+  const pause = [run.words[6].end, run.words[7].start];
+  // The first take stops just after its last word and the second starts just before its first, both inside the pause.
+  assert.deepEqual([takes[0].start, takes[0].end, takes[1].start, takes[1].end], [0, r(pause[0] + 0.3), r(pause[1] - 0.2), run.end]);
+  assert.deepEqual(takes.map((take) => take.heard), ["I film 10 videos in 40 minutes.", "The trick is one shoot sheet. Everything at the desk first, then everything on …"]);
+
+  // Three scenes in one go, and two said in the other order: each still goes to its own scene.
+  assert.deepEqual(brief(sortTake(piece("I film ten videos in forty minutes. The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. |1| A slate before each take sorts the footage, and it fixes only the first one."), PLAN)).map((row) => row[2]), ["s1", "s2", "s3"]);
+  assert.deepEqual(brief(sortTake(piece("The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. |1| I film ten videos in forty minutes."), PLAN)).map((row) => row[2]), ["s2", "s1"]);
+});
+
+test("a run-on take that cannot be cut with confidence is a decision for a person, not an assignment", () => {
+  // Scene one in full, then scene two trailing off after its first sentence.
+  const [take, ...rest] = sortTake(piece("I film ten videos in forty minutes. |2| The trick is one shoot sheet. Everything at um the desk."), PLAN);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([take.status, take.by, take.scenes, take.score], ["ambiguous", null, [], 0]);
+  assert.match(take.why, /^it runs through 2 scenes \(sheet\/s1, sheet\/s2\) and could not be cut cleanly between them; assign it to sheet\/s1\+s2 to use it for all of them, or to one$/);
+  assert.deepEqual(take.candidates.map((entry) => [entry.scene, entry.score >= 0.6]), [["s1", true], ["s2", false]]);
+});
+
+test("a slated take that runs on is cut too: the slate's scene by slate, what follows by its words", () => {
+  const takes = sortTake(piece("I film ten videos in forty minutes. |1.5| The trick is one shoot sheet. Everything at the desk first, then everything on the sofa.", { video: 1, kind: "scene", n: 1 }), PLAN);
+  assert.deepEqual(brief(takes), [["assigned", "slate", "s1", 1], ["assigned", "words", "s2", 1]]);
+  assert.deepEqual(takes.map((take) => take.slate), [{ video: 1, kind: "scene", n: 1 }, null]);
+  // A slate for scene two on a take that starts with scene one is not believed, and not overruled either.
+  const wrong = sortTake(piece("I film ten videos in forty minutes. |1.5| The trick is one shoot sheet. Everything at the desk first, then everything on the sofa.", { video: 1, kind: "scene", n: 2 }), PLAN);
+  assert.equal(wrong.length, 1);
+  assert.match(wrong[0].why, /the slate names sheet\/s2, but the take starts with the words of sheet\/s1 and runs through 2 scenes/);
+});
+
+test("a scene started again inside one take keeps the attempt that says it best, and says what was dropped", () => {
+  const flubbed = piece("A slate before each take sorts the footage, and it fixes only them. No. |2| A slate before each take sorts the footage, and it fixes only the first one.", { video: 1, kind: "scene", n: 3 });
+  const [take, ...rest] = sortTake(flubbed, PLAN);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([take.status, take.by, take.scenes], ["assigned", "slate", ["s3"]]);
+  // The take is the second attempt alone; its quote is the right wording.
+  const second = flubbed.words.findLastIndex((word) => word.text === "A");
+  assert.deepEqual([take.start, take.end], [r(flubbed.words[second].start - 0.2), flubbed.end]);
+  assert.equal(take.heard, "A slate before each take sorts the footage, and it fixes only the first …");
+  assert.deepEqual(take.attempts, { count: 2, kept: 2, dropped: [{ start: 0, end: r(flubbed.words[second - 1].end + 0.3), heard: "A slate before each take sorts the footage, and it fixes only them. No." }] });
+
+  // The better attempt wins even when it came first; of two equal ones, the later.
+  const s3 = SHEET.scenes[2];
+  assert.equal(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one. A slate before each take um"), s3).kept, 0);
+  assert.equal(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one. A slate before each take sorts the footage, and it fixes only the first one."), s3).kept, 1);
+  assert.deepEqual(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one."), s3).attempts, []);
+});
+
+test("a phrase two scenes share is not a change of scene", () => {
+  // "the footage" and "at the desk" echo other scenes; one stray pair does not start a run.
+  const words = said("The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. It fixes only that.");
+  assert.deepEqual(sceneRuns(words, SHEET).map((run) => run.scene), ["s2"]);
+  assert.deepEqual(sceneRuns(said("Right, lunch is at one."), SHEET), []);
+});
+
+test("ingest: one unslated clip of two scenes fills both, and a flubbed take is reported with what was dropped", async () => {
+  const block = path.join(await mkdtemp(path.join(os.tmpdir(), "launchclip-cut-test-")), "block");
+  await mkdir(path.join(block, "footage"), { recursive: true });
+  await writeFile(path.join(block, PLAN_FILE), JSON.stringify(PLAN));
+  const clips = {
+    "CAM_001.mp4": "I film 10 videos in 40 minutes. |2| The trick is one shoot sheet. Everything at the desk first, then everything on the sofa.",
+    "CAM_002.mp4": "Video one, scene three. |1| A slate before each take sorts the footage, and it fixes only them. |2| A slate before each take sorts the footage, and it fixes only the first one."
+  };
+  for (const name of Object.keys(clips)) await writeFile(path.join(block, "footage", name), name);
+  const adapters = { transcribe: async (file) => ({ segments: [{ words: said(clips[path.basename(file)]).map(({ text, start, end }) => ({ word: text, start, end })) }] }), duration: async () => 30 };
+  const report = await ingestFootage(block, {}, adapters);
+  assert.deepEqual([report.missing, report.ambiguous, report.unmatched, report.ready], [["light/s1"], [], [], ["sheet"]]);
+  const { takes } = await readTakes(block);
+  assert.deepEqual(takes.map((take) => [take.id, take.file, take.by, take.scenes.join("+"), take.score]), [["t1", "footage/CAM_001.mp4", "words", "s1", 1], ["t2", "footage/CAM_001.mp4", "words", "s2", 1], ["t3", "footage/CAM_002.mp4", "slate", "s3", 1]]);
+  assert.ok(takes[0].end < takes[1].start && takes[1].start > 2);
+  const text = await readFile(path.join(block, REPORT_FILE), "utf8");
+  assert.match(text, /## Started again inside a take \(1\): the attempt that says the scene best is kept\n\n- t3 {2}footage\/CAM_002\.mp4 0:\d\d–0:30 {2}attempt 2 of 2 kept\n {2}dropped 0:\d\d–0:\d\d {2}"A slate before each take sorts the footage, and it fixes only them\."/);
+  // Run again: the same three takes, the same ids.
+  await ingestFootage(block, {}, adapters);
+  assert.deepEqual((await readTakes(block)).takes.map((take) => [take.id, take.start]), takes.map((take) => [take.id, take.start]));
+});
