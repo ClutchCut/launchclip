@@ -253,14 +253,14 @@ async function readJson(file) {
   try { return JSON.parse(await readFile(file, "utf8")); } catch { return null; }
 }
 
-export function listen(server, port) {
+export function listen(server, port, host = "127.0.0.1") {
   return new Promise((resolve, reject) => {
     const attempt = (candidate, left) => {
       server.once("error", (error) => {
         if (error.code === "EADDRINUSE" && candidate !== 0 && left > 0) attempt(candidate + 1, left - 1);
         else reject(error);
       });
-      server.listen(candidate, "127.0.0.1", () => { server.removeAllListeners("error"); resolve(server.address().port); });
+      server.listen(candidate, host, () => { server.removeAllListeners("error"); resolve(server.address().port); });
     };
     attempt(port, 20);
   });

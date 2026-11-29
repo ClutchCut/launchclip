@@ -3,14 +3,19 @@
 // (/review). It listens on 127.0.0.1 only, serves its own pages, the samples
 // it makes and a project's renders and screenshots, and nothing else. The
 // review page writes notes (src/studio/notes.js); every request that writes
-// must come from a page this server served.
+// must come from a page this server served. With --lan it also answers other
+// devices on the local network, and gives them the shoot sheet and nothing else.
 import { existsSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
 import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
+import { isBlock, readPlan } from "../shoot/block.js";
+import { shootSheet } from "../shoot/plan.js";
+import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport } from "../shoot/takes.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -43,6 +48,14 @@ export function hostAllowed(request, port) {
   return [`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host);
 }
 
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+/** This machine's addresses on the local network. */
+export function lanAddresses(interfaces = os.networkInterfaces()) {
+  return Object.values(interfaces).flat().filter((entry) => entry && entry.family === "IPv4" && !entry.internal).map((entry) => entry.address);
+}
+// What another device may ask for: the shoot sheet page, what it loads, and its data. Reads only.
+const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
+
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
 
 export async function renders(project) {
@@ -57,11 +70,15 @@ export async function renders(project) {
 }
 
 /** Project folders at or under the workspace (three levels down): [{key, dir}], key "." for the workspace itself. */
-export async function findProjects(workspace) {
+export const findProjects = (workspace) => findFolders(workspace, isProject);
+/** Shoot blocks at or under the workspace: folders with a shoot-plan.json. */
+export const findBlocks = (workspace) => findFolders(workspace, isBlock);
+
+async function findFolders(workspace, wanted) {
   const found = [];
   let budget = 2000;
   const walk = async (dir, left) => {
-    if (await isProject(dir)) found.push({ key: path.relative(workspace, dir).split(path.sep).join("/") || ".", dir });
+    if (await wanted(dir)) found.push({ key: path.relative(workspace, dir).split(path.sep).join("/") || ".", dir });
     if (!left) return;
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       if (!entry.isDirectory() || entry.name.startsWith(".") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
@@ -122,6 +139,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   const workspace = path.resolve(String(workspacePath));
   if (!(await stat(workspace).catch(() => null))?.isDirectory()) throw new Error(`${workspace} is not a folder`);
   const samples = await createSamples();
+  const lan = options.lan ? lanAddresses(adapters.interfaces) : [];
   let port = 0;
 
   const json = (response, status, value) => {
@@ -139,15 +157,51 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     return { key, dir };
   };
 
+  let saving = Promise.resolve();
+  const block = async (url) => {
+    const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
+    if (!found) throw fail(404, "no such shoot block");
+    return found;
+  };
+
   async function handle(request, response) {
-    if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     const url = new URL(request.url, `http://127.0.0.1:${port}`);
     const route = url.pathname;
     const reading = request.method === "GET" || request.method === "HEAD";
+    const remote = !LOOPBACK.has(request.socket.remoteAddress);
+    if (remote) {
+      if (!lan.some((address) => request.headers.host === `${address}:${port}`)) throw fail(403, "this server answers its own addresses only");
+      if (!reading || !LAN_ROUTES.test(route)) throw fail(403, "another device gets the shoot sheet only; everything else is on the computer running the studio");
+    } else if (!hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     if (!reading && !writeAllowed(request, port)) throw fail(403, "writes are accepted from the studio's own pages only");
 
     if (reading) {
       if (route === "/" || route === "/review") return file(PAGES, route === "/" ? "gallery.html" : "review.html", request, response);
+      if (route === "/shoot") return file(PAGES, "shoot.html", request, response);
+      if (route === "/api/shoot") {
+        const blocks = await findBlocks(workspace);
+        const key = url.searchParams.get("b") ?? blocks[0]?.key;
+        const block = blocks.find((entry) => entry.key === key);
+        const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
+        if (!block) return json(response, 200, { local: !remote, blocks: list, block: null });
+        // A plan that cannot be filmed is shown as its problems, not as a broken page.
+        const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
+        return json(response, 200, { local: !remote, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+      }
+      if (route === "/api/shoot/takes") {
+        const { dir } = await block(url);
+        const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
+        const { takes } = await readTakes(dir);
+        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.filter((video) => video.kind === "filmed").map((video) => ({ id: video.id, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
+      }
+      if (route.startsWith("/shoot/take/")) {
+        // A take is played from where it lies; only files the block's own takes.json names are served.
+        const { dir } = await block(url);
+        const take = (await readTakes(dir)).takes.find((entry) => entry.id === route.slice(12));
+        if (!take || !FOOTAGE.test(take.file)) throw fail(404, "no such take");
+        const target = takeFile(dir, take);
+        return file(path.dirname(target), path.basename(target), request, response);
+      }
       if (route.startsWith("/static/")) {
         const target = safeJoin(PAGES, route.slice(8));
         if (!target) throw fail(404, "not found");
@@ -195,6 +249,27 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       throw fail(404, "not found");
     }
 
+    if (request.method === "POST" && route === "/api/shoot/take") {
+      // The recording is streamed to the block as it arrives; one take is saved at a time so the list of takes is never written twice at once.
+      const { dir } = await block(url);
+      const mark = url.searchParams.get("mark") || null;
+      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), mark, type: request.headers["content-type"] }, request, adapters.takes));
+      saving = save.catch(() => {});
+      return json(response, 201, await save.catch((error) => { throw fail(error.status ?? 500, error.message); }));
+    }
+    const takeId = /^\/api\/shoot\/take\/(t\d+)$/.exec(route)?.[1];
+    if (takeId && request.method === "DELETE") {
+      const { dir } = await block(url);
+      return json(response, 200, await removeStudioTake(dir, takeId).catch((error) => { throw fail(error.status ?? 500, error.message); }));
+    }
+    if (request.method === "POST" && route === "/api/shoot/assign") {
+      const { dir } = await block(url);
+      let fields;
+      try { fields = JSON.parse((await body(request)).toString("utf8")); } catch { throw fail(400, "the assignment is not JSON"); }
+      const { take, target, mark } = fields ?? {};
+      if (typeof take !== "string" || (target !== undefined && typeof target !== "string")) throw fail(400, "an assignment names a take and where it goes");
+      return json(response, 200, await assignTake(dir, take, target, mark === undefined ? {} : { mark }).catch((error) => { throw fail(400, error.message); }));
+    }
     const { dir } = await project(url);
     if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)).catch((error) => { throw fail(error.status ?? 400, error.message); }) });
     if (request.method === "POST" && route === "/api/notes") {
@@ -218,12 +293,15 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   });
   const wanted = options.port == null ? STUDIO_PORT : Number(options.port);
   if (!Number.isInteger(wanted) || wanted < 0 || wanted > 65535) throw new Error("--port must be a port number");
-  port = await listen(server, wanted);
+  port = await listen(server, wanted, options.lan ? "0.0.0.0" : "127.0.0.1");
   const url = `http://127.0.0.1:${port}/`;
   const projects = await findProjects(workspace);
   const review = projects.length ? `${url}review${projects.length === 1 ? `?p=${encodeURIComponent(projects[0].key)}` : ""}` : null;
   if (options.open !== false) await (adapters.open ?? openBrowser)(review && projects.length === 1 ? review : url);
+  const blocks = await findBlocks(workspace);
+  const shootPath = blocks.length ? `shoot${blocks.length === 1 ? `?b=${encodeURIComponent(blocks[0].key)}` : ""}` : null;
   return {
+    shoot: shootPath && `${url}${shootPath}`, phone: shootPath && lan.length ? `http://${lan[0]}:${port}/${shootPath}` : null, lan: Boolean(options.lan),
     url, review, port, workspace, projects: projects.map((entry) => entry.key),
     close: async () => { await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }); await samples.close(); }
   };
@@ -233,6 +311,8 @@ export function formatStudioSummary(result) {
   return [
     `gallery: ${result.url}`,
     result.review ? `review:  ${result.review}${result.projects.length > 1 ? ` (${result.projects.length} projects)` : ""}` : `review:  no project under ${result.workspace} yet (a folder with storyboard.json or renders/)`,
+    ...(result.shoot ? [`shoot:   ${result.shoot}`] : []),
+    ...(result.phone ? [`phone:   ${result.phone} (the shoot sheet only, for devices on this network)`] : result.lan ? ["phone:   --lan is on, but this machine has no local network address or the folder has no shoot block"] : []),
     "notes left on the review page: launchclip notes list <project>",
     "Ctrl+C stops it"
   ].join("\n") + "\n";
