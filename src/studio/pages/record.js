@@ -218,7 +218,7 @@ export function mountRecorder(root, ctx) {
     const keysOf = (keys) => h("span", { class: "keys" }, keys.map((key) => h("kbd", {}, key)));
     const stepper = (label, value, less, more, keys) => h("div", { class: "set" }, h("small", {}, label), h("div", { class: "stepper" }, h("button", { class: "btn", type: "button", "aria-label": `${label}: less`, onclick: less }, "−"), h("b", {}, value), h("button", { class: "btn", type: "button", "aria-label": `${label}: more`, onclick: more }, "+")), keysOf(keys));
     const choice = (label, options, current, pick, key) => h("div", { class: "set" }, h("small", {}, label), h("div", { class: "chips" }, options.map(([value, text]) => h("button", { class: `chip${current === value ? " on" : ""}`, type: "button", "aria-pressed": String(current === value), onclick: () => pick(value) }, text))), keysOf([key]));
-    const pickDevice = (label, key, list) => h("label", { class: "set" }, h("small", {}, label), h("select", { class: "picker", disabled: state !== "idle", onchange: (event) => { prefs[key] = event.target.value; remember(); openCamera().catch(broke); } },
+    const pickDevice = (label, key, list) => h("label", { class: "set" }, h("small", {}, label), h("select", { class: "picker", disabled: state !== "idle", onchange: (event) => { prefs[key] = event.target.value; event.target.blur(); remember(); openCamera().catch(broke); } },
       list.map((device, index) => h("option", { value: device.deviceId, selected: (prefs[key] || stream?.[key === "camera" ? "getVideoTracks" : "getAudioTracks"]()[0]?.getSettings().deviceId) === device.deviceId }, device.label || `${label} ${index + 1}`))));
     ui.settings.replaceChildren(...[
       stepper("Speed", `${prefs.wpm} wpm`, () => act("slower"), () => act("faster"), ["[", "]"]),
@@ -237,7 +237,7 @@ export function mountRecorder(root, ctx) {
   const guideEl = h("i", { class: "tp-guide", hidden: true }, h("small", {}));
   const over = h("div", { class: "tp-over" });
   const view = h("main", { class: "tp" }, cam, h("i", { class: "tp-scrim" }), guideEl, over);
-  let clean = false, peekTimer = null;
+  let peekTimer = null;
   const aspect = sheet.aspect ?? "9:16";
 
   // The picture is placed so the part that is kept fills the window, whatever its shape, and the guide marks that part.
@@ -252,7 +252,7 @@ export function mountRecorder(root, ctx) {
   cam.addEventListener("loadedmetadata", placeGuide);
   cam.addEventListener("resize", placeGuide);
   // In the clean view the controls come back while the mouse moves, and go again when it rests.
-  const peek = () => { if (!clean) return; view.classList.add("peek"); clearTimeout(peekTimer); peekTimer = setTimeout(() => view.classList.remove("peek"), 2500); };
+  const peek = () => { if (!prefs.clean) return; view.classList.add("peek"); clearTimeout(peekTimer); peekTimer = setTimeout(() => view.classList.remove("peek"), 2500); };
   view.addEventListener("mousemove", peek);
 
   function set(key, value) { prefs[key] = value; remember(); paint(); }
@@ -262,7 +262,7 @@ export function mountRecorder(root, ctx) {
     if (action === "redo") return redo();
     if (action === "pickup") return pickup();
     if (action === "stop") return stop(() => paint());
-    if (action === "clean") { clean = !clean; view.classList.remove("peek"); return paint(); }
+    if (action === "clean") { view.classList.remove("peek"); return set("clean", !prefs.clean); }
     if (action === "fullscreen") return document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen?.().catch(() => { message = "This browser did not allow full screen for this window."; paint(); });
     if (action === "panel") return set("panel", !prefs.panel);
     if (action === "backdrop") return set("backdrop", prefs.backdrop === "black" ? "picture" : "black");
@@ -287,7 +287,7 @@ export function mountRecorder(root, ctx) {
     if (view.parentNode !== root) root.replaceChildren(view);
     if (cam.srcObject !== stream) cam.srcObject = stream;
     cam.classList.toggle("mirror", prefs.mirrorPreview);
-    view.className = `tp ${state}${clean ? " clean" : ""}${prefs.panel ? " open" : ""}${prefs.backdrop === "black" || !stream ? " black" : ""}${view.classList.contains("peek") ? " peek" : ""}`;
+    view.className = `tp ${state}${prefs.clean ? " clean" : ""}${prefs.panel ? " open" : ""}${prefs.backdrop === "black" || !stream ? " black" : ""}${view.classList.contains("peek") ? " peek" : ""}`;
     placeGuide();
 
     const back = h("a", { class: "tp-back", href: "?view=film", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("film"); } }, `← ${sheet.title}`);
@@ -305,7 +305,7 @@ export function mountRecorder(root, ctx) {
       h("span", { class: "tp-scene" }, `Scene ${at + 1} of ${scenes.length}`),
       h("div", { class: "progress", role: "presentation" }, scenes.map((entry, index) => h("i", { class: [index === at ? "on" : "", takes.some((take) => take.status === "assigned" && take.video === entry.item.video_id && take.scenes.includes(entry.item.scene_id)) ? "done" : ""].join(" ") }))),
       unsaved.length ? h("span", { class: `tp-saving${unsaved.some((entry) => entry.state === "failed") ? " failed" : ""}` }, unsaved.some((entry) => entry.state === "failed") ? "A take was not saved: open Settings" : "saving…") : null,
-      clean ? h("span", { class: "tp-clean-hint" }, "Move the mouse, or press F, for the controls") : null);
+      prefs.clean ? h("span", { class: "tp-clean-hint" }, "Move the mouse, or press F, for the controls") : null);
 
     ui.lines = h("div", { class: "tp-lines", style: { fontSize: `calc(${(prefs.size / DEFAULT_PREFS.size).toFixed(3)} * clamp(22px, 2.2vw + 2.6vh, 132px))` } }, sentences.map((text) => h("p", {}, text)));
     ui.count = h("div", { class: "tp-count", hidden: state !== "count" }, String(counting));
@@ -339,7 +339,7 @@ export function mountRecorder(root, ctx) {
   }
 
   const keys = (event) => {
-    const action = keyAction({ key: event.key, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, typing: /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) }, state, { clean });
+    const action = keyAction({ key: event.key, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, typing: /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) }, state, { clean: prefs.clean });
     if (!action) return;
     event.preventDefault();
     // A button that has the focus would also fire on Space: the key is the teleprompter's alone.
@@ -356,6 +356,8 @@ export function mountRecorder(root, ctx) {
   document.addEventListener("fullscreenchange", screened);
   frame = requestAnimationFrame(tick);
   loadTakes().then(paint, paint);
+  // Already allowed (a refresh mid-scene, say): the picture comes straight back, without a key.
+  navigator.permissions?.query({ name: "camera" }).then((camera) => { if (camera.state === "granted" && state === "off" && !gone) openCamera().catch(broke); }, () => {});
 
   return () => {
     gone = true;

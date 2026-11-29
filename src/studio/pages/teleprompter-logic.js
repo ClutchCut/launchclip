@@ -6,7 +6,7 @@
 export const SIZE = Object.freeze({ min: 28, max: 104, step: 6 });
 export const PACE = Object.freeze({ min: 90, max: 230, step: 10 });
 export const BACKDROPS = Object.freeze(["picture", "black"]);
-export const DEFAULT_PREFS = Object.freeze({ size: 56, wpm: 150, mode: "timed", mirrorText: false, mirrorPreview: true, backdrop: "picture", panel: false, camera: "", microphone: "", at: {} });
+export const DEFAULT_PREFS = Object.freeze({ size: 56, wpm: 150, mode: "timed", mirrorText: false, mirrorPreview: true, backdrop: "picture", panel: false, clean: false, camera: "", microphone: "", at: {} });
 
 const within = (value, range, fallback) => (Number.isFinite(Number(value)) ? Math.max(range.min, Math.min(range.max, Number(value))) : fallback);
 
@@ -24,6 +24,8 @@ export function readPrefs(raw) {
     mirrorPreview: stored.mirrorPreview === undefined ? d.mirrorPreview : Boolean(stored.mirrorPreview),
     backdrop: BACKDROPS.includes(stored.backdrop) ? stored.backdrop : d.backdrop,
     panel: Boolean(stored.panel),
+    // The clean view is remembered too: a window left on a prompter's display comes back as it was.
+    clean: Boolean(stored.clean),
     camera: typeof stored.camera === "string" ? stored.camera : "",
     microphone: typeof stored.microphone === "string" ? stored.microphone : "",
     at: stored.at && typeof stored.at === "object" && !Array.isArray(stored.at) ? stored.at : {}

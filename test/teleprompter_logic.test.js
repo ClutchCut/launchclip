@@ -8,7 +8,7 @@ test("preferences come back whole, in range and of their kind, whatever was stor
   assert.deepEqual(readPrefs("[1,2]"), { ...DEFAULT_PREFS });
   // The picture is behind the text unless plain black was chosen; the settings are collapsed until opened.
   assert.deepEqual([DEFAULT_PREFS.backdrop, DEFAULT_PREFS.panel, DEFAULT_PREFS.mirrorText, DEFAULT_PREFS.mirrorPreview], ["picture", false, false, true]);
-  const stored = { size: 80, wpm: 200, mode: "manual", mirrorText: true, mirrorPreview: false, backdrop: "black", panel: true, camera: "cam-1", microphone: "mic-1", at: { week: 3 } };
+  const stored = { size: 80, wpm: 200, mode: "manual", mirrorText: true, mirrorPreview: false, backdrop: "black", panel: true, clean: true, camera: "cam-1", microphone: "mic-1", at: { week: 3 } };
   assert.deepEqual(readPrefs(JSON.stringify(stored)), stored);
   // What an older page stored (no backdrop, no panel) keeps its settings and gains the defaults.
   assert.deepEqual(readPrefs(JSON.stringify({ size: 62, wpm: 160, mirrorText: true, at: { week: 1 } })), { ...DEFAULT_PREFS, size: 62, wpm: 160, mirrorText: true, at: { week: 1 } });
