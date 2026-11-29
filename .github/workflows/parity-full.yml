@@ -75,7 +75,7 @@ jobs:
 
   # The parity tests outside the per-module corpus: whole stories, finish
   # passes, backgrounds, looks and panels, camera moves, the footage-led
-  # fixtures and the caption presets. One job each, so none nears the time
+  # fixtures and the caption presets. A job each (backgrounds in three), so none nears the time
   # limit: as one job, stories, backgrounds and cameras ran past 60 minutes and
   # were cancelled every night before the camera stories started. The footage
   # fixtures also run on a pull request, because a module that sits over a
@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["footage and captions"]' || '["stories and finish passes", "backgrounds", "looks, panels, plates, lights and fonts", "cameras", "footage and captions"]') }}
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["footage and captions"]' || '["stories and finish passes", "backgrounds", "looks", "panels, plates, lights and fonts", "cameras", "footage and captions"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -110,10 +110,12 @@ jobs:
           npx remotion browser ensure
       - name: ${{ matrix.suite }}
         run: |
+          # The name pattern goes before the file: after it, node --test ignores it and runs the whole file.
           case "${{ matrix.suite }}" in
-            stories*) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: (story|finish) " ;;
-            backgrounds) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: background bg-" ;;
-            looks*) node scripts/test.mjs test/parity.test.js --test-name-pattern "parity: background (?!bg-)" ;;
+            stories*) node scripts/test.mjs --test-name-pattern="parity: (story|finish) " test/parity.test.js ;;
+            backgrounds) node scripts/test.mjs --test-name-pattern="parity: background bg-" test/parity.test.js ;;
+            looks) node scripts/test.mjs --test-name-pattern="parity: background look-" test/parity.test.js ;;
+            panels*) node scripts/test.mjs --test-name-pattern="parity: background (?!bg-|look-)" test/parity.test.js ;;
             cameras) node scripts/test.mjs test/parity_camera.test.js ;;
             footage*) node scripts/test.mjs test/footage_lane.test.js test/caption_presets.test.js ;;
           esac
