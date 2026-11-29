@@ -140,9 +140,10 @@ async function prepare(block, plan, entry, adapters) {
         if (whole) { await rm(path.join(assets, name), { force: true }); await link(take.file, path.join(assets, name)).catch(() => copyFile(take.file, path.join(assets, name))); } else await (adapters.join ?? joinTakes)([take], path.join(assets, name));
         names.push(name);
       }
-      brief.push(request.source === "draw" ? `- Under "${request.under}", draw: ${request.what} (${request.why}).`
-        : names.length ? `- Under "${request.under}", cut to ${names.join(" or ")}: ${request.what} (${request.why}).`
-          : `- Under "${request.under}" the plan asked for B-roll (${request.what}; ${request.why}) and none was filmed${request.source === "library" ? "; use footage from the library if it has some" : ""}: support the line with graphics instead.`);
+      const what = request.what.replace(/[.!]+$/, ""), why = request.why.replace(/[.!]+$/, "");
+      brief.push(request.source === "draw" ? `- Under "${request.under}", draw: ${what} (${why}).`
+        : names.length ? `- Under "${request.under}", cut to ${names.join(" or ")}: ${what} (${why}).`
+          : `- Under "${request.under}" the plan asked for B-roll (${what}; ${why}) and none was filmed${request.source === "library" ? "; use footage from the library if it has some" : ""}: support the line with graphics instead.`);
     }
   } else {
     // The script as written becomes the voiceover; make builds the pictures on it and writes no script of its own.

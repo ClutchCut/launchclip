@@ -9,6 +9,13 @@ test("a plan whose scenes say the script word for word passes, and seconds follo
   assert.deepEqual(errors, []);
   assert.equal(plan.videos[0].scenes[1].seconds, 4);
   assert.equal(plan.videos[0].scenes[1].broll[0].id, "b1");
+
+  // B-roll is numbered through a video, so two scenes' requests never share an id.
+  const two = samplePlan();
+  two.videos[0].scenes[2].broll = [{ what: "Hands on the scales", why: "the habit", under: "Weigh the hay", source: "film" }];
+  assert.deepEqual(validatePlan(two).plan.videos[0].scenes.flatMap((scene) => (scene.broll ?? []).map((request) => request.id)), ["b1", "b2"]);
+  two.videos[0].scenes[2].broll[0].id = "b1";
+  assert.match(validatePlan(two).errors.join("\n"), /video feed scene s3 b-roll b1: the id is used twice in this video/);
   assert.equal(plan.videos[1].scenes, undefined);
 });
 
