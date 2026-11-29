@@ -329,3 +329,81 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13.5px; } .sb-facts dt { color: var(--dim); } .sb-facts dd { margin: 0; }
 .sb-take { display: block; width: 100%; max-height: 30vh; border-radius: 10px; background: #000; }
 .sb-verdict { display: flex; gap: 8px; } .sb-verdict .btn { min-height: 40px; padding: 0 16px; } .sb-verdict .btn.on { background: #1d4a35; border-color: #2a6b4c; }
+
+/* ── On a phone ───────────────────────────────────────────────────────────────────────────────────────────────
+   A layout of its own, not the desktop one squeezed: everything a thumb presses is at least 44 px, the one main
+   action of a page is pinned at the bottom, panels stack under what they belong to, and key hints (there are no
+   keys) are gone. The second clause is a phone on its side. */
+@media (hover: none) { .shoot kbd { display: none; } }
+@media (max-width: 760px), (max-height: 500px) and (max-width: 950px) {
+  .shoot { --pin: calc(12px + env(safe-area-inset-bottom)); }
+  .shoot kbd { display: none; }
+  /* The bars: one row for the studio, one for the block, and the block's places in a row that scrolls sideways */
+  .shoot .bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 12px; }
+  .shoot .bar .brand { flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .shoot:not(.remote) .bar .brand span { display: none; }
+  .shoot .bar { gap: 4px; } .shoot .bar .tabs { flex: none; } .shoot .bar .tabs a { padding-inline: 8px; } .shoot .bar .picker { flex: 1; min-width: 96px; max-width: none; min-height: 44px; font-size: 15px; }
+  .shoot .tabs a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 12px; font-size: 14.5px; }
+  .blockbar { padding: 8px 12px 0; gap: 6px; }
+  .blockbar .which { flex-basis: 100%; gap: 0 12px; } .blockbar .which b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .blockbar .tabs { width: calc(100% + 24px); margin-inline: -12px; padding-inline: 12px; overflow-x: auto; flex-wrap: nowrap; border: 0; border-radius: 0; background: none; scrollbar-width: none; }
+  .blockbar .tabs::-webkit-scrollbar { display: none; }
+  .blockbar .tabs a { flex: 1 0 auto; justify-content: center; border-radius: 0; border-bottom: 2px solid transparent; }
+  .blockbar .tabs a[aria-current="page"] { background: none; border-bottom-color: var(--accent); color: var(--text); }
+  /* Anything pressed */
+  .shoot .btn, .shoot .chip, .shoot select, .shoot summary, .shoot label.btn { min-height: 44px; }
+  .shoot .btn { padding-inline: 16px; font-size: 15.5px; display: inline-flex; align-items: center; justify-content: center; }
+  .shoot .chip { padding-inline: 14px; font-size: 14px; display: inline-flex; align-items: center; }
+  .shoot summary { display: flex; align-items: center; }
+  .shoot .label, .direct small, .setup-card dt, .ask small, .sb-words small { font-size: 12px; }
+  /* The one main action of a page, where the thumb is */
+  /* A button that cannot be pressed is not put under the thumb: it stays where its reason is written. */
+  .step.next > .btn:not(:disabled), .ready .big:not(:disabled), .sb-top > .btn.primary { position: fixed; left: 12px; right: 12px; width: auto; justify-self: stretch; bottom: var(--pin); z-index: 20; min-height: 54px; font-size: 17px; border-radius: 14px; box-shadow: 0 8px 28px #000000b3; }
+  main.home:has(.step.next > .btn:not(:disabled)), main.takes:has(.ready .big:not(:disabled)), main.sb { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* A note being typed is never under the pinned button or the keyboard: while a field has the focus the button steps aside */
+  main.sb:has(textarea:focus) .sb-top > .btn.primary { display: none; }
+  /* Home */
+  main.home, main.takes, main.film, main.drafts { padding: 16px 12px 40px; gap: 20px; }
+  .step { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; gap: 6px 12px; } .step > .btn, .step > .donetag { grid-column: 2; justify-self: start; }
+  .row-actions .btn { flex: 1; }
+  /* Film */
+  .way { min-height: 0; padding: 18px; } .way .pair { grid-template-columns: 1fr; }
+  .drop { padding: 16px; } .drop .btn { flex: 1; }
+  /* Takes */
+  .need { grid-template-columns: minmax(0, 1fr); padding: 14px; } .need .play { width: 100%; height: 48px; }
+  .answers { display: grid; grid-template-columns: 1fr; } .answers .btn, .answers .picker { width: 100%; max-width: none; min-height: 48px; }
+  .tscene { grid-template-columns: minmax(0, 1fr) 48px; padding: 12px; } .tscene > b { grid-column: 1 / -1; } .tscene .how { grid-column: 1; white-space: normal; }
+  .tscene .btn.quiet { width: 48px; padding: 0; } .tscene .mark { min-width: 64px; } .tscene .other { gap: 8px; }
+  aside.ready { position: static; }
+  /* Shot list */
+  .sheet { padding: 16px 12px 60px; } .sheet-top { flex-wrap: wrap; } .sheet article blockquote { font-size: 17px; }
+  /* Cue cards */
+  .steps { grid-template-columns: 1fr 1.7fr 1fr; gap: 8px; padding: 10px 12px var(--pin); } .steps .btn { min-height: 56px; padding-inline: 8px; }
+  /* Storyboard and draft: the cards or the video first, at the width of the screen; the panel under them as a section of its own */
+  .sb-top { padding: 8px 12px; gap: 6px 12px; } .sb-back { min-height: 44px; display: inline-flex; align-items: center; } .sb-which { min-width: 0; flex-basis: 60%; } .sb-which b { font-size: 15px; }
+  .sb-scenes { padding: 12px; gap: 12px; } .sb-talk { padding: 16px 12px; overflow: visible; }
+  .sb-strip { --frame: min(62vh, 132vw); gap: 12px; scroll-snap-type: x mandatory; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+  .sb-scene { scroll-snap-align: start; max-width: 78vw; }
+  .sb-count a { display: inline-flex; align-items: center; min-height: 44px; }
+  .sb-verdict .btn { flex: 1; min-height: 48px; } .sb-change .btn { flex: 1; min-height: 46px; }
+  .sb-say textarea { font-size: 16px; } .sb-say .btn { min-height: 52px; }
+  .sb-take { max-height: 46vh; }
+  .dr-watch { gap: 14px; } .dr-screen { max-height: 62vh; margin-inline: auto; width: auto; max-width: 100%; }
+  .dr-item { min-height: 48px; }
+  /* The timeline, by touch: rows tall enough to tap, and a finger dragged along them moves through the video */
+  .dr-lane { grid-template-columns: minmax(0, 1fr); gap: 2px; } .dr-lane > small:empty { display: none; }
+  .dr-track { height: 50px; } .dr-ruler span { font-size: 12px; } .dr-block, .dr-voice { font-size: 13px; line-height: 38px; }
+  .dr-rows { touch-action: pan-y; }
+}
+/* A phone on its side: the bars scroll away with the page so what is left of the height is the page's */
+@media (max-height: 500px) and (max-width: 950px) {
+  .shoot .bar, .blockbar { position: static; }
+  /* The height is what is scarce: the block's name and its places share one row. */
+  .shoot .bar { padding-block: 2px; }
+  .blockbar { flex-wrap: nowrap; padding: 0 12px; gap: 12px; } .blockbar .which { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .blockbar .which span { overflow: hidden; text-overflow: ellipsis; }
+  .blockbar .tabs { width: auto; margin: 0; padding: 0; flex: none; }
+  .sb-top { padding-block: 2px; }
+  .sb-strip { --frame: 70vh; } .dr-screen { max-height: 78vh; }
+  .card { justify-content: flex-start; } .lines { font-size: clamp(20px, 4vw, 30px); }
+  .step.next > .btn:not(:disabled), .ready .big:not(:disabled), .sb-top > .btn.primary { left: auto; right: 12px; width: min(46vw, 320px); }
+}
