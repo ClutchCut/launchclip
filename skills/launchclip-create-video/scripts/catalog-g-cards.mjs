@@ -358,7 +358,9 @@ function resolveIconRow(params, ctx) {
     const labels = fitLabels(labelW, k, 50);
     const size = Math.min(...labels.map(l => l.size));
     const rowH = r2(Math.max(num * 1.05, Math.max(...labels.map(l => l.lines)) * size * 1.2) + padY * 2);
-    return withTitle(width, k, {mode: 'numbered', num, icon, gap, padY, labelW, labelSize: size, rowH, rule: u(2), height: r2(n * rowH + u(2) * (n + 1))});
+    // The numerals are set as large as the widest of them fits its column: a wide display face ("02" in a serif) broke over two lines at a fixed size.
+    const numSize = Math.min(...items.map((item, i) => fitText(check, `params.items[${item.index}]`, String(i + 1).padStart(2, '0'), {family: 'display', width: num, preferred: num * 0.86, min: num * 0.4}).size));
+    return withTitle(width, k, {mode: 'numbered', num, numSize, icon, gap, padY, labelW, labelSize: size, rowH, rule: u(2), height: r2(n * rowH + u(2) * (n + 1))});
   };
   const looks = iconRowLooks(b, {items, title});
   const original = width => {
@@ -476,7 +478,7 @@ const ICON_ROW_VIEWS = {
     const rows = [rule(0)];
     c.items.forEach((item, i) => {
       rows.push(flow(`${id}-item-${item.index}`, B.width, L.rowH, {...hidden, display: 'flex', alignItems: 'center', gap: L.gap}, [
-        flowText(null, L.num, {fontFamily: fonts.display, fontSize: r2(L.num * 0.86), lineHeight: '1', color: c.numberColor, whiteSpace: 'nowrap'}, String(i + 1).padStart(2, '0')),
+        flowText(null, L.num, {fontFamily: fonts.display, fontSize: L.numSize, lineHeight: '1', color: c.numberColor, whiteSpace: 'nowrap'}, String(i + 1).padStart(2, '0')),
         flowText(null, L.labelW, {fontFamily: fonts.body, fontWeight: 600, fontSize: L.labelSize, lineHeight: '1.2', color: c.labelColor}, item.label),
         item.icon ? flow(null, L.icon, L.icon, {}, [iconNode(item.icon, {size: L.icon, color: c.iconMuted})]) : null
       ].filter(Boolean)));

@@ -135,6 +135,12 @@ and run it again until it passes):
   `under` (copied exactly from that scene's lines) and its `source`: `film`
   only when the person can shoot it where they are filming, `draw` for
   numbers, diagrams and comparisons, `library` for footage they already have.
+- **Plan the graphics too.** A `draw` request is a graphic scene of the
+  finished video, planned before anything is filmed: write one for every
+  list, number, step or comparison a scene says (`what`: "the three steps as a
+  numbered list", `under`: the phrase it lands on). The storyboard then shows
+  the whole video at the plan stage, not only the lines to say, and whoever
+  builds the video makes each one the insert or panel scene on that phrase.
 - A faceless video has a script and no scenes.
 
 Good scenes: one to four sentences, short enough to say without a slip. Vary
