@@ -142,9 +142,16 @@ test("in a browser: the player runs inside a sandboxed frame with no origin of i
     await tab.evaluate(() => document.getElementById("preview").contentWindow.postMessage({ type: "launchclip:seek", time: 1.5 }, "*"));
     await tab.waitForFunction(() => window.got.some((message) => message.type === "launchclip:time" && message.time === 1.5), null, { timeout: 5000 });
     await tab.evaluate(() => document.getElementById("preview").contentWindow.postMessage({ type: "launchclip:play" }, "*"));
+    // The page stops for two seconds just after play, as a loaded machine can: the picture carries on from there, it does not jump to the end.
+    const player = tab.frames().find((frame) => frame !== tab.mainFrame());
+    await tab.waitForFunction(() => window.got.some((message) => message.type === "launchclip:time" && message.time > 1.5), null, { timeout: 5000 });
+    await player.evaluate(() => { const end = performance.now() + 2000; while (performance.now() < end) { /* busy */ } });
     await tab.waitForFunction(() => window.got.some((message) => message.type === "launchclip:ended"), null, { timeout: 10000 });
     const got = await tab.evaluate(() => window.got);
-    assert.ok(got.filter((message) => message.type === "launchclip:time").some((message) => message.time > 1.6 && message.time < 3), "it played on from where it was put");
+    const times = got.filter((message) => message.type === "launchclip:time").map((message) => message.time);
+    assert.ok(times.some((time) => time > 1.6 && time < 3), `it played on from where it was put (${times.map((time) => time.toFixed(2)).join(" ")})`);
+    const leaps = times.slice(times.indexOf(1.5) + 1).map((time, index, after) => time - (index ? after[index - 1] : 1.5));
+    assert.ok(Math.max(...leaps) <= 0.11, `no frame moved the clock more than a tenth of a second (${times.map((time) => time.toFixed(2)).join(" ")})`);
     assert.equal(got.at(-1).duration, 3);
     assert.deepEqual(errors, []);
   } finally {
