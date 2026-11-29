@@ -423,6 +423,7 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | names the series, chapter or topic for a stretch ("part two", "lesson three", "this week on"): heavy capitals up one edge of the frame, clear of the presenter [footage-led] | edge-type |
 | sets the scene with facts about the shot (the place, the date, the take, the gear): small labels type on in the corners. Not while cinema-bars shows a title or counter (both use the top of the safe area) [footage-led] | corner-notes |
 | a story, a memory or a cinematic stretch ("picture this", "years ago", "the story of"): dark bars crop the footage top and bottom, with a small title and a running timecode; on a higher track it can run under other overlays, or the whole video with slide "none" [footage-led] | cinema-bars |
+| the style or theme draws a border round the picture (a hairline with registration marks for editorial, a panel gutter for comic, a notched frame or brackets for sci-fi, a labelled letterbox for footage): put it on a higher track over a whole stretch; it stays on the edges, clear of the face and the captions [footage-led, motion, voiceover-motion] | frame |
 | tells a story with people ("meet Maya, a…", "imagine you're…", someone stuck or frustrated, then the product fixes it): animated characters from story.cast act it out in a set, with poses and expressions cued to words; the screen set plays a real capture [motion, voiceover-motion] | cast-scene |
 | puts the story in a place and no photo or clip of it is supplied (an office, a kitchen, a city street at night, a park at dusk, a beach, space): a drawn environment at day, dusk or night as the plate, with characters, cards or captions on higher tracks over it; story.world sets the video-wide place [motion, voiceover-motion] | world |
 | an illustrated story with a recurring cast and dialogue (a series, a heist, a customer story told in episodes) when story.cast lists characters with art: each line plays as a painted scene, the speaker's mouth on its words, a new pose per line, a name card when someone is introduced; only for characters with art in story.cast [motion, voiceover-motion] | sprite-scene |
@@ -980,6 +981,18 @@ params:
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: bars
 variants: solid (default), rule, feather
+
+### frame (keeps captions)
+A border round the whole picture in a theme's look: a hairline with registration marks, a comic panel gutter, a notched sci-fi frame, corner brackets, or a labelled letterbox. It sits on the frame's edges, so the face and the captions stay clear; on a higher track it can run a whole video.
+params:
+- variant: hairline|gutter|notched|brackets|letterbox (optional; default: the style's variants["frame"], else hairline)
+- color: line colour: paper (default; primary for notched and brackets)|primary|accent or #hex (≥ 3:1 on brand bg)
+- inset: px at 1080 from the edge to the line, 12–90 (default 36; the gutter's width for gutter, default 28)
+- label: letterbox only: a small tracked label at the top left ≤ 32 (uppercased)
+- sub: letterbox only: a second label at the top right ≤ 32
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: frame
+variants: hairline (default), gutter, notched, brackets, letterbox
 
 ### corner-notes (keeps captions)
 Footage-led: one to four small tracked labels type on in the corners of the safe area in turn, each with a short hairline: the place, the date, the take, the gear. Keeps the captions.
@@ -2964,6 +2977,7 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | masthead | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05) |
 | dolly-zoom | 1.8 s | 0 s | — | at ≤ scene − move − release − 0.2 s (move 1–2.5 s, default min(1.6, 0.6 × scene); release 0.3–1 s, push only) |
 | cinema-bars | 2 s | 0 s | scene − 1.4 s | — |
+| frame | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s |
 | corner-notes | 2 s | 0 s | — | at ≤ scene − 0.6 s − the typing time (per note: 0.22 s + pace × characters, 0.12 s between notes; pace 0.02–0.08 s, default 0.035) |
 | edge-type | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05) |
 | bar-word | 2 s | 0 s | scene − 1.3 s | at ≤ scene − 1.3 s − stagger × (letters − 1) (stagger 0–0.1 s, default 0.04) |

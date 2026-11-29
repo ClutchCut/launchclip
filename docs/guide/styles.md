@@ -107,7 +107,7 @@ launchclip style upgrade my-channel
 
 ## What you can control
 
-- **Colours and fonts:** your brand palette. Fonts come from a bundled set (Anton, Archivo Black, Bricolage Grotesque, Inter, Instrument Serif, JetBrains Mono, Space Grotesk, STIX Two, Syne, Unbounded), so videos render the same on any machine.
+- **Colours and fonts:** your brand palette. Fonts come from a bundled set of 39 open-licence families, so videos render the same on any machine. Besides the everyday faces (Anton, Inter, Instrument Serif, JetBrains Mono, Space Grotesk, Syne, Unbounded and more) it holds faces for themes: Bangers and Comic Neue (comic), Saira Stencil One (stencil), Caveat Brush (marker), Bodoni Moda and Abril Fatface (high-contrast serif), Krona One (wide), Press Start 2P and Silkscreen (pixel), and Share Tech Mono and IBM Plex Mono (technical). The studio gallery's Fonts tab shows each one.
 - **Motion feel (`motion.grammar`):**
   - `editorial`: the default; measured and clean.
   - `snappy`: fast, punchy, a touch of overshoot.
@@ -258,6 +258,17 @@ Or list the passes yourself:
 ```json
 "finish": [{ "pass": "grain", "amount": 0.05 }, { "pass": "aberration", "px": 1 }]
 ```
+
+Four passes give a theme its texture. Each is seeded (`seed`, 0 by default), so the same frame always comes out the same:
+
+| Pass | What it does | Settings |
+|---|---|---|
+| `scratches` | Thin vertical film scratches that come and go, mostly light, some dark. | `amount`, `density`, `width` (px at 1080) |
+| `dust` | Specks and short hairs, a new scatter every frame. | `amount`, `density`, `size` |
+| `photocopy` | Crushed contrast, boiling toner noise, dark specks and drum streaks. Made for light paper. | `amount`, `toner`, `streaks` |
+| `light-leak` | Warm light drifting in from the edges, screened over the picture. | `amount`, `colour`, `speed` |
+
+`node scripts/finish-sheet.mjs` draws every pass side by side.
 
 A video's own `finish` in its `storyboard.json` (a name or a list) replaces the pack's whole, and `"finish": []` turns it off for that video. The style pack's `look` and `background` work the same way: the pack fills them only when the video sets none.
 
