@@ -869,7 +869,35 @@ function phraseLines({ subject } = {}) {
  * probe summary ({usable, reasons, framing, headroom, head}) or null when
  * there is no cut-out (no runtime, no person, or several people).
  */
-export function subjectLines(subject, { profile = null } = {}) {
+// A head wider than this share of the video's frame leaves no room beside it: a card over the presenter is then
+// moved onto the face or dropped by tooling, so the planner is told to cut away instead.
+export const HEAD_FILLS_FRAME = 0.5;
+
+/**
+ * The share of the video frame's width the presenter's head takes once the
+ * recording fills the frame (cover): subject.head.w is a share of the
+ * recording's own width (subject.source). null when either is unknown.
+ */
+export function headShareOfFrame(subject, format) {
+  const head = subject?.head, source = subject?.source;
+  const width = Number(format?.width), height = Number(format?.height);
+  if (!(head?.w > 0) || !(source?.width > 0) || !(source?.height > 0) || !(width > 0) || !(height > 0)) return null;
+  const target = width / height, own = source.width / source.height;
+  // A wider recording keeps its height and loses its sides; a taller one keeps its width.
+  const shown = own > target ? source.height * target : source.width;
+  return (head.w * source.width) / shown;
+}
+
+// What the planner is told when the head fills the frame: nothing fits beside it, so every graphic cuts away or sits behind.
+function closeUpLines(subject, { profile = null, format = null } = {}) {
+  const share = headShareOfFrame(subject, format);
+  if (share === null || share <= HEAD_FILLS_FRAME) return [];
+  const ceiling = profile?.measures?.face_time?.p90;
+  const away = ceiling != null && ceiling < 1 ? ` Cut away for at least ${Math.round((1 - ceiling) * 100)}% of the runtime, in one or two inserts that each hold a whole thought.` : '';
+  return [`In this video's frame the presenter's head fills about ${Math.round(share * 100)}% of the width (a ${subject.source.width}×${subject.source.height} recording in a ${format.width}×${format.height} frame): nothing fits beside it. Plan no card over the presenter: a list, a figure, a title, a quote or an illustration is a full-frame insert ("insert": true, its line's treatment "insert"), never an overlay, which would cover the face.${away} Over the presenter use only the captions, a punch-in, frame furniture (cinema-bars, corner-notes) and scenes behind the presenter.`];
+}
+
+export function subjectLines(subject, { profile = null, format = null } = {}) {
   const share = Math.round((profile?.measures?.subject_effect_share?.p90 ?? SUBJECT_DENSITY.share) * 100);
   if (!subject?.usable) {
     const why = subject?.reasons?.length ? subject.reasons.join('; ') : 'the presenter cut-out is not available';
@@ -883,7 +911,8 @@ export function subjectLines(subject, { profile = null } = {}) {
     `A masthead keeps 60% of every letter clear of the head, or layout-check fails it: in a portrait Short that takes about 20% headroom (more with a kicker)${typeof subject.headroom === 'number' && subject.headroom < 0.2 ? `, and this recording has ${Math.round(subject.headroom * 100)}%: use another module` : ''}.`,
     'app-stage, phone-stage and a backdrop-swap backdrop show real product media from the asset inventory (screenshots, screen recordings, demo flows); never invent a screenshot. feed-frame shows counts only when the brief gives them.',
     'A checklist without a rect places itself beside the presenter (above the head, else on the chest) at a legible size; keep it to two or three short rows on a close shot.',
-    'Never put a front scene over the presenter\'s face for more than 0.3 s; layout-check fails it.'
+    'Never put a front scene over the presenter\'s face for more than 0.3 s; layout-check fails it.',
+    ...closeUpLines(subject, { profile, format })
   ];
 }
 
@@ -1025,7 +1054,7 @@ export function directionPrompt({ lane, format, profile = null, words, subject =
     ...(cast && !explainer ? section('Cast (the character kit)', directionCastLines(cast).map((line) => `- ${line}`)) : []),
     // explainer: a character-led explainer (kit/core/explainer.mjs): the map casts the characters that carry it.
     ...(explainer ? section('Characters carry the explainer (cast them here)', explainerDirectionLines().map((line) => `- ${line}`)) : []),
-    ...(lane === 'footage-led' ? section('Presenter', [subject?.usable ? `The presenter can be cut out (${subject.framing ?? 'unknown'} framing): split and framed layouts and behind-the-presenter scenes are available.` : 'No presenter cut-out: use full and insert layouts, or split on the base camera.']) : []),
+    ...(lane === 'footage-led' ? section('Presenter', [subject?.usable ? `The presenter can be cut out (${subject.framing ?? 'unknown'} framing): split and framed layouts and behind-the-presenter scenes are available.` : 'No presenter cut-out: use full and insert layouts, or split on the base camera.', ...closeUpLines(subject, { profile, format })]) : []),
     ...section('Narration lines (suggested intents)', ['Keep these lines unless two belong together or one holds two ideas; keep the word ranges exact.', '', ...hints.map((hint) => `- [${hint.words[0]}, ${hint.words[1]}] ${hint.intent}: "${hint.text.slice(0, 200)}" (${round2(hint.start)}–${round2(hint.end)} s)`)]),
     ...section('Example', [JSON.stringify(exampleDirection())])
   ];
@@ -1200,7 +1229,7 @@ export function planningPrompt({ tier = 'structured', lane, format, brand, words
     ...section('Satisfying motion (weight, piles and live numbers)', satisfyingLines().map((line) => `- ${line}`)),
     ...section('Interface scenes (ui-scene)', interfaceLines().map((line) => `- ${line}`)),
     ...(isShortFormat(format) ? section('Cover (Shorts)', coverLines().map((line) => `- ${line}`)) : []),
-    ...(lane === 'footage-led' ? section('Presenter (subject)', subjectLines(subject, { profile }).map((line) => `- ${line}`)) : []),
+    ...(lane === 'footage-led' ? section('Presenter (subject)', subjectLines(subject, { profile, format }).map((line) => `- ${line}`)) : []),
     ...(lane === 'footage-led' ? section('Footage layouts (sections)', layoutLines({ format })) : []),
     ...section('Phrase → module', ['Pick the module from what the line says:', '', '| The script… | Module |', '| --- | --- |', ...phraseLines({ subject: lane === 'footage-led' ? Boolean(subject?.usable) : false })]),
     ...moodSection(artDirection, available),
