@@ -73,6 +73,7 @@ test("the studio serves the shot list of each block, and a broken plan as its pr
   // The teleprompter and the file its decisions live in are served to the computer itself.
   for (const target of ["/static/record.js", "/static/teleprompter-logic.js"]) assert.equal((await get(target)).status, 200, target);
   const data = (await get("/api/shoot")).json;
+  assert.equal(data.access, "full");
   assert.deepEqual([data.local, data.blocks, data.block.sheet.setups.map((setup) => setup.items.length)], [true, [{ key: "week", name: "week" }], [2, 3]]);
   assert.equal((await get("/api/shoot?b=nope")).json.block, null);
   await writeFile(path.join(block, PLAN_FILE), "{");
@@ -90,7 +91,8 @@ test("with --lan another device gets the shot list, read-only, and nothing else"
   assert.equal(studio.phone, `http://${address}:${studio.port}/shoot?b=week`);
   const far = (target, options = {}) => request(address, studio.port, target, options);
   for (const target of ["/shoot", "/static/shoot.js", "/static/shoot.css", "/static/dom.js", "/static/studio.css"]) assert.equal((await far(target)).status, 200, target);
-  assert.equal((await far("/api/shoot")).json.local, false);
+  // Another device is told it has the list only, which is what the page then shows.
+  assert.deepEqual([(await far("/api/shoot")).json.local, (await far("/api/shoot")).json.access], [false, "list"]);
   for (const target of ["/", "/review", "/api/projects", "/api/project?p=video", "/media/renders/draft.mp4?p=video", "/static/review.js", "/api/catalogue", "/shoot/../review", "/static/shoot.js/../review.js"]) assert.equal((await far(target)).status, 403, target);
   assert.equal((await far("/api/shoot", { method: "POST", headers: { origin: `http://${address}:${studio.port}` } })).status, 403);
   // Another site's name pointed at this address is refused.
