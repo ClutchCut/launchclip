@@ -71,10 +71,36 @@ colours.
 
 ### Sound
 
-Every row in **Sound** plays: effect families, the twelve palettes, ambience
-beds and eight seconds of each music genre. A sound is made the first time
-you play it (a second or two for music) and kept while the studio runs. They
-need FFmpeg; without it each row says so.
+Every row in **Sound** plays: effect families, the twelve palettes (each on a
+short run of tick, pop, chime, whoosh and impact, so its character is heard),
+ambience beds and eight seconds of each music genre. A sound is made the first
+time it is needed and kept while the studio runs. They need FFmpeg; without it
+each row says so.
+
+Each row shows two things besides the name:
+
+- **Use for** (effect families): when the sound is meant to be used. It is not
+  a description of how it sounds.
+- **Measured**: what the sound actually is, taken from the audio itself: its
+  length, whether it is one hit, several or a swell, where its energy sits
+  (low, mid, bright), whether it is a tone or noise, and whether its pitch
+  rises or falls. A line in amber means the measurement contradicts the label
+  (a riser that does not rise, a tick that is not short).
+
+**If one sounds wrong, say so with one click.** The tick and the cross on each
+row mark it as sounding right or wrong; after a cross you can add a few words
+("this is a click, not a thud"). Flags are saved in the folder the studio was
+started in, as `GALLERY-FLAGS.json`, and your agent reads them with:
+
+```bash
+launchclip notes flags
+```
+
+```text
+1 flagged as wrong
+[wrong] sfx/snap: a soft bloop, not a snap
+    measured: 520 ms · one hit · mid · mixed
+```
 
 ### Your own presenter in the footage cards
 

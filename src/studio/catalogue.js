@@ -198,12 +198,14 @@ async function build() {
   const fontItems = Object.keys(fonts.FONT_REGISTRY).map((name) => ({ id: fonts.fontSlug(name), title: name, description: `${fonts.FONT_REGISTRY[name].generic ?? ""} · ${fonts.FONT_LICENSE}`.replace(/^ · /, ""), tags: ["font"], sample: template("font", fonts.fontSlug(name), 2.6, 4) }));
 
   const audio = (kind, name) => (haveFfmpeg ? { type: "audio", url: `/sample/${kind}/${encodeURIComponent(name)}.wav` } : missing("ffmpeg is not installed, so this sound cannot be made. Install it (brew install ffmpeg) and restart the studio."));
+  // An effect family's own text says when to use it, not what it sounds like; the card says so, and shows the measured sound beside it.
   const soundItems = [
-    ...sound.SFX_FAMILY_NAMES.map((id) => ({ id, title: id, description: families.FAMILY_BUILDERS[id]?.intent ?? "", tags: ["effect family"], sample: audio("sfx", id) })),
-    ...sound.SOUND_PALETTES.map((id) => ({ id, title: id, description: sound.SOUND_PALETTE_NOTES[id] ?? "", detail: "Plays the impact family in this palette.", tags: ["palette"], sample: audio("palette", id) })),
+    ...sound.SFX_FAMILY_NAMES.map((id) => ({ id, title: id, description: `Use for: ${families.FAMILY_BUILDERS[id]?.intent ?? ""}`, tags: ["effect family"], sample: audio("sfx", id) })),
+    ...sound.SOUND_PALETTES.map((id) => ({ id, title: id, description: `${sound.SOUND_PALETTE_NOTES[id] ?? ""}. Plays ${PALETTE_PHRASE.join(", ")} in this palette.`, tags: ["palette"], sample: audio("palette", id) })),
     ...sound.AMBIENCE_BEDS.map((id) => ({ id, title: id, description: sound.AMBIENCE_NOTES[id] ?? "", tags: ["ambience bed"], sample: audio("ambience", id) })),
-    ...sound.MUSIC_GENRES.map((id) => ({ id, title: id, description: `${MUSIC_PREVIEW_SECONDS} seconds of the built-in ${id} bed.`, tags: ["music genre"], sample: audio("music", id) }))
+    ...sound.MUSIC_GENRES.map((id) => ({ id, title: id, description: `${sound.GENRE_SPECS[id]?.note ?? ""} (${MUSIC_PREVIEW_SECONDS} s of the built-in bed)`, tags: ["music genre"], sample: audio("music", id) }))
   ];
+
 
   return {
     groups: [
@@ -231,6 +233,22 @@ async function build() {
 }
 
 export const MUSIC_PREVIEW_SECONDS = 8;
+// A palette is a timbre for every family, so it is heard on a few of them in a row, not on one.
+export const PALETTE_PHRASE = Object.freeze(["tick", "pop", "chime", "whoosh", "impact"]);
+const SOUND_KINDS = Object.freeze(["sfx", "palette", "ambience", "music"]);
+
+/**
+ * How a sound preview is made: the kit script's arguments and the file or
+ * files it writes that are the preview, for one kind and id. One place, so
+ * the id on a card and the audio behind it cannot drift apart.
+ */
+export function soundCommand(kind, id) {
+  if (kind === "sfx") return { args: ["--only", id], files: [`sfx/${id}.wav`] };
+  if (kind === "palette") return { args: ["--only", PALETTE_PHRASE.join(","), "--palette", id], files: PALETTE_PHRASE.map((family) => `sfx/${family}.wav`) };
+  if (kind === "ambience") return { args: ["--only", "click", "--ambience", id], files: [`ambience/${id}.wav`] };
+  if (kind === "music") return { args: ["--only", "click", "--bed", String(MUSIC_PREVIEW_SECONDS), "--genre", id], files: ["music/bed.wav"] };
+  throw gone("no such sound");
+}
 const TRANSITION_STORY = Object.freeze({ cut: 2.2, duration: 5 });
 const card = (id, start, end, textValue, icon, tone, extra = {}) => ({ id, module: "concept-card", start, end, params: { text: textValue, icon, tone }, ...extra });
 const story = (title, aspect, duration, rest) => ({ schema: "launchclip.story.v1", title, lane: "motion", format: { ...FORMATS[aspect], fps: 30, duration }, brand: structuredClone(BRAND), ...rest });
@@ -456,26 +474,56 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
     await writeFile(file, png(sheetPixels(null, { [name]: table[name] }, kind === "vfx" ? FX_TILE.effect : FX_TILE.wide)));
   }
 
-  // The kit script renders one thing per run: an effect family (in a palette), a few bars of a genre, or an ambience loop.
+  // The kit script renders the preview (soundCommand); several files (a palette's phrase) are joined with a short gap.
   async function audioSample(kind, name, file) {
     const sound = await core("sound/options.mjs");
     const lists = { sfx: sound.SFX_FAMILY_NAMES, palette: sound.SOUND_PALETTES, music: sound.MUSIC_GENRES, ambience: sound.AMBIENCE_BEDS };
     if (!lists[kind].includes(name)) throw gone("no such sound");
-    const run = { sfx: [["--only", name], `sfx/${name}.wav`], palette: [["--only", "impact", "--palette", name], "sfx/impact.wav"], music: [["--only", "click", "--bed", String(MUSIC_PREVIEW_SECONDS), "--genre", name], "music/bed.wav"], ambience: [["--only", "click", "--ambience", name], `ambience/${name}.wav`] }[kind];
+    const command = soundCommand(kind, name);
     const work = await mkdtemp(path.join(root, ".build-"));
     try {
-      await promisify(execFile)(process.execPath, [SYNTH_SCRIPT, work, ...run[0]], { maxBuffer: 1 << 26 });
-      await rename(path.join(work, run[1]), file);
+      await promisify(execFile)(process.execPath, [SYNTH_SCRIPT, work, ...command.args], { maxBuffer: 1 << 26 });
+      if (command.files.length === 1) { await rename(path.join(work, command.files[0]), file); return; }
+      const { decodeAudio, writeWavFile } = await import("../sfx/process.js");
+      const parts = [];
+      for (const part of command.files) { const { channels } = await decodeAudio(path.join(work, part)); parts.push(channels.length === 2 ? channels : [channels[0], channels[0]]); }
+      const gap = Math.round(0.28 * 48000), total = parts.reduce((sum, part) => sum + part[0].length + gap, 0);
+      const out = [new Float32Array(total), new Float32Array(total)];
+      let at = 0;
+      for (const part of parts) { out[0].set(part[0], at); out[1].set(part[1], at); at += part[0].length + gap; }
+      await writeWavFile(file, out, 48000);
     } finally {
       await rm(work, { recursive: true, force: true });
     }
   }
 
+  // What a sound measures as, and whether that fits its label; kept per sound for the life of the server.
+  const facts = new Map();
+  let measuring = Promise.resolve();
+  function soundFacts(kind, id) {
+    const key = `${kind}/${id}`;
+    if (!SOUND_KINDS.includes(kind) || !/^[a-z0-9][a-z0-9-]*$/.test(id)) return Promise.reject(gone("no such sound"));
+    if (!facts.has(key)) {
+      // One at a time: a screenful of rows must not start a dozen ffmpeg runs at once.
+      const made = (measuring = measuring.catch(() => {}).then(async () => {
+        const file = await api.file(kind, `${id}.wav`);
+        const [{ decodeAudio }, { checkSound, describeShape, soundShape, toMono }] = await Promise.all([import("../sfx/process.js"), import("./sound_facts.js")]);
+        const shape = soundShape(toMono((await decodeAudio(file)).channels));
+        return { kind, id, says: describeShape(shape, kind), problems: kind === "palette" ? [] : checkSound(kind, id, shape).problems, shape };
+      }));
+      facts.set(key, made);
+      made.catch(() => facts.delete(key));
+    }
+    return facts.get(key);
+  }
+
   const page = [".html", frameSample];
   const MAKERS = { parity: page, footage: page, captions: page, looks: page, style: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
 
-  return {
+  const api = {
     root, stats,
+    /** → {kind, id, says, problems, shape} for a sound, measured from the preview itself. */
+    facts: soundFacts,
     /** → the file, or throws (no such sample, or it could not be made). */
     async file(kind, name, options = { aspect: "p" }) {
       const maker = Object.hasOwn(MAKERS, kind) ? MAKERS[kind] : null;
@@ -501,4 +549,5 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
     },
     close: () => rm(root, { recursive: true, force: true })
   };
+  return api;
 }
