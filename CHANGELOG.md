@@ -12,6 +12,12 @@
   where it used to play one low impact. A tick and a cross on each row flag a
   sound as right or wrong with an optional few words; flags are saved as
   `GALLERY-FLAGS.json` and `launchclip notes flags` lists them.
+- Shoot blocks: a plan can say the shape of its videos (`"aspect": "9:16"`).
+  The shoot sheet and cue cards then say how to hold the camera, `launchclip
+  shoot make` gives the shape to every video, and a recording filmed the
+  other way round is measured: how much of the picture a crop keeps and how
+  much of it the presenter's head would fill, with what to do about it.
+
 - The studio gallery covers more of the kit and is lighter to use. New
   sections: styles (each built-in style's preview reel), text effects,
   backgrounds (WebGL ones included), end-card layouts, characters, fonts,
@@ -256,6 +262,17 @@
   its beat and so lands late (`late-beat`).
 
 ### Fixed
+
+- A talking head filmed close for a tall video no longer comes out as a bare
+  face. The planner is told when the presenter's head fills the video's frame
+  and plans full-frame inserts instead of cards over the presenter, and a
+  list, figure, title or illustration that tooling would have dropped for
+  covering the face takes the frame as an insert (`face: tooling … became a
+  full-frame insert`). Cards drawn for the recording itself (a callout, a
+  lower third) are still dropped.
+- `launchclip shoot ingest` no longer stops on a clip with no sound (a screen
+  recording, a muted B-roll shot): it is sorted by its file name instead of
+  being sent to the transcriber.
 
 - `launchclip shoot ingest`: a take that runs through several scenes with no
   slate between them is cut in the pause and each part filed under its own

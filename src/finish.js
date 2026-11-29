@@ -1906,11 +1906,12 @@ export async function repairLayout(ctx, layout, { resolveOptions, infos = async 
     // presenter plays under where it was; that beats failing the render
     // after the paid plan over one card.
     const before = storyboard;
-    const cleared = fitFaceClear(storyboard, { ...resolveOptions(), infos: await infos(), behind: true, drop: true, only: faces });
-    if (cleared.moved.length || cleared.behind.length || cleared.dropped.length) {
+    const cleared = fitFaceClear(storyboard, { ...resolveOptions(), infos: await infos(), behind: true, drop: true, insert: true, only: faces });
+    if (cleared.moved.length || cleared.behind.length || cleared.dropped.length || cleared.inserted.length) {
       storyboard = cleared.storyboard;
       if (cleared.moved.length) changes.push(`face: tooling ${cleared.moved.join("; ")}`);
       changes.push(...cleared.behind.map((entry) => `face: tooling ${entry}`));
+      changes.push(...cleared.inserted.map((entry) => `face: tooling ${entry}`));
       changes.push(...cleared.dropped.map((entry) => `face: tooling ${entry}`));
       if (cleared.dropped.length) { storyboard = structuredClone(storyboard); changes.push(...tidyAfterDrop(storyboard)); }
     }
