@@ -174,6 +174,10 @@ slates, and assigns each take: by slate, else by the words said, with B-roll
 going to the request its slate, file name or spoken description fits. Takes
 recorded in the teleprompter are already assigned.
 
+A take that runs on through several scenes is cut between them, and a scene
+started again inside one take keeps the attempt that says it best; the report
+lists what was dropped ("Started again inside a take").
+
 Read the report. **Never settle an ambiguous take by guessing**: tell the
 person which takes are unclear and what was heard, and ask, or point them at
 the **Takes** view of the studio, where each can be played and placed. Then:
