@@ -25,7 +25,7 @@ import { makeGenerateSpecs, makeGenerator } from "./generate.js";
 import { MAX_ASSET_PROVIDER_CONCURRENCY, assetProviderConcurrency, assetProviderTimeoutMs, createCommandAssetProvider } from "../asset_provider_cmd.js";
 import { CONSTRAINTS_FILE, PROJECT_CONSTRAINTS_FILE, constrainProvider, constraintsDocument, hasConstraints, loadConstraints, neverUseMatcher, storySrc } from "../constraints.js";
 import { mediaNotesLine } from "../inventory_notes.js";
-import { checkStoryboard, fixedInputs, planStoryboard, resolveChecked, styleBrand } from "../storyboard_planner.js";
+import { checkStoryboard, fixedInputs, isNearMiss, planStoryboard, resolveChecked, styleBrand } from "../storyboard_planner.js";
 import { captionBandWarnings, settleCaptionBand } from "../caption_band_fit.js";
 import { markProvided } from "../provided_files.js";
 import { directionJson, withSubjects } from "@launchclip/core/direction.mjs";
@@ -1740,7 +1740,12 @@ async function planStage(ctx) {
   };
   // The planner's own tooling for a character story, for a storyboard changed after the plan (a retake): the map's actions keep their cues.
   if (pinned && plan.direction) ctx.storyTidy = (candidate) => placeActions(candidate, { direction: plan.direction, words: ctx.words }).storyboard;
-  if (!recheck.ok) throw new Error(`the storyboard failed its checks after make filled in audio:\n- ${recheck.errors.slice(0, 10).join("\n- ")}`);
+  // The planner keeps a plan whose only findings are near misses (a note of the direction map, a cadence band)
+  // and ships it with them as warnings. This last check is no stricter: only a finding that stops the video
+  // being built fails the stage, and the near misses stay warnings.
+  const blocking = recheck.errors.filter((entry) => !isNearMiss(entry));
+  if (blocking.length) throw new Error(`the storyboard failed its checks after make filled in audio:\n- ${blocking.slice(0, 10).join("\n- ")}`);
+  for (const entry of recheck.errors) if (!report.warnings.includes(entry)) report.warnings.push(entry);
   await writeJson(storyFile, story);
   // Each line that says a script point carries its fact as the line's subject (docs/EXPLAINER_CLAIMS_RFC.md §3.1).
   if (plan.direction) await writeFile(directionFile, directionJson(withSubjects(plan.direction, ctx.words, ctx.script?.points)));
