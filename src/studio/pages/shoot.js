@@ -117,7 +117,8 @@ async function assign(take, change) {
 function takeRow(take, videos) {
   const current = take.status !== "assigned" ? "" : take.broll ? `${take.video}/broll/${take.broll}` : `${take.video}/${take.scenes.join("+")}`;
   const options = [h("option", { value: "", disabled: true, selected: !current && take.by !== "hand" }, "Where does it go?"),
-    ...videos.map((video) => h("optgroup", { label: video.title },
+    // Grouped by video, the take's own video first: "Scene 1" alone does not say whose.
+    ...[...videos].sort((a, b) => (b.id === take.video) - (a.id === take.video) || a.n - b.n).map((video) => h("optgroup", { label: `Video ${video.n} · ${video.title}` },
       video.scenes.map((scene, index) => h("option", { value: `${video.id}/${scene.id}`, selected: current === `${video.id}/${scene.id}` }, `Scene ${index + 1}: ${scene.lines.slice(0, 60)}`)),
       current && current.includes("+") && current.startsWith(`${video.id}/`) ? h("option", { value: current, selected: true }, `Scenes ${take.scenes.join(", ")} in one take`) : null,
       video.broll.map((request) => h("option", { value: `${video.id}/broll/${request.id}`, selected: current === `${video.id}/broll/${request.id}` }, `B-roll: ${request.what.slice(0, 60)}`)))),
@@ -132,6 +133,7 @@ function takeRow(take, videos) {
     h("header", {}, h("b", {}, take.id), h("span", {}, `${take.file} · ${stamp(take.start)}–${stamp(take.end)}`), take.status === "assigned" ? h("span", { class: "by" }, take.by === "hand" ? "set by hand" : take.by === "studio" ? "recorded here" : `by ${take.by}`) : null),
     h("p", { class: "heard" }, take.heard ? `“${take.heard}”` : "(no speech)"),
     take.why ? h("p", { class: "why" }, take.why) : null,
+    take.attempts ? h("p", { class: "tries" }, `Attempt ${take.attempts.kept} of ${take.attempts.count} in this recording is used. Dropped: ${take.attempts.dropped.map((attempt) => `${stamp(attempt.start)}–${stamp(attempt.end)} “${attempt.heard}”`).join("; ")}`) : null,
     h("div", { class: "actions" }, play,
       h("select", { class: "picker", "aria-label": `Where take ${take.id} goes`, onchange: (event) => assign(take.id, { target: event.target.value }).catch(showError) }, options),
       take.status === "assigned" && !take.broll ? ["good", "redo", "pickup"].map((mark) => h("button", { class: `btn mark ${take.mark === mark ? "on" : ""}`, type: "button", title: mark === "good" ? "Use this take" : mark === "redo" ? "Do not use this take" : "A part said again: used after the main take", onclick: () => assign(take.id, { mark: take.mark === mark ? null : mark }).catch(showError) }, mark)) : null));
