@@ -132,6 +132,8 @@ export function takesReport(plan, takes, context = {}) {
     videos, ambiguous: list("ambiguous"), unmatched: list("unmatched"), missing,
     // Takes that held more than one attempt at their scene: which was kept and what was cut off.
     retakes: takes.filter((take) => take.status === "assigned" && take.attempts).map((take) => ({ id: take.id, file: take.file, start: take.start, end: take.end, ...take.attempts })),
+    // Takes whose ends held words that are not the scene's (talk before it, a sentence begun after it): what was cut off.
+    trimmed: takes.filter((take) => take.status === "assigned" && take.trimmed).map((take) => ({ id: take.id, file: take.file, start: take.start, end: take.end, ...take.trimmed })),
     broll_missing: broll.filter((request) => request.source === "film" && !request.takes.length), broll,
     ready: videos.filter((video) => video.ready).map((video) => video.id)
   };
@@ -158,6 +160,10 @@ export function formatIngest(report) {
   if (report.retakes?.length) {
     lines.push("", `## Started again inside a take (${report.retakes.length}): the attempt that says the scene best is kept`, "");
     for (const take of report.retakes) lines.push(`- ${take.id}  ${at(take)}  attempt ${take.kept} of ${take.count} kept`, ...take.dropped.map((attempt) => `  dropped ${clock(attempt.start)}–${clock(attempt.end)}  "${attempt.heard}"`));
+  }
+  if (report.trimmed?.length) {
+    lines.push("", `## Cut off the ends (${report.trimmed.length}): words that are not the scene's`, "");
+    for (const take of report.trimmed) lines.push(`- ${take.id}  ${at(take)}${take.before ? `  before: "${take.before}"` : ""}${take.after ? `  after: "${take.after}"` : ""}`);
   }
   if (report.missing.length) lines.push("", `## Still to film (${report.missing.length})`, "", ...report.missing.map((key) => `- ${key}`));
   if (report.broll_missing.length) lines.push("", `## B-roll still to film (${report.broll_missing.length})`, "", ...report.broll_missing.map((request) => `- video ${request.n}, b-roll ${request.slate_n}: ${request.what}`));

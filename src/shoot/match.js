@@ -144,6 +144,8 @@ const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, s
 // A scene's run of words must be at least this long to count; fewer is a phrase two scenes happen to share.
 const RUN_WORDS = 3;
 const PAD = Object.freeze({ BEFORE: 0.2, AFTER: 0.3 });
+// Words outside a scene's own are cut off a take only when there are at least this many: one stray word may be a mishearing.
+const TRIM_WORDS = 2;
 
 /** One token of a line as it is compared with a transcript: "forty" and "40" are the same word. */
 const same = (token) => (token in NUMBERS ? String(NUMBERS[token]) : token);
@@ -219,6 +221,25 @@ export function bestAttempt(words, scene) {
   return { from: attempts[kept].from, to: attempts[kept].to, attempts, kept };
 }
 
+/**
+ * Where a scene's own words start and stop inside a take. Talk before the
+ * scene ("okay, going again") and a sentence begun after it are not the scene:
+ * they are cut off, but only when the scene's opening or closing words were
+ * plainly heard and at least two other words lie beyond them, so a misheard
+ * first or last word is never cut. → {from, to} (word indexes, to exclusive)
+ */
+export function sceneSpan(words, scene) {
+  const tokens = tokensOf(words), lines = linesOf(scene.lines);
+  let from = 0, to = words.length;
+  if (lines.length < 2) return { from, to };
+  const said = tokens.map((token, index) => ({ token, index })).filter((entry) => entry.token);
+  const first = said.findIndex((entry, i) => entry.token === lines[0] && said[i + 1]?.token === lines[1]);
+  if (first >= TRIM_WORDS) from = said[first].index;
+  const last = said.findLastIndex((entry, i) => entry.token === lines.at(-1) && said[i - 1]?.token === lines.at(-2));
+  if (last !== -1 && said.length - 1 - last >= TRIM_WORDS) to = said[last].index + 1;
+  return from < to ? { from, to } : { from: 0, to: words.length };
+}
+
 const quote = (words) => words.slice(0, 14).map((word) => word.text ?? word.word).join(" ") + (words.length > 14 ? " …" : "");
 
 /**
@@ -241,9 +262,13 @@ export function sortTake(piece, plan) {
   const single = (from, to, sceneId, by) => {
     const scene = video.scenes.find((entry) => entry.id === sceneId);
     const words = piece.words.slice(from, to);
-    const best = bestAttempt(words, scene);
+    const attempt = bestAttempt(words, scene);
+    // Inside the attempt kept, only the scene's own words: not what was said before it or begun after it.
+    const own = sceneSpan(words.slice(attempt.from, attempt.to), scene);
+    const best = { ...attempt, from: attempt.from + own.from, to: attempt.from + own.to };
     const kept = words.slice(best.from, best.to);
-    const take = { ...spans(from + best.from, from + best.to), slate: by === "slate" ? piece.slate : null, heard: quote(kept), status: "assigned", by, video: video.id, scenes: [scene.id], broll: null, score: Math.round(share(scene.lines, tokens.slice(from + best.from, from + best.to)) * 100) / 100, why: null, candidates: [] };
+    const outside = { before: own.from > 0 ? quote(words.slice(attempt.from, best.from)) : null, after: best.to < attempt.to ? quote(words.slice(best.to, attempt.to)) : null };
+    const take = { ...(outside.before || outside.after ? { trimmed: outside } : {}), ...spans(from + best.from, from + best.to), slate: by === "slate" ? piece.slate : null, heard: quote(kept), status: "assigned", by, video: video.id, scenes: [scene.id], broll: null, score: Math.round(share(scene.lines, tokens.slice(from + best.from, from + best.to)) * 100) / 100, why: null, candidates: [] };
     if (best.attempts.length > 1) take.attempts = { count: best.attempts.length, kept: best.kept + 1, dropped: best.attempts.filter((_, index) => index !== best.kept).map((attempt) => ({ ...spans(from + attempt.from, from + attempt.to), heard: quote(words.slice(attempt.from, attempt.to)) })) };
     return take;
   };

@@ -305,6 +305,11 @@ scenes of a video is cut between them, in the pause, and each part goes to
 its own scene. If it cannot be cut cleanly (a scene trails off half said), the
 whole take is listed as ambiguous for you to place.
 
+**Talked before or after the scene?** Words at the ends of a take that are
+not the scene's ("okay, going again", a sentence you began and dropped) are
+cut off, and the report lists what was cut. One stray word is left alone: it
+may be a mishearing.
+
 **Started a scene again?** When a take holds two attempts at its scene (you
 stumble, stop, and start the scene from its first words), the attempt that
 says the scene best is kept and the other is cut off. The report and the

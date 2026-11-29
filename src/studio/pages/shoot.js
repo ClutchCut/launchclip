@@ -133,6 +133,7 @@ function takeRow(take, videos) {
     h("header", {}, h("b", {}, take.id), h("span", {}, `${take.file} · ${stamp(take.start)}–${stamp(take.end)}`), take.status === "assigned" ? h("span", { class: "by" }, take.by === "hand" ? "set by hand" : take.by === "studio" ? "recorded here" : `by ${take.by}`) : null),
     h("p", { class: "heard" }, take.heard ? `“${take.heard}”` : "(no speech)"),
     take.why ? h("p", { class: "why" }, take.why) : null,
+    take.trimmed ? h("p", { class: "tries" }, `Cut off, not this scene's words: ${[take.trimmed.before ? `before, “${take.trimmed.before}”` : null, take.trimmed.after ? `after, “${take.trimmed.after}”` : null].filter(Boolean).join("; ")}`) : null,
     take.attempts ? h("p", { class: "tries" }, `Attempt ${take.attempts.kept} of ${take.attempts.count} in this recording is used. Dropped: ${take.attempts.dropped.map((attempt) => `${stamp(attempt.start)}–${stamp(attempt.end)} “${attempt.heard}”`).join("; ")}`) : null,
     h("div", { class: "actions" }, play,
       h("select", { class: "picker", "aria-label": `Where take ${take.id} goes`, onchange: (event) => assign(take.id, { target: event.target.value }).catch(showError) }, options),

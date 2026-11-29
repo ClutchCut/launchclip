@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { bestAttempt, sceneRuns, sortTake } from "../src/shoot/match.js";
+import { bestAttempt, sceneRuns, sceneSpan, sortTake } from "../src/shoot/match.js";
 import { PLAN_FILE, SHOOT_PLAN_SCHEMA, checkPlan } from "../src/shoot/plan.js";
 import { REPORT_FILE, ingestFootage, readTakes } from "../src/shoot/takes.js";
 
@@ -86,6 +86,27 @@ test("a scene started again inside one take keeps the attempt that says it best,
   assert.equal(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one. A slate before each take um"), s3).kept, 0);
   assert.equal(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one. A slate before each take sorts the footage, and it fixes only the first one."), s3).kept, 1);
   assert.deepEqual(bestAttempt(said("A slate before each take sorts the footage, and it fixes only the first one."), s3).attempts, []);
+});
+
+test("words that are not the scene's are cut off the ends of a take: talk before it, a sentence begun after it", () => {
+  const take = piece("Okay, going again. |1| The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. |0.6| The people who");
+  const [got, ...rest] = sortTake(take, PLAN);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([got.status, got.scenes, got.score], ["assigned", ["s2"], 1]);
+  assert.deepEqual(got.trimmed, { before: "Okay, going again.", after: "The people who" });
+  const first = take.words.findIndex((word) => word.text === "The"), last = take.words.findIndex((word) => word.text === "sofa.");
+  assert.deepEqual([got.start, got.end], [r(take.words[first].start - 0.2), r(take.words[last].end + 0.3)]);
+  assert.equal(got.heard, "The trick is one shoot sheet. Everything at the desk first, then everything on …");
+
+  const s2 = SHEET.scenes[1];
+  // One stray word at an end may be a mishearing: it stays. So does everything when the scene's own last words were not heard.
+  for (const text of ["Right. The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. Yes.", "The trick is one shoot sheet. Everything at the desk first, then everything on the couch you know"]) {
+    const words = said(text);
+    assert.deepEqual(sceneSpan(words, s2), { from: 0, to: words.length }, text);
+  }
+  // A slated take is trimmed the same way.
+  const slated = sortTake(piece("I film ten videos in forty minutes. |1| Was that okay", { video: 1, kind: "scene", n: 1 }), PLAN)[0];
+  assert.deepEqual([slated.by, slated.trimmed], ["slate", { before: null, after: "Was that okay" }]);
 });
 
 test("a phrase two scenes share is not a change of scene", () => {
