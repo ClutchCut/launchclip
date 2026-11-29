@@ -298,7 +298,8 @@ template. What the library has for a person on camera:
 | a turn, a warning, a change of mood | a light on the person: `light-low-key`, `light-rim`, `light-spot`, `light-golden-hour`, … | needs the matte; one at a time |
 | a place, a date, a label for the scene | `corner-notes`, `cinema-bars`, `lower-third` | quiet; they dress, they do not explain |
 | a phrase to sit beside the person | `edge-type`, `footage-callout` | at the edge, off the face |
-| a list, a number, a comparison | a full-frame **insert** (`"insert": true`): `item-list`, `count-up`, `compare` … | items land on their words |
+| a list of things named one by one | a full-frame **insert** (`"insert": true`): `icon-row` with `"variant": "list"` and `"surface": "plate"` (large numerals, a rule under each row, free type), or `item-list` | one item for each thing said, each `at` its word; a title that finishes the sentence ("AI is moving into") |
+| a number, a comparison | an insert: `count-up`, `compare` … | the figure lands on its word |
 | B-roll the person filmed | a `media-window` or a clip insert | under the phrase in `brief.md` |
 
 Rules that decide whether it passes:
