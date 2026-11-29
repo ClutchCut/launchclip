@@ -300,6 +300,25 @@ Video 3 (gate) The gate latch trick: every scene has a take
 Ready to make: feed, gate.
 ```
 
+**Forgot the slate, or ran straight on?** A take that runs through several
+scenes of a video is cut between them, in the pause, and each part goes to
+its own scene. If it cannot be cut cleanly (a scene trails off half said), the
+whole take is listed as ambiguous for you to place.
+
+**Talked before or after the scene?** Words at the ends of a take that are
+not the scene's ("okay, going again", a sentence you began and dropped) are
+cut off, and the report lists what was cut. One stray word is left alone: it
+may be a mishearing.
+
+**Started a scene again?** When a take holds two attempts at its scene (you
+stumble, stop, and start the scene from its first words), the attempt that
+says the scene best is kept and the other is cut off. The report and the
+Takes view say which was dropped and what it said. A stumble you correct
+mid-sentence, without going back to the start of the scene, is left in the
+take: the recording edit inside `launchclip shoot make` removes repeated
+phrases and false starts, as it does for any raw recording. Takes recorded in
+the teleprompter are not transcribed here, so they rely on that edit too.
+
 **Nothing is guessed.** A take is *ambiguous* when two videos say the same
 line, when only part of a scene was heard, or when the slate names one scene
 and the words are plainly another. An ambiguous or unmatched take is used for

@@ -192,7 +192,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const { dir } = await block(url);
         const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
         const { takes } = await readTakes(dir);
-        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.filter((video) => video.kind === "filmed").map((video) => ({ id: video.id, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
+        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed").map(({ video, n }) => ({ id: video.id, n, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
       }
       if (route.startsWith("/shoot/take/")) {
         // A take is played from where it lies; only files the block's own takes.json names are served.

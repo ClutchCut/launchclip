@@ -247,6 +247,17 @@
   cadence format's `pace`). The motion check warns when a move starts on
   its beat and so lands late (`late-beat`).
 
+### Fixed
+
+- `launchclip shoot ingest`: a take that runs through several scenes with no
+  slate between them is cut in the pause and each part filed under its own
+  scene (it was filed whole under one, and the other scene reported missing);
+  one that cannot be cut cleanly is listed as ambiguous. A scene started again
+  inside one take keeps the attempt that says it best, and the report and the
+  studio's Takes view say what was dropped. Numbers match whether they are
+  written as words or digits. The Takes view lists where a take can go by
+  video.
+
 ## 0.3.0 - 2026-11-16
 
 ### Highlights
