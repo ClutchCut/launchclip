@@ -1,20 +1,59 @@
-// The shoot sheet of a block, two ways: Cards (one scene a screen, for the
-// person filming) and Sheet (the whole block on one page, which also prints).
-// It only reads; ticking a scene off is remembered in this browser.
+// The Shoot section of the studio: one block (a sitting of several videos)
+// at a time. This file is the shell every device gets: the block's row under
+// the studio's bar, the cue cards (one scene a screen) and the shoot sheet
+// (the whole block on a page that prints). The views that change things
+// (the block home, Film, the teleprompter, Takes, Drafts) are loaded on the
+// computer running the studio only; another device is given the cue cards.
 import { h, icon } from "/static/dom.js";
 
-const root = document.getElementById("root"), picker = document.getElementById("block"), views = document.getElementById("views");
+const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
 const query = new URLSearchParams(location.search);
-let data = null, sheet = null, steps = [], at = 0, view = ["sheet", "takes", "record"].includes(query.get("view")) ? query.get("view") : "cards";
+const LOCAL_VIEWS = ["overview", "film", "takes", "drafts", "teleprompter"], ANY_VIEWS = ["cards", "sheet"];
+let data = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
 
-const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
+export const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 const store = {
   key: () => `launchclip.shoot.${data.block.key}`,
   read() { try { return JSON.parse(localStorage.getItem(this.key())) ?? {}; } catch { return {}; } },
   write(value) { try { localStorage.setItem(this.key(), JSON.stringify(value)); } catch { /* a private window: ticks last until the page closes */ } }
 };
-let memory = { done: {}, at: 0 };
 
+/** Go to a view of the block. The address keeps it, so a refresh or the back button lands in the same place. */
+function setView(next, { replace = false } = {}) {
+  view = next;
+  const url = new URL(location.href);
+  url.searchParams.set("view", view);
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+  paint();
+}
+addEventListener("popstate", () => { view = new URLSearchParams(location.search).get("view"); if (data) { settleView(); paint(); } });
+
+function settleView() {
+  const allowed = data.local ? [...LOCAL_VIEWS, ...ANY_VIEWS] : ANY_VIEWS;
+  // Without a plan there is nothing to film from: the block home says what is missing.
+  if (!sheet) view = data.local ? "overview" : "cards";
+  else if (!allowed.includes(view)) view = data.local ? "overview" : "cards";
+}
+
+// The block's own row, under the studio's bar: which block, where it stands, and its places.
+function paintBlockbar(state) {
+  if (!data?.block) { blockbar.hidden = true; return; }
+  const tab = (id, label, on = view === id) => h("a", { href: `?b=${encodeURIComponent(data.block.key)}&view=${id}`, "aria-current": on ? "page" : null, onclick: (event) => { event.preventDefault(); setView(id); } }, label);
+  const film = ["film", "cards", "sheet", "teleprompter"].includes(view);
+  blockbar.hidden = false;
+  blockbar.replaceChildren(
+    h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
+    data.local
+      ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts"))
+      : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shoot sheet")));
+}
+/** A view says where the block stands, in the block's row. */
+function setState(text) { const el = document.getElementById("blockstate"); if (el) el.textContent = text; }
+
+const paragraphs = (lines) => lines.split(/\n+/).map((line) => h("p", {}, line));
+const keycap = (key) => h("kbd", {}, key);
+
+// Cue cards: one scene a screen, for the person filming with their own camera.
 function go(next) {
   if (view !== "cards") return;
   at = Math.max(0, Math.min(steps.length - 1, next));
@@ -23,33 +62,25 @@ function go(next) {
   paint();
 }
 
-function setView(next) {
-  view = next;
-  const url = new URL(location.href);
-  if (view === "cards") url.searchParams.delete("view"); else url.searchParams.set("view", view);
-  history.replaceState(null, "", url);
-  paint();
-}
-
-const paragraphs = (lines) => lines.split(/\n+/).map((line) => h("p", {}, line));
-const brollLine = (request) => h("p", { class: "extra" }, h("b", {}, request.source === "film" ? "B-roll to film: " : request.source === "library" ? "B-roll from the library: " : "Drawn: "), `${request.what}, under “${request.under}”`);
-
 function sceneCard(step) {
-  const { item, setup, setupIndex } = step, done = memory.done[item.key];
+  const { item, setup } = step, done = memory.done[item.key];
+  // What to pick up while the camera is still here: the B-roll this scene asks for.
+  const shots = item.broll.filter((request) => request.source === "film");
   return h("div", { class: "card" },
-    h("div", { class: "over" }, h("b", {}, `Video ${item.video} · ${item.title}`), h("span", {}, `Scene ${item.scene} · setup ${setupIndex + 1}, ${setup.where}`), done ? h("span", { class: "done" }, "Filmed") : null),
+    h("div", { class: "over" }, h("b", {}, `Scene ${step.n} of ${step.of} · ${setup.where}`), h("span", {}, `Video ${item.video} · ${item.title}`), done ? h("span", { class: "done" }, "Filmed") : null),
     h("div", { class: "slate" }, h("small", {}, "Say first"), h("strong", {}, `“${item.slate}”`)),
     h("div", { class: `lines${item.lines.length > 220 ? " long" : ""}` }, paragraphs(item.lines)),
     h("div", { class: "direct" },
       h("div", {}, h("small", {}, "How"), item.cue),
       h("div", {}, h("small", {}, "Frame"), `${item.shot}, ${item.framing}`),
       h("div", {}, h("small", {}, "About"), span(item.seconds))),
-    item.broll.map(brollLine));
+    shots.map((request) => h("p", { class: "extra" }, h("b", {}, "After this, film the B-roll: "), `${request.what}. Say “${sheet.broll.find((entry) => entry.key === `${item.key}/${request.id}`)?.slate ?? "b-roll"}” first.`)));
 }
 
 function setupCard({ setup, setupIndex }) {
+  const videos = new Set(setup.items.map((item) => item.video)).size;
   return h("div", { class: "card setup-card" },
-    h("div", { class: "over" }, h("b", {}, `Setup ${setupIndex + 1} of ${sheet.setups.length}`)),
+    h("div", { class: "over" }, h("b", {}, `Setup ${setupIndex + 1} of ${sheet.setups.length}`), h("span", {}, "Set up here first")),
     h("h2", {}, setup.where),
     h("dl", {},
       h("div", {}, h("dt", {}, "Light"), h("dd", {}, setup.lighting)),
@@ -57,37 +88,49 @@ function setupCard({ setup, setupIndex }) {
       h("div", {}, h("dt", {}, "Sound"), h("dd", {}, setup.audio)),
       setup.notes ? h("div", {}, h("dt", {}, "Note"), h("dd", {}, setup.notes)) : null),
     sheet.hold ? h("p", { class: "hold" }, sheet.hold) : null,
-    h("p", { class: "count" }, `${setup.items.length} ${setup.items.length === 1 ? "scene" : "scenes"} here, ${span(setup.seconds)} of speaking.`));
+    h("p", { class: "count" }, `${setup.items.length} ${setup.items.length === 1 ? "scene" : "scenes"} across ${videos} ${videos === 1 ? "video" : "videos"} are filmed here, ${span(setup.seconds)} of speaking. When the light, camera and sound are as above, press Ready for the first line.`));
 }
 
 function endCard() {
   const toFilm = sheet.broll.filter((request) => request.source === "film");
   const left = steps.filter((step) => step.type === "scene" && !memory.done[step.item.key]).length;
   return h("div", { class: "card end-card" },
-    h("h2", {}, toFilm.length ? "B-roll to film" : "That is every scene"),
-    toFilm.length ? h("ul", {}, toFilm.map((request) => h("li", {}, h("strong", {}, `“${request.slate}” `), request.what, h("small", {}, `${request.why} · under “${request.under}”`)))) : null,
-    h("p", {}, left ? `${left} ${left === 1 ? "scene is" : "scenes are"} not ticked off yet.` : "Every scene is ticked off."),
-    h("p", {}, "Then put the files from your camera in one folder and run ", h("code", {}, "launchclip shoot ingest <block> <folder>"), "."));
+    h("h2", {}, left ? `${left} ${left === 1 ? "scene" : "scenes"} left to film` : "That is every scene"),
+    toFilm.length ? h("div", {}, h("p", {}, "B-roll to film before you pack up:"), h("ul", {}, toFilm.map((request) => h("li", {}, h("strong", {}, `“${request.slate}” `), request.what, h("small", {}, `${request.why} · under “${request.under}”`))))) : null,
+    h("p", {}, data.local ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Film page, or into the block's footage folder, and press Sort footage."),
+    data.local ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("film") }, "Add the footage")) : null);
 }
 
 function paintCards() {
   const step = steps[at];
-  const bar = h("div", { class: "progress", role: "presentation" }, steps.map((entry, index) => h("i", { class: [entry.type === "setup" ? "setup" : "", entry.type === "scene" && memory.done[entry.item.key] ? "done" : "", index === at ? "on" : ""].join(" ") })));
+  const scenes = steps.filter((entry) => entry.type === "scene"), filmed = scenes.filter((entry) => memory.done[entry.item.key]).length;
+  setState(`Cue cards · ${filmed} of ${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"} ticked off on this device`);
+  const progress = h("div", { class: "progress", role: "presentation" }, steps.map((entry, index) => h("i", { class: [entry.type === "setup" ? "setup" : "", entry.type === "scene" && memory.done[entry.item.key] ? "done" : "", index === at ? "on" : ""].join(" ") })));
   const card = step.type === "scene" ? sceneCard(step) : step.type === "setup" ? setupCard(step) : endCard();
   const isDone = step.type === "scene" && memory.done[step.item.key];
-  const middle = step.type === "scene"
-    ? h("button", { class: `btn ${isDone ? "did" : "primary"}`, type: "button", onclick: () => { if (isDone) { delete memory.done[step.item.key]; go(at); } else { memory.done[step.item.key] = true; go(at + 1); } } }, isDone ? [icon("check"), "Filmed · undo"] : "Filmed, next")
-    : h("button", { class: "btn primary", type: "button", disabled: at === steps.length - 1, onclick: () => go(at + 1) }, step.type === "setup" ? "Ready" : "Done");
-  root.replaceChildren(h("main", { class: "cards" }, bar, card,
+  const main = step.type === "scene"
+    ? h("button", { class: `btn ${isDone ? "did" : "primary"}`, type: "button", onclick: mainAction }, isDone ? [icon("check"), "Filmed · undo"] : ["Filmed, next ", keycap("Space")])
+    : h("button", { class: "btn primary", type: "button", disabled: at === steps.length - 1, onclick: mainAction }, step.type === "setup" ? ["Ready ", keycap("Space")] : "Done");
+  root.replaceChildren(h("main", { class: "cards" }, progress, card,
     h("div", { class: "steps" },
-      h("button", { class: "btn", type: "button", disabled: at === 0, onclick: () => go(at - 1) }, "Back"), middle,
-      h("button", { class: "btn", type: "button", disabled: at === steps.length - 1, onclick: () => go(at + 1) }, "Skip"))));
+      h("button", { class: "btn", type: "button", disabled: at === 0, onclick: () => go(at - 1) }, keycap("←"), " Back"), main,
+      h("button", { class: "btn", type: "button", disabled: at === steps.length - 1, onclick: () => go(at + 1) }, "Skip ", keycap("→")))));
+}
+// The one main action of a card: tick the scene off and move on (or undo the tick).
+function mainAction() {
+  const step = steps[at];
+  if (step.type !== "scene") return go(at + 1);
+  if (memory.done[step.item.key]) { delete memory.done[step.item.key]; return go(at); }
+  memory.done[step.item.key] = true;
+  go(at + 1);
 }
 
+// The shoot sheet: the whole block on one page, and the page that prints.
 function paintSheet() {
   const filmed = sheet.videos.filter((video) => video.kind === "filmed"), faceless = sheet.videos.length - filmed.length;
+  setState("Shoot sheet · everything filmed in one place is together");
   root.replaceChildren(h("main", { class: "sheet" },
-    h("h1", {}, sheet.title),
+    h("div", { class: "sheet-top" }, h("h1", {}, sheet.title), h("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print")),
     h("p", { class: "sum" }, `${filmed.length} to film · ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"} · about ${sheet.estimate.minutes} minutes${faceless ? ` · ${faceless} faceless, nothing to film` : ""}`),
     sheet.hold ? h("p", { class: "how hold" }, sheet.hold) : null,
     h("p", { class: "how" }, "Before each take, say its slate out loud, then leave a second of quiet."),
@@ -100,124 +143,83 @@ function paintSheet() {
           h("h3", {}, h("strong", {}, `“${item.slate}”`), ` · ${item.title}`),
           h("blockquote", {}, paragraphs(item.lines)),
           h("p", {}, `${item.shot}, ${item.framing} · ${item.cue} · ${span(item.seconds)}`),
-          item.broll.map(brollLine)))))),
+          item.broll.map((request) => h("p", { class: "extra" }, h("b", {}, request.source === "film" ? "B-roll to film: " : request.source === "library" ? "B-roll from the library: " : "Drawn: "), `${request.what}, under “${request.under}”`))))))),
     sheet.broll.some((request) => request.source === "film") ? h("section", {}, h("h2", {}, "B-roll to film"),
       sheet.broll.filter((request) => request.source === "film").map((request) => h("article", {}, h("span", { class: "box" }), h("div", {}, h("h3", {}, h("strong", {}, `“${request.slate}”`), ` · ${request.title}`), h("blockquote", {}, request.what), h("p", {}, `${request.why} · under “${request.under}”`))))) : null));
 }
 
-// Takes: what the footage was sorted into, with the ones a person must settle first.
-const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-const b = () => `b=${encodeURIComponent(data.block.key)}`;
-let playing = null, leaveRecorder = null;
+const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "12px 20px 0" } }, error.message)); };
 
-async function assign(take, change) {
-  const response = await fetch(`/api/shoot/assign?${b()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ take, ...change }) });
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `the server answered ${response.status}`);
-  await paintTakes();
-}
-
-function takeRow(take, videos) {
-  const current = take.status !== "assigned" ? "" : take.broll ? `${take.video}/broll/${take.broll}` : `${take.video}/${take.scenes.join("+")}`;
-  const options = [h("option", { value: "", disabled: true, selected: !current && take.by !== "hand" }, "Where does it go?"),
-    // Grouped by video, the take's own video first: "Scene 1" alone does not say whose.
-    ...[...videos].sort((a, b) => (b.id === take.video) - (a.id === take.video) || a.n - b.n).map((video) => h("optgroup", { label: `Video ${video.n} · ${video.title}` },
-      video.scenes.map((scene, index) => h("option", { value: `${video.id}/${scene.id}`, selected: current === `${video.id}/${scene.id}` }, `Scene ${index + 1}: ${scene.lines.slice(0, 60)}`)),
-      current && current.includes("+") && current.startsWith(`${video.id}/`) ? h("option", { value: current, selected: true }, `Scenes ${take.scenes.join(", ")} in one take`) : null,
-      video.broll.map((request) => h("option", { value: `${video.id}/broll/${request.id}`, selected: current === `${video.id}/broll/${request.id}` }, `B-roll: ${request.what.slice(0, 60)}`)))),
-    h("option", { value: "none", selected: take.status === "unmatched" && take.by === "hand" }, "Leave it out")];
-  const isVideo = /\.(mp4|mov|m4v|webm|mkv)$/i.test(take.file);
-  const play = h("button", { class: "btn", type: "button", onclick: () => {
-    if (playing) { playing.pause(); playing.remove(); playing = null; }
-    playing = h(isVideo ? "video" : "audio", { src: `/shoot/take/${take.id}?${b()}#t=${take.start},${take.end}`, controls: true, autoplay: true, playsInline: true });
-    row.append(playing);
-  } }, icon("play"), " Play");
-  const row = h("article", { class: `take ${take.status}` },
-    h("header", {}, h("b", {}, take.id), h("span", {}, `${take.file} · ${stamp(take.start)}–${stamp(take.end)}`), take.status === "assigned" ? h("span", { class: "by" }, take.by === "hand" ? "set by hand" : take.by === "studio" ? "recorded here" : `by ${take.by}`) : null),
-    h("p", { class: "heard" }, take.heard ? `“${take.heard}”` : "(no speech)"),
-    take.why ? h("p", { class: "why" }, take.why) : null,
-    take.trimmed ? h("p", { class: "tries" }, `Cut off, not this scene's words: ${[take.trimmed.before ? `before, “${take.trimmed.before}”` : null, take.trimmed.after ? `after, “${take.trimmed.after}”` : null].filter(Boolean).join("; ")}`) : null,
-    take.attempts ? h("p", { class: "tries" }, `Attempt ${take.attempts.kept} of ${take.attempts.count} in this recording is used. Dropped: ${take.attempts.dropped.map((attempt) => `${stamp(attempt.start)}–${stamp(attempt.end)} “${attempt.heard}”`).join("; ")}`) : null,
-    h("div", { class: "actions" }, play,
-      h("select", { class: "picker", "aria-label": `Where take ${take.id} goes`, onchange: (event) => assign(take.id, { target: event.target.value }).catch(showError) }, options),
-      take.status === "assigned" && !take.broll ? ["good", "redo", "pickup"].map((mark) => h("button", { class: `btn mark ${take.mark === mark ? "on" : ""}`, type: "button", title: mark === "good" ? "Use this take" : mark === "redo" ? "Do not use this take" : "A part said again: used after the main take", onclick: () => assign(take.id, { mark: take.mark === mark ? null : mark }).catch(showError) }, mark)) : null));
-  return row;
-}
-
-async function paintTakes() {
-  const response = await fetch(`/api/shoot/takes?${b()}`);
-  const info = await response.json();
-  if (!response.ok) throw new Error(info.error ?? `the server answered ${response.status}`);
-  const { takes, report, videos } = info;
-  if (!takes.length) {
-    root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "No takes yet"), h("p", {}, "Put the files from your camera in the block's footage folder, then:"), h("code", {}, "launchclip shoot ingest <block>")));
-    return;
-  }
-  const group = (title, list, note) => (list.length ? h("section", {}, h("h2", {}, `${title} `, h("small", {}, String(list.length))), note ? h("p", { class: "sum" }, note) : null, list.map((take) => takeRow(take, videos))) : null);
-  const open = takes.filter((take) => take.status === "ambiguous"), spare = takes.filter((take) => take.status === "unmatched");
-  const used = new Set(report.videos.flatMap((video) => video.scenes.flatMap((scene) => scene.chosen)));
-  root.replaceChildren(h("main", { class: "sheet takes" },
-    h("h1", {}, "Takes"),
-    h("p", { class: "sum" }, `${report.assigned} of ${report.takes} assigned · ${open.length} to settle · ${report.missing.length} ${report.missing.length === 1 ? "scene" : "scenes"} still to film`),
-    report.missing.length ? h("p", { class: "how" }, `Still to film: ${report.missing.join(", ")}`) : null,
-    group("Settle these", open, "LaunchClip could not tell where these go. Play each and choose."),
-    group("Not used", spare, "No scene fits these. They are left out unless you place them."),
-    report.videos.map((video) => h("section", {}, h("h2", {}, `Video ${video.n}: ${video.title} `, h("small", {}, video.ready ? "every scene has a take" : "not complete")),
-      takes.filter((take) => take.status === "assigned" && take.video === video.id).map((take) => { const row = takeRow(take, videos); if (used.has(take.id)) row.classList.add("used"); return row; })))));
-}
-
-const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "0 20px" } }, error.message)); };
+// What the views loaded on the computer are given: the block, how to move, and how to say where the block stands.
+const context = () => ({ key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
 
 function paint() {
-  views.hidden = !sheet;
-  if (!sheet) return;
-  views.replaceChildren(...[
-    h("a", { href: "#", "aria-current": view === "cards" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("cards"); } }, "Cards"),
-    h("a", { href: "#", "aria-current": view === "sheet" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("sheet"); } }, "Sheet"),
-    data.local ? h("a", { href: "#", "aria-current": view === "record" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("record"); } }, "Record") : null,
-    data.local ? h("a", { href: "#", "aria-current": view === "takes" ? "page" : null, onclick: (event) => { event.preventDefault(); setView("takes"); } }, "Takes") : null,
-    view === "sheet" ? h("a", { href: "#", onclick: (event) => { event.preventDefault(); window.print(); } }, "Print") : null].filter(Boolean));
-  // Leaving the teleprompter lets go of the camera.
-  leaveRecorder?.();
-  leaveRecorder = null;
+  // Leaving a view lets go of what it held (the camera, a timer).
+  leave?.();
+  leave = null;
+  // The teleprompter takes the whole window: nothing on screen but the lines and the take.
+  const full = view === "teleprompter";
+  bar.hidden = full;
+  document.body.classList.toggle("full", full);
+  paintBlockbar();
+  if (full) blockbar.hidden = true;
+  const mount = (file, name) => { const wanted = view; import(file).then((module) => { if (view === wanted) leave = module[name](root, context()) ?? null; }).catch(showError); };
   if (view === "sheet") paintSheet();
-  else if (view === "takes" && data.local) paintTakes().catch(showError);
-  else if (view === "record" && data.local) import("/static/record.js").then(({ mountRecorder }) => { if (view === "record") leaveRecorder = mountRecorder(root, { blockKey: data.block.key, sheet }); }).catch(showError);
-  else paintCards();
+  else if (view === "cards") paintCards();
+  else if (view === "overview") mount("/static/shoot-home.js", "mountHome");
+  else if (view === "film") mount("/static/shoot-home.js", "mountFilm");
+  else if (view === "drafts") mount("/static/shoot-home.js", "mountDrafts");
+  else if (view === "takes") mount("/static/shoot-takes.js", "mountTakes");
+  else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
+}
+
+function empty() {
+  // No block here yet: what one is, and the two ways to start one.
+  root.replaceChildren(h("main", { class: "home" }, h("div", { class: "none" },
+    h("h1", {}, "Film several videos in one sitting"),
+    h("p", {}, "A shoot block is one folder for one sitting: a handful of short videos on a theme, one plan of what to film, and one sheet that orders the filming so you set up each place once. You film; your agent turns the footage into drafts, and you review them here."),
+    h("div", { class: "ways" },
+      h("div", { class: "way" }, h("small", {}, "With your agent"), h("b", {}, "Ask for a block"), h("p", {}, "Say what the videos are about. The agent proposes ideas, writes the scripts and the plan, and this page fills in."), h("code", {}, "Plan a shoot block of short videos about <your theme>")),
+      h("div", { class: "way" }, h("small", {}, "In a terminal"), h("b", {}, "Start one yourself"), h("p", {}, "Three commands get you to a plan you can film from."), h("code", {}, "launchclip shoot ideas my-block \"<your theme>\""))),
+    h("p", { class: "hint" }, "This page looks for blocks in the folder the studio was started in. Start it in the folder that holds your block: ", h("code", {}, "launchclip studio <folder>")))));
 }
 
 async function load() {
-  const key = query.get("b");
+  const key = new URLSearchParams(location.search).get("b");
   const response = await fetch(`/api/shoot${key ? `?b=${encodeURIComponent(key)}` : ""}`);
   data = await response.json();
   if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
-  // Another device is given this page only: the studio's other pages stay on the computer.
-  if (!data.local) document.getElementById("home").removeAttribute("href");
-  if (data.blocks.length > 1) {
+  // Another device is given the cue cards and the sheet only: the studio's other pages stay on the computer.
+  if (!data.local) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; document.body.classList.add("remote"); }
+  if (data.blocks.length > 1 && data.local) {
     picker.hidden = false;
     picker.replaceChildren(...data.blocks.map((block) => h("option", { value: block.key, selected: block.key === data.block?.key }, block.name)));
     picker.onchange = () => { location.search = `?b=${encodeURIComponent(picker.value)}`; };
   }
-  if (!data.block) {
-    root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "No shoot block here yet"), h("p", {}, "A shoot block is a folder with a shoot-plan.json: the videos of one sitting and the scenes to film."), h("code", {}, "launchclip shoot plan <folder>")));
+  if (!data.block) { blockbar.hidden = true; empty(); return; }
+  sheet = data.block.sheet ?? null;
+  document.title = `${sheet?.title ?? data.block.name} · Shoot`;
+  if (sheet) {
+    const scenes = sheet.setups.reduce((sum, setup) => sum + setup.items.length, 0);
+    let n = 0;
+    steps = sheet.setups.flatMap((setup, setupIndex) => [{ type: "setup", setup, setupIndex }, ...setup.items.map((item) => ({ type: "scene", item, setup, setupIndex, n: (n += 1), of: scenes }))]);
+    steps.push({ type: "end" });
+    memory = { done: {}, at: 0, ...store.read() };
+    at = Math.min(Number(memory.at) || 0, steps.length - 1);
+  } else if (!data.local) {
+    root.replaceChildren(h("div", { class: "problem" }, h("h3", {}, "This block has no plan to film from yet"), h("p", {}, "The cue cards appear here once its plan is written, on the computer running the studio.")));
+    paintBlockbar();
     return;
   }
-  if (data.block.error) {
-    root.replaceChildren(h("div", { class: "problem" }, h("h3", {}, "This plan cannot be filmed yet"), h("pre", {}, data.block.error)));
-    return;
-  }
-  sheet = data.block.sheet;
-  document.title = `${sheet.title} · Shoot`;
-  steps = sheet.setups.flatMap((setup, setupIndex) => [{ type: "setup", setup, setupIndex }, ...setup.items.map((item) => ({ type: "scene", item, setup, setupIndex }))]);
-  steps.push({ type: "end" });
-  memory = { done: {}, at: 0, ...store.read() };
-  at = Math.min(Number(memory.at) || 0, steps.length - 1);
+  settleView();
   paint();
 }
 
 addEventListener("keydown", (event) => {
-  if (!sheet || view !== "cards" || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key === "ArrowRight" || event.key === " ") { event.preventDefault(); go(at + 1); }
+  if (!sheet || view !== "cards" || event.metaKey || event.ctrlKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+  if (event.key === " " || event.key === "Enter") { event.preventDefault(); mainAction(); }
+  if (event.key === "ArrowRight") { event.preventDefault(); go(at + 1); }
   if (event.key === "ArrowLeft") { event.preventDefault(); go(at - 1); }
 });
 
-load().catch((error) => { root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The shoot sheet could not be loaded"), h("p", {}, error.message))); });
+load().catch((error) => { root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The Shoot pages could not be loaded"), h("p", {}, error.message))); });

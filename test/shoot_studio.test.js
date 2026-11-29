@@ -182,3 +182,67 @@ test("a browser's WebM recording is saved as an MP4 the edit reads, and a file t
   assert.match(bad.json.error, /the recording could not be read as video/);
   assert.deepEqual(await readdir(path.join(block, "takes")), ["gate-s1-1.mp4"]);
 });
+
+test("the block home's routes: the overview, footage dropped on the page, and sorting and making as jobs, from the studio's own page only", async (t) => {
+  const { root, block } = await workspace();
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const studio = await startStudio(root, { port: 0, open: false, lan: true }, {
+    freeBytes: async () => 50e9,
+    ingest: async (dir, options, { log }) => { log("transcribing 1 of 1: a.mov"); await held; return { takes: 2, assigned: 1 }; },
+    make: async (dir, { only }) => ({ made: only.map((id) => ({ id })), failed: [], waiting: [] })
+  });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}` };
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host }, ...options });
+
+  const overview = (await call("/api/shoot/overview?b=week")).json;
+  assert.deepEqual(overview.steps.map((step) => [step.id, step.done]), [["ideas", true], ["plan", true], ["film", false], ["sort", false], ["make", false]]);
+  assert.deepEqual([overview.next, overview.name, overview.lan, overview.job, overview.footage], ["film", "week", true, null, "footage"]);
+  assert.equal((await call("/api/shoot/overview?b=nope")).status, 404);
+
+  const drop = (name, body = "footage", headers = own) => call(`/api/shoot/footage?b=week&name=${encodeURIComponent(name)}`, { method: "POST", headers, body });
+  assert.deepEqual((await drop("CAM 001.mov")).json, { file: "footage/CAM 001.mov" });
+  // The same name again is kept beside the first; a path in the name is only its last part.
+  assert.deepEqual((await drop("CAM 001.mov", "again")).json, { file: "footage/CAM 001-2.mov" });
+  assert.deepEqual((await drop("../../../outside.mp4")).json, { file: "footage/outside.mp4" });
+  assert.deepEqual((await readdir(path.join(block, "footage"))).sort(), ["CAM 001-2.mov", "CAM 001.mov", "outside.mp4"]);
+  assert.equal(await readFile(path.join(block, "footage", "CAM 001.mov"), "utf8"), "footage");
+  assert.equal((await drop("notes.txt")).status, 415);
+  assert.equal((await drop(".mp4")).status, 415);
+  assert.equal((await drop("empty.mp4", "")).status, 400);
+  assert.equal((await drop("b.mp4", "x", { host, origin: "https://evil.example" })).status, 403);
+  assert.equal((await drop("b.mp4", "x", { host })).status, 403);
+
+  // One job at a time for a block: a second press while one runs gets the running job, not another.
+  const sort = (await call("/api/shoot/sort?b=week", { method: "POST", headers: own })).json.job;
+  assert.deepEqual([sort.kind, sort.running], ["sort", true]);
+  assert.equal((await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: "{}" })).json.job.kind, "sort");
+  release();
+  let job;
+  for (let n = 0; n < 50 && (job = (await call("/api/shoot/job?b=week")).json.job).running; n += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual([job.running, job.lines, job.result, job.error], [false, ["transcribing 1 of 1: a.mov"], { takes: 2, assigned: 1 }, null]);
+  assert.equal((await call("/api/shoot/overview?b=week")).json.job.kind, "sort");
+
+  const make = await call("/api/shoot/make?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ only: ["gate", 7] }) });
+  assert.equal(make.status, 202);
+  for (let n = 0; n < 50 && (job = (await call("/api/shoot/job?b=week")).json.job).running; n += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(job.result.made, [{ id: "gate" }]);
+  assert.equal((await call("/api/shoot/sort?b=week", { method: "POST", headers: { host } })).status, 403);
+
+  // Another device gets none of it, and none of the pages that drive it.
+  const [address] = lanAddresses();
+  if (address) for (const target of ["/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/record.js"]) assert.equal((await request(address, studio.port, target)).status, 403, target);
+  if (address) assert.equal((await request(address, studio.port, "/api/shoot/footage?b=week&name=a.mp4", { method: "POST", headers: { origin: `http://${address}:${studio.port}` }, body: "x" })).status, 403);
+});
+
+test("making from the page is refused when launchclip make has no model set up", async (t) => {
+  const { root } = await workspace();
+  const studio = await startStudio(root, { port: 0, open: false }, { env: {} });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`;
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host, origin: `http://${host}`, "content-type": "application/json" }, ...options });
+  assert.equal((await call("/api/shoot/overview?b=week")).json.make_model, false);
+  const refused = await call("/api/shoot/make?b=week", { method: "POST", body: "{}" });
+  assert.deepEqual([refused.status, /no model set up/.test(refused.json.error)], [409, true]);
+});

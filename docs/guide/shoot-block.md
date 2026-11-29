@@ -238,24 +238,29 @@ app. Say each take's slate first, and the footage sorts itself
 
 ## Or film at your computer: the teleprompter
 
-On the computer running the studio, the **Record** view is a teleprompter that
-records with the computer's own camera:
-
 ```bash
 launchclip studio my-block
 ```
 
-1. Open **Record** and press **Turn on the camera**. The browser asks once for
-   the camera and microphone. Choose which of each to use; the bar above them
-   moves when the microphone hears you.
-2. The scene's lines sit at the top of the picture, beside the lens, so your
-   eyes stay near it. Set the **text size** and the **pace** (words a minute).
-3. Press **Record** (or `Space`). After a count of three the lines scroll at
-   your pace; the wheel or the arrow keys nudge them. Press **Stop** (or
-   `Space`) when you are done.
-4. Watch it back, then **Keep this take**, **Keep as a pickup** (a part of the
-   scene said again, used after the main take) or **Redo**, which throws it
-   away. **Next scene** moves on, in the shoot sheet's order.
+The studio's **Shoot** section opens on the block's **Overview**: the five
+steps (ideas, plan, film, sort footage, make and review), where each stands,
+and one highlighted next thing to do (`Enter` does it). **Film** offers the
+two ways to film side by side. **Open the teleprompter** takes the whole
+window:
+
+1. Press `Space` to turn on the camera. The browser asks once for the camera
+   and microphone. The preview shows the part of the picture a tall video
+   keeps, between two dashed lines: stay inside it.
+2. Press `Space` to record. After a count of three the scene's lines move at
+   your pace, the sentence to say now at full brightness beside the lens.
+3. Press `Space` again to **keep the take and move to the next scene**. The
+   take is saved while you carry on. `R` throws the take away and starts the
+   scene again; `P` keeps it as a pickup (a part said again, used after the
+   main take) and stays on the scene; `Esc` stops without keeping.
+4. `[` and `]` change the speed, `-` and `+` the text size, the up and down
+   arrows move the current sentence, the left and right arrows change scene.
+   The text can be mirrored for a glass in front of the lens. Every setting,
+   and the scene you were on, is still there after a refresh.
 
 A kept take is saved to `my-block/takes/` as an MP4 and filed under its video
 and scene straight away: no slate, no ingest. The scroll is **timed** or **by

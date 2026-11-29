@@ -151,10 +151,12 @@ launchclip studio <block> --lan
 to say before each take and a time estimate) and writes `SHOOT-SHEET.md`.
 `studio` prints the addresses to give the person:
 
-- `shoot:` on the computer. **Cards** is one scene a screen, **Sheet** prints,
-  **Record** is a teleprompter that records each scene with the computer's
-  camera and files the take under its scene, **Takes** shows what has been
-  filmed.
+- `shoot:` on the computer. **Overview** shows the five steps and the next
+  thing to do, **Film** offers the teleprompter (it records each scene with
+  the computer's camera and files the take under its scene) or cue cards and
+  a sheet that prints, and takes footage dropped on it; **Takes** asks about
+  what could not be placed and shows what is ready; **Drafts** lists what was
+  made.
 - `phone:` (with `--lan`) is the same cue cards on a phone or tablet on the
   same network, read-only. It does not record: the person films with their
   own camera and **says the slate before each take** ("video three, scene

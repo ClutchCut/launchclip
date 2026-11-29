@@ -4,6 +4,15 @@
 
 ### Added
 
+- Studio, Shoot section: one flow through a block. The block's title, state
+  and tabs (Overview, Film, Takes, Drafts) sit under the studio's bar. The
+  Overview shows the five steps with where each stands and one next action;
+  Film puts the teleprompter and the cue cards side by side and takes
+  footage dropped on the page; the teleprompter fills the window, keeps a
+  take and moves to the next scene on `Space` (`R` redo, `P` pickup), saves
+  in the background and shows the 9:16 guide; Takes puts what needs you
+  first and says what is ready to make. Sorting and making run as jobs the
+  page follows.
 - Sound in the studio gallery says what each sound is. Every row shows what
   the audio measures as (length, hits, register, tone or noise, pitch
   movement) and marks a sound whose measurements contradict its label. An
