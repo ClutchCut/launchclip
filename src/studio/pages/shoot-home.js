@@ -145,10 +145,10 @@ export function mountFilm(root, ctx) {
           h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter")),
         h("div", { class: "way" },
           h("small", {}, "Phone or camera"), h("b", {}, "Film it yourself, with cue cards"),
-          h("p", {}, "Open the cue cards on your phone, or print the shoot sheet. Say the slate before each take, then drop the files into this block and press Sort footage."),
+          h("p", {}, "Open the cue cards on your phone, or print the shot list. Say the slate before each take, then drop the files into this block and press Sort footage."),
           h("ul", {}, h("li", {}, "Does not use this computer's camera."),
             overview.phone ? h("li", {}, "Phone on the same wifi: ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, ""))) : h("li", {}, "To open the cards on a phone, start the studio with ", h("code", {}, "--lan"), "; it then shows the address here.")),
-          h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shoot sheet")))),
+          h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")))),
       drop));
   }
 

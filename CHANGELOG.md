@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- The shoot sheet is now the **shot list**, everywhere a person reads it:
+  the studio's pages, `launchclip shoot list` (`shoot sheet` still runs it),
+  the file it writes (`SHOT-LIST.md`; a `SHOOT-SHEET.md` from before is
+  replaced by it), the guide and the skills.
+
 ### Added
 
 - Studio, Shoot section: the draft with its timeline. A rendered video

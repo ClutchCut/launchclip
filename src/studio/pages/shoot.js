@@ -1,6 +1,6 @@
 // The Shoot section of the studio: one block (a sitting of several videos)
 // at a time. This file is the shell every device gets: the block's row under
-// the studio's bar, the cue cards (one scene a screen) and the shoot sheet
+// the studio's bar, the cue cards (one scene a screen) and the shot list
 // (the whole block on a page that prints). The views that change things
 // (the block home, Film, the teleprompter, Takes, Drafts) are loaded on the
 // computer running the studio only; another device is given the cue cards.
@@ -47,7 +47,7 @@ function paintBlockbar(state) {
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
     data.local
       ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts", ["drafts", "storyboard", "draft"].includes(view)))
-      : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shoot sheet")));
+      : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shot list")));
 }
 /** A view says where the block stands, in the block's row. */
 function setState(text) { const el = document.getElementById("blockstate"); if (el) el.textContent = text; }
@@ -127,10 +127,10 @@ function mainAction() {
   go(at + 1);
 }
 
-// The shoot sheet: the whole block on one page, and the page that prints.
+// The shot list: the whole block on one page, and the page that prints.
 function paintSheet() {
   const filmed = sheet.videos.filter((video) => video.kind === "filmed"), faceless = sheet.videos.length - filmed.length;
-  setState("Shoot sheet · everything filmed in one place is together");
+  setState("Shot list · everything filmed in one place is together");
   root.replaceChildren(h("main", { class: "sheet" },
     h("div", { class: "sheet-top" }, h("h1", {}, sheet.title), h("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print")),
     h("p", { class: "sum" }, `${filmed.length} to film · ${sheet.estimate.scenes} scenes in ${sheet.setups.length} ${sheet.setups.length === 1 ? "setup" : "setups"} · about ${sheet.estimate.minutes} minutes${faceless ? ` · ${faceless} faceless, nothing to film` : ""}`),

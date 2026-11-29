@@ -52,7 +52,7 @@ test("every other mistake in a plan is named in one pass", () => {
   assert.match(validatePlan({ schema: SHOOT_PLAN_SCHEMA, videos: [{ id: "a", title: "A", kind: "filmed", format: "story", script: "Hi there.", scenes: [scene("s1", "x", "Hi there.")] }] }).errors.join("\n"), /setups is empty/);
 });
 
-test("the shoot sheet films everything in one place together and keeps each scene's own number", () => {
+test("the shot list films everything in one place together and keeps each scene's own number", () => {
   const sheet = shootSheet(checkPlan(samplePlan()));
   assert.deepEqual(sheet.setups.map((setup) => [setup.id, setup.items.map((item) => item.slate)]), [
     ["desk", ["video one, scene one", "video one, scene three"]],
