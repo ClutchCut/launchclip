@@ -115,5 +115,24 @@
     "density": 0.7,
     "playfulness": 0.2,
     "polish": 0.9
+  },
+  "theme": {
+    "texture": {
+      "finish": "soft-glow",
+      "background": {
+        "kind": "bokeh"
+      }
+    },
+    "transitions": [
+      "fade",
+      "rack-focus",
+      "push-blur",
+      "light-sweep",
+      "glow-wipe",
+      "morph",
+      "card-to-card",
+      "pan"
+    ],
+    "pieces": []
   }
 }

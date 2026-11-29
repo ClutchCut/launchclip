@@ -120,5 +120,22 @@
   "notes": "Built with ui-scene paper kinds on a stage rig. Every object is drawn from shapes; the paper is a material, not an image.",
   "light": {
     "preset": "studio"
+  },
+  "theme": {
+    "texture": {
+      "grain": 0.05
+    },
+    "transitions": [
+      "push",
+      "push-blur",
+      "whip",
+      "whip-pan",
+      "card-flip",
+      "slash-wipe",
+      "fade",
+      "pan",
+      "card-to-card"
+    ],
+    "pieces": []
   }
 }

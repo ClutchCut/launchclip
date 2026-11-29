@@ -146,5 +146,26 @@
     "density": 0.55,
     "playfulness": 0.3,
     "polish": 0.75
+  },
+  "theme": {
+    "texture": {
+      "grain": 0.02,
+      "background": {
+        "kind": "gradient",
+        "params": {
+          "intensity": 0.2
+        }
+      }
+    },
+    "transitions": [
+      "fade",
+      "push",
+      "zoom",
+      "pan",
+      "morph",
+      "card-to-card",
+      "wipe"
+    ],
+    "pieces": []
   }
 }

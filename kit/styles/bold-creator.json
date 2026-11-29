@@ -127,5 +127,26 @@
     "playfulness": 0.85,
     "polish": 0.4
   },
-  "loop": true
+  "loop": true,
+  "theme": {
+    "texture": {
+      "grain": 0.04,
+      "background": {
+        "kind": "halftone",
+        "params": {
+          "intensity": 0.25
+        }
+      }
+    },
+    "transitions": [
+      "whip",
+      "slash-wipe",
+      "whip-pan",
+      "zoom",
+      "push",
+      "glitch-wipe",
+      "card-flip"
+    ],
+    "pieces": []
+  }
 }
