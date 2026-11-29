@@ -305,10 +305,11 @@ test("parseMusicSpec and resolveMusicChoice: flag, story, then the key decide", 
   assert.deepEqual(parseMusicSpec({ source: "synth", bpm: 90 }), { provider: "synth", sync: "auto", bpm: 90 });
   assert.deepEqual(parseMusicSpec({ provider: "elevenlabs", prompt: "x", sync: "cuts" }), { provider: "elevenlabs", sync: "cuts", prompt: "x" });
   const keyed = { ELEVENLABS_API_KEY: SECRET };
-  assert.equal(resolveMusicChoice({}, { env: keyed }).provider, "elevenlabs");
+  // ElevenLabs is paid: a key alone never picks it.
+  assert.equal(resolveMusicChoice({}, { env: keyed }).provider, "synth");
   assert.equal(resolveMusicChoice({}, { env: {} }).provider, "synth");
   assert.equal(resolveMusicChoice({ music: "synth" }, { env: keyed }).provider, "synth");
-  assert.equal(resolveMusicChoice({ music: { bpm: 100 } }, { env: keyed }).provider, "elevenlabs");
+  assert.equal(resolveMusicChoice({ music: { bpm: 100 } }, { env: keyed }).provider, "synth");
   assert.equal(resolveMusicChoice({ music: "elevenlabs" }, { flag: "none", env: keyed }).provider, "none");
   const fallback = resolveMusicChoice({ music: { provider: "elevenlabs" } }, { env: {} });
   assert.equal(fallback.provider, "synth");

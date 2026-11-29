@@ -53,9 +53,10 @@ models are installed. It makes no paid call. Add `--json` for a script, or
 `--model provider:model` to check a model other than the default. `make`
 writes the same report into `MAKE.json` as `model_access`.
 
-`ELEVENLABS_API_KEY` is optional. When it is set, the music bed comes from
-ElevenLabs (paid) unless you pass `--music synth`. Voices default to the free,
-local Kokoro voice.
+`ELEVENLABS_API_KEY` is optional. When it is set, `make` takes the music bed
+from ElevenLabs (paid) unless you pass `--music synth`; `finish` on its own
+uses the free synth bed unless you pass `--music elevenlabs`. Voices default
+to the free, local Kokoro voice.
 
 ## Run it
 
