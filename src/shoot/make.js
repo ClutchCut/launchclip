@@ -169,7 +169,7 @@ function spawned(command, args, { cwd, label, log }) {
 }
 
 /**
- * Make the block. options: {only: [ids], jobs, makeFlags: [...], voiceFlags: [...], again}.
+ * Make the block. options: {only: [ids], jobs, makeFlags: [...], voiceFlags: [...], again, prepare (stop before launchclip make)}.
  * adapters: {exec(command, args, {cwd, label}) → exit code, freeBytes(dir), join, log}.
  * → {block, made: [{id, render}], waiting: [{id, why}], failed: [{id, why}], already: [ids]}
  */
@@ -180,7 +180,7 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
   const unknown = (options.only ?? []).filter((id) => !plan.videos.some((video) => video.id === id));
   if (unknown.length) throw new Error(`--only ${unknown.join(",")}: the block's videos are ${plan.videos.map((video) => video.id).join(", ")}`);
   const all = (await blockVideos(block, plan, (await readTakes(block)).takes)).filter((video) => !options.only?.length || options.only.includes(video.id));
-  const report = { block, made: [], waiting: all.filter((video) => video.state === "waiting").map(({ id, why }) => ({ id, why })), failed: [], already: [] };
+  const report = { block, made: [], prepared: [], waiting: all.filter((video) => video.state === "waiting").map(({ id, why }) => ({ id, why })), failed: [], already: [] };
   const work = [];
   for (const video of all) {
     if (video.state === "made" && !options.again) report.already.push(video.id);
@@ -201,6 +201,8 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
       try {
         const source = plan.videos.find((item) => item.id === video.id);
         const args = await prepare(block, plan, video, { ...adapters, exec, voiceFlags: options.voiceFlags ?? [] });
+        // --prepare stops here: the project has its recording (or voiceover), B-roll and brief, and an agent builds the video in it.
+        if (options.prepare) { report.prepared.push({ id: video.id, project: video.project }); continue; }
         log(`${video.id}: making (${video.kind})`);
         const before = await latestRender(video.project).then((file) => (file ? stat(file).then((info) => info.mtimeMs) : 0));
         const code = await exec(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", `${source.title}. ${source.hook ?? ""}`.trim(), ...args, ...(video.stale ? ["--replan"] : []), ...(options.makeFlags ?? [])], { cwd: block, label: video.id });
@@ -221,6 +223,8 @@ export async function makeBlock(blockPath, options = {}, adapters = {}) {
 export function formatMake(report) {
   const lines = [];
   for (const item of report.made) lines.push(`made     ${item.id}  ${item.render}${item.note ? `  (${item.note})` : ""}`);
+  for (const item of report.prepared ?? []) lines.push(`prepared ${item.id}  ${path.join(item.project, "assets")}`);
+  if (report.prepared?.length) lines.push("each project has its footage and brief.md in assets/; no model was called and nothing was rendered");
   for (const id of report.already) lines.push(`made     ${id}  already, and nothing it was made from has changed (--again makes it anew)`);
   for (const item of report.waiting) lines.push(`waiting  ${item.id}  ${item.why}`);
   for (const item of report.failed) lines.push(`failed   ${item.id}  ${item.why}`);
