@@ -11,6 +11,16 @@
 
 ### Added
 
+- `launchclip studio --tailscale`: the Shoot pages over HTTPS on your own
+  tailnet, so a phone's browser can open them and film. The studio turns on
+  one `tailscale serve` mapping and turns the same one off when it stops,
+  never replaces a mapping that is already there, and never uses Funnel.
+  The Film page shows the address as a QR code. On a phone the teleprompter
+  picks the front or back camera and the microphone, keeps the screen on,
+  works by touch upright or sideways, and sends each kept take to the
+  computer with its progress, trying again after a dropped connection. See
+  the guide, "Film on your phone".
+
 - One storyboard per video, from the plan to the draft. Every video of a
   shoot block has a Storyboard from the moment it is planned: a card for
   each thing the viewer sees, saying what is said, what is on screen and
