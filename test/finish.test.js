@@ -959,11 +959,11 @@ test("--chapter re-renders that chapter's segments, stitches the master and writ
   }
 });
 
-test("finish defaults to ElevenLabs music with a key, aligns it to the narration and caches it", async () => {
+test("finish with --music elevenlabs, aligns it to the narration and caches it", async () => {
   const project = await narratedProject();
   try {
     const { adapters, notices, music } = musicAdapters();
-    const report = await runFinish(project, { renderer: "remotion" }, adapters);
+    const report = await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     const sound = report.stages.find((stage) => stage.name === "sound");
     assert.equal(sound.status, "done", sound.error);
     assert.equal(sound.details.music.provider, "elevenlabs");
@@ -990,11 +990,11 @@ test("finish defaults to ElevenLabs music with a key, aligns it to the narration
     const resolved = JSON.parse(await readFile(path.join(project, PATHS.resolved), "utf8"));
     assert.equal(resolved.scenes[1].start, 3);
 
-    const again = await runFinish(project, { renderer: "remotion" }, adapters);
+    const again = await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     assert.equal(again.stages.find((stage) => stage.name === "sound").status, "cached");
     assert.equal(music.generated, 1, "the track is generated once");
-    // --music synth overrides the default without touching the cache.
-    const synth = await runFinish(project, { renderer: "remotion", music: "synth" }, adapters);
+    // With the key set and no flag, finish stays on the free synth bed and does not touch the cache.
+    const synth = await runFinish(project, { renderer: "remotion" }, adapters);
     assert.equal(synth.stages.find((stage) => stage.name === "sound").details.music.provider, "synth");
     await assert.rejects(runFinish(project, { music: "lofi" }, adapters), /Unknown --music lofi/);
   } finally {
@@ -1076,7 +1076,7 @@ test("finish locks the ElevenLabs track: scene timing reuses it, a new brief or 
         return { file: outFile, cached: hit, cache_key: key, cache_file: `/cache/${key}.mp3`, request: { mode: "prompt", bpm: params.bpm, length_ms: 10000 }, generated_seconds: hit ? 0 : 10, cost_usd: hit ? 0 : 0.03, model: "music_v1", song_id: null };
       }
     });
-    const first = await runFinish(project, { renderer: "remotion" }, adapters);
+    const first = await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     assert.equal(first.stages.find((stage) => stage.name === "sound").status, "done");
     assert.equal(music.generated, 1);
     assert.ok(notices.some((line) => /^music: PAID ElevenLabs generation/.test(line) && /no music lock yet/.test(line)), notices.join("\n"));
@@ -1092,7 +1092,7 @@ test("finish locks the ElevenLabs track: scene timing reuses it, a new brief or 
     story.scenes[0].end = 3.3;
     story.scenes[1].start = 3.3;
     await writeFile(path.join(project, "storyboard.json"), JSON.stringify(story));
-    await runFinish(project, { renderer: "remotion" }, adapters);
+    await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     assert.equal(music.generated, 1, "timing edits never trigger a paid generation");
     assert.ok(notices.some((line) => /^music: REUSE locked ElevenLabs track/.test(line)), notices.join("\n"));
     assert.ok(!notices.some((line) => /PAID/.test(line)));
@@ -1103,19 +1103,19 @@ test("finish locks the ElevenLabs track: scene timing reuses it, a new brief or 
     notices.length = 0;
     story.audio.music = { provider: "elevenlabs", bpm: 128 };
     await writeFile(path.join(project, "storyboard.json"), JSON.stringify(story));
-    await runFinish(project, { renderer: "remotion" }, adapters);
+    await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     assert.equal(music.generated, 2);
     assert.ok(notices.some((line) => /PAID/.test(line) && /music brief changed \(bpm\)/.test(line)), notices.join("\n"));
     assert.equal(JSON.parse(await readFile(path.join(project, ".launchclip/music-lock.json"), "utf8")).bpm, 128);
 
     // --music-regenerate forces one more, even though the stage would be cached.
     notices.length = 0;
-    await runFinish(project, { renderer: "remotion", musicRegenerate: true }, adapters);
+    await runFinish(project, { renderer: "remotion", music: "elevenlabs", musicRegenerate: true }, adapters);
     assert.equal(music.generated, 3);
     assert.ok(notices.some((line) => /PAID/.test(line) && /--music-regenerate/.test(line)), notices.join("\n"));
     // And the next plain run reuses that track.
     notices.length = 0;
-    const settled = await runFinish(project, { renderer: "remotion" }, adapters);
+    const settled = await runFinish(project, { renderer: "remotion", music: "elevenlabs" }, adapters);
     assert.equal(settled.stages.find((stage) => stage.name === "sound").status, "cached");
     assert.equal(music.generated, 3);
   } finally {
