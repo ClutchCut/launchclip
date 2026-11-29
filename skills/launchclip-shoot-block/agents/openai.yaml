@@ -1,4 +1,4 @@
 interface:
   display_name: "LaunchClip Shoot Block"
   short_description: "Plan, film and make several videos in one sitting"
-  default_prompt: "Use $launchclip-shoot-block to plan a block of videos on my topic and give me one shoot sheet to film from."
+  default_prompt: "Use $launchclip-shoot-block to plan a block of videos on my topic and give me one shot list to film from."

@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PLAN_FILE, checkPlan } from "./plan.js";
 
-export const SHEET_FILE = "SHOOT-SHEET.md";
+export const SHEET_FILE = "SHOT-LIST.md";
+/** What the shot list was written as before it was called that. */
+export const OLD_SHEET_FILE = "SHOOT-SHEET.md";
 export const VIDEOS_DIR = "videos";
 
 // A block is a folder with a plan, or with the ideas a plan will be written from.

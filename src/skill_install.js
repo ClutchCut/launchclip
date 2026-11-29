@@ -22,7 +22,7 @@ export const BUNDLED_SKILLS = [
   },
   {
     name: "launchclip-shoot-block",
-    description: "Plan several videos, film them in one sitting from one shoot sheet, and make them all."
+    description: "Plan several videos, film them in one sitting from one shot list, and make them all."
   }
 ];
 
