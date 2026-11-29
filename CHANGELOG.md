@@ -11,6 +11,14 @@
 
 ### Added
 
+- One storyboard per video, from the plan to the draft. Every video of a
+  shoot block has a Storyboard from the moment it is planned: a card for
+  each thing the viewer sees, saying what is said, what is on screen and
+  where the picture comes from (you to camera, B-roll to collect, library,
+  graphic, faceless voice). Cards show their take once filmed and become
+  live frames once the video is planned. Each card has Keep and Change, and
+  one button follows the stage: Film these, Make my video, Open the draft.
+  The shot list is the same cards, those to film or collect.
 - Teleprompter: the camera's picture fills the window behind the lines, so
   the window can sit on a prompter's display in front of the lens. A clean
   view (`F`) leaves only the picture, the lines, the recording state and the
