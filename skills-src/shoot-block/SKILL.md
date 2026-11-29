@@ -202,9 +202,23 @@ disk cannot hold the block the command refuses and says how much it needs:
 tell the person, or make fewer with `--only`.
 
 It makes several at a time and can take a while: run it in the background and
-report as drafts land. To make one video yourself with the create-video skill
-instead, work in `videos/<id>/` with its `assets/` folder: the recording (or
-`voiceover.wav`), any B-roll, and `brief.md`.
+report as drafts land.
+
+`shoot make` needs a model of its own for the plan of each video (`launchclip
+doctor --models`). **When there is none, or the person wants you to direct the
+videos, build them yourself:**
+
+```bash
+launchclip shoot make <block> --prepare
+```
+
+joins each filmed video's takes into `videos/<id>/assets/recording.mp4`
+(voices a faceless script into `assets/voiceover.wav`), puts any B-roll and a
+`brief.md` beside it, and stops: no model is called and nothing is rendered.
+Then, in each `videos/<id>/`, follow the create-video skill for a recorded
+video (`references/recorded-video.md`): `launchclip edit-recording
+assets/recording.mp4 --out recording`, write `storyboard.json` on the edited
+recording, and `launchclip finish`. Keep cards off the presenter's face.
 
 ## Review
 

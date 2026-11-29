@@ -51,6 +51,7 @@ import { captionVisibilityGate } from "./caption_visibility.js";
 import { captionBandFor } from "./layout_check.js";
 import { fitDiagrams } from "./diagram_fit.js";
 import { fitFaceClear } from "./face_clear_fit.js";
+import { tidyAfterDrop } from "./scene_drop.js";
 import { checkConstraints, constraintsPrompt, enforceHiddenLines, fillConstraints, hasConstraints, reconcileMap } from "./constraints.js";
 import { featuredPrompt, unusedFeatured } from "./asset_understanding.js";
 import { bareNotesLine, mediaNotesLine, snapMediaWindows } from "./inventory_notes.js";
@@ -772,6 +773,7 @@ function clearFace(storyboard, checked, { words, beats, track, checkOptions: bas
     kept = cleared.kept;
     if (!cleared.moved.length && !cleared.dropped.length) break;
     let candidate = cleared.storyboard;
+    const tidied = cleared.dropped.length ? tidyAfterDrop(candidate) : [];
     // A dropped card leaves the map too, or its line fails the plan for naming a scene that is gone.
     // Only with a measured face (a track or a matte): the default head is a guess, and a card dropped on a guess keeps its line's error.
     const measured = cleared.source === "track" || cleared.source === "matte";
@@ -789,7 +791,7 @@ function clearFace(storyboard, checked, { words, beats, track, checkOptions: bas
       continue;
     }
     if (cleared.moved.length) warnings.push(`face: tooling ${cleared.moved.join("; ")}`);
-    if (cleared.dropped.length) warnings.push(...cleared.dropped.map((entry) => `face: tooling ${entry}`));
+    if (cleared.dropped.length) warnings.push(...cleared.dropped.map((entry) => `face: tooling ${entry}`), ...tidied);
     warnings.push(...captionBandWarnings(banded));
     return { storyboard: candidate, checked: rechecked, direction, warnings: [...warnings, ...kept.map((entry) => `face: ${entry}`)] };
   }
@@ -924,6 +926,7 @@ export function checkStoryboard(raw, { words = [], beats = null, track = null, t
   if (undrawn.size) {
     resolved.scenes = resolved.scenes.filter((scene) => !undrawn.has(scene.id));
     storyboard.scenes = storyboard.scenes.filter((scene) => !undrawn.has(scene?.id));
+    for (const story of [resolved, storyboard]) warnings.push(...tidyAfterDrop(story).filter((entry) => !warnings.includes(entry)));
   }
   // The layout check needs every module resolved, and nothing else: a plan
   // outside a cadence band (or short of footage, or with a cast finding) is
@@ -1025,6 +1028,9 @@ export function resolveChecked(raw, { words = [], beats = null, style = null } =
 // direction: (the map's notes on the plan) and tells: (style findings) judge craft, not whether the video renders:
 // a plan that fails only those ships with them as warnings rather than failing the make.
 const NEAR_MISS = ["cadence: ", "density: ", "order: ", "placeholder: ", "hook: ", "cards: ", "featured: ", "reading: ", "opening: ", "variety: ", "characters: ", "direction: ", "tells: "];
+
+/** Whether a finding is one a plan may ship with: make's last check of the plan is no stricter than the planner that kept it. */
+export const isNearMiss = (entry) => NEAR_MISS.some((prefix) => String(entry).startsWith(prefix));
 
 /** Cards that hold more words than their time on screen allows (src/direction_guardrails.js readingFindings), as repair notes. */
 export function planReadingErrors(resolved) {
@@ -1635,3 +1641,5 @@ function nonEmpty(value) {
 function message(error) {
   return String(error?.message ?? error).replace(/\b(?:sk|sess)-[a-z0-9_-]{12,}\b/gi, "[REDACTED]");
 }
+
+export { tidyAfterDrop };
