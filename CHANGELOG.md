@@ -11,6 +11,14 @@
 
 ### Added
 
+- One storyboard per video, from the plan to the draft. Every video of a
+  shoot block has a Storyboard from the moment it is planned: a card for
+  each thing the viewer sees, saying what is said, what is on screen and
+  where the picture comes from (you to camera, B-roll to collect, library,
+  graphic, faceless voice). Cards show their take once filmed and become
+  live frames once the video is planned. Each card has Keep and Change, and
+  one button follows the stage: Film these, Make my video, Open the draft.
+  The shot list is the same cards, those to film or collect.
 - Studio, Shoot section: the draft with its timeline. A rendered video
   plays above rows of scenes, graphics and voice; the selected scene lists
   what is on screen, each item one click from a note about it. When the
