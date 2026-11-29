@@ -309,7 +309,7 @@ template. What the library has for a person on camera:
 | a phrase to sit beside the person | `edge-type`, `footage-callout` | at the edge, off the face |
 | a list of things named one by one | a full-frame **insert** (`"insert": true`): `icon-row` with `"variant": "list"` and `"surface": "plate"` (large numerals, a rule under each row, free type), or `item-list` | one item for each thing said, each `at` its word; a title that finishes the sentence ("AI is moving into") |
 | a number, a comparison | an insert: `count-up`, `compare` … | the figure lands on its word |
-| B-roll the person filmed | a `media-window` or a clip insert | under the phrase in `brief.md` |
+| B-roll the person filmed | a `clip` insert (`"module": "clip", "insert": true, "params": {"media": {"src": "assets/broll-….mp4"}}`), or a `media-window` when there is room beside the person | `brief.md` names each file and the phrase it plays under: start the scene on the phrase's first word and end it on its last, so the cut away and the cut back land on the words. Captions stay on over it |
 
 Rules that decide whether it passes:
 
@@ -330,6 +330,13 @@ Rules that decide whether it passes:
   often does not register, however it is timed. So put a cut or a `punch-in`
   inside the first 3 seconds: a title card over the opening words that cuts
   to the face is one way.
+- **A card and the captions should not say the same words at once.** When a
+  card's own text is what is being said (a list landing row by row on its
+  words), take the captions off for that stretch with the captions overlay's
+  `"hide": [[start, end]]`, as long as everything hidden stays within the 15%
+  below; when the list runs longer than that, leave the captions on. The
+  `caption-echoes-headline` finding reads a card's headline, not a list's
+  rows, so check a list yourself.
 - **Captions stay on.** Modules that hide the captions (`hook-title`,
   `emphasis-caption`) may cover at most 15% of the narration in total.
 - **Text stays long enough to read.** A card must be fully shown for 0.22 s a
