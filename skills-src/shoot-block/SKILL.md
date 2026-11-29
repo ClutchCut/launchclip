@@ -403,6 +403,16 @@ under a graphics panel, and the storyboard changes in five places:
   `count-up` and a four-row checklist do not (put those in an insert). Give
   an insert's own card a rect in the middle of the frame (`"y": 420,
   "height": 660`), so it does not sit at the top with nothing under it.
+- **A flat panel reads as bland.** Give every full-frame insert a moving
+  backdrop: `"backdrop": {"kind": "bokeh", "params": {"tint": "primary"}}`
+  together with `"ambient": {"background": true}` on the scene (a footage-led
+  story draws no backdrop without the second). The panel above the presenter
+  takes a flat brand colour only, so put the scenes that carry the look in
+  inserts, and prefer a scene that moves on the words (`terminal-session`
+  typing a command, a list landing row by row) to a static card.
+- **A caption line can outlive its sentence.** Where a pause follows an
+  insert, the last caption stays up over the face: hide it for the pause with
+  the captions overlay's `"hide": [[from, to]]`, and look at a still there.
 - **The gates measure a full-frame presenter**, and a stacked video passes
   them like this: no stretch of face longer than 4 seconds without an insert
   (the density gate does not count the presenter's window, so their third of
