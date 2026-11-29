@@ -4,6 +4,7 @@
 // `launchclip notes` already share); the agent's reply and the changed frame
 // arrive here by themselves, with "Looks right" and "Undo" on each change.
 import { h } from "/static/dom.js";
+import { KEY_HINT, agreedLine, consent, handOff, pasteAsk, stopJob } from "/static/shoot-agent.js";
 
 const POLL_MS = 2000;
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -66,6 +67,8 @@ function mount(root, ctx, mode) {
       await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note, scene: scene.id, start: scene.start, end: scene.end, mark: "change" });
       input.value = "";
       remember({ [`text.${selected}`]: "" });
+      // The note goes to the agent the person agreed to; with none, it waits to be asked for.
+      if (state.agent?.configured) await handOff(ctx.key, "note", { video: state.video.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
     } catch (error) { problem = error.message; }
     sending = false;
     await refresh();
@@ -84,7 +87,8 @@ function mount(root, ctx, mode) {
     try {
       // The approval is a note too: an agent building the video sees it where it sees every other note.
       await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note: draft ? "Draft approved." : "Storyboard approved: render this video.", mark: "approve" });
-      if (!draft && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
+      if (!draft && state.agent?.configured) await handOff(ctx.key, "approve", { video: state.video.id });
+      else if (!draft && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
     } catch (error) { problem = error.message; }
     await refresh();
   }
@@ -130,7 +134,9 @@ function mount(root, ctx, mode) {
     return h("aside", { class: "sb-talk" },
       h("h2", { class: "label" }, `Scene ${n}${scene.label ? ` · ${scene.label}` : ""}`),
       said ? h("p", { class: "sb-said" }, `“${said}”`) : null,
-      h("div", { class: "sb-thread" }, thread, changes),
+      h("div", { class: "sb-thread" }, thread, changes,
+        // A note with no agent started from here waits to be asked for: the sentence that asks.
+        !state.agent?.configured && notesOf(scene).some((note) => note.status === "open") ? pasteAsk(state.asks.note, { label: "No agent is started from this page yet. Paste this into yours" }) : null),
       h("div", { class: "sb-say" },
         problem ? h("p", { class: "bad", role: "alert" }, problem) : null,
         input,
@@ -195,14 +201,18 @@ function mount(root, ctx, mode) {
     if (gone || !state) return;
     const video = state.video, back = h("a", { class: "sb-back", href: "?view=drafts", onclick: (event) => { event.preventDefault(); ctx.setView("drafts"); } }, "← Drafts");
     const job = state.job?.running ? state.job : null;
+    // Who does the work: the agent the person agreed to, else launchclip make with a key, else nobody from this page.
+    const agent = state.agent ?? { configured: null, detected: [] }, again = { changed: () => refresh(), showError: ctx.showError }, canRun = Boolean(agent.configured) || state.make_model;
     if (!state.planned) {
       ctx.setState(`Video ${video.n} · no storyboard yet`);
       root.replaceChildren(h("main", { class: "sb" }, h("div", { class: "none" },
         back, h("h1", {}, `Video ${video.n} has no storyboard yet`),
         h("p", {}, "A storyboard is the video planned scene by scene and playable here, with nothing rendered. Checking it first means a change takes seconds, not a render."),
-        job ? h("p", { class: "running", role: "status" }, `Planning… ${job.lines.at(-1) ?? ""}`)
-          : state.make_model ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => call("POST", `/api/shoot/storyboard/plan${query}`).then(refresh, ctx.showError) }, "Plan the storyboard"))
-            : h("div", { class: "ask" }, h("small", {}, "Ask your agent"), h("p", {}, `“Plan video ${video.n} of this block and stop at the storyboard”`), h("small", {}, "or in a terminal, in the video's folder"), h("code", {}, "launchclip finish . --plan-only")),
+        job ? h("p", { class: "running", role: "status" }, `${job.kind === "agent" ? "Your agent is planning" : "Planning"}… ${job.lines.at(-1) ?? ""} `, job.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null)
+          : agent.configured ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => handOff(ctx.key, "plan", { video: video.id }).then(refresh, ctx.showError) }, "Plan the storyboard with your agent"), agreedLine(agent, again))
+            : [consent(agent, again),
+              state.make_model ? h("p", {}, h("button", { class: "btn", type: "button", onclick: () => call("POST", `/api/shoot/storyboard/plan${query}`).then(refresh, ctx.showError) }, "Plan with launchclip make (uses your API key)")) : h("p", { class: "sb-note" }, KEY_HINT),
+              pasteAsk(state.asks.plan, agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined)],
         state.job?.error ? h("p", { class: "bad", role: "alert" }, state.job.error.split("\n")[0]) : null)));
       return;
     }
@@ -221,21 +231,25 @@ function mount(root, ctx, mode) {
     const format = project.format ?? { width: 9, height: 16 };
     const typing = document.activeElement === input, caret = typing ? [input.selectionStart, input.selectionEnd] : null;
     if (shell.main.parentNode !== root) root.replaceChildren(shell.main);
-    const status = job ? `${job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}` : waiting ? `${waiting} ${waiting === 1 ? "note is" : "notes are"} with your agent` : fresh ? `${fresh} ${fresh === 1 ? "change" : "changes"} to look at`
+    const status = job ? `${job.kind === "agent" ? "Your agent is working" : job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}` : waiting ? `${waiting} ${waiting === 1 ? "note is" : "notes are"} with your agent` : fresh ? `${fresh} ${fresh === 1 ? "change" : "changes"} to look at`
       : draft ? (approved ? "Approved." : arrived ? "Rendered again just now: the changed scene is in the draft." : "Watch it, click a scene, say what should change.")
-        : approved && !state.make_model ? "Approved. Your agent renders it from here." : "Check the plan before anything renders.";
+        : approved && !canRun ? "Approved. Ask your agent to render it: the sentence is below." : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : "Check the plan before anything renders.";
     const made = !draft && state.job && !state.job.running && state.job.kind === "make" && state.job.result?.made?.length;
     // replaceChildren writes a null as the word "null": the parts that are not there are left out.
     shell.top.replaceChildren(...[back,
       h("div", { class: "sb-which" }, h("b", {}, `Video ${video.n} · ${video.title}`), h("span", {}, status)),
       draft ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard") : null,
+      job?.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null,
       made ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft")
-        : h("button", { class: "btn primary", type: "button", disabled: Boolean(job) || (approved && (draft || !state.make_model)), onclick: () => approve() },
-          draft ? (approved ? "Approved" : "Approve video") : state.make_model ? "Approve and make the video" : approved ? "Approved" : "Approve the storyboard", approved && (draft || !state.make_model) ? null : h("kbd", {}, "⇧ Enter"))].filter(Boolean));
+        : h("button", { class: "btn primary", type: "button", disabled: Boolean(job) || (approved && (draft || !canRun)), onclick: () => approve() },
+          draft ? (approved ? "Approved" : "Approve video") : agent.configured ? "Approve: your agent renders it" : state.make_model ? "Approve and make the video (API key)" : approved ? "Approved" : "Approve the storyboard", approved && (draft || !canRun) ? null : h("kbd", {}, "⇧ Enter"))].filter(Boolean));
     if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
       shell.hint.replaceChildren(
         h("p", { class: "lead" }, "Each frame is the plan, playing live. Click a scene to talk about it; a change here takes seconds."),
-        ...(state.make_model ? [] : [h("p", { class: "sb-note" }, "launchclip make has no model set up on this computer, so approving leaves a note for your agent instead of starting a render here.")]));
+        // Who renders on Approve: said here, with the question before any agent is started and the sentence to paste when none is.
+        ...[agreedLine(agent, again), consent(agent, again),
+          agent.configured ? null : h("p", { class: "sb-note" }, state.make_model ? "Approving renders with launchclip make, on your API key." : `Approving leaves a note for your agent; nothing starts from this page. ${KEY_HINT}`),
+          canRun ? null : pasteAsk(state.asks.approve, agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined)].filter(Boolean));
       const cards = list.map((scene, index) => card(scene, index, format)), order = list.map((scene) => scene.id).join("|");
       for (const sceneId of [...frames.keys()]) if (!list.some((scene) => scene.id === sceneId)) frames.delete(sceneId);
       if (order !== shell.order) { shell.strip.replaceChildren(...cards); shell.order = order; }
