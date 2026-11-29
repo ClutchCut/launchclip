@@ -109,6 +109,15 @@ test("words that are not the scene's are cut off the ends of a take: talk before
   assert.deepEqual([slated.by, slated.trimmed], ["slate", { before: null, after: "Was that okay" }]);
 });
 
+test("a cut never falls inside the take's last word, even when the transcriber's times for the next word run into it", () => {
+  const words = said("I film ten videos in forty minutes. The people who");
+  // As a transcriber gives them: "minutes." runs to 3.0 s and "The" is said to start at 2.92.
+  words[6].end = 3.0;
+  words[7].start = 2.92;
+  const [take] = sortTake({ start: 0, end: 6, words, slate: null, name: "x.mp4" }, PLAN);
+  assert.deepEqual([take.scenes, take.trimmed.after, take.end], [["s1"], "The people who", 3.12]);
+});
+
 test("a phrase two scenes share is not a change of scene", () => {
   // "the footage" and "at the desk" echo other scenes; one stray pair does not start a run.
   const words = said("The trick is one shoot sheet. Everything at the desk first, then everything on the sofa. It fixes only that.");

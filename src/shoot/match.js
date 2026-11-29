@@ -143,7 +143,7 @@ export function chooseTakes(plan, takes) {
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
 // A scene's run of words must be at least this long to count; fewer is a phrase two scenes happen to share.
 const RUN_WORDS = 3;
-const PAD = Object.freeze({ BEFORE: 0.2, AFTER: 0.3 });
+const PAD = Object.freeze({ BEFORE: 0.2, AFTER: 0.3, TIGHT: 0.12 });
 // Words outside a scene's own are cut off a take only when there are at least this many: one stray word may be a mishearing.
 const TRIM_WORDS = 2;
 
@@ -256,8 +256,10 @@ export function sortTake(piece, plan) {
   const said = [...new Set(runs.map((run) => run.scene))];
   const tokens = tokensOf(piece.words);
   const spans = (from, to) => ({
-    start: from === 0 ? piece.start : Math.round(Math.max(piece.words[from - 1].end, piece.words[from].start - PAD.BEFORE) * 100) / 100,
-    end: to >= piece.words.length ? piece.end : Math.round(Math.min(piece.words[to].start, piece.words[to - 1].end + PAD.AFTER) * 100) / 100
+    // A cut never falls inside the take's own first or last word: a transcriber's word times run into each other,
+    // so when the neighbour is closer than the usual margin the cut keeps a short one (PAD.TIGHT) all the same.
+    start: from === 0 ? piece.start : Math.round((piece.words[from].start - Math.min(PAD.BEFORE, Math.max(PAD.TIGHT, piece.words[from].start - piece.words[from - 1].end - 0.05))) * 100) / 100,
+    end: to >= piece.words.length ? piece.end : Math.round((piece.words[to - 1].end + Math.min(PAD.AFTER, Math.max(PAD.TIGHT, piece.words[to].start - piece.words[to - 1].end - 0.05))) * 100) / 100
   });
   const single = (from, to, sceneId, by) => {
     const scene = video.scenes.find((entry) => entry.id === sceneId);
