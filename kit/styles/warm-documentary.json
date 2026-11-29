@@ -142,5 +142,26 @@
     "density": 0.4,
     "playfulness": 0.15,
     "polish": 0.7
+  },
+  "theme": {
+    "texture": {
+      "finish": "subtle-film",
+      "background": {
+        "kind": "paper",
+        "params": {
+          "grain": 0.5,
+          "intensity": 0.35
+        }
+      }
+    },
+    "transitions": [
+      "fade",
+      "light-leak",
+      "burn-away",
+      "push",
+      "pan",
+      "iris"
+    ],
+    "pieces": []
   }
 }
