@@ -26,6 +26,15 @@ main.home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40p
 .step.next { border-color: var(--accent); background: #1f1a0d; }
 .step.next .n { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .step .what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* A step's own block (the agent's question, the sentence to paste): under the title and status, across the rest of the row */
+.step-body { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+/* The sentence to paste names the block's folder: a long path breaks where it must instead of widening the page. */
+.step-body p, .step-body code { overflow-wrap: anywhere; }
+.step-body .agent-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .step-body .agent-line code { flex-basis: 100%; order: 1; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
+.step-body > .btn.quiet:not(.paid) { justify-self: start; }
+.step-body > .ask, .step-body > .agent-consent { max-width: 72ch; }
+.step-body .btn.paid { justify-self: start; max-width: 100%; white-space: normal; text-align: left; height: auto; padding-inline: 0; border: 0; background: none; color: var(--dim); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+.step-body .btn.paid:hover:not(:disabled) { color: var(--text); }
 .step .what > b { font-size: 17px; } .step.next .what > b { font-size: 19px; }
 .step .what > span { color: var(--dim); font-size: 14px; }
 .step .what .blocked { color: var(--accent); } .step .what .fine { color: var(--faint); font-size: 13px; }

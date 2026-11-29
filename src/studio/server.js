@@ -445,6 +445,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       // Make is the agent's work when the person agreed to one; launchclip make with a key is asked for by name.
       const agent = asked.with === "key" ? null : await readAgent(env);
       if (agent) return json(response, 202, { job: await startAgent(found, agent, "make", { only: wanted }) });
+      // Making with an API key is billed to the person: it runs only when asked for by name, never because a key happens to be set.
+      if (asked.with !== "key") throw fail(409, "no agent is set up for this page yet: say yes to one, or ask for launchclip make with your API key by name");
       // The page says so before the button; the server holds the line too.
       if (!adapters.make && !makeModelReady(env)) throw fail(409, "launchclip make has no model key on this computer; hand this to your agent instead (it needs no key)");
       const only = wanted;
