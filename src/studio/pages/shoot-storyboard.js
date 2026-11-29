@@ -87,9 +87,9 @@ function mount(root, ctx, mode) {
     try {
       // The approval is a note too: an agent building the video sees it where it sees every other note.
       // The approval is of the plan on screen: its fingerprint goes with it, and the server refuses one for a plan that has changed.
-      if (!draft && state.agent?.configured) await handOff(ctx.key, "approve", { video: state.video.id, sha: state.sha });
+      const run = !draft && (state.agent?.configured || state.make_model);
+      if (run) await call("POST", `/api/shoot/storyboard/approve${query}&sha=${encodeURIComponent(state.sha)}`);
       await call("POST", `/api/notes?p=${encodeURIComponent(state.video.key)}`, { note: draft ? "Draft approved." : `Storyboard approved: render this video. (plan ${String(state.sha).slice(0, 12)})`, mark: "approve" });
-      if (!draft && !state.agent?.configured && state.make_model) await call("POST", `/api/shoot/storyboard/approve${query}`);
     } catch (error) { problem = error.message; }
     await refresh();
   }
@@ -210,7 +210,7 @@ function mount(root, ctx, mode) {
         back, h("h1", {}, `Video ${video.n} has no storyboard yet`),
         h("p", {}, "A storyboard is the video planned scene by scene and playable here, with nothing rendered. Checking it first means a change takes seconds, not a render."),
         job ? h("p", { class: "running", role: "status" }, `${job.kind === "agent" ? "Your agent is planning" : "Planning"}… ${job.lines.at(-1) ?? ""} `, job.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null)
-          : agent.configured ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => handOff(ctx.key, "plan", { video: video.id }).then(refresh, ctx.showError) }, "Plan the storyboard with your agent"), agreedLine(agent, again))
+          : agent.configured ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => call("POST", `/api/shoot/storyboard/plan${query}`).then(refresh, ctx.showError) }, "Plan the storyboard with your agent"), agreedLine(agent, again))
             : [consent(agent, again),
               state.make_model ? h("p", {}, h("button", { class: "btn", type: "button", onclick: () => call("POST", `/api/shoot/storyboard/plan${query}`).then(refresh, ctx.showError) }, "Plan with launchclip make (uses your API key)")) : h("p", { class: "sb-note" }, KEY_HINT),
               pasteAsk(state.asks.plan, agent.detected.length ? { label: "Or paste this into your agent yourself" } : undefined)],

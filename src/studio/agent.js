@@ -34,7 +34,8 @@ export const SKILL_FILE = path.join(PACKAGE_ROOT, "skills", "launchclip-shoot-bl
 const NEVER = "Everything stays on this computer: do not publish, post, upload or send anything anywhere, do not delete or overwrite the footage in takes/ or footage/, and make no paid call (no --voice elevenlabs, --music elevenlabs or --generate). Render drafts only (--quality draft), never a final.";
 
 const home = (env) => env.LAUNCHCLIP_HOME || path.join(os.homedir(), ".launchclip");
-const configFile = (env) => path.join(home(env), "agent.json");
+// LAUNCHCLIP_AGENT_FILE moves the file (the test suite points it at a temporary folder, so a run never reads the developer's own yes).
+const configFile = (env) => env.LAUNCHCLIP_AGENT_FILE || path.join(home(env), "agent.json");
 /** Whether a program is on the PATH. */
 export const onPath = (bin) => new Promise((resolve) => execFile(process.platform === "win32" ? "where" : "which", [bin], (error) => resolve(!error)));
 

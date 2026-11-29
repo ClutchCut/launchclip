@@ -210,3 +210,29 @@ test("keys in the per-user .env reach a command started anywhere, after the shel
   assert.deepEqual(full.env_files.map((entry) => entry.found), [true, false]);
   for (const output of [text, JSON.stringify(report), JSON.stringify(full)]) assert.doesNotMatch(output, /user-file/);
 });
+
+test("with an agent agreed to, the pages' own make, plan and approve routes start it; with none they keep to launchclip make", { skip: process.platform === "win32" }, async (t) => {
+  const { root, block, env } = await workspace();
+  const tasks = [];
+  const studio = await startStudio(root, { port: 0, open: false }, { env, agentInstalled: async () => false, freeBytes: async () => 50e9, runAgent: async (dir, task) => { tasks.push(task.split("\n")[0]); return { agent: true, code: 0, stopped: false }; }, make: async () => ({ made: [{ id: "by-key" }], failed: [], waiting: [] }) });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "application/json" };
+  const post = (target, body = {}) => request(studio.port, target, { method: "POST", headers: own, body: JSON.stringify(body) });
+  const done = () => until(async () => (await request(studio.port, "/api/shoot/job?b=week", { headers: own })).json.job, (job) => job && !job.running);
+
+  assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"] })).json.job.kind, "make");
+  assert.deepEqual((await done()).result.made, [{ id: "by-key" }]);
+
+  await saveAgent({ command: "true" }, env);
+  assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"] })).json.job.kind, "agent");
+  await done();
+  assert.equal((await post("/api/shoot/storyboard/plan?b=week&v=feed")).json.job.kind, "agent");
+  await done();
+  // Asked for by name, launchclip make still runs on the key.
+  assert.equal((await post("/api/shoot/make?b=week", { only: ["feed"], with: "key" })).json.job.kind, "make");
+  await done();
+  assert.deepEqual(tasks, ["Plan these videos of this shoot block: feed, up to a storyboard each, and stop there: render nothing.", "Plan video 1 (feed) of this shoot block and stop at the storyboard: nothing is rendered."]);
+  // An approval is of a storyboard that exists.
+  assert.equal((await post("/api/shoot/storyboard/approve?b=week&v=feed&sha=x")).status, 409);
+  assert.equal(existsSync(path.join(block, "videos", "feed", "renders")), false);
+});

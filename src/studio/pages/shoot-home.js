@@ -2,7 +2,7 @@
 // block that say where it stands and offer the one next thing to do. Loaded
 // on the computer running the studio only.
 import { h, icon } from "/static/dom.js";
-import { KEY_HINT, agentJob, agreedLine, consent, handOff, pasteAsk } from "/static/shoot-agent.js";
+import { KEY_HINT, agentJob, agreedLine, consent, pasteAsk } from "/static/shoot-agent.js";
 
 const POLL_MS = 1500;
 // With no job of this page running, an agent in a terminal may be doing the work: the page looks again this often.
@@ -41,7 +41,7 @@ export function mountHome(root, ctx) {
 
   async function act(action) {
     if (action.view) return ctx.setView(action.view);
-    if (action.do === "make") { await (action.with === "key" ? call("POST", api("/api/shoot/make", ctx.key), { only: action.only ?? [] }) : handOff(ctx.key, "make", { only: action.only ?? [] })); return refresh(); }
+    if (action.do === "make") { await call("POST", api("/api/shoot/make", ctx.key), { only: action.only ?? [], ...(action.with === "key" ? { with: "key" } : {}) }); return refresh(); }
   }
   const again = { changed: () => refresh().catch(ctx.showError), showError: ctx.showError };
 
