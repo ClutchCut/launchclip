@@ -1839,6 +1839,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip notes done <id> [project] --reply "what changed" [--json] # mark a note dealt with; the review page shows the reply
   ```
 
+- `notes flags`: Print the pieces flagged in the studio gallery (GALLERY-FLAGS.json in the folder the studio was started in): each one marked wrong with the few words given and what the gallery measured it as, then the ones confirmed right.
+
+  ```text
+  launchclip notes flags [folder] [--json]           # what was flagged in the studio gallery as sounding wrong or right
+  ```
+
 - `notes add`: Add a note without the review page, for a surface that collects feedback somewhere else. --author names that surface.
 
   ```text

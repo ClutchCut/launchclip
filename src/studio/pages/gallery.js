@@ -115,14 +115,51 @@ function play(card, on) {
   if (on) say(media.frame, "launchclip:play"); else { say(media.frame, "launchclip:pause"); say(media.frame, "launchclip:seek", item.sample.t); }
 }
 
+let flags = new Map(); // piece → {verdict, note}
+const measured = new Map(); // piece → the facts the server measured
+
+async function flag(piece, verdict, note = "") {
+  const response = await fetch("/api/flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ piece, verdict, note, measured: measured.get(piece)?.says ?? "" }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "the flag was not saved");
+  if (result.flag) flags.set(piece, result.flag); else flags.delete(piece);
+}
+
+// A sound row: play, what it is for, what it measures as, and one click to say it sounds right or wrong.
 function row(item) {
   const sample = item.sample;
-  const button = sample.type === "audio"
+  const playable = sample.type === "audio";
+  const piece = playable ? sample.url.replace(/^\/sample\//, "").replace(/\.wav$/, "") : null;
+  const button = playable
     ? h("button", { class: "play", type: "button", title: `Play ${item.id}`, "aria-label": `Play ${item.id}`, onclick: () => playSound(sample.url, button, status) }, icon("play"))
     : h("span", { class: "play off", title: sample.why }, icon("none"));
   const status = h("div", { class: "desc", title: item.description }, item.description || "");
-  return h("div", { class: "row", "data-id": item.id }, button, h("div", { class: "text" }, h("div", { class: "name" }, item.title), status, sample.type === "none" && !group.note ? h("div", { class: "why" }, sample.why) : null), h("span", { class: "tag" }, item.tags[0]));
+  const facts = h("div", { class: "facts" }, playable ? "measuring…" : "");
+  const note = h("input", { class: "flag-note", type: "text", maxLength: 300, placeholder: "What is it instead? (optional)", "aria-label": `What ${item.id} sounds like instead`, hidden: true,
+    onkeydown: (event) => { if (event.key === "Enter") note.blur(); }, onchange: () => flag(piece, "wrong", note.value).catch(() => {}) });
+  const right = h("button", { class: "flag right", type: "button", title: "Sounds right", "aria-label": `${item.id} sounds right`, onclick: () => set("right") }, icon("check"));
+  const wrong = h("button", { class: "flag wrong", type: "button", title: "Sounds wrong", "aria-label": `${item.id} sounds wrong`, onclick: () => set("wrong") }, "✕");
+  const paint = () => {
+    const mine = flags.get(piece);
+    right.classList.toggle("on", mine?.verdict === "right"); wrong.classList.toggle("on", mine?.verdict === "wrong");
+    right.setAttribute("aria-pressed", String(mine?.verdict === "right")); wrong.setAttribute("aria-pressed", String(mine?.verdict === "wrong"));
+    note.hidden = mine?.verdict !== "wrong";
+    if (mine?.verdict === "wrong" && document.activeElement !== note) note.value = mine.note ?? "";
+  };
+  // One click flags it; the same click again takes the flag off.
+  const set = (verdict) => flag(piece, flags.get(piece)?.verdict === verdict ? null : verdict, verdict === "wrong" ? note.value : "").then(() => { paint(); if (verdict === "wrong" && !note.hidden) note.focus(); }).catch((error) => { facts.textContent = error.message; });
+  if (playable) {
+    paint();
+    const show = (fact) => { measured.set(piece, fact); facts.replaceChildren(h("span", {}, `Measured: ${fact.says}`), ...(fact.problems.length ? [h("span", { class: "off-label", title: fact.problems.join("\n") }, `does not fit its label: ${fact.problems[0]}`)] : [])); };
+    if (measured.has(piece)) show(measured.get(piece));
+    else soundRows.observe(Object.assign(facts, { load: () => fetch(`/api/sound?kind=${encodeURIComponent(piece.split("/")[0])}&id=${encodeURIComponent(piece.split("/")[1])}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("not measured")))).then(show).catch(() => { facts.textContent = "Could not be measured."; }) }));
+  }
+  return h("div", { class: "row sound", "data-id": item.id }, button,
+    h("div", { class: "text" }, h("div", { class: "name" }, item.title, h("span", { class: "tag" }, item.tags[0])), status, sample.type === "none" && !group.note ? h("div", { class: "why" }, sample.why) : null, playable ? facts : null, playable ? note : null),
+    playable ? h("span", { class: "flags" }, right, wrong) : null);
 }
+// A sound is measured when its row comes on screen (the server makes it then, one at a time, and keeps it).
+const soundRows = new IntersectionObserver((entries) => { for (const entry of entries) if (entry.isIntersecting) { soundRows.unobserve(entry.target); entry.target.load(); } }, { rootMargin: "200px 0px" });
 
 function card(item) {
   const sample = item.sample;
@@ -212,7 +249,7 @@ dialog.addEventListener("close", () => dialog.replaceChildren());
 /** Draw the open section: its matching cards and nothing else. */
 function render() {
   stopSound();
-  near.disconnect(); pool.clear(); cards = new Map();
+  near.disconnect(); soundRows.disconnect(); pool.clear(); cards = new Map();
   for (const timer of settling.values()) clearTimeout(timer);
   settling.clear(); onScreen.clear(); queue.length = 0;
   const query = words();
@@ -287,6 +324,7 @@ async function start() {
   data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "the catalogue could not be read");
   for (const entry of data.groups) for (const item of entry.items) item.text = [item.id, item.title, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), entry.title].join(" ").toLowerCase();
+  flags = new Map((await fetch("/api/flags").then((r) => r.json()).catch(() => ({ flags: [] }))).flags.map((entry) => [entry.piece, entry]));
   lists = { styles: data.controls.styles.map((entry) => entry.id), backgrounds: data.controls.backgrounds, tabs: data.groups.map((entry) => entry.id) };
   prefs = loadPrefs(storage, lists);
   nav.replaceChildren(...data.groups.map((entry) => h("a", { href: `#${entry.id}`, "data-id": entry.id, onclick: (event) => { event.preventDefault(); openTab(entry.id); } }, entry.title, h("b", {}, entry.items.length))));

@@ -4,6 +4,14 @@
 
 ### Added
 
+- Sound in the studio gallery says what each sound is. Every row shows what
+  the audio measures as (length, hits, register, tone or noise, pitch
+  movement) and marks a sound whose measurements contradict its label. An
+  effect family's text is labelled "Use for", since it says when to use the
+  sound, not how it sounds. A palette is heard on five families in a row
+  where it used to play one low impact. A tick and a cross on each row flag a
+  sound as right or wrong with an optional few words; flags are saved as
+  `GALLERY-FLAGS.json` and `launchclip notes flags` lists them.
 - The studio gallery covers more of the kit and is lighter to use. New
   sections: styles (each built-in style's preview reel), text effects,
   backgrounds (WebGL ones included), end-card layouts, characters, fonts,
