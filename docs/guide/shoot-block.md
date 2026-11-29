@@ -453,6 +453,20 @@ make` has a model set up) or by an agent ending its build with `launchclip
 finish <project> --plan-only`. Without a model on this computer, approving
 leaves an approval note for the agent instead of starting a render.
 
+## The draft and its timeline
+
+A rendered video opens from **Drafts** with **Open the draft**: the video,
+what the selected scene holds (your take, the graphic, anything over it, the
+captions), and a timeline with a row for scenes, one for graphics and one for
+the voice. Click a block to open that scene, click empty time to move there,
+`Space` plays and pauses. Click anything in the scene's list to start a note
+about it, and send it. Your agent changes that scene and renders it alone
+(`launchclip finish <project> --scene <id>`, which splices it into the draft
+and reuses every other scene); the new draft and the reply appear on the page
+where you were watching. **Undo** puts the plan back and asks the agent to
+render the scene again. Blocks cannot be dragged yet: timing changes go
+through a note.
+
 ## Review
 
 The drafts are ordinary projects, so they appear on the

@@ -41,23 +41,28 @@ test("a change to the plan is noticed, can be kept, and undo puts the plan back 
   const first = await storyboardState(dir);
   assert.deepEqual([first.planned, first.changes, first.duration, first.words], [true, [], 5, [{ text: "Feed", start: 0.1, end: 0.4 }]]);
   assert.equal((await storyboardState(dir)).sha, first.sha);
+  // What lies under and over the scenes, for the draft's "what's on screen": none here, then a recording and its captions.
+  assert.deepEqual(first.layers, { base: null, captions: [] });
+  await writeFile(path.join(dir, STORY), JSON.stringify({ ...story("Feed by weight"), base: { src: "assets/recording.mp4" }, overlays: [{ type: "captions", style: "word-highlight", position: "lower-third", src: "x" }, { type: "logo" }] }));
+  assert.deepEqual((await storyboardState(dir)).layers, { base: "assets/recording.mp4", captions: [{ style: "word-highlight", position: "lower-third" }] });
+  await undoChange(dir, "c1");
 
   await replan(dir, "Weigh the feed");
   const second = await storyboardState(dir, { now: new Date("2026-11-29T00:00:00Z") });
   assert.notEqual(second.sha, first.sha);
-  assert.deepEqual(second.changes, [{ id: "c1", at: "2026-11-29T00:00:00.000Z", scenes: ["hook"], status: "new" }]);
+  assert.deepEqual(second.changes.at(-1), { id: "c2", at: "2026-11-29T00:00:00.000Z", scenes: ["hook"], status: "new" });
   // Reading again records nothing new.
-  assert.equal((await storyboardState(dir)).changes.length, 1);
-  assert.equal((await acceptChange(dir, "c1")).status, "accepted");
+  assert.equal((await storyboardState(dir)).changes.length, 2);
+  assert.equal((await acceptChange(dir, "c2")).status, "accepted");
 
   await replan(dir, "Weigh it", [{ id: "end", start: 5, end: 6 }]);
-  assert.deepEqual((await storyboardState(dir)).changes.map((change) => [change.id, change.scenes, change.status]), [["c1", ["hook"], "accepted"], ["c2", ["hook", "end"], "new"]]);
+  assert.deepEqual((await storyboardState(dir)).changes.map((change) => [change.id, change.scenes, change.status]), [["c1", [], "undone"], ["c2", ["hook"], "accepted"], ["c3", ["hook", "end"], "new"]]);
   // Undoing the first change takes the one built on it too, and the authored storyboard goes back with the resolved one.
-  assert.deepEqual(await undoChange(dir, "c1"), { undone: ["c1", "c2"], sha: first.sha });
+  assert.deepEqual(await undoChange(dir, "c2"), { undone: ["c2", "c3"], sha: first.sha });
   assert.deepEqual(JSON.parse(await readFile(path.join(dir, "storyboard.json"), "utf8")), { authored: "Feed by weight" });
   const back = await storyboardState(dir);
-  assert.deepEqual([back.sha, back.changes.map((change) => change.status)], [first.sha, ["undone", "undone"]]);
-  await assert.rejects(undoChange(dir, "c1"), /already undone/);
+  assert.deepEqual([back.sha, back.changes.map((change) => change.status)], [first.sha, ["undone", "undone", "undone"]]);
+  await assert.rejects(undoChange(dir, "c2"), /already undone/);
   await assert.rejects(undoChange(dir, "c9"), /no change c9/);
   // A file the manifest names outside the project is never copied or put back.
   const kept = await readdir(path.join(dir, ".launchclip/storyboard-history", first.sha));

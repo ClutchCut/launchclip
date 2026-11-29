@@ -69,7 +69,10 @@ export async function storyboardState(project, { now = new Date() } = {}) {
     for (const entry of await readdir(path.join(project, HISTORY), { withFileTypes: true })) if (entry.isDirectory() && !wanted.has(entry.name)) await rm(path.join(project, HISTORY, entry.name), { recursive: true, force: true });
   }
   const words = await readJson(path.join(project, "NARRATION.json")).then((narration) => (narration.words ?? []).map(({ text, start, end }) => ({ text, start, end })), () => []);
-  return { planned: true, sha: current, duration: Number(manifest.format?.duration) || null, words, changes: review.changes.map(({ id, at, scenes, status }) => ({ id, at, scenes, status })) };
+  // What lies under and over every scene: the recording the video is cut from, and its captions.
+  const resolved = JSON.parse(storyText);
+  const layers = { base: typeof resolved.base?.src === "string" ? resolved.base.src : null, captions: (resolved.overlays ?? []).filter((overlay) => overlay.type === "captions").map(({ style, position }) => ({ style: style ?? null, position: position ?? null })) };
+  return { planned: true, sha: current, duration: Number(manifest.format?.duration) || null, words, layers, changes: review.changes.map(({ id, at, scenes, status }) => ({ id, at, scenes, status })) };
 }
 
 const findChange = (review, id) => {

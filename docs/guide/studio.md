@@ -203,7 +203,9 @@ a place to drop footage), **Takes** (what needs you first, then every scene
 and what is ready to make) and **Drafts**. A video that is planned and not
 yet rendered opens as its **storyboard**: scenes as live frames, notes on a
 scene, the agent's change back on the page with keep and undo, and one
-button to approve and render. Start the studio with `--lan` to
+button to approve and render. A rendered one opens as its **draft**: the
+video over a timeline of scenes, graphics and voice, with the same notes on a
+scene. Start the studio with `--lan` to
 open the cue cards on a phone beside the camera; another device gets the cue
 cards and the sheet, and nothing else.
 
