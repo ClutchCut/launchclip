@@ -330,6 +330,13 @@ Rules that decide whether it passes:
   often does not register, however it is timed. So put a cut or a `punch-in`
   inside the first 3 seconds: a title card over the opening words that cuts
   to the face is one way.
+- **A card and the captions should not say the same words at once.** When a
+  card's own text is what is being said (a list landing row by row on its
+  words), take the captions off for that stretch with the captions overlay's
+  `"hide": [[start, end]]`, as long as everything hidden stays within the 15%
+  below; when the list runs longer than that, leave the captions on. The
+  `caption-echoes-headline` finding reads a card's headline, not a list's
+  rows, so check a list yourself.
 - **Captions stay on.** Modules that hide the captions (`hook-title`,
   `emphasis-caption`) may cover at most 15% of the narration in total.
 - **Text stays long enough to read.** A card must be fully shown for 0.22 s a
