@@ -23,13 +23,18 @@ is sent to a paid transcription service.
 
 ## Set a key
 
-Set one model key in your shell or in a `.env` file in the folder you run from:
+Set one model key in your shell, in a `.env` file in the folder you run from,
+or in `~/.launchclip/.env`, which every command reads wherever it is started
+(the shell and a project's own `.env` win over it):
 
 ```bash
 OPENAI_API_KEY=...        # default model: openai:gpt-5.6-luna
 # or
 ANTHROPIC_API_KEY=...     # default model: anthropic:claude-opus-4-8
 ```
+
+`launchclip doctor --models` lists the files it looked in, which keys are set
+and which roles they cover. It never prints a value.
 
 Pick another model with `--model provider:model` (for example
 `--model openai:gpt-5.6`, or `openrouter:<vendor>/<model>` with

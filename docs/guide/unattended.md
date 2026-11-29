@@ -39,7 +39,8 @@ sentence or a page. The rest of the folder is its `--assets`. A folder with no
 brief last.
 
 `.env` holds the keys the run needs, one per line. LaunchClip reads it from
-the workspace; nothing has to be typed into a scheduler:
+the workspace, then from `~/.launchclip/.env`; nothing has to be typed into a
+scheduler:
 
 ```bash
 OPENAI_API_KEY=...                # or ANTHROPIC_API_KEY: the model that writes and plans

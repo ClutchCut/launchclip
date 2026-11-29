@@ -7,10 +7,15 @@
 // MAX_ENV_WALK levels above the project, or the filesystem root. Variables already set (in the shell, or by an earlier file)
 // always win: a .env file never overrides them. Values are never printed.
 //
+// Last of all it reads the per-user file, $LAUNCHCLIP_HOME/.env (by default
+// ~/.launchclip/.env): keys kept there reach every command wherever it is
+// started, so a studio serving a workspace elsewhere still sees them.
+//
 // Node 20.12+/22 ships process.loadEnvFile, which already keeps existing
 // variables, and util.parseEnv. Both are used when present; otherwise a small
 // parser handles KEY=value, export KEY=value, quotes and # comments.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import util from "node:util";
 
@@ -95,14 +100,17 @@ export function envSearchDirectories(projectDir, { maxLevels = MAX_ENV_WALK } = 
   return directories;
 }
 
+/** The per-user .env: $LAUNCHCLIP_HOME/.env, by default ~/.launchclip/.env. */
+export function userEnvFile(env = process.env) {
+  return path.join(env.LAUNCHCLIP_HOME || path.join(os.homedir(), ".launchclip"), ".env");
+}
+
 /**
- * Load .env for one CLI invocation: the working directory first, then the
- * project directory of a project command and its parents up to the repo root
- * (see envSearchDirectories). Earlier files win; none overrides a variable
- * that is already set. Returns the files that were read.
+ * Every .env one CLI invocation looks in, in the order read: the working
+ * directory, then the project directory of a project command and its parents
+ * up to the repo root (see envSearchDirectories), then the per-user file.
  */
-export function loadCliEnv(argv = [], { cwd = process.cwd(), env = process.env } = {}) {
-  const loaded = [];
+export function envFiles(argv = [], { cwd = process.cwd(), env = process.env } = {}) {
   const directories = [path.resolve(cwd)];
   const [command, firstArg] = argv;
   if (command && firstArg && !String(firstArg).startsWith("-") && PROJECT_COMMANDS.has(command)) {
@@ -112,10 +120,19 @@ export function loadCliEnv(argv = [], { cwd = process.cwd(), env = process.env }
       if (!directories.includes(entry)) directories.push(entry);
     }
   }
-  for (const directory of directories) {
-    if (loadDotEnv(directory, { env }) !== null) loaded.push(path.join(directory, ".env"));
-  }
-  return loaded;
+  const files = directories.map((directory) => path.join(directory, ".env"));
+  const user = userEnvFile(env);
+  return files.includes(user) ? files : [...files, user];
+}
+
+/**
+ * Load .env for one CLI invocation from envFiles(), in order. Earlier files
+ * win; none overrides a variable that is already set. Returns the files that
+ * were read.
+ */
+export function loadCliEnv(argv = [], { cwd = process.cwd(), env = process.env } = {}) {
+  // The list is fixed before any file is read: a LAUNCHCLIP_HOME set inside a .env does not move the user file.
+  return envFiles(argv, { cwd, env }).filter((file) => loadDotEnv(path.dirname(file), { env, file: path.basename(file) }) !== null);
 }
 
 function isFile(file) {

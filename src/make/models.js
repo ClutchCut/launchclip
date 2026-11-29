@@ -25,7 +25,7 @@ export function selectMakeModel(flag, env = process.env) {
   if (env.LAUNCHCLIP_MAKE_MODEL) return { spec: String(env.LAUNCHCLIP_MAKE_MODEL).trim(), source: "LAUNCHCLIP_MAKE_MODEL" };
   if (env.OPENAI_API_KEY) return { spec: DEFAULT_MAKE_MODELS.openai, source: "default for OPENAI_API_KEY" };
   if (env.ANTHROPIC_API_KEY) return { spec: DEFAULT_MAKE_MODELS.anthropic, source: "default for ANTHROPIC_API_KEY" };
-  throw new Error("launchclip make needs a model: set OPENAI_API_KEY or ANTHROPIC_API_KEY (shell or .env), or pass --model provider:model (for example openrouter:<vendor>/<model> with OPENROUTER_API_KEY, or ollama:<model> for a local model)");
+  throw new Error("launchclip make needs a model: set OPENAI_API_KEY or ANTHROPIC_API_KEY (shell, a .env, or ~/.launchclip/.env for every folder), or pass --model provider:model (for example openrouter:<vendor>/<model> with OPENROUTER_API_KEY, or ollama:<model> for a local model)");
 }
 
 /**
@@ -159,6 +159,7 @@ export function formatModelAccess(report) {
     "roles",
     ...Object.entries(report.roles).map(([role, state]) => `  ${role.padEnd(14)}${state}`),
     `keys set: ${set.length ? set.join(", ") : "none"}`,
+    ...(report.env_files ? ["keys are read from the shell, then:", ...report.env_files.map((entry) => `  ${entry.file}  ${entry.found ? "found" : "not there"}`)] : []),
     `local model: Ollama at ${report.local.base_url} ${report.local.reachable === null ? "was not asked" : report.local.reachable ? "answers" : "does not answer"}`,
     "No paid call was made. LaunchClip draws in code; it generates no images or video."
   ].join("\n")}\n`;
