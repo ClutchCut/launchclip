@@ -82,6 +82,16 @@ test("ingest can be run again: nothing is transcribed twice, ids hold, and what 
   assert.equal(after.find((take) => take.id === spare.id).status, "unmatched");
 });
 
+test("a clip with no sound is not sent to the transcriber: it is sorted by its name", async () => {
+  const dir = await block({ "hay-net-scales.mov": "", "IMG_01.mov": SAID["IMG_01.mov"] });
+  const calls = [];
+  const report = await ingestFootage(dir, {}, { ...adapters(calls), hasAudio: async (file) => !file.endsWith("hay-net-scales.mov") });
+  assert.deepEqual(calls, ["IMG_01.mov"]);
+  const clip = (await readTakes(dir)).takes.find((take) => take.file === "footage/hay-net-scales.mov");
+  assert.deepEqual([clip.status, clip.by, clip.video, clip.broll], ["assigned", "words", "feed", "b1"]);
+  assert.deepEqual(report.broll_missing, []);
+});
+
 test("shoot ingest, assign and status from the command line", async () => {
   const dir = await block();
   let out = "";

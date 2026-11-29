@@ -262,6 +262,9 @@
   covering the face takes the frame as an insert (`face: tooling … became a
   full-frame insert`). Cards drawn for the recording itself (a callout, a
   lower third) are still dropped.
+- `launchclip shoot ingest` no longer stops on a clip with no sound (a screen
+  recording, a muted B-roll shot): it is sorted by its file name instead of
+  being sent to the transcriber.
 
 - `launchclip shoot ingest`: a take that runs through several scenes with no
   slate between them is cut in the pause and each part filed under its own
