@@ -17,6 +17,36 @@
   beds now play. A presenter clip saved at
   `~/.launchclip/studio/presenter-9x16.mp4` replaces the drawn stand-in in the
   footage cards that need no cut-out. See docs/guide/studio.md.
+- Shoot blocks: film several videos in one sitting. `launchclip shoot ideas
+  <block> "<theme>"` proposes a batch of ideas for a brand, scores each hook
+  with the scorer behind `launchclip score` and picks the best; `launchclip
+  shoot plan <block> --write` writes each picked idea's script with make's
+  script pass and cuts the filmed ones into scenes. The
+  `launchclip-shoot-block` skill takes an agent through the same flow.
+  `shoot-plan.json`
+  (`launchclip.shoot-plan.v1`) holds a block's setups and, for each filmed
+  video, its scenes: lines, cue, framing, shot size, seconds and B-roll
+  requests. `launchclip shoot plan <block>` checks it (a filmed video's scenes
+  must say its script word for word) and `launchclip shoot sheet <block>`
+  merges every video's scenes into one sheet ordered by setup, with the slate
+  to say before each take and a time estimate. The studio shows the sheet at
+  `/shoot` as cue cards and as a page that prints; `launchclip studio --lan`
+  gives that page, read-only and nothing else, to a phone on the local
+  network. `launchclip shoot ingest <block> [folder]` transcribes the
+  footage locally, cuts long recordings at their spoken slates and assigns
+  each take to its video and scene: by slate, then by the words said, with
+  B-roll going to the request it fits. A take that could be two things is
+  reported as ambiguous and never used until it is settled with `launchclip
+  shoot assign` or in the studio's Takes view; `launchclip shoot status`
+  shows what is still to film. `launchclip shoot make <block>` takes every
+  video through `launchclip make`, a few at a time and through the machine
+  queue: a filmed video from its chosen takes joined in scene order, a
+  faceless one from its script voiced as written. A video whose footage is
+  not settled waits, and a block the free disk cannot hold is refused with
+  the figure it needs. The studio's Record view is a teleprompter for
+  filming at the computer: the lines scroll beside the lens at a set pace or
+  by hand, a take is recorded with the browser's camera, and a kept take is
+  saved as an MP4 under its video and scene. See docs/guide/shoot-block.md.
 - `launchclip studio [workspace]`: a local web server on 127.0.0.1 with a
   gallery and a review page. The gallery lists every module with its
   description, params and variants, and the effects, transitions, caption

@@ -1251,13 +1251,13 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `skills path`: Print the path of a bundled skill.
 
   ```text
-  launchclip skills path [launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design]
+  launchclip skills path [launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|launchclip-shoot-block]
   ```
 
 - `skills install`: Install the bundled skills for Codex or Claude.
 
   ```text
-  launchclip skills install --agent codex|claude [--skill launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|all] [--force]
+  launchclip skills install --agent codex|claude [--skill launchclip-create-video|launchclip-create-video-remotion|launchclip-cli|launchclip-character-design|launchclip-shoot-block|all] [--force]
   ```
 
 - `style create`: Create a style pack from a video, a style directory or reference media.
@@ -1775,7 +1775,56 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `studio`: Start the studio, a local web server on 127.0.0.1 (--port, 4400 by default, or the next free port; --no-open does not open a browser). / is the gallery: every module with its description, params and variants, and the effects, transitions, caption presets, looks and sounds, each with a sample made the first time it is shown; type to filter. /review is the review page of a project under the workspace (the current folder by default): it plays the newest file in renders/, shows the scenes on a timeline and takes notes on a scene or a time range, with approve, reject and a screenshot of the frame. Notes are saved in the project as REVIEW-NOTES.json (docs/REVIEW_NOTES.md); launchclip notes reads and answers them. Nothing is rendered and no model is called.
 
   ```text
-  launchclip studio [workspace] [--port 4400] [--no-open] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, and the review page of each project under the workspace, on 127.0.0.1
+  launchclip studio [workspace] [--port 4400] [--no-open] [--lan] [--json] # the gallery of every module, effect, transition, caption preset, look and sound, the review page of each project and the shoot sheet of each shoot block under the workspace, on 127.0.0.1; --lan also gives the shoot sheet, read-only, to devices on the local network
+  ```
+
+- `shoot ideas`: Propose a batch of short-video ideas on a theme for a brand (--collection takes its title, kind and RULES.md; --brand is a line on who the videos are from and for). Each idea has a title, a hook, an angle, a script format (short-form, promo, explainer, data-explainer, story) and a kind: filmed (said to camera) or faceless (voiceover and graphics). Every hook is scored by the scorer behind launchclip score against --rubric (default: the starter rubric), whose questions are also the writer's rules; ideas are ranked passed, review, failed, and the best --pick that did not fail are picked. Without the scorer's key the ideas are written and marked not scored. Needs a model, like launchclip make.
+
+  ```text
+  launchclip shoot ideas <block> "<theme>" [--collection <id|dir> | --brand "..."] [--count 10] [--pick 5] [--rubric <rubric.json>] [--model provider:model] [--scorer-model <model>] [--json] # propose a batch of video ideas, score each hook with the scorer, pick the best; writes ideas.json
+  ```
+
+- `shoot pick`: Set which ideas of ideas.json the block makes. The order given is the order the videos are numbered in, which is what a slate says.
+
+  ```text
+  launchclip shoot pick <block> <id>,<id>,… [--json] # choose which ideas are in the block, in the order they are numbered
+  ```
+
+- `shoot plan`: With --write: write a script for each picked idea with make's script pass and its checks (one repair pass), then cut each filmed script into scenes: the model chooses where scenes start and end, their setup, cue, framing, shot and B-roll, from your own description of where you can film (--setups); the lines themselves are cut from the script, so they cannot differ from it. Scripts are kept in ideas.json, so a stopped run carries on. Without --write: check a block's shoot-plan.json (schema launchclip.shoot-plan.v1): setups, and for each filmed video its scenes, each with the lines to say, a cue, framing, shot size, seconds and optional B-roll requests. A filmed video's scenes must say its script word for word, in order; every problem is listed with where it is. Exits 1 on a plan that cannot be filmed.
+
+  ```text
+  launchclip shoot plan <block> [--json]             # check shoot-plan.json: every filmed video's scenes say its script word for word
+  launchclip shoot plan <block> --write --setups "<where you can film>" [--duration 45] [--model provider:model] [--again] # write each picked idea's script and the shoot plan; --again cuts the scenes anew
+  ```
+
+- `shoot sheet`: Merge every filmed video's scenes into one shoot sheet ordered by setup, so everything filmed in one place is filmed together, with the slate to say before each take and a time estimate. Prints it and writes SHOOT-SHEET.md in the block. launchclip studio <block> shows the same sheet as cue cards and as a page that prints.
+
+  ```text
+  launchclip shoot sheet <block> [--json]            # one shoot sheet for the whole block, ordered by setup, with a time estimate; writes SHOOT-SHEET.md
+  ```
+
+- `shoot ingest`: Sort a folder of footage (default <block>/footage; a camera card's folders are read two levels down) into the block's videos and scenes. Each file is transcribed on this machine with Whisper, once; a long recording is cut at its spoken slates ("video three, scene two"); a take goes to its slate, or without one to the scene whose lines it says, and a clip with no scene to the B-roll request its slate, name or words fit. A take that could be two things, or whose slate and words disagree, is listed as ambiguous and used for nothing until you assign it. Running it again transcribes only new files and keeps take ids, marks and anything assigned by hand.
+
+  ```text
+  launchclip shoot ingest <block> [footage-folder] [--recording-model base.en] [--json] # transcribe the footage locally, cut it at its slates, assign each take to its video and scene; writes takes.json and INGEST-REPORT.md
+  ```
+
+- `shoot assign`: Put a take where it belongs: a scene (feed/s2), several scenes said in one take (feed/s1+s2), a B-roll request (feed/broll/b1) or none to leave it out. --mark good makes it the take used for its scene, redo rules it out, pickup adds it after the scene's main take. Without a mark, the last take of a scene is used.
+
+  ```text
+  launchclip shoot assign <block> <take> <video>/<scene>|<video>/broll/<id>|none [--mark good|redo|pickup|none] # settle a take by hand
+  ```
+
+- `shoot make`: Make every video of the block with launchclip make, each in its own project under <block>/videos/<id>. A filmed video's chosen takes are joined in scene order (slates and spare takes left out) into one recording, which make edits and builds on like any raw recording; B-roll you filmed goes in beside it with a note of the phrase it plays under. A faceless video's script is voiced as written with launchclip voice and make builds the pictures on that voiceover. A filmed video with a scene still to film, or with an ambiguous take that may belong to it, waits; the others are made. Videos run --jobs at a time (default: the machine's plan slots, launchclip doctor --capacity); renders, the voice and local models wait their turn in the machine queue (launchclip queue). Before anything starts the free disk is checked against what the block needs (0.4 GB a video, the footage used twice over, 2 GB spare) and a block that does not fit is refused with the figure. Flags that are not its own (--aspect, --style, --renderer, --model, --voice, --quality …) go to every make. Running it again makes only videos whose takes or script have changed; --again makes them all anew. Exits 1 when a video failed.
+
+  ```text
+  launchclip shoot make <block> [--only <id>,<id>] [--jobs <n>] [--again] [make flags] [--json] # every video of the block through launchclip make, a few at a time; refuses a block the free disk cannot hold
+  ```
+
+- `shoot status`: The state of a block: each video (ready to make, waiting and why, made and where), and its takes: for each filmed video which take each scene uses, the ambiguous and unmatched takes, and the scenes and B-roll still to film.
+
+  ```text
+  launchclip shoot status <block> [--json]           # each video's state, which scenes have a take, what is ambiguous, what is still to film
   ```
 
 - `notes list`: Print the open notes of a project: where each points (scene, time range), what it asks, and its screenshots. With no project, every project at or under the current folder. --all includes the answered ones.
