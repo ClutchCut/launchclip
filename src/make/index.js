@@ -666,7 +666,8 @@ async function probeFootageSubject(ctx) {
   try {
     const probe = adapters.subject?.probe ?? runSubjectProbe;
     const { probe: result, cached } = await probe(src, { cacheDir: path.join(project, ".launchclip", "subject"), log: ctx.say });
-    const summary = { usable: result.usable, reasons: result.reasons, framing: result.framing, headroom: result.headroom, head: result.head, people: result.people };
+    // source: the recording's own size, so the planner can tell how much of the video's frame the head fills once the recording is cropped to it.
+    const summary = { usable: result.usable, reasons: result.reasons, framing: result.framing, headroom: result.headroom, head: result.head, people: result.people, ...(result.source?.width && result.source?.height ? { source: { width: result.source.width, height: result.source.height } } : {}) };
     report.subject = { status: result.usable ? "usable" : "unusable", ...summary, cached: Boolean(cached), mattes: [] };
     if (!result.usable) report.notices.push(`subject: no subject effects (${result.reasons.join("; ")})`);
     if (result.people !== "none") await trackFootageSubject(ctx, src);
