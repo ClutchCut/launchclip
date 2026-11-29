@@ -17,15 +17,18 @@ import frauncesLatinWghtNormal from "@fontsource-variable/fraunces/files/fraunce
 import instrumentSerifLatin400Normal from "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2";
 import instrumentSerifLatin400Italic from "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2";
 import interLatinWghtNormal from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
+import interTightLatinWghtNormal from "@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2";
 import jetbrainsMonoLatinWghtNormal from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2";
 import lexendLatinWghtNormal from "@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2";
 import manropeLatinWghtNormal from "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2";
+import montserratLatinWghtNormal from "@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2";
 import oswaldLatinWghtNormal from "@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2";
 import outfitLatinWghtNormal from "@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2";
 import playfairDisplayLatinWghtNormal from "@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2";
 import plusJakartaSansLatinWghtNormal from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2";
 import soraLatinWghtNormal from "@fontsource-variable/sora/files/sora-latin-wght-normal.woff2";
 import spaceGroteskLatinWghtNormal from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2";
+import spaceMonoLatin700Normal from "@fontsource/space-mono/files/space-mono-latin-700-normal.woff2";
 import stixTwoMathLatin400Normal from "@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2";
 import stixTwoTextLatinWghtNormal from "@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-normal.woff2";
 import stixTwoTextLatinWghtItalic from "@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-italic.woff2";
@@ -47,15 +50,18 @@ export const FONT_FILES: Record<string, string> = {
   "instrument-serif-latin-400-normal.woff2": instrumentSerifLatin400Normal,
   "instrument-serif-latin-400-italic.woff2": instrumentSerifLatin400Italic,
   "inter-latin-wght-normal.woff2": interLatinWghtNormal,
+  "inter-tight-latin-wght-normal.woff2": interTightLatinWghtNormal,
   "jetbrains-mono-latin-wght-normal.woff2": jetbrainsMonoLatinWghtNormal,
   "lexend-latin-wght-normal.woff2": lexendLatinWghtNormal,
   "manrope-latin-wght-normal.woff2": manropeLatinWghtNormal,
+  "montserrat-latin-wght-normal.woff2": montserratLatinWghtNormal,
   "oswald-latin-wght-normal.woff2": oswaldLatinWghtNormal,
   "outfit-latin-wght-normal.woff2": outfitLatinWghtNormal,
   "playfair-display-latin-wght-normal.woff2": playfairDisplayLatinWghtNormal,
   "plus-jakarta-sans-latin-wght-normal.woff2": plusJakartaSansLatinWghtNormal,
   "sora-latin-wght-normal.woff2": soraLatinWghtNormal,
   "space-grotesk-latin-wght-normal.woff2": spaceGroteskLatinWghtNormal,
+  "space-mono-latin-700-normal.woff2": spaceMonoLatin700Normal,
   "stix-two-math-latin-400-normal.woff2": stixTwoMathLatin400Normal,
   "stix-two-text-latin-wght-normal.woff2": stixTwoTextLatinWghtNormal,
   "stix-two-text-latin-wght-italic.woff2": stixTwoTextLatinWghtItalic,
