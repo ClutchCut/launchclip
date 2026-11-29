@@ -19,6 +19,13 @@
   live frames once the video is planned. Each card has Keep and Change, and
   one button follows the stage: Film these, Make my video, Open the draft.
   The shot list is the same cards, those to film or collect.
+- Teleprompter: the camera's picture fills the window behind the lines, so
+  the window can sit on a prompter's display in front of the lens. A clean
+  view (`F`) leaves only the picture, the lines, the recording state and the
+  scene, and the browser's full screen is one key away (`Shift` `F`). The
+  settings collapse to the side (`S`); plain black behind the text (`B`) is
+  there for beam-splitter glass. Text and picture follow the window's size
+  and shape, and a red border and a `REC` badge show a take is running.
 - Studio, Shoot section: the draft with its timeline. A rendered video
   plays above rows of scenes, graphics and voice; the selected scene lists
   what is on screen, each item one click from a note about it. When the

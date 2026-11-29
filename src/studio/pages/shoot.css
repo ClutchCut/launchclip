@@ -165,65 +165,77 @@ main.takes .none { grid-column: 1 / -1; max-width: 640px; margin: 40px auto; dis
 .sheet article p { margin: 0; color: var(--dim); font-size: 14px; }
 .sheet article p.extra b { color: var(--info); font-weight: 600; }
 
-/* Teleprompter: the whole window. The lines, the take, and nothing else. */
+/* Teleprompter: the camera's picture fills the window and the lines are read over it, so the window can sit on a
+   prompter's display in front of the lens. Sizes follow the window: nothing here is fixed to a screen. */
 body.shoot.full { height: 100dvh; overflow: hidden; }
-.tp { height: 100dvh; display: flex; flex-direction: column; background: #08090c; }
-.tp-top { display: flex; align-items: center; gap: 20px; height: 52px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; color: var(--dim); flex: none; }
+.tp { position: relative; height: 100dvh; overflow: hidden; background: #000; color: #fff; }
+.tp-cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; background: #000; }
+.tp-cam.mirror { transform: scaleX(-1); }
+.tp.black .tp-cam, .tp.black .tp-scrim { visibility: hidden; }
+/* White text must be readable over a bright window or a white wall: 62% black over pure white leaves #616161,
+   6.2:1 against white text. It eases off below the lines, where the picture is for framing. */
+.tp-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0000009e 0, #0000009e 68%, #00000059 100%); }
+.tp-guide { position: absolute; box-sizing: border-box; border-inline: 2px dashed var(--accent); box-shadow: 0 0 0 100vmax #00000066; pointer-events: none; }
+.tp-guide small { position: absolute; left: 8px; bottom: 8px; color: var(--accent); font: 600 12px var(--mono); text-shadow: 0 1px 3px #000; }
+.tp.rec::after { content: ""; position: absolute; inset: 0; z-index: 6; border: 6px solid var(--bad); pointer-events: none; }
+.tp-over { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.tp-top { flex: none; display: flex; align-items: center; gap: 20px; min-height: 52px; padding: 0 22px; background: #0b0d12d9; border-bottom: 1px solid #ffffff1f; font-size: 13.5px; color: var(--dim); }
 .tp-top > b { color: var(--text); font-size: 14.5px; }
 .tp-back { color: var(--dim); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; } .tp-back:hover { color: var(--text); }
-.tp-top .rec { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 4px 12px; border-radius: 999px; font: 600 13px var(--mono); font-variant-numeric: tabular-nums; background: var(--bad); color: #1a0505; }
-.tp-top .rec i { width: 9px; height: 9px; border-radius: 50%; background: #1a0505; animation: live 1.2s ease-in-out infinite; }
-.tp-top .rec.off { background: var(--raised); color: var(--dim); } .tp-top .rec.soon { background: var(--accent); color: var(--accent-ink); }
+.tp-tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+.tp-status { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px clamp(20px, 5vw, 72px) 0; font-size: 14px; text-shadow: 0 1px 4px #000; }
+.tp-status .rec { display: inline-flex; align-items: center; gap: 9px; padding: 6px 16px; border-radius: 999px; font: 700 clamp(16px, 2.6vmin, 30px) var(--mono); font-variant-numeric: tabular-nums; background: var(--bad); color: #1a0505; text-shadow: none; }
+.tp-status .rec i { width: 0.7em; height: 0.7em; border-radius: 50%; background: #1a0505; animation: live 1.2s ease-in-out infinite; }
+.tp-status .rec.off { background: #0b0d12d9; color: var(--dim); font-weight: 600; font-size: 13px; } .tp-status .rec.soon { background: var(--accent); color: var(--accent-ink); }
 @keyframes live { 50% { opacity: 0.25; } }
-.tp-top .progress { padding: 0; width: 160px; flex: none; }
-.tp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-.tp-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 clamp(20px, 5vw, 72px) 14px; }
-.tp-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
-.tp:has(.tp-stage.rec) { box-shadow: inset 0 0 0 3px var(--bad); }
-.tp-where { position: absolute; top: 14px; left: 0; z-index: 2; color: var(--dim); font-size: 13.5px; }
-.tp-lines { will-change: transform; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); font-weight: 650; line-height: 1.2; letter-spacing: -0.015em; text-wrap: pretty; }
-.tp-lines p { margin: 0 0 0.55em; color: #f2efe8; opacity: 0.32; transition: opacity 0.3s; }
-.tp-lines p.now { opacity: 1; } .tp-lines p.said { opacity: 0.16; }
-.tp-count { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-size: clamp(110px, 26vh, 240px); font-weight: 700; color: #fff; background: #08090ccc; }
-.tp-message { position: absolute; left: 0; right: 0; bottom: 16%; z-index: 4; margin: 0; padding: 12px 16px; border: 1px solid var(--bad); border-radius: 10px; background: #2a0e0e; color: var(--text); font-size: 15px; }
+.tp-status .progress { padding: 0; width: clamp(110px, 16vw, 220px); flex: none; }
+.tp-saving { color: var(--accent); font-weight: 600; } .tp-saving.failed { color: var(--bad); }
+.tp-clean-hint { margin-left: auto; color: #ffffff99; font-size: 12.5px; }
+.tp-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.tp-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; padding: 0 clamp(20px, 5vw, 72px); -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.tp-where { position: absolute; top: 10px; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); z-index: 2; display: grid; gap: 2px; font-size: 13.5px; text-shadow: 0 1px 4px #000; }
+.tp-where b { font-weight: 600; color: #ffffffd9; } .tp-where span { color: #ffffffa6; max-width: 90ch; }
+.tp-lines { will-change: transform; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); font-weight: 650; line-height: 1.2; letter-spacing: -0.015em; text-wrap: pretty; text-shadow: 0 2px 6px #000, 0 0 24px #000000cc; }
+/* The lines still to come stay above 3:1 against a white wall under the scrim (white at 62% on #616161 is 3.5:1); the current line is full white. */
+.tp-lines p { margin: 0 0 0.55em; color: #fff; opacity: 0.62; transition: opacity 0.3s; }
+.tp-lines p.now { opacity: 1; } .tp-lines p.said { opacity: 0.3; }
+.tp-count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; font-size: clamp(110px, 30vmin, 320px); font-weight: 700; color: #fff; background: #00000099; text-shadow: 0 4px 30px #000; pointer-events: none; }
+.tp-message { position: absolute; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); bottom: 16%; z-index: 4; margin: 0; padding: 12px 16px; border: 1px solid var(--bad); border-radius: 10px; background: #2a0e0e; color: var(--text); font-size: 15px; }
 .tp-done, .tp-none { display: grid; gap: 14px; align-content: center; justify-items: start; height: 100%; max-width: 60ch; }
-.tp-none { margin: auto; } .tp-done h1, .tp-none h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; } .tp-done p, .tp-none p { margin: 0; color: var(--dim); font-size: 16px; }
-.tp-buttons { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 14px; flex: none; }
+.tp-none { margin: auto; } .tp-done h1, .tp-none h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; } .tp-done p, .tp-none p { margin: 0; color: #ffffffc0; font-size: 16px; }
+.tp-controls { flex: none; padding: 10px clamp(20px, 5vw, 72px) 14px; background: linear-gradient(transparent, #000000b3); }
+.tp-buttons { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 14px; }
 .tp-buttons .btn { min-height: 60px; font-size: 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.tp-buttons .btn:not(.primary) { background: #171a22e6; } .tp-buttons .btn:disabled { opacity: 0.55; }
 .tp-buttons .btn svg { width: 18px; height: 18px; margin-right: 6px; }
 .tp-buttons .btn.live { background: var(--bad); border-color: var(--bad); color: #1a0505; }
-.tp-nav { display: flex; justify-content: space-between; margin-top: 6px; flex: none; }
-.tp-side { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-left: 1px solid var(--line-soft); background: var(--bg); overflow-y: auto; min-height: 0; font-size: 13.5px; }
-.tp-preview { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--line-soft); }
-.tp-preview .cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.tp-preview .cam.mirror { transform: scaleX(-1); }
-.tp-preview .guide { position: absolute; top: 0; bottom: 0; left: 50%; translate: -50% 0; aspect-ratio: 9 / 16; border-inline: 2px dashed var(--accent); box-shadow: 0 0 0 100vmax #00000073; pointer-events: none; }
-.tp-preview .guide.square { aspect-ratio: 1; }
-.tp-preview .guide small { position: absolute; top: 4px; left: 6px; color: var(--accent); font: 600 11px var(--mono); }
-.tp-preview .cap { position: absolute; left: 8px; bottom: 6px; color: #ffffffb0; font-size: 11.5px; }
-.tp-preview .off { position: absolute; inset: 0; display: grid; place-content: center; gap: 4px; padding: 14px; text-align: center; color: var(--dim); } .tp-preview .off small { color: var(--faint); }
-.level { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: -6px; }
+.tp-nav { display: flex; justify-content: space-between; margin-top: 6px; }
+.tp-side { flex: none; width: min(340px, 88vw); display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-left: 1px solid #ffffff1f; background: #0b0d12eb; color: var(--text); overflow-y: auto; font-size: 13.5px; }
+.tp-side[hidden] { display: none; }
+.tp-hint { margin: 0; color: var(--faint); font-size: 12.5px; line-height: 1.45; }
+.level { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .level i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.08s linear; } .level i.hot { background: var(--bad); }
-.tp-side dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
-.tp-side dt, .tp-side .set small, .tp-kept small { color: var(--dim); font-size: 12.5px; }
-.tp-side dd { margin: 0; }
-.tp-settings { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.tp-side .set small, .tp-kept small { color: var(--dim); font-size: 12.5px; }
+.tp-settings { display: grid; gap: 10px; }
 .set { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .set .stepper { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 6px; text-align: center; } .set .stepper .btn { padding: 4px 0; font-size: 16px; } .set .stepper b { font: 600 13.5px var(--mono); }
-.set .keys kbd { margin-left: 3px; } .set .chips { display: flex; gap: 6px; }
-.set.check { grid-template-columns: auto 1fr; color: var(--dim); } .set .picker { grid-column: 2 / -1; max-width: none; width: 100%; }
+.set .keys kbd { margin-left: 3px; } .set .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.set .picker { grid-column: 2 / -1; max-width: none; width: 100%; }
 .tp-kept, .tp-saves { display: grid; gap: 6px; }
 .tp-kept .row { padding: 4px 4px 4px 10px; font-size: 13px; justify-content: space-between; }
 .save { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; padding: 6px 10px; border: 1px solid var(--line-soft); border-radius: 8px; font-size: 13px; color: var(--dim); }
 .save b { font-weight: 600; } .save.saving b { color: var(--accent); } .save.saved b { color: var(--good); } .save.failed { border-color: var(--bad); } .save.failed b { color: var(--bad); } .save small { flex-basis: 100%; }
 .tp-foot { margin: auto 0 0; padding-top: 10px; color: var(--faint); font-size: 12px; }
+/* The clean view, for a prompter's display: the picture, the lines, the recording state and the scene. The rest returns while the mouse moves. */
+.tp.clean:not(.peek) { cursor: none; }
+.tp.clean:not(.peek) .tp-top, .tp.clean:not(.peek) .tp-controls, .tp.clean:not(.peek) .tp-side, .tp.clean:not(.peek) .tp-where span { display: none; }
 
 @media (max-width: 980px) {
   main.home, main.takes { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 20px 16px 48px; }
   .ways { grid-template-columns: minmax(0, 1fr); }
   main.film, main.drafts { padding: 22px 16px 48px; }
-  .tp-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .tp-main { min-height: 78dvh; } .tp-side { border-left: 0; border-top: 1px solid var(--line-soft); overflow: visible; }
-  .tp-top .progress { display: none; }
+  /* A narrow window: the settings lie over the lines instead of squeezing them. */
+  .tp-side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; } .tp-top > b { display: none; }
 }
 @media (max-width: 640px) {
   .shoot:not(.remote) .bar .brand span { display: none; }
@@ -234,7 +246,7 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
   .tscene { grid-template-columns: minmax(0, 1fr) auto; } .tscene > b { grid-column: 1 / -1; } .tscene.missing { grid-template-columns: minmax(0, 1fr); } .tscene .how { grid-column: 1; }
   .need { grid-template-columns: minmax(0, 1fr); } .tp-buttons { grid-template-columns: 1fr 1.8fr 1fr; gap: 8px; } .tp-buttons .btn { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .tp-top .rec i { animation: none; } .tp-lines, .tp-lines p { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tp-status .rec i { animation: none; } .tp-lines, .tp-lines p { transition: none; } }
 @media print {
   :root { color-scheme: light; --bg: #fff; --surface: #fff; --raised: #fff; --line: #c9c9c9; --line-soft: #ddd; --text: #000; --dim: #333; --faint: #666; --accent: #000; --info: #000; }
   html, body { background: #fff; }
