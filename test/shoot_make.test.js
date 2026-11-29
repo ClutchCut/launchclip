@@ -157,3 +157,21 @@ test("shoot make and shoot status from the command line", async () => {
   await runCli(["shoot", "status", dir, "--json"], io);
   assert.deepEqual(JSON.parse(out).make.map((video) => video.state), ["made", "made", "waiting"]);
 });
+
+test("a make stopped at its storyboard is planned, not failed, and passes the flags through", async () => {
+  const dir = await block(ALL);
+  const { adapters, calls } = fakes();
+  // launchclip make --stop-after storyboard leaves a player manifest, no render, and exits 3.
+  const exec = async (command, args) => {
+    if (args[1] !== "make") return adapters.exec(command, args);
+    calls.push(args.slice(1));
+    const out = args[args.indexOf("--out") + 1];
+    await mkdir(out, { recursive: true });
+    await writeFile(path.join(out, "PLAYER-MANIFEST.json"), "{}");
+    return 3;
+  };
+  const report = await makeBlock(dir, { only: ["numbers"], makeFlags: ["--stop-after", "storyboard"] }, { ...adapters, exec });
+  assert.deepEqual([report.planned.map((item) => item.id), report.made, report.failed], [["numbers"], [], []]);
+  assert.deepEqual(calls.at(-1).slice(-2), ["--stop-after", "storyboard"]);
+  assert.match((await import("../src/shoot/make.js")).formatMake(report), /planned  numbers .*nothing rendered/);
+});
