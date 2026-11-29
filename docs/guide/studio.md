@@ -263,7 +263,9 @@ page takes it back.
 
 The server listens on this computer only, and starts an agent only for a
 request from its own page: another site open in your browser, or another
-device on the network with `--lan`, cannot.
+device on the network with `--lan`, cannot. With `--tailscale`, your own
+phone on your tailnet has the Shoot pages, so it can start and stop the agent
+you agreed to; the yes itself is given, and taken back, on the computer only.
 
 ## Away from the machine
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent } from "../src/studio/pages/teleprompter-logic.js";
+import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent, uploadRetryDelay } from "../src/studio/pages/teleprompter-logic.js";
 
 test("preferences come back whole, in range and of their kind, whatever was stored", () => {
   assert.deepEqual(readPrefs(null), { ...DEFAULT_PREFS });
@@ -59,4 +59,12 @@ test("the kept part of the picture fills the window, and the guide marks it, in 
   assert.equal(pictureRects({ width: 800, height: 800 }, { width: 1080, height: 1920 }, "9:16").guide, null);
   // Before the camera has a size there is nothing to place.
   assert.deepEqual(pictureRects({ width: 800, height: 600 }, { width: 0, height: 0 }, "9:16"), { picture: null, guide: null });
+});
+
+test("a kept take that did not arrive is sent again by itself while that can help, and never when the studio refused it", () => {
+  // The studio was not reached, or was busy: three more tries, further apart each time, then it is left to the person.
+  assert.deepEqual([0, 1, 2, 3].map((attempt) => uploadRetryDelay(attempt, null)), [2000, 5000, 15000, null]);
+  for (const status of [500, 502, 503, 408, 429]) assert.equal(uploadRetryDelay(0, status), 2000, String(status));
+  // Refused for what it is (not video, no such scene, too large, not this page's to write): the same answer would come back.
+  for (const status of [400, 403, 404, 413, 415, 422]) assert.equal(uploadRetryDelay(0, status), null, String(status));
 });

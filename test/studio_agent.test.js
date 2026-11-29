@@ -238,3 +238,11 @@ test("with an agent agreed to, the pages' own make, plan and approve routes star
   assert.match(tasks.at(-1), /pressed Make my video: build it and render its draft/);
   assert.equal(existsSync(path.join(block, "videos", "feed", "renders")), false);
 });
+
+test("over Tailscale the person's own phone may start the agent they agreed to, but never give the yes", async () => {
+  const { tailnetAllowed } = await import("../src/studio/server.js");
+  // The yes, and taking it back, are on the computer only.
+  for (const method of ["GET", "POST", "DELETE"]) assert.equal(tailnetAllowed(method, "/api/agent", null), false, method);
+  // Starting and stopping the agreed agent is part of making, which the phone already has.
+  for (const route of ["/api/shoot/agent", "/api/shoot/job/stop", "/api/shoot/make", "/api/shoot/storyboard/approve"]) assert.equal(tailnetAllowed("POST", route, null), true, route);
+});
