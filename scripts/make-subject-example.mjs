@@ -91,8 +91,11 @@ function encoder(file, pixFmt, codecArgs) {
 await mkdir(path.join(out, 'assets/subject'), {recursive: true});
 const recordingFile = path.join(out, 'assets/recording.mp4');
 const matteFile = path.join(out, `assets/subject/${RANGE}.webm`);
-const recording = encoder(recordingFile, 'rgb24', ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-g', '30', '-an']);
-const matte = encoder(matteFile, 'rgba', ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '24', '-auto-alt-ref', '0', '-row-mt', '1', '-an']);
+// Both files are BT.709 and say so. Untagged, HyperFrames reads them as BT.601 and
+// Remotion as BT.709, which puts the presenter's colours up to five levels apart.
+const BT709 = ['-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
+const recording = encoder(recordingFile, 'rgb24', [...BT709, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-g', '30', '-an']);
+const matte = encoder(matteFile, 'rgba', [...BT709, '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '24', '-auto-alt-ref', '0', '-row-mt', '1', '-an']);
 const frames = [];
 const outlines = [];
 for (let index = 0; index < FRAMES; index += 1) {

@@ -4,5 +4,5 @@
   "threshold": {
     "ssim": 0.94
   },
-  "threshold_note": "The washes, the filter and the timing match (G and B SSIM 0.98-0.99). The red plane sits at 0.89 over the presenter's torso: the renderers decode the matte's dark tones a few levels apart (the offset every subject fixture carries; s-data-growth: torso luma 52 in HyperFrames, 46 in Remotion), and this light's warm grade on a dark frame makes that offset a larger share of the signal."
+  "threshold_note": "Open bug, not an accepted difference. Measured on macOS 2026-11-29 with BT.709-tagged assets: 0.964 to 0.967 through the hold, 0.953 before the assets were tagged. The presenter's head matches to a level. The dark navy clothing does not: HyperFrames draws 23,36,42, which is this light's tone matrix applied to the source colour exactly; Remotion draws 12,31,40, eight levels of red below what the same matrix gives from Remotion's own unlit pixels (34,52,80). Not the colour tags, not the operating system and not Chrome's GL backend (swiftshader and angle measure the same). On Linux the hold measured 0.867 before the assets were tagged."
 }

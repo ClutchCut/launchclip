@@ -65,10 +65,18 @@ const STORY_PARITY = Object.freeze([
   // an upward hard wipe, a flip the other way; orbit, pendulum, heartbeat,
   // flicker and spin at rest between them.
   {id: 'css-transitions-9x16', times: [1.5, 2.45, 3.4, 4.45, 5.4, 6.45, 8.25, 8.6, 10.45, 11.5, 12.6, 13.5]},
+  // The other seven behaviours (jitter, lissajous, drift, wobble, pulse, breathe,
+  // fade-pulse) at rest, and the transitions no other parity story draws,
+  // each mid-move: rack-focus, glow-wipe, card-to-card and light-leak. At 2.8
+  // and 6.8 the outgoing card is in its exit window and stays whole, because
+  // the incoming plate carries it.
+  {id: 'behaviours-9x16', times: [1.5, 2.45, 2.8, 3.4, 4.45, 5.4, 6.45, 6.8, 7.5, 8.45, 9.5, 10.3, 11.5, 12.3, 13.5]},
   // The round-two sample: hits and cover transitions over crisp scenes.
   {id: 'vfx-arcade-9x16', times: [1.2, 3.5, 6.45, 10.9]},
   // VFX phase 9 batch 1: each of the twenty new effects on its peak (a loop just after it starts).
   {id: 'vfx-batch1-9x16', times: [0.8, 1.8, 2.8, 3.8, 4.6, 5.8, 6.8, 7.8, 8.8, 9.6, 10.8, 11.8, 12.8, 13.8, 14.6, 15.8, 16.8, 17.8, 18.9, 19.4]},
+  // The twelve effects batch 1 and the other VFX stories leave out, each 0.3 s in: four placed hits, then eight on the scene's silhouette.
+  {id: 'vfx-batch2-9x16', times: [0.8, 1.8, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8, 8.8, 9.8, 10.8, 11.8]},
   // Silhouette effects: scanner and hit-flash on a card, frozen, electrified, stunned and halo on two cast members.
   {id: 'vfx-masks-9x16', times: [1.2, 2.3, 4.2, 6.5]},
   // Flow across scenes (docs/FLUID_MOTION_RFC.md §6): the pinned title held as the rest exits, the cards on their old rects on the first frame after the cut and mid-flight, and the same after a cutaway.

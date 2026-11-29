@@ -60,11 +60,18 @@ export function stepped<T>(t: number, initial: T, states: Array<{time: number; v
   return value;
 }
 
-/** GSAP 2D transform string: translate, rotate, scale (GSAP's order). */
-export function transform({x = 0, y = 0, rotation = 0, scale, scaleX, scaleY}: {x?: number; y?: number; rotation?: number; scale?: number; scaleX?: number; scaleY?: number}) {
+/**
+ * GSAP transform string: translate, rotate, scale (GSAP's order). GSAP's
+ * force3D:"auto" writes translate3d() while a tween is mid-flight, which puts
+ * the element on a composited layer, and plain translate() at rest; pass
+ * `moving` to match its rasterisation (on Linux a 2D translate snaps text to
+ * whole pixels and a composited layer does not, a pixel apart mid-entrance).
+ */
+export function transform({x = 0, y = 0, rotation = 0, scale, scaleX, scaleY}: {x?: number; y?: number; rotation?: number; scale?: number; scaleX?: number; scaleY?: number}, moving = false) {
   const sx = scaleX ?? scale ?? 1, sy = scaleY ?? scale ?? 1;
   const parts: string[] = [];
-  if (x || y) parts.push(`translate(${x}px, ${y}px)`);
+  if (moving) parts.push(`translate3d(${x}px, ${y}px, 0px)`);
+  else if (x || y) parts.push(`translate(${x}px, ${y}px)`);
   if (rotation) parts.push(`rotate(${rotation}deg)`);
   if (sx !== 1 || sy !== 1) parts.push(`scale(${sx}, ${sy})`);
   return parts.length ? parts.join(' ') : 'none';
@@ -164,7 +171,9 @@ export const Density: React.FC<{model: Model; children?: React.ReactNode}> = ({m
 export const ModuleShell: React.FC<{model: Model; t: number; css?: string; children: React.ReactNode}> = ({model, t, css = '', children}) => {
   const shell = shellState(model, t);
   if (!shell.visible) return null;
-  const style: React.CSSProperties = {opacity: shell.opacity, transform: transform({x: shell.x, y: shell.y, scale: shell.scale})};
+  const m = model.motion;
+  const moving = (t > m.enterStart && t < m.enterStart + m.enterDuration) || (t > m.exitStart && t < m.exitStart + m.exitDuration);
+  const style: React.CSSProperties = {opacity: shell.opacity, transform: transform({x: shell.x, y: shell.y, scale: shell.scale}, moving)};
   if (model.motion.supplied) style.transformOrigin = model.motion.transformOrigin;
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>

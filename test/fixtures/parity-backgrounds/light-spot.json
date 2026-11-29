@@ -1,0 +1,16 @@
+{
+  "describe": "lighting preset spot on the minimal story (dark palette, mesh background)",
+  "project": "examples/story/minimal",
+  "times": [
+    1.2,
+    5.5
+  ],
+  "patch": {
+    "background": {
+      "kind": "mesh"
+    },
+    "light": {
+      "preset": "spot"
+    }
+  }
+}

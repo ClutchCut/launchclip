@@ -95,7 +95,7 @@ import { shotZooms, zoomOps } from "../core/zooms.mjs";
 // @ts-ignore plain ESM from kit/core
 import { profileGeometry } from "../core/layout-check.mjs";
 // @ts-ignore plain ESM from kit/core
-import { needsSubject, roomStateAt, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectFilterAt, subjectSegments, subjectWindows } from "../core/subject-layer.mjs";
+import { layerFilter, needsSubject, roomStateAt, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectFilterAt, subjectSegments, subjectWindows } from "../core/subject-layer.mjs";
 // @ts-ignore plain ESM from kit/core
 import { propsToStyle } from "../core/catalog-b-view.mjs";
 // @ts-ignore plain ESM from kit/core
@@ -453,7 +453,7 @@ export const BaseLayer: React.FC<{ base: any; cameraOps: any[]; offset?: number;
   const camera = cameraStyle(cameraOps, t);
   // A blurred camera sample already carries the room's filter.
   return (
-    <AbsoluteFill style={{ transformOrigin: "50% 50%", ...camera, ...(room ? { opacity: room.opacity, filter: camera.filter ?? room.filter } : {}) }}>
+    <AbsoluteFill style={{ transformOrigin: "50% 50%", ...camera, ...(room ? { opacity: room.opacity, filter: layerFilter(camera.filter, room.filter) } : {}) }}>
       {base.segments.map((segment: any) => {
         const from = Math.round(segment.start * fps), to = Math.round(segment.end * fps);
         return (
@@ -494,7 +494,7 @@ export const SubjectLayer: React.FC<{ base: any; clips: any[]; ops: any[]; offse
 function subjectLayerStyle(ops: any[], styles: any[], t: number): React.CSSProperties {
   const props = ops.length ? subjectCameraAt(ops, t) : null;
   const style: React.CSSProperties = props ? { ...(propsToStyle(props) as React.CSSProperties) } : {};
-  const filter = props?.filter ?? (styles.length ? subjectFilterAt(styles, t) : undefined);
+  const filter = layerFilter(props?.filter, styles.length ? subjectFilterAt(styles, t) : undefined);
   if (filter !== undefined && filter !== "none") style.filter = filter;
   else if (props?.filter === "none") style.filter = "none";
   return style;
@@ -784,6 +784,7 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
         {sweepDips.length ? <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes, pointerEvents: "none" }}>{sweepDips}</AbsoluteFill> : null}
         {sweepLights.length ? <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes, mixBlendMode: "screen", pointerEvents: "none" }}>{sweepLights}</AbsoluteFill> : null}
         {light?.over.length ? <LightOver plan={light} zIndex={CAMERA_STACK.scenes} /> : null}
+        {audioReact ? <AudioReact plan={audioReact} t={pictureFrame / fps} zIndex={CAMERA_STACK.scenes} /> : null}
         {vfx ? <VfxCanvas plan={vfx} t={pictureFrame / fps} zIndex={CAMERA_STACK.scenes} /> : null}
         {/* Dot wipes, the frame and captions stack above the overlays, outside the feel's wrapper. */}
         <AbsoluteFill style={{ zIndex: CAMERA_STACK.scenes }}>

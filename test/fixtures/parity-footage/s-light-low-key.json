@@ -4,5 +4,5 @@
   "threshold": {
     "ssim": 0.87
   },
-  "threshold_note": "Every sample matches at PSNR 45-47 dB. The frame is almost all near-black, and SSIM drops on the red plane alone (R 0.72-0.82, G and B 0.95-0.97): under the 90-96% dark wash the two renderers quantise the striped room one level apart, from the same video-decode offset in dark tones that every subject fixture carries (s-data-growth: torso luma 52 in HyperFrames, 46 in Remotion). Nothing the module draws differs."
+  "threshold_note": "Open bug, not an accepted difference. The frame is almost all near-black and the stills look the same; measured on macOS 2026-11-29 with BT.709-tagged assets, SSIM 0.911 to 0.914 through the hold (PSNR 46.5 to 48.7 dB), 0.884 before the assets were tagged. Two causes found: Remotion draws every video frame two levels darker than HyperFrames, which reproduces the source colours exactly (unlit torso 34,52,80 against 36,54,82), and under the 90-96% dark wash that is the difference between levels 0, 1 and 2 on the red plane (R SSIM 0.80 to 0.85, G and B 0.94 to 0.96). On Linux the hold measured 0.726 before the assets were tagged."
 }

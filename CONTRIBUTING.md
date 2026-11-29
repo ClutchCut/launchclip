@@ -46,9 +46,13 @@ separate again: `LAUNCHCLIP_PARITY=1 node --test test/parity.test.js`.
 CI renders the parity corpus in three places. Every pull request runs the
 smoke (`npm run parity:ci`) and a rotating twelfth of the per-module
 fixtures. A pull request that changes `kit/`, a parity fixture or the
-harness also runs the "Parity corpus" workflow: every fixture at every
-sample time, in twelve shards. That workflow runs nightly too, with the
-story, background, camera, footage and caption parity tests. To render one
+harness also runs the "Parity corpus" workflow: every per-module fixture at
+every sample time, in twelve shards, and the footage and caption fixtures.
+That workflow runs nightly too, with the story, finish, background and
+camera parity tests, one job each. [`docs/PARITY_INVENTORY.md`](docs/PARITY_INVENTORY.md)
+lists every module, variant, transition, caption preset, background, look
+and so on with the check that draws it; regenerate it with
+`node scripts/parity-inventory.mjs > docs/PARITY_INVENTORY.md`. To render one
 slice yourself:
 
 ```bash
@@ -85,6 +89,14 @@ HyperFrames emitter, no Remotion component or no fixture.
    invisibly, and say why in its `threshold_note`.
 5. Take the module off `FIXTURE_ALLOWLIST` in `scripts/parity-coverage.mjs`.
    `node scripts/parity-coverage.mjs` prints what is still uncovered.
+
+The same holds for what is not a module. A new transition, behaviour,
+caption preset or position, background, plate, panel treatment, look, grade,
+finish pass, VFX effect, lighting preset or font needs a parity check that
+draws it, and so does each designed variant of a module: a fixture in
+`test/fixtures/parity-backgrounds/`, `parity-captions/` or `parity-finish/`,
+or a scene in a story listed in `test/parity.test.js`. Example stories live
+under `examples/`, which is gitignored: add a new one with `git add -f`.
 
 ## Pull Requests
 

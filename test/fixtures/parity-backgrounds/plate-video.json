@@ -1,0 +1,24 @@
+{
+  "describe": "backdrop plate video on the minimal story: a static project clip under the default dim treatment",
+  "project": "examples/story/minimal",
+  "times": [
+    1.2,
+    5.5
+  ],
+  "patch": {
+    "plate": {
+      "kind": "video",
+      "params": {
+        "src": "assets/backdrop.mp4"
+      }
+    },
+    "panel": {
+      "treatment": "rim-glass"
+    }
+  },
+  "files": {
+    "assets/backdrop.mp4": {
+      "from": "test/fixtures/parity/assets/evidence-static.mp4"
+    }
+  }
+}

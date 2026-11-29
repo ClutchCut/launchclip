@@ -374,6 +374,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
     const drift = isolate ? null : sceneDrift(story, entry.scene, model, { window: { start: entry.start, end: entry.renderEnd }, geometry });
     // An opt-in behaviour (kit/core/behaviours.mjs) inside the drift, as the Remotion SceneLayer.
     const behave = isolate ? null : sceneBehaviour(story, entry.scene, model, { start: entry.start, end: entry.renderEnd });
+    if (behave && media.elements.length) warnings.push(`${entry.scene.id}: root media does not follow the scene's ${entry.scene.behaviour.kind} behaviour (HyperFrames keeps <video>/<audio> on the root)`);
     const behaved = behave ? `<div id="lc-behave-${id}" class="lc-drift" style="transform-origin:${num(behave.pivot.x)}px ${num(behave.pivot.y)}px">${media.html}</div>` : media.html;
     const content = drift ? `<div id="lc-drift-${id}" class="lc-drift" style="transform-origin:${num(drift.origin.x)}px ${num(drift.origin.y)}px">${behaved}</div>` : behaved;
     // Overlays slide 1.15× the camera's travel (parallax) inside a wrapper.

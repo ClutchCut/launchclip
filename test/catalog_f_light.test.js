@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {MODULES, catalogFTimeline, catalogFView} from '@launchclip/core/catalog-f.mjs';
 import {FLASH_RATE, LIGHT_IDS, toneMatrix} from '@launchclip/core/catalog-f-light.mjs';
 import {frameState} from '@launchclip/core/catalog-b-view.mjs';
-import {needsSubject, subjectFilterAt, subjectFilterChanges, subjectModelErrors} from '@launchclip/core/subject-layer.mjs';
+import {layerFilter, needsSubject, subjectFilterAt, subjectFilterChanges, subjectModelErrors} from '@launchclip/core/subject-layer.mjs';
 import {knownModules} from '@launchclip/core/modules.mjs';
 import {EMITTERS} from '../kit/hyperframes/catalog-f.mjs';
 
@@ -111,4 +111,14 @@ test('light-flash never flashes more than three times a second', () => {
 test('toneMatrix: identity by default, and a grade keeps alpha', () => {
   assert.deepEqual(toneMatrix().map((value) => Math.round(value * 1e6) / 1e6), [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]);
   assert.deepEqual(toneMatrix({exposure: 0.3, saturation: 0}).slice(15), [0, 0, 0, 1, 0]);
+});
+
+test('a camera that has finished blurring hands the filter back to the light', () => {
+  // Remotion keeps a camera's last sample, "none", for the rest of the timeline; a later light or room dim must still show.
+  assert.equal(layerFilter('none', 'url(#l1)'), 'url(#l1)');
+  assert.equal(layerFilter('none', 'brightness(0.6)'), 'brightness(0.6)');
+  assert.equal(layerFilter('blur(8px) url(#l1)', 'url(#l1)'), 'blur(8px) url(#l1)', 'a blurred sample carries the light already');
+  assert.equal(layerFilter(undefined, 'url(#l1)'), 'url(#l1)');
+  assert.equal(layerFilter('none', undefined), 'none');
+  assert.equal(layerFilter(undefined, undefined), undefined);
 });
