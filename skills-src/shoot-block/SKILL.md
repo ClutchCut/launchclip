@@ -313,6 +313,18 @@ Rules that decide whether it passes:
   `position` or `side` says.
 - **Every third of the frame gets something** at least every 4 seconds: a
   lower card, a side card and an insert in turn do it.
+- **Open faster than the rest.** `finish` measures pace on the rendered
+  picture: the first 3 seconds need at least two changes it can see, and more
+  a minute than the rest of the video. What it sees reliably is a cut (to or
+  from an insert) and a push-in. A small card arriving over a moving person
+  often does not register, however it is timed. So put a cut or a `punch-in`
+  inside the first 3 seconds: a title card over the opening words that cuts
+  to the face is one way.
+- **Captions stay on.** Modules that hide the captions (`hook-title`,
+  `emphasis-caption`) may cover at most 15% of the narration in total.
+- **Text stays long enough to read.** A card must be fully shown for 0.22 s a
+  word and at least 1.2 s, between its reveal and its exit; make the scene
+  long enough or cut the words.
 - **A moment must fit its scene.** A module's reveal has to fall inside a
   window after the scene starts (`launchclip layout-check` names the window);
   start the scene a beat before the word.
