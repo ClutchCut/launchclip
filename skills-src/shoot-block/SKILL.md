@@ -309,7 +309,7 @@ template. What the library has for a person on camera:
 | a phrase to sit beside the person | `edge-type`, `footage-callout` | at the edge, off the face |
 | a list of things named one by one | a full-frame **insert** (`"insert": true`): `icon-row` with `"variant": "list"` and `"surface": "plate"` (large numerals, a rule under each row, free type), or `item-list` | one item for each thing said, each `at` its word; a title that finishes the sentence ("AI is moving into") |
 | a number, a comparison | an insert: `count-up`, `compare` … | the figure lands on its word |
-| B-roll the person filmed | a `media-window` or a clip insert | under the phrase in `brief.md` |
+| B-roll the person filmed | a `clip` insert (`"module": "clip", "insert": true, "params": {"media": {"src": "assets/broll-….mp4"}}`), or a `media-window` when there is room beside the person | `brief.md` names each file and the phrase it plays under: start the scene on the phrase's first word and end it on its last, so the cut away and the cut back land on the words. Captions stay on over it |
 
 Rules that decide whether it passes:
 

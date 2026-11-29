@@ -285,7 +285,9 @@ is cut at its slates, and every take is given to a video and scene:
    lines it says. One take that runs through several scenes of a video holds
    all of them.
 3. **B-roll** with no scene goes to the request its slate names, or the one
-   its file name or spoken description fits (`hay-net-scales.mov`).
+   its file name or spoken description fits (`hay-net-scales.mov`). A clip
+   with no sound (a screen recording, a muted shot) is not transcribed: it is
+   sorted by its name.
 
 ```text
 # Takes: 7 of 8 assigned

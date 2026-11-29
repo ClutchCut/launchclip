@@ -255,6 +255,10 @@
 
 ### Fixed
 
+- `launchclip shoot ingest` no longer stops on a clip with no sound (a screen
+  recording, a muted B-roll shot): it is sorted by its file name instead of
+  being sent to the transcriber.
+
 - `launchclip shoot ingest`: a take that runs through several scenes with no
   slate between them is cut in the pause and each part filed under its own
   scene (it was filed whole under one, and the other scene reported missing);
