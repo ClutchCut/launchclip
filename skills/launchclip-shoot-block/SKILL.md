@@ -209,20 +209,136 @@ It makes several at a time and can take a while: run it in the background and
 report as drafts land.
 
 `shoot make` needs a model of its own for the plan of each video (`launchclip
-doctor --models`). **When there is none, or the person wants you to direct the
-videos, build them yourself:**
+doctor --models`). For each filmed video it prints what the recording edit did
+to the takes: reviewed, cut but not reviewed (make cannot review its own cut,
+with or without a key: it uses the cut and says so), or unedited because the
+edit stopped. Pass that on to the person; never hand over a draft as edited
+when it is not.
+
+## Building a filmed video yourself
+
+When there is no model for the CLI, or the person wants you to direct, you are
+the editor and the reviewer. This is the whole path; it calls no model.
 
 ```bash
 launchclip shoot make <block> --prepare
 ```
 
 joins each filmed video's takes into `videos/<id>/assets/recording.mp4`
-(voices a faceless script into `assets/voiceover.wav`), puts any B-roll and a
-`brief.md` beside it, and stops: no model is called and nothing is rendered.
-Then, in each `videos/<id>/`, follow the create-video skill for a recorded
-video (`references/recorded-video.md`): `launchclip edit-recording
-assets/recording.mp4 --out recording`, write `storyboard.json` on the edited
-recording, and `launchclip finish`. Keep cards off the presenter's face.
+(voices a faceless script into `assets/voiceover.wav`), with any B-roll and a
+`brief.md`. Then, in each `videos/<id>/`:
+
+**1. Edit the recording, and review the cut.**
+
+```bash
+launchclip edit-recording assets/recording.mp4 --out recording --aspect 9:16
+```
+
+It cuts pauses, fillers and repeated lines and stops at
+`needs-semantic-review`: the cut is made, and it wants a reader. Read
+`recording/recording-qa.json` and, in `recording/qa/attempt-N/`,
+`rendered-transcript.json` (what the cut says), `plan.json` (what was removed
+and why) and `joins.json` (each join, measured).
+
+- Compare the rendered transcript with the video's script in
+  `shoot-plan.json`. Every sentence whole, in order, nothing said twice,
+  nothing begun and dropped.
+- `issues` marked `"blocking": false` (timing differences between the two
+  transcribers) need nothing. A blocking `asr-disagreement` is two
+  transcribers hearing different words: settle it from the script, as a
+  `transcript_resolutions` entry.
+- If the cut is wrong (a sentence clipped, a fragment left in), say so as a
+  finding (`orphan-fragment`, `broken-sentence`, `unintended-repetition`,
+  `missing-context`, `unclear-audio`, each with `start_seconds`,
+  `end_seconds` and an explanation). The edit is then not published, which is
+  right: fix the take (`launchclip shoot assign … --mark redo`, or ask for
+  another) instead of approving it.
+
+Write the receipt outside `recording/`, copying `evidence_hash` from the
+report, and run the same command again with it:
+
+```json
+{"reviews":[{"evidence_hash":"<from recording-qa.json>","coverage_complete":true,
+  "findings":[],"transcript_resolutions":[],"acoustic_resolutions":[]}]}
+```
+
+```bash
+launchclip edit-recording assets/recording.mp4 --out recording --aspect 9:16 --qa-decisions shoot/qa-review.json
+```
+
+`"status": "ready"` publishes `recording/edit-plan.json` and
+`recording/words.json` (the words on the edited timeline). Copy the words into
+`NARRATION.json` (`{"schema_version":"launchclip.narration.v1","provider":"recording","words":[{"text","start","end"}]}`).
+
+**2. Find the presenter.**
+
+```bash
+launchclip subject probe assets/recording.mp4 --json      # usable: true → effects on the person are allowed
+launchclip subject track assets/recording.mp4 --project . # where the face is: cards are kept off it
+launchclip subject matte assets/recording.mp4 --range <in>-<out> --project .   # only for a passage you will light
+```
+
+The matte range is in seconds of `assets/recording.mp4` (before the cut);
+`recording/edit-plan.json` maps them.
+
+**3. Write `storyboard.json` on the edited recording**, the way the
+create-video skill does for any recording (`references/recorded-video.md`):
+`"lane": "footage-led"`, `"base": {"src": "assets/recording.mp4", "edl":
+"recording/edit-plan.json", "fit": "cover"}`, `"audio": {"words":
+"NARRATION.json"}`, captions as an overlay (`{"type": "captions", "style":
+"word-highlight", "position": "lower-third"}`).
+
+Choose each scene from what is being said at that moment, not from a
+template. What the library has for a person on camera:
+
+| When the line is | Use | Notes |
+|---|---|---|
+| the hook, or one word that carries the claim | `bar-word`, `emphasis-caption` | `bar-word` keeps captions; `emphasis-caption` hides them, so keep it short |
+| a stressed word, a verdict | `punch-in` | on the word; it is a presenter effect |
+| a turn, a warning, a change of mood | a light on the person: `light-low-key`, `light-rim`, `light-spot`, `light-golden-hour`, … | needs the matte; one at a time |
+| a place, a date, a label for the scene | `corner-notes`, `cinema-bars`, `lower-third` | quiet; they dress, they do not explain |
+| a phrase to sit beside the person | `edge-type`, `footage-callout` | at the edge, off the face |
+| a list, a number, a comparison | a full-frame **insert** (`"insert": true`): `item-list`, `count-up`, `compare` … | items land on their words |
+| B-roll the person filmed | a `media-window` or a clip insert | under the phrase in `brief.md` |
+
+Rules that decide whether it passes:
+
+- **Cut away from the face.** A short on a talking head needs full-frame
+  inserts for 15% to 65% of its length, and something on screen besides the
+  person and the captions for 35% to 92% (profile `short-talking-head`).
+- **Presenter effects are rare.** Punch-ins and lights together under 35% of
+  the length, at least 3 seconds apart: each one should land.
+- **Nothing on the face.** Cards go beside, above or below the head; a module
+  that places itself (`bar-word`, `edge-type`, `lower-third`) is put where its
+  `position` or `side` says.
+- **Every third of the frame gets something** at least every 4 seconds: a
+  lower card, a side card and an insert in turn do it.
+- **A moment must fit its scene.** A module's reveal has to fall inside a
+  window after the scene starts (`launchclip layout-check` names the window);
+  start the scene a beat before the word.
+
+**4. Write `DIRECTION.json`**: every word of the narration in a line, each
+line with what it is (`intent`) and how it is treated (`dress` and `insert`
+name their scenes; `face` and `camera` say why):
+
+```json
+{"schema":"launchclip.direction-map.v1","profile":"short-talking-head","sections":[{"id":"s1","layout":"full","lines":[
+  {"words":[0,9],"intent":"hook","treatment":"dress","scenes":["competing"]},
+  {"words":[10,15],"intent":"claim","treatment":"dress","scenes":["every-industry"]},
+  {"words":[16,23],"intent":"list","treatment":"insert","scenes":["roles"]},
+  {"words":[24,27],"intent":"claim","treatment":"face","why":"the verdict is said eye to eye"}]}]}
+```
+
+**5. Check, then render.**
+
+```bash
+launchclip layout-check .     # fix every error it names; read its warnings
+launchclip finish . --quality draft
+```
+
+`finish` prints its gates. Fix what fails in the storyboard and run it again;
+do not report a draft as done with a failed gate. Then look at the draft
+yourself (stills at several moments) before you show it.
 
 ## Review
 
