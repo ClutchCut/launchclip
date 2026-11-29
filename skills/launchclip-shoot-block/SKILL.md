@@ -371,6 +371,25 @@ launchclip finish . --quality draft
 do not report a draft as done with a failed gate. Then look at the draft
 yourself (stills at several moments) before you show it.
 
+## The storyboard, before a render
+
+A project you have planned (`launchclip finish <project> --plan-only`) shows
+in the studio under **Drafts** as **Check the storyboard**: the person sees
+each scene as a live frame and leaves notes on a scene. Work the notes
+without rendering:
+
+1. `launchclip notes list <project>` shows each note with its scene.
+2. Change `storyboard.json`, then `launchclip finish <project> --plan-only`
+   again (the flags you planned with). It takes about a second and renders
+   nothing; the page shows the changed frame by itself.
+3. `launchclip notes done <id> <project> --reply "what changed"`. The reply
+   appears beside the note, with Looks right and Undo. Undo restores the
+   plan files from before your change, so read `storyboard.json` again
+   before the next edit.
+4. A note marked `approve` saying the storyboard is approved is the go-ahead
+   to render: `launchclip finish <project>` with the same flags, without
+   `--plan-only`.
+
 ## Review
 
 The drafts are ordinary projects. `launchclip studio <block>` lists them on

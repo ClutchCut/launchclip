@@ -200,7 +200,10 @@ A workspace with a [shoot block](shoot-block.md) gets a third section,
 **Overview** (the five steps of the block and the next thing to do), **Film**
 (the teleprompter, or cue cards and the shoot sheet for a phone or camera, and
 a place to drop footage), **Takes** (what needs you first, then every scene
-and what is ready to make) and **Drafts**. Start the studio with `--lan` to
+and what is ready to make) and **Drafts**. A video that is planned and not
+yet rendered opens as its **storyboard**: scenes as live frames, notes on a
+scene, the agent's change back on the page with keep and undo, and one
+button to approve and render. Start the studio with `--lan` to
 open the cue cards on a phone beside the camera; another device gets the cue
 cards and the sheet, and nothing else.
 
