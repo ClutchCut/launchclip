@@ -206,7 +206,7 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
       setups = (value?.setups ?? []).map((setup) => ({ id: slug(setup.id), where: label(setup.where), lighting: label(setup.lighting), camera: label(setup.camera), audio: label(setup.audio) }));
       for (const video of videos.filter((entry) => entry.kind === "filmed")) video.scenes = scenesFrom(video, numbered[video.id], value?.videos?.find((entry) => entry.id === video.id)?.scenes?.map((scene) => ({ ...scene, setup: slug(scene.setup) })), warnings);
       setups = setups.filter((setup) => videos.some((video) => video.scenes?.some((scene) => scene.setup === setup.id)));
-      return validatePlan({ schema: SHOOT_PLAN_SCHEMA, title: doc.theme, theme: doc.theme, ...(doc.brand ? { brand: doc.brand } : {}), setups, videos });
+      return validatePlan({ schema: SHOOT_PLAN_SCHEMA, title: doc.theme, theme: doc.theme, ...(options.aspect ? { aspect: options.aspect } : {}), ...(doc.brand ? { brand: doc.brand } : {}), setups, videos });
     };
     log("plan: cutting the filmed scripts into scenes");
     let result = build((await ask(null)).value);
@@ -220,7 +220,7 @@ export async function writePlan(blockPath, options = {}, adapters = {}) {
       throw new Error(`the plan still has ${result.errors.length} problem(s) after a repair pass; the draft is in ${draft} to fix by hand and save as ${PLAN_FILE}:\n${result.errors.map((error) => `  - ${error}`).join("\n")}`);
     }
   }
-  const { plan, errors } = validatePlan({ schema: SHOOT_PLAN_SCHEMA, title: doc.theme, theme: doc.theme, ...(doc.brand ? { brand: doc.brand } : {}), setups, videos });
+  const { plan, errors } = validatePlan({ schema: SHOOT_PLAN_SCHEMA, title: doc.theme, theme: doc.theme, ...(options.aspect ? { aspect: options.aspect } : {}), ...(doc.brand ? { brand: doc.brand } : {}), setups, videos });
   if (errors.length) throw new Error(`the plan cannot be filmed:\n${errors.map((error) => `  - ${error}`).join("\n")}`);
   await writeFileAtomic(file, `${JSON.stringify(plan, null, 2)}\n`);
   return { plan, file, warnings, scripts: picked.map((idea) => ({ id: idea.id, ok: idea.check?.ok ?? true, errors: idea.check?.errors ?? [] })) };

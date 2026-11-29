@@ -156,6 +156,7 @@ scene is filmed in one of the block's **setups**.
 
 | Field | Meaning |
 |---|---|
+| `aspect` | Optional: `9:16`, `16:9` or `1:1`, the shape the block's videos are made in. The sheet then says how to hold the camera, and `shoot make` gives it to every video. |
 | `setups[]` | `id`, `where`, `lighting`, `camera`, `audio`, and an optional `notes`. Each is a few words to the person filming. |
 | `videos[].kind` | `filmed` or `faceless`. |
 | `videos[].format` | `short-form`, `promo`, `explainer`, `data-explainer` or `story`: the same script formats as `launchclip make --format`. |
@@ -195,6 +196,11 @@ Each scene has a **slate**, the words to say out loud before the take:
 `"video one, scene three"`. Videos and scenes keep their number from the plan,
 so the slate is enough to sort the footage afterwards. B-roll you film has one
 too: `"video one, b-roll one"`.
+
+When the plan says the videos' shape (`"aspect": "9:16"`), the sheet and the
+cue cards say how to hold the camera, once for each setup: **film upright**
+for a tall video. A camera held sideways keeps a third of its picture in a
+9:16 video, and a close-up then has no room for anything beside the face.
 
 The time estimate is the speaking time three times over (a slate, two takes
 and a breath), five minutes for each setup and a minute for each B-roll shot
@@ -372,6 +378,23 @@ may belong to it. The rest of the block is made.
 
 Flags that are not `shoot make`'s own go to every make, so the block shares a
 look: `--aspect`, `--style`, `--renderer`, `--model`, `--voice`, `--quality`.
+
+**Filmed the other way round?** When the plan says the videos' shape and a
+recording does not have it, `shoot make` measures what a crop would keep and,
+with the local subject probe, how much of it the presenter's head would fill:
+
+```text
+recording.mp4 was filmed sideways (1920×1080) for a 9:16 video: a 9:16 crop
+keeps 32% of the picture, and the head would fill 81% of its width, with no
+room for anything beside it. Keep the whole recording in view instead of
+cropping into the face: …
+```
+
+A wider shot is cropped, centred on the head (the note gives the point). A
+close-up should not be: the whole recording is kept in view in the stacked
+layout with the footage contained in its window, which an agent building the
+video writes in its storyboard; `launchclip make` fills its presenter window
+and cannot do this yet. The cheap fix is at the shoot: film upright.
 
 **How many at once.** Videos are planned a few at a time (`--jobs`, by default
 the machine's plan slots). Renders, the voice and local models take their turn
