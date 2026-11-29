@@ -7,6 +7,16 @@ export const SETTLE_MS = 160;
 // The gap between one preview starting to load and the next.
 export const MOUNT_GAP_MS = 45;
 
+/**
+ * The limits for this screen. A phone (a narrow or short screen, or a touch one) holds a third as many
+ * previews and waits longer before loading one: it has less memory and a slower connection.
+ * → {limit, settle (ms), gap (ms), margin (px past the screen a card may be and still count as on it)}
+ */
+export function liveLimits({ width = 1440, height = 900, coarse = false } = {}) {
+  const phone = width <= 700 || height <= 500 || coarse;
+  return phone ? { limit: 6, settle: 260, gap: 90, margin: 0 } : { limit: LIVE_LIMIT, settle: SETTLE_MS, gap: MOUNT_GAP_MS, margin: 40 };
+}
+
 export class LivePool {
   constructor(max = LIVE_LIMIT) { this.max = Math.max(1, max); this.ids = new Set(); }
   get size() { return this.ids.size; }

@@ -4,11 +4,16 @@
 // it is hovered or focused. The bar above the cards chooses how the previews
 // are drawn: the grid's aspect, a style or colours of your own, a background.
 import { clock, h, icon } from "/static/dom.js";
-import { LivePool, MOUNT_GAP_MS, SETTLE_MS } from "/static/pool.js";
+import { LivePool, liveLimits } from "/static/pool.js";
 import { COLOR_ROLES, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "/static/prefs.js";
 
 const main = document.getElementById("main"), nav = document.getElementById("groups"), search = document.getElementById("q"), dialog = document.getElementById("detail"), tools = document.getElementById("tools");
-const pool = new LivePool();
+// A touch screen has no hover: a preview plays on a tap, one at a time. A phone also holds fewer previews.
+const touch = matchMedia("(hover: none), (pointer: coarse)");
+const phone = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
+let limits = liveLimits({ width: innerWidth, height: innerHeight, coarse: touch.matches });
+const pool = new LivePool(limits.limit);
+let tapped = null; // the card playing after a tap
 let data = null, lists = null, prefs = null, group = null;
 let cards = new Map(); // id → {item, el, media}: the open section's cards
 let playing = null; // the sound that is playing: {audio, button}
@@ -49,7 +54,7 @@ function mount(card) {
     frame.setAttribute("aria-hidden", "true");
     // A portrait caption sample in a wide card fills the width and rests on the caption band.
     if (sample.focus && prefs.aspect === "l") Object.assign(frame.style, { height: "auto", aspectRatio: "9 / 16", top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
-    media.replaceChildren(frame, h("span", { class: "hint" }, "hover to play"));
+    media.replaceChildren(frame, h("span", { class: "hint" }, touch.matches ? "tap to play" : "hover to play"));
     media.frame = frame;
   });
 }
@@ -57,6 +62,7 @@ function mount(card) {
 function unmount(card) {
   const { media } = card;
   if (media.dataset.live !== "1") return;
+  if (tapped === card) tapped = null;
   media.dataset.live = "0"; media.frame = null; media.hovered = false;
   media.className = "media"; media.replaceChildren();
 }
@@ -83,7 +89,7 @@ function mountSoon(card) {
     const next = queue.shift();
     if (next && pool.has(next.item.id) && cards.get(next.item.id) === next) mount(next);
     if (!queue.length) { clearInterval(pump); pump = null; }
-  }, MOUNT_GAP_MS);
+  }, limits.gap);
 }
 function letIn(card) {
   for (const id of pool.admit(card.item.id)) { const old = cards.get(id); if (old) unmount(old); }
@@ -103,9 +109,9 @@ const near = new IntersectionObserver((entries) => {
     const id = card.item.id;
     if (!entry.isIntersecting) { letGo(card); continue; }
     onScreen.add(id);
-    if (!settling.has(id) && !pool.has(id)) settling.set(id, setTimeout(() => { settling.delete(id); if (onScreen.has(id)) letIn(card); }, SETTLE_MS));
+    if (!settling.has(id) && !pool.has(id)) settling.set(id, setTimeout(() => { settling.delete(id); if (onScreen.has(id)) letIn(card); }, limits.settle));
   }
-}, { rootMargin: "40px 0px" });
+}, { rootMargin: `${limits.margin}px 0px` });
 
 function play(card, on) {
   const { media, item } = card;
@@ -126,6 +132,16 @@ async function flag(piece, verdict, note = "") {
 }
 
 // A sound row: play, what it is for, what it measures as, and one click to say it sounds right or wrong.
+// A tap plays this card and stops the one that was playing; a second tap stops it.
+function tap(card) {
+  const strip = card.media.querySelector(".strip");
+  if (tapped === card) { tapped = null; play(card, false); strip?.classList.remove("play"); card.media.classList.remove("tapped"); return; }
+  if (tapped) { play(tapped, false); tapped.media.querySelector(".strip")?.classList.remove("play"); tapped.media.classList.remove("tapped"); }
+  tapped = card;
+  card.media.classList.add("tapped");
+  if (strip) strip.classList.add("play"); else { if (card.media.dataset.live !== "1") letIn(card); play(card, true); }
+}
+
 function row(item) {
   const sample = item.sample;
   const playable = sample.type === "audio";
@@ -167,16 +183,17 @@ function card(item) {
   if (sample.type === "frame") media.style.aspectRatio = prefs.aspect === "l" ? "16 / 9" : "9 / 16";
   else if (sample.type === "strip") media.style.aspectRatio = `${sample.width} / ${sample.height}`;
   else media.style.aspectRatio = group.items.some((other) => other.sample.type === "frame") ? (prefs.aspect === "l" ? "16 / 9" : "9 / 16") : "16 / 9";
-  const el = h("button", { class: "tile", type: "button", "data-id": item.id, onclick: () => open(item) },
+  // With a mouse a click opens the detail view. By touch, a tap on the picture plays it and a tap on the text opens it.
+  const el = h("button", { class: "tile", type: "button", "data-id": item.id, onclick: (event) => { if (touch.matches && sample.type !== "none" && event.target.closest(".media")) tap(entry); else open(item); } },
     media,
     h("div", { class: "body" }, h("div", { class: "name" }, item.title), item.description ? h("div", { class: "desc" }, item.description) : null,
       h("div", { class: "tags" }, item.variants?.length > 1 ? h("span", { class: "tag var" }, `${item.variants.length} variants`) : null, item.colors ? h("span", { class: "swatches" }, COLOR_ROLES.map((role) => h("i", { style: { background: item.colors[role] }, title: `${role} ${item.colors[role]}` }))) : null, item.tags.slice(0, 2).map((tag) => h("span", { class: "tag" }, tag)))));
   const entry = { item, el, media };
   if (sample.type === "none") media.append(placeholder(sample.why)); else near.observe(media);
-  el.addEventListener("pointerenter", () => play(entry, true));
-  el.addEventListener("pointerleave", () => play(entry, false));
-  el.addEventListener("focus", () => play(entry, true));
-  el.addEventListener("blur", () => play(entry, false));
+  el.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") play(entry, true); });
+  el.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") play(entry, false); });
+  el.addEventListener("focus", () => { if (!touch.matches) play(entry, true); });
+  el.addEventListener("blur", () => { if (!touch.matches) play(entry, false); });
   return entry;
 }
 
@@ -212,11 +229,22 @@ function open(item) {
     stage.classList.add(tall ? "tall" : "wide");
     stage.style.aspectRatio = "";
     // Always from the beginning, whatever the card was doing.
-    frame = h("iframe", { src: sampleUrl(sample, prefs, "autoplay&muted&t=0"), title: `${item.id} sample` });
+    // On a phone the page's own play, restart and scrub (big enough for a thumb) replace the player's small bar.
+    frame = h("iframe", { src: sampleUrl(sample, prefs, phone.matches ? "bare&autoplay&muted&t=0" : "autoplay&muted&t=0"), title: `${item.id} sample` });
     stage.replaceChildren(frame);
+    stage.classList.toggle("bare", phone.matches);
+    running = true; paintTransport();
   };
+  let running = true, scrubbing = false;
+  const playPause = h("button", { class: "btn", type: "button", "aria-label": "Pause", onclick: () => { if (!frame) return; running = !running; say(frame, running ? "launchclip:play" : "launchclip:pause"); paintTransport(); } }, icon("stop"));
+  const scrub = h("input", { type: "range", min: 0, max: 1, step: 0.01, value: 0, "aria-label": "Position",
+    oninput: () => { scrubbing = true; if (frame) say(frame, "launchclip:seek", Number(scrub.value)); stamp.textContent = clock(Number(scrub.value)); }, onchange: () => { scrubbing = false; } });
+  const stamp = h("span", { class: "stamp" }, clock(0));
+  function paintTransport() { playPause.replaceChildren(icon(running ? "stop" : "play")); playPause.setAttribute("aria-label", running ? "Pause" : "Play"); }
+  dialog.onTime = (data) => { if (Number.isFinite(data.duration)) scrub.max = data.duration; if (!scrubbing && Number.isFinite(data.time)) { scrub.value = data.time; stamp.textContent = clock(data.time); } };
   show(item.sample);
-  const restart = h("button", { class: "btn", type: "button", onclick: () => { if (frame) { say(frame, "launchclip:seek", 0); say(frame, "launchclip:play"); } } }, "Restart");
+  const restart = h("button", { class: "btn", type: "button", onclick: () => { if (frame) { say(frame, "launchclip:seek", 0); say(frame, "launchclip:play"); running = true; paintTransport(); } } }, "Restart");
+  const transport = item.sample.type === "frame" ? h("div", { class: "transport" }, playPause, scrub, stamp) : null;
   const chips = (item.variants ?? []).map((name, index) => {
     const sample = item.variantSamples?.[name];
     const chip = h("button", { class: `chip${index === 0 ? " on" : ""}`, type: "button", disabled: !sample, title: sample ? "" : "No sample of this variant", onclick: () => { for (const other of chips) other.classList.toggle("on", other === chip); show(sample); } }, index === 0 ? `${name} (default)` : name);
@@ -225,7 +253,7 @@ function open(item) {
   const copy = h("button", { class: "btn", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy id"; }, 1200); } }, "Copy id");
   dialog.replaceChildren(
     h("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => dialog.close() }, "×"),
-    h("div", { class: "detail" }, stage, h("div", { class: "info" },
+    h("div", { class: "detail" }, h("div", { class: "stage-col" }, stage, transport), h("div", { class: "info" },
       h("h3", {}, item.title),
       h("div", { class: "tags", style: { marginBottom: "10px" } }, h("span", { class: "tag" }, group.title), item.tags.map((tag) => h("span", { class: "tag" }, tag))),
       item.description ? h("p", { class: "lead" }, item.description) : null,
@@ -241,10 +269,12 @@ function open(item) {
 // The sample in the detail view plays round and round.
 addEventListener("message", (event) => {
   const big = dialog.querySelector("iframe");
-  if (event.origin === location.origin && big?.contentWindow === event.source && event.data?.type === "launchclip:ended") { say(big, "launchclip:seek", 0); say(big, "launchclip:play"); }
+  if (event.origin !== location.origin || big?.contentWindow !== event.source) return;
+  if (event.data?.type === "launchclip:ended") { say(big, "launchclip:seek", 0); say(big, "launchclip:play"); }
+  if (event.data?.type === "launchclip:time" || event.data?.type === "launchclip:ready") dialog.onTime?.(event.data);
 });
 dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
-dialog.addEventListener("close", () => dialog.replaceChildren());
+dialog.addEventListener("close", () => { dialog.onTime = null; dialog.replaceChildren(); });
 
 /** Draw the open section: its matching cards and nothing else. */
 function render() {
@@ -276,6 +306,8 @@ function render() {
     link.classList.toggle("none", !count);
     link.querySelector("b").textContent = count;
   }
+  // The open section's tab is brought into view in the strip of tabs.
+  nav.querySelector("a.on")?.scrollIntoView({ block: "nearest", inline: "center" });
   tools.classList.toggle("idle", !group.items.some((item) => item.sample.tune || item.sample.type === "frame"));
 }
 
@@ -342,5 +374,8 @@ addEventListener("keydown", (event) => {
 });
 // A tab left in the background holds no previews.
 document.addEventListener("visibilitychange", () => { if (document.hidden) { stopSound(); for (const entry of cards.values()) unmount(entry); pool.clear(); } else if (group) render(); });
+
+// A phone turned on its side, or a window made narrow: the limits follow.
+addEventListener("resize", () => { limits = liveLimits({ width: innerWidth, height: innerHeight, coarse: touch.matches }); pool.max = limits.limit; });
 
 start().catch((error) => { main.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The library could not be loaded"), h("p", {}, error.message))); });
