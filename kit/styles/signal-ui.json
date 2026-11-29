@@ -124,5 +124,21 @@
   "notes": "Its layout and type come from one public interface-explainer reel (kit/profiles/ui-explainer-reel.json); its camera is the steady feel, gated by kit/profiles/ui-steady-reel.json. That reel measured about 11% still frames, a 20 px dot period at 720 wide, one-word captions about 52 px tall, three or more type sizes with a hero headline. Settled panels hold still; life comes from entrances, timed state changes inside the panels, the shared camera and a ui-scene host: the pixel mascot in the accent, perched on the hero panel in most interface scenes, reacting on the key words.",
   "light": {
     "preset": "studio"
+  },
+  "theme": {
+    "texture": {
+      "grain": 0.03
+    },
+    "transitions": [
+      "push-blur",
+      "light-sweep",
+      "light-leak",
+      "whip-pan",
+      "push",
+      "pan",
+      "glitch-wipe",
+      "zoom"
+    ],
+    "pieces": []
   }
 }

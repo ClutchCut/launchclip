@@ -137,5 +137,28 @@
     "playfulness": 0.2,
     "polish": 0.8
   },
-  "loop": true
+  "loop": true,
+  "theme": {
+    "texture": {
+      "grain": 0.03,
+      "background": {
+        "kind": "paper",
+        "params": {
+          "grain": 0.4,
+          "intensity": 0.3
+        }
+      }
+    },
+    "transitions": [
+      "push",
+      "fade",
+      "wipe",
+      "blinds",
+      "iris",
+      "morph",
+      "card-to-card",
+      "pan"
+    ],
+    "pieces": []
+  }
 }

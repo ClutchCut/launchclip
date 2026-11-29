@@ -23,6 +23,9 @@ try { storage = window.localStorage; } catch { storage = null; }
 const say = (frame, type, time) => frame.contentWindow?.postMessage({ type, time }, location.origin);
 const placeholder = (why) => h("div", { class: "none" }, icon("none"), h("span", {}, why));
 const matches = (item, words) => words.every((word) => item.text.includes(word));
+// A picked style with a theme lists only the transitions it plays (a cut always).
+const themeTransitions = () => data.controls.styles.find((entry) => entry.id === prefs.style)?.transitions ?? null;
+const visible = (entry, item, words) => matches(item, words) && (entry.id !== "transitions" || !themeTransitions() || item.id === "cut" || themeTransitions().includes(item.id));
 const words = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
 
 // A sample is made by the server the first time it is asked for; a failure comes back as {error}.
@@ -283,7 +286,8 @@ function render() {
   for (const timer of settling.values()) clearTimeout(timer);
   settling.clear(); onScreen.clear(); queue.length = 0;
   const query = words();
-  const shown = group.items.filter((item) => matches(item, query));
+  const shown = group.items.filter((item) => visible(group, item, query));
+  const themed = group.id === "transitions" && themeTransitions();
   const rows = !group.items.some((item) => item.sample.type === "frame" || item.sample.type === "strip");
   const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
   for (const item of shown) {
@@ -295,13 +299,15 @@ function render() {
   const footage = group.id === "modules" && shown.some((item) => item.sample.footage);
   const presenter = data.controls.presenter;
   main.replaceChildren(h("section", { class: "group", id: group.id },
-    h("h2", {}, group.title, h("small", {}, query.length ? `${shown.length} of ${group.items.length}` : group.items.length)),
+    h("h2", {}, group.title, h("small", {}, query.length || themed ? `${shown.length} of ${group.items.length}` : group.items.length)),
     h("p", {}, group.blurb),
+    themed ? h("p", { class: "note" }, `Only the transitions the ${prefs.style} theme plays. Pick “As designed” to see them all.`) : null,
     group.note ? h("p", { class: "note" }, group.note) : null,
     footage && !(presenter.portrait || presenter.landscape) ? h("p", { class: "note" }, "Cards tagged “over footage” show a drawn stand-in for the presenter. To see them on a real person, save a clip of your own as ", h("code", {}, `${presenter.dir}/presenter-9x16.mp4`), " and reload.") : null,
     shown.length ? grid : h("div", { class: "empty" }, h("h3", {}, "Nothing here matches"), h("p", {}, "Try a module id, a word from its description, a variant or a param name."))));
   for (const link of nav.children) {
-    const count = data.groups.find((entry) => entry.id === link.dataset.id).items.filter((item) => matches(item, query)).length;
+    const tab = data.groups.find((entry) => entry.id === link.dataset.id);
+    const count = tab.items.filter((item) => visible(tab, item, query)).length;
     link.classList.toggle("on", link.dataset.id === group.id);
     link.classList.toggle("none", !count);
     link.querySelector("b").textContent = count;
@@ -322,8 +328,8 @@ function openTab(id, { keep = false } = {}) {
 function filter() {
   const query = words();
   // A search with nothing in the open section moves to the first section that has something.
-  if (query.length && !group.items.some((item) => matches(item, query))) {
-    const other = data.groups.find((entry) => entry.items.some((item) => matches(item, query)));
+  if (query.length && !group.items.some((item) => visible(group, item, query))) {
+    const other = data.groups.find((entry) => entry.items.some((item) => visible(entry, item, query)));
     if (other) { openTab(other.id); return; }
   }
   openTab(group.id, { keep: true });

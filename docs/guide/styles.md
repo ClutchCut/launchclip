@@ -261,6 +261,30 @@ Or list the passes yourself:
 
 A video's own `finish` in its `storyboard.json` (a name or a list) replaces the pack's whole, and `"finish": []` turns it off for that video. The style pack's `look` and `background` work the same way: the pack fills them only when the video sets none.
 
+## One theme for the whole video
+
+A style pack can be a **theme**: it owns the texture of every scene and the transitions between them, so every scene of the video matches. All eight built-in styles are themes. The [themes RFC](../THEMES_RFC.md) has the plan.
+
+```json
+"theme": {
+  "texture": { "finish": "subtle-film", "grain": 0.05, "background": { "kind": "paper" } },
+  "transitions": ["fade", "light-leak", "push", "pan"],
+  "pieces": []
+}
+```
+
+| Field | What it does |
+|---|---|
+| `texture.finish` | A finish name or pass list, as above, on every scene. |
+| `texture.grain` | Film grain from 0 to 1, on top of the finish (0 takes it out). |
+| `texture.background` | A background kind, or `{kind, params}`, behind every scene. |
+| `transitions` | The only transitions the video plays (a cut is always allowed). Any other a storyboard names is swapped for the first one in the list, with a warning, and the planner is told the list. |
+| `pieces` | Modules from `kit/themes/<theme>/` that are offered only in this theme. Empty for now: the first ones arrive with the comic-print theme. |
+
+The texture fills only what the video leaves open: a storyboard's own `finish` or `background` wins, and `"finish": []` turns the texture's finish off. A pack's own top-level `finish` and `background` win over its texture too. A pack without `theme` works exactly as before.
+
+In the studio gallery, pick a style to see its texture on every sample and only its transitions in the Transitions tab. The finish passes and grain are drawn over the rendered video, so the gallery shows the backdrop and lists the rest on the style's card.
+
 ## Turn the dials
 
 Every style has four dials, each from 0 to 1:

@@ -23,7 +23,7 @@ import { DRAWING_STYLES, storyCastErrors } from './characters/cues.mjs';
 import { CHARACTER_SET_NAMES, castFromStyle } from './characters/generate.mjs';
 import { BACKGROUND_FADES, BACKGROUND_KINDS, backgroundErrors, panelFillErrors } from './backgrounds.mjs';
 import { gradeErrors } from './grade.mjs';
-import { validateFinish } from './story.mjs';
+import { STORY_TRANSITIONS, storyFinishList, validateFinish } from './story.mjs';
 import { contrastRatio, luminance } from './oklch.mjs';
 import { BRAND_PALETTE_MODES } from './palette.mjs';
 import { lightErrors } from './lighting.mjs';
@@ -46,7 +46,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const TOP = new Set(['schema', 'name', 'description', 'brand', 'motion', 'camera', 'ambient', 'captions', 'sound', 'modules', 'layout', 'intro', 'outro', 'loop', 'references', 'reference_stats', 'notes', 'created_at', 'upgraded_from']);
 // v3 fields (docs/VIDEO_QUALITY_RFC.md §9.1–9.3).
-const TOP_V3 = new Set(['grade', 'layouts', 'vocabulary', 'profile', 'cast', 'brand_frame', 'dials', 'segments', 'avoid', 'generated', 'background', 'variants', 'world', 'medium', 'plate', 'light', 'look', 'vfx', 'finish']);
+const TOP_V3 = new Set(['grade', 'layouts', 'vocabulary', 'profile', 'cast', 'brand_frame', 'dials', 'segments', 'avoid', 'generated', 'background', 'variants', 'world', 'medium', 'plate', 'light', 'look', 'vfx', 'finish', 'theme']);
 // Footage layouts (RFC §7.1). The layouts session owns their geometry; a
 // style only names them, so an unknown name is a warning, not an error.
 export const STYLE_LAYOUTS = Object.freeze(['full', 'split-left', 'split-right', 'framed', 'stacked', 'insert']);
@@ -378,7 +378,73 @@ export function validateStylePack(pack, { modules } = {}) {
   if (pack.loop !== undefined && typeof pack.loop !== 'boolean') err('loop must be true or false');
   if (pack.references !== undefined && !Array.isArray(pack.references)) err('references must be a list');
   validateV3Fields(pack, { err, warn: (message) => warnings.push(message), modules });
+  themeErrors(pack.theme, { err, warn: (message) => warnings.push(message), modules });
   return { ok: errors.length === 0, errors, warnings };
+}
+
+// ---------------------------------------------------------------------------
+// Theme (docs/THEMES_RFC.md §2): texture, transitions and pieces of one look.
+
+export const THEME_KEYS = Object.freeze(['texture', 'transitions', 'pieces']);
+export const THEME_TEXTURE_KEYS = Object.freeze(['finish', 'grain', 'background']);
+// A theme piece is "<folder under kit/themes>/<piece>", e.g. "comic/panel-border".
+export const THEME_PIECE = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
+
+/** Problems with a pack's theme field (absent is fine). */
+function themeErrors(theme, { err, warn, modules }) {
+  if (theme === undefined) return;
+  if (!isObject(theme)) { err('theme must be {texture?, transitions?, pieces?}'); return; }
+  for (const key of Object.keys(theme)) if (!THEME_KEYS.includes(key)) warn(`theme.${key} is not a theme field and is ignored`);
+  const texture = theme.texture;
+  if (texture !== undefined) {
+    if (!isObject(texture)) err('theme.texture must be {finish?, grain?, background?}');
+    else {
+      for (const key of Object.keys(texture)) if (!THEME_TEXTURE_KEYS.includes(key)) warn(`theme.texture.${key} is not a texture field and is ignored`);
+      validateFinish(texture.finish, err, 'theme.texture.finish');
+      if (texture.grain !== undefined && !isUnit(texture.grain)) err('theme.texture.grain must be a number from 0 to 1');
+      const background = typeof texture.background === 'string' ? { kind: texture.background } : texture.background;
+      for (const message of backgroundErrors(background, 'theme.texture.background')) err(message);
+    }
+  }
+  if (theme.transitions !== undefined) {
+    if (!Array.isArray(theme.transitions) || !theme.transitions.length) err('theme.transitions must be a non-empty list of transition types');
+    else for (const type of theme.transitions) if (!STORY_TRANSITIONS.includes(type)) err(`theme.transitions: "${type}" is not a transition (${STORY_TRANSITIONS.join(', ')})`);
+  }
+  if (theme.pieces !== undefined) {
+    if (!Array.isArray(theme.pieces) || !theme.pieces.every((id) => typeof id === 'string' && THEME_PIECE.test(id))) err('theme.pieces must be a list of "<theme>/<piece>" module ids');
+    else if (modules != null) {
+      const known = new Set(modules instanceof Set ? [...modules] : modules);
+      for (const id of theme.pieces) if (!known.has(id)) warn(`theme.pieces: "${id}" is not a known module`);
+    }
+  }
+}
+
+/** The transitions a pack's theme allows, or null when it sets none (every transition). A cut is always allowed. */
+export function themeTransitions(pack) {
+  const list = pack?.theme?.transitions;
+  return Array.isArray(list) && list.length ? list : null;
+}
+
+/** The theme pieces a pack offers (module ids under kit/themes/). */
+export const themePieces = (pack) => (Array.isArray(pack?.theme?.pieces) ? pack.theme.pieces : []);
+
+/** Whether a module may be used with this pack: shared modules always, a theme piece only when the pack's theme lists it. */
+export const moduleAllowedInTheme = (id, pack) => typeof id !== 'string' || !THEME_PIECE.test(id) || themePieces(pack).includes(id);
+
+/**
+ * A theme texture as the story fields it fills: {finish, background}, each
+ * undefined when the texture leaves it open. grain sets the grain pass's
+ * amount (0 drops it), on top of texture.finish.
+ */
+export function themeTexture(pack) {
+  const texture = isObject(pack?.theme?.texture) ? pack.theme.texture : {};
+  let finish = texture.finish === undefined ? undefined : storyFinishList(texture.finish).map((entry) => ({ ...entry }));
+  if (typeof texture.grain === 'number') {
+    finish = (finish ?? []).filter((entry) => entry.pass !== 'grain');
+    if (texture.grain > 0) finish.push({ ...storyFinishList(texture.finish).find((entry) => entry.pass === 'grain'), pass: 'grain', amount: texture.grain });
+  }
+  const background = typeof texture.background === 'string' ? { kind: texture.background } : isObject(texture.background) ? clone(texture.background) : undefined;
+  return { finish: finish?.length ? finish : undefined, background };
 }
 
 const isColorRef = (value) => typeof value === 'string' && (HEX.test(value) || STYLE_COLOR_ROLES.includes(value));
@@ -727,6 +793,27 @@ export function applyStyle(story, pack, options = {}) {
   if (pack.grade !== undefined && story.grade === undefined && out.grade === undefined) { out.grade = clone(pack.grade); applied.push('grade'); }
   // Finish (kit/core/finish.mjs): the pack's preset name or pass list when the story sets none.
   if (pack.finish != null && out.finish === undefined) { out.finish = clone(pack.finish); applied.push('finish'); }
+  // Theme texture: finish passes, grain and a backdrop on every scene, unless
+  // the story (or the pack's own finish and background) sets them.
+  const texture = themeTexture(pack);
+  if (texture.finish && out.finish === undefined) { out.finish = texture.finish; applied.push('finish (theme)'); }
+  if (texture.background && out.background === undefined) { out.background = texture.background; applied.push('background (theme)'); }
+  // Theme transitions: the only ones this look plays; any other becomes the theme's first.
+  const allowedTransitions = themeTransitions(pack);
+  if (allowedTransitions) {
+    for (const owner of [...(Array.isArray(out.scenes) ? out.scenes : []), ...(isObject(out.ending) ? [out.ending] : [])]) {
+      const type = owner?.in?.type;
+      if (typeof type !== 'string' || type === 'cut' || allowedTransitions.includes(type)) continue;
+      const to = allowedTransitions[0];
+      owner.in = to === 'cut' ? { type: 'cut' } : { type: to, ...(typeof owner.in.dur === 'number' ? { dur: owner.in.dur } : {}) };
+      const where = owner === out.ending ? 'ending' : `scenes.${owner.id}`;
+      applied.push(`${where}.in (theme)`);
+      warnings.push(`${where}: ${type} is not a ${pack.name} transition; it plays ${to}`);
+    }
+  }
+  for (const scene of Array.isArray(out.scenes) ? out.scenes : []) {
+    if (!moduleAllowedInTheme(scene?.module, pack)) warnings.push(`scenes.${scene.id}: ${scene.module} is a piece of another theme; ${pack.name} does not offer it`);
+  }
   // Medium (kit/core/medium.mjs): the pack's material when the story names
   // none; "none" adds nothing, so the story renders as before.
   if (pack.medium != null && pack.medium !== 'none' && pack.medium.kind !== 'none' && out.medium === undefined) { out.medium = clone(pack.medium); applied.push('medium'); }
@@ -1061,6 +1148,9 @@ export function stylePromptLines(pack, { lane, story } = {}) {
   if (isObject(pack.brand_frame) && pack.brand_frame.enabled !== false) lines.push('The pack draws a brand frame (kicker, section labels, progress line) around every scene: do not author kickers or brand labels as scenes. Name sections with "frame": {"labels": [{"scene": "<id>", "label": "<2-4 words>"}]}.');
   const grammar = typeof pack.motion?.grammar === 'string' ? pack.motion.grammar : pack.motion?.grammar?.base;
   if (Array.isArray(pack.motion?.transition_preference) && pack.motion.transition_preference.length) lines.push(`Preferred transitions: ${pack.motion.transition_preference.join(', ')}.`);
+  if (themeTransitions(pack)) lines.push(`Transitions in this theme: only ${themeTransitions(pack).join(', ')} (and cut). Any other plays as ${themeTransitions(pack)[0]}.`);
+  if (themePieces(pack).length) lines.push(`Theme pieces (only in this theme): ${themePieces(pack).join(', ')}.`);
+  if (pack.theme?.texture) lines.push('The theme textures every scene (finish passes, grain, backdrop); do not set finish or background unless the brief asks for a different texture.');
   if (grammar) lines.push(`Motion grammar: ${grammar}${grammar === 'snappy' ? ' (short scenes, fast push/whip transitions)' : grammar === 'smooth' || grammar === 'documentary' || grammar === 'cinematic' ? ' (longer holds, fades and slow pushes)' : ''}.`);
   if (pack.ambient?.level) lines.push(`Ambient motion level: ${pack.ambient.level}.`);
   if (pack.sound?.sfx_density) lines.push(`SFX density: ${pack.sound.sfx_density}${pack.sound.sfx_density === 'low' ? ' (cue only the biggest hits)' : pack.sound.sfx_density === 'high' ? ' (cue most hits)' : ''}.`);
