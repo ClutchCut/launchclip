@@ -61,6 +61,10 @@ test("a take goes to its slate, then to its words; an unclear one is never guess
   assert.deepEqual([other.status, other.why], ["unmatched", "the words fit no scene of this block"]);
 
   assert.deepEqual([take("", { video: 1, kind: "broll", n: 1 }).broll, take("", null, "hay-net-scales.mov").broll], ["b1", "b1"]);
+  // The second B-roll of a video is its own request, whichever scene asked for it.
+  const two = samplePlan();
+  two.videos[0].scenes[2].broll = [{ what: "Hands on the scales", why: "the habit", under: "Weigh the hay", source: "film" }];
+  assert.equal(matchTake({ words: [], slate: { video: 1, kind: "broll", n: 2 }, name: "x.mov" }, checkPlan(two)).broll, "b2");
   assert.equal(take("", null, "IMG_0042.mov").status, "unmatched");
   assert.ok(saidShare("Weigh the hay, don't guess it.", "weigh the hay dont guess it weigh the hay dont guess it") === 1);
 });
