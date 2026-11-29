@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -71,6 +71,11 @@ test("a block is made: filmed videos from their last takes in scene order, facel
   const takes = [...ALL, take("t7", "gate", ["s2"])];
   await writeFile(path.join(dir, "footage", "t7.mov"), "x");
   await writeFile(path.join(dir, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes }));
+  // …and B-roll that is no longer assigned is taken out of its project.
+  takes.find((entry) => entry.id === "t6").video = "gate";
+  await writeFile(path.join(dir, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes: takes.filter((entry) => entry.id !== "t6") }));
+  await makeBlock(dir, { only: ["feed"] }, fakes().adapters);
+  assert.deepEqual((await readdir(path.join(dir, "videos", "feed", "assets"))).sort(), ["brief.md", "recording.mp4"]);
   const third = fakes();
   const changed = await makeBlock(dir, {}, third.adapters);
   assert.deepEqual([changed.made.map((item) => item.id), third.joins, third.calls[0].includes("--replan")], [["gate"], [{ out: "recording.mp4", takes: ["t4", "t7"] }], true]);

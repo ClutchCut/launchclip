@@ -89,6 +89,8 @@ export function validatePlan(input) {
     if (!VIDEO_FORMATS.includes(entry?.format)) bad(`${label}: format must be one of ${VIDEO_FORMATS.join(", ")}`);
     if (!text(entry?.script)) bad(`${label}: script is missing`);
     const scenes = [];
+    // B-roll is numbered through the video, not the scene: "video one, b-roll two" names one request.
+    const requested = [];
     const given = Array.isArray(entry?.scenes) ? entry.scenes : [];
     if (entry?.kind === "faceless" && given.length) bad(`${label}: a faceless video is not filmed, so it has no scenes`);
     if (entry?.kind === "filmed" && !given.length) bad(`${label}: a filmed video needs scenes`);
@@ -107,9 +109,13 @@ export function validatePlan(input) {
       if (!(seconds > 0) || seconds > 600) bad(`${where}: seconds must be a number from 1 to 600`);
       else if (words.length / seconds > 4.2) bad(`${where}: ${words.length} words do not fit in ${seconds} s; give it ${Math.ceil(spoken)} s or shorten the lines`);
       const broll = [];
-      for (const [b, request] of (Array.isArray(item?.broll) ? item.broll : []).entries()) {
-        const brollId = text(request?.id) || `b${b + 1}`, spot = `${where} b-roll ${brollId}`;
+      for (const request of Array.isArray(item?.broll) ? item.broll : []) {
+        let brollId = text(request?.id);
+        for (let n = requested.length + 1; !brollId; n += 1) if (!requested.includes(`b${n}`)) brollId = `b${n}`;
+        const spot = `${where} b-roll ${brollId}`;
         if (!ID.test(brollId)) bad(`${spot}: id must be lower-case letters, digits and dashes`);
+        else if (requested.includes(brollId)) bad(`${spot}: the id is used twice in this video`);
+        requested.push(brollId);
         if (!text(request?.what)) bad(`${spot}: what is missing (what to capture)`);
         if (!text(request?.why)) bad(`${spot}: why is missing (what it shows the viewer)`);
         if (!BROLL_SOURCES.includes(request?.source)) bad(`${spot}: source must be film (real footage), library or draw`);
