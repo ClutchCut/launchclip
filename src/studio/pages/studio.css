@@ -67,7 +67,7 @@ main.gallery { padding: 8px 20px 80px; max-width: 1760px; margin: 0 auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .grid.tall { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-.grid.rows { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.grid.rows { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 8px; }
 
 .tile { display: flex; flex-direction: column; min-width: 0; padding: 0; text-align: left; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; transition: border-color 0.15s, translate 0.15s; }
 .tile:hover { border-color: #3d4353; translate: 0 -1px; }
@@ -102,6 +102,18 @@ main.gallery { padding: 8px 20px 80px; max-width: 1760px; margin: 0 auto; }
 .row .play:disabled { opacity: 0.35; cursor: default; }
 .row .play svg { width: 12px; height: 12px; }
 .row .play.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.row.sound { align-items: flex-start; }
+.row.sound .name { display: flex; align-items: center; gap: 8px; }
+.row.sound .desc { white-space: normal; }
+.row .facts { margin-top: 3px; color: var(--faint); font: 11.5px/1.45 var(--mono); display: flex; flex-direction: column; gap: 2px; }
+.row .facts .off-label { color: var(--accent); }
+.flags { display: flex; gap: 4px; flex: none; }
+.flag { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: none; color: var(--faint); font-size: 12px; }
+.flag svg { width: 13px; height: 13px; }
+.flag:hover { color: var(--text); border-color: #444b5c; }
+.flag.right.on { background: #12261c; border-color: #1f4a33; color: var(--good); }
+.flag.wrong.on { background: #2a1416; border-color: #5a2327; color: var(--bad); }
+.flag-note { width: 100%; margin-top: 6px; padding: 5px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font-size: 12.5px; }
 .row .play.busy { border-color: var(--accent); animation: pulse 0.9s ease-in-out infinite; }
 .row .play.off { color: var(--faint); border-style: dashed; cursor: help; }
 .row .why { color: var(--faint); font-size: 12px; margin-top: 2px; }
