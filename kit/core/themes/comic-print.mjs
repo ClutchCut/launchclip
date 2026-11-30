@@ -7,10 +7,10 @@
 // catalog-c.mjs adds these definitions to its own; this file calls
 // createFootageBase only at resolve time, so the circular import is safe.
 
-import {createFootageBase} from '../../catalog-c.mjs';
-import {contrastRatio as contrast, fitText, r2, rt, textWidth} from '../../catalog-b-base.mjs';
-import {luminance} from '../../oklch.mjs';
-import {abs, el, set, tw} from '../../catalog-b-view.mjs';
+import {createFootageBase} from '../catalog-c.mjs';
+import {contrastRatio as contrast, fitText, r2, rt, textWidth} from '../catalog-b-base.mjs';
+import {luminance} from '../oklch.mjs';
+import {abs, el, set, tw} from '../catalog-b-view.mjs';
 
 export const COMIC_TIMING = Object.freeze({
   'comic-panels': Object.freeze({minDuration: 2, leadOut: 0.6, stagger: 0.22, pop: 0.35}),

@@ -52,7 +52,7 @@ import {subjectCoverShare} from './subject.mjs';
 import {baseMediaStyle} from './story.mjs';
 import {luminance} from './oklch.mjs';
 // Theme pieces drawn with this catalogue's contract (docs/THEMES_RFC.md); they call back into createFootageBase at resolve time only.
-import {COMIC_DEFINITIONS} from './themes/comic-print/pieces.mjs';
+import {COMIC_DEFINITIONS} from './themes/comic-print.mjs';
 
 export const BASE_CAMERA = 'lc-base-camera';
 export const CAMERA_IDENTITY = Object.freeze({x: 0, y: 0, scaleX: 1, scaleY: 1});

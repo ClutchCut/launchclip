@@ -388,7 +388,7 @@ export function validateStylePack(pack, { modules } = {}) {
 
 export const THEME_KEYS = Object.freeze(['texture', 'transitions', 'pieces']);
 export const THEME_TEXTURE_KEYS = Object.freeze(['finish', 'grain', 'background']);
-// A theme piece is a module id from a theme folder (kit/core/themes/<theme>/, listed in themes/index.mjs).
+// A theme piece is a module id from a theme file (kit/core/themes/<theme>.mjs, listed in themes/index.mjs).
 const PIECE_ID = /^[a-z][a-z0-9-]{0,59}$/;
 
 /** Problems with a pack's theme field (absent is fine). */
