@@ -9,7 +9,8 @@
 // launchclip_direction gets an empty direction map, launchclip_storyboard the
 // recorded storyboard with its base pointed at the planner's base, and
 // launchclip_make_critic a clean verdict, launchclip_make_critic_check "agree"
-// on every tooling finding, launchclip_asset_description a fixed one. Any other
+// on every tooling finding, launchclip_make_critic_verdict an empty verdict
+// pass, launchclip_asset_description a fixed one. Any other
 // schema is logged and answered with a 500, so a new model pass in make fails
 // the smoke loudly instead of silently reaching for a provider.
 import { appendFileSync, readFileSync } from "node:fs";
@@ -31,6 +32,8 @@ function answer(schemaName, input) {
   // The headless critic runs whenever the model takes images, as it does in
   // production; a clean "ship" keeps the smoke about the pipeline, not taste.
   if (schemaName === "launchclip_make_critic") return { verdict: "ship", summary: "container smoke stub", findings: [] };
+  // The verdict pass after a repair: nothing scored, no regressions.
+  if (schemaName === "launchclip_make_critic_verdict") return { scores: [], regressions: [], summary: "container smoke stub", keep: [] };
   if (schemaName === "launchclip_asset_description") return { shows: "person on camera", description: "container smoke stub", text: [], fits: ["the opening"], people: true, windows: [] };
   // Pass B: agree with every tooling finding listed ("  q1  rule (major) at 0.3 s: …").
   if (schemaName === "launchclip_make_critic_check") {
