@@ -1,0 +1,72 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 6
+    },
+    "brand": {
+      "colors": {
+        "bg": "#f4ecd8",
+        "paper": "#16130f",
+        "ink": "#fffaf0",
+        "primary": "#e23b2e",
+        "accent": "#1f5fbf"
+      },
+      "fonts": {
+        "display": "bangers",
+        "body": "comic-neue",
+        "meta": "comic-neue"
+      }
+    },
+    "background": {
+      "kind": "halftone",
+      "params": {
+        "color": "accent",
+        "intensity": 0.3
+      }
+    },
+    "scenes": [
+      {
+        "id": "a",
+        "module": "hook-title",
+        "start": 0,
+        "end": 3,
+        "params": {
+          "eyebrow": "Then",
+          "headline": "The test went green"
+        }
+      },
+      {
+        "id": "b",
+        "module": "hook-title",
+        "start": 3,
+        "end": 6,
+        "in": {
+          "type": "panel-slide",
+          "dur": 0.5,
+          "direction": "left"
+        },
+        "params": {
+          "eyebrow": "Finally",
+          "headline": "Ship day"
+        }
+      },
+      {
+        "id": "burst",
+        "module": "comic-burst",
+        "track": 1,
+        "start": 3.6,
+        "end": 6,
+        "params": {
+          "word": "Thwok",
+          "fill": "#ffd23f"
+        }
+      }
+    ]
+  },
+  "sceneId": "burst"
+}

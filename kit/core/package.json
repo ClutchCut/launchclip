@@ -20,6 +20,7 @@
     "*.mjs",
     "*/*.mjs",
     "vfx",
+    "themes",
     "types",
     "README.md",
     "LICENSE",

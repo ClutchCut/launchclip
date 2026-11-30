@@ -1,7 +1,7 @@
 // Catalogue C Remotion components (footage-led), keyed by module id
 // (docs/KIT_CONTRACTS.md, "Footage-led lane").
 import type React from 'react';
-import {BarWord, CinemaBars, CornerNotes, DollyZoom, EdgeType, EmphasisCaption, FootageCallout, Frame, LowerThird, Masthead, PunchIn, ZoomThrough} from './CatalogC';
+import {BarWord, CinemaBars, ComicBurst, ComicCaption, ComicPanels, CornerNotes, DollyZoom, EdgeType, EmphasisCaption, FootageCallout, Frame, LowerThird, Masthead, PunchIn, ZoomThrough} from './CatalogC';
 
 export const COMPONENTS: Record<string, React.FC<{model: any}>> = {
   'punch-in': PunchIn,
@@ -13,6 +13,9 @@ export const COMPONENTS: Record<string, React.FC<{model: any}>> = {
   'dolly-zoom': DollyZoom,
   'cinema-bars': CinemaBars,
   'frame': Frame,
+  'comic-panels': ComicPanels,
+  'comic-burst': ComicBurst,
+  'comic-caption': ComicCaption,
   'corner-notes': CornerNotes,
   'edge-type': EdgeType,
   'bar-word': BarWord,

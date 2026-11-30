@@ -50,6 +50,9 @@ import {abs, clipInset, el, sampleTime, set, svgRoot, transformString, tw} from 
 import {profileGeometry} from './layout-check.mjs';
 import {subjectCoverShare} from './subject.mjs';
 import {baseMediaStyle} from './story.mjs';
+import {luminance} from './oklch.mjs';
+// Theme pieces drawn with this catalogue's contract (docs/THEMES_RFC.md); they call back into createFootageBase at resolve time only.
+import {COMIC_DEFINITIONS} from './themes/comic-print/pieces.mjs';
 
 export const BASE_CAMERA = 'lc-base-camera';
 export const CAMERA_IDENTITY = Object.freeze({x: 0, y: 0, scaleX: 1, scaleY: 1});
@@ -931,7 +934,11 @@ function resolveFrame(params, ctx) {
   const t0 = b.timeOf('frame', p.at, 'params.at', 0, {min: 0, max: duration - T.leadOut});
   b.events.push({id: `${b.id}-frame`, name: 'frame', time: t0, endTime: rt(t0 + T.in), role: 'enter', cue: 'whoosh-soft'});
   const box = {x: inset, y: inset, width: r2(W - 2 * inset), height: r2(H - 2 * inset)};
-  const content = {variant, color, line, inset, box, ink: colors.ink, paper: colors.paper, fill: colors.bg, times: {in: t0}};
+  // The gutter is the lighter of bg and paper, its rule the darker of paper and ink, on a light page as on a dark one.
+  const lum = hex => luminance(hex);
+  const content = {variant, color, line, inset, box, ink: lum(colors.ink) <= lum(colors.paper) ? colors.ink : colors.paper, paper: lum(colors.paper) >= lum(colors.bg) ? colors.paper : colors.bg,
+    // Letterbox bars: the darkest brand colour, so the light labels read on them.
+    fill: [colors.bg, colors.paper, colors.ink].reduce((a, c) => (lum(c) < lum(a) ? c : a)), times: {in: t0}};
   if (variant === 'hairline') content.mark = u(26);
   if (variant === 'notched') content.notch = u(44);
   if (variant === 'brackets') content.arm = u(72);
@@ -1346,10 +1353,11 @@ const DEFINITIONS = [
   {id: 'bar-word', describe: 'Footage-led: a thin line opens into a bar the width of a word, the word builds inside it with a small tab label underneath, and it closes back to a line: one term or name worth remembering.',
     params: {word: 'string ≤ 20, one or two words (uppercased)', label: 'tab under the bar ≤ 28 (optional)', position: 'lower (default, above the caption band) | upper', align: 'left|center', stagger: 'seconds between letters (0–0.1, default 0.04)',
       variant: 'slab|ink|rule (optional; default: the style\'s variants["bar-word"], else slab): a primary bar, a dark bar with a primary line and tab, or two hairlines straight on the footage', at},
-    events: ['open', 'close'], variants: BAR_WORD_VARIANTS, resolve: resolveBarWord, view: barWordView, timeline: barWordTimeline}
+    events: ['open', 'close'], variants: BAR_WORD_VARIANTS, resolve: resolveBarWord, view: barWordView, timeline: barWordTimeline},
+  ...COMIC_DEFINITIONS
 ];
 
-export const MODULES = Object.fromEntries(DEFINITIONS.map(def => [def.id, {describe: def.describe, params: def.params, events: def.events, timing: TIMING_C[def.id], resolve: def.resolve,
+export const MODULES = Object.fromEntries(DEFINITIONS.map(def => [def.id, {describe: def.describe, params: def.params, events: def.events, timing: def.timing ?? TIMING_C[def.id], resolve: def.resolve,
   ...(def.needs ? {needs: def.needs} : {}), ...(def.layer ? {layer: def.layer} : {}), ...(def.aspects ? {aspects: def.aspects} : {}), ...(def.mood ? {mood: def.mood} : {}), ...(def.glyphs ? {glyphs: def.glyphs} : {}), ...(def.variants ? {variants: def.variants} : {})}]));
 const BY_ID = Object.fromEntries(DEFINITIONS.map(def => [def.id, def]));
 

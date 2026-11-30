@@ -1,0 +1,27 @@
+{
+  "project": "examples/story/frame-furniture",
+  "sceneId": "panels",
+  "patch": {
+    "scenes": [
+      {
+        "id": "panels",
+        "module": "comic-panels",
+        "track": 1,
+        "start": 0.4,
+        "end": 4.4,
+        "params": {
+          "panels": [
+            {
+              "text": "Day one",
+              "tone": "primary"
+            },
+            {}
+          ]
+        }
+      }
+    ]
+  },
+  "threshold": {
+    "ssim": 0.97
+  }
+}
