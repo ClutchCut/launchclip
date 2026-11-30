@@ -36,8 +36,14 @@
         "start": 0,
         "end": 5,
         "params": {
-          "eyebrow": "Issue one",
-          "headline": "The bug that ate Tuesday"
+          "eyebrow": "Tuesday",
+          "headline": "Bug",
+          "rect": {
+            "x": 80,
+            "y": 990,
+            "width": 400,
+            "height": 160
+          }
         }
       },
       {

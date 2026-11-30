@@ -29,7 +29,13 @@
   },
   "captions": {
     "preset": "bubble",
-    "position": "auto"
+    "position": "auto",
+    "lanes": {
+      "footage-led": {
+        "preset": "quiet-accent",
+        "size": 1.08
+      }
+    }
   },
   "sound": {
     "palette": "cartoon",

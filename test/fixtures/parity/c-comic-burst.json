@@ -52,7 +52,13 @@
         },
         "params": {
           "eyebrow": "Finally",
-          "headline": "Ship day"
+          "headline": "Ship day",
+          "rect": {
+            "x": 80,
+            "y": 800,
+            "width": 860,
+            "height": 360
+          }
         }
       },
       {
