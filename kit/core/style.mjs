@@ -24,6 +24,7 @@ import { CHARACTER_SET_NAMES, castFromStyle } from './characters/generate.mjs';
 import { BACKGROUND_FADES, BACKGROUND_KINDS, backgroundErrors, panelFillErrors } from './backgrounds.mjs';
 import { gradeErrors } from './grade.mjs';
 import { STORY_TRANSITIONS, storyFinishList, validateFinish } from './story.mjs';
+import { pieceTheme } from './themes/index.mjs';
 import { contrastRatio, luminance } from './oklch.mjs';
 import { BRAND_PALETTE_MODES } from './palette.mjs';
 import { lightErrors } from './lighting.mjs';
@@ -387,8 +388,8 @@ export function validateStylePack(pack, { modules } = {}) {
 
 export const THEME_KEYS = Object.freeze(['texture', 'transitions', 'pieces']);
 export const THEME_TEXTURE_KEYS = Object.freeze(['finish', 'grain', 'background']);
-// A theme piece is "<folder under kit/themes>/<piece>", e.g. "comic/panel-border".
-export const THEME_PIECE = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
+// A theme piece is a module id from a theme folder (kit/core/themes/<theme>/, listed in themes/index.mjs).
+const PIECE_ID = /^[a-z][a-z0-9-]{0,59}$/;
 
 /** Problems with a pack's theme field (absent is fine). */
 function themeErrors(theme, { err, warn, modules }) {
@@ -411,7 +412,8 @@ function themeErrors(theme, { err, warn, modules }) {
     else for (const type of theme.transitions) if (!STORY_TRANSITIONS.includes(type)) err(`theme.transitions: "${type}" is not a transition (${STORY_TRANSITIONS.join(', ')})`);
   }
   if (theme.pieces !== undefined) {
-    if (!Array.isArray(theme.pieces) || !theme.pieces.every((id) => typeof id === 'string' && THEME_PIECE.test(id))) err('theme.pieces must be a list of "<theme>/<piece>" module ids');
+    if (!Array.isArray(theme.pieces) || !theme.pieces.every((id) => typeof id === 'string' && PIECE_ID.test(id))) err('theme.pieces must be a list of module ids');
+    else for (const id of theme.pieces) if (!pieceTheme(id)) warn(`theme.pieces: "${id}" is not a theme piece (kit/core/themes/index.mjs)`);
     else if (modules != null) {
       const known = new Set(modules instanceof Set ? [...modules] : modules);
       for (const id of theme.pieces) if (!known.has(id)) warn(`theme.pieces: "${id}" is not a known module`);
@@ -425,11 +427,11 @@ export function themeTransitions(pack) {
   return Array.isArray(list) && list.length ? list : null;
 }
 
-/** The theme pieces a pack offers (module ids under kit/themes/). */
+/** The theme pieces a pack offers (module ids from kit/core/themes/). */
 export const themePieces = (pack) => (Array.isArray(pack?.theme?.pieces) ? pack.theme.pieces : []);
 
 /** Whether a module may be used with this pack: shared modules always, a theme piece only when the pack's theme lists it. */
-export const moduleAllowedInTheme = (id, pack) => typeof id !== 'string' || !THEME_PIECE.test(id) || themePieces(pack).includes(id);
+export const moduleAllowedInTheme = (id, pack) => typeof id !== 'string' || !pieceTheme(id) || themePieces(pack).includes(id);
 
 /**
  * A theme texture as the story fields it fills: {finish, background}, each

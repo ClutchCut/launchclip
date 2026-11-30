@@ -122,6 +122,7 @@ export function catalogue() {
 }
 
 async function build() {
+  const { pieceTheme } = await core("themes/index.mjs");
   const [{ listModuleSchemas }, { catalogModules }, captions, look, transitions, vfx, sound, families, backgrounds, text, endCard, grade, finish, fonts, cast] = await Promise.all([
     core("module-schemas.mjs"), core("modules.mjs"), core("captions.mjs"), core("look.mjs"), core("transitions.mjs"), core("vfx/catalog.mjs"), core("sound/options.mjs"), core("sound/families.mjs"),
     core("backgrounds.mjs"), core("catalog-h-text.mjs"), core("catalog-b-end-card.mjs"), core("grade.mjs"), core("finish.mjs"), core("fonts.mjs"), core("characters/cast.mjs")
@@ -140,9 +141,10 @@ async function build() {
     // The default variant first; the page asks for the aspect of its grid.
     const first = [...own].sort((a, b) => Number(Boolean(a.variant && a.variant !== variants[0])) - Number(Boolean(b.variant && b.variant !== variants[0])) || (a.native === "p" ? 0 : 1) - (b.native === "p" ? 0 : 1))[0];
     const of = (sample) => frame(sample.kind, sample, sample.footage ? { fixed: true, footage: true } : tuned);
+    const theme = pieceTheme(id);
     return {
-      id, title: id, description: schema.description ?? "",
-      tags: [info.kind === "editorial" ? "editorial panel" : first?.footage ? "over footage" : "module", ...(definitions[id]?.aspects ?? []), ...(definitions[id]?.mood ?? [])],
+      id, title: id, description: schema.description ?? "", ...(theme ? { theme } : {}),
+      tags: [theme ? `${theme} theme` : info.kind === "editorial" ? "editorial panel" : first?.footage ? "over footage" : "module", ...(definitions[id]?.aspects ?? []), ...(definitions[id]?.mood ?? [])],
       params: paramsOf(schema), variants, events: info.events ?? [],
       sample: first ? of(first) : missing(existsSync(PARITY_DIR) ? "No sample story draws this module yet." : SOURCE_ONLY),
       variantSamples: Object.fromEntries(variants.map((name, index) => {
