@@ -1,0 +1,57 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 5
+    },
+    "brand": {
+      "colors": {
+        "bg": "#f4ecd8",
+        "paper": "#16130f",
+        "ink": "#fffaf0",
+        "primary": "#e23b2e",
+        "accent": "#1f5fbf"
+      },
+      "fonts": {
+        "display": "bangers",
+        "body": "comic-neue",
+        "meta": "comic-neue"
+      }
+    },
+    "background": {
+      "kind": "halftone",
+      "params": {
+        "color": "accent",
+        "intensity": 0.3
+      }
+    },
+    "scenes": [
+      {
+        "id": "a",
+        "module": "hook-title",
+        "start": 0,
+        "end": 5,
+        "params": {
+          "eyebrow": "Chapter two",
+          "headline": "The rewrite"
+        }
+      },
+      {
+        "id": "caption",
+        "module": "comic-caption",
+        "track": 1,
+        "start": 0.3,
+        "end": 5,
+        "params": {
+          "text": "Meanwhile, in the server room",
+          "corner": "top-right"
+        }
+      }
+    ]
+  },
+  "sceneId": "caption"
+}

@@ -47,7 +47,8 @@ a pack without them keeps working.
 - `theme.texture`: finish passes and backdrop texture applied to every scene
   unless the story overrides them.
 - `theme.transitions`: the only transitions direction may pick in this theme.
-- `theme.pieces`: modules that live in `kit/themes/<theme>/` and are offered
+- `theme.pieces`: modules that live in `kit/core/themes/<theme>.mjs` (inside the
+  published core package, which both renderers and the validator import) and are offered
   only when this theme is active. They follow the ordinary module contract and
   must pass the same parity fixtures in both renderers.
 
@@ -119,7 +120,7 @@ Ranked by how many themes they unblock.
 Each phase is one PR, reviewed in the gallery with its theme picked.
 
 1. **Contract.** `theme.texture`, `theme.transitions`, `theme.pieces`;
-   `kit/themes/<theme>/` loading; the eight packs promoted with texture and
+   `kit/core/themes/<theme>.mjs` loading; the eight packs promoted with texture and
    transitions filled in. No new pieces.
 2. **Cross-theme gaps 1–3**: four finish passes, the `frame` module, twelve
    fonts.

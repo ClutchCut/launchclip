@@ -11,7 +11,7 @@ import {EMITTERS, cameraGsap} from '../kit/hyperframes/catalog-c.mjs';
 import {knownModules, resolveModule} from '@launchclip/core/modules.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom', 'cinema-bars', 'corner-notes', 'edge-type', 'bar-word', 'frame'];
+const IDS = ['punch-in', 'zoom-through', 'footage-callout', 'lower-third', 'emphasis-caption', 'masthead', 'dolly-zoom', 'cinema-bars', 'corner-notes', 'edge-type', 'bar-word', 'frame', 'comic-panels', 'comic-burst', 'comic-caption'];
 const brand = {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'space-grotesk', meta: 'jetbrains-mono'}};
 const format = {width: 1080, height: 1920, fps: 30, duration: 30};
 const ctx = (overrides = {}) => ({id: 'scene', start: 2, duration: 3, format, brand, aspect: '9:16', ...overrides});
@@ -29,7 +29,10 @@ const PARAMS = {
   'corner-notes': {notes: ['Lisbon, PT', 'Take 04']},
   'edge-type': {text: 'Field notes', sub: 'Episode 04'},
   'bar-word': {word: 'Latency', label: 'The word to know'},
-  frame: {label: 'Chapter one', sub: 'Spring 1994'}
+  frame: {label: 'Chapter one', sub: 'Spring 1994'},
+  'comic-panels': {panels: [{text: 'It worked on my machine', kicker: 'Monday'}, {}, {text: 'Ship it', tone: 'accent'}]},
+  'comic-burst': {word: 'Thwok'},
+  'comic-caption': {text: 'Three weeks later, the build passed.'}
 };
 
 // Real paused GSAP timeline on plain objects, fed the emitted code.
@@ -250,7 +253,8 @@ test('emphasis-caption: hides captions, pops words on a stagger, outlined for co
 test('landscape canvases keep catalogue C boxes in the title-safe zone', () => {
   const wide = {format: {width: 1920, height: 1080, fps: 30}, aspect: '16:9'};
   // cinema-bars is decor on the frame edges; its labels are checked in its own test.
-  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom', 'cinema-bars', 'frame'].includes(id))) {
+  // comic-panels fills the frame by design; its lettering is checked in its own test.
+  for (const id of IDS.filter(id => !['punch-in', 'zoom-through', 'dolly-zoom', 'cinema-bars', 'frame', 'comic-panels'].includes(id))) {
     const model = resolve(id, id === 'footage-callout' ? {text: 'Here', point: {x: 0.6, y: 0.5}} : PARAMS[id], wide);
     const r = model.rect;
     assert.ok(r.x >= 96 - 1e-6 && r.x + r.width <= 1824 + 1e-6 && r.y >= 54 - 1e-6, `${id} ${JSON.stringify(r)}`);

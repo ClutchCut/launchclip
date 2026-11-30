@@ -25,7 +25,9 @@ const placeholder = (why) => h("div", { class: "none" }, icon("none"), h("span",
 const matches = (item, words) => words.every((word) => item.text.includes(word));
 // A picked style with a theme lists only the transitions it plays (a cut always).
 const themeTransitions = () => data.controls.styles.find((entry) => entry.id === prefs.style)?.transitions ?? null;
-const visible = (entry, item, words) => matches(item, words) && (entry.id !== "transitions" || !themeTransitions() || item.id === "cut" || themeTransitions().includes(item.id));
+// A theme's own pieces show with that theme picked (first in the grid), or with none; another style does not offer them.
+const offered = (item) => !item.theme || !prefs.style || prefs.style === item.theme;
+const visible = (entry, item, words) => matches(item, words) && offered(item) && (entry.id !== "transitions" || !themeTransitions() || item.id === "cut" || themeTransitions().includes(item.id));
 const words = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
 
 // A sample is made by the server the first time it is asked for; a failure comes back as {error}.
@@ -286,7 +288,7 @@ function render() {
   for (const timer of settling.values()) clearTimeout(timer);
   settling.clear(); onScreen.clear(); queue.length = 0;
   const query = words();
-  const shown = group.items.filter((item) => visible(group, item, query));
+  const shown = group.items.filter((item) => visible(group, item, query)).sort((a, b) => Number(Boolean(b.theme) && b.theme === prefs.style) - Number(Boolean(a.theme) && a.theme === prefs.style));
   const themed = group.id === "transitions" && themeTransitions();
   const rows = !group.items.some((item) => item.sample.type === "frame" || item.sample.type === "strip");
   const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });

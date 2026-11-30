@@ -1,0 +1,58 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "format": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 4
+    },
+    "brand": {
+      "colors": {
+        "bg": "#f4ecd8",
+        "paper": "#16130f",
+        "ink": "#fffaf0",
+        "primary": "#e23b2e",
+        "accent": "#1f5fbf"
+      },
+      "fonts": {
+        "display": "bangers",
+        "body": "comic-neue",
+        "meta": "comic-neue"
+      }
+    },
+    "background": {
+      "kind": "halftone",
+      "params": {
+        "color": "accent",
+        "intensity": 0.3
+      }
+    },
+    "scenes": [
+      {
+        "id": "a",
+        "module": "hook-title",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "eyebrow": "Release",
+          "headline": "It shipped"
+        }
+      },
+      {
+        "id": "burst",
+        "module": "comic-burst",
+        "track": 1,
+        "start": 0.4,
+        "end": 4,
+        "params": {
+          "word": "Zing",
+          "position": "top-right",
+          "tilt": 6
+        }
+      }
+    ]
+  },
+  "sceneId": "burst"
+}

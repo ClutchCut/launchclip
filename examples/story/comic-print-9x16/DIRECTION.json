@@ -1,0 +1,32 @@
+{
+  "schema": "launchclip.direction-map.v1",
+  "profile": "short-motion",
+  "sections": [
+    {
+      "id": "setup",
+      "lines": [
+        { "words": [0, 1], "intent": "hook", "treatment": "insert", "scenes": ["s1"] },
+        { "words": [2, 10], "intent": "claim", "treatment": "insert", "scenes": ["s1"] },
+        { "words": [11, 17], "intent": "problem", "treatment": "insert", "scenes": ["s2"] }
+      ],
+      "layout": "full"
+    },
+    {
+      "id": "hunt",
+      "lines": [
+        { "words": [18, 25], "intent": "list", "treatment": "insert", "scenes": ["s3"] },
+        { "words": [26, 31], "intent": "turn", "treatment": "insert", "scenes": ["s4"] },
+        { "words": [32, 34], "intent": "proof", "treatment": "insert", "scenes": ["s5"] }
+      ],
+      "layout": "full"
+    },
+    {
+      "id": "payoff",
+      "lines": [
+        { "words": [35, 37], "intent": "claim", "treatment": "insert", "scenes": ["s6"] },
+        { "words": [38, 43], "intent": "cta", "treatment": "insert", "scenes": ["s7"] }
+      ],
+      "layout": "full"
+    }
+  ]
+}

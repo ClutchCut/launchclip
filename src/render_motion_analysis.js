@@ -1207,7 +1207,7 @@ export const TRANSITION_TYPE_KINDS = Object.freeze({
   'card-to-card': 'dissolve', overview: null, 'dot-wipe': 'dip', 'light-sweep': 'dip', 'push-blur': 'whip',
   'light-leak': 'flash', 'before-after': 'wipe', 'burn-away': 'dip', 'slash-wipe': 'dip', shatter: 'dip',
   'crt-off': 'dip', 'glitch-wipe': 'dip', blinds: 'dip', 'diamond-wipe': 'dip', 'star-iris': 'dip', 'pixel-dissolve': 'dip',
-  wipe: 'wipe', 'clock-wipe': 'other', 'card-flip': 'dissolve'
+  wipe: 'wipe', 'clock-wipe': 'other', 'card-flip': 'dissolve', 'panel-slide': 'push'
 });
 
 // Measured kind → our types to prefer, first first (the RFC's map, plus the

@@ -1,0 +1,226 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "The missing comma (comic-print, 9:16)",
+  "notes": "The comic-print theme's sample: a faceless 20 s short with a local voice, the theme's panels, sound-word bursts and narrator boxes, panel-slide transitions and the gutter frame over the whole video.",
+  "lane": "voiceover-motion",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 20,
+    "platform": "youtube-shorts"
+  },
+  "style": "comic-print",
+  "audio": {
+    "voice": "assets/audio/narration.m4a",
+    "words": "NARRATION.json"
+  },
+  "overlays": [
+    {
+      "type": "captions"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "module": "comic-panels",
+      "start": 0,
+      "end": 4.1,
+      "params": {
+        "layout": "stack-2",
+        "panels": [
+          {
+            "kicker": "Monday morning",
+            "text": "The build is green",
+            "tone": "primary"
+          },
+          {
+            "text": "Team: happy",
+            "tone": "accent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "module": "hook-title",
+      "start": 4.1,
+      "end": 7.25,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.5,
+        "direction": "left"
+      },
+      "params": {
+        "eyebrow": "Then",
+        "headline": "One tiny change",
+        "rect": {
+          "x": 80,
+          "y": 800,
+          "width": 860,
+          "height": 360
+        }
+      }
+    },
+    {
+      "id": "b1",
+      "module": "comic-burst",
+      "track": 1,
+      "start": 5.4,
+      "end": 7.25,
+      "params": {
+        "word": "Splat",
+        "tilt": -9
+      },
+      "hits": [
+        {
+          "at": "word:everything",
+          "event": "burst",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "module": "hook-title",
+      "start": 7.25,
+      "end": 10,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.5,
+        "direction": "up"
+      },
+      "params": {
+        "eyebrow": "Three days of",
+        "headline": "Hunting",
+        "rect": {
+          "x": 80,
+          "y": 300,
+          "width": 860,
+          "height": 560
+        }
+      }
+    },
+    {
+      "id": "p1",
+      "module": "comic-panels",
+      "track": 1,
+      "start": 7.35,
+      "end": 10,
+      "params": {
+        "layout": "l-3",
+        "panels": [
+          {},
+          {
+            "text": "Logs",
+            "kicker": "Day 1",
+            "tone": "primary"
+          },
+          {
+            "text": "Coffee",
+            "kicker": "Day 2",
+            "tone": "accent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "module": "hook-title",
+      "start": 10,
+      "end": 12.7,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.5,
+        "direction": "left"
+      },
+      "params": {
+        "eyebrow": "Thursday night",
+        "headline": "Someone spots it"
+      }
+    },
+    {
+      "id": "c2",
+      "module": "comic-caption",
+      "track": 1,
+      "start": 10.2,
+      "end": 12.7,
+      "params": {
+        "text": "Thursday, 11:48 pm",
+        "corner": "top-right"
+      }
+    },
+    {
+      "id": "s5",
+      "module": "hook-title",
+      "start": 12.7,
+      "end": 14.3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.4
+      },
+      "params": {
+        "eyebrow": "The culprit",
+        "headline": "One missing comma"
+      }
+    },
+    {
+      "id": "s6",
+      "module": "hook-title",
+      "start": 14.3,
+      "end": 16.4,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.5
+      },
+      "params": {
+        "eyebrow": "Then",
+        "headline": "Fixed. Tested. Shipped.",
+        "rect": {
+          "x": 80,
+          "y": 800,
+          "width": 860,
+          "height": 360
+        }
+      }
+    },
+    {
+      "id": "b2",
+      "module": "comic-burst",
+      "track": 1,
+      "start": 14.6,
+      "end": 16.4,
+      "params": {
+        "word": "Zing",
+        "position": "top-right",
+        "tilt": 8,
+        "at": 0.05
+      }
+    },
+    {
+      "id": "s7",
+      "module": "hook-title",
+      "start": 16.4,
+      "end": 20,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.5,
+        "direction": "left"
+      },
+      "params": {
+        "eyebrow": "The lesson",
+        "headline": "Always read the diff"
+      }
+    },
+    {
+      "id": "frame",
+      "module": "frame",
+      "track": 2,
+      "start": 0,
+      "end": 20,
+      "params": {
+        "variant": "gutter"
+      }
+    }
+  ]
+}

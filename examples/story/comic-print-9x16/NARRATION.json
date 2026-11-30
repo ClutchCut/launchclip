@@ -1,0 +1,275 @@
+{
+  "schema_version": "launchclip.narration.v1",
+  "provider": "kokoro",
+  "voice": "af_heart",
+  "speed": 1.2,
+  "text": "Monday morning. The build is green, and the team is happy. Then one tiny change, and everything breaks. Three days of hunting: logs, coffee, more logs. Thursday night, someone finally spots it. One missing comma. Fixed, tested, shipped. The lesson? Always read the diff.",
+  "sample_rate": 24000,
+  "duration_seconds": 18.7,
+  "words": [
+    {
+      "text": "Monday",
+      "start": 0.29,
+      "end": 0.579,
+      "phonemes": "m:43 ˈ:42 ʌ:33 n:43 d:43 e:43 ɪ:40"
+    },
+    {
+      "text": "morning.",
+      "start": 0.621,
+      "end": 1.182,
+      "phonemes": "m:28 ˈ:43 ɔ:22 ː:25 ɹ:35 n:63 ɪ:63 ŋ:283"
+    },
+    {
+      "text": "The",
+      "start": 1.645,
+      "end": 1.69,
+      "phonemes": "ð:24 ə:26"
+    },
+    {
+      "text": "build",
+      "start": 1.77,
+      "end": 1.93,
+      "phonemes": "b:29 ˈ:43 ɪ:51 l:44 d:29"
+    },
+    {
+      "text": "is",
+      "start": 1.955,
+      "end": 2.057,
+      "phonemes": "ɪ:43 z:44"
+    },
+    {
+      "text": "green,",
+      "start": 2.155,
+      "end": 2.541,
+      "phonemes": "ɡ:43 ɹ:43 ˈ:68 i:68 ː:65 n:135"
+    },
+    {
+      "text": "and",
+      "start": 2.65,
+      "end": 2.7,
+      "phonemes": "æ:22 n:22 d:22"
+    },
+    {
+      "text": "the",
+      "start": 2.721,
+      "end": 2.765,
+      "phonemes": "ð:22 ə:22"
+    },
+    {
+      "text": "team",
+      "start": 2.809,
+      "end": 3.006,
+      "phonemes": "t:43 ˈ:43 i:35 ː:43 m:30"
+    },
+    {
+      "text": "is",
+      "start": 3.032,
+      "end": 3.105,
+      "phonemes": "ɪ:43 z:30"
+    },
+    {
+      "text": "happy.",
+      "start": 3.148,
+      "end": 3.715,
+      "phonemes": "h:38 ˈ:65 æ:56 p:85 i:323"
+    },
+    {
+      "text": "Then",
+      "start": 4.2,
+      "end": 4.306,
+      "phonemes": "ð:25 ˈ:30 ɛ:35 n:39"
+    },
+    {
+      "text": "one",
+      "start": 4.349,
+      "end": 4.501,
+      "phonemes": "w:26 ˈ:43 ʌ:41 n:42"
+    },
+    {
+      "text": "tiny",
+      "start": 4.585,
+      "end": 4.791,
+      "phonemes": "t:44 ˈ:45 a:37 ɪ:30 n:46 i:44"
+    },
+    {
+      "text": "change,",
+      "start": 4.88,
+      "end": 5.327,
+      "phonemes": "t:43 ʃ:34 ˈ:48 e:70 ɪ:57 n:44 d:43 ʒ:154"
+    },
+    {
+      "text": "and",
+      "start": 5.427,
+      "end": 5.504,
+      "phonemes": "æ:22 n:22 d:33"
+    },
+    {
+      "text": "everything",
+      "start": 5.557,
+      "end": 5.868,
+      "phonemes": "ˈ:40 ɛ:39 v:37 ɹ:36 ɪ:46 θ:24 ˌ:23 ɪ:35 ŋ:32"
+    },
+    {
+      "text": "breaks.",
+      "start": 5.912,
+      "end": 6.473,
+      "phonemes": "b:40 ɹ:24 ˈ:43 e:45 ɪ:59 k:61 s:289"
+    },
+    {
+      "text": "Three",
+      "start": 6.945,
+      "end": 7.096,
+      "phonemes": "θ:43 ɹ:25 ˈ:39 i:24 ː:22"
+    },
+    {
+      "text": "days",
+      "start": 7.155,
+      "end": 7.293,
+      "phonemes": "d:21 ˈ:37 e:43 ɪ:43 z:26"
+    },
+    {
+      "text": "of",
+      "start": 7.315,
+      "end": 7.363,
+      "phonemes": "ʌ:24 v:23"
+    },
+    {
+      "text": "hunting:",
+      "start": 7.415,
+      "end": 7.935,
+      "phonemes": "h:21 ˈ:37 ʌ:31 n:63 t:77 ɪ:75 ŋ:229"
+    },
+    {
+      "text": "logs,",
+      "start": 8.055,
+      "end": 8.435,
+      "phonemes": "l:43 ˈ:115 ɔ:88 ɡ:59 z:46"
+    },
+    {
+      "text": "coffee,",
+      "start": 8.49,
+      "end": 8.832,
+      "phonemes": "k:43 ˈ:67 ɔ:66 f:80 i:70"
+    },
+    {
+      "text": "more",
+      "start": 8.897,
+      "end": 9.035,
+      "phonemes": "m:21 ˈ:30 o:21 ː:29 ɹ:36"
+    },
+    {
+      "text": "logs.",
+      "start": 9.077,
+      "end": 9.643,
+      "phonemes": "l:43 ˈ:103 ɔ:78 ɡ:66 z:277"
+    },
+    {
+      "text": "Thursday",
+      "start": 10.13,
+      "end": 10.44,
+      "phonemes": "θ:41 ˈ:47 ɜ:36 ː:45 z:45 d:45 e:38 ɪ:26"
+    },
+    {
+      "text": "night,",
+      "start": 10.469,
+      "end": 10.789,
+      "phonemes": "n:29 ˈ:45 a:46 ɪ:67 t:132"
+    },
+    {
+      "text": "someone",
+      "start": 10.945,
+      "end": 11.171,
+      "phonemes": "s:30 ˈ:29 ʌ:30 m:45 w:44 ʌ:44 n:45"
+    },
+    {
+      "text": "finally",
+      "start": 11.26,
+      "end": 11.579,
+      "phonemes": "f:44 ˈ:45 a:42 ɪ:31 n:44 ə:44 l:50 i:45"
+    },
+    {
+      "text": "spots",
+      "start": 11.624,
+      "end": 11.95,
+      "phonemes": "s:46 p:45 ˈ:63 ɑ:43 ː:45 t:45 s:41"
+    },
+    {
+      "text": "it.",
+      "start": 12.005,
+      "end": 12.34,
+      "phonemes": "ɪ:70 t:269"
+    },
+    {
+      "text": "One",
+      "start": 12.845,
+      "end": 13.019,
+      "phonemes": "w:43 ˈ:43 ʌ:43 n:43"
+    },
+    {
+      "text": "missing",
+      "start": 13.064,
+      "end": 13.312,
+      "phonemes": "m:22 ˈ:22 ɪ:44 s:71 ɪ:45 ŋ:44"
+    },
+    {
+      "text": "comma.",
+      "start": 13.41,
+      "end": 13.905,
+      "phonemes": "k:50 ˈ:65 ɑ:34 ː:43 m:64 ə:285"
+    },
+    {
+      "text": "Fixed,",
+      "start": 14.44,
+      "end": 14.685,
+      "phonemes": "f:41 ˈ:45 ɪ:46 k:59 s:44 t:29"
+    },
+    {
+      "text": "tested,",
+      "start": 14.75,
+      "end": 15.084,
+      "phonemes": "t:42 ˈ:42 ɛ:42 s:52 t:61 ᵻ:56 d:41"
+    },
+    {
+      "text": "shipped.",
+      "start": 15.167,
+      "end": 15.626,
+      "phonemes": "ʃ:42 ˈ:61 ɪ:56 p:63 t:237"
+    },
+    {
+      "text": "The",
+      "start": 16.15,
+      "end": 16.2,
+      "phonemes": "ð:34 ə:31"
+    },
+    {
+      "text": "lesson?",
+      "start": 16.242,
+      "end": 16.868,
+      "phonemes": "l:43 ˈ:45 ɛ:67 s:94 ə:73 n:305"
+    },
+    {
+      "text": "Always",
+      "start": 17.375,
+      "end": 17.68,
+      "phonemes": "ˈ:44 ɔ:22 ː:35 l:43 w:43 e:43 ɪ:44 z:43"
+    },
+    {
+      "text": "read",
+      "start": 17.723,
+      "end": 17.884,
+      "phonemes": "ɹ:30 ˈ:43 i:28 ː:33 d:28"
+    },
+    {
+      "text": "the",
+      "start": 17.907,
+      "end": 17.953,
+      "phonemes": "ð:22 ə:24"
+    },
+    {
+      "text": "diff.",
+      "start": 17.96,
+      "end": 18.464,
+      "phonemes": "d:43 ˈ:75 ɪ:85 f:265"
+    }
+  ]
+}
