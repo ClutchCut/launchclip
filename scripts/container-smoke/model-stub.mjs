@@ -8,7 +8,8 @@
 //
 // launchclip_direction gets an empty direction map, launchclip_storyboard the
 // recorded storyboard with its base pointed at the planner's base, and
-// launchclip_make_critic a clean verdict. Any other
+// launchclip_make_critic a clean verdict, launchclip_make_critic_check "agree"
+// on every tooling finding, launchclip_asset_description a fixed one. Any other
 // schema is logged and answered with a 500, so a new model pass in make fails
 // the smoke loudly instead of silently reaching for a provider.
 import { appendFileSync, readFileSync } from "node:fs";
@@ -30,6 +31,12 @@ function answer(schemaName, input) {
   // The headless critic runs whenever the model takes images, as it does in
   // production; a clean "ship" keeps the smoke about the pipeline, not taste.
   if (schemaName === "launchclip_make_critic") return { verdict: "ship", summary: "container smoke stub", findings: [] };
+  if (schemaName === "launchclip_asset_description") return { shows: "person on camera", description: "container smoke stub", text: [], fits: ["the opening"], people: true, windows: [] };
+  // Pass B: agree with every tooling finding listed ("  q1  rule (major) at 0.3 s: …").
+  if (schemaName === "launchclip_make_critic_check") {
+    const listed = input.split("The tooling findings to check:")[1] ?? "";
+    return { checks: [...listed.matchAll(/^\s+(\w+)\s{2}/gm)].map((match) => ({ id: match[1], check: "agree", note: "container smoke stub" })) };
+  }
   return null;
 }
 
