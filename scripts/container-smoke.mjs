@@ -65,6 +65,10 @@ const sampler = setInterval(() => {
 }, 2000);
 const timer = setTimeout(() => {
   console.error(`over the ${budgetSeconds} s budget: stopping ${name}`);
+  // What it was waiting on: every process (the slim image has no ps) and make's Node report (run.mjs sets --report-on-signal).
+  const exec = (code) => { try { console.error(execFileSync("docker", ["exec", name, "node", "-e", code], { encoding: "utf8", timeout: 20000 })); } catch (error) { console.error(`docker exec failed: ${error.message}`); } };
+  exec(`const fs=require("fs");for(const p of fs.readdirSync("/proc").filter((d)=>/^\\d+$/.test(d))){try{const s=fs.readFileSync("/proc/"+p+"/stat","utf8").split(") ")[1].split(" ");console.log(p,"ppid",s[1],"state",s[0],"wchan",fs.readFileSync("/proc/"+p+"/wchan","utf8")||"-",fs.readFileSync("/proc/"+p+"/cmdline","utf8").replace(/\\0/g," ").slice(0,300))}catch{}}`);
+  exec(`const fs=require("fs");for(const p of fs.readdirSync("/proc").filter((d)=>/^\\d+$/.test(d))){try{if(fs.readFileSync("/proc/"+p+"/cmdline","utf8").includes("bin/launchclip.js"))process.kill(Number(p),"SIGUSR2")}catch{}}setTimeout(()=>{for(const f of fs.readdirSync("/out").filter((f)=>f.startsWith("report."))){const r=JSON.parse(fs.readFileSync("/out/"+f,"utf8"));console.log(f,JSON.stringify({stack:r.javascriptStack,handles:r.libuv.filter((h)=>h.is_active).map((h)=>({type:h.type,...(h.pid?{pid:h.pid}:{}),...(h.localEndpoint?{local:h.localEndpoint,remote:h.remoteEndpoint}:{}),...(h.firesInMsFromNow!=null?{fires:h.firesInMsFromNow}:{})}))},null,1))}},5000)`);
   try { execFileSync("docker", ["kill", name], { stdio: "ignore" }); } catch {}
 }, (budgetSeconds + 60) * 1000);
 const exitCode = await new Promise((resolve) => container.on("close", resolve));
