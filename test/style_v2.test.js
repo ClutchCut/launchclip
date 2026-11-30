@@ -163,7 +163,8 @@ test("v1 packs upgrade to v2 and still load", async () => {
 
 test("built-in starter styles validate, pass contrast and merge into a valid story", async () => {
   const builtins = await listBuiltinStyles();
-  assert.ok(builtins.length >= 4 && builtins.length <= 8);
+  // Up to the twelve themes of docs/THEMES_RFC.md.
+  assert.ok(builtins.length >= 4 && builtins.length <= 12);
   const presets = new Set();
   const displays = new Set();
   const explainer = JSON.parse(await readFile(path.join(EXPLAINER, "storyboard.json"), "utf8"));

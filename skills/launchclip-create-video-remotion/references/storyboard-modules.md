@@ -29,7 +29,7 @@ Check every edit with `launchclip story validate storyboard.json` and `launchcli
 - format: {width, height, fps, duration, platform?} and brand: {colors, fonts} are given; copy them unchanged.
 - audio: {voice?, words?, music?, sfx?}; base: null, or the recording path for footage-led.
 - audio.music: omit it (finish picks ElevenLabs when a key is set, else the synth bed), or "synth", "none", an assets/ path, or {provider: "elevenlabs" | "synth" | "file", prompt?, bpm?, file?, sync?: "auto" | "off" | "cuts" | "hits"}. The music follows scene energy, so set energy honestly: calm intro, "build" before the payoff, 3 on the payoff. A prompt describes style only (no vocals is added for you).
-- scenes: [{id ("s1", "s2"…), module, start, end, energy (0 calm, 1 light, 2 groove, 3 full, "build"), in? {type: cut | fade | push | whip | zoom | iris | morph | pan | pull | orbit | whip-pan | rack-focus | glow-wipe | card-to-card | overview | dot-wipe | light-sweep | push-blur | light-leak | before-after | burn-away | slash-wipe | shatter | crt-off | glitch-wipe | blinds | diamond-wipe | star-iris | pixel-dissolve | wipe | clock-wipe | card-flip, dur, direction?, from_object?, color?, cover?, hold? (dot-wipe only), pause?, labels? (before-after only)}, params, hits?, zooms?, ambient?, layer? (footage-led: "behind" draws it behind the presenter), sound?}].
+- scenes: [{id ("s1", "s2"…), module, start, end, energy (0 calm, 1 light, 2 groove, 3 full, "build"), in? {type: cut | fade | push | whip | zoom | iris | morph | pan | pull | orbit | whip-pan | rack-focus | glow-wipe | card-to-card | overview | dot-wipe | light-sweep | push-blur | light-leak | before-after | burn-away | slash-wipe | shatter | crt-off | glitch-wipe | blinds | diamond-wipe | star-iris | pixel-dissolve | wipe | clock-wipe | card-flip | panel-slide, dur, direction?, from_object?, color?, cover?, hold? (dot-wipe only), pause?, labels? (before-after only)}, params, hits?, zooms?, ambient?, layer? (footage-led: "behind" draws it behind the presenter), sound?}].
 - scenes[i].sound directs what the viewer hears around the scene: hush {at, for: 0.2–0.8} (a near-silence ending on the line or hit it sets up, in a pause of the voice), prelap (0.15–1 s: this scene's sound arrives before its cut), tail (0.15–1 s: it rings past the next cut), into: riser | swell | tape-stop | hit | silence (the cut into this scene made of sound; silence drops to nothing for two frames), space: dry | room | hall, focus: voice | music | fx (what leads). Plan one hush for 20 s and two for 45 s, one of them 0.4 s or longer (the held breath), and in a piece of 30 s or more at least one prelap or tail. Use them where the story turns, not everywhere.
 - in.dur must be shorter than the scene. Choose transitions by meaning: cut for contrast, push for continuation, whip for speed, zoom for scale change, morph for identity (name in.from_object, e.g. "s2.gap-bracket"), iris for focus; camera moves (pan, whip-pan, orbit, pull, world push) are under "Motion grammar and camera".
 - before-after (1.2–2 s, track 0) when the next scene is the same thing in another version (a redesign, a filter or grade, a fix, the edited take after the raw one): a handle drags across and reveals the new scene behind it, slow → fast → slow; direction where the handle travels (default left: the after side opens from the right), pause (seconds, at most half the wipe) rests it half-way so both versions sit side by side, labels {before?, after?} a word on each side. For two versions of one shot inside a scene use the before-after module instead (it can rest and reverse). Not between unrelated scenes: it promises a comparison.
@@ -1030,6 +1030,33 @@ params:
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: open, close
 variants: slab (default), ink, rule
+
+### comic-panels (keeps captions)
+comic-print theme: the frame splits into two to four comic panels in ink boxes with paper gutters. A clear panel is a window onto the footage or scene below; a toned panel is a card with a line of lettering at its top. Panels pop in one by one.
+params:
+- panels: 2–4 of {text?: ≤ 60 chars (uppercased), kicker?: ≤ 24, tone?: clear (default without text)|bg|primary (default with text)|accent}
+- layout: stack-2|side-2|l-3|grid-4 (default by count: stack-2 in portrait, side-2 in landscape, l-3, grid-4)
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: panels
+
+### comic-burst (keeps captions)
+comic-print theme: one sound word slams in on a spiky burst, inked and tilted, for an impact, a reveal or a punchline. Use a generic noise of your own (BOOM, ZING, THWOK, SPLAT, CLONK…).
+params:
+- word: ≤ 10 chars (uppercased), a sound word
+- position: upper (default)|center|top-left|top-right
+- tilt: degrees −15–15 (default −8)
+- fill: primary (default)|accent|bg or #hex (≥ 3:1 against the ink outline)
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: burst
+
+### comic-caption (keeps captions)
+comic-print theme: the narrator's caption box in a top corner, lettered in capitals, with an ink border and a hard shadow ("Meanwhile…", "Three weeks later…"). Keeps the captions.
+params:
+- text: ≤ 90 chars, up to 4 lines (uppercased)
+- corner: top-left (default)|top-right
+- tone: primary (default)|accent|bg or #hex (the box; the lettering takes the brand colour that reads best on it)
+- at: seconds from scene start (optional; else a matching hit, else a default)
+events: caption
 
 ### product-demo (keeps captions)
 A recorded product flow (launchclip demo record) in a window or full bleed, with zooms to each clicked or typed-into element, accent outlines as actions land, callout pills and click/keystroke SFX, all timed from the flow's action log.
@@ -2981,6 +3008,9 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | corner-notes | 2 s | 0 s | — | at ≤ scene − 0.6 s − the typing time (per note: 0.22 s + pace × characters, 0.12 s between notes; pace 0.02–0.08 s, default 0.035) |
 | edge-type | 1.5 s | 0 s | scene − 0.9 s | at ≤ scene − 0.9 s − stagger × (letters − 1) (stagger 0–0.12 s, default 0.05) |
 | bar-word | 2 s | 0 s | scene − 1.3 s | at ≤ scene − 1.3 s − stagger × (letters − 1) (stagger 0–0.1 s, default 0.04) |
+| comic-panels | 2 s | 0 s | scene − 0.6 s | at ≤ scene − 0.6 s |
+| comic-burst | 0.8 s | 0 s | scene − 0.35 s | at ≤ scene − 0.35 s |
+| comic-caption | 1.5 s | 0 s | scene − 0.5 s | at ≤ scene − 0.5 s |
 | product-demo | 2 s | 0 s | scene − 0.2 s | actions[].at: in order; zooms start 1.2 s before each action and settle 0.4 s before it, hold 1.1 s (0.2 s after a click that navigates), and pan to the next action unless the gap is over 2.2 s; callouts[].at ≤ scene − 1 s; each shows 2.2 s by default, must not overlap the next, and ends when its action navigates or the camera leaves it |
 | photo-scene | 2 s | 0 s | scene − 0.8 s | lines[].at in order (default 0.35 s, then 0.45 s apart, scaled by the grammar); the last at least 0.8 s before the scene ends |
 | evidence-clip | 2 s | 0 s | scene − 0.3 s | focus[].at in order; each zooms in over 0.8 s, holds to until (default 2 s after landing) and eases out over 0.7 s unless the next starts first; cursor[].at at least 0.2 s apart; each glide takes up to 0.7 s and lands on the point's time |

@@ -53,6 +53,9 @@
 // `args`; every number in the mask string is linear in the progress, so GSAP
 // interpolating the from and to strings draws what layerStyle draws.
 //
+// panel-slide (the comic-print theme): the incoming plate slides in whole like
+// the next comic panel while the outgoing one sinks back under it.
+//
 // light-leak (kit/core/light-leak.mjs adds warm light over the cut, peaking at
 // its middle; here the two plates crossfade under the peak).
 //
@@ -82,7 +85,7 @@ import { LIGHT_LEAK } from './light-leak.mjs';
 import { BEFORE_AFTER, beforeAfterSteps } from './before-after.mjs';
 import { loopEndingStart } from './story-loop.mjs';
 
-export const TRANSITION_TYPES = Object.freeze(['cut', 'fade', 'push', 'whip', 'zoom', 'iris', 'morph', 'pan', 'pull', 'orbit', 'whip-pan', 'rack-focus', 'glow-wipe', 'card-to-card', 'overview', 'dot-wipe', 'light-sweep', 'push-blur', 'light-leak', 'before-after', 'burn-away', 'slash-wipe', 'shatter', 'crt-off', 'glitch-wipe', 'blinds', 'diamond-wipe', 'star-iris', 'pixel-dissolve', 'wipe', 'clock-wipe', 'card-flip']);
+export const TRANSITION_TYPES = Object.freeze(['cut', 'fade', 'push', 'whip', 'zoom', 'iris', 'morph', 'pan', 'pull', 'orbit', 'whip-pan', 'rack-focus', 'glow-wipe', 'card-to-card', 'overview', 'dot-wipe', 'light-sweep', 'push-blur', 'light-leak', 'before-after', 'burn-away', 'slash-wipe', 'shatter', 'crt-off', 'glitch-wipe', 'blinds', 'diamond-wipe', 'star-iris', 'pixel-dissolve', 'wipe', 'clock-wipe', 'card-flip', 'panel-slide']);
 /**
  * Transitions the VFX layer draws (kit/core/vfx/catalog.mjs VFX_TRANSITIONS):
  * a pixel effect covers the frame, the plates swap under the full cover at
@@ -257,6 +260,9 @@ export function sceneCardRect(scene, width, height) {
   return r && [r.x, r.y, r.width, r.height].every(Number.isFinite) ? r : { x: 0, y: 0, width, height };
 }
 
+/** panel-slide: the scale the outgoing panel sinks to, and how far it drifts (a share of the frame). */
+export const PANEL_SLIDE = Object.freeze({ sink: 0.86, drift: 0.16 });
+
 /** Radius (px) of a circle centred on the canvas that covers every corner. */
 export function irisRadius(width, height) {
   return Math.ceil(Math.hypot(width / 2, height / 2)) + 2;
@@ -381,6 +387,14 @@ function typedTweens(transition, { width, height, grammar = null, mode: cameraMo
       return { type, duration: d,
         in: [t('opacity', 0, 0, 'none', 0, half), t('opacity', 0, 1, 'none', half, 0), { ...t('flip', 90 * turn, 0, 'power2.out', half, half), args }, t('scale', C.flipScale, 1, 'power2.out', half, half), t('blur', blur, 0, 'power2.out', half, half)],
         out: [{ ...t('flip', 0, -90 * turn, 'power2.in', 0, half), args }, t('scale', 1, C.flipScale, 'power2.in', 0, half), t('blur', 0, blur, 'power2.in', 0, half), t('opacity', 1, 0, 'none', half, 0)] };
+    }
+    case 'panel-slide': {
+      // A comic page turning to its next panel: the incoming panel slides in
+      // whole from the far side and lands without overshoot, while the
+      // outgoing one sinks back (smaller, drifting the same way) under it.
+      return { type, duration: d,
+        in: [t(axis, -sign * span, 0, 'power3.out')],
+        out: [t('scale', 1, PANEL_SLIDE.sink, 'power2.inOut'), t(axis, 0, round(sign * span * PANEL_SLIDE.drift, 2), 'power2.inOut')] };
     }
     case 'burn-away': case 'slash-wipe': case 'shatter': case 'crt-off': case 'glitch-wipe': case 'blinds': case 'diamond-wipe': case 'star-iris': case 'pixel-dissolve':
     case 'dot-wipe': {

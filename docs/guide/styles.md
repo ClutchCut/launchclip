@@ -48,6 +48,7 @@ Every style also carries a **motion feel**: world camera or cuts, an ease family
 | `warm-documentary` | Warm tones, a serif voice, slow and restrained | Only gentle punch-ins and a growth line |
 | `neon-explainer` | Violet and cyan, playful motion, glowing captions | No preference |
 | `signal-ui` | Tool and workflow explainers on dark animated interface panels, one lime accent, one-word chip captions, real motion blur | No preference (built for `ui-scene`) |
+| `comic-print` | A printed comic: flat red, blue and yellow on cream paper, ink outlines, hard shadows, Bangers lettering, cartoon sound | Its own pieces: comic panels, sound-word bursts and narrator boxes, joined by `panel-slide` |
 
 Tell your agent: *"Use the bold-creator style."* Or set `"style": "bold-creator"` in a storyboard.
 
@@ -290,9 +291,19 @@ A style pack can be a **theme**: it owns the texture of every scene and the tran
 | `texture.grain` | Film grain from 0 to 1, on top of the finish (0 takes it out). |
 | `texture.background` | A background kind, or `{kind, params}`, behind every scene. |
 | `transitions` | The only transitions the video plays (a cut is always allowed). Any other a storyboard names is swapped for the first one in the list, with a warning, and the planner is told the list. |
-| `pieces` | Modules from `kit/themes/<theme>/` that are offered only in this theme. Empty for now: the first ones arrive with the comic-print theme. |
+| `pieces` | Modules from `kit/core/themes/<theme>.mjs` that are offered only in this theme: comic-print has `comic-panels`, `comic-burst` and `comic-caption`. With another style they are not offered, and a storyboard that uses one gets a warning. |
 
 The texture fills only what the video leaves open: a storyboard's own `finish` or `background` wins, and `"finish": []` turns the texture's finish off. A pack's own top-level `finish` and `background` win over its texture too. A pack without `theme` works exactly as before.
+
+The comic-print theme's pieces:
+
+| Piece | What it draws |
+|---|---|
+| `comic-panels` | Two to four panels in ink boxes with paper gutters (`stack-2`, `side-2`, `l-3`, `grid-4`). A clear panel is a window onto the footage or scene under it; a toned panel carries a line of lettering. |
+| `comic-burst` | One sound word on a spiky, inked, tilted burst. Use a generic noise of your own: BOOM, ZING, THWOK, SPLAT, CLONK. |
+| `comic-caption` | The narrator's box in a top corner ("Meanwhile…"), with an ink border and a hard shadow. |
+
+The comic-print pack keeps its cream paper with `"palette": "as-given"`: without it a pale ground is turned into a dark one, as it is for every other brand.
 
 In the studio gallery, pick a style to see its texture on every sample and only its transitions in the Transitions tab. The finish passes and grain are drawn over the rendered video, so the gallery shows the backdrop and lists the rest on the style's card.
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { pieceTheme } from "@launchclip/core/themes/index.mjs";
 import { EDITORIAL_KINDS } from "@launchclip/core/editorial-core.mjs";
 import { catalogModules, knownModules, resolveModule } from "@launchclip/core/modules.mjs";
 import { resolveStory, validateStory } from "@launchclip/core/story.mjs";
@@ -33,7 +34,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const portrait = { width: 1080, height: 1920, fps: 30, duration: 30, platform: "youtube-shorts" };
 
 test("every known module appears in the prompt for every tier", () => {
-  const modules = knownModules();
+  // A theme's own pieces are offered only with that theme's style (test/themes.test.js).
+  const modules = knownModules().filter((id) => !pieceTheme(id));
   assert.ok(modules.length >= 25, `expected the full registry, got ${modules.length}`);
   const needsSubject = new Set(moduleCatalogue().filter((module) => module.needs?.includes("subject")).map((module) => module.id));
   assert.deepEqual([...needsSubject].sort(), ["app-stage", "backdrop-swap", "dolly-zoom", "doodle-outline", "feed-frame", "glass-word", "growth-line", "light-flash", "light-golden-hour", "light-low-key", "light-neon", "light-rim", "light-silhouette", "light-spot", "light-under", "masthead", "orbit-cards", "proof-wall", "scrapbook"]);

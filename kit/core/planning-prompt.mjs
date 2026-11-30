@@ -16,7 +16,7 @@ import { GRAMMARS, GRAMMAR_NAMES } from './grammar.mjs';
 import { knownModules, catalogModules, isEditorialKind, moduleTiming, SUBJECT_DENSITY } from './modules.mjs';
 import { SAFE_ZONE_PROFILES, captionBandAt, profileGeometry } from './layout-check.mjs';
 import { EDITORIAL_VARIANTS } from './editorial-core.mjs';
-import { packCaptionsFor, stylePromptLines } from './style.mjs';
+import { moduleAllowedInTheme, packCaptionsFor, stylePromptLines } from './style.mjs';
 import { CAPTION_PRESETS, captionLineExtent, captionOptions } from './captions.mjs';
 import { PROFILE_MEASURES, profilePromptLines } from './profiles.mjs';
 import { DIRECTION_INTENTS, DIRECTION_LAYOUTS, DIRECTION_SCHEMA, DIRECTION_TREATMENTS, INTENT_RULES, NARRATIVE_BEATS, VISUAL_INTENTS, intentHints } from './direction.mjs';
@@ -1191,7 +1191,8 @@ export function planningPrompt({ tier = 'structured', lane, format, brand, words
   if (lane !== undefined && !STORY_LANES.includes(lane)) throw new Error(`lane must be one of ${STORY_LANES.join(', ')}`);
   // Subject modules are offered only to a footage-led story whose presenter can be cut out.
   const subjectReady = lane === 'footage-led' && Boolean(subject?.usable);
-  const available = moduleCatalogue().filter((module) => !module.needs?.includes('subject') || subjectReady);
+  // A theme's own pieces are offered only when the style's theme lists them.
+  const available = moduleCatalogue().filter((module) => (!module.needs?.includes('subject') || subjectReady) && moduleAllowedInTheme(module.id, style));
   const lines = [
     `You author storyboard.json (${STORY_SCHEMA}) for LaunchClip, a renderer-neutral short-video contract. Tested modules draw every frame; you choose modules, write their copy and params, and time them. Model tier: ${tier}.`,
     'Return exactly one JSON object: the complete storyboard. No prose, no Markdown fences.',

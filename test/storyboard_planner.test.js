@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pieceTheme } from "@launchclip/core/themes/index.mjs";
 import { catalogModules, knownModules } from "@launchclip/core/modules.mjs";
 import { DEFAULT_BRAND } from "@launchclip/core/planning-prompt.mjs";
 import { STYLE_SCHEMA } from "@launchclip/core/style.mjs";
@@ -90,7 +91,8 @@ test("success on the first attempt: prompt from the registry, envelope schema, d
   assert.deepEqual(request.schema, STORYBOARD_ENVELOPE_SCHEMA);
   // Subject modules are offered only to a footage-led story with a usable presenter.
   const needsSubject = new Set(Object.entries(catalogModules()).filter(([, definition]) => definition.needs?.includes("subject")).map(([id]) => id));
-  for (const id of knownModules()) {
+  // A theme's own pieces are offered only with that theme's style.
+  for (const id of knownModules().filter((module) => !pieceTheme(module))) {
     if (needsSubject.has(id)) assert.doesNotMatch(request.instructions, new RegExp(`### ${id} \\(`));
     else assert.match(request.instructions, new RegExp(`### ${id} \\(`));
   }
