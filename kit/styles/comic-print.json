@@ -1,0 +1,137 @@
+{
+  "schema": "launchclip.style.v3",
+  "name": "comic-print",
+  "description": "A printed comic: flat primary colours on cream paper, thick ink outlines, hard drop shadows, panels with gutters, shouted lettering and cartoon sound.",
+  "brand": {
+    "colors": {
+      "bg": "#f4ecd8",
+      "paper": "#16130f",
+      "ink": "#fffaf0",
+      "primary": "#e23b2e",
+      "accent": "#1f5fbf"
+    },
+    "palette": "as-given",
+    "fonts": {
+      "display": "bangers",
+      "body": "comic-neue",
+      "meta": "comic-neue"
+    }
+  },
+  "motion": {
+    "grammar": "playful",
+    "feel": "kinetic"
+  },
+  "camera": {
+    "mode": "cuts"
+  },
+  "ambient": {
+    "level": "standard"
+  },
+  "captions": {
+    "preset": "bubble",
+    "position": "auto"
+  },
+  "sound": {
+    "palette": "cartoon",
+    "sfx_density": "high",
+    "music": {
+      "prompt_hints": [
+        "bouncy cartoon brass",
+        "plucky pizzicato",
+        "big hits on the bursts"
+      ],
+      "bpm_range": [
+        110,
+        132
+      ],
+      "energy_curve": "hook-then-sustain"
+    }
+  },
+  "modules": {
+    "prefer": [
+      "comic-panels",
+      "comic-burst",
+      "comic-caption",
+      "hook-title",
+      "kinetic-words",
+      "count-up",
+      "cta"
+    ],
+    "avoid": [
+      "excerpt-window",
+      "archive-card"
+    ],
+    "params": {
+      "comic-caption": {
+        "tone": "#ffd23f"
+      },
+      "comic-burst": {
+        "fill": "#ffd23f"
+      }
+    }
+  },
+  "layouts": {
+    "panel": {
+      "treatment": "solid",
+      "radius": 0
+    }
+  },
+  "variants": {
+    "frame": "gutter"
+  },
+  "vocabulary": {
+    "icon_tint": "primary",
+    "illustration": true
+  },
+  "cast": {
+    "drawing_style": "flat",
+    "colors": {
+      "fill": "primary",
+      "accent": "accent",
+      "line": "ink"
+    }
+  },
+  "brand_frame": {
+    "enabled": false
+  },
+  "dials": {
+    "energy": 0.8,
+    "density": 0.6,
+    "playfulness": 0.95,
+    "polish": 0.5
+  },
+  "theme": {
+    "texture": {
+      "finish": [
+        {
+          "pass": "grain",
+          "amount": 0.04,
+          "size": 1.4
+        }
+      ],
+      "background": {
+        "kind": "halftone",
+        "params": {
+          "color": "accent",
+          "intensity": 0.3
+        }
+      }
+    },
+    "transitions": [
+      "panel-slide",
+      "slash-wipe",
+      "card-flip",
+      "push",
+      "whip",
+      "zoom",
+      "iris",
+      "star-iris"
+    ],
+    "pieces": [
+      "comic-panels",
+      "comic-burst",
+      "comic-caption"
+    ]
+  },
+  "loop": true
+}
