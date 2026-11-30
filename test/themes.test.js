@@ -35,7 +35,8 @@ test("all eight starters carry a valid texture and transitions, and no pieces ye
     const style = starter(name);
     assert.deepEqual(validateStylePack(style).errors, [], name);
     assert.ok(style.theme.transitions.length >= 5, name);
-    assert.ok(themeTexture(style).finish || themeTexture(style).background, name);
+    // A texture of its theme's, or the pack's own background (signal-ui keeps its dot grid and no finish pass: test/make_ui_scene.test.js renders it in CI).
+    assert.ok(themeTexture(style).finish || themeTexture(style).background || style.background, name);
     assert.deepEqual(style.theme.pieces, [], name);
     // The style's own preview reel plays only its theme's transitions, and still resolves.
     const preview = stylePreviewStory(style, { aspect: "9:16" });
