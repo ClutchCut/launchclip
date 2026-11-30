@@ -29,7 +29,8 @@ COPY --chown=appuser:appgroup package.json package-lock.json ./
 COPY --chown=appuser:appgroup kit/core/package.json kit/core/
 COPY --chown=appuser:appgroup kit/remotion/package.json kit/remotion/
 COPY --chown=appuser:appgroup packages/engine/package.json packages/engine/
-RUN npm ci --no-audit --no-fund \
+# CPU only: onnxruntime-node would fetch its CUDA build, which 404s upstream.
+RUN ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund \
     && npx --no-install remotion browser ensure \
     && rm -rf /app/.npm
 

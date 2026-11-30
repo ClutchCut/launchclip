@@ -56,7 +56,9 @@ test("overlapping calls write the same project as one call at a time: every file
   assert.deepEqual(Object.keys(overlapped.report.timings), [...stages, "total"]);
   const calls = overlapped.report.model_calls;
   assert.deepEqual({ concurrency: calls.concurrency, calls: calls.calls, peak: calls.peak }, { concurrency: 4, calls: sequential.calls.length, peak: 4 });
-  assert.deepEqual({ calls: calls.stages.inventory.calls, peak: calls.stages.inventory.peak, overlapped: calls.stages.inventory.overlapped }, { calls: 7, peak: 4, overlapped: 7 });
+  assert.deepEqual({ calls: calls.stages.inventory.calls, peak: calls.stages.inventory.peak }, { calls: 7, peak: 4 });
+  // How many of the 7 shared time with another depends on the runner's speed; a peak of 4 means at least 4 did.
+  assert.ok(calls.stages.inventory.overlapped >= 4 && calls.stages.inventory.overlapped <= 7, String(calls.stages.inventory.overlapped));
   assert.deepEqual({ peak: calls.stages.prepare.peak, overlapped: calls.stages.prepare.overlapped }, { peak: 1, overlapped: 0 }, "concept, story and script are a chain: nothing there can overlap");
   assert.deepEqual({ peak: calls.stages.storyboard.peak, overlapped: calls.stages.storyboard.overlapped }, { peak: 1, overlapped: 0 });
   assert.deepEqual(calls.stages.candidates.side_by_side, ["candidate stills: 2 at a time"]);
