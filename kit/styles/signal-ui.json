@@ -126,9 +126,6 @@
     "preset": "studio"
   },
   "theme": {
-    "texture": {
-      "grain": 0.03
-    },
     "transitions": [
       "push-blur",
       "light-sweep",
