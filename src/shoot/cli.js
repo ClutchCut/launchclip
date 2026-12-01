@@ -6,11 +6,12 @@ import path from "node:path";
 import { writeFileAtomic } from "../atomic_write.js";
 import { OLD_SHEET_FILE, SHEET_FILE, readPlan } from "./block.js";
 import { formatIdeas, pickIdeas, proposeIdeas, writePlan } from "./ideas.js";
+import { draftVideo, retimeVideo } from "./draft.js";
 import { blockVideos, formatMake, makeBlock } from "./make.js";
 import { sheetMarkdown, shootSheet } from "./plan.js";
 import { assignTake, formatIngest, ingestFootage, readTakes, takesReport } from "./takes.js";
 
-export const SHOOT_ACTIONS = Object.freeze(["ideas", "pick", "plan", "list", "ingest", "assign", "make", "status"]);
+export const SHOOT_ACTIONS = Object.freeze(["ideas", "pick", "plan", "list", "ingest", "assign", "make", "draft", "retime", "status"]);
 
 /** → {text, json, failed?}: what to print, and whether the command exits 1. */
 export async function runShootCommand([given, target, ...more], flags = {}, io = {}) {
@@ -58,6 +59,15 @@ export async function runShootCommand([given, target, ...more], flags = {}, io =
     const voice = flags["voice-id"] ?? flags.voice;
     const report = await makeBlock(block, { only: typeof flags.only === "string" ? flags.only.split(",").map((id) => id.trim()).filter(Boolean) : [], jobs: flags.jobs, again: Boolean(flags.again), prepare: Boolean(flags.prepare), makeFlags, voiceFlags: voice ? ["--voice", String(voice)] : [] }, { log: (line) => io.stderr?.write(`${line}\n`), ...io.make });
     return { json: report, text: formatMake(report), failed: report.failed.length > 0 };
+  }
+  if (action === "draft" || action === "retime") {
+    const ids = typeof flags.only === "string" ? flags.only.split(",").map((id) => id.trim()).filter(Boolean) : [];
+    if (!ids.length) throw new Error(`launchclip shoot ${action} <block> --only <video id>[,<id>]`);
+    const done = [];
+    for (const id of ids) done.push(action === "draft" ? await draftVideo(block, id) : await retimeVideo(block, id));
+    return { json: { [action === "draft" ? "drafted" : "retimed"]: done }, text: `${done.map((item) => action === "draft"
+      ? `drafted ${item.id}  ${item.duration} s estimated, ${item.stand_in === "yours" ? "your presenter clip" : "a drawn presenter"} stands in\n         next: write videos/${item.id}/storyboard.json, then launchclip finish videos/${item.id} --plan-only`
+      : `retimed ${item.id}  ${item.scenes} scenes on the real words, ${item.duration} s\n         next: swap each broll- card for its clip, then launchclip finish videos/${item.id} --plan-only`).join("\n")}\n` };
   }
   const plan = await readPlan(block);
   const sheet = shootSheet(plan);

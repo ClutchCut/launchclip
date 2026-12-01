@@ -1,6 +1,6 @@
 ---
 name: launchclip-shoot-block
-description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, a shot list, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
+description: Plan, film and make several short videos in one sitting with LaunchClip. Use when someone wants a batch of videos from one topic or theme, asks what to film, wants a shoot plan, a shot list, cue cards or a teleprompter, hands over a folder of footage for several videos at once, or asks for some of a batch to be faceless. Covers `launchclip shoot ideas`, `pick`, `plan`, `sheet`, `ingest`, `assign`, `make`, `draft`, `retime` and `status`, the `shoot-plan.json` schema, and the studio's Shoot pages. Everything runs on the person's machine.
 ---
 
 # LaunchClip shoot block
@@ -33,7 +33,9 @@ Every command reads the block folder and is safe to run again.
 2. **Scripts and the plan.** Write each picked video's script, check it, cut
    the filmed ones into scenes, and write `shoot-plan.json`.
 3. **The sheet.** `launchclip shoot list <block>`, then hand the person the
-   pages to film from.
+   pages to film from. Offer to plan each filmed video first ("Planning
+   before filming" below): the person plays it and leaves notes before
+   anything is filmed.
 4. **Filming.** The person films. Faceless videos need no footage: start
    them now (step 6 with `--only`).
 5. **Ingest.** Sort the footage into videos and scenes; settle what is
@@ -161,12 +163,12 @@ launchclip studio <block> --lan
 to say before each take and a time estimate) and writes `SHOT-LIST.md`.
 `studio` prints the addresses to give the person:
 
-- `shoot:` on the computer, in three steps. **Storyboard** shows each video
-  as cards from the plan. **Capture** is one numbered list of everything to
-  capture: **Record** (the teleprompter, filed under its scene), **Capture
-  screen** for B-roll (recorded in the browser), **Add file** for either; the
-  takes sit under their item, a take that could not be placed is in the list,
-  and **Make the video** is at the end. **Review** lists the drafts.
+- `shoot:` on the computer, in two steps. **Storyboard** shows each video
+  as cards from the plan, and everything is captured on them: under a card
+  to capture, **Capture** opens the teleprompter at its scene or records the
+  screen for B-roll, **Add file** takes a file; a take that could not be
+  placed shows on the card it most likely is. **Make my video** is at the
+  top. **Review** lists the drafts.
 - `phone:` (with `--lan`) is the same cue cards on a phone or tablet on the
   same network, read-only. It does not record: the person films with their
   own camera and **says the slate before each take** ("video three, scene
@@ -182,6 +184,57 @@ filmed sideways" below says. When it gives a point instead, use it as
 
 Tell the person the estimate and which way of filming suits them. The studio
 runs until stopped; start it in the background and leave it running.
+
+## Planning before filming
+
+A filmed video can be planned, and played, from its script alone, before
+anything is filmed. It is free: no model call, nothing rendered.
+
+```bash
+launchclip shoot draft <block> --only <id>
+```
+
+writes, in `videos/<id>/`:
+
+- `NARRATION.json`: the script's words at the plan's pace (2.5 words a
+  second, a breath after each sentence), `"provider": "estimate"`;
+- `assets/recording.mp4`: a stand-in for the presenter as long as the
+  script (the person's own presenter clip from the studio gallery when there
+  is one, else a drawn presenter);
+- `assets/brief.md`, naming each B-roll shot still to film;
+- `shoot/draft.json`, which marks the plan as made before filming.
+
+Then write `storyboard.json` and `DIRECTION.json` on them exactly as step 3
+of "Building a filmed video yourself" says, with no `base.edl` (there is no
+cut yet), then `launchclip layout-check <project>` and `launchclip finish
+<project> --plan-only` until its checks pass. Two differences:
+
+- **B-roll still to film is a labelled card**: a full-frame `callout` insert
+  with id `broll-<request id>`, `"title": "B-roll to film"` and the shot in
+  `body`, on its phrase. Never a made-up screen or clip standing in for it.
+- **Do not use `subject` commands**: the stand-in is not the person. Keep
+  cards beside where a head would be.
+
+The studio's storyboard plays it (**Play it**) and shows each scene marked
+**You film** or **Made for you**. Work the person's notes on it as "The
+storyboard, before a render" says. Do not render it: an approval waits for
+the real take.
+
+**After filming: re-time, do not plan again.** When the take is cut (step 1
+of "Building a filmed video yourself", `NARRATION.json` written from the real
+words):
+
+```bash
+launchclip shoot retime <block> --only <id>
+```
+
+moves every scene, section and hidden caption stretch in `storyboard.json`
+onto the words as they were said, sets `base.edl` to the cut and the length
+to the take. The scenes keep their ids, so the person's notes stay on them.
+Then replace each `broll-<id>` card with the clip that was filmed (a `clip`
+insert on the same phrase) or, when none was, the row of step 3's table that
+fits; check it with `layout-check` and `finish --plan-only` as usual. Skip
+step 3's writing: the plan is the one the person already looked at.
 
 ## 5. Ingest
 
@@ -322,6 +375,10 @@ launchclip subject matte assets/recording.mp4 --range <in>-<out> --project .   #
 
 The matte range is in seconds of `assets/recording.mp4` (before the cut);
 `recording/edit-plan.json` maps them.
+
+A project with `shoot/draft.json` was planned before filming: after step 1,
+run `launchclip shoot retime` ("Planning before filming") instead of writing
+step 3's storyboard anew.
 
 **3. Write `storyboard.json` on the edited recording**, the way the
 create-video skill does for any recording (`references/recorded-video.md`):
