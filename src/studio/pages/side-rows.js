@@ -1,0 +1,38 @@
+// What the studio's sidebar lists, worked out from what the APIs say: kept apart from the page so it can be tested.
+const shootLink = (key, view, video) => `/shoot?b=${encodeURIComponent(key)}${view ? `&view=${view}` : ""}${video ? `&v=${encodeURIComponent(video)}` : ""}`;
+
+/** Where one video of a block stands: [the word shown, the step a click opens, done]. project: its /api/projects entry. */
+export function videoStatus(video, project) {
+  if (project?.approved) return ["Approved", "draft", true];
+  if (video.render) return [project?.drafts > 1 ? `${project.drafts} drafts` : "Review", "draft", false];
+  if (video.kind === "filmed" && video.filmed < video.scenes) return video.filmed ? [`Capture ${video.filmed} of ${video.scenes}`, "capture", false] : ["Storyboard", "storyboard", false];
+  return video.state === "ready" ? ["Ready to make", "capture", false] : ["Storyboard", "storyboard", false];
+}
+
+/** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page}] from what the APIs said. */
+export function sideRows(blocks, overviews, projects) {
+  const inBlock = (key) => blocks.some((block) => key.startsWith(block.key === "." ? "videos/" : `${block.key}/videos/`));
+  const rows = blocks.flatMap((block, index) => {
+    const videos = overviews[index]?.videos ?? [];
+    if (!videos.length) return [{ group: "In progress", block: block.name, title: overviews[index]?.title ?? block.name, status: "Storyboard", href: shootLink(block.key), key: `b:${block.key}` }];
+    return videos.map((video) => {
+      const projectKey = block.key === "." ? `videos/${video.id}` : `${block.key}/videos/${video.id}`;
+      const project = projects.find((entry) => entry.key === projectKey);
+      const [status, view, done] = videoStatus(video, project);
+      return { group: done ? "Done" : "In progress", block: block.name, title: video.title, status, href: shootLink(block.key, view, video.id), key: `v:${block.key}/${video.id}`, also: `p:${projectKey}` };
+    });
+  });
+  // A project made outside a block is reviewed on the review page.
+  for (const project of projects.filter((entry) => !inBlock(entry.key))) {
+    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}` });
+  }
+  return rows;
+}
+
+/** Which row the address ({pathname, search}) is on. */
+export function currentKey(where) {
+  const query = new URLSearchParams(where.search);
+  if (where.pathname === "/shoot") return query.get("v") ? `v:${query.get("b")}/${query.get("v")}` : `b:${query.get("b")}`;
+  if (where.pathname === "/review") return `p:${query.get("p") ?? "."}`;
+  return where.pathname === "/" ? "library" : null;
+}
