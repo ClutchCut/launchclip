@@ -42,6 +42,13 @@ main.home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40p
 .step .btn { min-height: 44px; padding: 0 18px; font-size: 15px; } .step.next .btn { min-height: 54px; padding: 0 24px; font-size: 17px; }
 .step .problem-text { margin: 6px 0 0; white-space: pre-wrap; font: 12.5px/1.5 var(--mono); color: var(--accent); }
 .ask { display: grid; gap: 3px; margin-top: 8px; }
+.caps { list-style: none; margin: 18px 0; padding: 0; display: grid; gap: 10px; max-width: 760px; }
+.cap { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel, #15171d); }
+.cap .n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--faint); font-weight: 650; font-size: 14px; }
+.cap.done .n { border-color: var(--good); color: var(--good); } .cap.done .n svg { width: 16px; height: 16px; }
+.cap .what { display: grid; gap: 3px; min-width: 0; } .cap .what b { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .cap .what small { color: var(--dim); font-size: 13px; }
+.cap .btn { white-space: nowrap; }
+@media (max-width: 640px) { .cap { grid-template-columns: 28px minmax(0, 1fr); } .cap > .btn { grid-column: 2; justify-self: start; } }
 .more summary { cursor: pointer; color: var(--faint); font-size: 13px; } .more[open] summary { margin-bottom: 6px; } .more p, .more code { color: var(--dim); font-size: 13px; }
 .ask small { color: var(--faint); font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; }
 .ask p { margin: 0 0 6px; font-size: 15px; color: var(--text); }
