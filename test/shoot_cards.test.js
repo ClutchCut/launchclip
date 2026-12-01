@@ -54,15 +54,19 @@ test("once planned: the planned scenes are cards too, spoken cards take their re
   ] };
   const board = videoCards(plan(), "feed", { story, words: said, takes: [take("t1", "feed", ["s1"])] });
   assert.equal(board.stage, "planned");
+  // The filmed line s1 is under the title but for 0.7 s, too short to be a card: the video shows the title, once. Lines still to film keep their cards.
   assert.deepEqual(board.cards.map((card) => [card.id, card.source, card.state, card.scene, card.start, card.end]), [
-    ["s1", "film", "filmed", null, 0, 1.9],
     ["title", "graphic", "made for you", "title", 0, 1.2],
     ["s2", "film", "to film", null, 2.4, 6.3],
     ["s2/b1", "collect", "to collect", "scales", 3.6, 5.2],
     ["s3", "film", "to film", null, 7, 9.3],
     ["rule", "graphic", "made for you", "rule", 7, 9]
   ]);
-  assert.deepEqual([board.cards[1].shows, board.cards[1].says, board.cards[3].shows], ["Overfed (hook-title)", "Most people overfeed", "Hay net on the hanging scales (clip)"]);
+  assert.deepEqual([board.cards[0].shows, board.cards[0].says, board.cards[2].shows], ["Overfed (hook-title)", "Most people overfeed", "Hay net on the hanging scales (clip)"]);
+  assert.deepEqual(board.to_film, { total: 4, done: 1 });
+  // Once filmed, a line shows where nothing covers it: before and after the B-roll, each with its take.
+  const filmed = videoCards(plan(), "feed", { story, words: said, takes: [take("t1", "feed", ["s1"]), take("t2", "feed", ["s2"])] });
+  assert.deepEqual(filmed.cards.filter((card) => card.take).map((card) => [card.id, card.start, card.end, card.shows, card.take.id]), [["s2", 2.4, 3.6, "You, to camera", "t2"], ["s2-2", 5.2, 6.3, "You, to camera", "t2"]]);
   // A B-roll request no planned scene shows is said to be missing from the plan; one that was collected keeps saying so.
   const without = videoCards(plan(), "feed", { story: { scenes: [story.scenes[0]] }, words: said });
   assert.deepEqual(without.cards.find((card) => card.id === "s2/b1").state, "to collect");

@@ -14,7 +14,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gsapFile, listen, openBrowser, serveFile } from "../preview.js";
+import { gsapFile, listen, openBrowser, playerPage, serveFile } from "../preview.js";
 import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
@@ -284,6 +284,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const state = await storyboardState(video.dir);
         if (!state.planned) throw fail(404, "this video is not planned yet");
         const root = await storyboardPreview(video.dir, state.sha, adapters);
+        // The player page is built anew from the plan's own files, so a fix to the player reaches a video planned before it.
+        if (frame[3] === "index.html" && existsSync(path.join(root, "preview.json")) && existsSync(path.join(root, "composition.html"))) {
+          const page = playerPage(JSON.parse(await readFile(path.join(root, "preview.json"), "utf8")), await readFile(path.join(root, "composition.html"), "utf8"));
+          response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+          return response.end(request.method === "HEAD" ? undefined : page);
+        }
         return file(root, decodeURIComponent(frame[3]), request, response);
       }
       if (route.startsWith("/shoot/take/")) {
