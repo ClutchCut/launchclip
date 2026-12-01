@@ -1,0 +1,35 @@
+{
+  "margin": { "judge": 5, "hook": 0.15 },
+  "topics": [
+    {
+      "id": "bakery",
+      "naive": "video about my bakery",
+      "expert": "A 30 s vertical short for a neighbourhood sourdough bakery. Format: A vs B (supermarket loaf vs a 48-hour ferment). Hook: crash zoom onto the crumb, a bold claim spoken, the claim on screen in under 8 words. Audience: locals who buy bread weekly. Goal: reach."
+    },
+    {
+      "id": "bike-tyres",
+      "naive": "tyre pressure for bikes",
+      "expert": "Faceless 30 s explainer on bike tyre pressure. Curiosity-gap hook on the one number riders never check, the thing itself in frame 0 (a gauge on the valve), on-screen claim by 0.5 s. Explain why lower pressure can be faster off-road. Audience: weekend cyclists."
+    },
+    {
+      "id": "compound-interest",
+      "naive": "compound interest",
+      "expert": "A 30 s motion-graphics short on compound interest for people in their twenties. Personal-stake hook (what you lose by waiting five years), a pattern interrupt on the first beat, a contrast between saving at 25 and at 35. No figures beyond the textbook example."
+    },
+    {
+      "id": "sleep",
+      "naive": "why we need sleep",
+      "expert": "Animated explainer, 30 s portrait: what the brain does during deep sleep. Bold-claim hook, an unusual image in frame 0, a question on screen. Causal story from the first yawn to memory being filed. Audience: students before exams."
+    },
+    {
+      "id": "git-rebase",
+      "naive": "explain git rebase",
+      "expert": "30 s landscape explainer of git rebase vs merge for junior developers. Contrast hook naming both, a whip to the commit graph in the first half-second, a label on screen. Show the history being replayed onto main."
+    },
+    {
+      "id": "coffee",
+      "naive": "how coffee is roasted",
+      "expert": "A 30 s vertical short on coffee roasting: first crack as the subject-motion hook, a curiosity gap about what makes the bean crack (only state what is widely taught), the claim on screen by 0.5 s. Audience: home brewers."
+    }
+  ]
+}
