@@ -44,19 +44,31 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
       const seconds = scene.seconds ?? Math.max(1, Math.round(wordsIn(scene.lines) / ESTIMATE.WORDS_PER_SECOND));
       const take = takeOf(chosen[`${video.id}/${scene.id}`]);
       const setup = plan.setups.find((entry) => entry.id === scene.setup);
-      cards.push({
-        id: scene.id, source: "film", state: take ? "filmed" : "to film", says: scene.lines, shows: `You, to camera: ${scene.shot}, ${scene.framing}`, how: scene.cue,
-        setup: setup ? { id: setup.id, where: setup.where } : null, slate: slateLine(n, sceneIndex + 1), start: clock, end: clock + seconds, seconds, take, scene: null, planned: false, under: null, words: wordsIn(scene.lines)
-      });
+      // One card a sentence, so the storyboard shows every beat of the video; the scene is filmed once, so only its first card is a thing to film.
+      const lines = sentences(scene.lines), total = wordsIn(scene.lines) || 1;
+      const parts = [];
+      let at = clock;
+      for (const [k, line] of lines.entries()) {
+        const length = seconds * (wordsIn(line) / total);
+        parts.push({
+          id: k ? `${scene.id}-${k + 1}` : scene.id, source: "film", state: take ? "filmed" : "to film", says: line,
+          shows: k ? "You, or a graphic for this line" : `You, to camera: ${scene.shot}, ${scene.framing}`, how: k ? null : scene.cue,
+          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), ...(lines.length > 1 ? { part: k + 1 } : {})
+        });
+        at += length;
+      }
+      cards.push(...parts);
       for (const request of scene.broll ?? []) {
         brollN += 1;
         const source = BROLL_SOURCE[request.source] ?? "graphic";
         const mine = source === "collect" ? takeOf(takes.filter((entry) => entry.status === "assigned" && entry.video === video.id && entry.broll === request.id).map((entry) => entry.id)) : null;
-        const at = clock + seconds * phraseAt(scene.lines, request.under), length = Math.max(1, Math.round(wordsIn(request.under) / ESTIMATE.WORDS_PER_SECOND));
+        // It plays under the sentence that holds its phrase, from where the phrase falls in it.
+        const home = parts.find((part) => phraseAt(part.says, request.under) > 0 || spokenWords(part.says).join(" ").startsWith(spokenWords(request.under).join(" "))) ?? parts[0];
+        const from = home.start + home.seconds * phraseAt(home.says, request.under), length = Math.max(1, Math.round(wordsIn(request.under) / ESTIMATE.WORDS_PER_SECOND));
         cards.push({
           id: `${scene.id}/${request.id}`, source, state: source === "collect" ? (mine ? "collected" : "to collect") : source === "library" ? "found for you" : "made for you",
           says: request.under, shows: request.what, how: request.why ?? null, setup: null, slate: source === "collect" ? slateLine(n, brollN, "broll") : null,
-          start: at, end: Math.min(clock + seconds, at + length), seconds: length, take: mine, scene: null, planned: false, under: scene.id, words: 0
+          start: from, end: Math.min(home.end, from + length), seconds: length, take: mine, scene: null, planned: false, under: home.id, words: 0
         });
       }
       clock += seconds;
@@ -74,7 +86,8 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
   if (planned) joinPlanned(cards, story, words ?? [], video.kind);
   cards.sort((a, b) => a.start - b.start || (a.under ? 1 : 0) - (b.under ? 1 : 0));
   cards.forEach((card, i) => { card.n = i + 1; card.start = round(card.start); card.end = round(card.end); card.seconds = round(card.end - card.start); delete card.words; });
-  const filming = cards.filter((card) => card.source === "film" || card.source === "collect");
+  // A scene split into sentences is filmed once: only its first card counts.
+  const filming = cardsToFilm(cards);
   return { video: { id: video.id, n, title: video.title, kind: video.kind }, stage: planned ? "planned" : "plan", cards, to_film: { total: filming.length, done: filming.filter((card) => card.take).length } };
 }
 
@@ -124,4 +137,4 @@ function joinPlanned(cards, story, words, kind) {
 }
 
 /** The shot list of one video: its cards to film or collect. */
-export const cardsToFilm = (cards) => cards.filter((card) => card.source === "film" || card.source === "collect");
+export const cardsToFilm = (cards) => cards.filter((card) => (card.source === "film" && (card.part ?? 1) === 1) || card.source === "collect");

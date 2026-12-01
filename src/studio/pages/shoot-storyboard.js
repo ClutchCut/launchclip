@@ -252,7 +252,7 @@ function mount(root, ctx, mode) {
     }
     const film = state.to_film ?? { total: 0, done: 0 };
     // What has to be filmed before the video can be made is what the person says to camera. B-roll still to collect is worth having, and never holds the video back.
-    const spoken = (state.cards ?? []).filter((card) => card.source === "film"), left = spoken.filter((card) => !card.take).length, extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
+    const spoken = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1), left = spoken.filter((card) => !card.take).length, extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
     ctx.setState(draft ? `Video ${video.n} · draft · ${clock(Number(project?.format?.duration) || state.duration || 0)}`
       : `Video ${video.n} · storyboard · ${left ? `${left} of ${spoken.length} ${spoken.length === 1 ? "scene" : "scenes"} still to film` : state.latest ? "a draft exists" : state.planned ? "planned, nothing rendered yet" : "everything is filmed; not planned yet"}`);
     // The storyboard and the draft are approved apart: each has its own approval note.
@@ -269,7 +269,7 @@ function mount(root, ctx, mode) {
     const button = (label, onclick, { key = "⇧ Enter", disabled = false } = {}) => h("button", { class: "btn primary", type: "button", disabled, onclick }, label, disabled ? null : h("kbd", {}, key));
     // One main button, and it follows the stage: film what is yours, then make the video, then watch the draft.
     const main = draft ? button(approved ? "Approved" : "Approve video", () => approve(), { disabled: approved })
-      : left ? button(`Capture these ${left}`, () => ctx.setView("capture"))
+      : left ? button(`Capture (${film.total - film.done} to go)`, () => ctx.setView("capture"))
         : made || (state.latest && !fresh && !waiting && approved) ? button("Open the draft", () => ctx.setView("draft", { video: video.id }))
           : button(approved ? "Approved" : "Make my video", () => approve(), { disabled: Boolean(job) || approved });
     // replaceChildren writes a null as the word "null": the parts that are not there are left out.
@@ -280,7 +280,7 @@ function mount(root, ctx, mode) {
       job?.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null,
       main].filter(Boolean));
     if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
-      const counts = Object.entries(list.reduce((sum, scene) => ({ ...sum, [scene.card.source]: (sum[scene.card.source] ?? 0) + 1 }), {})).map(([source, count]) => `${count} ${SOURCE[source].toLowerCase()}`).join(" · ");
+      const counts = Object.entries(list.reduce((sum, scene) => ({ ...sum, [scene.card.source]: (sum[scene.card.source] ?? 0) + 1 }), {})).map(([source, count]) => (source === "film" ? `${count} ${count === 1 ? "line" : "lines"} to camera` : `${count} ${SOURCE[source].toLowerCase()}`)).join(" · ");
       shell.hint.replaceChildren(...[
         h("p", { class: "lead" }, state.planned ? "Tap a frame to change it. Nothing renders yet." : "The whole video, card by card."),
         h("p", { class: "sb-count" }, counts, film.total ? [" · ", h("a", { href: "?view=sheet", onclick: (event) => { event.preventDefault(); ctx.setView("sheet"); } }, `Shot list: ${film.done} of ${film.total} filmed`)] : null),

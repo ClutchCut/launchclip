@@ -74,3 +74,17 @@ test("once planned: the planned scenes are cards too, spoken cards take their re
   const voice = videoCards(plan(), "numbers", { words: words("A vet bill has four parts, and only one of them is the vet.", 0), story: { scenes: [{ id: "bill", module: "count-up", start: 0, end: 3, params: { label: "parts" } }, { id: "end", module: "hook-title", start: 5.5, end: 6.5, params: { headline: "Ask" } }] } });
   assert.deepEqual(voice.cards.map((card) => [card.id, card.source, card.scene, card.state, card.shows]), [["v1", "voice", "bill", "made for you", "parts (count-up)"], ["end", "graphic", "end", "made for you", "Ask (hook-title)"]]);
 });
+
+test("a scene of several sentences is one card a sentence, filmed once, with its B-roll under the sentence that says it", () => {
+  const long = plan();
+  long.videos[0].scenes[1] = { ...long.videos[0].scenes[1], lines: "Here is what we found. The scales told us the truth. It took ninety days." };
+  const board = videoCards(long, "feed");
+  assert.deepEqual(brief(board.cards).slice(1, 5), [[2, "s2", "film", "to film"], [3, "s2-2", "film", "to film"], [4, "s2/b1", "collect", "to collect"], [5, "s2-3", "film", "to film"]]);
+  const [, first, second, broll] = board.cards;
+  assert.deepEqual([first.says, first.slate !== null, second.says, second.slate, second.part], ["Here is what we found.", true, "The scales told us the truth.", null, 2]);
+  assert.equal(broll.under, "s2-2");
+  assert.ok(broll.start >= second.start && broll.end <= second.end);
+  // Filmed once: the split does not add things to film.
+  assert.deepEqual(cardsToFilm(board.cards).map((card) => card.id), ["s1", "s2", "s2/b1", "s3"]);
+  assert.deepEqual(board.to_film, { total: 4, done: 0 });
+});
