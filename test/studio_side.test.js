@@ -40,3 +40,16 @@ test("every studio page has the sidebar and no second row of section tabs or vid
   for (const name of ["gallery.html", "review.html", "shoot.html"]) assert.doesNotMatch(await page(name), /class="tabs"|class="picker"/, name);
   for (const name of ["gallery.js", "review.js", "shoot.js"]) assert.match(await page(name), /\/static\/side\.js/, name);
 });
+
+test("videos are listed by title; a block's name shows only to tell two of the same title apart", () => {
+  const blocks = [{ key: "a", name: "block-a" }, { key: "b", name: "block-b" }];
+  const overviews = [{ videos: [{ id: "x", title: "Same", kind: "faceless" }, { id: "y", title: "Own", kind: "faceless" }] }, { videos: [{ id: "x", title: "Same", kind: "faceless" }] }];
+  assert.deepEqual(sideRows(blocks, overviews, []).map((row) => [row.title, row.note]), [["Same", "block-a"], ["Own", null], ["Same", "block-b"]]);
+});
+
+test("the sidebar's Library and Film on phone carry icons, and New video is not a main button", async () => {
+  const side = await readFile(new URL("../src/studio/pages/side.js", import.meta.url), "utf8");
+  assert.match(side, /icon\("grid"\), "Library"/);
+  assert.match(side, /icon\("phone"\), "Film on phone"/);
+  assert.doesNotMatch(side, /"New video", "btn primary"/);
+});
