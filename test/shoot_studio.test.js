@@ -163,12 +163,18 @@ test("a take recorded in the teleprompter is filed under its scene, from the stu
   if (address) assert.equal((await request(address, studio.port, "/api/shoot/take?b=week&video=feed&scene=s1", { method: "POST", headers: { origin: `http://${address}:${studio.port}`, "content-type": "video/webm" }, body: "x" })).status, 403);
   assert.equal((await readTakes(block)).takes.length, 3);
 
+  // A file added to a B-roll request (a .mov screen recording) is filed under it, not under a scene.
+  const shot = await post("b=week&video=feed&broll=b1", { ...own, "content-type": "video/quicktime" });
+  assert.equal(shot.status, 201);
+  assert.deepEqual([shot.json.file, shot.json.broll, shot.json.scenes, shot.json.heard], ["takes/feed-b1-1.mp4", "b1", [], null]);
+  assert.equal((await post("b=week&video=feed&broll=b9")).status, 404);
+
   // A take recorded here can be removed with its file; footage from a camera cannot.
   const remove = (id, headers = own) => request("127.0.0.1", studio.port, `/api/shoot/take/${id}?b=week`, { method: "DELETE", headers });
   assert.equal((await remove("t2", { host })).status, 403);
   assert.equal((await remove("t2")).status, 200);
   assert.match((await remove("t1")).json.error, /t1 is footage from a camera; it is not deleted here/);
-  assert.deepEqual([(await readdir(path.join(block, "takes"))), (await readTakes(block)).takes.map((take) => take.id)], [["feed-s2-2.mp4"], ["t1", "t3"]]);
+  assert.deepEqual([(await readdir(path.join(block, "takes"))), (await readTakes(block)).takes.map((take) => take.id)], [["feed-b1-1.mp4", "feed-s2-2.mp4"], ["t1", "t3", "t4"]]);
 });
 
 test("a browser's WebM recording is saved as an MP4 the edit reads, and a file that is not video is refused", { skip: mediaSkip(ffmpegMissing()) }, async (t) => {
