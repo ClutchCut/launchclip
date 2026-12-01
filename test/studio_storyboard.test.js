@@ -101,7 +101,9 @@ test("the storyboard's routes: state, the live preview, keep and undo, and plan 
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(samplePlan()));
   const project = await planned(path.join(block, "videos", "feed"));
   const made = [];
+  // No agent agreed to: never the developer's own yes from their home folder.
   const studio = await startStudio(root, { port: 0, open: false, lan: true }, {
+    env: { ...process.env, LAUNCHCLIP_AGENT_FILE: path.join(root, "no-agent.json") },
     buildPreview: async (dir) => { await mkdir(path.join(dir, ".launchclip/preview"), { recursive: true }); await writeFile(path.join(dir, ".launchclip/preview/preview.json"), JSON.stringify({ story_sha256: (await storyboardState(dir)).sha })); await writeFile(path.join(dir, ".launchclip/preview/index.html"), `player of ${JSON.parse(await readFile(path.join(dir, STORY), "utf8")).scenes[0].params.headline}`); },
     make: async (dir, options) => { made.push(options); return { made: [], planned: options.only.map((id) => ({ id })), failed: [], waiting: [] }; }
   });
@@ -158,7 +160,7 @@ test("planning or approving from the page is refused when launchclip make has no
   const root = await temp(), block = path.join(root, "week");
   await mkdir(block);
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(samplePlan()));
-  const studio = await startStudio(root, { port: 0, open: false }, { env: {} });
+  const studio = await startStudio(root, { port: 0, open: false }, { env: { LAUNCHCLIP_AGENT_FILE: path.join(root, "no-agent.json") } });
   t.after(() => studio.close());
   const host = `127.0.0.1:${studio.port}`;
   for (const what of ["plan", "approve"]) assert.equal((await request("127.0.0.1", studio.port, `/api/shoot/storyboard/${what}?b=week&v=feed`, { method: "POST", headers: { host, origin: `http://${host}` } })).status, 409, what);

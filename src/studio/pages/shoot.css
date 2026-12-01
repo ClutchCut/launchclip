@@ -310,8 +310,8 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .sb-scenes { padding: 20px 28px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 /* Grid: cards fill the row; the open card takes two columns, its frame and what it says side by side, the note box under both. */
-.sb-strip.grid { --col: 168px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: 18px 14px; align-items: start; }
-.sb-strip.grid.wide { --col: 260px; }
+.sb-strip.grid { --col: clamp(220px, 16vw, 320px); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: 18px 14px; align-items: start; }
+.sb-strip.grid.wide { --col: clamp(400px, 36vw, 640px); }
 .sb-card { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .sb-card > .sb-info, .sb-card > .sb-say { display: none; } .sb-card.shown > .sb-info, .sb-card.shown > .sb-say { display: grid; }
 .sb-strip.grid .sb-card.open { grid-column: span 2; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; padding: 10px; margin: -10px; border-radius: 16px; background: var(--surface); }
@@ -352,7 +352,7 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-say textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .sb-say .btn { justify-self: end; min-height: 34px; padding: 0 14px; font-size: 14px; }
 /* The whole planned video, beside the cards */
-.sb-whole { width: 300px; padding: 20px 24px 20px 0; display: flex; flex-direction: column; gap: 8px; }
+.sb-whole { width: clamp(320px, 30vw, 560px); padding: 20px 24px 20px 0; display: flex; flex-direction: column; gap: 8px; }
 .sb-whole[hidden] { display: none; }
 .sb-whole-bar { display: none; }
 .sb-whole-screen iframe { display: block; width: 100%; max-height: calc(100dvh - 140px); border: 0; border-radius: 12px; background: #000; }
@@ -518,3 +518,10 @@ dialog.agent-ask .agent-consent { padding: 0; border: 0; } dialog.agent-ask > .b
 .js-more[open] summary::after { content: " ⌄"; } .js-more ol { margin: 6px 0 0; padding-left: 18px; color: var(--dim); font-size: 13px; }
 .js-stop { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .js-dots i { animation: none; opacity: 0.8; } }
+
+/* A scene the agent is working on, or whose note waits its turn: a small badge over its picture. */
+.sb-scene { position: relative; } .sb-busy { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: #0b0d12d9; color: var(--text); font-size: 12px; pointer-events: none; }
+.sb-busy[hidden] { display: none; } .sb-wait .js-dots { margin-right: 4px; }
+/* A planned card whose recording is still to come plays the stand-in, tagged so it is clear what goes there. */
+.sb-frame { position: relative; } .sb-standin { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #0b0d12e6; border: 1px dashed var(--accent); color: var(--text); font-size: 12.5px; pointer-events: none; }
+.sb-standin svg { width: 14px; height: 14px; color: var(--accent); }
