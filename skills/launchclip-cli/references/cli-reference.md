@@ -1803,6 +1803,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip shoot list <block> [--json]             # one shot list for the whole block, ordered by setup, with a time estimate; writes SHOT-LIST.md
   ```
 
+- `shoot draft`:
+
+  ```text
+  launchclip shoot draft <block> --only <id>[,<id>] [--json] # plan a filmed video before filming: the script's words at an estimated pace in NARRATION.json and a stand-in presenter in assets/recording.mp4, for storyboard.json and finish --plan-only; free, nothing rendered
+  ```
+
+- `shoot retime`:
+
+  ```text
+  launchclip shoot retime <block> --only <id>[,<id>] [--json] # move a video planned before filming onto its cut take: every scene time in storyboard.json follows the real words in NARRATION.json; scenes and notes carry over
+  ```
+
 - `shoot ingest`: Sort a folder of footage (default <block>/footage; a camera card's folders are read two levels down) into the block's videos and scenes. Each file is transcribed on this machine with Whisper, once; a long recording is cut at its spoken slates ("video three, scene two"); a take goes to its slate, or without one to the scene whose lines it says, and a clip with no scene to the B-roll request its slate, name or words fit. A take that could be two things, or whose slate and words disagree, is listed as ambiguous and used for nothing until you assign it. Running it again transcribes only new files and keeps take ids, marks and anything assigned by hand.
 
   ```text
