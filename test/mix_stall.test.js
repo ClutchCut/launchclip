@@ -34,4 +34,6 @@ test("a mix that stalls twice fails with a reason instead of hanging", { skip: p
 test("the mix limit is three times the video, at least a minute", () => {
   assert.equal(mixTimeoutMs(5), 60000);
   assert.equal(mixTimeoutMs(60), 180000);
+  assert.equal(mixTimeoutMs(22.65), 67950);
+  assert.ok(Number.isInteger(mixTimeoutMs(22.65)));
 });
