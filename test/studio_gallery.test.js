@@ -10,13 +10,15 @@ import { catalogue, createSamples, presenterFile, sampleOptions } from "../src/s
 import { LIVE_LIMIT, LivePool, liveLimits } from "../src/studio/pages/pool.js";
 import { DEFAULT_PREFS, PREFS_KEY, cleanPrefs, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "../src/studio/pages/prefs.js";
 
-const LISTS = { styles: ["bold-creator", "minimal-tech"], backgrounds: ["mesh", "paper"], tabs: ["modules", "sound"] };
+const LISTS = { styles: ["bold-creator", "minimal-tech"], backgrounds: ["mesh", "paper"], drawings: ["flat", "stick", "chibi"], tabs: ["modules", "sound"] };
 const COLORS = { bg: "#101820", primary: "#ff5a36", accent: "#36c5f0", ink: "#101820", paper: "#fff8ee" };
 const memory = () => { const data = new Map(); return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => { data.set(key, value); } }; };
 
 test("gallery prefs: what is remembered, and what a stored value may be", () => {
   assert.deepEqual(cleanPrefs(null, LISTS), { ...DEFAULT_PREFS });
-  assert.deepEqual(cleanPrefs({ aspect: "l", style: "bold-creator", background: "mesh", tab: "sound" }, LISTS), { aspect: "l", style: "bold-creator", colors: null, background: "mesh", tab: "sound" });
+  assert.deepEqual(cleanPrefs({ aspect: "l", style: "bold-creator", background: "mesh", tab: "sound" }, LISTS), { aspect: "l", style: "bold-creator", colors: null, background: "mesh", drawing: "", tab: "sound" });
+  assert.equal(cleanPrefs({ drawing: "stick" }, LISTS).drawing, "stick");
+  assert.equal(cleanPrefs({ drawing: "<b>" }, LISTS).drawing, "");
   // Unknown names, half a palette and markup fall back to the defaults.
   assert.deepEqual(cleanPrefs({ aspect: "wide", style: "<script>", background: "nope", tab: "x", colors: { bg: "#fff" } }, LISTS), { ...DEFAULT_PREFS });
   assert.deepEqual(cleanPrefs({ colors: { ...COLORS, paper: "red" } }, LISTS).colors, null);
@@ -27,7 +29,7 @@ test("gallery prefs: what is remembered, and what a stored value may be", () => 
   assert.deepEqual(loadPrefs(storage, LISTS), { ...DEFAULT_PREFS });
   const saved = savePrefs(storage, { aspect: "l", style: "minimal-tech", tab: "sound", junk: 1 }, LISTS);
   assert.deepEqual(JSON.parse(storage.data.get(PREFS_KEY)), saved);
-  assert.deepEqual(loadPrefs(storage, LISTS), { aspect: "l", style: "minimal-tech", colors: null, background: "", tab: "sound" });
+  assert.deepEqual(loadPrefs(storage, LISTS), { aspect: "l", style: "minimal-tech", colors: null, background: "", drawing: "", tab: "sound" });
   // A style the library no longer has is forgotten; a broken or refused store does not throw.
   assert.equal(loadPrefs(storage, { ...LISTS, styles: [] }).style, "");
   storage.data.set(PREFS_KEY, "{not json");
@@ -45,6 +47,9 @@ test("gallery prefs: a preview is asked for the way the prefs say", () => {
   // A sample that is not drawn live in a style ignores it; a background sample keeps its own background; a one-aspect sample keeps its aspect.
   assert.equal(sampleUrl({ url: "/sample/looks/x.html" }, { ...DEFAULT_PREFS, style: "bold-creator", background: "mesh" }), "/sample/looks/x.html?a=p");
   assert.equal(sampleUrl({ url: "/sample/background/x.html", tune: true, noBackground: true }, { ...DEFAULT_PREFS, background: "mesh" }), "/sample/background/x.html?a=p");
+  // How the cast is drawn reaches the character samples only.
+  assert.equal(sampleUrl({ url: "/sample/character/maya.html" }, { ...DEFAULT_PREFS, drawing: "stick" }), "/sample/character/maya.html?a=p&drawing=stick");
+  assert.equal(sampleUrl(sample, { ...DEFAULT_PREFS, drawing: "stick" }), "/sample/parity/x.html?a=p");
   assert.equal(sampleAspect({ fixed: true, native: "p" }, { aspect: "l" }), "p");
   assert.equal(sampleAspect({ native: "p" }, { aspect: "l" }), "l");
 });

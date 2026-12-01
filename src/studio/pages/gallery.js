@@ -323,6 +323,7 @@ function render() {
 function openTab(id, { keep = false } = {}) {
   group = data.groups.find((entry) => entry.id === id) ?? data.groups[0];
   prefs = savePrefs(storage, { ...prefs, tab: group.id }, lists);
+  if (tools.isConnected) buildTools();
   history.replaceState(null, "", `${location.pathname}${search.value ? `?q=${encodeURIComponent(search.value)}` : ""}#${group.id}`);
   render();
   if (!keep) scrollTo({ top: 0 });
@@ -349,12 +350,15 @@ function buildTools() {
   let timer = null;
   const colors = custom ? h("span", { class: "colors" }, COLOR_ROLES.map((role) => h("label", { title: role }, h("input", { type: "color", value: prefs.colors[role], "aria-label": `${role} colour`, oninput: (event) => { const next = { ...prefs.colors, [role]: event.target.value }; clearTimeout(timer); timer = setTimeout(() => { prefs = savePrefs(storage, { ...prefs, colors: next }, lists); render(); }, 350); } }), h("span", {}, role)))) : null;
   const background = h("select", { "aria-label": "Background the previews are drawn on", onchange: (event) => set({ background: event.target.value }) }, h("option", { value: "" }, "As designed"), data.controls.backgrounds.map((id) => h("option", { value: id, selected: prefs.background === id }, id)));
+  // The characters can be drawn several ways (flat, stick, chibi…): asked for on their tab only.
+  const drawing = h("select", { "aria-label": "How the characters are drawn", onchange: (event) => set({ drawing: event.target.value }) }, h("option", { value: "" }, "flat"), (data.controls.drawings ?? []).filter((id) => id !== "flat").map((id) => h("option", { value: id, selected: prefs.drawing === id }, id)));
   const seg = (value, label) => h("button", { type: "button", class: prefs.aspect === value ? "on" : "", "aria-pressed": String(prefs.aspect === value), onclick: () => set({ aspect: value }) }, label);
-  const changed = prefs.style || prefs.colors || prefs.background;
+  const changed = prefs.style || prefs.colors || prefs.background || prefs.drawing;
   tools.replaceChildren(...[
     h("label", {}, h("span", {}, "Style"), style), colors,
     h("label", {}, h("span", {}, "Background"), background),
-    changed ? h("button", { class: "btn quiet", type: "button", onclick: () => set({ style: "", colors: null, background: "" }) }, "Reset") : null,
+    prefs.tab === "characters" ? h("label", {}, h("span", {}, "Drawing"), drawing) : null,
+    changed ? h("button", { class: "btn quiet", type: "button", onclick: () => set({ style: "", colors: null, background: "", drawing: "" }) }, "Reset") : null,
     h("span", { class: "grow" }),
     h("span", { class: "seg", role: "group", "aria-label": "Card shape" }, seg("p", "9:16"), seg("l", "16:9"))
   ].filter(Boolean));
@@ -366,7 +370,7 @@ async function start() {
   if (!response.ok) throw new Error(data.error ?? "the catalogue could not be read");
   for (const entry of data.groups) for (const item of entry.items) item.text = [item.id, item.title, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), entry.title].join(" ").toLowerCase();
   flags = new Map((await fetch("/api/flags").then((r) => r.json()).catch(() => ({ flags: [] }))).flags.map((entry) => [entry.piece, entry]));
-  lists = { styles: data.controls.styles.map((entry) => entry.id), backgrounds: data.controls.backgrounds, tabs: data.groups.map((entry) => entry.id) };
+  lists = { styles: data.controls.styles.map((entry) => entry.id), backgrounds: data.controls.backgrounds, drawings: data.controls.drawings ?? [], tabs: data.groups.map((entry) => entry.id) };
   prefs = loadPrefs(storage, lists);
   nav.replaceChildren(...data.groups.map((entry) => h("a", { href: `#${entry.id}`, "data-id": entry.id, onclick: (event) => { event.preventDefault(); openTab(entry.id); } }, entry.title, h("b", {}, entry.items.length))));
   search.value = new URLSearchParams(location.search).get("q") ?? "";
