@@ -8,6 +8,7 @@
 import { BRAND_PALETTE_MODES, workingBrand } from "./palette.mjs";
 import { carouselProblems } from "./carousel.mjs";
 import { readingGradientErrors } from "./reading-gradient.mjs";
+import { hookErrors } from "./hook.mjs";
 
 export const STORY_SCHEMA = "launchclip.story.v1";
 // Non-additive changes made inside STORY_SCHEMA so far: a story's
@@ -229,7 +230,7 @@ const EPS = 1e-6;
 // light: the story's lighting (a style pack's light; kit/core/lighting.mjs).
 // grade: the colour grade applied to the finished render (a style pack's grade; kit/core/grade.mjs).
 // finish: whole-frame shader passes over the finished render (kit/core/finish.mjs, src/finish_pass.js).
-const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel"]);
+const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook"]);
 
 // ---------------------------------------------------------------------------
 // Anchors
@@ -582,6 +583,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   // bible: the show bible a character story was made with (kit/core/bible.mjs). Its shape is checked here;
   // the `bible` gate in finish compares the story's cast with the file (src/bible.js bibleGate).
   if (story.bible !== undefined) for (const message of bibleRefErrors(story.bible)) err(message);
+  // hook: the three-part hook (kit/core/hook.mjs, docs/FORMATS_CATALOGUE_RFC.md §5). Optional.
+  if (story.hook !== undefined) for (const message of hookErrors(story.hook)) err(message);
   if (story.phase !== undefined && story.phase !== 2) err("phase must be 2 when set (the phase-2 cinematic contract)");
   if (story.cinematic_contract !== undefined && story.cinematic_contract !== "phase-2") err('cinematic_contract must be "phase-2" when set');
   for (const key of Object.keys(story)) if (!TOP_LEVEL.has(key)) warn(`${key} is not a story.json v1 field and is ignored`);
