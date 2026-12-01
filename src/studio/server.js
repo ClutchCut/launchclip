@@ -71,16 +71,6 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
 const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
 const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
-// What a device on the tailnet is given: the Shoot section whole (its pages, the block's data, takes, storyboards and their previews,
-// sorting and making), and the project behind a video of a block (its renders and notes). Not the gallery, the review pages or any other project.
-const TAILNET_PAGES = /^\/(shoot(\/(take|sb)\/.+)?|static\/(shoot[\w-]*\.(js|css)|record\.js|teleprompter-logic\.js|qr\.js|dom\.js|studio\.css))$/;
-const BLOCK_VIDEO = /(^|\/)videos\/[^/]+$/;
-export function tailnetAllowed(method, route, project) {
-  const reading = method === "GET" || method === "HEAD";
-  if (/^\/api\/shoot(\/[\w/-]+)?$/.test(route)) return reading || method === "POST" || (method === "DELETE" && /^\/api\/shoot\/take\/t\d+$/.test(route));
-  if (/^\/(api\/project|api\/shots|api\/notes(\/n\d+)?|media\/.+)$/.test(route)) return BLOCK_VIDEO.test(project ?? "") && !/(^|\/)\.\.?(\/|$)/.test(project); // no way back up to another project
-  return reading && TAILNET_PAGES.test(route);
-}
 /** The Shoot pages' old views, and the step each became. */
 // Capture is on the storyboard's cards now: its address lands there.
 export const LEGACY_VIEWS = { overview: "storyboard", film: "storyboard", takes: "storyboard", capture: "storyboard", drafts: "review" };
@@ -230,9 +220,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     }
     // Tailscale hands its requests over from this machine, under the tailnet name: that exact Host, and nothing else that is not 127.0.0.1.
     const viaTailnet = !remote && Boolean(tailnet?.host) && request.headers.host === tailnet.host;
-    if (viaTailnet) {
-      if (!tailnetAllowed(request.method, route, url.searchParams.get("p"))) throw fail(403, "a device on your tailnet gets the Shoot pages; the gallery, the review pages and other projects are on the computer running the studio");
-    } else if (!remote && !hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
+    // Your own devices on the tailnet get the whole studio, the same as this computer: one interface everywhere.
+    if (!viaTailnet && !remote && !hostAllowed(request, port)) throw fail(403, "this server answers on 127.0.0.1 only");
     if (!reading && !(viaTailnet ? request.headers.origin === tailnet.origin : writeAllowed(request, port))) throw fail(403, "writes are accepted from the studio's own pages only");
     const phoneAddress = (key) => (tailnet?.origin ? `${tailnet.origin}/shoot?b=${encodeURIComponent(key)}` : lan.length ? `http://${lan[0]}:${port}/shoot?b=${encodeURIComponent(key)}` : null);
 
