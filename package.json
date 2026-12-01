@@ -21,6 +21,7 @@
     "eval:make-parity": "node ./eval/make-parity.mjs",
     "eval:animation-parity": "node ./eval/animation-parity.mjs",
     "eval:scorer": "node ./eval/scorer-agreement.mjs",
+    "eval:prompt-independence": "node ./qa/prompt-independence/eval.mjs",
     "package:smoke": "node ./scripts/package-smoke.js",
     "release:check": "npm run check && npm run package:smoke",
     "skills:sync": "node ./scripts/sync-skills.mjs",
