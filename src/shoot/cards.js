@@ -85,10 +85,11 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
 
   const planned = Array.isArray(story?.scenes) && story.scenes.some((scene) => typeof scene.start === "number" && typeof scene.end === "number");
   if (planned) joinPlanned(cards, story, words ?? [], video.kind);
+  // What there is to capture is counted from the plan's own cards (a scene split into sentences is filmed once), before a planned video's cards are reduced to what it shows.
+  const filming = cardsToFilm(cards).map((card) => ({ take: card.take }));
+  if (planned) showPlanned(cards, story);
   cards.sort((a, b) => a.start - b.start || (a.under ? 1 : 0) - (b.under ? 1 : 0));
   cards.forEach((card, i) => { card.n = i + 1; card.start = round(card.start); card.end = round(card.end); card.seconds = round(card.end - card.start); delete card.words; });
-  // A scene split into sentences is filmed once: only its first card counts.
-  const filming = cardsToFilm(cards);
   return { video: { id: video.id, n, title: video.title, kind: video.kind }, stage: planned ? "planned" : "plan", cards, to_film: { total: filming.length, done: filming.filter((card) => card.take).length } };
 }
 
@@ -135,6 +136,36 @@ function joinPlanned(cards, story, words, kind) {
   }
   // A faceless video's lines are all planned scenes now, whichever line each scene was matched to.
   if (kind === "faceless") for (const card of cards) if (card.source === "voice" && !card.scene) card.state = "not in the plan yet";
+}
+
+/** Shorter than this, a stretch of the person alone between two scenes is not a card of its own. */
+const ALONE_MIN_SECONDS = 0.8;
+
+/**
+ * A planned video's cards are what it shows, in order: its scenes, and the person alone where no scene covers their footage.
+ * A filmed line is not a card beside the scenes laid over it (that counted the video twice); a stretch of it that nothing
+ * covers becomes a card of its own and keeps the line's take.
+ */
+function showPlanned(cards, story) {
+  const spans = story.scenes.filter((scene) => typeof scene.start === "number" && typeof scene.end === "number").map((scene) => [scene.start, scene.end]).sort((a, b) => a[0] - b[0]);
+  // A line still to film keeps its card: that is where it is captured from.
+  const lines = cards.filter((card) => card.source === "film" && card.take);
+  for (const line of lines) cards.splice(cards.indexOf(line), 1);
+  for (const line of lines) {
+    let from = line.start, k = 0;
+    const gaps = [];
+    for (const [start, end] of spans) {
+      if (end <= from || start >= line.end) continue;
+      if (start > from) gaps.push([from, start]);
+      from = Math.max(from, end);
+    }
+    if (from < line.end) gaps.push([from, line.end]);
+    for (const [start, end] of gaps.filter(([a, b]) => b - a >= ALONE_MIN_SECONDS)) {
+      k += 1;
+      const { part, ...rest } = line;
+      cards.push({ ...rest, id: k === 1 ? line.id : `${line.id}-${k}`, shows: "You, to camera", start, end, seconds: end - start, planned: true });
+    }
+  }
 }
 
 /** The shot list of one video: its cards to film or collect. */

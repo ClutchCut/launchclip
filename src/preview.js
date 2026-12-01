@@ -339,6 +339,8 @@ export function playerPage(info, composition) {
   #lc-preview-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #lc-preview-badge { padding: 2px 8px; border-radius: 999px; background: #2a2a2e; white-space: nowrap; }
   body.lc-preview-bare #lc-preview-bar { display: none; } body.lc-preview-bare #lc-preview-stage { inset: 0; }
+  /* A narrow frame (a storyboard card, a phone): play, the bar and the time only; the badge and the sound button go, the time is shorter. */
+  @media (max-width: 420px) { #lc-preview-bar { gap: 8px; padding: 0 8px; height: 40px; font-size: 12px; } #lc-preview-bar button { width: 30px; height: 28px; } #lc-preview-badge, #lc-preview-mute { display: none; } #lc-preview-stage { inset: 0 0 40px 0; } }
 </style>
 `;
   const before = '<div id="lc-preview-stage"><div id="lc-preview-fit"><div id="lc-preview-canvas">';
