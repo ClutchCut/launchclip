@@ -328,7 +328,7 @@ export function mountRecorder(root, ctx) {
     view.className = `tp ${state}${prefs.clean ? " clean" : ""}${prefs.panel ? " open" : ""}${prefs.backdrop === "black" || !stream ? " black" : ""}${view.classList.contains("peek") ? " peek" : ""}`;
     placeGuide();
 
-    const back = h("a", { class: "tp-back", href: "?view=capture", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("capture"); } }, `← ${sheet.title}`);
+    const back = h("a", { class: "tp-back", href: "?view=storyboard", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("storyboard"); } }, `← ${sheet.title}`);
     const top = h("header", { class: "tp-top" }, back, h("b", {}, "Teleprompter"),
       h("span", { class: "tp-tools" },
         h("button", { class: "btn quiet", type: "button", title: "Only the picture, the lines and the recording state; move the mouse to bring the controls back", onclick: () => act("clean") }, "Clean view ", h("kbd", {}, "F")),

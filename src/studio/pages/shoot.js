@@ -10,8 +10,9 @@ import { h, icon } from "/static/dom.js";
 const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
 const query = new URLSearchParams(location.search);
 // The three steps, in the order the person works, and the views inside them.
-const STEPS = [["storyboard", "Storyboard"], ["capture", "Capture"], ["review", "Review"]];
-const LOCAL_VIEWS = ["storyboard", "capture", "review", "teleprompter", "draft"], ANY_VIEWS = ["cards", "sheet"];
+// Two steps a video: its storyboard, where everything is captured on its cards, then its review.
+const STEPS = [["storyboard", "Storyboard"], ["review", "Review"]];
+const LOCAL_VIEWS = ["storyboard", "review", "teleprompter", "draft"], ANY_VIEWS = ["cards", "sheet"];
 // What the server says this device may use: every page and action, or the cue cards and the shot list only.
 const full = () => data?.access === "full";
 let data = null, progress = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
@@ -47,9 +48,10 @@ function settleView() {
 function paintBlockbar(state) {
   if (!data?.block) { blockbar.hidden = true; return; }
   const tab = (id, label, on = view === id) => h("a", { href: `?b=${encodeURIComponent(data.block.key)}&view=${id}`, "aria-current": on ? "page" : null, onclick: (event) => { event.preventDefault(); setView(id); } }, label);
-  // Which step a view belongs to: the cue cards, the shot list and the teleprompter are ways to capture; a draft is reviewed.
-  const step = { teleprompter: "capture", cards: "capture", sheet: "capture", draft: "review" }[view] ?? view;
-  const said = { storyboard: sheet ? " ✓" : "", capture: progress?.capture?.total ? ` ${progress.capture.done} of ${progress.capture.total}` : "", review: progress?.counts?.drafts ? ` · ${progress.counts.drafts}` : "" };
+  // Which step a view belongs to: the cue cards, the shot list and the teleprompter are ways to capture, which is the storyboard's; a draft is reviewed.
+  const step = { teleprompter: "storyboard", cards: "storyboard", sheet: "storyboard", draft: "review" }[view] ?? view;
+  // What is captured is said once, in the block's row by the storyboard ("2 of 3 captured"), not again on its tab.
+  const said = { storyboard: sheet ? " ✓" : "", review: progress?.counts?.drafts ? ` · ${progress.counts.drafts}` : "" };
   blockbar.hidden = false;
   blockbar.replaceChildren(
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
@@ -113,8 +115,8 @@ function endCard() {
   return h("div", { class: "card end-card" },
     h("h2", {}, left ? `${left} ${left === 1 ? "scene" : "scenes"} left to film` : "That is every scene"),
     toFilm.length ? h("div", {}, h("p", {}, "B-roll to film before you pack up:"), h("ul", {}, toFilm.map((request) => h("li", {}, h("strong", {}, `“${request.slate}” `), request.what, h("small", {}, `${request.why} · under “${request.under}”`))))) : null,
-    h("p", {}, full() ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Capture page, or into the block's footage folder, and press Sort footage."),
-    full() ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("capture") }, "Add the footage")) : null);
+    h("p", {}, full() ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the storyboard, or into the block's footage folder, and press Sort footage."),
+    full() ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("storyboard") }, "Add the footage")) : null);
 }
 
 function paintCards() {
@@ -185,7 +187,6 @@ function paint() {
   // Before there is a plan, the Storyboard step is the block's first steps: ideas, then the plan.
   else if (view === "storyboard" && !sheet) mount("/static/shoot-home.js", "mountHome");
   else if (view === "storyboard") mount("/static/shoot-storyboard.js", "mountStoryboard");
-  else if (view === "capture") mount("/static/shoot-takes.js", "mountCapture");
   else if (view === "review") mount("/static/shoot-home.js", "mountDrafts");
   else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
   else if (view === "draft") mount("/static/shoot-storyboard.js", "mountDraft");
