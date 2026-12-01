@@ -43,6 +43,9 @@ test("none policy preserves repeated takes", () => {
 test("Whisper segments and Scribe word records normalize consistently", () => {
   const expected = phrase("Hello world.", 1);
   assert.deepEqual(normalizeRecordingTranscript({ segments: [{ words: expected }] }), expected);
+  // A silent stretch comes back as a segment with no words and no text: skipped. A segment with text but no words still has no timing.
+  assert.deepEqual(normalizeRecordingTranscript({ segments: [{ words: expected }, { text: " ", words: [] }] }), expected);
+  assert.throws(() => normalizeRecordingTranscript({ segments: [{ words: expected }, { text: "and then", words: [] }] }), /requires word-level timestamps/);
   assert.deepEqual(normalizeRecordingTranscript({ words: expected.map(({ word, ...timing }) => ({ ...timing, text: word, type: "word" })).concat([{ text: " ", type: "spacing" }]) }), expected);
 });
 test("missing, overlapping, reversed, or out-of-source timestamps are rejected", () => {

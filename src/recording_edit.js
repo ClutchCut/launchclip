@@ -7,7 +7,8 @@ export const RESTART_MAX_WORDS = 12;
 
 /** Normalize timestamped Whisper and Scribe output without inventing timing. */
 export function normalizeRecordingTranscript(transcript) {
-  if (transcript?.segments?.some((segment) => !Array.isArray(segment.words) || !segment.words.length)) throw new Error("Every transcript segment requires word-level timestamps");
+  // A segment with no words and no text is a stretch of silence the recogniser reported; one that has text but no words lacks timing.
+  if (transcript?.segments?.some((segment) => (!Array.isArray(segment.words) || !segment.words.length) && String(segment.text ?? "").trim())) throw new Error("Every transcript segment requires word-level timestamps");
   const entries = Array.isArray(transcript) ? transcript : transcript?.words ?? transcript?.segments?.flatMap((segment) => segment.words ?? []) ?? [];
   if (!entries.length) throw new Error("Recording edit requires word-level timestamps");
   const words = [];
