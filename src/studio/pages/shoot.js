@@ -53,7 +53,8 @@ function paintBlockbar(state) {
   const step = { teleprompter: "storyboard", cards: "storyboard", sheet: "storyboard", draft: "review" }[view] ?? view;
   // What is captured is said once, in the block's row by the storyboard ("2 of 3 captured"), not again on its tab.
   const said = { storyboard: sheet ? " ✓" : "", review: progress?.counts?.drafts ? ` · ${progress.counts.drafts}` : "" };
-  blockbar.hidden = false;
+  // A video's storyboard and draft carry their own header: the video's title and its two stages.
+  blockbar.hidden = Boolean(sheet && full() && (view === "storyboard" || view === "draft"));
   blockbar.replaceChildren(
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
     full()

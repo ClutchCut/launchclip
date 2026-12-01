@@ -1,14 +1,18 @@
 // The storyboard of one video of a block, before anything renders: each
-// scene as a frame of the live preview, and a panel to talk about one scene.
-// What is said becomes a note on that scene (the notes the review page and
-// `launchclip notes` already share); the agent's reply and the changed frame
-// arrive here by themselves, with "Looks right" and "Undo" on each change.
-import { h } from "/static/dom.js";
-import { KEY_HINT, agreedLine, consent, handOff, more, pasteAsk, stopJob } from "/static/shoot-agent.js";
+// scene a card that plays where it is, and opens in place to say what should
+// change. What is said becomes a note on that scene (the notes the review page
+// and `launchclip notes` already share); the agent's reply and the changed
+// scene arrive here by themselves, and the whole planned video plays beside.
+import { h, icon } from "/static/dom.js";
+import { agreedLine, askAgent, handOff, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
+import { LAYOUT_KEY, lastExchange, mainStep, newestChange, readLayout } from "/static/storyboard-steps.js";
 
 const POLL_MS = 2000;
+// The agent question is asked once on Send: closed without a yes, notes are kept and wait to be asked for.
+const ASKED_KEY = "launchclip.agent.asked";
+const WIDE = "(min-width: 981px)";
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 async function call(method, url, body) {
   const response = await fetch(url, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -42,16 +46,24 @@ function mount(root, ctx, mode) {
   const query = `?b=${encodeURIComponent(ctx.key)}&v=${encodeURIComponent(id ?? "")}`;
   const drafts = `launchclip.storyboard.${ctx.key}.${id}`;
   let gone = false, timer = null, state = null, project = null, seen = "", selected = null, sending = false, problem = null;
+  let layout = readLayout(globalThis.localStorage), wholeOpen = false;
   const frames = new Map();
   // Capture lives on the cards: a take arriving, or a recording starting, draws the page again.
   const cap = capturer(ctx, { changed: () => { seen = ""; refresh(); } });
   const fail = (error) => { if (error?.name !== "NotAllowedError") { problem = error.message; seen = ""; refresh(); } };
-  const input = h("textarea", { rows: 3, placeholder: "Say what should change in this scene", "aria-label": "What should change in this scene" });
   const memory = () => { try { return JSON.parse(localStorage.getItem(drafts)) ?? {}; } catch { return {}; } };
   const remember = (patch) => { try { localStorage.setItem(drafts, JSON.stringify({ ...memory(), ...patch })); } catch { /* a private window */ } };
-  input.addEventListener("input", () => remember({ [`text.${selected}`]: input.value }));
+  // What is typed about a scene: one box a card on the storyboard; the draft's one box beside the player.
+  const noteBox = (sceneId) => {
+    const box = h("textarea", { rows: 2, placeholder: "Say what to change", "aria-label": "What to change in this scene" });
+    box.addEventListener("input", () => remember({ [`text.${box.dataset.scene}`]: box.value }));
+    box.dataset.scene = sceneId ?? "";
+    box.value = sceneId ? memory()[`text.${sceneId}`] ?? "" : "";
+    return box;
+  };
+  const input = noteBox(null);
+  const boxOf = (sceneId) => (draft ? input : frames.get(sceneId)?.input);
 
-  // How each card is captured, said on the card.
   // Whose the card is, said plainly: what the person still films, and what is made for them.
   const WHO = { "to film": "You film", "to collect": "You film", "made for you": "Made for you", "found for you": "Made for you" };
   const SOURCE = { film: "To camera", collect: "B-roll you capture", library: "B-roll from the library", graphic: "Drawn", voice: "Voice and pictures" };
@@ -61,28 +73,74 @@ function mount(root, ctx, mode) {
     : (state?.cards ?? []).map((card) => ({ id: card.scene ?? card.id, start: card.start, end: card.end, label: card.source === "film" ? card.says : card.shows, module: SOURCE[card.source], track: 0, card })));
   const allNotes = () => state?.notes ?? project?.notes ?? [];
   const notesOf = (scene) => allNotes().filter((note) => note.scene === scene.id && note.mark === "change");
-  const keptNote = (scene) => allNotes().find((note) => note.scene === scene.id && note.mark === "approve" && note.status === "open");
   const changesOf = (scene) => (state?.changes ?? []).filter((change) => change.scenes.includes(scene.id));
 
   function select(sceneId) {
+    if (selected === sceneId) return;
+    stopAll();
     selected = sceneId;
     remember({ selected });
-    input.value = memory()[`text.${selected}`] ?? "";
-    const scene = scenes().find((entry) => entry.id === sceneId);
-    if (draft && scene && player.readyState) player.currentTime = scene.start + 0.02;
+    if (draft) {
+      input.dataset.scene = selected;
+      input.value = memory()[`text.${selected}`] ?? "";
+      const scene = scenes().find((entry) => entry.id === sceneId);
+      if (scene && player.readyState) player.currentTime = scene.start + 0.02;
+    }
     paint();
+    // The open card takes two columns and may move to the next row: it is brought into view.
+    if (!draft) frames.get(sceneId)?.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
-  async function send() {
-    const scene = scenes().find((entry) => entry.id === selected), note = input.value.trim();
+  // A card plays where it is: its own frame, the live preview paused in the scene, plays the scene with sound and stops at its end.
+  const tell = (held, type, extra) => held.iframe?.contentWindow?.postMessage({ type, ...extra }, "*");
+  function playIn(held) {
+    const take = held.frame.querySelector("video");
+    held.playing = true;
+    if (take) { take.muted = false; take.currentTime = held.take?.start ?? 0; take.play().catch(() => {}); return; }
+    if (!held.iframe) return;
+    if (!held.ready) { held.pending = true; return; }
+    tell(held, "launchclip:seek", { time: held.scene.start + 0.01 }); tell(held, "launchclip:unmute"); tell(held, "launchclip:play");
+  }
+  function stopIn(held) {
+    if (!held.playing && !held.pending) return;
+    held.playing = false; held.pending = false;
+    const take = held.frame.querySelector("video");
+    if (take) { take.pause(); take.muted = true; return; }
+    tell(held, "launchclip:pause"); tell(held, "launchclip:mute"); tell(held, "launchclip:seek", { time: held.at });
+  }
+  const stopAll = () => { for (const held of frames.values()) stopIn(held); };
+  const heard = (event) => {
+    const held = [...frames.values()].find((entry) => entry.iframe && entry.iframe.contentWindow === event.source);
+    if (!held) return;
+    if (event.data?.type === "launchclip:ready") { held.ready = true; if (held.pending) { held.pending = false; playIn(held); } }
+    else if (event.data?.type === "launchclip:time" && held.playing && event.data.time >= held.scene.end - 0.04) stopIn(held);
+  };
+  addEventListener("message", heard);
+
+  // Ask once for an agent: on Make always (nothing is made without one, unless a key is used and agreed to), on Send only the first time.
+  async function agentAgreed(paste) {
+    if (state.agent?.configured) return true;
+    const yes = await askAgent(state.agent ?? { detected: [] }, { showError: ctx.showError, paste });
+    if (yes) { seen = ""; await refresh(); }
+    return yes;
+  }
+
+  async function send(sceneId = selected) {
+    const scene = scenes().find((entry) => entry.id === sceneId), box = boxOf(sceneId), note = box?.value.trim();
     if (!scene || !note || sending) return;
     sending = true; problem = null; paint();
     try {
       const made = await call("POST", `/api/shoot/storyboard/note${query}`, { note, card: scene.id, start: scene.start, end: scene.end, mark: "change" });
-      input.value = "";
-      remember({ [`text.${selected}`]: "" });
+      box.value = "";
+      remember({ [`text.${scene.id}`]: "" });
       // A note on a planned or rendered scene goes to the agent the person agreed to, for that scene alone; with none, it waits to be asked for.
-      if (state.agent?.configured && state.planned) await handOff(ctx.key, "note", { video: state.video.id, note: made.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
+      let agreed = Boolean(state.agent?.configured);
+      if (!agreed && state.planned) {
+        let asked = false;
+        try { asked = localStorage.getItem(ASKED_KEY) === "yes"; localStorage.setItem(ASKED_KEY, "yes"); } catch { /* a private window asks each time */ }
+        if (!asked) agreed = await agentAgreed(state.asks?.note);
+      }
+      if (agreed && state.planned) await handOff(ctx.key, "note", { video: state.video.id, note: made.id }).catch((error) => { problem = `Your note is saved. ${error.message}`; });
     } catch (error) { problem = error.message; }
     sending = false;
     await refresh();
@@ -99,49 +157,46 @@ function mount(root, ctx, mode) {
   // Plan the video before it is filmed: the person's agent drafts it on a stand-in, free, and nothing renders.
   async function planFirst() {
     problem = null;
+    if (!(await agentAgreed(state.asks?.draft))) return;
     try { await handOff(ctx.key, "draft", { video: state.video.id }); } catch (error) { problem = error.message; }
     await refresh();
   }
-  // The whole planned video, played: the live player, not a render.
-  let playing = false;
-  const togglePlay = () => { playing = !playing; shell.play.replaceChildren(...(playing ? [h("iframe", { src: `${state.preview}?v=${encodeURIComponent(state.sha ?? "")}`, title: "The planned video", allow: "autoplay", style: { aspectRatio: String(ctx.sheet?.aspect ?? "9:16").replace(":", " / ") } })] : [])); paint(); };
 
-  const canRun = () => Boolean(state.agent?.configured) || state.make_model;
-  async function approve() {
+  async function approve(what = draft ? "draft" : "storyboard") {
     problem = null;
-    // With no agent agreed, the server makes the video on the person's API key: that is billed, so it is asked first.
-    if (!draft && !state.agent?.configured && state.make_model && !window.confirm("No agent is set up, so this uses launchclip make on your API key, billed to you. Go ahead?")) return;
+    const storyboard = what === "storyboard";
+    if (storyboard && !state.agent?.configured) {
+      // No agent agreed: the question first. With none found and a key set, the make is billed to the person, so it is asked first.
+      if (state.agent?.detected?.length || !state.make_model) { if (!(await agentAgreed(state.asks?.approve))) return; }
+      else if (!window.confirm("No agent is set up, so this uses launchclip make on your API key, billed to you. Go ahead?")) return;
+    }
     try {
       // The approval is a note too: an agent building the video sees it where it sees every other note.
       // The server starts the person's agent when they agreed to one, else launchclip make on a key. An approval of a planned storyboard carries its fingerprint, and is refused if the plan changed since.
-      if (!draft && canRun()) await call("POST", `/api/shoot/storyboard/approve${query}${state.sha ? `&sha=${encodeURIComponent(state.sha)}` : ""}`);
-      await call("POST", `/api/shoot/storyboard/note${query}`, { note: draft ? "Draft approved." : "Storyboard approved: render this video.", mark: "approve" });
+      if (storyboard) await call("POST", `/api/shoot/storyboard/approve${query}${state.sha ? `&sha=${encodeURIComponent(state.sha)}` : ""}`);
+      await call("POST", `/api/shoot/storyboard/note${query}`, { note: storyboard ? "Storyboard approved: render this video." : "Draft approved.", mark: "approve" });
     } catch (error) { problem = error.message; }
     await refresh();
   }
 
-  async function keep(scene) {
-    problem = null;
-    const held = keptNote(scene);
-    try {
-      if (held) await call("DELETE", `/api/notes/${held.id}?p=${encodeURIComponent(state.video.key)}`);
-      else await call("POST", `/api/shoot/storyboard/note${query}`, { note: "Keep this one as it is.", card: scene.id, start: scene.start, end: scene.end, mark: "approve" });
-    } catch (error) { problem = error.message; }
-    await refresh();
+  // A card the person supplies: the teleprompter for a line to camera (the whole scene, from its first line), this screen for B-roll.
+  function capture(card) {
+    const target = { video: state.video.id, ...card.capture };
+    if (!card.capture.broll) return cap.record(target);
+    if (canCapture()) return cap.captureScreen(target).catch(fail);
+    // A phone cannot record its screen: a file it is.
+    frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
   }
+  const needs = (card) => !draft && card?.capture && !card.take;
 
-  // Under a card that needs something from the person: Capture, which goes straight to the recorder, and Add file.
-  // A scene split into sentences is filmed once: its sentence cards all open the teleprompter at the scene and share its take.
-  function captureRow(card) {
+  // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
+  function captureRow(card, open) {
     if (draft || !card?.capture) return [];
     const target = { video: state.video.id, ...card.capture }, key = cap.key(target), busy = cap.state.busy[key], live = cap.state.recording?.key === key;
-    const screen = Boolean(card.capture.broll), done = Boolean(card.take);
-    const go = () => (screen ? cap.captureScreen(target).catch(fail) : cap.record(target));
-    const row = busy ? [h("small", { role: "status" }, busy)]
-      : live ? [h("button", { class: "btn primary rec", type: "button", onclick: () => cap.stop() }, "Stop")]
-        : [done ? h("small", { class: "sb-got" }, "Captured") : null,
-          !screen || canCapture() ? h("button", { class: `btn${done ? " quiet" : ""}`, type: "button", disabled: Boolean(cap.state.recording), onclick: go }, done ? "Retake" : "Capture") : null,
-          cap.addFile(target, done ? "Replace" : "Add file")];
+    const done = Boolean(card.take);
+    if (busy) return [h("small", { role: "status" }, busy)];
+    if (live) return [h("button", { class: "btn rec", type: "button", onclick: () => cap.stop() }, "Stop")];
+    const row = open ? [done ? h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => capture(card) }, "Retake") : null, cap.addFile(target, done ? "Replace" : "Add file")] : [];
     // A take that could not be placed, on the card it most likely is: use it here, or leave it out.
     const first = !card.part || card.part === 1;
     const loose = first ? (state.loose ?? []).filter((take) => (take.guess.scene && take.guess.scene === card.capture.scene) || (take.guess.broll && take.guess.broll === card.capture.broll)) : [];
@@ -152,74 +207,103 @@ function mount(root, ctx, mode) {
       h("button", { class: "btn quiet", type: "button", onclick: () => cap.assign(take.id, { target: "none" }).catch(fail) }, "Leave out")))];
   }
 
+  // What an open card says: its line, where it stands, one line if it changed, the last note and the reply.
+  function about(scene) {
+    const card = scene.card, change = newestChange(state.changes, scene.id), last = lastExchange(allNotes(), scene.id);
+    const history = changesOf(scene), notes = notesOf(scene);
+    return [
+      h("p", { class: "sb-line" }, `“${card.says}”`),
+      h("small", { class: "sb-state" }, WHO[card.state] ?? `${card.state[0].toUpperCase()}${card.state.slice(1)}`),
+      change ? h("p", { class: "sb-changed" }, "Changed · ", h("button", { class: "link", type: "button", title: "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo")) : null,
+      last ? h("p", { class: "sb-mine" }, last.note) : null,
+      last ? h("p", { class: last.reply ? "sb-reply" : "sb-wait" }, last.reply ?? (last.open ? "With your agent…" : "")) : null,
+      more(
+        h("p", {}, `On screen: ${card.shows}`),
+        card.how ? h("p", {}, `${card.source === "film" ? "How" : "Why"}: ${card.how}`) : null,
+        card.setup ? h("p", {}, `Where: ${card.setup.where}`) : null,
+        card.slate && !card.take ? h("p", {}, `Say first: “${card.slate}”`) : null,
+        history.length ? h("ul", { class: "sb-history" }, history.map((entry) => h("li", {}, `${new Date(entry.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })} · ${entry.status === "new" ? "changed" : entry.status === "undone" ? "undone" : "kept"}`,
+          entry.status === "new" ? [" ", h("button", { class: "link", type: "button", onclick: () => settle("accept", entry) }, "Looks right"), " ", h("button", { class: "link", type: "button", onclick: () => settle("undo", entry) }, "Undo")] : null))) : null,
+        notes.length > 1 ? h("div", { class: "sb-thread" }, notes.slice(0, -1).flatMap((note) => [h("p", { class: "sb-mine" }, note.note), note.reply ? h("p", { class: "sb-reply" }, note.reply) : null])) : null)
+    ];
+  }
+
   // One card a scene, kept between updates: an iframe that leaves the page and comes back loads again, so nothing here is rebuilt
   // unless it has to be. A scene's frame is the live preview paused in that scene, drawn again only when the scene changed.
   function card(scene, index, format) {
     let held = frames.get(scene.id);
     if (!held) {
-      held = { frame: h("span", { class: "sb-frame" }), title: h("b", {}), when: h("small", {}), flag: h("small", { class: "sb-flag" }), actions: h("div", { class: "sb-cap" }), key: null };
-      held.btn = h("button", { class: "sb-scene", type: "button", onclick: () => select(scene.id) }, held.frame, held.title, held.when, held.flag);
-      held.el = h("div", { class: "sb-card" }, held.btn, held.actions);
+      held = { frame: h("span", { class: "sb-frame" }), title: h("b", {}), flag: h("small", { class: "sb-flag" }), info: h("div", { class: "sb-info" }), actions: h("div", { class: "sb-cap" }), input: noteBox(scene.id), key: null };
+      held.btn = h("button", { class: "sb-scene", type: "button", onclick: () => tap(scene.id) }, held.frame, held.title, held.flag);
+      held.send = h("button", { class: "btn", type: "button", onclick: () => send(scene.id) }, "Send", h("kbd", {}, "⌘↵"));
+      held.el = h("div", { class: "sb-card" }, held.btn, held.info, held.actions, h("div", { class: "sb-say" }, held.input, held.send));
       frames.set(scene.id, held);
     }
-    const live = state.planned && scene.card?.planned !== false, take = scene.card?.capture ? scene.card.take : null;
-    const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(","), key = take ? `take|${take.id}` : live ? `${scene.start}|${scene.end}|${version}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
+    const live = state.planned && scene.card?.planned !== false, take = scene.card?.capture ? scene.card.take : null, need = needs(scene.card);
+    held.scene = scene; held.take = take;
+    held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
+    const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
+    const key = need ? `need|${scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : live ? `${scene.start}|${scene.end}|${version}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
     if (held.key !== key) {
-      const at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
-      // Planned: the live preview, paused in the scene. Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
-      // Captured: the person's own take where the stand-in or the words were.
-      held.frame.replaceChildren(take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" }) : live ? h("iframe", { src: `${state.preview}?bare&muted&t=${at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1} at ${clock(at)}`, tabIndex: -1 })
-        : h("span", { class: `sb-words ${scene.card.source}` }, h("small", {}, SOURCE[scene.card.source]), h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows), scene.card.source === "film" || scene.card.source === "voice" ? null : h("span", { class: "sb-under" }, `under “${scene.card.says}”`)));
+      stopIn(held);
+      held.iframe = null; held.ready = false;
+      // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
+      // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
+      held.frame.replaceChildren(need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
+        : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
+          : live ? (held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" }))
+            : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows)));
       held.key = key;
     }
-    const open = notesOf(scene).filter((note) => note.status === "open").length, changed = changesOf(scene).some((change) => change.status === "new");
+    const open = scene.id === selected, shown = open || layout === "list";
+    const waiting = notesOf(scene).filter((note) => note.status === "open").length, changed = Boolean(newestChange(state.changes, scene.id));
     held.frame.style.aspectRatio = `${format.width} / ${format.height}`;
-    held.actions.replaceChildren(...captureRow(scene.card));
-    held.btn.className = `sb-scene${scene.id === selected ? " on" : ""}${changed ? " changed" : ""}${scene.card ? ` ${scene.card.source}` : ""}${scene.card && keptNote(scene) ? " kept" : ""}`;
-    held.btn.setAttribute("aria-pressed", String(scene.id === selected));
+    held.el.className = `sb-card${open ? " open" : ""}${shown ? " shown" : ""}`;
+    held.btn.className = `sb-scene${changed ? " changed" : ""}${need ? " to-capture" : ""}`;
+    held.btn.setAttribute("aria-pressed", String(open));
+    held.info.replaceChildren(...(shown ? about(scene) : []).filter(Boolean));
+    held.actions.replaceChildren(...captureRow(scene.card, shown));
+    held.send.disabled = sending;
     // A scene with no words on screen (a cut, a punch-in) is named by what is said in it.
     const name = scene.label || saidIn(state.words, scene.start, scene.end).split(" ").slice(0, 6).join(" ");
     held.title.textContent = `${index + 1}${name ? ` · ${name}` : ""}`;
-    held.when.textContent = `${clock(scene.start)} to ${clock(scene.end)} · ${scene.module}`;
-    // What the card is waiting on comes first: a change to look at, a note with the agent, then whether it is filmed, collected or made for you.
-    const stateLine = scene.card ? WHO[scene.card.state] ?? `${scene.card.state[0].toUpperCase()}${scene.card.state.slice(1)}` : "";
-    held.flag.textContent = changed ? "Changed: have a look" : open ? `${open} ${open === 1 ? "note" : "notes"} from you` : scene.card && keptNote(scene) ? `Kept · ${stateLine}` : stateLine;
-    held.flag.className = `sb-flag${!changed && !open && scene.card && !/^to /.test(scene.card.state) && scene.card.state !== "not in the plan yet" ? " quiet" : ""}`;
+    // On a closed card, one word on what it waits for.
+    held.flag.textContent = changed ? "Changed" : waiting ? "With your agent" : need ? "" : WHO[scene.card.state] ?? "";
+    held.flag.className = `sb-flag${changed || waiting ? "" : " quiet"}`;
     return held.el;
   }
+  // A tap: a card to capture opens the capture; another card opens in place and plays; the open card plays again.
+  function tap(sceneId) {
+    const held = frames.get(sceneId);
+    if (needs(held?.scene.card)) { select(sceneId); return capture(held.scene.card); }
+    select(sceneId);
+    if (held.playing) stopIn(held); else playIn(held);
+  }
 
+  // The draft keeps its panel beside the player: the scene's line, the conversation and the box.
   function talk(scene, n) {
     const said = saidIn(state.words, scene.start, scene.end);
     const thread = notesOf(scene).flatMap((note) => [
       h("p", { class: "sb-mine" }, note.note),
-      note.reply ? h("p", { class: "sb-reply" }, note.reply) : h("p", { class: "sb-wait", role: "status" }, "Waiting for your agent…")
+      note.reply ? h("p", { class: "sb-reply" }, note.reply) : h("p", { class: "sb-wait", role: "status" }, "With your agent…")
     ]);
-    const changes = changesOf(scene).map((change) => change.status === "new"
-      ? h("div", { class: "sb-change" }, h("span", {}, draft ? "Rendered again. Have a look." : "Changed. Have a look."),
-        h("button", { class: "btn", type: "button", onclick: () => settle("accept", change) }, "Looks right"),
-        h("button", { class: "btn", type: "button", title: draft ? "Puts the plan back and asks your agent to render the scene again" : "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo"))
-      : h("p", { class: "sb-settled" }, change.status === "undone" ? "A change to this scene was undone." : "A change to this scene was kept."));
-    const card = scene.card, kept = card ? keptNote(scene) : null;
+    const change = newestChange(state.changes, scene.id);
     return h("aside", { class: "sb-talk" },
-      h("h2", { class: "label" }, card ? `${n} · ${SOURCE[card.source]} · ${card.state}` : `Scene ${n}${scene.label ? ` · ${scene.label}` : ""}`),
-      card ? h("p", { class: "sb-said" }, `“${card.says}”`) : said ? h("p", { class: "sb-said" }, `“${said}”`) : null,
-      card ? h("dl", { class: "sb-facts" },
-        h("dt", {}, "On screen"), h("dd", {}, card.shows),
-        card.how ? [h("dt", {}, card.source === "film" ? "How" : "Why"), h("dd", {}, card.how)] : null,
-        card.setup ? [h("dt", {}, "Where"), h("dd", {}, card.setup.where)] : null,
-        card.slate && !card.take ? [h("dt", {}, "Say first"), h("dd", {}, `“${card.slate}”`)] : null) : null,
-      card?.take ? h("video", { class: "sb-take", controls: true, preload: "metadata", playsInline: true, src: `/shoot/take/${encodeURIComponent(card.take.id)}?b=${encodeURIComponent(ctx.key)}` }) : null,
-      card ? h("div", { class: "sb-verdict" },
-        h("button", { class: `btn${kept ? " on" : ""}`, type: "button", "aria-pressed": String(Boolean(kept)), onclick: () => keep(scene) }, kept ? "Kept" : "Keep", h("kbd", {}, "K")),
-        h("button", { class: "btn", type: "button", onclick: () => input.focus() }, "Change", h("kbd", {}, "C"))) : null,
-      h("div", { class: "sb-thread" }, thread, changes),
-      h("div", { class: "sb-say" },
-        problem ? h("p", { class: "bad", role: "alert" }, problem) : null,
-        input,
-        h("button", { class: "btn primary", type: "button", disabled: sending, onclick: () => send() }, sending ? "Sending…" : "Send to your agent", h("kbd", {}, "⌘ Enter"))));
+      h("h2", { class: "label" }, `Scene ${n}${scene.label ? ` · ${scene.label}` : ""}`),
+      said ? h("p", { class: "sb-said" }, `“${said}”`) : null,
+      change ? h("p", { class: "sb-changed" }, "Rendered again · ", h("button", { class: "link", type: "button", title: "Puts the plan back and asks your agent to render the scene again", onclick: () => settle("undo", change) }, "Undo")) : null,
+      h("div", { class: "sb-thread" }, thread),
+      h("div", { class: "sb-say" }, input, h("button", { class: "btn", type: "button", disabled: sending, onclick: () => send() }, sending ? "Sending…" : "Send", h("kbd", {}, "⌘↵"))));
   }
 
-  const shell = { top: h("header", { class: "sb-top" }), strip: h("div", { class: "sb-strip" }), hint: h("div", {}), play: h("div", { class: "sb-play" }), side: h("div", { class: "sb-side" }), main: null, order: "" };
+  const shell = { top: h("header", { class: "sb-top" }), status: h("p", { class: "sb-status", role: "status" }), strip: h("div", { class: "sb-strip" }), side: h("div", { class: "sb-side" }), main: null, order: "" };
+  // The whole planned video beside the cards (on a phone, above them behind a bar): the live player, reloaded when the plan changes.
+  shell.whole = h("aside", { class: "sb-whole" });
+  shell.wholeBar = h("button", { class: "sb-whole-bar", type: "button", "aria-expanded": "false", onclick: () => { wholeOpen = !wholeOpen; paint(); } });
+  shell.wholeScreen = h("div", { class: "sb-whole-screen" });
+  shell.whole.append(shell.wholeBar, shell.wholeScreen);
+  const wide = matchMedia(WIDE), resized = () => paint();
+  wide.addEventListener("change", resized);
   // The draft's stage: the rendered video, what the selected scene holds, and the timeline under both.
   const player = h("video", { controls: true, playsInline: true, preload: "auto" });
   shell.head = h("i", { class: "dr-head" });
@@ -227,7 +311,7 @@ function mount(root, ctx, mode) {
   shell.lanes = h("div", { class: "dr-lanes" });
   shell.screen = h("div", { class: "dr-screen" }, player);
   shell.stage = h("div", { class: "dr-stage" }, h("div", { class: "dr-watch" }, shell.screen, shell.contents), shell.lanes);
-  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, shell.hint, draft ? shell.stage : [shell.play, shell.strip]), shell.side));
+  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, shell.status, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, draft ? shell.stage : shell.strip), draft ? shell.side : shell.whole));
   let length = 1, arrived = null;
   const moveHead = () => { shell.head.style.left = `${Math.min(100, (player.currentTime / length) * 100)}%`; };
   player.addEventListener("timeupdate", moveHead);
@@ -246,18 +330,17 @@ function mount(root, ctx, mode) {
     length = Number(project.format?.duration) || state.duration || list.at(-1)?.end || 1;
     shell.screen.style.aspectRatio = `${format.width} / ${format.height}`;
     const chosen = list.find((scene) => scene.id === selected);
-    const about = (what) => () => { if (!input.value.trim() || /^About [^:]*: $/.test(input.value)) input.value = `About ${what}: `; remember({ [`text.${selected}`]: input.value }); input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
-    const item = (name, detail, what) => h("button", { class: "dr-item", type: "button", onclick: about(what) }, h("b", {}, name), h("small", {}, detail));
+    const aboutIt = (what) => () => { if (!input.value.trim() || /^About [^:]*: $/.test(input.value)) input.value = `About ${what}: `; remember({ [`text.${selected}`]: input.value }); input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
+    const item = (name, detail, what) => h("button", { class: "dr-item", type: "button", onclick: aboutIt(what) }, h("b", {}, name), h("small", {}, detail));
     shell.contents.replaceChildren(...(chosen ? [
       h("h2", { class: "label" }, `Scene ${list.indexOf(chosen) + 1} · what's on screen`),
       state.layers?.base ? item("Your take", `${clock(chosen.start)} to ${clock(chosen.end)}`, "the take") : null,
       item(chosen.label || chosen.module, chosen.label ? chosen.module : "graphic", `the ${chosen.module}`),
       ...list.filter((scene) => scene.id !== chosen.id && scene.start < chosen.end && scene.end > chosen.start).map((scene) => item(scene.label || scene.module, `${scene.module} · ${clock(scene.start)} to ${clock(scene.end)}`, `the ${scene.module}`)),
-      ...(state.layers?.captions ?? []).map((captions) => item("Captions", [captions.style, captions.position].filter(Boolean).join(" · "), "the captions")),
-      h("p", { class: "dr-hint" }, "Tap a scene to change it.")
+      ...(state.layers?.captions ?? []).map((captions) => item("Captions", [captions.style, captions.position].filter(Boolean).join(" · "), "the captions"))
     ].filter(Boolean) : []));
     const place = (start, end) => ({ left: `${(start / length) * 100}%`, width: `${Math.max(0.6, ((end - start) / length) * 100)}%` });
-    const block = (scene) => h("button", { class: `dr-block${scene.id === selected ? " on" : ""}${changesOf(scene).some((change) => change.status === "new") ? " changed" : ""}`, type: "button", style: place(scene.start, scene.end), title: `${scene.label || scene.module} · ${clock(scene.start)} to ${clock(scene.end)}`, onclick: (event) => { event.stopPropagation(); select(scene.id); } }, `${list.indexOf(scene) + 1} ${scene.label || scene.module}`);
+    const block = (scene) => h("button", { class: `dr-block${scene.id === selected ? " on" : ""}${newestChange(state.changes, scene.id) ? " changed" : ""}`, type: "button", style: place(scene.start, scene.end), title: `${scene.label || scene.module} · ${clock(scene.start)} to ${clock(scene.end)}`, onclick: (event) => { event.stopPropagation(); select(scene.id); } }, `${list.indexOf(scene) + 1} ${scene.label || scene.module}`);
     const lane = (name, blocks) => h("div", { class: "dr-lane" }, h("small", {}, name), h("div", { class: "dr-track" }, blocks));
     const step = length > 40 ? 10 : length > 12 ? 5 : 1, ticks = [];
     for (let t = 0; t <= length; t += step) ticks.push(h("span", { style: { left: `${(t / length) * 100}%` } }, clock(t)));
@@ -270,83 +353,91 @@ function mount(root, ctx, mode) {
         lane("Scenes", list.filter((scene) => !scene.track).map(block)),
         list.some((scene) => scene.track) ? lane("Graphics", list.filter((scene) => scene.track).map(block)) : null,
         state.words?.length ? lane("Voice", phrases(state.words).map((phrase) => h("span", { class: "dr-voice", style: place(phrase.start, phrase.end), title: phrase.text }, phrase.text))) : null,
-        h("div", { class: "dr-lane dr-over" }, h("small", {}, ""), h("div", { class: "dr-track" }, shell.head))),
-      h("p", { class: "dr-hint" }, "Tap a block to open it."));
+        h("div", { class: "dr-lane dr-over" }, h("small", {}, ""), h("div", { class: "dr-track" }, shell.head))));
     moveHead();
+  }
+
+  function paintWhole() {
+    shell.whole.hidden = !state.preview;
+    if (!state.preview) return;
+    const shown = wide.matches || wholeOpen;
+    shell.wholeBar.replaceChildren(icon("play"), `Whole video · ${clock(state.duration ?? 0)}`, h("span", { class: "sb-caret" }, wholeOpen ? "▴" : "▾"));
+    shell.wholeBar.setAttribute("aria-expanded", String(wholeOpen));
+    const src = `${state.preview}?v=${encodeURIComponent(state.sha ?? "")}`;
+    // Hidden on a phone, the player is let go of, so it neither loads nor plays.
+    if (!shown) shell.wholeScreen.replaceChildren();
+    else if (shell.wholeScreen.firstChild?.dataset.src !== src) {
+      const [aw, ah] = String(ctx.sheet?.aspect ?? "9:16").split(":").map(Number), format = project?.format ?? { width: aw || 9, height: ah || 16 };
+      shell.wholeScreen.replaceChildren(h("iframe", { src, "data-src": src, title: "The whole video, as planned", allow: "autoplay", style: { aspectRatio: `${format.width} / ${format.height}` } }));
+    }
+  }
+
+  // The More under the header: everything the page can do besides its one next step.
+  function extras(agent, film) {
+    const again = { changed: () => { seen = ""; refresh(); }, showError: ctx.showError };
+    const left = (state.cards ?? []).some((card) => card.source === "film" && !card.take), extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
+    return more(
+      agreedLine(agent, again),
+      !state.planned && state.video.kind === "filmed" && left ? h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(state.job?.running), onclick: planFirst }, "Plan it first"), " on a stand-in, before you film") : null,
+      extra ? h("p", {}, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
+      film.total ? h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"),
+        " ", h("label", { class: "btn quiet" }, "Add camera files", h("input", { type: "file", multiple: true, hidden: true, accept: "video/*,audio/*", onchange: (event) => { problem = "Adding and sorting…"; seen = ""; paint(); cap.sendFootage([...event.target.files]).then(() => { problem = null; }, fail); } }))) : null,
+      ...(!ctx.tailnet && film.total && state.phone_films && state.phone ? [h("p", {}, "Record on your phone: open this with Tailscale on."), phoneCode(state.phone)] : []));
   }
 
   function paint() {
     if (gone || !state) return;
-    // The draft goes back to Review; another video is picked in the sidebar.
-    const video = state.video, back = draft ? h("a", { class: "sb-back", href: "?view=review", onclick: (event) => { event.preventDefault(); ctx.setView("review"); } }, "← Review") : null;
-    const job = state.job?.running ? state.job : null;
+    const video = state.video, job = state.job?.running ? state.job : null;
     // A draft is a render of a planned video; a video that is not planned has a storyboard and no draft.
     if (draft && !state.planned) return ctx.setView("storyboard", { video: video.id, replace: true });
     const list = scenes();
-    if (!list.some((scene) => scene.id === selected)) { selected = list.find((scene) => scene.id === memory().selected)?.id ?? list[0]?.id ?? null; input.value = memory()[`text.${selected}`] ?? ""; }
-    const waiting = allNotes().filter((note) => note.status === "open" && note.mark === "change").length, fresh = (state.changes ?? []).filter((change) => change.status === "new").length;
+    if (!list.some((scene) => scene.id === selected)) {
+      selected = list.find((scene) => scene.id === memory().selected)?.id ?? (draft ? list[0]?.id : null) ?? null;
+      if (draft) { input.dataset.scene = selected ?? ""; input.value = memory()[`text.${selected}`] ?? ""; }
+    }
+    document.title = `${video.title} · LaunchClip Studio`;
     if (draft && !state.latest) {
-      ctx.setState(`Video ${video.n} · no draft yet`);
-      root.replaceChildren(h("main", { class: "sb" }, h("div", { class: "none" }, back, h("h1", {}, `Video ${video.n} is not rendered yet`), h("p", {}, "It is planned. Check its storyboard, then approve it to render."),
-        h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Check the storyboard")))));
+      root.replaceChildren(h("main", { class: "sb" }, h("div", { class: "none" }, h("h1", {}, `${video.title} is not rendered yet`), h("p", {}, "Check its storyboard, then make it."),
+        h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard")))));
       return;
     }
     const film = state.to_film ?? { total: 0, done: 0 };
-    // What has to be filmed before the video can be made is what the person says to camera. B-roll still to collect is worth having, and never holds the video back.
-    const spoken = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1), left = spoken.filter((card) => !card.take).length, extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
-    ctx.setState(draft ? `Video ${video.n} · draft · ${clock(Number(project?.format?.duration) || state.duration || 0)}`
-      : film.total ? `${film.done} of ${film.total} captured` : `Video ${video.n} · ${state.latest ? "a draft exists" : state.planned ? "planned, nothing rendered yet" : "not planned yet"}`);
-    // The storyboard and the draft are approved apart: each has its own approval note.
-    const approved = allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith(draft ? "Draft approved" : "Storyboard approved"));
     const [aw, ah] = String(ctx.sheet?.aspect ?? "9:16").split(":").map(Number);
     const format = project?.format ?? { width: aw || 9, height: ah || 16 };
-    const typing = document.activeElement === input, caret = typing ? [input.selectionStart, input.selectionEnd] : null;
+    const typing = root.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" ? document.activeElement : null, caret = typing ? [typing.selectionStart, typing.selectionEnd] : null;
     if (shell.main.parentNode !== root) root.replaceChildren(shell.main);
-    const agent = state.agent ?? { configured: null, detected: [] }, again = { changed: () => refresh(), showError: ctx.showError };
-    const status = job ? `${job.kind === "agent" ? "Your agent is working" : job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}` : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : waiting ? `${waiting} ${waiting === 1 ? "note is" : "notes are"} with your agent` : fresh ? `${fresh} ${fresh === 1 ? "change" : "changes"} to look at`
-      : draft ? (approved ? "Approved." : arrived ? "Rendered again just now: the changed scene is in the draft." : "Watch it, click a scene, say what should change.")
-        : left ? "The ones marked to film are yours." : approved ? "Approved." : state.planned ? "Check it, then make it." : "Keep or change each card, then make it.";
-    const made = !draft && state.job && !state.job.running && state.job.kind === "make" && state.job.result?.made?.length;
-    const button = (label, onclick, { key = "⇧ Enter", disabled = false } = {}) => h("button", { class: "btn primary", type: "button", disabled, onclick }, label, disabled ? null : h("kbd", {}, key));
-    // One main button, and it follows the stage: film what is yours, then make the video, then watch the draft.
-    const main = draft ? button(approved ? "Approved" : "Approve video", () => approve(), { disabled: approved })
-      : left ? button(`Capture (${film.total - film.done} to go)`, () => cap.record({ video: video.id, scene: spoken.find((card) => !card.take).capture.scene }))
-        : made || (state.latest && !fresh && !waiting && approved) ? button("Open the draft", () => ctx.setView("draft", { video: video.id }))
-          : button(approved ? "Approved" : "Make my video", () => approve(), { disabled: Boolean(job) || approved });
-    // replaceChildren writes a null as the word "null": the parts that are not there are left out.
-    shell.top.replaceChildren(...[back,
-      h("div", { class: "sb-which" }, h("b", {}, `Video ${video.n} · ${video.title}`), h("span", {}, status)),
-      draft ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard") : null,
-      !draft && state.latest ? h("button", { class: "btn", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Draft") : null,
-      job?.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null,
-      main].filter(Boolean));
-    if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
-      const counts = Object.entries(list.reduce((sum, scene) => ({ ...sum, [scene.card.source]: (sum[scene.card.source] ?? 0) + 1 }), {})).map(([source, count]) => (source === "film" ? `${count} ${count === 1 ? "line" : "lines"} to camera` : `${count} ${SOURCE[source].toLowerCase()}`)).join(" · ");
-      shell.hint.replaceChildren(...[
-        h("p", { class: "lead" }, state.draft ? "Planned before filming: a stand-in plays you, times are estimated." : state.planned ? "Tap a frame to change it. Nothing renders yet." : "The whole video, card by card."),
-        state.planned ? h("p", {}, h("button", { class: "btn", type: "button", "aria-pressed": String(playing), onclick: togglePlay }, playing ? "Hide the player" : "Play it")) : null,
-        // Before filming, the video can be planned and played on a stand-in.
-        ...(!state.planned && video.kind === "filmed" && left ? (agent.configured
-          ? [h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(job), onclick: planFirst }, "Plan it first"), " ", agreedLine(agent, again))]
-          : [consent(agent, again), pasteAsk(state.asks.draft, { label: "To plan it first, paste into your agent" })]) : []),
-        h("p", { class: "sb-count" }, counts, film.total ? [" · ", h("a", { href: "?view=sheet", onclick: (event) => { event.preventDefault(); ctx.setView("sheet"); } }, `Shot list: ${film.done} of ${film.total} filmed`)] : null),
-        film.total ? more(
-          h("p", {}, "Filmed on another camera? Add the files; they are sorted by what is said."),
-          h("label", { class: "btn" }, "Add camera files", h("input", { type: "file", multiple: true, hidden: true, accept: "video/*,audio/*", onchange: (event) => { problem = "Adding and sorting…"; seen = ""; paint(); cap.sendFootage([...event.target.files]).then(() => { problem = null; }, fail); } })),
-          h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list")),
-          ...(!ctx.tailnet && state.phone_films && state.phone ? [h("p", {}, "Record on your phone: open this with Tailscale on."), phoneCode(state.phone)] : [])) : null,
-        !left && extra ? h("p", { class: "sb-count" }, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
-        // Who makes the video on the button: said here, with the question before any agent is started and the sentence to paste when there is none.
-        ...(left ? [] : [agreedLine(agent, again), consent(agent, again),
-          agent.configured || state.make_model ? null : more(h("p", {}, KEY_HINT)),
-          canRun() ? null : pasteAsk(state.asks.approve)])].filter(Boolean));
+    const agent = state.agent ?? { configured: null, detected: [] };
+    // Only what is under way or went wrong is said; the rest is on the cards.
+    const status = problem ?? (job ? `${job.kind === "agent" ? "Your agent is working" : job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}`
+      : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : draft && arrived ? "Rendered again just now: the changed scene is in the draft." : "");
+    shell.status.replaceChildren(status, job?.stoppable ? h("button", { class: "link", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null);
+    shell.status.className = `sb-status${problem ? " bad" : ""}`;
+    shell.status.hidden = !status;
+    // One main button, and it follows the stage: capture what is yours, then make the video, then approve the draft.
+    const step = draft ? (() => { const done = allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith("Draft approved")); return { step: "approve", label: done ? "Approved" : "Approve", disabled: done }; })() : mainStep(state);
+    const go = step.step === "capture" ? () => capture((state.cards ?? []).find((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take))
+      : step.step === "approve" ? () => approve("draft") : () => approve("storyboard");
+    const stage = (label, on, onclick, enabled = true) => h("button", { class: "sb-stage", type: "button", "aria-current": on ? "step" : null, disabled: !enabled, onclick }, label);
+    const view = (name, label) => h("button", { class: "sb-view", type: "button", title: label, "aria-label": label, "aria-pressed": String(layout === name), onclick: () => { layout = name; try { localStorage.setItem(LAYOUT_KEY, name); } catch { /* not remembered */ } paint(); } }, icon(name));
+    shell.top.replaceChildren(...[
+      h("h1", { class: "sb-title" }, video.title),
+      h("nav", { class: "sb-stages", "aria-label": "Stage" }, stage("Storyboard", !draft, () => ctx.setView("storyboard", { video: video.id })), h("span", { "aria-hidden": "true" }, "·"),
+        stage("Review", draft, () => ctx.setView("draft", { video: video.id }), Boolean(state.latest))),
+      draft ? null : h("div", { class: "sb-views" }, view("grid", "Grid"), view("list", "List")),
+      draft ? null : extras(agent, film),
+      h("button", { class: "btn primary", type: "button", disabled: step.disabled, onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));
+    if (draft) {
+      paintDraft(list, format);
+      const chosen = list.find((scene) => scene.id === selected);
+      shell.side.replaceChildren(...(chosen ? [talk(chosen, list.indexOf(chosen) + 1)] : []));
+    } else {
+      shell.strip.className = `sb-strip ${layout}${format.width > format.height ? " wide" : ""}`;
       const cards = list.map((scene, index) => card(scene, index, format)), order = list.map((scene) => scene.id).join("|");
       for (const sceneId of [...frames.keys()]) if (!list.some((scene) => scene.id === sceneId)) frames.delete(sceneId);
       if (order !== shell.order) { shell.strip.replaceChildren(...cards); shell.order = order; }
+      paintWhole();
     }
-    const chosen = list.find((scene) => scene.id === selected);
-    shell.side.replaceChildren(...(chosen ? [talk(chosen, list.indexOf(chosen) + 1)] : []));
-    if (typing) { input.focus(); input.setSelectionRange(...caret); }
+    if (typing && root.contains(typing)) { typing.focus(); typing.setSelectionRange(...caret); }
   }
 
   async function refresh() {
@@ -364,19 +455,19 @@ function mount(root, ctx, mode) {
   }
 
   const keys = (event) => {
-    if (!state?.cards) return;
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(); return; }
-    if (event.target === input || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+    if (!state?.cards || event.target.closest?.("dialog")) return;
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(event.target.tagName === "TEXTAREA" && event.target.dataset.scene ? event.target.dataset.scene : selected); return; }
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); root.querySelector(".sb-top .btn.primary:not(:disabled)")?.click(); return; }
     if (draft && event.key === " " && event.target.tagName !== "BUTTON") { event.preventDefault(); if (player.paused) player.play().catch(() => {}); else player.pause(); return; }
     const list = scenes(), at = list.findIndex((scene) => scene.id === selected);
-    if (!draft && list[at] && (event.key === "k" || event.key === "K")) return void keep(list[at]);
-    if (!draft && (event.key === "c" || event.key === "C")) { event.preventDefault(); return void input.focus(); }
+    if (event.key === "c" || event.key === "C") { event.preventDefault(); return void boxOf(selected)?.focus(); }
+    if (event.key === "Escape" && !draft && selected) { stopAll(); selected = null; remember({ selected: null }); paint(); return; }
     if (event.key === "ArrowRight" && at < list.length - 1) select(list[at + 1].id);
     else if (event.key === "ArrowLeft" && at > 0) select(list[at - 1].id);
   };
   addEventListener("keydown", keys);
   root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "Reading the storyboard…")));
   refresh();
-  return () => { gone = true; clearTimeout(timer); removeEventListener("keydown", keys); player.pause(); player.removeAttribute("src"); };
+  return () => { gone = true; clearTimeout(timer); removeEventListener("keydown", keys); removeEventListener("message", heard); wide.removeEventListener("change", resized); player.pause(); player.removeAttribute("src"); };
 }
