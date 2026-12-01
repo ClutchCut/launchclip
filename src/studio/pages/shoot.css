@@ -48,7 +48,20 @@ main.home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40p
 .cap.done .n { border-color: var(--good); color: var(--good); } .cap.done .n svg { width: 16px; height: 16px; }
 .cap .what { display: grid; gap: 3px; min-width: 0; } .cap .what b { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .cap .what small { color: var(--dim); font-size: 13px; }
 .cap .btn { white-space: nowrap; }
-@media (max-width: 640px) { .cap { grid-template-columns: 28px minmax(0, 1fr); } .cap > .btn { grid-column: 2; justify-self: start; } }
+.cap-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+.cap.loose .btn.primary { white-space: normal; text-align: left; max-width: 100%; }
+.cap.loose { border-color: var(--accent); background: #1f1a0d; } .cap.loose .n { border-color: var(--accent); color: var(--accent); }
+.cap.live { border-color: #e5484d; } .cap .rec { background: #e5484d; border-color: #e5484d; color: #fff; }
+.cap-takes, .cap > video, .cap > audio { grid-column: 2 / -1; }
+.cap > video, .cap > audio { width: 100%; max-height: 46vh; border-radius: 8px; background: #000; }
+.cap-takes { display: grid; gap: 4px; }
+.cap .take { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--dim); }
+.cap .take span { flex: 1; min-width: 140px; } .cap .take.used span { color: var(--text); } .cap .btn.quiet svg { width: 11px; height: 11px; }
+.cap .mark.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.make-end { display: grid; gap: 8px; justify-items: start; max-width: 760px; } .make-end .big { min-height: 54px; padding: 0 28px; font-size: 17px; border-radius: 12px; }
+.make-end .fine { color: var(--faint); font-size: 13px; } .make-end .blocked { color: var(--accent); font-size: 13px; }
+.sb-pick { max-width: min(100%, 320px); }
+@media (max-width: 640px) { .cap { grid-template-columns: 28px minmax(0, 1fr); } .cap-actions { grid-column: 2; justify-content: flex-start; } }
 .more summary { cursor: pointer; color: var(--faint); font-size: 13px; } .more[open] summary { margin-bottom: 6px; } .more p, .more code { color: var(--dim); font-size: 13px; }
 .ask small { color: var(--faint); font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; }
 .ask p { margin: 0 0 6px; font-size: 15px; color: var(--text); }

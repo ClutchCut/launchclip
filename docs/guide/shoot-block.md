@@ -243,11 +243,15 @@ app, or start the studio with `--tailscale` and record in the phone's browser
 launchclip studio my-block
 ```
 
-The studio's **Shoot** section opens on the block's **Overview**: the five
-steps (ideas, plan, film, sort footage, make and review), where each stands,
-and one highlighted next thing to do (`Enter` does it). **Film** offers the
-two ways to film side by side. **Open the teleprompter** takes the whole
-window:
+The studio's **Shoot** section has three steps, in the order you work:
+**Storyboard** (each video as cards: what is said, what is on screen, how it
+is captured), **Capture** and **Review**. A line along the top says where each
+stands (Storyboard ✓ · Capture 2 of 3 · Review). **Capture** is one numbered
+list of everything to capture. B-roll on a computer has **Capture screen**:
+the browser asks which window, tab or screen, and the recording is filed
+under that shot when you press Stop. Every item has **Add file**. **Record**
+on a line to camera opens the teleprompter on that line, and it takes the
+whole window:
 
 1. Press `Space` to turn on the camera. The browser asks once for the camera
    and microphone. The picture fills the window, behind the lines, darkened
@@ -342,7 +346,7 @@ may be a mishearing.
 **Started a scene again?** When a take holds two attempts at its scene (you
 stumble, stop, and start the scene from its first words), the attempt that
 says the scene best is kept and the other is cut off. The report and the
-Takes view say which was dropped and what it said. A stumble you correct
+Capture step say which was dropped and what it said. A stumble you correct
 mid-sentence, without going back to the start of the scene, is left in the
 take: the recording edit inside `launchclip shoot make` removes repeated
 phrases and false starts, as it does for any raw recording. Takes recorded in
@@ -359,7 +363,7 @@ launchclip shoot assign my-block t9 feed/broll/b1  # a B-roll request
 launchclip shoot assign my-block t8 none           # leave it out
 ```
 
-or open the **Takes** view of `launchclip studio my-block`, play each one and
+or open the **Capture** step of `launchclip studio my-block`, play each one and
 choose where it goes.
 
 **Which take is used.** The last take of a scene, the same way the recording
@@ -450,7 +454,7 @@ Each project gets its joined recording (or voiceover), any B-roll and a
 agent then makes each video in its folder the way it makes any video from a
 recording.
 
-In the studio this is the main way: **Make** on the Overview hands the block
+In the studio this is the main way: **Make the video** at the end of Capture hands the block
 to your own agent, after asking once and showing the command it starts
 ([The studio](studio.md#your-agent-started-from-the-page)). With no agent on
 the computer the page gives you the sentence to paste into yours.
@@ -490,7 +494,7 @@ any stage, so a round of changes takes seconds.
 
 ## The draft and its timeline
 
-A rendered video opens from **Drafts** with **Open the draft**: the video,
+A rendered video opens from **Review** with **Open the draft**: the video,
 what the selected scene holds (your take, the graphic, anything over it, the
 captions), and a timeline with a row for scenes, one for graphics and one for
 the voice. Click a block to open that scene, click empty time to move there,
