@@ -40,6 +40,22 @@ export function consent(agent, { changed, showError }) {
         h("p", {}, `${entry.allows} It works in this block's folder. LaunchClip needs no key for it and sends nothing anywhere. Another command: launchclip studio --agent "<command>". You can take the yes back at any time.`)))));
 }
 
+/**
+ * The same question as a small dialog, asked when Make or Send is pressed with no agent agreed: never a card on the page.
+ * With no agent found, the sentence to paste instead. → a promise of true after a yes, false when closed.
+ */
+export function askAgent(agent, { showError, paste }) {
+  return new Promise((resolve) => {
+    let yes = false;
+    const close = h("button", { class: "btn quiet", type: "button", onclick: () => dialog.close() }, "Not now");
+    const body = agent.detected.length ? consent(agent, { showError, changed: () => { yes = true; dialog.close(); } })
+      : h("div", { class: "ask" }, pasteAsk(paste, { label: "No agent found here. Paste into yours" }), more(h("p", {}, KEY_HINT)));
+    const dialog = h("dialog", { class: "agent-ask", onclose: () => { dialog.remove(); resolve(yes); } }, body, close);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 /** One line under a button: which command runs, and a way to take the yes back. */
 export function agreedLine(agent, { changed, showError }) {
   if (!agent.configured) return null;

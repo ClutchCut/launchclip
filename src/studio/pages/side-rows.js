@@ -10,7 +10,7 @@ export function videoStatus(video, project) {
   return [video.state === "ready" ? "Ready to make" : "Storyboard", "storyboard", false];
 }
 
-/** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page}] from what the APIs said. */
+/** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page, note}] from what the APIs said. note: the block's name, only when two rows share a title. */
 export function sideRows(blocks, overviews, projects) {
   const inBlock = (key) => blocks.some((block) => key.startsWith(block.key === "." ? "videos/" : `${block.key}/videos/`));
   const rows = blocks.flatMap((block, index) => {
@@ -27,7 +27,8 @@ export function sideRows(blocks, overviews, projects) {
   for (const project of projects.filter((entry) => !inBlock(entry.key))) {
     rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}` });
   }
-  return rows;
+  const count = (title) => rows.filter((row) => row.title === title).length;
+  return rows.map((row) => ({ ...row, note: row.block && count(row.title) > 1 ? row.block : null }));
 }
 
 /** Which row the address ({pathname, search}) is on. */
