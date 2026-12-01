@@ -1803,13 +1803,13 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip shoot list <block> [--json]             # one shot list for the whole block, ordered by setup, with a time estimate; writes SHOT-LIST.md
   ```
 
-- `shoot draft`:
+- `shoot draft`: Plan a filmed video before anything is filmed. NARRATION.json gets the script's words at the plan's pace (2.5 words a second, a breath after each sentence) and assets/recording.mp4 a stand-in presenter as long as the script: your own presenter clip from the studio gallery, else a drawn one. Write storyboard.json on them and run launchclip finish <project> --plan-only; the studio's storyboard plays it. No model is called and nothing is rendered. A real recording in the project is never replaced.
 
   ```text
   launchclip shoot draft <block> --only <id>[,<id>] [--json] # plan a filmed video before filming: the script's words at an estimated pace in NARRATION.json and a stand-in presenter in assets/recording.mp4, for storyboard.json and finish --plan-only; free, nothing rendered
   ```
 
-- `shoot retime`:
+- `shoot retime`: Move a video planned before filming onto its cut take, once NARRATION.json holds the words as said (launchclip edit-recording). Every scene, section and hidden caption stretch in storyboard.json follows the real words; base.edl points at the cut; the scenes keep their ids, so notes on them stay.
 
   ```text
   launchclip shoot retime <block> --only <id>[,<id>] [--json] # move a video planned before filming onto its cut take: every scene time in storyboard.json follows the real words in NARRATION.json; scenes and notes carry over
