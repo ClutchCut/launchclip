@@ -7,15 +7,15 @@ const LINES = 40;
 export function createShootJobs() {
   const jobs = new Map(), stops = new Map();
   return {
-    /** Start run(log, control) for a block unless one is running; a run that can be stopped sets control.stop. → the job as get() gives it */
-    start(block, kind, run) {
+    /** Start run(log, control) for a block unless one is running; a run that can be stopped sets control.stop; then() is called once it ends. → the job as get() gives it */
+    start(block, kind, run, { then } = {}) {
       const current = jobs.get(block);
       if (current?.running) return this.get(block);
       const job = { kind, running: true, started: new Date().toISOString(), finished: null, lines: [], result: null, error: null, stoppable: false };
       const control = { set stop(fn) { stops.set(block, fn); job.stoppable = true; } };
       jobs.set(block, job);
       const log = (line) => { job.lines.push(String(line).slice(0, 300)); if (job.lines.length > LINES) job.lines.shift(); };
-      Promise.resolve().then(() => run(log, control)).then((result) => { job.result = result ?? null; }, (error) => { job.error = String(error?.message ?? error).split("\n").slice(0, 12).join("\n"); }).finally(() => { job.running = false; job.stoppable = false; job.finished = new Date().toISOString(); stops.delete(block); });
+      Promise.resolve().then(() => run(log, control)).then((result) => { job.result = result ?? null; }, (error) => { job.error = String(error?.message ?? error).split("\n").slice(0, 12).join("\n"); }).finally(() => { job.running = false; job.stoppable = false; job.finished = new Date().toISOString(); stops.delete(block); then?.(); });
       return this.get(block);
     },
     /** Whether a job is running for the block. */

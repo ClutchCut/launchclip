@@ -73,6 +73,20 @@ function mount(root, ctx, mode) {
     : (state?.cards ?? []).map((card) => ({ id: card.scene ?? card.id, start: card.start, end: card.end, label: card.source === "film" ? card.says : card.shows, module: SOURCE[card.source], track: 0, card })));
   const allNotes = () => state?.notes ?? project?.notes ?? [];
   const notesOf = (scene) => allNotes().filter((note) => note.scene === scene.id && note.mark === "change");
+  // Where a scene's unanswered note stands: the running agent is on it (it was there when the run began), it waits for the next run, or neither.
+  const busyOf = (scene) => {
+    const open = notesOf(scene).filter((note) => note.status === "open" && !note.reply);
+    if (!open.length) return null;
+    const job = state.job?.running && state.job.kind === "agent" ? state.job : null;
+    if (!job) return "waiting";
+    return open.some((note) => note.created <= job.started) ? "working" : "queued";
+  };
+  const busyLine = (scene) => {
+    const busy = busyOf(scene);
+    if (busy === "working") return h("p", { class: "sb-wait", role: "status" }, h("span", { class: "js-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), " Working on it");
+    if (busy === "queued") return h("p", { class: "sb-wait", role: "status" }, "Queued: next, after the change under way");
+    return busy === "waiting" ? h("p", { class: "sb-wait" }, "With your agent…") : null;
+  };
   const changesOf = (scene) => (state?.changes ?? []).filter((change) => change.scenes.includes(scene.id));
 
   function select(sceneId) {
@@ -216,7 +230,7 @@ function mount(root, ctx, mode) {
       h("small", { class: "sb-state" }, WHO[card.state] ?? `${card.state[0].toUpperCase()}${card.state.slice(1)}`),
       change ? h("p", { class: "sb-changed" }, "Changed · ", h("button", { class: "link", type: "button", title: "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo")) : null,
       last ? h("p", { class: "sb-mine" }, last.note) : null,
-      last ? h("p", { class: last.reply ? "sb-reply" : "sb-wait" }, last.reply ?? (last.open ? "With your agent…" : "")) : null,
+      last?.reply ? h("p", { class: "sb-reply" }, last.reply) : busyLine(scene),
       more(
         h("p", {}, `On screen: ${card.shows}`),
         card.how ? h("p", {}, `${card.source === "film" ? "How" : "Why"}: ${card.how}`) : null,
@@ -233,8 +247,8 @@ function mount(root, ctx, mode) {
   function card(scene, index, format) {
     let held = frames.get(scene.id);
     if (!held) {
-      held = { frame: h("span", { class: "sb-frame" }), title: h("b", {}), flag: h("small", { class: "sb-flag" }), info: h("div", { class: "sb-info" }), actions: h("div", { class: "sb-cap" }), input: noteBox(scene.id), key: null };
-      held.btn = h("button", { class: "sb-scene", type: "button", onclick: () => tap(scene.id) }, held.frame, held.title, held.flag);
+      held = { frame: h("span", { class: "sb-frame" }), badge: h("span", { class: "sb-busy", hidden: true }), title: h("b", {}), flag: h("small", { class: "sb-flag" }), info: h("div", { class: "sb-info" }), actions: h("div", { class: "sb-cap" }), input: noteBox(scene.id), key: null };
+      held.btn = h("button", { class: "sb-scene", type: "button", onclick: () => tap(scene.id) }, held.frame, held.badge, held.title, held.flag);
       held.send = h("button", { class: "btn", type: "button", onclick: () => send(scene.id) }, "Send", h("kbd", {}, "⌘↵"));
       held.el = h("div", { class: "sb-card" }, held.btn, held.info, held.actions, h("div", { class: "sb-say" }, held.input, held.send));
       frames.set(scene.id, held);
@@ -243,16 +257,18 @@ function mount(root, ctx, mode) {
     held.scene = scene; held.take = take;
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
-    const key = need ? `need|${scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : live ? `${scene.start}|${scene.end}|${version}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
+    // Planned, every card is that moment of the video itself (the cut, the level, the stand-in where a recording is still to come), so the card and the video agree.
+    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? "need" : ""}` : need ? `need|${scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
     if (held.key !== key) {
       stopIn(held);
       held.iframe = null; held.ready = false;
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
-      held.frame.replaceChildren(need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
+      const capturing = need ? (scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
+      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
+        : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
-          : live ? (held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" }))
-            : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows)));
+            : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows))]));
       held.key = key;
     }
     const open = scene.id === selected, shown = open || layout === "list";
@@ -268,7 +284,11 @@ function mount(root, ctx, mode) {
     const name = scene.label || saidIn(state.words, scene.start, scene.end).split(" ").slice(0, 6).join(" ");
     held.title.textContent = `${index + 1}${name ? ` · ${name}` : ""}`;
     // On a closed card, one word on what it waits for.
-    held.flag.textContent = changed ? "Changed" : waiting ? "With your agent" : need ? "" : WHO[scene.card.state] ?? "";
+    // Over the picture while the agent works on this scene, or while a note waits its turn.
+    const busy = busyOf(scene);
+    held.badge.hidden = busy !== "working" && busy !== "queued";
+    held.badge.replaceChildren(...(busy === "working" ? [h("span", { class: "js-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), "Working"] : busy === "queued" ? ["Queued"] : []));
+    held.flag.textContent = busy === "working" ? "Working on it" : busy === "queued" ? "Queued" : changed ? "Changed" : waiting ? "With your agent" : need ? "" : WHO[scene.card.state] ?? "";
     held.flag.className = `sb-flag${changed || waiting ? "" : " quiet"}`;
     return held.el;
   }
@@ -285,7 +305,7 @@ function mount(root, ctx, mode) {
     const said = saidIn(state.words, scene.start, scene.end);
     const thread = notesOf(scene).flatMap((note) => [
       h("p", { class: "sb-mine" }, note.note),
-      note.reply ? h("p", { class: "sb-reply" }, note.reply) : h("p", { class: "sb-wait", role: "status" }, "With your agent…")
+      note.reply ? h("p", { class: "sb-reply" }, note.reply) : busyLine(scene)
     ]);
     const change = newestChange(state.changes, scene.id);
     return h("aside", { class: "sb-talk" },
