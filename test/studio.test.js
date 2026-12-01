@@ -48,7 +48,7 @@ test("safeJoin keeps a path inside its root and away from dot files", () => {
 });
 
 test("the studio serves a project's renders and nothing else of it", async (t) => {
-  const { workspace } = await project();
+  const { workspace, dir } = await project();
   const studio = await startStudio(workspace, { port: 0, open: false });
   t.after(() => studio.close());
   assert.match(studio.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
@@ -70,7 +70,10 @@ test("the studio serves a project's renders and nothing else of it", async (t) =
   const detail = (await get("/api/project?p=demo")).json;
   assert.equal(detail.latest.path, "renders/draft.mp4");
   assert.deepEqual(detail.scenes.map((scene) => [scene.id, scene.start, scene.end, scene.label]), [["s1", 0, 3, "Hello"], ["s2", 3, 6, ""]]);
-  assert.deepEqual((await get("/api/projects")).json.projects.map((entry) => [entry.key, entry.open]), [["demo", 0]]);
+  assert.deepEqual((await get("/api/projects")).json.projects.map((entry) => [entry.key, entry.open, entry.drafts, entry.approved]), [["demo", 0, 1, false]]);
+  // A draft approved on its Review step is Approved in the sidebar.
+  await addNote(dir, { note: "Draft approved.", mark: "approve" });
+  assert.equal((await get("/api/projects")).json.projects[0].approved, true);
 
   // Another site's name pointed at this port is refused, reads included.
   assert.equal((await get("/api/projects", { headers: { Host: "evil.example" } })).status, 403);

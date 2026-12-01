@@ -1,20 +1,21 @@
 // The Shoot section of the studio: one block (a sitting of several videos)
 // at a time. This file is the shell every device gets: the block's row under
-// the studio's bar, the cue cards (one scene a screen) and the shot list
+// its own header, the cue cards (one scene a screen) and the shot list
 // (the whole block on a page that prints). The views that change things
 // (Storyboard, Capture with the teleprompter, Review) are loaded on the
 // computer running the studio and the person's own devices on the tailnet;
 // another device is given the cue cards.
 import { h, icon } from "/static/dom.js";
 
-const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
+const root = document.getElementById("root"), blockbar = document.getElementById("blockbar");
 const query = new URLSearchParams(location.search);
 // The three steps, in the order the person works, and the views inside them.
 const STEPS = [["storyboard", "Storyboard"], ["capture", "Capture"], ["review", "Review"]];
 const LOCAL_VIEWS = ["storyboard", "capture", "review", "teleprompter", "draft"], ANY_VIEWS = ["cards", "sheet"];
 // What the server says this device may use: every page and action, or the cue cards and the shot list only.
 const full = () => data?.access === "full";
-let data = null, progress = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
+// side: the studio's sidebar, on the devices that get the whole studio.
+let side = null, data = null, progress = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
 
 export const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 const store = {
@@ -43,7 +44,7 @@ function settleView() {
   else if (!allowed.includes(view)) view = full() ? "storyboard" : "cards";
 }
 
-// The block's own row, under the studio's bar: which block, where it stands, and its places.
+// The block's own row, its header: which block, where it stands, and its places.
 function paintBlockbar(state) {
   if (!data?.block) { blockbar.hidden = true; return; }
   const tab = (id, label, on = view === id) => h("a", { href: `?b=${encodeURIComponent(data.block.key)}&view=${id}`, "aria-current": on ? "page" : null, onclick: (event) => { event.preventDefault(); setView(id); } }, label);
@@ -167,7 +168,7 @@ function paintSheet() {
 const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "12px 20px 0" } }, error.message)); };
 
 // What the views loaded on the computer are given: the block, how to move, and how to say where the block stands.
-const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, setProgress, showError, reload: load, bar, blockbar });
+const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, setProgress, showError, reload: load, blockbar });
 
 function paint() {
   // Leaving a view lets go of what it held (the camera, a timer).
@@ -175,8 +176,8 @@ function paint() {
   leave = null;
   // The teleprompter takes the whole window: nothing on screen but the lines and the take.
   const full = view === "teleprompter";
-  bar.hidden = full;
   document.body.classList.toggle("full", full);
+  side?.mark();
   paintBlockbar();
   if (full) blockbar.hidden = true;
   const mount = (file, name) => { const wanted = view; import(file).then((module) => { if (view === wanted) leave = module[name](root, context()) ?? null; }).catch(showError); };
@@ -208,13 +209,12 @@ async function load() {
   data = await response.json();
   if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
   // Another device is given the cue cards and the sheet only: the studio's other pages stay on the computer.
-  if (!full()) { document.getElementById("home").removeAttribute("href"); document.getElementById("sections").hidden = true; document.body.classList.add("remote"); }
-  if (data.blocks.length > 1 && full()) {
-    picker.hidden = false;
-    picker.replaceChildren(...data.blocks.map((block) => h("option", { value: block.key, selected: block.key === data.block?.key }, block.name)));
-    picker.onchange = () => { location.search = `?b=${encodeURIComponent(picker.value)}`; };
-  }
+  if (!full()) document.body.classList.add("remote");
+  // Loaded only here: another device is not served the sidebar or what it reads.
+  else if (!side) import("/static/side.js").then((module) => { side = module; module.mountSide(); }).catch(() => {});
   if (!data.block) { blockbar.hidden = true; empty(); return; }
+  // The address names the block, so the sidebar shows which one this is.
+  if (!key) { const url = new URL(location.href); url.searchParams.set("b", data.block.key); history.replaceState(null, "", url); }
   sheet = data.block.sheet ?? null;
   document.title = `${sheet?.title ?? data.block.name} · Shoot`;
   if (sheet) {

@@ -239,10 +239,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
         // A device on the tailnet has the Shoot pages in full and is told it is one, so the page does not offer the gallery and review it would be refused.
         const access = remote ? "list" : "full";
-        if (!block) return json(response, 200, { local: !remote, access, tailnet: viaTailnet, blocks: list, block: null });
+        // phone: where the person's phone opens the studio, when Tailscale serves it.
+        const phone = tailnet?.origin ?? null;
+        if (!block) return json(response, 200, { local: !remote, access, tailnet: viaTailnet, phone, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
         const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
-        return json(response, 200, { local: !remote, access, tailnet: viaTailnet, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
+        return json(response, 200, { local: !remote, access, tailnet: viaTailnet, phone, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
       if (route === "/api/shoot/overview") {
         // The block home: where the block is, what to do next, and what a long job is saying.
@@ -316,8 +318,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const all = await findProjects(workspace);
         return json(response, 200, { workspace: path.basename(workspace), projects: await Promise.all(all.map(async ({ key, dir }) => {
           const notes = await readNotes(dir).catch(() => ({ notes: [] }));
-          const latest = (await renders(dir))[0] ?? null;
-          return { key, name: key === "." ? path.basename(dir) : key, latest, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
+          const files = await renders(dir);
+          // Approved: the person approved a draft on the Review step (its approval note).
+          const approved = notes.notes.some((note) => note.mark === "approve" && !note.scene && String(note.note).startsWith("Draft approved"));
+          return { key, name: key === "." ? path.basename(dir) : key, latest: files[0] ?? null, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
         })) });
       }
       if (route === "/api/project") {

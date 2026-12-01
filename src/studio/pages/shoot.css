@@ -60,7 +60,6 @@ main.home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40p
 .cap .mark.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .make-end { display: grid; gap: 8px; justify-items: start; max-width: 760px; } .make-end .big { min-height: 54px; padding: 0 28px; font-size: 17px; border-radius: 12px; }
 .make-end .fine { color: var(--faint); font-size: 13px; } .make-end .blocked { color: var(--accent); font-size: 13px; }
-.sb-pick { max-width: min(100%, 320px); }
 @media (max-width: 640px) { .cap { grid-template-columns: 28px minmax(0, 1fr); } .cap-actions { grid-column: 2; justify-content: flex-start; } }
 .more summary { cursor: pointer; color: var(--faint); font-size: 13px; } .more[open] summary { margin-bottom: 6px; } .more p, .more code { color: var(--dim); font-size: 13px; }
 .ask small { color: var(--faint); font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; }
@@ -269,7 +268,6 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
   .tp-side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; } .tp-top > b { display: none; }
 }
 @media (max-width: 640px) {
-  .shoot:not(.remote) .bar .brand span { display: none; }
   .blockbar { padding: 8px 14px; } .blockbar .tabs { width: 100%; } .blockbar .tabs a { flex: 1; text-align: center; }
   .progress { padding: 8px 14px 0; }
   .steps { padding-inline: 14px; } .steps .btn kbd, .tp-buttons kbd { display: none; }
@@ -281,7 +279,8 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 @media print {
   :root { color-scheme: light; --bg: #fff; --surface: #fff; --raised: #fff; --line: #c9c9c9; --line-soft: #ddd; --text: #000; --dim: #333; --faint: #666; --accent: #000; --info: #000; }
   html, body { background: #fff; }
-  .bar, .blockbar, .sheet-top .btn { display: none; }
+  .bar, .blockbar, .sheet-top .btn, .sidebar, .side-top { display: none; }
+  body { padding-left: 0 !important; }
   .sheet { max-width: none; padding: 0; }
   .sheet section { break-before: page; margin-top: 0; }
   .sheet article blockquote { font-size: 15pt; }
@@ -386,11 +385,7 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 @media (max-width: 760px), (max-height: 500px) and (max-width: 950px) {
   .shoot { --pin: calc(12px + env(safe-area-inset-bottom)); }
   .shoot kbd { display: none; }
-  /* The bars: one row for the studio, one for the block, and the block's places in a row that scrolls sideways */
-  .shoot .bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 12px; }
-  .shoot .bar .brand { flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-  .shoot:not(.remote) .bar .brand span { display: none; }
-  .shoot .bar { gap: 4px; } .shoot .bar .tabs { flex: none; } .shoot .bar .tabs a { padding-inline: 8px; } .shoot .bar .picker { flex: 1; min-width: 96px; max-width: none; min-height: 44px; font-size: 15px; }
+  /* The block's row, and its places in a row that scrolls sideways */
   .shoot .tabs a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 12px; font-size: 14.5px; }
   .blockbar { padding: 8px 12px 0; gap: 6px; }
   .blockbar .which { flex-basis: 100%; gap: 0 12px; } .blockbar .which b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -445,9 +440,8 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 }
 /* A phone on its side: the bars scroll away with the page so what is left of the height is the page's */
 @media (max-height: 500px) and (max-width: 950px) {
-  .shoot .bar, .blockbar { position: static; }
+  .blockbar { position: static; }
   /* The height is what is scarce: the block's name and its places share one row. */
-  .shoot .bar { padding-block: 2px; }
   .blockbar { flex-wrap: nowrap; padding: 0 12px; gap: 12px; } .blockbar .which { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .blockbar .which span { overflow: hidden; text-overflow: ellipsis; }
   .blockbar .tabs { width: auto; margin: 0; padding: 0; flex: none; }
   .sb-top { padding-block: 2px; }

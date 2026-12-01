@@ -148,10 +148,12 @@ test("through Tailscale the studio answers its tailnet name over HTTPS with the 
 
   // The Shoot pages, what they load, the block and its takes.
   // The page, every file it loads as its views open, and the data those views ask for.
-  for (const target of ["/shoot", "/static/shoot.js", "/static/shoot.css", "/static/dom.js", "/static/studio.css", "/static/record.js", "/static/teleprompter-logic.js", "/static/qr.js", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/shoot-storyboard.js",
+  for (const target of ["/shoot", "/static/shoot.js", "/static/shoot.css", "/static/dom.js", "/static/studio.css", "/static/record.js", "/static/teleprompter-logic.js", "/static/qr.js", "/static/shoot-home.js", "/static/shoot-takes.js", "/static/shoot-storyboard.js", "/static/side.js", "/static/side-rows.js",
     "/api/shoot/takes?b=week", "/api/shoot/overview?b=week", "/api/shoot/job?b=week", "/api/shoot/storyboard?b=week&v=feed"]) assert.equal((await phone(target)).status, 200, target);
   const data = (await phone("/api/shoot?b=week")).json;
-  assert.deepEqual([data.access, data.local, data.tailnet, data.block.key], ["full", true, true, "week"]);
+  assert.deepEqual([data.access, data.local, data.tailnet, data.block.key, data.phone], ["full", true, true, "week", origin]);
+  // The computer is told the phone's address too: the sidebar's Film on phone.
+  assert.equal((await request(studio.port, "/api/shoot?b=week")).json.phone, origin);
   // The project behind a video of the block is reached (it is not there until the video is made: 404, not 403); a preview and a take's file likewise.
   for (const target of ["/api/project?p=week/videos/feed", "/media/renders/draft.mp4?p=week/videos/feed", "/shoot/sb/week/feed/index.html", "/shoot/take/t99?b=week"]) assert.equal((await phone(target)).status, 404, target);
   assert.equal((await phone("/api/shoot/overview?b=week")).json.phone, `${origin}/shoot?b=week`);
