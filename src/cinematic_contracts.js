@@ -1,3 +1,5 @@
+import { HOOK_KINDS, HOOK_TEXT_MAX_WORDS, hookWords } from "@launchclip/core/hook.mjs";
+
 export const CINEMATIC_CONCEPT_SET_VERSION = "launchclip.cinematic-concept-set.v1";
 export const CINEMATIC_CONCEPT_JUDGMENT_VERSION = "launchclip.cinematic-concept-judgment.v1";
 export const CINEMATIC_TOURNAMENT_VERSION = "launchclip.cinematic-tournament.v1";
@@ -20,6 +22,15 @@ const CONCEPT_BEAT_SCHEMA = strictObject({
   sound_opportunity: string
 });
 
+// One three-part hook (kit/core/hook.mjs, docs/FORMATS_CATALOGUE_RFC.md §5).
+export const HOOK_OPTION_SCHEMA = strictObject({
+  visual: strictObject({ kind: { type: "string", enum: [...HOOK_KINDS.visual] }, describe: string }),
+  spoken: strictObject({ kind: { type: "string", enum: [...HOOK_KINDS.spoken] }, line: string }),
+  text: strictObject({ kind: { type: "string", enum: [...HOOK_KINDS.text] }, words: string }),
+  agree: string
+});
+export const HOOK_OPTION_COUNT = 3;
+
 const CONCEPT_CANDIDATE_SCHEMA = strictObject({
   id,
   title: string,
@@ -29,6 +40,7 @@ const CONCEPT_CANDIDATE_SCHEMA = strictObject({
     proof_tease: string,
     promised_payoff: string
   }),
+  hook_options: { type: "array", minItems: HOOK_OPTION_COUNT, maxItems: HOOK_OPTION_COUNT, items: HOOK_OPTION_SCHEMA },
   audience_tension: string,
   thesis: string,
   narrative_engine: { type: "string", enum: ["reveal", "transformation", "investigation", "contrarian-proof", "countdown", "before-after", "cause-and-effect"] },
@@ -60,8 +72,10 @@ const CONCEPT_EVALUATION_SCHEMA = strictObject({
     visual_originality: score,
     motion: score,
     sound: score,
-    feasibility: score
+    feasibility: score,
+    agreement: score
   }),
+  hook_pick: { type: "integer", minimum: 0, maximum: HOOK_OPTION_COUNT - 1 },
   penalties: strictObject({
     genericism: score,
     slideshow_risk: score,
@@ -156,15 +170,17 @@ export const CINEMATIC_STORY_EDIT_SCHEMA = strictObject({
 });
 
 const SCORE_WEIGHTS = Object.freeze({
-  scroll_stop: 16,
+  scroll_stop: 13,
   promise_clarity: 11,
   audience_fit: 10,
   causality: 10,
   proof: 12,
-  visual_originality: 16,
+  visual_originality: 14,
   motion: 10,
   sound: 5,
-  feasibility: 10
+  feasibility: 10,
+  // The hook's visual, spoken line and on-screen words point at one thing.
+  agreement: 5
 });
 
 const PENALTY_WEIGHTS = Object.freeze({ genericism: 0.8, slideshow_risk: 1, clickbait_or_unsupported: 1.5 });
@@ -193,10 +209,17 @@ export function createCinematicTournament(conceptSet, judgment) {
     selected_id: selectedId,
     selection: {
       judge_recommended_id: judgment.recommended_id,
+      hook: pickedHook(conceptSet.candidates.find((candidate) => candidate.id === selectedId), evaluations[0]),
       rationale: judgment.selection_rationale,
       required_improvements: evaluations.find((entry) => entry.candidate_id === selectedId)?.required_improvements ?? []
     }
   };
+}
+
+/** The three-part hook the judge picked for a candidate, or null (an older concept set has none). */
+export function pickedHook(candidate, evaluation) {
+  const options = Array.isArray(candidate?.hook_options) ? candidate.hook_options : [];
+  return options[Number.isInteger(evaluation?.hook_pick) ? evaluation.hook_pick : 0] ?? options[0] ?? null;
 }
 
 export function validateConceptSet(value, context = {}) {
@@ -218,6 +241,11 @@ export function validateConceptSet(value, context = {}) {
     if (!beats.some((beat) => beat.role === "proof")) errors.push(`candidates[${index}] must contain a proof beat`);
     if (!beats.some((beat) => beat.role === "payoff" || beat.role === "closing")) errors.push(`candidates[${index}] must contain a payoff or closing beat`);
     if (wordCount(candidate.hook?.spoken_line) > 18) errors.push(`candidates[${index}].hook.spoken_line must be 18 words or fewer`);
+    for (const [option, hook] of (candidate.hook_options ?? []).entries()) {
+      if (hookWords(hook?.text?.words).length > HOOK_TEXT_MAX_WORDS) errors.push(`candidates[${index}].hook_options[${option}].text.words must be ${HOOK_TEXT_MAX_WORDS} words or fewer`);
+      if (wordCount(hook?.spoken?.line) > 18) errors.push(`candidates[${index}].hook_options[${option}].spoken.line must be 18 words or fewer`);
+    }
+    if (new Set((candidate.hook_options ?? []).map((hook) => `${hook?.visual?.kind}/${hook?.spoken?.kind}`)).size < Math.min(2, candidate.hook_options?.length ?? 0)) errors.push(`candidates[${index}].hook_options must try at least two different kinds of opening`);
     uniqueField(errors, beats, "id", `candidates[${index}] beat ids`);
     for (const [beatIndex, beat] of beats.entries()) {
       checkReferences(errors, `candidates[${index}].causal_beats[${beatIndex}].evidence_ids`, beat.evidence_ids, context.evidenceIds);

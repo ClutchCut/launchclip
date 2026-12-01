@@ -9,7 +9,7 @@ import { validateCinematicStory, validateConceptJudgment, validateConceptSet } f
 import { CONCEPT_PATHS, STORY_SPINE_SECONDS, conceptEvidence, conceptIntake, conceptsMode, storyOutlineSection, storyScriptSection, storySeconds } from "../src/make/concept_story.js";
 import { runMake } from "../src/make/index.js";
 import { makeOptionsFromFlags } from "../src/make/options.js";
-import { CONCEPT_SCHEMAS, fakeConcepts, fakeJudgment, fakeStory, withConcepts } from "./helpers/concept_fakes.js";
+import { CONCEPT_SCHEMAS, fakeConcepts, fakeHookOptions, fakeJudgment, fakeStory, withConcepts } from "./helpers/concept_fakes.js";
 import { PROMPT, assetsDir, fakeFinish, fakeInventory, fakeModel } from "./helpers/make_fakes.js";
 
 const usage = { input_tokens: 3000, output_tokens: 900, total_tokens: 3900 };
@@ -81,7 +81,7 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   assert.match(script, /## Story \(five concepts were judged/);
   assert.match(script, /Concept: The ledger that closes itself 2\./);
   assert.match(script, /- hook: Beat1/);
-  assert.deepEqual(report.concept.selected, { id: "concept-2", title: "The ledger that closes itself 2", hook: "Payouts hide mismatch number 2.", engine: "transformation" });
+  assert.deepEqual(report.concept.selected, { id: "concept-2", title: "The ledger that closes itself 2", hook: "Payouts hide mismatch number 2.", engine: "transformation", hook_parts: fakeHookOptions(2)[1] });
   assert.equal(report.concept.status, "done");
   assert.equal(report.concept.candidates, 5);
   assert.equal(report.concept.story_beats, 8);
@@ -95,6 +95,14 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   const brief = await readFile(path.join(project, "BRIEF.md"), "utf8");
   assert.match(brief, /## Concept \(five were judged and this one won/);
   assert.match(brief, /Visual metaphor: A ledger that folds shut 2/);
+  // The judged three-part hook: the writer gets the line and the words, the planner the first frame, and both files keep it.
+  const hook = fakeHookOptions(2)[1];
+  assert.deepEqual(JSON.parse(seen[2].input).selected_hook, hook);
+  assert.match(script, /Opening line \(personal-stake\): Your payouts 2 hide a mismatch/);
+  assert.match(script, /On screen by 0\.5 s \(question, 8 words or fewer\): Where did this payout go\?/);
+  assert.match(brief, /First frame \(the-thing-itself\): Payout 2 pinned beside its invoice/);
+  assert.deepEqual(JSON.parse(await readFile(path.join(project, "STORY.json"), "utf8")).hook, hook);
+  assert.deepEqual(JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8")).hook, hook);
 
   // A rerun reuses the concepts, the story and the script: no model call for any of them.
   const before = seen.length;
