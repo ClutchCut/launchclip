@@ -2,11 +2,94 @@
 
 **Describe your video. Drop in your stuff. Get the finished video.**
 
-LaunchClip turns one prompt, plus whatever you have (a logo, a product demo, screenshots, a talking-head clip, a voiceover), into a fully edited, designed, scored and captioned video. Not a draft or a timeline: a video you can post.
+One prompt, plus whatever you have (a logo, a product demo, a talking-head clip), becomes an edited, designed, scored and captioned video. It runs on your machine with the AI subscription you already pay for. Open source, MIT.
 
-Built for founders launching a product, and anyone who'd rather ship than spend a week in an editor.
+![Nine themes and seven effects around a presenter, all made by LaunchClip](docs/images/hero.jpg)
 
----
+| ![A raw take beside the edited Short](docs/images/before-after.jpg) | ![The studio gallery: every module, effect and look, playing](docs/images/studio-gallery.jpg) | ![The review page: the draft over its scene timeline](docs/images/studio-review.jpg) |
+|---|---|---|
+| One raw take, edited | The whole library, playing | Review it scene by scene |
+
+## Install
+
+Works with Claude Code and Codex. Tell your AI agent:
+
+```text
+setup https://github.com/ClutchCut/launchclip
+```
+
+It installs everything and starts the studio ([what it runs](SETUP.md)). As a Claude Code plugin: `/plugin install launchclip --marketplace ClutchCut/launchclip`. By hand: [Getting started](docs/guide/getting-started.md).
+
+## How to use it
+
+Open your agent in `~/launchclip-videos` and ask. Drag a file into the chat when a prompt needs one.
+
+| To | Say |
+|---|---|
+| Get ideas | `give me 10 video ideas about my business` |
+| Make a video | `make a 30-second faceless video about <topic>` |
+| Edit your footage | `make a 45-second Short from this video` |
+| Film a batch | `help me film three short videos about <topic>` |
+| Make a carousel | `make a 6-slide carousel about <topic>` |
+| Pick a look | `show me the themes`, then `use comic-print` |
+| Change it | `make the intro punchier` |
+| Review it | `open my studio` |
+| Export | `render the final` |
+
+> [!IMPORTANT]
+> **Your videos live in the studio: http://localhost:4400**
+>
+> It shows the library and every project. Open a draft, click a scene, say what should change; your agent reads the note and only that scene re-renders. If the page doesn't load, say **"open my studio"** (the port can be 4401 if 4400 is busy). On your phone: [film and review over Tailscale](docs/guide/film-on-your-phone.md).
+
+## What's included
+
+### Themes
+
+Pick one and every scene matches: colours, type, captions, transitions, texture and sound. Say `use <theme>`, or let your agent choose.
+
+| Preview | Theme | Look |
+|:-:|---|---|
+| <img src="docs/images/themes/comic-print.jpg" width="110" alt="comic-print"> | `comic-print` | Printed comic: flat primary panels in ink boxes on cream paper, Ben-Day dots, shouted lettering. |
+| <img src="docs/images/themes/bold-creator.jpg" width="110" alt="bold-creator"> | `bold-creator` | Creator-channel energy: black and white with hot yellow and pink, condensed caps, thick outlined captions. |
+| <img src="docs/images/themes/editorial-dark.jpg" width="110" alt="editorial-dark"> | `editorial-dark` | Magazine explainer: near-black paper, warm gold, a literary serif, quiet captions. |
+| <img src="docs/images/themes/glass-explainer.jpg" width="110" alt="glass-explainer"> | `glass-explainer` | Long-form tech: glass panels with a cyan rim over a dark, out-of-focus plate. |
+| <img src="docs/images/themes/minimal-tech.jpg" width="110" alt="minimal-tech"> | `minimal-tech` | Light product explainer: off-white, electric blue, grotesk type, one hero object. |
+| <img src="docs/images/themes/neon-explainer.jpg" width="110" alt="neon-explainer"> | `neon-explainer` | Playful science: deep violet night, cyan and magenta neon, glowing captions. |
+| <img src="docs/images/themes/paper-collage.jpg" width="110" alt="paper-collage"> | `paper-collage` | A paper diorama in real 3D: die-cut cut-outs, torn strips and tape on a dark table. |
+| <img src="docs/images/themes/signal-ui.jpg" width="110" alt="signal-ui"> | `signal-ui` | Tools and workflows: dark animated interface panels with one signal-lime accent. |
+| <img src="docs/images/themes/warm-documentary.jpg" width="110" alt="warm-documentary"> | `warm-documentary` | Archival documentary: warm umber, cream serif type, a broadcast lower band. |
+
+### Effects around you
+
+Your agent cuts you out of the background on your machine and puts graphics behind, around or over you. Say `add the scrapbook effect`, or let it choose.
+
+| Preview | Effect | What it does |
+|:-:|---|---|
+| <img src="docs/images/effects/scrapbook.jpg" width="110" alt="scrapbook"> | `scrapbook` | Paper and crayon scribbles replace the room, you become a paper sticker, and ransom-note letters spell a number. |
+| <img src="docs/images/effects/doodle-outline.jpg" width="110" alt="doodle-outline"> | `doodle-outline` | A hand-drawn marker line traces round you and wobbles, with little doodles beside your head. |
+| <img src="docs/images/effects/backdrop-swap.jpg" width="110" alt="backdrop-swap"> | `backdrop-swap` | The room gives way to your brand colours or a product shot, and you glide down in front of it. |
+| <img src="docs/images/effects/feed-frame.jpg" width="110" alt="feed-frame"> | `feed-frame` | The video springs into a social feed window and you break out over its edges. |
+| <img src="docs/images/effects/light-neon.jpg" width="110" alt="light-neon"> | `light-neon` | Your style's colours light you from either side; the room goes dark. |
+| <img src="docs/images/effects/cinema-bars.jpg" width="110" alt="cinema-bars"> | `cinema-bars` | Film-crop bars slide in with a small title and a running timecode. |
+| <img src="docs/images/effects/masthead.jpg" width="110" alt="masthead"> | `masthead` | One huge word, usually your product's name, rises in the frame like a magazine cover. |
+
+Plus eight lights (spot, rim, golden hour, silhouette…), punch-ins, dolly zoom, app and phone stages, orbit cards and more: [Effects around you on camera](docs/guide/effects.md).
+
+### Everything else
+
+| | |
+|---|---|
+| **Scenes** | 177 modules: hook titles, charts, quotes, timelines, device frames, terminals, comic panels, 3D glass bars |
+| **Text and captions** | 25 text effects, 21 caption styles: word highlight, karaoke fill, pop word, typewriter |
+| **Transitions** | 33: whip, zoom, iris, morph, slash wipe, panel slide |
+| **Looks and finish** | 17 looks (blueprint, hologram, thermal, watercolour, anime cel), 20 grades and film finishes |
+| **Characters** | 107 animated characters, or design your own cast |
+| **Sound** | 66 sounds, synthesised on your machine, plus music beds and ambience |
+| **Fonts** | 39 open-licence fonts |
+| **Pipeline** | Cut, transcribe, cut you out, plan, render, check, repair. Local voice and transcription, so the default path costs nothing |
+| **Your style** | Your colours, fonts and captions, kept for every next video |
+
+Browse it all, playing, in the studio.
 
 ## Why people use it
 
@@ -24,77 +107,9 @@ LaunchClip works with **the AI subscription you already pay for.** Install the s
 
 Want more? Add an ElevenLabs key for premium voices, composed music and your own sound-effect library. Prefer automation? Run it headless with your own ElevenLabs, OpenAI or Anthropic keys.
 
-## Quick start
-
-You need [Node.js 22+](https://nodejs.org) and FFmpeg (`brew install ffmpeg` on a Mac).
-
-**1. Install**
-
-```bash
-git clone https://github.com/ClutchCut/launchclip.git
-cd launchclip
-npm install
-npm link
-launchclip doctor
-```
-
-`npm install --global launchclip` does not work yet: `launchclip` and
-`@launchclip/core` are not on npm. Install from the clone, as above, until
-they are.
-
-**2. Add it to your AI agent**
-
-In Claude Code, one line installs the skills and the review-notes hook:
-
-```text
-/plugin install launchclip --marketplace ClutchCut/launchclip
-```
-
-Or copy the skills in from the command line:
-
-```bash
-launchclip skills install --agent claude    # or: --agent codex
-```
-
-**3. Ask for a video.** Put your files in a folder, open your agent there, and type:
-
-```text
-/launchclip-create-video-remotion Make a 60-second landscape launch video for my product using the files in ./assets
-```
-
-(In Codex, start with `$launchclip-create-video-remotion` instead.)
-
-That's it. Your agent writes it, voices it, designs it, scores it, renders it, checks it and hands you the video.
-
-## What to ask for
-
-> A 90-second launch video for my SaaS using my logo and demo recording. End on "Start your free trial."
-
-> Turn `demo.mp4` into a 45-second portrait product demo for Shorts, with zooms on the key clicks.
-
-> Clean up my podcast recording, then cut a 45-second highlight with captions.
-
-> Make a style from my last three videos and use it for this one.
-
-More in [Example prompts](docs/guide/prompts.md).
-
-## Browse the library, review the draft
-
-```bash
-launchclip studio
-```
-
-One local page, on your machine only. The **gallery** shows every module,
-effect, transition, caption preset, look and sound with a sample you can
-play; type to filter. The **review page** plays your draft over its scene
-timeline: click a scene or drag a range, say what should change, attach the
-frame, approve or reject. Your agent reads the notes and replies on the page,
-so you never retype feedback in the chat. See
-[The studio](docs/guide/studio.md).
-
 ## Make it yours
 
-Start from a built-in style (`editorial-dark`, `bold-creator`, `minimal-tech`, `warm-documentary` or `neon-explainer`), match your previous videos, or write your own: colours, fonts, how things move, camera behaviour, 14 caption styles, and how busy the sound is. It can be a full motion-graphics piece or a minimal edit that keeps your footage up front. See [Make it look like you](docs/guide/styles.md).
+Start from a theme above, match your previous videos, or write your own: colours, fonts, how things move, camera behaviour, caption styles and how busy the sound is. See [Make it look like you](docs/guide/styles.md).
 
 ## Headless, from the command line
 

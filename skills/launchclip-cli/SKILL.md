@@ -1,6 +1,6 @@
 ---
 name: launchclip-cli
-description: Operate, explain, troubleshoot, or automate the LaunchClip CLI for repository, product, topic, voiceover, presenter, downloaded HeyGen-avatar, cinematic one-shot, user-owned project style packs, and promotion-packet video workflows. Use when an agent needs to choose LaunchClip commands, prepare inputs, create or reuse a project-local style, run or resume the model-directed production pipeline, inspect costs and artifacts, validate a workspace, render after approval, or use the legacy dry-run packet lane. Distinguish API-backed CLI production from the separate subscription-agent workflow.
+description: Operate, explain, troubleshoot, or automate the LaunchClip CLI for repository, product, topic, voiceover, presenter, downloaded HeyGen-avatar, cinematic one-shot, user-owned project style packs, and promotion-packet video workflows. Use when an agent needs to choose LaunchClip commands, prepare inputs, create or reuse a project-local style, run or resume the model-directed production pipeline, inspect costs and artifacts, validate a workspace, render after approval, or use the legacy dry-run packet lane. Also use when someone asks to open the studio, the gallery or the review page. Distinguish API-backed CLI production from the separate subscription-agent workflow.
 ---
 
 # LaunchClip CLI
@@ -13,6 +13,10 @@ constructing commands or diagnosing a run.
 
 Choose one lane:
 
+- **Open the studio** ("open my studio", the gallery, the review page): start
+  `launchclip studio <workspace> --no-open` in the background (the folder the
+  person is in, or `~/launchclip-videos`) and give the address on its first
+  line. If one is already running, give its address instead.
 - **Local recorded-video cleanup and capture planning:** use `edit-recording`
   and `broll-plan`; these call no paid models. Keep the last matching take,
   trim silence, preserve original media, and carry the edited word timings into
