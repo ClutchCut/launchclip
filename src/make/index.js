@@ -1924,6 +1924,8 @@ export function finalizeStory(storyboard, ctx) {
   if (!story.title && ctx.script?.title) story.title = ctx.script.title;
   // The library skeleton the story is built on: finish's structure gate checks its key shot.
   if (ctx.skeleton) story.skeleton = { id: ctx.skeleton.id, version: ctx.skeleton.version };
+  // The judged three-part hook (STORY.json): finish's hook gate checks the opening against it.
+  if (ctx.conceptStory?.story?.hook && !story.hook) story.hook = ctx.conceptStory.story.hook;
   // Loop endings are a Shorts device (portrait, 60 s or less); a landscape or
   // longer video ends on its last scene instead of replaying the hook.
   const { width, height, duration } = story.format ?? {};

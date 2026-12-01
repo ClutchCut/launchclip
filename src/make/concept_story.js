@@ -32,6 +32,7 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { HOOK_TEXT_MAX_WORDS } from "@launchclip/core/hook.mjs";
 import { planConceptTournament } from "../concept_tournament.js";
 import { PRODUCTION_PATHS } from "../production_contracts.js";
 import { writeRetentionStory } from "../retention_story.js";
@@ -148,7 +149,10 @@ export async function planConceptStory(options = {}, adapters = {}) {
   const tournament = JSON.parse(await readFile(path.join(workspace, PRODUCTION_PATHS.concepts), "utf8"));
   const story = JSON.parse(await readFile(path.join(workspace, PRODUCTION_PATHS.story), "utf8"));
   await copyFile(path.join(workspace, PRODUCTION_PATHS.concepts), path.join(project, CONCEPT_PATHS.concepts));
-  await copyFile(path.join(workspace, PRODUCTION_PATHS.story), path.join(project, CONCEPT_PATHS.story));
+  // STORY.json carries the judged three-part hook (kit/core/hook.mjs) beside the story.
+  const hook = tournament.selection?.hook ?? null;
+  if (hook) story.hook = hook;
+  await writeJson(path.join(project, CONCEPT_PATHS.story), story);
   return { tournament, concept: selectedConcept(tournament), story, calls };
 }
 
@@ -167,6 +171,21 @@ function selectedConcept(tournament) {
   return (tournament?.candidates ?? []).find((candidate) => candidate.id === tournament.selected_id) ?? null;
 }
 
+// The script writer's part of the hook: the spoken line and the on-screen words. [] when the story has none.
+export function hookScriptLines(hook) {
+  if (!hook?.spoken || !hook?.text) return [];
+  return [
+    `Opening line (${hook.spoken.kind}): ${hook.spoken.line}`,
+    `On screen by 0.5 s (${hook.text.kind}, ${HOOK_TEXT_MAX_WORDS} words or fewer): ${hook.text.words}`,
+    `All of the opening points at: ${hook.agree}. The words on screen sharpen the line, never repeat it.`
+  ];
+}
+
+// The art director's part of the hook: the first frame. [] when the story has none.
+export function hookLookLines(hook) {
+  return hook?.visual ? [`- First frame (${hook.visual.kind}): ${hook.visual.describe}. It shows what the opening line claims; never a title card or a logo.`] : [];
+}
+
 const beatLine = (beat) => `- ${beat.role}: ${beat.spoken_text} (turn: ${beat.narrative_turn}; on screen: ${beat.visual_noun})`;
 
 /** The story as a section of the script pass's prompt. */
@@ -175,7 +194,7 @@ export function storyScriptSection({ concept, story }) {
     "## Story (five concepts were judged in a fresh context and this one won; an editor then tightened it for retention. Write the script on it)",
     "",
     `Concept: ${concept.title}. ${concept.thesis}`,
-    `Hook: ${concept.hook?.spoken_line}`,
+    ...(story.hook ? hookScriptLines(story.hook) : [`Hook: ${concept.hook?.spoken_line}`]),
     `The question it opens: ${story.open_loop?.question}`,
     "",
     "Its beats, in order:",
@@ -191,7 +210,7 @@ export function storyOutlineSection({ concept, story }) {
     `## Story (five concepts were judged in a fresh context and this one won; an editor then tightened it. It is the video's spine in ${Math.round(story.format?.duration_seconds ?? STORY_SPINE_SECONDS)} seconds; derive the chapters from it)`,
     "",
     `Concept: ${concept.title}. ${concept.thesis}`,
-    `Hook: ${concept.hook?.spoken_line}`,
+    ...(story.hook ? hookScriptLines(story.hook) : [`Hook: ${concept.hook?.spoken_line}`]),
     `The question it opens: ${story.open_loop?.question}`,
     "",
     "Its beats, in order:",
@@ -202,10 +221,11 @@ export function storyOutlineSection({ concept, story }) {
 }
 
 /** The concept's visual world, for the storyboard planner's brief and the long-form director's notes. */
-export function conceptLookLines({ concept }) {
+export function conceptLookLines({ concept, story }) {
   const seed = concept?.art_direction_seed;
   if (!seed) return [];
   return [
+    ...hookLookLines(story?.hook),
     `- Concept: ${concept.title}. ${concept.thesis}`,
     `- Visual metaphor: ${seed.visual_metaphor}`,
     `- The world it happens in: ${seed.spatial_world}`,
@@ -222,7 +242,7 @@ export async function conceptSummary(project, { tournament, concept, story }) {
     file: CONCEPT_PATHS.concepts,
     story: CONCEPT_PATHS.story,
     candidates: tournament.candidates?.length ?? 0,
-    selected: { id: concept.id, title: concept.title, hook: concept.hook?.spoken_line ?? null, engine: concept.narrative_engine ?? null, ...(ranking?.score != null ? { score: ranking.score } : {}) },
+    selected: { id: concept.id, title: concept.title, hook: concept.hook?.spoken_line ?? null, engine: concept.narrative_engine ?? null, ...(story.hook ? { hook_parts: story.hook } : {}), ...(ranking?.score != null ? { score: ranking.score } : {}) },
     story_beats: story.narration.beats.length,
     story_seconds: story.format?.duration_seconds ?? null,
     ...(review?.scores ? { story_scores: review.scores } : {})
