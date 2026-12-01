@@ -5,8 +5,9 @@ const shootLink = (key, view, video) => `/shoot?b=${encodeURIComponent(key)}${vi
 export function videoStatus(video, project) {
   if (project?.approved) return ["Approved", "draft", true];
   if (video.render) return [project?.drafts > 1 ? `${project.drafts} drafts` : "Review", "draft", false];
-  if (video.kind === "filmed" && video.filmed < video.scenes) return video.filmed ? [`Capture ${video.filmed} of ${video.scenes}`, "capture", false] : ["Storyboard", "storyboard", false];
-  return video.state === "ready" ? ["Ready to make", "capture", false] : ["Storyboard", "storyboard", false];
+  // Two steps a video: capture happens on the storyboard's cards, so everything before a draft opens the storyboard.
+  if (video.kind === "filmed" && video.filmed && video.filmed < video.scenes) return [`${video.filmed} of ${video.scenes} captured`, "storyboard", false];
+  return [video.state === "ready" ? "Ready to make" : "Storyboard", "storyboard", false];
 }
 
 /** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page}] from what the APIs said. */
