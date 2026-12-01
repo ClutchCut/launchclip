@@ -39,6 +39,7 @@
 
 import { sceneTextWords } from "@launchclip/core/captions.mjs";
 import { FIRST_FRAME_SECONDS, TITLE_CARD_MODULES } from "@launchclip/core/skeleton-library.mjs";
+import { HOOK_TEXT_BY_SECONDS, HOOK_TEXT_MAX_WORDS, hookWords } from "@launchclip/core/hook.mjs";
 import { storyBase } from "@launchclip/core/story.mjs";
 import { shippedProfiles } from "./profile_store.js";
 
@@ -209,6 +210,24 @@ export function hookTimingErrors(storyboard, options = {}) {
 }
 
 /**
+ * The planned three-part hook (story.hook, kit/core/hook.mjs) against the
+ * opening, as warnings only: its on-screen words are HOOK_TEXT_MAX_WORDS or
+ * fewer, and at least half of them are on screen by HOOK_TEXT_BY_SECONDS in a
+ * scene or overlay. [] when the story plans no hook text. options: {times}.
+ */
+export function plannedHookWarnings(storyboard, { times = null } = {}) {
+  const planned = hookWords(storyboard?.hook?.text?.words);
+  if (!planned.length) return [];
+  const warnings = [];
+  if (planned.length > HOOK_TEXT_MAX_WORDS) warnings.push(`hook: the planned on-screen words "${storyboard.hook.text.words}" are ${planned.length} words; keep them to ${HOOK_TEXT_MAX_WORDS} or fewer`);
+  const early = [...(storyboard.scenes ?? []), ...(storyboard.overlays ?? [])].filter((entry) => { const at = startOf(entry, times); return at !== null && at <= HOOK_TEXT_BY_SECONDS + 1e-6; });
+  const shown = new Set(early.flatMap((entry) => hookWords(shownWords(entry).join(" "))));
+  const found = planned.filter((word) => shown.has(word)).length;
+  if (found * 2 < planned.length) warnings.push(`hook: the planned on-screen words "${storyboard.hook.text.words}" are not on screen by ${HOOK_TEXT_BY_SECONDS} s; put them on the opening scene (its title or headline, or a callout over the opening image)`);
+  return warnings;
+}
+
+/**
  * finish's `hook` gate: how the short it is about to deliver opens. story:
  * the resolved storyboard; words: the narration as measured.
  * → hookTiming()'s result, with the bare-topic check as `text`
@@ -217,11 +236,13 @@ export function hookGate({ story, words = [], profile = null, duration = null } 
   const seconds = Number(duration) > 0 ? Number(duration) : Number(story?.resolved?.duration) || storyboardSeconds(story, words);
   const base = Boolean(storyBase(story));
   const timing = hookTiming(story, { seconds, words, profile, base });
-  if (timing.status === "skipped") return timing;
+  // The planned hook's checks warn and never fail the gate.
+  const warnings = plannedHookWarnings(story);
+  if (timing.status === "skipped") return warnings.length ? { ...timing, warnings } : timing;
   const bare = hookErrors(story, { seconds, base }).map((entry) => entry.replace(/^hook: /, ""));
   const checks = { ...timing.checks, text: bare.length ? { ok: false, detail: bare[0] } : { ok: true, detail: "the opening text says why to stay" } };
   const findings = Object.entries(checks).filter(([, check]) => !check.ok).map(([name, check]) => `${name}: ${check.detail}`);
-  return { status: findings.length ? "failed" : "passed", thresholds: timing.thresholds, checks, findings };
+  return { status: findings.length ? "failed" : "passed", thresholds: timing.thresholds, checks, findings, ...(warnings.length ? { warnings } : {}) };
 }
 
 /**
