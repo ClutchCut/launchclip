@@ -63,12 +63,31 @@ export function agreedLine(agent, { changed, showError }) {
     h("button", { class: "btn quiet", type: "button", title: "Forget this command; the page asks again before it starts an agent", onclick: () => call("DELETE", "/api/agent").then(changed, showError) }, "Stop using it"));
 }
 
+// Elapsed times tick once a second on every status line on the page; a line that is gone stops counting.
+const clocks = new Set();
+setInterval(() => { for (const el of clocks) { if (!el.isConnected) { clocks.delete(el); continue; } el.textContent = since(el.dataset.started); } }, 1000);
+const since = (iso) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
+
+/**
+ * A running job in one line, the way a coding agent shows its work: moving dots, the time so far, what it is doing now in a
+ * few words; the last steps behind a tap; Stop when it can be stopped. job: {kind, started, lines, stoppable}.
+ */
+export function jobStatus(job, { onStop, label } = {}) {
+  const clock = h("span", { class: "js-time", "data-started": job.started ?? new Date().toISOString() }, since(job.started ?? new Date().toISOString()));
+  clocks.add(clock);
+  const now = job.lines.at(-1) ?? label ?? (job.kind === "plan" ? "Planning" : job.kind === "make" ? "Rendering" : job.kind === "sort" ? "Sorting the footage" : "Starting");
+  const steps = job.lines.slice(-8);
+  return h("div", { class: "js", role: "status" },
+    h("span", { class: "js-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), clock, h("span", { class: "js-sep", "aria-hidden": "true" }, "·"),
+    steps.length > 1 ? h("details", { class: "js-more" }, h("summary", {}, now), h("ol", {}, steps.slice(0, -1).map((step) => h("li", {}, step)))) : h("span", { class: "js-now" }, now),
+    job.stoppable && onStop ? h("button", { class: "link js-stop", type: "button", onclick: onStop }, "Stop") : null);
+}
+
 /** An agent job as it runs and as it ended. → an element, or null when the job is not an agent's. */
 export function agentJob(job, key, { changed, showError, onDone } = {}) {
   if (job?.kind !== "agent") return null;
   const lines = h("pre", { class: "agent-lines" }, job.lines.slice(-8).join("\n") || "starting");
-  if (job.running) return h("div", { class: "job running", role: "status" }, h("b", {}, "Your agent is working…"), lines,
-    job.stoppable ? h("button", { class: "btn", type: "button", onclick: () => stopJob(key).then(changed, showError) }, "Stop") : null);
+  if (job.running) return h("div", { class: "job running" }, jobStatus(job, { onStop: () => stopJob(key).then(changed, showError) }));
   if (job.error) return h("div", { class: "job failed", role: "alert" }, h("b", {}, "Your agent stopped with an error"), lines, h("pre", {}, job.error));
   return h("div", { class: `job ${job.result?.stopped ? "failed" : "done"}` }, h("b", {}, job.result?.stopped ? "Stopped. What it had finished is kept." : "Your agent has finished"), lines,
     onDone && !job.result?.stopped ? h("button", { class: "btn", type: "button", onclick: onDone }, "See what it made") : null);

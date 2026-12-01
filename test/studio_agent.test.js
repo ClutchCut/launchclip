@@ -89,8 +89,11 @@ test("an agent's stream of events is shown in plain words: what it says, the com
   assert.deepEqual(plainLines("plain output"), ["plain output"]);
   assert.deepEqual(plainLines("{not json"), ["{not json"]);
   assert.deepEqual(plainLines(event([{ type: "text", text: "Reading the skill.\n\nThen the plan." }])), ["Reading the skill.", "Then the plan."]);
-  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Bash", input: { command: "launchclip shoot status .\nsecond line" } }])), ["running: launchclip shoot status ."]);
-  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Edit", input: { file_path: "/block/videos/feed/storyboard.json" } }, { type: "tool_use", name: "Read", input: { file_path: "/x/SKILL.md" } }, { type: "tool_use", name: "Glob", input: {} }])), ["writing storyboard.json", "reading SKILL.md", "using Glob"]);
+  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Bash", input: { command: "launchclip shoot status .\nsecond line" } }])), ["Checking the block"]);
+  // Each step reads as a few plain words, never the command it ran.
+  const phrase = (command) => plainLines(event([{ type: "tool_use", name: "Bash", input: { command } }]))[0];
+  assert.deepEqual(["launchclip finish . --plan-only", "node bin/launchclip.js finish videos/feed --scene hook --quality draft", "launchclip finish .", "ffprobe -v error x.mp4", "python3 -c \"import json\""].map(phrase), ["Planning the video", "Rendering scene hook", "Rendering the video", "Checking the media", "Looking at the project"]);
+  assert.deepEqual(plainLines(event([{ type: "tool_use", name: "Edit", input: { file_path: "/block/videos/feed/storyboard.json" } }, { type: "tool_use", name: "Read", input: { file_path: "/x/SKILL.md" } }, { type: "tool_use", name: "Glob", input: {} }])), ["Editing storyboard.json", "Reading SKILL.md", "Searching the project"]);
   assert.deepEqual(plainLines(JSON.stringify({ type: "system", subtype: "init" })), []);
   assert.deepEqual(plainLines(JSON.stringify({ type: "result", subtype: "success", result: "done" })), []);
   assert.deepEqual(plainLines(JSON.stringify({ type: "result", is_error: true, result: "limit reached" })), ["the agent ended with an error: limit reached"]);
@@ -101,7 +104,7 @@ test("runAgent gives the task on standard input in the block, streams lines, put
   const lines = [];
   const result = await runAgent(block, "the task\n", { command: "cat; pwd; command -v launchclip", log: (line) => lines.push(line), env });
   assert.deepEqual(result, { agent: true, code: 0, stopped: false });
-  assert.equal(lines[0], "starting: cat; pwd; command -v launchclip");
+  assert.equal(lines[0], "Starting your agent");
   assert.equal(lines[1], "the task");
   assert.equal(path.basename(lines[2]), "week");
   assert.equal(lines[3], path.join(env.LAUNCHCLIP_HOME, "bin", "launchclip"));
@@ -158,7 +161,7 @@ test("the studio starts an agent only after a yes from its own page, one job a b
   const started = await post("/api/shoot/agent?b=week", { task: "make", only: ["feed", "x; rm -rf ."] });
   assert.deepEqual([started.status, started.json.job.kind, started.json.job.running], [202, "agent", true]);
   const running = await until(async () => (await call("/api/shoot/job?b=week")).json.job, (job) => job.lines.includes("step one"));
-  assert.deepEqual(running.lines, [`starting: sh ${stub}`, "Plan these videos of this shoot block: feed, up to a storyboard each, and stop there: render nothing.", "step one"]);
+  assert.deepEqual(running.lines, ["Starting your agent", "Plan these videos of this shoot block: feed, up to a storyboard each, and stop there: render nothing.", "step one"]);
   assert.equal(running.stoppable, true);
   assert.equal(await readFile(path.join(block, "agent-was-here.txt"), "utf8"), "working\n");
 
