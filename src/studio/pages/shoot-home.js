@@ -147,7 +147,7 @@ function phoneCode(address) {
 }
 
 export function mountFilm(root, ctx) {
-  let gone = false, timer = null, uploads = [];
+  let gone = false, timer = null, uploads = [], takes = null;
   const open = (view) => (event) => { event.preventDefault(); ctx.setView(view); };
 
   async function send(files, overview) {
@@ -164,6 +164,18 @@ export function mountFilm(root, ctx) {
       if (gone) return;
       paint(overview);
     }
+  }
+  // A file for one B-roll shot is filed under it straight away: no sorting, nothing to place by hand.
+  async function addShot(item, file, overview) {
+    if (!file) return;
+    item.shot.upload = `Adding ${file.name}…`;
+    paint(overview);
+    try {
+      const response = await fetch(api("/api/shoot/take", ctx.key, `&video=${encodeURIComponent(item.video.id)}&broll=${encodeURIComponent(item.shot.id)}`), { method: "POST", headers: { "Content-Type": file.type || "video/mp4" }, body: file });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
+    } finally { delete item.shot.upload; }
+    await refresh();
   }
   async function sort() { await call("POST", api("/api/shoot/sort", ctx.key)); await refresh(); }
 
@@ -182,34 +194,40 @@ export function mountFilm(root, ctx) {
       // Footage can arrive after a sort: sorting stays one press away.
       h("button", { class: "btn", type: "button", disabled: Boolean(job?.running), onclick: () => sort().catch(ctx.showError) }, job?.running ? "Sorting…" : sorted ? "Sort again" : "Sort footage"),
       sorted ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes") : null);
+    // Everything to capture, in the order of the video: each line to camera, then each B-roll shot, with its own button.
+    const items = (takes?.videos ?? []).flatMap((video) => {
+      const report = takes.report.videos.find((entry) => entry.id === video.id);
+      return [
+        ...video.scenes.map((scene) => ({ video, scene, done: Boolean(report?.scenes.find((entry) => entry.id === scene.id)?.chosen.length) })),
+        ...(video.broll ?? []).map((shot) => ({ video, shot, done: takes.report.broll.some((entry) => entry.video === video.id && entry.broll === shot.id && entry.takes.length) }))];
+    });
+    const done = items.filter((item) => item.done).length;
+    const row = (item, index) => h("li", { class: `cap${item.done ? " done" : ""}` },
+      h("span", { class: "n" }, item.done ? icon("check") : String(index + 1)),
+      h("div", { class: "what" },
+        h("b", {}, item.scene ? `“${item.scene.lines.split(/\s+/).slice(0, 9).join(" ")}${item.scene.lines.split(/\s+/).length > 9 ? "…" : ""}”` : item.shot.what),
+        h("small", {}, item.scene ? "To camera, with the teleprompter" : item.shot.upload ?? "B-roll: add the file")),
+      item.scene
+        ? h("a", { class: `btn${item.done ? " quiet" : " primary"}`, href: "?view=teleprompter", onclick: open("teleprompter") }, item.done ? "Retake" : "Record")
+        : h("label", { class: `btn${item.done ? " quiet" : " primary"}` }, item.done ? "Replace" : "Add file", h("input", { type: "file", hidden: true, accept: "video/*", onchange: (event) => addShot(item, event.target.files[0], overview).catch(ctx.showError) })));
     root.replaceChildren(h("main", { class: "film" },
       h("h1", {}, "Film"),
-      h("p", { class: "lead" }, `${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} · about ${c.minutes} min`),
-      h("div", { class: "ways" },
-        h("div", { class: "way" },
-          h("b", {}, ctx.tailnet ? "Record on this phone" : "Record here"),
-          h("p", {}, "Read the lines as you film."),
-          h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter"),
-          more(h("p", {}, ctx.tailnet ? "Each take you keep goes to the computer running the studio, over your tailnet, and nowhere else." : "Takes stay in this block's folder; nothing is uploaded."))),
-        h("div", { class: "way" },
-          h("b", {}, "Use your own camera"),
-          h("p", {}, "Cue cards or a shot list, then drop the files below."),
-          more(h("ul", {}, h("li", {}, "Say the slate before each take, so the footage sorts itself."),
-            ctx.tailnet ? null
-              : overview.phone_films ? h("li", {}, "Your phone can film too: open this on it, with Tailscale on.")
-                : overview.tailscale_problem ? h("li", { class: "bad" }, overview.tailscale_problem)
-                  : overview.phone ? h("li", {}, "Phone on the same wifi (cue cards and the shot list): ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, "")))
-                    : h("li", {}, "To film with your phone's browser, start the studio with ", h("code", {}, "--tailscale"), "; for the cue cards alone on the same wifi, ", h("code", {}, "--lan"), "."))),
-          !ctx.tailnet && overview.phone_films ? phoneCode(overview.phone) : null,
-          h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")))),
-      drop));
+      h("p", { class: "lead" }, items.length ? `${done} of ${items.length} captured` : `${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} · about ${c.minutes} min`),
+      h("ol", { class: "caps" }, items.map(row)),
+      done === items.length && items.length ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("storyboard", { video: items[0].video.id }) }, "Next: check the storyboard")) : null,
+      drop,
+      more(h("p", {}, "Filming on another camera? Print the shot list or open the cue cards, say the slate before each take, and drop the files above."),
+        h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")),
+        !ctx.tailnet && overview.phone_films ? [h("p", {}, "Film on your phone: open this with Tailscale on."), phoneCode(overview.phone)] : null,
+        !ctx.tailnet && !overview.phone_films && overview.tailscale_problem ? h("p", { class: "bad" }, overview.tailscale_problem) : null)));
   }
 
   async function refresh() {
     clearTimeout(timer);
     if (gone) return;
-    const overview = await call("GET", api("/api/shoot/overview", ctx.key));
+    const [overview, ledger] = await Promise.all([call("GET", api("/api/shoot/overview", ctx.key)), call("GET", api("/api/shoot/takes", ctx.key)).catch(() => null)]);
     if (gone) return;
+    takes = ledger;
     paint(overview);
     if (overview.job?.running) timer = setTimeout(() => refresh().catch(ctx.showError), POLL_MS);
   }
