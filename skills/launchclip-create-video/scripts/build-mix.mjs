@@ -246,7 +246,7 @@ function buildScoreMix({ voice, music, cues, duration, out, musicVolume, room, d
   try {
     const script = path.join(dir, 'graph.txt');
     writeFileSync(script, filter);
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex_script', script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out]);
+    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex_script', script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -280,7 +280,32 @@ export function buildMix({ voice, music, ambience = null, cues = [], duration, o
   const files = inputs.flatMap((value, i) => (inputs[i - 1] === '-i' ? [value] : []));
   const filter = mixGraph({ mono: monoInputs(files), cues, duration, hasVoice: Boolean(voice), hasMusic: Boolean(music), musicVolume, musicDuck, hasAmbience: Boolean(ambience), ambienceVolume, hasKey: useKey, keySegments, direct });
   mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex', filter, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out]);
+  runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex', filter, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
+}
+
+/** Three times the video's length, at least a minute: a mix takes seconds. */
+export const mixTimeoutMs = (duration) => Math.max(60, Number(duration) * 3) * 1000;
+
+/**
+ * ffmpeg 7.1 (Debian trixie) can deadlock on a many-input mix: every thread
+ * asleep on a lock, no CPU, forever (container smoke, 2026-11-30). A stuck mix
+ * is killed and run once more; stuck twice, the sound stage fails with a reason.
+ * shortcut: a retry, not the cause; drop it once a pinned ffmpeg no longer stalls.
+ */
+export function runMixFfmpeg(args, timeoutMs) {
+  const run = () => execFileSync('ffmpeg', args, { timeout: timeoutMs, killSignal: 'SIGKILL' });
+  try {
+    run();
+  } catch (error) {
+    if (error.code !== 'ETIMEDOUT') throw error;
+    process.stderr.write(`sound: the ffmpeg mix stalled for ${Math.round(timeoutMs / 1000)} s; running it once more\n`);
+    try {
+      run();
+    } catch (again) {
+      if (again.code === 'ETIMEDOUT') throw new Error(`the ffmpeg mix stalled twice (${Math.round(timeoutMs / 1000)} s each); this ffmpeg build deadlocks on the mix: try another ffmpeg`);
+      throw again;
+    }
+  }
 }
 
 async function main(argv) {
