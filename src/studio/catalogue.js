@@ -241,6 +241,7 @@ async function build() {
     controls: {
       styles: styles.map((pack) => ({ id: pack.name, description: pack.description ?? "", colors: pack.brand?.colors ?? null, transitions: pack.theme?.transitions ?? null })),
       backgrounds: backgrounds.BACKGROUND_KINDS.filter((id) => id !== "logo-pattern"),
+      drawings: (await core("characters/styles.mjs")).DRAWING_STYLES,
       roles: COLOR_ROLES
     }
   };
@@ -279,7 +280,7 @@ const TEMPLATES = {
   text: (variant, aspect) => story(`Text effect: ${variant}`, aspect, 4, { scenes: [{ id: "title", module: "motion-title", start: 0, end: 4, params: { kicker: "Launch week", text: "Ship the video with the feature", highlight: "video", sub: "One prompt, every format", variant } }] }),
   endcard: (layout, aspect) => story(`End card: ${layout}`, aspect, 4.5, { scenes: [{ id: "end", module: "end-card", start: 0, end: 4.5, params: { layout, headline: "Ship the video with the feature", url: "example.com/start", handle: "@example", keyword: "DECK", offer: "the launch checklist", slot: "New video every Friday", logo: { src: "assets/brand/mark.svg", ratio: 1, tone: "light", clear: true } } }] }),
   font: (slug, aspect) => story(`Font: ${slug}`, aspect, 4, { brand: { ...structuredClone(BRAND), fonts: { ...BRAND.fonts, display: slug } }, scenes: [{ id: "title", module: "motion-title", start: 0, end: 4, params: { kicker: "Display face", text: "Sphinx of black quartz, judge my vow", sub: "0123456789 & ? !", variant: "micro-scale-fade" } }] }),
-  character: (id, aspect) => story(`Character: ${id}`, aspect, 4, { world: { kind: "office" }, cast: { style: "flat", characters: [{ id, position: "center" }] }, scenes: [{ id: "room", module: "world", start: 0, end: 4, params: { camera: "drift" } }, { id: "who", module: "cast-scene", track: 1, start: 0, end: 4, params: { set: "standing", cast: [{ id, pose: "wave", expression: "happy", cues: [{ at: 2.2, pose: "point" }] }] } }] })
+  character: (id, aspect, drawing = "flat") => story(`Character: ${id}`, aspect, 4, { world: { kind: "office" }, cast: { style: drawing, characters: [{ id, position: "center" }] }, scenes: [{ id: "room", module: "world", start: 0, end: 4, params: { camera: "drift" } }, { id: "who", module: "cast-scene", track: 1, start: 0, end: 4, params: { set: "standing", cast: [{ id, pose: "wave", expression: "happy", cues: [{ at: 2.2, pose: "point" }] }] } }] })
 };
 const TEMPLATE_KEYS = {
   transition: async () => (await core("transitions.mjs")).TRANSITION_TYPES,
@@ -302,11 +303,14 @@ export async function sampleOptions(query) {
   if (style && (await builtinStyles()).some((pack) => pack.name === style)) out.style = style;
   const colors = String(get("c") ?? "").split(",");
   if (colors.length === COLOR_ROLES.length && colors.every((value) => /^[0-9a-f]{6}$/i.test(value))) out.colors = Object.fromEntries(COLOR_ROLES.map((role, index) => [role, `#${colors[index].toLowerCase()}`]));
+  // How the cast is drawn (flat, stick, chibi…): only the characters take it.
+  const drawing = get("drawing");
+  if (drawing && (await core("characters/styles.mjs")).DRAWING_STYLES.includes(drawing)) out.drawing = drawing;
   const background = get("bg");
   if (background && background !== "logo-pattern" && (await core("backgrounds.mjs")).BACKGROUND_KINDS.includes(background)) out.background = background;
   return out;
 }
-const optionsKey = (options) => createHash("sha256").update(JSON.stringify([options.aspect, options.style ?? null, options.colors ?? null, options.background ?? null])).digest("hex").slice(0, 10);
+const optionsKey = (options) => createHash("sha256").update(JSON.stringify([options.aspect, options.style ?? null, options.colors ?? null, options.background ?? null, options.drawing ?? null])).digest("hex").slice(0, 10);
 
 /** The story with the page's style, colours and background put over its own. */
 async function tune(source, options) {
@@ -376,7 +380,7 @@ async function sampleStory(kind, key, options) {
   }
   if (Object.hasOwn(TEMPLATES, kind)) {
     if (!(await TEMPLATE_KEYS[kind]()).includes(key)) throw gone(`no such ${kind}`);
-    const source = TEMPLATES[kind](key, options.aspect);
+    const source = TEMPLATES[kind](key, options.aspect, ...(kind === "character" && options.drawing ? [options.drawing] : []));
     const own = kind === "background" ? { ...options, background: undefined } : options;
     const shaped = async (opts) => resolveStory(await tune(source, opts));
     try { return { story: await shaped(own), sourceDir: kind === "endcard" ? PARITY_DIR : null, retry: () => resolveStory(source) }; } catch { return { story: resolveStory(source), sourceDir: kind === "endcard" ? PARITY_DIR : null }; }

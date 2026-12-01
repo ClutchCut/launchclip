@@ -4,10 +4,10 @@
 // localStorage in, and the tests pass a stand-in.
 export const PREFS_KEY = "launchclip.studio.gallery";
 export const COLOR_ROLES = ["bg", "primary", "accent", "ink", "paper"];
-export const DEFAULT_PREFS = Object.freeze({ aspect: "p", style: "", colors: null, background: "", tab: "" });
+export const DEFAULT_PREFS = Object.freeze({ aspect: "p", style: "", colors: null, background: "", drawing: "", tab: "" });
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Stored prefs made safe: anything unknown falls back to its default. lists: {styles, backgrounds, tabs} (ids). */
+/** Stored prefs made safe: anything unknown falls back to its default. lists: {styles, backgrounds, drawings, tabs} (ids). */
 export function cleanPrefs(value, lists = {}) {
   const given = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const known = (list, id) => typeof id === "string" && (list ?? []).includes(id);
@@ -18,6 +18,7 @@ export function cleanPrefs(value, lists = {}) {
     style: !colors && known(lists.styles, given.style) ? given.style : "",
     colors,
     background: known(lists.backgrounds, given.background) ? given.background : "",
+    drawing: known(lists.drawings, given.drawing) ? given.drawing : "",
     tab: known(lists.tabs, given.tab) ? given.tab : ""
   };
 }
@@ -46,5 +47,6 @@ export function sampleUrl(sample, prefs, extra = "") {
     else if (prefs.style) query.push(`style=${encodeURIComponent(prefs.style)}`);
     if (prefs.background && !sample.noBackground) query.push(`bg=${encodeURIComponent(prefs.background)}`);
   }
+  if (prefs.drawing && sample.url.startsWith("/sample/character/")) query.push(`drawing=${encodeURIComponent(prefs.drawing)}`);
   return `${sample.url}?${query.join("&")}${extra ? `&${extra}` : ""}`;
 }
