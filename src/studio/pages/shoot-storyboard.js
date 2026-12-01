@@ -47,6 +47,8 @@ function mount(root, ctx, mode) {
   input.addEventListener("input", () => remember({ [`text.${selected}`]: input.value }));
 
   // How each card is captured, said on the card.
+  // Whose the card is, said plainly: what the person still films, and what is made for them.
+  const WHO = { "to film": "You film", "to collect": "You film", "made for you": "Made for you", "found for you": "Made for you" };
   const SOURCE = { film: "To camera", collect: "B-roll you capture", library: "B-roll from the library", graphic: "Drawn", voice: "Voice and pictures" };
   // The storyboard is the video's cards (src/shoot/cards.js), at every stage; the draft is the planned video's own scenes on its timeline.
   // A card that is a planned scene is known by that scene's id, so a note left on it here is the same note on the draft.
@@ -88,6 +90,16 @@ function mount(root, ctx, mode) {
     } catch (error) { problem = error.message; }
     await refresh();
   };
+
+  // Plan the video before it is filmed: the person's agent drafts it on a stand-in, free, and nothing renders.
+  async function planFirst() {
+    problem = null;
+    try { await handOff(ctx.key, "draft", { video: state.video.id }); } catch (error) { problem = error.message; }
+    await refresh();
+  }
+  // The whole planned video, played: the live player, not a render.
+  let playing = false;
+  const togglePlay = () => { playing = !playing; shell.play.replaceChildren(...(playing ? [h("iframe", { src: `${state.preview}?v=${encodeURIComponent(state.sha ?? "")}`, title: "The planned video", allow: "autoplay", style: { aspectRatio: String(ctx.sheet?.aspect ?? "9:16").replace(":", " / ") } })] : [])); paint(); };
 
   const canRun = () => Boolean(state.agent?.configured) || state.make_model;
   async function approve() {
@@ -140,7 +152,7 @@ function mount(root, ctx, mode) {
     held.title.textContent = `${index + 1}${name ? ` · ${name}` : ""}`;
     held.when.textContent = `${clock(scene.start)} to ${clock(scene.end)} · ${scene.module}`;
     // What the card is waiting on comes first: a change to look at, a note with the agent, then whether it is filmed, collected or made for you.
-    const stateLine = scene.card ? `${scene.card.state[0].toUpperCase()}${scene.card.state.slice(1)}` : "";
+    const stateLine = scene.card ? WHO[scene.card.state] ?? `${scene.card.state[0].toUpperCase()}${scene.card.state.slice(1)}` : "";
     held.flag.textContent = changed ? "Changed: have a look" : open ? `${open} ${open === 1 ? "note" : "notes"} from you` : scene.card && keptNote(scene) ? `Kept · ${stateLine}` : stateLine;
     held.flag.className = `sb-flag${!changed && !open && scene.card && !/^to /.test(scene.card.state) && scene.card.state !== "not in the plan yet" ? " quiet" : ""}`;
     return held.el;
@@ -177,7 +189,7 @@ function mount(root, ctx, mode) {
         h("button", { class: "btn primary", type: "button", disabled: sending, onclick: () => send() }, sending ? "Sending…" : "Send to your agent", h("kbd", {}, "⌘ Enter"))));
   }
 
-  const shell = { top: h("header", { class: "sb-top" }), strip: h("div", { class: "sb-strip" }), hint: h("div", {}), side: h("div", { class: "sb-side" }), main: null, order: "" };
+  const shell = { top: h("header", { class: "sb-top" }), strip: h("div", { class: "sb-strip" }), hint: h("div", {}), play: h("div", { class: "sb-play" }), side: h("div", { class: "sb-side" }), main: null, order: "" };
   // The draft's stage: the rendered video, what the selected scene holds, and the timeline under both.
   const player = h("video", { controls: true, playsInline: true, preload: "auto" });
   shell.head = h("i", { class: "dr-head" });
@@ -185,7 +197,7 @@ function mount(root, ctx, mode) {
   shell.lanes = h("div", { class: "dr-lanes" });
   shell.screen = h("div", { class: "dr-screen" }, player);
   shell.stage = h("div", { class: "dr-stage" }, h("div", { class: "dr-watch" }, shell.screen, shell.contents), shell.lanes);
-  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, shell.hint, draft ? shell.stage : shell.strip), shell.side));
+  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, shell.hint, draft ? shell.stage : [shell.play, shell.strip]), shell.side));
   let length = 1, arrived = null;
   const moveHead = () => { shell.head.style.left = `${Math.min(100, (player.currentTime / length) * 100)}%`; };
   player.addEventListener("timeupdate", moveHead);
@@ -282,7 +294,12 @@ function mount(root, ctx, mode) {
     if (draft) { shell.hint.replaceChildren(); paintDraft(list, format); } else {
       const counts = Object.entries(list.reduce((sum, scene) => ({ ...sum, [scene.card.source]: (sum[scene.card.source] ?? 0) + 1 }), {})).map(([source, count]) => (source === "film" ? `${count} ${count === 1 ? "line" : "lines"} to camera` : `${count} ${SOURCE[source].toLowerCase()}`)).join(" · ");
       shell.hint.replaceChildren(...[
-        h("p", { class: "lead" }, state.planned ? "Tap a frame to change it. Nothing renders yet." : "The whole video, card by card."),
+        h("p", { class: "lead" }, state.draft ? "Planned before filming: a stand-in plays you, times are estimated." : state.planned ? "Tap a frame to change it. Nothing renders yet." : "The whole video, card by card."),
+        state.planned ? h("p", {}, h("button", { class: "btn", type: "button", "aria-pressed": String(playing), onclick: togglePlay }, playing ? "Hide the player" : "Play it")) : null,
+        // Before filming, the video can be planned and played on a stand-in.
+        ...(!state.planned && video.kind === "filmed" && left ? (agent.configured
+          ? [h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(job), onclick: planFirst }, "Plan it first"), " ", agreedLine(agent, again))]
+          : [consent(agent, again), pasteAsk(state.asks.draft, { label: "To plan it first, paste into your agent" })]) : []),
         h("p", { class: "sb-count" }, counts, film.total ? [" · ", h("a", { href: "?view=sheet", onclick: (event) => { event.preventDefault(); ctx.setView("sheet"); } }, `Shot list: ${film.done} of ${film.total} filmed`)] : null),
         !left && extra ? h("p", { class: "sb-count" }, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
         // Who makes the video on the button: said here, with the question before any agent is started and the sentence to paste when there is none.

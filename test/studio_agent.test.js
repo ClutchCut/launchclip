@@ -73,7 +73,15 @@ test("the task names the block's skill, the video and the commands, and forbids 
   assert.match(agentTask("note", { video: { id: "feed", n: 1 } }), /launchclip notes list videos\/feed/);
   assert.match(agentTask("approve", { video: { id: "feed", n: 1 } }), /launchclip finish videos\/feed --quality draft/);
   assert.match(agentTask("plan", { video: { id: "feed", n: 1 } }), /--plan-only/);
-  assert.throws(() => agentTask("publish"), /make, plan, build, approve or note/);
+  assert.throws(() => agentTask("publish"), /make, draft, plan, build, approve or note/);
+  // Before filming: the plan is drafted on a stand-in, checked, and nothing renders.
+  const draft = agentTask("draft", { video: { id: "feed", n: 1 } });
+  assert.match(draft, /before it is filmed, from its script alone/);
+  assert.match(draft, /launchclip shoot draft \. --only feed/);
+  assert.match(draft, /launchclip finish videos\/feed --plan-only/);
+  assert.doesNotMatch(draft, /--quality draft`/);
+  // After filming, a plan made before it is re-timed, never written anew.
+  for (const kind of ["make", "plan", "build"]) assert.match(agentTask(kind, { only: ["feed"], video: { id: "feed", n: 1 } }), /launchclip shoot retime \. --only <id>.*Do not write it anew/, kind);
 });
 
 test("an agent's stream of events is shown in plain words: what it says, the command it runs, the file it writes", () => {
@@ -240,6 +248,20 @@ test("with an agent agreed to, the pages' own make, plan and approve routes star
   await done();
   assert.match(tasks.at(-1), /pressed Make my video: build it and render its draft/);
   assert.equal(existsSync(path.join(block, "videos", "feed", "renders")), false);
+  // Plan it first: the agent drafts a filmed video; a faceless one has nothing to stand in for.
+  assert.equal((await post("/api/shoot/agent?b=week", { task: "draft", video: "feed" })).status, 202);
+  await done();
+  assert.match(tasks.at(-1), /^Plan video 1 \(feed\) of this shoot block before it is filmed/);
+  assert.equal((await post("/api/shoot/agent?b=week", { task: "draft", video: "numbers" })).status, 409);
+  // A plan on the stand-in is never rendered as it is: approving it after filming builds the video, re-timed to the take.
+  await mkdir(path.join(block, "videos", "feed", "shoot"), { recursive: true });
+  await writeFile(path.join(block, "videos", "feed", "shoot", "draft.json"), "{}");
+  const early = await post("/api/shoot/agent?b=week", { task: "approve", video: "feed", sha: "x" });
+  assert.deepEqual([early.status, /on a stand-in: film it first/.test(early.json.error)], [409, true]);
+  assert.equal((await request(studio.port, "/api/shoot/storyboard?b=week&v=feed", { headers: own })).json.draft, true);
+  assert.equal((await post("/api/shoot/storyboard/approve?b=week&v=feed")).status, 202);
+  await done();
+  assert.match(tasks.at(-1), /pressed Make my video: build it and render its draft/);
 });
 
 test("over Tailscale the person's own phone may start the agent they agreed to, but never give the yes", async () => {
