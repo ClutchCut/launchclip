@@ -163,12 +163,12 @@ launchclip studio <block> --lan
 to say before each take and a time estimate) and writes `SHOT-LIST.md`.
 `studio` prints the addresses to give the person:
 
-- `shoot:` on the computer, in three steps. **Storyboard** shows each video
-  as cards from the plan. **Capture** is one numbered list of everything to
-  capture: **Record** (the teleprompter, filed under its scene), **Capture
-  screen** for B-roll (recorded in the browser), **Add file** for either; the
-  takes sit under their item, a take that could not be placed is in the list,
-  and **Make the video** is at the end. **Review** lists the drafts.
+- `shoot:` on the computer, in two steps. **Storyboard** shows each video
+  as cards from the plan, and everything is captured on them: under a card
+  to capture, **Capture** opens the teleprompter at its scene or records the
+  screen for B-roll, **Add file** takes a file; a take that could not be
+  placed shows on the card it most likely is. **Make my video** is at the
+  top. **Review** lists the drafts.
 - `phone:` (with `--lan`) is the same cue cards on a phone or tablet on the
   same network, read-only. It does not record: the person films with their
   own camera and **says the slate before each take** ("video three, scene
