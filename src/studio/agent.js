@@ -55,12 +55,42 @@ export function plainLines(line) {
   if (event.type === "assistant") return (event.message?.content ?? []).flatMap((part) => {
     if (part?.type === "text") return String(part.text ?? "").split("\n").filter((text) => text.trim());
     if (part?.type !== "tool_use") return [];
-    const input = part.input ?? {}, file = input.file_path ? path.basename(String(input.file_path)) : null;
-    if (input.command) return [`running: ${String(input.command).split("\n")[0]}`];
-    return [file ? `${/^(Edit|Write|MultiEdit)$/.test(part.name) ? "writing" : "reading"} ${file}` : `using ${part.name}`];
+    return [stepPhrase(part.name, part.input ?? {})];
   });
   if (event.type === "result" && event.is_error) return [`the agent ended with an error: ${String(event.result ?? event.subtype ?? "").slice(0, 200)}`];
   return [];
+}
+
+// What a command does, in a few words: the first rule that matches the command line wins.
+const COMMAND_PHRASES = [
+  [/launchclip(\.js)?\s+finish\b.*--plan-only/, "Planning the video"],
+  [/launchclip(\.js)?\s+finish\b.*--scene[ =]([\w-]+)/, (match) => `Rendering scene ${match[2]}`],
+  [/launchclip(\.js)?\s+finish\b/, "Rendering the video"],
+  [/launchclip(\.js)?\s+shoot\s+draft\b/, "Drafting the plan"],
+  [/launchclip(\.js)?\s+shoot\s+retime\b/, "Timing the plan to your take"],
+  [/launchclip(\.js)?\s+shoot\s+make\b/, "Preparing your footage"],
+  [/launchclip(\.js)?\s+shoot\s+status\b/, "Checking the block"],
+  [/launchclip(\.js)?\s+edit-recording\b/, "Cutting your take"],
+  [/launchclip(\.js)?\s+subject\b/, "Finding you in the frame"],
+  [/launchclip(\.js)?\s+layout-check\b/, "Checking the layout"],
+  [/launchclip(\.js)?\s+notes\b/, "Reading your notes"],
+  [/launchclip(\.js)?\s+(render|preview)\b/, "Rendering"],
+  [/\bffmpeg\b|\bffprobe\b/, "Checking the media"]
+];
+/** One step an agent takes, in a few plain words: "Editing storyboard.json", "Rendering scene hook", never the command itself. */
+export function stepPhrase(tool, input = {}) {
+  const file = input.file_path ? path.basename(String(input.file_path)) : null;
+  if (input.command) {
+    const line = String(input.command);
+    for (const [pattern, phrase] of COMMAND_PHRASES) { const match = pattern.exec(line); if (match) return typeof phrase === "function" ? phrase(match) : phrase; }
+    return "Looking at the project";
+  }
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) return file ? `Editing ${file}` : "Editing";
+  if (tool === "Read") return file ? `Reading ${file}` : "Reading";
+  if (/^(Grep|Glob|LS)$/.test(tool)) return "Searching the project";
+  if (/^(TodoWrite|TaskCreate|TaskUpdate)$/.test(tool)) return "Planning the steps";
+  if (/^(WebFetch|WebSearch)$/.test(tool)) return "Looking something up";
+  return "Working";
 }
 
 /** The agent CLIs installed on this machine: [{id, name, command, allows}]. */
@@ -179,7 +209,7 @@ export async function runAgent(block, task, { command, log = () => {}, control =
     await mkdir(runs, { recursive: true });
     const record = createWriteStream(path.join(runs, `${new Date().toISOString().replace(/[:.]/g, "-")}.log`));
     record.write(`$ ${command}\n\n${task}\n---\n`);
-    log(`starting: ${command}`);
+    log("Starting your agent");
     const onLine = (line) => { record.write(`${line}\n`); for (const shown of plainLines(line)) log(shown); };
     const code = await exec(command, [], { cwd: block, input: task, shell: true, onLine, started: (process) => { child = process; if (stopped) stopCommand(process); }, env: { ...env, PATH: `${await shimDir(env)}${path.delimiter}${env.PATH ?? ""}` } });
     await new Promise((resolve) => record.end(resolve));

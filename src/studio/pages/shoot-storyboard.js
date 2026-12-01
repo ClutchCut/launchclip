@@ -4,7 +4,7 @@
 // and `launchclip notes` already share); the agent's reply and the changed
 // scene arrive here by themselves, and the whole planned video plays beside.
 import { h, icon } from "/static/dom.js";
-import { agreedLine, askAgent, handOff, more, stopJob } from "/static/shoot-agent.js";
+import { agreedLine, askAgent, handOff, jobStatus, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
 import { LAYOUT_KEY, lastExchange, mainStep, newestChange, readLayout } from "/static/storyboard-steps.js";
@@ -408,9 +408,9 @@ function mount(root, ctx, mode) {
     if (shell.main.parentNode !== root) root.replaceChildren(shell.main);
     const agent = state.agent ?? { configured: null, detected: [] };
     // Only what is under way or went wrong is said; the rest is on the cards.
-    const status = problem ?? (job ? `${job.kind === "agent" ? "Your agent is working" : job.kind === "plan" ? "Planning" : "Rendering"}… ${job.lines.at(-1) ?? ""}`
+    const status = problem ?? (job ? "running"
       : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : draft && arrived ? "Rendered again just now: the changed scene is in the draft." : "");
-    shell.status.replaceChildren(status, job?.stoppable ? h("button", { class: "link", type: "button", onclick: () => stopJob(ctx.key).then(refresh, ctx.showError) }, "Stop") : null);
+    shell.status.replaceChildren(...(job && !problem ? [jobStatus(job, { onStop: () => stopJob(ctx.key).then(refresh, ctx.showError) })] : [status]));
     shell.status.className = `sb-status${problem ? " bad" : ""}`;
     shell.status.hidden = !status;
     // One main button, and it follows the stage: capture what is yours, then make the video, then approve the draft.
