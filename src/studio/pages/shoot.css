@@ -507,3 +507,14 @@ dialog.agent-ask .agent-consent { padding: 0; border: 0; } dialog.agent-ask > .b
   .tp-nav { display: contents; } .tp-nav .btn:first-child { order: -1; } .tp-nav .btn:last-child { order: 1; } .tp-buttons .btn { min-height: 48px; }
 }
 
+
+/* A running job, the way a coding agent shows its work: dots, the time so far, what it is doing now; the last steps on tap. */
+.js { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--dim); font-size: 13.5px; min-width: 0; }
+.js-dots { display: inline-flex; gap: 3px; align-self: center; } .js-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: js-dot 1.2s ease-in-out infinite; }
+.js-dots i:nth-child(2) { animation-delay: 0.2s; } .js-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes js-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.js-time { font-variant-numeric: tabular-nums; } .js-sep { color: var(--faint); }
+.js-now, .js-more summary { color: var(--text); min-width: 0; overflow-wrap: anywhere; } .js-more summary { cursor: pointer; list-style: none; } .js-more summary::after { content: " ›"; color: var(--faint); }
+.js-more[open] summary::after { content: " ⌄"; } .js-more ol { margin: 6px 0 0; padding-left: 18px; color: var(--dim); font-size: 13px; }
+.js-stop { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .js-dots i { animation: none; opacity: 0.8; } }
