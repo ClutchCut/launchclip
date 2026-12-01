@@ -164,7 +164,7 @@ export function mountDrafts(root, ctx) {
           video.render ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("draft", { video: video.id }) }, "Open the draft") : null,
           // The storyboard is the whole video from the plan on: it is always there, and is the thing to open until there is a draft.
           h("button", { class: `btn${video.render ? "" : " primary"}`, type: "button", onclick: () => ctx.setView("storyboard", { video: video.id }) }, "Storyboard"))))),
-      drafts.length ? null : h("p", {}, h("button", { class: "btn", type: "button", onclick: () => ctx.setView("capture") }, "Open Capture"))));
+      drafts.length ? null : h("p", {}, h("button", { class: "btn", type: "button", onclick: () => ctx.setView("storyboard") }, "Open the storyboard"))));
   }).catch(ctx.showError);
   return () => { gone = true; };
 }

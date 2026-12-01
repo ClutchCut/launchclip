@@ -28,6 +28,7 @@ function phraseAt(line, phrase) {
  * A card: {id, n, source, state, says, shows, how, setup, slate, start, end, seconds, take, scene, planned, under}
  *   state: "to film" | "filmed" | "to collect" | "collected" | "found for you" | "made for you" | "not in the plan yet"
  *   scene: the id of the planned scene it is, once planned; under: for B-roll, the id of the spoken card it plays under.
+ *   capture: what the person captures for it, {scene} (every sentence card of a scene names the same scene: it is filmed once) or {broll}; absent when nothing is theirs to capture.
  */
 export function videoCards(plan, videoId, { takes = [], story = null, words = null } = {}) {
   const index = plan.videos.findIndex((entry) => entry.id === videoId);
@@ -35,7 +36,7 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
   const video = plan.videos[index], n = index + 1;
   const { chosen } = chooseTakes(plan, takes);
   const byId = new Map(takes.map((take) => [take.id, take]));
-  const takeOf = (ids) => { const take = byId.get((ids ?? [])[0]); return take ? { id: take.id, file: take.file, seconds: round(take.end - take.start), source: take.source } : null; };
+  const takeOf = (ids) => { const take = byId.get((ids ?? [])[0]); return take ? { id: take.id, file: take.file, start: take.start, seconds: round(take.end - take.start), source: take.source } : null; };
   const cards = [];
 
   if (video.kind === "filmed") {
@@ -53,7 +54,7 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
         parts.push({
           id: k ? `${scene.id}-${k + 1}` : scene.id, source: "film", state: take ? "filmed" : "to film", says: line,
           shows: k ? "You, or a graphic for this line" : `You, to camera: ${scene.shot}, ${scene.framing}`, how: k ? null : scene.cue,
-          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), ...(lines.length > 1 ? { part: k + 1 } : {})
+          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), capture: { scene: scene.id }, ...(lines.length > 1 ? { part: k + 1 } : {})
         });
         at += length;
       }
@@ -68,7 +69,7 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
         cards.push({
           id: `${scene.id}/${request.id}`, source, state: source === "collect" ? (mine ? "collected" : "to collect") : source === "library" ? "found for you" : "made for you",
           says: request.under, shows: request.what, how: request.why ?? null, setup: null, slate: source === "collect" ? slateLine(n, brollN, "broll") : null,
-          start: from, end: Math.min(home.end, from + length), seconds: length, take: mine, scene: null, planned: false, under: home.id, words: 0
+          start: from, end: Math.min(home.end, from + length), seconds: length, take: mine, scene: null, planned: false, under: home.id, words: 0, ...(source === "collect" ? { capture: { broll: request.id } } : {})
         });
       }
       clock += seconds;

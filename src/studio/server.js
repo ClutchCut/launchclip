@@ -82,7 +82,8 @@ export function tailnetAllowed(method, route, project) {
   return reading && TAILNET_PAGES.test(route);
 }
 /** The Shoot pages' old views, and the step each became. */
-export const LEGACY_VIEWS = { overview: "storyboard", film: "capture", takes: "capture", drafts: "review" };
+// Capture is on the storyboard's cards now: its address lands there.
+export const LEGACY_VIEWS = { overview: "storyboard", film: "storyboard", takes: "storyboard", capture: "storyboard", drafts: "review" };
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -278,7 +279,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // The storyboard is there from the plan on: cards from the plan, the takes kept so far and, once planned, the planned scenes.
         const [plan, taken, notes, files] = [await readPlan(found.dir), await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
         const board = videoCards(plan, video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
-        return json(response, 200, { video: shown, ...state, draft: isDraft(dir), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
+        // A take LaunchClip could not place is shown on the card it most likely belongs to, when that is a card of this video.
+        const loose = taken.takes.filter((take) => (take.status === "ambiguous" || (take.status === "unmatched" && take.why !== "left out by hand")) && take.candidates?.[0]?.video === video.id)
+          .map(({ id, file, start, end, heard, why, candidates }) => ({ id, file, start, end, heard, why, guess: candidates[0].scene ? { scene: candidates[0].scene } : { broll: candidates[0].broll } }));
+        return json(response, 200, { video: shown, ...state, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);

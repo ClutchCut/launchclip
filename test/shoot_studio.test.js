@@ -101,13 +101,13 @@ test("with --lan another device gets the shot list, read-only, and nothing else"
   assert.equal((await request("127.0.0.1", studio.port, "/media/renders/draft.mp4?p=video", { headers: { host: `127.0.0.1:${studio.port}` } })).raw, "a draft");
 });
 
-test("the Capture step reads the takes, plays one from where it lies, and settles one from the studio's own page only", async (t) => {
+test("capture on the storyboard reads the takes, plays one from where it lies, and settles one from the studio's own page only", async (t) => {
   const { root, block } = await workspace();
   await mkdir(path.join(block, "footage"));
   await writeFile(path.join(block, "footage", "a.mov"), "footage a");
   await writeFile(path.join(block, "secret.txt"), "not a take");
   const take = (id, more) => ({ id, file: "footage/a.mov", start: 0, end: 4, source: "footage", slate: null, heard: "what the scales", mark: null, status: "ambiguous", by: null, video: null, scenes: [], broll: null, score: 0, why: "unclear", candidates: [], ...more });
-  await writeFile(path.join(block, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes: [take("t1"), take("t2", { file: "secret.txt" })] }));
+  await writeFile(path.join(block, TAKES_FILE), JSON.stringify({ schema: TAKES_SCHEMA, takes: [take("t1", { candidates: [{ video: "feed", scene: "s2", score: 0.6 }] }), take("t2", { file: "secret.txt" })] }));
   const studio = await startStudio(root, { port: 0, open: false, lan: true });
   t.after(() => studio.close());
   const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "application/json" };
@@ -120,6 +120,9 @@ test("the Capture step reads the takes, plays one from where it lies, and settle
   // Each B-roll shot says how it is got, so Capture lists only the ones the person films.
   assert.deepEqual(info.videos[0].broll.map((shot) => [shot.id, shot.source]), [["b1", "film"]]);
   assert.equal((await call("/shoot/take/t1?b=week")).raw, "footage a");
+  // A take that was not placed is offered on the storyboard card it most likely belongs to.
+  assert.deepEqual((await call("/api/shoot/storyboard?b=week&v=feed")).json.loose.map((entry) => [entry.id, entry.guess]), [["t1", { scene: "s2" }]]);
+  assert.deepEqual((await call("/api/shoot/storyboard?b=week&v=gate")).json.loose, []);
   for (const target of ["/shoot/take/t2?b=week", "/shoot/take/t9?b=week", "/shoot/take/..%2Fsecret.txt?b=week", "/shoot/take/t1?b=nope"]) assert.equal((await call(target)).status, 404, target);
 
   const post = (fields, headers = own) => call("/api/shoot/assign?b=week", { method: "POST", headers, body: JSON.stringify(fields) });
@@ -270,7 +273,7 @@ test("the Shoot pages' old addresses land on the step that took their place", as
   const host = `127.0.0.1:${studio.port}`;
   const call = (target) => request("127.0.0.1", studio.port, target, { headers: { host } });
   const where = (target) => new Promise((resolve, reject) => http.get({ host: "127.0.0.1", port: studio.port, path: target, headers: { host } }, (response) => { response.resume(); resolve([response.statusCode, response.headers.location]); }).on("error", reject));
-  for (const [old, step] of [["overview", "storyboard"], ["film", "capture"], ["takes", "capture"], ["drafts", "review"]]) assert.deepEqual(await where(`/shoot?b=week&view=${old}&v=feed`), [302, `/shoot?b=week&view=${step}&v=feed`], old);
+  for (const [old, step] of [["overview", "storyboard"], ["film", "storyboard"], ["takes", "storyboard"], ["capture", "storyboard"], ["drafts", "review"]]) assert.deepEqual(await where(`/shoot?b=week&view=${old}&v=feed`), [302, `/shoot?b=week&view=${step}&v=feed`], old);
   // The new steps and the views inside them are served as they are.
-  for (const view of ["storyboard", "capture", "review", "teleprompter", "cards"]) assert.equal((await call(`/shoot?b=week&view=${view}`)).status, 200, view);
+  for (const view of ["storyboard", "review", "teleprompter", "cards"]) assert.equal((await call(`/shoot?b=week&view=${view}`)).status, 200, view);
 });
