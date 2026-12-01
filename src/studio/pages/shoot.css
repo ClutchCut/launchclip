@@ -286,56 +286,97 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
   .sheet article blockquote { font-size: 15pt; }
 }
 
-/* Storyboard: the plan as frames, and a panel to talk about one scene */
-/* The window is the page: the scenes scroll in their own column, the conversation stays in view. */
+/* Storyboard: one header line, the scenes as cards that play and open in place, the whole video beside them */
+/* The window is the page: the cards scroll in their own column, the whole video stays in view. */
 @media (min-width: 981px) { body.shoot:has(main.sb .sb-body) { height: 100dvh; overflow: hidden; } }
 main.sb { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; gap: 16px; }
-.sb-top { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; padding: 12px 28px; border-bottom: 1px solid var(--line-soft); }
-.sb-back { color: var(--dim); text-decoration: none; font-size: 14px; } .sb-back:hover { color: var(--text); }
-.sb-which { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
-.sb-which b { font-size: 16px; } .sb-which span { color: var(--dim); font-size: 13.5px; }
-.sb-top .btn { min-height: 46px; padding: 0 20px; font-size: 15.5px; text-decoration: none; }
-.sb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; }
-.sb-scenes { padding: 22px 28px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
-.sb-note { margin: 6px 0 0; color: var(--accent); font-size: 13.5px; max-width: 80ch; }
-.sb-play:empty { display: none; }
-.sb-play iframe { display: block; height: min(72vh, 680px); max-width: 100%; border: 0; border-radius: 12px; background: #000; }
-.sb-strip { --frame: clamp(300px, calc(100dvh - 400px), 680px); display: flex; flex-wrap: wrap; gap: 20px 18px; align-items: flex-start; }
-.sb-card { display: grid; gap: 6px; width: fit-content; max-width: 100%; align-content: start; }
-.sb-cap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .sb-cap:empty { display: none; } .sb-cap small { color: var(--dim); font-size: 12.5px; } .sb-cap .sb-got { color: var(--good); }
-.sb-loose { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; }
-.sb-frame video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.sb-scene { display: grid; gap: 4px; width: fit-content; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.sb-frame { display: block; height: var(--frame); max-width: 100%; margin-bottom: 6px; border-radius: 12px; overflow: hidden; background: #000; outline: 1px solid var(--line-soft); }
-.sb-frame iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.sb-top { position: relative; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 10px 28px; border-bottom: 1px solid var(--line-soft); }
+.sb-title { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 17px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-stages { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 14px; }
+.sb-stage, .sb-view, .shoot .link { padding: 4px 2px; border: 0; background: none; color: var(--dim); font: inherit; cursor: pointer; }
+.sb-stage[aria-current] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+.sb-stage:disabled { color: var(--faint); cursor: default; }
+.shoot .link { padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.sb-views { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.sb-view { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; } .sb-view svg { width: 16px; height: 16px; }
+.sb-view[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.sb-top > .more { font-size: 14px; } .sb-top > .more summary { color: var(--dim); font-size: 14px; }
+.sb-top > .more[open] > :not(summary) { max-width: min(420px, calc(100vw - 32px)); }
+.sb-top > .more[open] { position: relative; } .sb-top > .more > :not(summary) { margin: 0 0 8px; }
+.sb-top > .more[open]::details-content { position: absolute; right: 0; top: 100%; z-index: 25; width: min(420px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px #0009; }
+.sb-top .btn.primary { min-height: 42px; padding: 0 18px; font-size: 15px; }
+.sb-status { margin: 0; padding: 8px 28px; color: var(--accent); font-size: 13.5px; border-bottom: 1px solid var(--line-soft); } .sb-status.bad { color: var(--bad); } .sb-status .link { margin-left: 10px; }
+.sb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.sb-scenes { padding: 20px 28px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+/* Grid: cards fill the row; the open card takes two columns, its frame and what it says side by side, the note box under both. */
+.sb-strip.grid { --col: 168px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: 18px 14px; align-items: start; }
+.sb-strip.grid.wide { --col: 260px; }
+.sb-card { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.sb-card > .sb-info, .sb-card > .sb-say { display: none; } .sb-card.shown > .sb-info, .sb-card.shown > .sb-say { display: grid; }
+.sb-strip.grid .sb-card.open { grid-column: span 2; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; padding: 10px; margin: -10px; border-radius: 16px; background: var(--surface); }
+.sb-strip.grid .sb-card.open > .sb-scene { grid-row: span 2; } .sb-strip.grid .sb-card.open > .sb-say, .sb-strip.grid .sb-card.open > .sb-cap { grid-column: 1 / -1; }
+.sb-strip.grid .sb-card.open > .sb-info { align-content: start; }
+/* List: one scene a row, its player, its line and an open note box, top to bottom. */
+.sb-strip.list { display: grid; gap: 10px; }
+.sb-strip.list .sb-card { grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px 18px; padding: 12px; border-radius: 14px; background: var(--surface); }
+.sb-strip.list.wide .sb-card { grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1.1fr); }
+.sb-strip.list .sb-card > .sb-scene { grid-row: span 2; } .sb-strip.list .sb-card > .sb-cap { grid-column: 2; }
+.sb-strip.list .sb-card > .sb-say { grid-column: 3; grid-row: 1 / span 2; align-content: start; }
+.sb-strip.list .sb-card.open { outline: 1px solid var(--accent); }
+.sb-scene { display: grid; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sb-frame { display: block; width: 100%; margin-bottom: 4px; border-radius: 12px; overflow: hidden; background: #000; outline: 1px solid var(--line-soft); }
+.sb-frame iframe, .sb-frame video { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; pointer-events: none; }
 .sb-scene:hover .sb-frame { outline-color: var(--line); }
-.sb-scene.on .sb-frame { outline: 2px solid var(--accent); }
-.sb-scene.changed .sb-frame { box-shadow: 0 0 0 5px #ffb02033; }
-/* The words under a frame take the frame's width, never widen it. */
-.sb-scene b, .sb-scene small { width: 0; min-width: 100%; }
-.sb-scene b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.sb-scene small { color: var(--dim); font-size: 12.5px; } .sb-scene small.sb-flag { color: var(--accent); } .sb-scene small:empty { display: none; }
-.sb-side { border-left: 1px solid var(--line-soft); min-height: 0; display: flex; }
+.sb-card.open .sb-frame { outline: 2px solid var(--accent); }
+.sb-scene.changed .sb-frame { box-shadow: 0 0 0 4px #ffb02033; }
+/* Still to capture: a dashed space that says what a tap does. */
+.sb-need { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; background: var(--bg); color: var(--dim); font-size: 14px; text-align: center; }
+.sb-need svg { width: 28px; height: 28px; color: var(--accent); } .sb-scene.to-capture:hover .sb-need { border-color: var(--accent); color: var(--text); }
+.sb-scene b { font-size: 13.5px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sb-scene small { color: var(--accent); font-size: 12px; } .sb-scene small.quiet { color: var(--faint); } .sb-scene small:empty { display: none; }
+.sb-info { gap: 6px; min-width: 0; } .sb-info > p { margin: 0; }
+.sb-line { font-size: 15px; line-height: 1.4; }
+.sb-state { color: var(--dim); font-size: 12.5px; }
+.sb-changed { color: var(--accent); font-size: 13.5px; }
+.sb-info .sb-mine, .sb-info .sb-reply, .sb-info .sb-wait { font-size: 13.5px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sb-info .sb-mine::before { content: "You: "; color: var(--faint); } .sb-info .sb-reply::before { content: "Agent: "; color: var(--faint); }
+.sb-info .sb-reply { color: var(--dim); } .sb-info .sb-wait { color: var(--faint); } .sb-info .sb-wait:empty { display: none; }
+.sb-info .more p, .sb-history { margin: 0 0 6px; color: var(--dim); font-size: 13px; } .sb-history { padding-left: 18px; }
+.sb-info .sb-thread { display: grid; gap: 4px; } .sb-info .sb-thread p { margin: 0; font-size: 13px; }
+.sb-cap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .sb-cap:empty { display: none; } .sb-cap small { color: var(--dim); font-size: 12.5px; }
+.sb-cap .btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+.sb-loose { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; }
+.sb-say { gap: 6px; } .sb-say p { margin: 0; font-size: 13.5px; }
+.sb-say textarea { width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; }
+.sb-say textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sb-say .btn { justify-self: end; min-height: 34px; padding: 0 14px; font-size: 14px; }
+/* The whole planned video, beside the cards */
+.sb-whole { width: 300px; padding: 20px 24px 20px 0; display: flex; flex-direction: column; gap: 8px; }
+.sb-whole[hidden] { display: none; }
+.sb-whole-bar { display: none; }
+.sb-whole-screen iframe { display: block; width: 100%; max-height: calc(100dvh - 140px); border: 0; border-radius: 12px; background: #000; }
+/* The draft keeps its panel beside the player */
+.sb-side { border-left: 1px solid var(--line-soft); min-height: 0; display: flex; width: 380px; }
 .sb-talk { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; overflow-y: auto; }
 .sb-talk > * { flex-shrink: 0; }
 .sb-said { margin: 0; font-size: 15.5px; line-height: 1.45; }
-.sb-thread { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.sb-thread p { margin: 0; padding: 11px 14px; border-radius: 12px; font-size: 14.5px; line-height: 1.4; }
-.sb-mine { align-self: flex-end; max-width: 88%; background: var(--raised); }
-.sb-reply { align-self: flex-start; max-width: 92%; border: 1px solid var(--line); }
-.sb-thread .sb-wait, .sb-thread .sb-settled { padding: 0 2px; color: var(--faint); font-size: 12.5px; }
-.sb-change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .sb-change span { flex-basis: 100%; color: var(--accent); font-size: 13.5px; }
-.sb-change .btn { min-height: 38px; padding: 0 14px; }
-.sb-say { display: grid; gap: 8px; } .sb-say p { margin: 0; font-size: 13.5px; }
-.sb-say textarea { width: 100%; min-height: 84px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; }
-.sb-say textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.sb-say .btn { min-height: 48px; font-size: 16px; }
+.sb-talk .sb-thread { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.sb-talk .sb-thread p { margin: 0; padding: 11px 14px; border-radius: 12px; font-size: 14.5px; line-height: 1.4; }
+.sb-talk .sb-mine { align-self: flex-end; max-width: 88%; background: var(--raised); }
+.sb-talk .sb-reply { align-self: flex-start; max-width: 92%; border: 1px solid var(--line); }
+.sb-talk .sb-wait { padding: 0 2px; color: var(--faint); font-size: 12.5px; }
+.sb-talk .sb-changed { margin: 0; }
+.sb-talk .sb-say { display: grid; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; } .row-actions .btn { margin: 0; }
 @media (max-width: 980px) {
-  .sb-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .sb-scenes { overflow: visible; padding: 16px; } .sb-top { padding: 10px 16px; }
-  .sb-strip { --frame: 56vh; padding: 3px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; } .sb-card { flex: none; }
-  .sb-side { border-left: 0; border-top: 1px solid var(--line-soft); } .sb-talk { padding: 16px; } .sb-thread { overflow: visible; }
+  .sb-body { display: flex; flex-direction: column; overflow-y: auto; } .sb-scenes { overflow: visible; padding: 16px; } .sb-top { padding: 10px 16px; } .sb-status { padding: 8px 16px; }
+  /* On a phone the whole video sits above the cards, folded to a bar. */
+  .sb-whole { order: -1; width: auto; padding: 12px 16px 0; }
+  .sb-whole-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; cursor: pointer; }
+  .sb-whole-bar svg { width: 14px; height: 14px; color: var(--accent); } .sb-caret { margin-left: auto; color: var(--dim); }
+  .sb-whole-screen iframe { max-height: 62vh; width: auto; max-width: 100%; margin-inline: auto; }
+  .sb-side { width: auto; border-left: 0; border-top: 1px solid var(--line-soft); } .sb-talk { padding: 16px; } .sb-talk .sb-thread { overflow: visible; }
 }
 
 /* Draft: the rendered video, what the selected scene holds, and a timeline under both */
@@ -362,6 +403,9 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .dr-over { position: absolute; inset: 0; pointer-events: none; } .dr-over .dr-track { height: 100%; background: none; }
 .dr-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; }
 @media (max-width: 980px) { .dr .sb-scenes { overflow: visible; } .dr-watch { flex-direction: column; } .dr-screen { max-width: none; max-height: 70vh; width: 100%; } .dr-contents { overflow: visible; } .dr-lane { grid-template-columns: 52px minmax(0, 1fr); } }
+/* The agent question as a small dialog, asked on Make or Send */
+dialog.agent-ask { width: min(440px, calc(100vw - 24px)); padding: 18px; overflow: auto; } dialog.agent-ask[open] { display: grid; gap: 12px; }
+dialog.agent-ask .agent-consent { padding: 0; border: 0; } dialog.agent-ask > .btn { justify-self: end; }
 /* Handing work to the person's agent (shoot-agent.js): the question before one is started, its command, its lines as it runs. */
 .agent-consent { padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; } .agent-offer { display: grid; gap: 6px; } .agent-offer p { font-size: 14px; }
 .agent-consent code, .agent-line code { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; } .agent-consent .btn, .ask > .btn { justify-self: start; }
@@ -370,18 +414,9 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 
 /* The storyboard before a video is planned: each card is the plan in words, marked by where its picture comes from */
 .sb-words { display: flex; flex-direction: column; justify-content: center; gap: 10px; height: 100%; padding: 16px; background: var(--surface); text-align: left; white-space: normal; }
-.sb-words small { color: var(--dim); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; }
-.sb-words .sb-says { font-size: clamp(15px, 1.5vw, 19px); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
-.sb-words .sb-under { color: var(--dim); font-size: 12.5px; }
-.sb-words.film { background: #1f1a0d; } .sb-words.film small, .sb-words.collect small { color: var(--accent); }
+.sb-words .sb-says { font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
+.sb-words.film { background: #1f1a0d; } 
 .sb-words.collect { background: repeating-linear-gradient(135deg, #1f1a0d 0 14px, #17140c 14px 28px); }
-.sb-words.graphic small, .sb-words.voice small, .sb-words.library small { color: var(--info); }
-.sb-scene small.sb-flag.quiet { color: var(--good); }
-.sb-scene.kept .sb-frame { outline-color: #2a6b4c; }
-.sb-count { margin: 0; color: var(--dim); font-size: 13.5px; } .sb-count a { color: var(--accent); }
-.sb-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13.5px; } .sb-facts dt { color: var(--dim); } .sb-facts dd { margin: 0; }
-.sb-take { display: block; width: 100%; max-height: 30vh; border-radius: 10px; background: #000; }
-.sb-verdict { display: flex; gap: 8px; } .sb-verdict .btn { min-height: 40px; padding: 0 16px; } .sb-verdict .btn.on { background: #1d4a35; border-color: #2a6b4c; }
 
 /* ── On a phone ───────────────────────────────────────────────────────────────────────────────────────────────
    A layout of its own, not the desktop one squeezed: everything a thumb presses is at least 44 px, the one main
@@ -404,7 +439,7 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
   .shoot .btn { padding-inline: 16px; font-size: 15.5px; display: inline-flex; align-items: center; justify-content: center; }
   .shoot .chip { padding-inline: 14px; font-size: 14px; display: inline-flex; align-items: center; }
   .shoot summary { display: flex; align-items: center; }
-  .shoot .label, .direct small, .setup-card dt, .ask small, .sb-words small { font-size: 12px; }
+  .shoot .label, .direct small, .setup-card dt, .ask small { font-size: 12px; }
   /* The one main action of a page, where the thumb is */
   /* A button that cannot be pressed is not put under the thumb: it stays where its reason is written. */
   .step.next > .btn:not(:disabled), .ready .big:not(:disabled), .sb-top > .btn.primary { position: fixed; left: 12px; right: 12px; width: auto; justify-self: stretch; bottom: var(--pin); z-index: 20; min-height: 54px; font-size: 17px; border-radius: 14px; box-shadow: 0 8px 28px #000000b3; }
@@ -428,15 +463,15 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
   .sheet { padding: 16px 12px 60px; } .sheet-top { flex-wrap: wrap; } .sheet article blockquote { font-size: 17px; }
   /* Cue cards */
   .steps { grid-template-columns: 1fr 1.7fr 1fr; gap: 8px; padding: 10px 12px var(--pin); } .steps .btn { min-height: 56px; padding-inline: 8px; }
-  /* Storyboard and draft: the cards or the video first, at the width of the screen; the panel under them as a section of its own */
-  .sb-top { padding: 8px 12px; gap: 6px 12px; } .sb-back { min-height: 44px; display: inline-flex; align-items: center; } .sb-which { min-width: 0; flex-basis: 60%; } .sb-which b { font-size: 15px; }
-  .sb-scenes { padding: 12px; gap: 12px; } .sb-talk { padding: 16px 12px; overflow: visible; }
-  .sb-strip { --frame: min(62vh, 132vw); gap: 12px; scroll-snap-type: x mandatory; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
-  .sb-card { scroll-snap-align: start; max-width: 78vw; } .sb-scene { max-width: 100%; }
-  .sb-count a { display: inline-flex; align-items: center; min-height: 44px; }
-  .sb-verdict .btn { flex: 1; min-height: 48px; } .sb-change .btn { flex: 1; min-height: 46px; }
-  .sb-say textarea { font-size: 16px; } .sb-say .btn { min-height: 52px; }
-  .sb-take { max-height: 46vh; }
+  /* Storyboard: the header wraps under the title; two cards a row, the open one the width of the screen */
+  .sb-top { padding: 8px 12px; gap: 4px 12px; } .sb-title { flex-basis: 100%; font-size: 16px; } .sb-stage, .sb-top > .more summary { min-height: 44px; } .sb-views { margin-left: auto; } .sb-view { width: 44px; height: 40px; }
+  .sb-scenes { padding: 12px; gap: 12px; } .sb-status { padding: 8px 12px; } .sb-whole { padding: 10px 12px 0; }
+  .sb-strip.grid { --col: 140px; gap: 14px 10px; } .sb-strip.grid.wide { --col: 100%; }
+  .sb-strip.grid .sb-card.open { margin: -6px; padding: 6px; gap: 8px 10px; }
+  .sb-strip.list .sb-card, .sb-strip.list.wide .sb-card { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; padding: 10px; }
+  .sb-strip.list .sb-card > .sb-say, .sb-strip.list .sb-card > .sb-cap { grid-column: 1 / -1; grid-row: auto; }
+  .sb-say textarea { font-size: 16px; } .sb-say .btn, .sb-cap .btn { min-height: 44px; }
+  .sb-talk { padding: 16px 12px; overflow: visible; }
   .dr-watch { gap: 14px; } .dr-screen { max-height: 62vh; margin-inline: auto; width: auto; max-width: 100%; }
   .dr-item { min-height: 48px; }
   /* The timeline, by touch: rows tall enough to tap, and a finger dragged along them moves through the video */
@@ -450,8 +485,8 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
   /* The height is what is scarce: the block's name and its places share one row. */
   .blockbar { flex-wrap: nowrap; padding: 0 12px; gap: 12px; } .blockbar .which { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .blockbar .which span { overflow: hidden; text-overflow: ellipsis; }
   .blockbar .tabs { width: auto; margin: 0; padding: 0; flex: none; }
-  .sb-top { padding-block: 2px; }
-  .sb-strip { --frame: 70vh; } .dr-screen { max-height: 78vh; }
+  .sb-top { padding-block: 2px; } .sb-title { flex-basis: auto; }
+  .dr-screen { max-height: 78vh; }
   .card { justify-content: flex-start; } .lines { font-size: clamp(20px, 4vw, 30px); }
   .step.next > .btn:not(:disabled), .ready .big:not(:disabled), .sb-top > .btn.primary { left: auto; right: 12px; width: min(46vw, 320px); }
 }

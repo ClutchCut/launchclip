@@ -1,6 +1,6 @@
 // The studio's one navigation, on every page: New video, the person's videos with where each stands,
 // and the Library and Film on phone. On a phone it folds into a drawer behind a menu button.
-import { h } from "/static/dom.js";
+import { h, icon } from "/static/dom.js";
 import { pasteAsk } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { currentKey, sideRows } from "/static/side-rows.js";
@@ -12,26 +12,21 @@ let side = null, rows = [], phone = null;
 function paint() {
   const now = currentKey(location);
   const on = (row) => row.key === now || row.also === now;
+  // Videos by their title and stage; a block's name only tells apart two videos of the same title.
   const list = ["In progress", "Done"].map((group) => {
     const mine = rows.filter((row) => row.group === group);
-    if (!mine.length) return null;
-    let last;
-    return h("section", {}, h("h2", {}, group), mine.flatMap((row) => {
-      const head = row.block && row.block !== last ? h("small", {}, row.block) : null;
-      last = row.block;
-      return [head, h("a", { href: row.href, "aria-current": on(row) ? "page" : null },
-        h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status))];
-    }));
+    return mine.length ? h("section", {}, h("h2", {}, group), mine.map((row) => h("a", { href: row.href, "aria-current": on(row) ? "page" : null },
+      h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status), row.note ? h("small", {}, row.note) : null))) : null;
   });
   // Each button opens what it is about right under it.
-  const opens = (label, className, ...content) => h("details", {}, h("summary", { class: className }, label), h("div", { class: "side-panel" }, ...content));
+  const opens = (label, className, ...content) => h("details", {}, h("summary", { class: className }, ...[label].flat()), h("div", { class: "side-panel" }, ...content));
   side.replaceChildren(
     h("a", { class: "brand", href: "/" }, h("i"), "LaunchClip Studio"),
-    opens("New video", "btn primary", pasteAsk(ASK, { label: "Ask your agent" })),
+    opens("New video", "btn", pasteAsk(ASK, { label: "Ask your agent" })),
     h("nav", { class: "videos", "aria-label": "Your videos" }, list.some(Boolean) ? list : h("p", {}, "No videos yet")),
     h("div", { class: "foot" },
-      h("a", { href: "/", "aria-current": now === "library" ? "page" : null }, "Library"),
-      phone ? opens("Film on phone", "", phoneCode(`${phone}${location.pathname}${location.search}`)) : null));
+      h("a", { href: "/", "aria-current": now === "library" ? "page" : null }, icon("grid"), "Library"),
+      phone ? opens([icon("phone"), "Film on phone"], "", phoneCode(`${phone}${location.pathname}${location.search}`)) : null));
 }
 
 /** Put the sidebar on the page. Call mark() after the address changes without a reload. */

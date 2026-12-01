@@ -8,6 +8,7 @@ import { PLAN_FILE } from "../src/shoot/plan.js";
 import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { acceptChange, changedScenes, storyboardPreview, storyboardState, undoChange } from "../src/studio/storyboard.js";
 import { samplePlan } from "./helpers/shoot.js";
+import { lastExchange, mainStep, newestChange, readLayout } from "../src/studio/pages/storyboard-steps.js";
 
 const STORY = ".launchclip/finish/story.resolved.json";
 const story = (headline, extra = []) => ({ scenes: [{ id: "hook", start: 0, end: 2, params: { headline } }, { id: "list", start: 2, end: 5, params: { title: "Three things" } }, ...extra] });
@@ -161,4 +162,43 @@ test("planning or approving from the page is refused when launchclip make has no
   t.after(() => studio.close());
   const host = `127.0.0.1:${studio.port}`;
   for (const what of ["plan", "approve"]) assert.equal((await request("127.0.0.1", studio.port, `/api/shoot/storyboard/${what}?b=week&v=feed`, { method: "POST", headers: { host, origin: `http://${host}` } })).status, 409, what);
+});
+
+test("the storyboard's one main button follows the stage: capture, then make, then approve", () => {
+  const card = (take, extra = {}) => ({ source: "film", take, ...extra });
+  assert.deepEqual(mainStep({ cards: [card(null), card(null, { part: 2 }), card({ id: "t" }), { source: "collect", take: null }] }), { step: "capture", label: "Capture (1 to go)", disabled: false });
+  // B-roll still to collect never holds the video back.
+  assert.deepEqual(mainStep({ cards: [card({ id: "t" }), { source: "collect", take: null }] }), { step: "make", label: "Make my video", disabled: false });
+  assert.equal(mainStep({ cards: [], job: { running: true } }).disabled, true);
+  const approved = { mark: "approve", status: "open", note: "Storyboard approved: render this video." };
+  assert.deepEqual(mainStep({ cards: [], latest: {}, notes: [approved] }), { step: "approve", label: "Approve", disabled: false });
+  assert.deepEqual(mainStep({ cards: [], latest: {}, notes: [approved, { mark: "approve", status: "open", note: "Draft approved." }] }), { step: "approve", label: "Approved", disabled: true });
+  // Approved but nothing rendered yet: still the make.
+  assert.equal(mainStep({ cards: [], notes: [approved] }).step, "make");
+});
+
+test("an open card shows the last note and its reply, and the newest change to undo", () => {
+  const notes = [{ scene: "a", mark: "change", note: "first", reply: "done", status: "done" }, { scene: "a", mark: "change", note: "second", status: "open" }, { scene: "a", mark: "approve", note: "keep" }, { scene: "b", mark: "change", note: "other" }];
+  assert.deepEqual(lastExchange(notes, "a"), { note: "second", reply: null, open: true });
+  assert.equal(lastExchange(notes, "c"), null);
+  const changes = [{ id: "c1", scenes: ["a", "b"], status: "new" }, { id: "c2", scenes: ["a"], status: "new" }, { id: "c3", scenes: ["a"], status: "undone" }];
+  assert.equal(newestChange(changes, "a").id, "c2");
+  assert.equal(newestChange(changes, "b").id, "c1");
+  assert.equal(newestChange(changes, "z"), null);
+});
+
+test("grid or list is remembered per browser, grid when nothing or something odd is stored", () => {
+  assert.equal(readLayout({ getItem: () => "list" }), "list");
+  assert.equal(readLayout({ getItem: () => "tiles" }), "grid");
+  assert.equal(readLayout({ getItem: () => { throw new Error("private"); } }), "grid");
+  assert.equal(readLayout(undefined), "grid");
+});
+
+test("the storyboard page plays cards in place and asks about the agent in a dialog, not on the page", async () => {
+  const page = (name) => readFile(new URL(`../src/studio/pages/${name}`, import.meta.url), "utf8");
+  const board = await page("shoot-storyboard.js");
+  for (const gone of ["Play it", "Send to your agent", "consent(", "sb-verdict"]) assert.ok(!board.includes(gone), gone);
+  assert.match(board, /askAgent\(/);
+  assert.match(board, /launchclip:play/);
+  assert.match(await page("shoot-agent.js"), /showModal\(\)/);
 });
