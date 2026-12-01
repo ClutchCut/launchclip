@@ -284,7 +284,8 @@ export function buildMix({ voice, music, ambience = null, cues = [], duration, o
 }
 
 /** Three times the video's length, at least a minute: a mix takes seconds. */
-export const mixTimeoutMs = (duration) => Math.max(60, Number(duration) * 3) * 1000;
+// Whole milliseconds: Node refuses a fractional timeout, and video lengths are rarely whole seconds.
+export const mixTimeoutMs = (duration) => Math.ceil(Math.max(60, Number(duration) * 3) * 1000);
 
 /**
  * ffmpeg 7.1 (Debian trixie) can deadlock on a many-input mix: every thread
