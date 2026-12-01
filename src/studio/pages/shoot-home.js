@@ -2,7 +2,7 @@
 // block that say where it stands and offer the one next thing to do. Loaded
 // on the computer running the studio only.
 import { h, icon } from "/static/dom.js";
-import { KEY_HINT, agentJob, agreedLine, consent, pasteAsk } from "/static/shoot-agent.js";
+import { KEY_HINT, agentJob, agreedLine, consent, more, pasteAsk } from "/static/shoot-agent.js";
 import { qrPath } from "/static/qr.js";
 
 const POLL_MS = 1500;
@@ -21,7 +21,7 @@ const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds
 function jobPanel(job, { onDone } = {}) {
   if (!job) return null;
   const what = job.kind === "sort" ? "Sorting the footage" : job.kind === "plan" ? "Planning the storyboard" : "Making the videos";
-  if (job.running) return h("div", { class: "job running", role: "status" }, h("b", {}, `${what}…`), h("span", {}, job.lines.at(-1) ?? "starting"), h("small", {}, "This runs on this computer. You can carry on; this page keeps up."));
+  if (job.running) return h("div", { class: "job running", role: "status" }, h("b", {}, `${what}…`), h("span", {}, job.lines.at(-1) ?? "starting"), null);
   if (job.error) return h("div", { class: "job failed", role: "alert" }, h("b", {}, `${what} stopped`), h("pre", {}, job.error));
   if (job.kind === "make" && job.result) {
     const { made = [], failed = [], waiting = [] } = job.result;
@@ -68,9 +68,10 @@ export function mountHome(root, ctx) {
         !agent.configured && asking ? h("button", { class: "btn quiet", type: "button", onclick: () => { asking = false; paint(overview); } }, "Not now") : null,
         // A make that is running, or has just ended, is shown here, where it was started.
         agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? (overview.job?.kind === "make" ? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") }) : null),
-        agent.configured || asking ? null : pasteAsk(overview.asks?.make ?? "Make the videos of this shoot block", mine ? { label: "Or paste this into your agent yourself" } : undefined),
-        overview.make_model ? h("button", { class: "btn quiet paid", type: "button", disabled: running, onclick: viaKey }, "Or use launchclip make with your API key (billed to you)")
-          : mine ? null : h("span", { class: "fine" }, KEY_HINT)
+        // The other ways are one tap away, not on the page: pasting into an agent yourself, or a paid make with a key.
+        agent.configured || asking ? null : more(pasteAsk(overview.asks?.make ?? "Make the videos of this shoot block"),
+          overview.make_model ? h("button", { class: "btn quiet paid", type: "button", disabled: running, onclick: viaKey }, "Use my API key instead (billed to me)")
+            : mine ? null : h("p", {}, KEY_HINT))
       ].filter(Boolean);
     } else if (action?.label) {
       const blocked = full !== null;
@@ -92,7 +93,6 @@ export function mountHome(root, ctx) {
     const waiting = { ready: "Ready to make", made: "Draft made", waiting: "Waiting on footage", changed: "Changed since its draft" };
     root.replaceChildren(h("main", { class: "home" },
       h("div", { class: "flow" },
-        h("h2", { class: "label" }, "Where this block is"),
         overview.steps.map((step) => stepRow(step, overview)),
         // A job that belongs to no step (sorting footage) is shown under the steps; a make is shown in step 5.
         overview.steps.some((step) => step.action?.do === "make") && ["agent", "make"].includes(overview.job?.kind) ? null : agentJob(overview.job, ctx.key, { ...again, onDone: () => ctx.setView("drafts") }) ?? jobPanel(overview.job, { onDone: () => ctx.setView("drafts") })),
@@ -170,11 +170,11 @@ export function mountFilm(root, ctx) {
   function paint(overview) {
     const c = overview.counts;
     ctx.setState(c ? `Step 3 of 5 · ${c.filmed} of ${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} filmed` : overview.summary);
-    if (!c) { root.replaceChildren(h("main", { class: "film" }, h("h1", {}, "Nothing to film yet"), h("p", { class: "lead" }, "This block has no plan to film from. The Overview says what is missing."), h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("overview") }, "Open the Overview")))); return; }
+    if (!c) { root.replaceChildren(h("main", { class: "film" }, h("h1", {}, "Nothing to film yet"),  h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("overview") }, "Open the Overview")))); return; }
     const job = overview.job?.kind === "sort" ? overview.job : null;
     const sorted = job && !job.running && !job.error;
     const drop = h("div", { class: "drop", ondragover: (event) => { event.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (event) => { event.preventDefault(); drop.classList.remove("over"); send([...event.dataTransfer.files], overview).catch(ctx.showError); } },
-      h("div", {}, h("b", {}, "Already filmed?"), h("span", {}, " Drop your files here, or copy them into the block's ", h("code", {}, overview.footage), " folder."),
+      h("div", {}, h("b", {}, "Already filmed?"), h("span", { title: overview.footage }, " Drop the files here."),
         uploads.length ? h("ul", {}, uploads.map((entry) => h("li", { class: entry.failed ? "bad" : "" }, `${entry.name}: ${entry.state}`))) : null,
         job?.running ? h("p", { class: "running", role: "status" }, `Sorting… ${job.lines.at(-1) ?? ""}`) : job?.error ? h("p", { class: "bad", role: "alert" }, job.error.split("\n")[0])
           : sorted && job.result ? h("p", { class: "sorted-line", role: "status" }, `Sorted: ${job.result.takes} ${job.result.takes === 1 ? "take" : "takes"} found, ${job.result.assigned} placed${job.result.takes - job.result.assigned ? `, ${job.result.takes - job.result.assigned} for you to look at` : ""}.`) : null),
@@ -183,23 +183,23 @@ export function mountFilm(root, ctx) {
       h("button", { class: "btn", type: "button", disabled: Boolean(job?.running), onclick: () => sort().catch(ctx.showError) }, job?.running ? "Sorting…" : sorted ? "Sort again" : "Sort footage"),
       sorted ? h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes") : null);
     root.replaceChildren(h("main", { class: "film" },
-      h("h1", {}, "How are you filming today?"),
-      h("p", { class: "lead" }, `${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} across ${overview.videos.filter((video) => video.kind === "filmed").length} ${overview.videos.filter((video) => video.kind === "filmed").length === 1 ? "video" : "videos"}, in ${c.setups} ${c.setups === 1 ? "setup" : "setups"}. About ${c.minutes} minutes. You can mix both ways.`),
+      h("h1", {}, "Film"),
+      h("p", { class: "lead" }, `${c.scenes} ${c.scenes === 1 ? "scene" : "scenes"} · about ${c.minutes} min`),
       h("div", { class: "ways" },
         h("div", { class: "way" },
-          h("small", {}, ctx.tailnet ? "On this phone" : "On this computer"), h("b", {}, "Record with the teleprompter"),
-          h("p", {}, ctx.tailnet ? "Your lines scroll over the picture while this phone's camera records. Each take you keep is sent to the computer running the studio and filed under its video and scene." : "Your lines scroll over the picture while this computer's camera records. Each take is filed under its video and scene the moment you keep it."),
-          h("ul", {}, h("li", {}, "Asks for your camera and microphone when you start."), h("li", {}, ctx.tailnet ? "Takes go to your own computer over your tailnet, and nowhere else." : "Nothing is uploaded; takes stay in this block's folder.")),
-          h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter")),
+          h("b", {}, ctx.tailnet ? "Record on this phone" : "Record here"),
+          h("p", {}, "Read the lines as you film."),
+          h("a", { class: "btn primary", href: "?view=teleprompter", onclick: open("teleprompter") }, "Open the teleprompter"),
+          more(h("p", {}, ctx.tailnet ? "Each take you keep goes to the computer running the studio, over your tailnet, and nowhere else." : "Takes stay in this block's folder; nothing is uploaded."))),
         h("div", { class: "way" },
-          h("small", {}, "Phone or camera"), h("b", {}, "Film it yourself, with cue cards"),
-          h("p", {}, "Open the cue cards on your phone, or print the shot list. Say the slate before each take, then drop the files into this block and press Sort footage."),
-          h("ul", {}, h("li", {}, "Does not use this computer's camera."),
+          h("b", {}, "Use your own camera"),
+          h("p", {}, "Cue cards or a shot list, then drop the files below."),
+          more(h("ul", {}, h("li", {}, "Say the slate before each take, so the footage sorts itself."),
             ctx.tailnet ? null
               : overview.phone_films ? h("li", {}, "Your phone can film too: open this on it, with Tailscale on.")
                 : overview.tailscale_problem ? h("li", { class: "bad" }, overview.tailscale_problem)
                   : overview.phone ? h("li", {}, "Phone on the same wifi (cue cards and the shot list): ", h("code", { class: "addr" }, overview.phone.replace(/^http:\/\//, "")))
-                    : h("li", {}, "To film with your phone's browser, start the studio with ", h("code", {}, "--tailscale"), "; for the cue cards alone on the same wifi, ", h("code", {}, "--lan"), ".")),
+                    : h("li", {}, "To film with your phone's browser, start the studio with ", h("code", {}, "--tailscale"), "; for the cue cards alone on the same wifi, ", h("code", {}, "--lan"), "."))),
           !ctx.tailnet && overview.phone_films ? phoneCode(overview.phone) : null,
           h("div", { class: "pair" }, h("a", { class: "btn", href: "?view=cards", onclick: open("cards") }, "Cue cards"), h("a", { class: "btn", href: "?view=sheet", onclick: open("sheet") }, "Shot list")))),
       drop));
@@ -227,8 +227,8 @@ export function mountDrafts(root, ctx) {
     ctx.setState(`Step 5 of 5 · ${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"} to review`);
     const said = { ready: "Ready to make", waiting: "Waiting on footage", changed: "Its takes or script changed since this draft", made: "Draft made" };
     root.replaceChildren(h("main", { class: "drafts" },
-      h("h1", {}, drafts.length ? "Watch each draft and say what should change" : "No drafts yet"),
-      h("p", { class: "lead" }, drafts.length ? "A draft opens with its timeline: click a scene and say what should change. Your agent changes that scene, renders it alone, and the draft here updates." : "A video appears here once it is made. The Overview shows what can be made now."),
+      h("h1", {}, drafts.length ? "Drafts" : "No drafts yet"),
+      h("p", { class: "lead" }, drafts.length ? "Open one, tap a scene, say what to change." : "Made videos appear here."),
       h("div", { class: "list" }, overview.videos.map((video) => h("div", { class: "video" },
         h("small", {}, `Video ${video.n} · ${video.kind}`), h("b", {}, video.title),
         h("span", {}, video.state === "waiting" && video.why ? `Waiting: ${video.why}` : said[video.state] ?? video.state),
