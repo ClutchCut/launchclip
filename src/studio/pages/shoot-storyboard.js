@@ -46,7 +46,8 @@ function mount(root, ctx, mode) {
   const remember = (patch) => { try { localStorage.setItem(drafts, JSON.stringify({ ...memory(), ...patch })); } catch { /* a private window */ } };
   input.addEventListener("input", () => remember({ [`text.${selected}`]: input.value }));
 
-  const SOURCE = { film: "You, to camera", collect: "B-roll you film", library: "B-roll from the library", graphic: "Graphic", voice: "Voice and pictures" };
+  // How each card is captured, said on the card.
+  const SOURCE = { film: "To camera", collect: "B-roll you capture", library: "B-roll from the library", graphic: "Drawn", voice: "Voice and pictures" };
   // The storyboard is the video's cards (src/shoot/cards.js), at every stage; the draft is the planned video's own scenes on its timeline.
   // A card that is a planned scene is known by that scene's id, so a note left on it here is the same note on the draft.
   const scenes = () => (draft ? (project?.scenes ?? []).slice().sort((a, b) => a.start - b.start || a.track - b.track)
@@ -234,8 +235,9 @@ function mount(root, ctx, mode) {
 
   function paint() {
     if (gone || !state) return;
-    const video = state.video, back = draft ? h("a", { class: "sb-back", href: "?view=drafts", onclick: (event) => { event.preventDefault(); ctx.setView("drafts"); } }, "← Drafts")
-      : h("a", { class: "sb-back", href: "?view=overview", onclick: (event) => { event.preventDefault(); ctx.setView("overview"); } }, "← Overview");
+    // The draft goes back to Review; the storyboard, the first step, switches between the block's videos.
+    const video = state.video, videos = ctx.sheet?.videos ?? [], back = draft ? h("a", { class: "sb-back", href: "?view=review", onclick: (event) => { event.preventDefault(); ctx.setView("review"); } }, "← Review")
+      : videos.length > 1 ? h("select", { class: "picker sb-pick", "aria-label": "Which video", onchange: (event) => ctx.setView("storyboard", { video: event.target.value }) }, videos.map((entry) => h("option", { value: entry.id, selected: entry.id === video.id }, `Video ${entry.n} · ${entry.title}`))) : null;
     const job = state.job?.running ? state.job : null;
     // A draft is a render of a planned video; a video that is not planned has a storyboard and no draft.
     if (draft && !state.planned) return ctx.setView("storyboard", { video: video.id, replace: true });
@@ -267,7 +269,7 @@ function mount(root, ctx, mode) {
     const button = (label, onclick, { key = "⇧ Enter", disabled = false } = {}) => h("button", { class: "btn primary", type: "button", disabled, onclick }, label, disabled ? null : h("kbd", {}, key));
     // One main button, and it follows the stage: film what is yours, then make the video, then watch the draft.
     const main = draft ? button(approved ? "Approved" : "Approve video", () => approve(), { disabled: approved })
-      : left ? button(`Film these ${left}`, () => ctx.setView("film"))
+      : left ? button(`Capture these ${left}`, () => ctx.setView("capture"))
         : made || (state.latest && !fresh && !waiting && approved) ? button("Open the draft", () => ctx.setView("draft", { video: video.id }))
           : button(approved ? "Approved" : "Make my video", () => approve(), { disabled: Boolean(job) || approved });
     // replaceChildren writes a null as the word "null": the parts that are not there are left out.

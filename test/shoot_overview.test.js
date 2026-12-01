@@ -36,7 +36,9 @@ test("a planned block walks film, sort and make as its takes arrive, with one ne
   const filmed = plan.videos.filter((video) => video.kind !== "faceless");
   let overview = await blockOverview(block, { freeBytes: async () => 50e9 });
   assert.deepEqual(states(overview), { ideas: true, plan: true, film: false, sort: false, make: false });
-  assert.deepEqual([overview.next, overview.steps[2].action, overview.counts.filmed, overview.counts.scenes], ["film", { label: "Start filming", view: "film" }, 0, 5]);
+  assert.deepEqual([overview.next, overview.steps[2].action, overview.counts.filmed, overview.counts.scenes], ["film", { label: "Start filming", view: "capture" }, 0, 5]);
+  // Capture counts every line to camera and every B-roll shot the person films: five scenes and one hay net.
+  assert.deepEqual(overview.capture, { done: 0, total: 6 });
   assert.equal(overview.steps[0].state, "The plan was written directly");
   // The faceless video needs no footage: it can be made while the rest is filmed, but filming stays the next thing.
   assert.match(overview.steps[4].action.label, /^Make the faceless one$/);
@@ -48,6 +50,7 @@ test("a planned block walks film, sort and make as its takes arrive, with one ne
   overview = await blockOverview(block, { freeBytes: async () => 50e9 });
   assert.deepEqual([overview.next, overview.steps[2].action.label, overview.steps[3].action.label, overview.counts.filmed, overview.counts.ambiguous], ["film", "Carry on filming", "Settle 1 take", 1, 1]);
   assert.equal(overview.videos.find((video) => video.id === first.id).filmed, 1);
+  assert.deepEqual([overview.steps[3].action.view, overview.capture], ["capture", { done: 1, total: 6 }]);
 
   // Every scene filmed: making is next, and a disk too full to make says so.
   const all = filmed.flatMap((video) => video.scenes.map((scene, index) => take(`${video.id}-${index}`, video.id, scene.id)));
