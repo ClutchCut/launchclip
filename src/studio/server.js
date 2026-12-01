@@ -181,6 +181,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
 
   let saving = Promise.resolve();
   const jobs = createShootJobs();
+  // Notes sent while the agent is busy wait their turn: once the job ends, one run works every open note of the video.
+  const queuedNotes = new Map();
   const env = adapters.env ?? process.env;
   // Who can do the making: the agent the person agreed to, an agent they could agree to, and whether launchclip make has a key.
   // The pages ask every few seconds: which programs are installed is looked up once in a while, not on every poll.
@@ -391,9 +393,14 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     if (route === "/api/agent" && request.method === "DELETE") { await forgetAgent(env); return json(response, 200, (await helpers()).agent); }
     // Start the agreed agent on a block with one task. The one place an agent is started from.
     const startAgent = async (found, agent, task, options) => {
-      if (jobs.busy(found.dir)) throw fail(409, `this block is busy (${jobs.get(found.dir).kind}); one job runs on a block at a time. Stop it, or ask again when it ends`);
+      if (jobs.busy(found.dir)) {
+        if (task !== "note") throw fail(409, `this block is busy (${jobs.get(found.dir).kind}); one job runs on a block at a time. Stop it, or ask again when it ends`);
+        queuedNotes.set(found.dir, { found, agent, options });
+        return { ...jobs.get(found.dir), queued: true };
+      }
       const text = agentTask(task, options);
-      return jobs.start(found.dir, "agent", (log, control) => (adapters.runAgent ?? runAgent)(found.dir, text, { command: agent.command, log, control, env }));
+      const then = () => { const next = queuedNotes.get(found.dir); if (!next) return; queuedNotes.delete(found.dir); startAgent(next.found, next.agent, "note", next.options).catch(() => {}); };
+      return jobs.start(found.dir, "agent", (log, control) => (adapters.runAgent ?? runAgent)(found.dir, text, { command: agent.command, log, control, env }), { then });
     };
     if (request.method === "POST" && route === "/api/shoot/agent") {
       // Hand a task to the agent the person agreed to: make the block, plan or render one video, or work its notes.
@@ -414,6 +421,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     }
     if (request.method === "POST" && route === "/api/shoot/job/stop") {
       const found = await block(url);
+      // Stop is everything: notes waiting their turn are not started either (they stay open on their scenes).
+      queuedNotes.delete(found.dir);
       if (!jobs.stop(found.dir)) throw fail(409, "nothing that can be stopped is running on this block");
       return json(response, 202, { job: jobs.get(found.dir) });
     }

@@ -165,9 +165,10 @@ test("the studio starts an agent only after a yes from its own page, one job a b
   assert.equal(running.stoppable, true);
   assert.equal(await readFile(path.join(block, "agent-was-here.txt"), "utf8"), "working\n");
 
-  // One job a block: a second request is refused and says why; so is a note while the agent works.
-  const second = await post("/api/shoot/agent?b=week", { task: "note", video: "feed" });
+  // One job a block: a second request is refused and says why; a note while the agent works waits its turn instead.
+  const second = await post("/api/shoot/agent?b=week", { task: "make" });
   assert.deepEqual([second.status, /this block is busy \(agent\); one job runs on a block at a time/.test(second.json.error)], [409, true]);
+  assert.equal((await post("/api/shoot/agent?b=week", { task: "note", video: "feed" })).json.job.queued, true);
 
   // Stop: only from the studio's own page; it ends the agent and what it started.
   assert.equal((await post("/api/shoot/job/stop?b=week", {}, { ...own, origin: "https://evil.example" })).status, 403);
@@ -267,3 +268,23 @@ test("with an agent agreed to, the pages' own make, plan and approve routes star
   assert.match(tasks.at(-1), /pressed Make my video: build it and render its draft/);
 });
 
+
+test("a note sent while the agent is busy is queued, and one run works it as soon as the job ends", { skip: process.platform === "win32" }, async (t) => {
+  const { root, env } = await workspace();
+  const tasks = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const studio = await startStudio(root, { port: 0, open: false }, { env, agentInstalled: async () => false, runAgent: async (dir, task) => { tasks.push(task.split("\n")[0]); if (tasks.length === 1) await gate; return { agent: true, code: 0, stopped: false }; } });
+  t.after(() => studio.close());
+  await saveAgent({ command: "true" }, env);
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "application/json" };
+  const post = (body) => request(studio.port, "/api/shoot/agent?b=week", { method: "POST", headers: own, body: JSON.stringify(body) });
+  assert.equal((await post({ task: "make", only: ["feed"] })).json.job.kind, "agent");
+  // Busy: a note waits its turn instead of being refused; another make is still refused.
+  const queued = await post({ task: "note", video: "feed" });
+  assert.deepEqual([queued.status, queued.json.job.queued], [202, true]);
+  assert.equal((await post({ task: "make", only: ["feed"] })).status, 409);
+  release();
+  await until(async () => tasks.length, (count) => count === 2);
+  assert.match(tasks[1], /notes on video 1 \(feed\)/);
+});
