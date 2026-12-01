@@ -82,7 +82,8 @@ const env = {
   LAUNCHCLIP_TELEMETRY: "off",
   OPENAI_COMPATIBLE_BASE_URL: `http://127.0.0.1:${PORT}`,
   OPENAI_COMPATIBLE_API_KEY: "smoke-no-key",
-  NODE_OPTIONS: `--import ${path.join(SMOKE, "tripwire.mjs")}`,
+  // --report-on-signal: on a timeout, scripts/container-smoke.mjs asks for make's Node report (stack and open handles).
+  NODE_OPTIONS: `--import ${path.join(SMOKE, "tripwire.mjs")} --report-on-signal --report-directory=${OUT}`,
   SMOKE_TRIPWIRE: tripwire,
   // --browser image points Remotion at the Chrome the image fetched at build
   // time. Unset (the default), Remotion resolves its browser from make's cwd,
