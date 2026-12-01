@@ -344,7 +344,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       // The recording is streamed to the block as it arrives; one take is saved at a time so the list of takes is never written twice at once.
       const { dir } = await block(url);
       const mark = url.searchParams.get("mark") || null;
-      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), mark, type: request.headers["content-type"] }, request, adapters.takes));
+      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), broll: url.searchParams.get("broll"), mark, type: request.headers["content-type"] }, request, adapters.takes));
       saving = save.catch(() => {});
       return json(response, 201, await save.catch((error) => { throw fail(error.status ?? 500, error.message); }));
     }
