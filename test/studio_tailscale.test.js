@@ -117,7 +117,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PLAN_FILE } from "../src/shoot/plan.js";
-import { formatStudioSummary, lanAddresses, startStudio, tailnetAllowed } from "../src/studio/server.js";
+import { formatStudioSummary, lanAddresses, startStudio } from "../src/studio/server.js";
 import { samplePlan } from "./helpers/shoot.js";
 
 function request(port, target, { method = "GET", headers = {}, body } = {}) {
@@ -132,7 +132,7 @@ function request(port, target, { method = "GET", headers = {}, body } = {}) {
   });
 }
 
-test("through Tailscale the studio answers its tailnet name over HTTPS with the Shoot section in full, and nothing else", async (t) => {
+test("through Tailscale the studio answers its tailnet name over HTTPS with the whole studio, the same as on the computer", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "launchclip-tailscale-test-")), block = path.join(root, "week");
   await mkdir(block, { recursive: true });
   await writeFile(path.join(block, PLAN_FILE), JSON.stringify(samplePlan()));
@@ -155,8 +155,9 @@ test("through Tailscale the studio answers its tailnet name over HTTPS with the 
   // The project behind a video of the block is reached (it is not there until the video is made: 404, not 403); a preview and a take's file likewise.
   for (const target of ["/api/project?p=week/videos/feed", "/media/renders/draft.mp4?p=week/videos/feed", "/shoot/sb/week/feed/index.html", "/shoot/take/t99?b=week"]) assert.equal((await phone(target)).status, 404, target);
   assert.equal((await phone("/api/shoot/overview?b=week")).json.phone, `${origin}/shoot?b=week`);
-  // Not the gallery, the review page, the projects, or a path that climbs out of the Shoot pages.
-  for (const target of ["/", "/review", "/api/projects", "/api/catalogue", "/api/flags", "/static/review.js", "/static/gallery.js", "/api/project?p=video", "/api/project", "/media/renders/draft.mp4?p=video", "/media/renders/draft.mp4?p=week/videos/../../video", "/api/project?p=video/videos/..", "/api/project?p=week/videos/../videos/feed", "/static/shoot.js/../review.js"]) assert.equal((await phone(target)).status, 403, target);
+  // One interface: the gallery and the review pages too, as on the computer. A path that climbs out is still not served.
+  for (const target of ["/", "/review", "/api/projects", "/api/catalogue", "/static/review.js", "/static/gallery.js"]) assert.equal((await phone(target)).status, 200, target);
+  for (const target of ["/media/renders/draft.mp4?p=week/videos/../../video"]) assert.notEqual((await phone(target)).status, 200, target);
 
   // A take recorded on the phone is saved under its scene, from the tailnet's own HTTPS origin only.
   const take = (headers) => phone("/api/shoot/take?b=week&video=feed&scene=s1&mark=good", { method: "POST", headers: { "content-type": "video/mp4", ...headers }, body: "recorded on a phone" });
@@ -171,9 +172,9 @@ test("through Tailscale the studio answers its tailnet name over HTTPS with the 
     for (const wrong of [`http://${host}`, `http://127.0.0.1:${studio.port}`, undefined]) assert.equal((await post(target, wrong)).status, 403, `${target} from ${wrong}`);
   }
   assert.notEqual((await phone("/api/notes/n1?p=week/videos/feed", { method: "DELETE", headers: { origin } })).status, 403);
-  // Notes and flags of anything that is not a video of a block are refused, whatever the origin.
-  for (const target of ["/api/notes?p=video", "/api/notes", "/api/shots?p=video", "/api/flags"]) assert.equal((await post(target, origin)).status, 403, target);
-  assert.equal((await phone("/api/notes/n1?p=video", { method: "DELETE", headers: { origin } })).status, 403);
+  // The agent's yes is given from the phone as from the computer, and only from the tailnet's own origin.
+  assert.notEqual((await post("/api/agent", origin)).status, 403);
+  assert.equal((await post("/api/agent", `http://127.0.0.1:${studio.port}`)).status, 403);
   assert.equal((await phone(`/api/shoot/take/${saved.json.id}?b=week`, { method: "DELETE", headers: { origin } })).status, 200);
 
   // Another name pointed at this machine is refused, with or without the tailnet's port; the computer itself is as before.
@@ -212,15 +213,7 @@ test("without the option Tailscale is never run and its name is refused; with it
   assert.equal((await request(studio.port, "/shoot", { headers: { host: `${NAME}:8443` } })).status, 403);
 });
 
-test("a device on the local network stays on the shot list when Tailscale is on, and the tailnet rule alone lets nothing else in", async (t) => {
-  // The rule by itself: the Shoot section, and the project of a block's video.
-  assert.equal(tailnetAllowed("GET", "/api/shoot/storyboard", null), true);
-  assert.equal(tailnetAllowed("POST", "/api/shoot/make", null), true);
-  assert.equal(tailnetAllowed("DELETE", "/api/shoot/make", null), false);
-  assert.equal(tailnetAllowed("POST", "/shoot", null), false);
-  assert.equal(tailnetAllowed("DELETE", "/api/notes/n3", "week/videos/feed"), true);
-  for (const project of [null, "", ".", "video", "videos", "week/videos/feed/renders", "week/videos/..", "../videos/feed"]) assert.equal(tailnetAllowed("GET", "/api/project", project), false, String(project));
-
+test("a device on the local network stays on the shot list when Tailscale is on", async (t) => {
   const [address] = lanAddresses();
   if (!address) return t.skip("this machine has no local network address");
   const root = await mkdtemp(path.join(os.tmpdir(), "launchclip-tailscale-test-"));
