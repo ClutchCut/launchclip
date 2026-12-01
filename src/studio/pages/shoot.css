@@ -181,6 +181,7 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 .tp { position: relative; height: 100dvh; overflow: hidden; background: #000; color: #fff; }
 .tp-cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; background: #000; }
 .tp-cam.mirror { transform: scaleX(-1); }
+.tp-cam.whole { inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .tp.black .tp-cam, .tp.black .tp-scrim { visibility: hidden; }
 /* White text must be readable over a bright window or a white wall: 62% black over pure white leaves #616161,
    6.2:1 against white text. It eases off below the lines, where the picture is for framing. */
@@ -203,8 +204,7 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 .tp-clean-hint { margin-left: auto; color: #ffffff99; font-size: 12.5px; }
 .tp-body { position: relative; flex: 1; min-height: 0; display: flex; }
 .tp-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; padding: 0 clamp(20px, 5vw, 72px); -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
-.tp-where { position: absolute; top: 10px; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); z-index: 2; display: grid; gap: 2px; font-size: 13.5px; text-shadow: 0 1px 4px #000; }
-.tp-where b { font-weight: 600; color: #ffffffd9; } .tp-where span { color: #ffffffa6; max-width: 90ch; }
+.tp-notes { display: grid; gap: 4px; font-size: 13.5px; color: var(--dim); } .tp-notes b { color: var(--text); font-weight: 600; }
 .tp-lines { will-change: transform; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); font-weight: 650; line-height: 1.2; letter-spacing: -0.015em; text-wrap: pretty; text-shadow: 0 2px 6px #000, 0 0 24px #000000cc; }
 /* The lines still to come stay above 3:1 against a white wall under the scrim (white at 62% on #616161 is 3.5:1); the current line is full white. */
 .tp-lines p { margin: 0 0 0.55em; color: #fff; opacity: 0.62; transition: opacity 0.3s; }
@@ -238,7 +238,7 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 .tp-foot { margin: auto 0 0; padding-top: 10px; color: var(--faint); font-size: 12px; }
 /* The clean view, for a prompter's display: the picture, the lines, the recording state and the scene. The rest returns while the mouse moves. */
 .tp.clean:not(.peek) { cursor: none; }
-.tp.clean:not(.peek) .tp-top, .tp.clean:not(.peek) .tp-controls, .tp.clean:not(.peek) .tp-side, .tp.clean:not(.peek) .tp-where span { display: none; }
+.tp.clean:not(.peek) .tp-top, .tp.clean:not(.peek) .tp-controls, .tp.clean:not(.peek) .tp-side { display: none; }
 
 @media (max-width: 980px) {
   main.home, main.takes { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 20px 16px 48px; }
@@ -446,7 +446,7 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
   .tp-status { padding-inline: 14px; } .tp-controls { padding-inline: 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) and (max-width: 950px) {
-  .tp-top { min-height: 44px; } .tp-status { padding-top: 6px; } .tp-where span { display: none; }
+  .tp-top { min-height: 44px; } .tp-status { padding-top: 6px; }
   .tp-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-top: 4px; }
   .tp-nav { display: contents; } .tp-nav .btn:first-child { order: -1; } .tp-nav .btn:last-child { order: 1; } .tp-buttons .btn { min-height: 48px; }
 }

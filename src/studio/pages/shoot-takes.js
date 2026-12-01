@@ -14,9 +14,9 @@ async function call(method, url, body) {
 }
 
 export function mountTakes(root, ctx) {
-  let gone = false, timer = null, playing = null, info = null, overview = null, elsewhere = null;
+  let gone = false, timer = null, playing = null, info = null, overview = null, elsewhere = null, shown = null;
 
-  const assign = async (take, change) => { await call("POST", api("/api/shoot/assign", ctx.key), { take, ...change }); elsewhere = null; await refresh(); };
+  const assign = async (take, change) => { await call("POST", api("/api/shoot/assign", ctx.key), { take, ...change }); elsewhere = null; shown = null; await refresh(); };
   // One take plays at a time, from where it starts to where it ends.
   function play(take, into) {
     if (playing) { playing.pause(); playing.remove(); playing = null; }
@@ -91,7 +91,9 @@ export function mountTakes(root, ctx) {
       return;
     }
     const make = overview.make, job = overview.job?.kind === "make" ? overview.job : null;
-    const blocked = !overview.make_model ? "launchclip make has no model set up on this computer. Ask your agent to build these videos; it starts from launchclip shoot make --prepare." : make && !make.fits ? "Not enough free disk for these videos." : null;
+    // The person's agent makes the videos; until it has a yes, the button goes to the Overview, which asks for it once.
+    const agentReady = Boolean(overview.agent?.configured);
+    const blocked = make && !make.fits ? "Not enough free disk for these videos." : null;
     const videoCard = (video) => h("div", { class: `video ${video.state}` }, h("b", {}, `Video ${video.n} · ${video.title}`),
           h("span", {}, video.kind === "faceless" ? (video.state === "made" ? "Faceless · draft made" : "Faceless · nothing to film") : video.state === "made" ? "Draft made" : `${video.filmed} of ${video.scenes} scenes${video.broll_to_film ? ` · ${video.broll_to_film} B-roll ${video.broll_to_film === 1 ? "shot" : "shots"} to film` : ""}${video.state === "waiting" && video.filmed < video.scenes ? ` · ${video.scenes - video.filmed} still to film` : video.state === "waiting" && video.why ? ` · ${video.why}` : ""}`));
     const group = (title, mine) => { const videos = overview.videos.filter(mine); return videos.length ? [h("h2", { class: "label" }, title), ...videos.map(videoCard)] : []; };
@@ -102,8 +104,9 @@ export function mountTakes(root, ctx) {
       h("aside", { class: "ready" },
         // Three headings, so each stays true: what a make would build now (with its button), what still needs footage, what is made.
         group("Ready to make", (video) => video.state === "ready" || video.state === "changed"),
-        make ? h("button", { class: "btn primary big", type: "button", disabled: Boolean(blocked) || Boolean(job?.running), onclick: () => call("POST", api("/api/shoot/make", ctx.key), { only: make.ready }).then(refresh).catch(ctx.showError) }, job?.running ? "Making…" : `Make ${make.ready.length} ${make.ready.length === 1 ? "video" : "videos"}`) : h("p", { class: "lead" }, overview.videos.every((video) => video.state === "made") ? "Every video has its draft." : "Nothing can be made yet."),
+        make ? h("button", { class: "btn primary big", type: "button", disabled: Boolean(blocked) || Boolean(job?.running), onclick: () => (agentReady ? call("POST", api("/api/shoot/make", ctx.key), { only: make.ready }).then(refresh).catch(ctx.showError) : ctx.setView("overview")) }, job?.running ? "Making…" : `Make ${make.ready.length} ${make.ready.length === 1 ? "video" : "videos"}`) : h("p", { class: "lead" }, overview.videos.every((video) => video.state === "made") ? "Every video has its draft." : "Nothing can be made yet."),
         make ? h("small", { class: make.fits ? "" : "bad" }, make.line) : null,
+        make && !agentReady ? h("small", {}, "Your agent makes them. The Overview asks for its yes the first time.") : null,
         blocked ? h("small", { class: "blocked" }, blocked) : null,
         job?.running ? h("p", { class: "running", role: "status" }, job.lines.at(-1) ?? "starting") : job?.error ? h("p", { class: "bad", role: "alert" }, job.error.split("\n")[0]) : job?.result ? h("p", {}, `${job.result.made.length} made${job.result.failed.length ? `, ${job.result.failed.length} failed: ${job.result.failed[0].why}` : ""}. `, h("a", { href: "?view=drafts", onclick: (event) => { event.preventDefault(); ctx.setView("drafts"); } }, "Review the drafts")) : null,
         group("Still to film", (video) => video.state === "waiting"),
@@ -113,10 +116,14 @@ export function mountTakes(root, ctx) {
   async function refresh() {
     clearTimeout(timer);
     if (gone) return;
+    if (document.visibilityState === "hidden") { timer = setTimeout(() => refresh().catch(ctx.showError), 4000); return; }
     [info, overview] = await Promise.all([call("GET", api("/api/shoot/takes", ctx.key)), call("GET", api("/api/shoot/overview", ctx.key))]);
     if (gone) return;
-    paint();
-    if (overview.job?.running) timer = setTimeout(() => refresh().catch(ctx.showError), 1500);
+    // Drawn again only when something changed, so a take playing here is not cut off.
+    const seen = JSON.stringify([info.takes.map((take) => [take.id, take.mark, take.status]), info.report.videos, overview.job?.running, overview.job?.lines?.at(-1), overview.agent?.configured]);
+    if (seen !== shown) { shown = seen; paint(); }
+    // A take kept on the phone arrives while this page is open: it looks again every few seconds.
+    timer = setTimeout(() => refresh().catch(ctx.showError), overview.job?.running ? 1500 : 4000);
   }
   // Enter takes the first take's best guess; L leaves it out.
   const keys = (event) => {
