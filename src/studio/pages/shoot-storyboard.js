@@ -277,9 +277,8 @@ function mount(root, ctx, mode) {
 
   function paint() {
     if (gone || !state) return;
-    // The draft goes back to Review; the storyboard, the first step, switches between the block's videos.
-    const video = state.video, videos = ctx.sheet?.videos ?? [], back = draft ? h("a", { class: "sb-back", href: "?view=review", onclick: (event) => { event.preventDefault(); ctx.setView("review"); } }, "← Review")
-      : videos.length > 1 ? h("select", { class: "picker sb-pick", "aria-label": "Which video", onchange: (event) => ctx.setView("storyboard", { video: event.target.value }) }, videos.map((entry) => h("option", { value: entry.id, selected: entry.id === video.id }, `Video ${entry.n} · ${entry.title}`))) : null;
+    // The draft goes back to Review; another video is picked in the sidebar.
+    const video = state.video, back = draft ? h("a", { class: "sb-back", href: "?view=review", onclick: (event) => { event.preventDefault(); ctx.setView("review"); } }, "← Review") : null;
     const job = state.job?.running ? state.job : null;
     // A draft is a render of a planned video; a video that is not planned has a storyboard and no draft.
     if (draft && !state.planned) return ctx.setView("storyboard", { video: video.id, replace: true });

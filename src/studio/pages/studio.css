@@ -15,6 +15,45 @@ button { cursor: pointer; }
 code, .mono { font-family: var(--mono); font-size: 0.92em; }
 [hidden] { display: none !important; }
 
+/* The sidebar: the studio's one navigation, on the left of every page; a drawer behind a menu button on a phone. */
+:root { --side: 232px; }
+body:has(> .sidebar) { padding-left: var(--side); }
+body.full { --side: 0px; } body.full .sidebar, body.full .side-top { display: none; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side); display: flex; flex-direction: column; gap: 12px; padding: 14px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-right: 1px solid var(--line-soft); overflow-y: auto; overscroll-behavior: contain; }
+.sidebar .brand { padding: 2px 8px; }
+.sidebar summary { list-style: none; cursor: pointer; } .sidebar summary::-webkit-details-marker { display: none; }
+.sidebar summary.btn { display: grid; place-items: center; min-height: 36px; }
+.sidebar details[open] > summary.btn { background: var(--raised); border-color: var(--line); color: var(--text); }
+.sidebar .videos { flex: 1; display: grid; align-content: start; gap: 14px; }
+.sidebar .videos p { margin: 0 8px; color: var(--faint); }
+.sidebar h2 { margin: 0 8px 2px; color: var(--faint); font-size: 11.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+.sidebar small { display: block; margin: 8px 8px 2px; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar nav a, .sidebar .foot > a, .sidebar .foot summary { display: grid; width: 100%; padding: 6px 8px; border: 0; border-radius: 7px; background: none; color: var(--dim); text-align: left; text-decoration: none; }
+.sidebar nav a span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar nav a em { font-style: normal; font-size: 12.5px; } .sidebar nav a em.good { color: var(--good); }
+.sidebar nav a:hover, .sidebar .foot > a:hover, .sidebar .foot summary:hover, .sidebar a[aria-current] { background: var(--raised); }
+.sidebar a[aria-current] { box-shadow: inset 2px 0 var(--accent); }
+.sidebar .foot { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.sidebar .foot > a, .sidebar .foot summary { color: var(--text); font-weight: 550; }
+.side-panel { margin-top: 8px; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+.side-panel .ask { display: grid; gap: 6px; } .side-panel .ask small { margin: 0; text-transform: uppercase; letter-spacing: 0.07em; font-size: 11px; } .side-panel .ask p { margin: 0; overflow-wrap: anywhere; } .side-panel .ask .btn { justify-self: start; }
+.side-panel .phone-code { display: grid; gap: 6px; } .side-panel .phone-code svg { width: 100%; height: auto; border-radius: 8px; } .side-panel .addr { font-size: 11.5px; overflow-wrap: anywhere; }
+.side-top, .side-shade { display: none; }
+/* A phone, upright or on its side: the sidebar is a drawer. */
+@media (max-width: 640px), (max-height: 500px) and (max-width: 950px) {
+  :root { --side: 0px; }
+  .side-top { display: flex; align-items: center; gap: 4px; padding: 2px max(6px, env(safe-area-inset-left)); background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+  .menu { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; }
+  .menu span, .menu span::before, .menu span::after { content: ""; display: block; width: 18px; height: 2px; border-radius: 1px; background: var(--text); }
+  .menu span { position: relative; } .menu span::before, .menu span::after { position: absolute; left: 0; } .menu span::before { top: -6px; } .menu span::after { top: 6px; }
+  .sidebar { width: min(300px, 86vw); padding-top: max(14px, env(safe-area-inset-top)); transform: translateX(-100%); visibility: hidden; transition: transform 0.2s ease, visibility 0.2s; }
+  .sidebar nav a, .sidebar .foot > a, .sidebar .foot summary, .sidebar summary.btn { min-height: 44px; }
+  body.side-open { overflow: hidden; }
+  body.side-open .sidebar { transform: none; visibility: visible; }
+  body.side-open .side-shade { display: block; position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / 0.55); }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
 /* Top bar */
 .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; color: var(--text); }
@@ -188,7 +227,7 @@ main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 2
 .head::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top-color: #fff; }
 .tip { margin: 6px 2px 0; color: var(--faint); font-size: 12px; }
 
-.side { position: sticky; top: 70px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 88px); }
+.side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 32px); }
 .composer { padding: 12px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); }
 .where { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; color: var(--dim); }
 .where b { flex: 1; min-width: 0; color: var(--text); font: 600 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -279,7 +318,7 @@ main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 2
   .gallery-page .bar { position: static; }
   .groups { top: 0; padding: 6px 14px; }
   /* The controls sit at the bottom, where a thumb is. */
-  .gallery-page .tools { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 18; flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--bg) 96%, transparent); scrollbar-width: none; }
+  .gallery-page .tools { position: fixed; top: auto; bottom: 0; left: var(--side); right: 0; z-index: 18; flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--bg) 96%, transparent); scrollbar-width: none; }
   .tools > * { flex: none; }
   .tools .grow { display: none; }
   .tools .seg { order: -1; }

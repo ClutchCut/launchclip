@@ -3,8 +3,9 @@
 // project's REVIEW-NOTES.json through this server; the page asks again every
 // few seconds, so a reply written by `launchclip notes done` shows up here.
 import { clock, h, icon } from "/static/dom.js";
+import { mark, mountSide } from "/static/side.js";
 
-const root = document.getElementById("root"), picker = document.getElementById("project");
+const root = document.getElementById("root");
 const query = new URLSearchParams(location.search);
 let key = query.get("p");
 let detail = null, render = null, video = null;
@@ -249,11 +250,8 @@ async function start() {
   // The project asked for, else the one with the newest render.
   const newest = [...list.projects].sort((a, b) => (b.latest?.modified ?? "").localeCompare(a.latest?.modified ?? ""))[0];
   if (!key || !list.projects.some((entry) => entry.key === key)) key = newest.key;
-  if (list.projects.length > 1) {
-    picker.hidden = false;
-    picker.replaceChildren(...list.projects.map((entry) => h("option", { value: entry.key, selected: entry.key === key }, `${entry.name}${entry.open ? ` (${entry.open} open)` : ""}`)));
-    picker.onchange = () => { location.search = `?p=${encodeURIComponent(picker.value)}`; };
-  }
+  // The address names the project, so the sidebar shows which one this is.
+  if (query.get("p") !== key) { history.replaceState(null, "", `?p=${encodeURIComponent(key)}`); mark(); }
   detail = await fetch(api("/api/project")).then((response) => response.json());
   if (detail.error) throw new Error(detail.error);
   build();
@@ -269,4 +267,5 @@ addEventListener("keydown", (event) => {
   if (event.code === "Space" && video && !/^(TEXTAREA|INPUT|SELECT|BUTTON|VIDEO)$/.test(document.activeElement?.tagName ?? "")) { event.preventDefault(); if (video.paused) video.play().catch(() => {}); else video.pause(); }
 });
 
+mountSide();
 start().catch((error) => { root.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The project could not be opened"), h("p", {}, error.message))); });

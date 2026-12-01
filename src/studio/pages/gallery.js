@@ -4,6 +4,7 @@
 // it is hovered or focused. The bar above the cards chooses how the previews
 // are drawn: the grid's aspect, a style or colours of your own, a background.
 import { clock, h, icon } from "/static/dom.js";
+import { mountSide } from "/static/side.js";
 import { LivePool, liveLimits } from "/static/pool.js";
 import { COLOR_ROLES, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "/static/prefs.js";
 
@@ -386,4 +387,5 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { sto
 // A phone turned on its side, or a window made narrow: the limits follow.
 addEventListener("resize", () => { limits = liveLimits({ width: innerWidth, height: innerHeight, coarse: touch.matches }); pool.max = limits.limit; });
 
+mountSide();
 start().catch((error) => { main.replaceChildren(h("div", { class: "empty" }, h("h3", {}, "The library could not be loaded"), h("p", {}, error.message))); });

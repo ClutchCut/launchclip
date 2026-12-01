@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { currentKey, sideRows, videoStatus } from "../src/studio/pages/side-rows.js";
+
+test("a video's place in the sidebar: the step it is on, and a click that opens that step", () => {
+  const filmed = { id: "a", kind: "filmed", scenes: 3, filmed: 0, state: "waiting", render: null };
+  assert.deepEqual(videoStatus(filmed), ["Storyboard", "storyboard", false]);
+  assert.deepEqual(videoStatus({ ...filmed, filmed: 1 }), ["Capture 1 of 3", "capture", false]);
+  assert.deepEqual(videoStatus({ ...filmed, filmed: 3, state: "ready" }), ["Ready to make", "capture", false]);
+  assert.deepEqual(videoStatus({ ...filmed, filmed: 3, render: "videos/a/renders/x.mp4" }, { drafts: 1 }), ["Review", "draft", false]);
+  assert.deepEqual(videoStatus({ ...filmed, filmed: 3, render: "x" }, { drafts: 2 }), ["2 drafts", "draft", false]);
+  assert.deepEqual(videoStatus({ ...filmed, render: "x" }, { drafts: 2, approved: true }), ["Approved", "draft", true]);
+  assert.deepEqual(videoStatus({ id: "b", kind: "faceless", scenes: 0, filmed: 0, state: "ready", render: null }), ["Ready to make", "capture", false]);
+});
+
+test("the sidebar lists each block's videos, a block with no plan yet, and projects made outside a block", () => {
+  const blocks = [{ key: "week", name: "week" }, { key: "next", name: "next" }];
+  const overviews = [{ videos: [{ id: "a", title: "First", kind: "filmed", scenes: 2, filmed: 1, render: null }, { id: "b", title: "Second", kind: "faceless", scenes: 0, filmed: 0, render: "r" }] }, { title: "Next theme", videos: [] }];
+  const projects = [{ key: "week/videos/b", name: "week/videos/b", drafts: 1, approved: true }, { key: "promo", name: "promo", open: 2, latest: {} }];
+  assert.deepEqual(sideRows(blocks, overviews, projects).map(({ group, title, status, href, key }) => [group, title, status, href, key]), [
+    ["In progress", "First", "Capture 1 of 2", "/shoot?b=week&view=capture&v=a", "v:week/a"],
+    ["Done", "Second", "Approved", "/shoot?b=week&view=draft&v=b", "v:week/b"],
+    ["In progress", "Next theme", "Storyboard", "/shoot?b=next", "b:next"],
+    ["In progress", "promo", "2 open notes", "/review?p=promo", "p:promo"]
+  ]);
+  // A block at the top of the folder: its videos are videos/<id>.
+  assert.deepEqual(sideRows([{ key: ".", name: "here" }], [{ videos: [] }], [{ key: "videos/a", name: "videos/a" }]).map((row) => row.key), ["b:."]);
+});
+
+test("the row the address is on", () => {
+  assert.equal(currentKey({ pathname: "/shoot", search: "?b=week&view=capture&v=a" }), "v:week/a");
+  assert.equal(currentKey({ pathname: "/shoot", search: "?b=next" }), "b:next");
+  assert.equal(currentKey({ pathname: "/review", search: "?p=promo" }), "p:promo");
+  assert.equal(currentKey({ pathname: "/", search: "" }), "library");
+});
+
+test("every studio page has the sidebar and no second row of section tabs or video picker", async () => {
+  const page = (name) => readFile(new URL(`../src/studio/pages/${name}`, import.meta.url), "utf8");
+  for (const name of ["gallery.html", "review.html", "shoot.html"]) assert.doesNotMatch(await page(name), /class="tabs"|class="picker"/, name);
+  for (const name of ["gallery.js", "review.js", "shoot.js"]) assert.match(await page(name), /\/static\/side\.js/, name);
+});
