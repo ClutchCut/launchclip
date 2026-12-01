@@ -213,11 +213,18 @@ The file format, and how to feed notes in from somewhere else, are in
 ## The shot list
 
 A workspace with a [shoot block](shoot-block.md) gets a third section,
-**Shoot**. The block's title and its own tabs sit under the studio's bar:
-**Overview** (the five steps of the block and the next thing to do), **Film**
-(the teleprompter, or cue cards and the shot list for a phone or camera, and
-a place to drop footage), **Takes** (what needs you first, then every scene
-and what is ready to make) and **Drafts**. A video that is planned and not
+**Shoot**. The block's title and its three steps sit under the studio's bar,
+in the order you work, with where each stands (Storyboard ✓ · Capture 2 of 3
+· Review): **Storyboard** (each video as cards from the plan: what is said,
+what is on screen and how it is captured), **Capture** (one numbered list of
+everything to capture: **Record** opens the teleprompter for a line to
+camera, **Capture screen** records a window, tab or screen in the browser for
+B-roll, **Add file** takes a file for either; each item's takes sit under it,
+a take that could not be placed is in the list with its best guess, and
+**Make the video** is at the end) and **Review** (the drafts). A phone has no
+screen capture: it says to capture on the computer and keeps Add file.
+Addresses with the old `view=overview`, `film`, `takes` or `drafts` land on
+the step that took their place. A video that is planned and not
 yet rendered opens as its **storyboard**: scenes as live frames, notes on a
 scene, the agent's change back on the page with keep and undo, and one
 button to approve and render. A rendered one opens as its **draft**: the

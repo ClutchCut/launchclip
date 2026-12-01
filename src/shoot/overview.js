@@ -18,7 +18,7 @@ const gb = (bytes) => Math.max(0.1, Math.round(bytes / 1e8) / 10);
  * block: the block folder. options: {key (the block's key in the studio), freeBytes(dir)}.
  * → {key, title, summary, error, steps: [{id, n, title, state, done, action}], next (a step id | null),
  *    videos: [{id, n, title, kind, format, seconds, scenes, filmed, broll_to_film, state, why, render, project}],
- *    make: {ready: [ids], bytes, free_bytes, fits, line}, counts}
+ *    make: {ready: [ids], bytes, free_bytes, fits, line}, capture: {done, total}, counts}
  * A step's action is {label, view} (a place in the page), {label, do} (something the server does) or {ask, command} (for the agent or a terminal).
  */
 export async function blockOverview(block, options = {}) {
@@ -74,10 +74,10 @@ export async function blockOverview(block, options = {}) {
   const steps = [
     { id: "ideas", n: 1, title: "Ideas", state: ideasLine ?? "The plan was written directly", done: true, action: null },
     { id: "plan", n: 2, title: "Plan", state: `Scripts written · ${filmedVideos.length ? `${plural(scenes, "scene")} in ${plural(sheet.setups.length, "setup")} · about ${plural(sheet.estimate.minutes, "minute")} to film` : "nothing to film"}`, done: true, action: null },
-    { id: "film", n: 3, title: "Film", state: filmedVideos.length ? `${filmed} of ${plural(scenes, "scene")} filmed.${filmDone ? "" : " Record here, or film with your phone."}` : "Every video is faceless: nothing to film", done: filmDone, action: filmDone ? null : { label: filmed ? "Carry on filming" : "Start filming", view: "film" } },
-    { id: "sort", n: 4, title: "Sort footage", state: sortState, done: Boolean(takes.length) && !open && filmDone, action: open ? { label: `Settle ${plural(open, "take")}`, view: "takes" } : takes.length ? { label: "Look at the takes", view: "takes", quiet: true } : null },
+    { id: "film", n: 3, title: "Film", state: filmedVideos.length ? `${filmed} of ${plural(scenes, "scene")} filmed.${filmDone ? "" : " Record here, or film with your phone."}` : "Every video is faceless: nothing to film", done: filmDone, action: filmDone ? null : { label: filmed ? "Carry on filming" : "Start filming", view: "capture" } },
+    { id: "sort", n: 4, title: "Sort footage", state: sortState, done: Boolean(takes.length) && !open && filmDone, action: open ? { label: `Settle ${plural(open, "take")}`, view: "capture" } : takes.length ? { label: "Look at the takes", view: "capture", quiet: true } : null },
     { id: "make", n: 5, title: "Make and review", state: makeState, done: videos.every((video) => video.state === "made") && !ready.length,
-      action: ready.length ? { label: readyFilmed.length ? `Make ${plural(ready.length, "video")}` : faceless.length === 1 ? "Make the faceless one" : `Make ${plural(faceless.length, "faceless video")}`, do: "make", only: ready.map((video) => video.id) } : drafts.length ? { label: "Review the drafts", view: "drafts" } : null }
+      action: ready.length ? { label: readyFilmed.length ? `Make ${plural(ready.length, "video")}` : faceless.length === 1 ? "Make the faceless one" : `Make ${plural(faceless.length, "faceless video")}`, do: "make", only: ready.map((video) => video.id) } : drafts.length ? { label: "Review the drafts", view: "review" } : null }
   ];
   // The next thing to do: the first step that is not done and has something to press.
   const next = steps.find((step) => !step.done && step.action && !step.action.quiet)?.id ?? null;
@@ -86,6 +86,8 @@ export async function blockOverview(block, options = {}) {
     summary: `${plural(sheet.videos.length, "video")}${filmedVideos.length ? ` · ${filmedVideos.length} to film` : ""}${sheet.videos.length - filmedVideos.length ? ` · ${sheet.videos.length - filmedVideos.length} faceless` : ""}`,
     steps, next, videos,
     make: need ? { ready: ready.map((video) => video.id), bytes: need.bytes, free_bytes: free, fits: free === null || free >= need.bytes, line: `Needs about ${gb(need.bytes)} GB free.${free === null ? "" : ` You have ${gb(free)} GB.`}` } : null,
+    // The Capture step's count: every line to camera and every B-roll shot the person films, and how many have a take.
+    capture: { total: scenes + report.broll.filter((request) => request.source === "film").length, done: filmed + report.broll.filter((request) => request.source === "film" && request.takes.length).length },
     counts: { scenes, filmed, takes: takes.length, assigned: report.assigned, ambiguous: open, unmatched: spare, drafts: drafts.length, minutes: sheet.estimate.minutes, setups: sheet.setups.length },
     footage: FOOTAGE_DIR
   };

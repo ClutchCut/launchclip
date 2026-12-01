@@ -173,7 +173,7 @@ export function formatIngest(report) {
   if (report.missing.length) lines.push("", `## Still to film (${report.missing.length})`, "", ...report.missing.map((key) => `- ${key}`));
   if (report.broll_missing.length) lines.push("", `## B-roll still to film (${report.broll_missing.length})`, "", ...report.broll_missing.map((request) => `- video ${request.n}, b-roll ${request.slate_n}: ${request.what}`));
   const open = report.ambiguous.length + report.unmatched.length;
-  lines.push("", open ? "Assign a take: launchclip shoot assign <block> <take> <video>/<scene> (or <video>/broll/<id>, or none), or use the Takes view of launchclip studio <block>." : "Nothing is waiting on you.",
+  lines.push("", open ? "Assign a take: launchclip shoot assign <block> <take> <video>/<scene> (or <video>/broll/<id>, or none), or use the Capture step of launchclip studio <block>." : "Nothing is waiting on you.",
     report.ready.length ? `Ready to make: ${report.ready.join(", ")}.` : "No filmed video has a take for every scene yet.");
   return `${lines.join("\n")}\n`;
 }

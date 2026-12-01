@@ -161,12 +161,12 @@ launchclip studio <block> --lan
 to say before each take and a time estimate) and writes `SHOT-LIST.md`.
 `studio` prints the addresses to give the person:
 
-- `shoot:` on the computer. **Overview** shows the five steps and the next
-  thing to do, **Film** offers the teleprompter (it records each scene with
-  the computer's camera and files the take under its scene) or cue cards and
-  a sheet that prints, and takes footage dropped on it; **Takes** asks about
-  what could not be placed and shows what is ready; **Drafts** lists what was
-  made.
+- `shoot:` on the computer, in three steps. **Storyboard** shows each video
+  as cards from the plan. **Capture** is one numbered list of everything to
+  capture: **Record** (the teleprompter, filed under its scene), **Capture
+  screen** for B-roll (recorded in the browser), **Add file** for either; the
+  takes sit under their item, a take that could not be placed is in the list,
+  and **Make the video** is at the end. **Review** lists the drafts.
 - `phone:` (with `--lan`) is the same cue cards on a phone or tablet on the
   same network, read-only. It does not record: the person films with their
   own camera and **says the slate before each take** ("video three, scene
@@ -200,7 +200,7 @@ lists what was dropped ("Started again inside a take").
 
 Read the report. **Never settle an ambiguous take by guessing**: tell the
 person which takes are unclear and what was heard, and ask, or point them at
-the **Takes** view of the studio, where each can be played and placed. Then:
+the studio's **Capture** step, where each can be played and placed. Then:
 
 ```bash
 launchclip shoot assign <block> <take> <video>/<scene>          # or <video>/broll/<id>, or none
@@ -473,7 +473,7 @@ and again on your own judgement: each round goes through their notes.
    nothing). Fix what `layout-check` and the plan's checks name.
 2. **Hand over the storyboard.** Make sure the studio is running
    (`launchclip studio <block>`, with `--tailscale` when they use a phone) and
-   give them the link to the video under **Drafts**, **Check the storyboard**.
+   give them the link to the video's **Storyboard** step.
    Stop and wait for their notes; work them as below.
 3. **Render once**, on their approval: `launchclip finish <project> --quality
    draft` with the same flags. Fix a failed gate before you hand it over; do
@@ -490,7 +490,7 @@ conversation; a key in `.env` is not a yes.
 ## The storyboard, before a render
 
 A project you have planned (`launchclip finish <project> --plan-only`) shows
-in the studio under **Drafts** as **Check the storyboard**: the person sees
+in the studio under **Storyboard**: the person sees
 each scene as a live frame and leaves notes on a scene. Work the notes
 without rendering:
 
