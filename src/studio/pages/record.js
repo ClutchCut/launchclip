@@ -102,8 +102,8 @@ export function mountRecorder(root, ctx) {
     if (instant) ui.lines.style.transition = "none";
     [...ui.lines.children].forEach((el, index) => { el.classList.toggle("now", index === line); el.classList.toggle("said", index < line); });
     const current = ui.lines.children[line];
-    // The current sentence sits a third of the way down, where the eye rests nearest the lens.
-    if (current) ui.lines.style.transform = `${prefs.mirrorText ? "scaleX(-1) " : ""}translateY(${Math.round(ui.stage.clientHeight * 0.3 - current.offsetTop)}px)`;
+    // The current sentence sits at the top, by the lens, so the eyes reading it look almost into the camera.
+    if (current) ui.lines.style.transform = `${prefs.mirrorText ? "scaleX(-1) " : ""}translateY(${Math.round(Math.min(ui.stage.clientHeight * 0.06, 32) - current.offsetTop)}px)`;
     if (instant) { void ui.lines.offsetHeight; ui.lines.style.transition = ""; }
   }
   function tick(now) {
@@ -272,9 +272,13 @@ export function mountRecorder(root, ctx) {
   const view = h("main", { class: "tp" }, cam, h("i", { class: "tp-scrim" }), guideEl, over);
   let peekTimer = null;
   const aspect = sheet.aspect ?? "9:16";
+  const touch = matchMedia("(pointer: coarse)").matches;
 
   // The picture is placed so the part that is kept fills the window, whatever its shape, and the guide marks that part.
   function placeGuide() {
+    // A phone shows its whole picture, which is what it records: the size it reports can be the sensor's, sideways.
+    cam.classList.toggle("whole", touch);
+    if (touch) { cam.removeAttribute("style"); guideEl.hidden = true; return; }
     const { picture, guide } = stream ? pictureRects({ width: view.clientWidth, height: view.clientHeight }, { width: cam.videoWidth, height: cam.videoHeight }, aspect) : { picture: null, guide: null };
     if (picture) Object.assign(cam.style, { left: `${picture.left}px`, top: `${picture.top}px`, width: `${picture.width}px`, height: `${picture.height}px` });
     guideEl.hidden = !guide || prefs.backdrop !== "picture";
@@ -334,7 +338,6 @@ export function mountRecorder(root, ctx) {
     // Always on screen, in every view: whether it is recording, which scene, and whether a take is still on its way to disk.
     ui.timer = h("b", {}, "");
     ui.saving = h("span", { class: "tp-saving", hidden: true });
-    const touch = matchMedia("(pointer: coarse)").matches;
     const status = h("div", { class: "tp-status" },
       live ? h("span", { class: "rec" }, h("i"), "REC ", ui.timer) : state === "count" ? h("span", { class: "rec soon" }, "Starting…") : h("span", { class: "rec off" }, state === "off" ? "Camera off" : "Ready"),
       h("span", { class: "tp-scene" }, `Scene ${at + 1} of ${scenes.length}`),
@@ -346,7 +349,6 @@ export function mountRecorder(root, ctx) {
     ui.count = h("div", { class: "tp-count", hidden: state !== "count" }, String(counting));
     // With no keyboard (a phone), a tap on the lines moves them on when they move by hand.
     ui.stage = h("div", { class: `tp-stage ${state}`, onclick: () => { if (prefs.mode === "manual" && state === "rec") setLine(line + 1); } },
-      h("div", { class: "tp-where" }, h("b", {}, `Video ${item.video} · ${item.title} · ${setup.where}`), h("span", {}, `${item.cue} · ${item.shot}, ${item.framing}`)),
       state === "done" ? h("div", { class: "tp-done" }, h("h1", {}, "That was the last scene"), h("p", {}, "Every take you kept is in the block. Check them, or go back over a scene."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes")) : ui.lines,
       message ? h("p", { class: "tp-message", role: "alert" }, message) : null);
 
@@ -364,6 +366,8 @@ export function mountRecorder(root, ctx) {
     ui.settings = h("div", { class: "tp-settings" });
     const side = h("aside", { class: "tp-side", hidden: !prefs.panel, "aria-label": "Settings" },
       h("button", { class: "btn quiet tp-side-close", type: "button", onclick: () => act("panel") }, "Done"),
+      // What to film here lives in the panel, not over the lines: the lines stay by the lens.
+      h("div", { class: "tp-notes" }, h("b", {}, `Video ${item.video} · ${item.title}`), h("span", {}, setup.where), h("span", {}, item.cue), h("span", {}, `${item.shot}, ${item.framing}`)),
       stream ? h("div", { class: "level", title: "Microphone level" }, ui.level) : h("p", { class: "tp-hint" }, "The picture appears behind the lines once the camera is on. It asks for your camera and microphone when you press Space."),
       ui.settings, ui.kept, ui.saves,
       h("p", { class: "tp-foot" }, touch ? "Takes are saved in this block's folder on the computer running the studio. Keep this page open and the screen on while you record: a locked screen, a call or another app can end a take." : "Takes are saved in this block's folder on this computer. Nothing is uploaded."));
