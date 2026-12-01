@@ -42,7 +42,7 @@ test("with takes: a filmed or collected card carries the take that was kept", ()
   const board = videoCards(plan(), "feed", { takes });
   assert.deepEqual(brief(board.cards), [[1, "s1", "film", "filmed"], [2, "s2", "film", "to film"], [3, "s2/b1", "collect", "collected"], [4, "s3", "film", "to film"]]);
   // The last good take of a scene is the one kept.
-  assert.deepEqual([board.cards[0].take, board.cards[2].take.file, board.to_film], [{ id: "t2", file: "footage/t2.mov", seconds: 6, source: "footage" }, "footage/hay.mov", { total: 4, done: 2 }]);
+  assert.deepEqual([board.cards[0].take, board.cards[2].take.file, board.to_film], [{ id: "t2", file: "footage/t2.mov", start: 0, seconds: 6, source: "footage" }, "footage/hay.mov", { total: 4, done: 2 }]);
 });
 
 test("once planned: the planned scenes are cards too, spoken cards take their real times, and B-roll joins the scene that shows it", () => {
@@ -87,4 +87,15 @@ test("a scene of several sentences is one card a sentence, filmed once, with its
   // Filmed once: the split does not add things to film.
   assert.deepEqual(cardsToFilm(board.cards).map((card) => card.id), ["s1", "s2", "s2/b1", "s3"]);
   assert.deepEqual(board.to_film, { total: 4, done: 0 });
+});
+
+test("each card says what the person captures for it: a scene's sentence cards all name the scene, a shot its request", () => {
+  const p = plan();
+  p.videos[0].scenes[1].lines = "Here is what the scales told us. After ninety days.";
+  p.videos[0].script = "Most people overfeed in winter. Here is what the scales told us. After ninety days. Weigh the hay, don't guess it.";
+  const board = videoCards(p, "feed");
+  assert.deepEqual(board.cards.map((card) => [card.id, card.capture ?? null]), [["s1", { scene: "s1" }], ["s2", { scene: "s2" }], ["s2/b1", { broll: "b1" }], ["s2-2", { scene: "s2" }], ["s3", { scene: "s3" }]]);
+  // Drawn and library pictures are made for the person: nothing to capture.
+  p.videos[0].scenes[1].broll[0].source = "draw";
+  assert.equal(videoCards(p, "feed").cards.find((card) => card.id === "s2/b1").capture, undefined);
 });

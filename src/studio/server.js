@@ -26,6 +26,7 @@ import { createShootJobs } from "./shoot_jobs.js";
 import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, onPath, readAgent, runAgent } from "./agent.js";
 import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
+import { isDraft } from "../shoot/draft.js";
 import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
 import { videoCards } from "../shoot/cards.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
@@ -71,7 +72,8 @@ const FOOTAGE_MAX_BYTES = 20e9;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
 const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
 /** The Shoot pages' old views, and the step each became. */
-export const LEGACY_VIEWS = { overview: "storyboard", film: "capture", takes: "capture", drafts: "review" };
+// Capture is on the storyboard's cards now: its address lands there.
+export const LEGACY_VIEWS = { overview: "storyboard", film: "storyboard", takes: "storyboard", capture: "storyboard", drafts: "review" };
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -266,7 +268,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // The storyboard is there from the plan on: cards from the plan, the takes kept so far and, once planned, the planned scenes.
         const [plan, taken, notes, files] = [await readPlan(found.dir), await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
         const board = videoCards(plan, video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
-        return json(response, 200, { video: shown, ...state, stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
+        // A take LaunchClip could not place is shown on the card it most likely belongs to, when that is a card of this video.
+        const loose = taken.takes.filter((take) => (take.status === "ambiguous" || (take.status === "unmatched" && take.why !== "left out by hand")) && take.candidates?.[0]?.video === video.id)
+          .map(({ id, file, start, end, heard, why, candidates }) => ({ id, file, start, end, heard, why, guess: candidates[0].scene ? { scene: candidates[0].scene } : { broll: candidates[0].broll } }));
+        return json(response, 200, { video: shown, ...state, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
@@ -386,8 +391,11 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const { task, video: id, only, note, sha } = await fields(request);
       const agent = await readAgent(env);
       if (!agent) throw fail(409, "no agent is set up yet: the page asks before it starts one");
-      if (!["make", "plan", "approve", "note"].includes(task)) throw fail(400, "an agent task is make, plan, approve or note");
+      if (!["make", "draft", "plan", "approve", "note"].includes(task)) throw fail(400, "an agent task is make, draft, plan, approve or note");
       const video = task === "make" ? null : await blockVideo(found, id);
+      if (task === "draft" && video.kind !== "filmed") throw fail(409, "only a filmed video is planned before filming; a faceless one is planned from its voiceover");
+      // A plan on the stand-in is for looking at: what renders is the real take, re-timed.
+      if (task === "approve" && isDraft(video.dir)) throw fail(409, "this storyboard is on a stand-in: film it first, then approve the real one");
       // An approval is of the storyboard the person was looking at: a plan changed since then is looked at again first.
       const planned = task === "approve" ? await storyboardState(video.dir) : null;
       if (planned && !planned.planned) throw fail(409, "this video has no storyboard to approve yet");
@@ -426,7 +434,9 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const approving = route.endsWith("/approve"), state = approving ? await storyboardState(video.dir) : null, planned = state?.planned ? state : null;
         const seen = url.searchParams.get("sha");
         if (planned && seen && seen !== planned.sha) throw fail(409, "the storyboard changed since this page showed it; look at it again, then approve");
-        return json(response, 202, { job: await startAgent(found, agent, !approving ? "plan" : planned ? "approve" : "build", { video, sha: planned?.sha }) });
+        // A plan made before filming is approved as a plan: the agent cuts the take, re-times the plan to it and renders.
+        const task = !approving ? "plan" : planned && !isDraft(video.dir) ? "approve" : "build";
+        return json(response, 202, { job: await startAgent(found, agent, task, { video, sha: task === "approve" ? planned.sha : undefined }) });
       }
       if (!adapters.make && !makeModelReady(env)) throw fail(409, "launchclip make has no model key on this computer; hand this to your agent instead (it needs no key)");
       const makeFlags = route.endsWith("/approve") ? ["--stop-after", "storyboard", "--approve", "storyboard"] : ["--stop-after", "storyboard"];
