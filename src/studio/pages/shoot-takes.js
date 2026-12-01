@@ -87,7 +87,7 @@ export function mountTakes(root, ctx) {
     const need = [...open, ...spare];
     ctx.setState(`Step 4 of 5 · ${report.assigned} ${report.assigned === 1 ? "take" : "takes"} sorted${need.length ? ` · ${need.length} ${need.length === 1 ? "needs" : "need"} you` : ""}`);
     if (!takes.length) {
-      root.replaceChildren(h("main", { class: "takes" }, h("div", { class: "none" }, h("h1", {}, "No takes yet"), h("p", {}, "Takes appear here as you keep them in the teleprompter, or once you drop the files from your camera into the block and sort them."), h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("film") }, "Go to Film")))));
+      root.replaceChildren(h("main", { class: "takes" }, h("div", { class: "none" }, h("h1", {}, "No takes yet"), h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("film") }, "Go to Film")))));
       return;
     }
     const make = overview.make, job = overview.job?.kind === "make" ? overview.job : null;
@@ -99,14 +99,14 @@ export function mountTakes(root, ctx) {
     const group = (title, mine) => { const videos = overview.videos.filter(mine); return videos.length ? [h("h2", { class: "label" }, title), ...videos.map(videoCard)] : []; };
     root.replaceChildren(h("main", { class: "takes" },
       h("div", { class: "sorted" },
-        need.length ? h("section", { class: "needs" }, h("h2", {}, `Needs you · ${need.length} ${need.length === 1 ? "take" : "takes"}`), h("p", { class: "lead" }, "LaunchClip could not tell where these go, and nothing is guessed. Play one and say where it belongs."), need.map((take, index) => needsYou(take, index === 0))) : h("p", { class: "lead ok" }, icon("check"), " Every take is placed. Check the scenes below, then make the videos."),
+        need.length ? h("section", { class: "needs" }, h("h2", {}, `Needs you · ${need.length} ${need.length === 1 ? "take" : "takes"}`), h("p", { class: "lead" }, "Play each one and say where it goes."), need.map((take, index) => needsYou(take, index === 0))) : h("p", { class: "lead ok" }, icon("check"), " Every take is placed."),
         report.videos.map((video) => { const full = videoOf(video.id); return h("section", {}, h("h2", {}, `Video ${video.n} · ${video.title}`), video.scenes.map((scene, index) => sceneRow(full, scene, index))); })),
       h("aside", { class: "ready" },
         // Three headings, so each stays true: what a make would build now (with its button), what still needs footage, what is made.
         group("Ready to make", (video) => video.state === "ready" || video.state === "changed"),
         make ? h("button", { class: "btn primary big", type: "button", disabled: Boolean(blocked) || Boolean(job?.running), onclick: () => (agentReady ? call("POST", api("/api/shoot/make", ctx.key), { only: make.ready }).then(refresh).catch(ctx.showError) : ctx.setView("overview")) }, job?.running ? "Making…" : `Make ${make.ready.length} ${make.ready.length === 1 ? "video" : "videos"}`) : h("p", { class: "lead" }, overview.videos.every((video) => video.state === "made") ? "Every video has its draft." : "Nothing can be made yet."),
         make ? h("small", { class: make.fits ? "" : "bad" }, make.line) : null,
-        make && !agentReady ? h("small", {}, "Your agent makes them. The Overview asks for its yes the first time.") : null,
+        make && !agentReady ? h("small", {}, "Your agent makes it.") : null,
         blocked ? h("small", { class: "blocked" }, blocked) : null,
         job?.running ? h("p", { class: "running", role: "status" }, job.lines.at(-1) ?? "starting") : job?.error ? h("p", { class: "bad", role: "alert" }, job.error.split("\n")[0]) : job?.result ? h("p", {}, `${job.result.made.length} made${job.result.failed.length ? `, ${job.result.failed.length} failed: ${job.result.failed[0].why}` : ""}. `, h("a", { href: "?view=drafts", onclick: (event) => { event.preventDefault(); ctx.setView("drafts"); } }, "Review the drafts")) : null,
         group("Still to film", (video) => video.state === "waiting"),
