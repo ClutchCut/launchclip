@@ -243,15 +243,14 @@ app, or start the studio with `--tailscale` and record in the phone's browser
 launchclip studio my-block
 ```
 
-The studio's **Shoot** section has three steps, in the order you work:
-**Storyboard** (each video as cards: what is said, what is on screen, how it
-is captured), **Capture** and **Review**. A line along the top says where each
-stands (Storyboard ✓ · Capture 2 of 3 · Review). **Capture** is one numbered
-list of everything to capture. B-roll on a computer has **Capture screen**:
-the browser asks which window, tab or screen, and the recording is filed
-under that shot when you press Stop. Every item has **Add file**. **Record**
-on a line to camera opens the teleprompter on that line, and it takes the
-whole window:
+The studio's **Shoot** section has two steps a video: **Storyboard** (each
+video as cards: what is said, what is on screen, how it is captured) and
+**Review**. You capture on the storyboard's cards ("2 of 3 captured" beside
+the title). B-roll on a computer has **Capture** under its card: the browser
+asks which window, tab or screen, and the recording is filed under that shot
+when you press Stop. Every card to capture has **Add file**. **Capture** under
+a line to camera opens the teleprompter on its scene, and it takes the whole
+window:
 
 1. Press `Space` to turn on the camera. The browser asks once for the camera
    and microphone. The picture fills the window, behind the lines, darkened
@@ -346,7 +345,7 @@ may be a mishearing.
 **Started a scene again?** When a take holds two attempts at its scene (you
 stumble, stop, and start the scene from its first words), the attempt that
 says the scene best is kept and the other is cut off. The report and the
-Capture step say which was dropped and what it said. A stumble you correct
+storyboard say which was dropped and what it said. A stumble you correct
 mid-sentence, without going back to the start of the scene, is left in the
 take: the recording edit inside `launchclip shoot make` removes repeated
 phrases and false starts, as it does for any raw recording. Takes recorded in
@@ -363,8 +362,8 @@ launchclip shoot assign my-block t9 feed/broll/b1  # a B-roll request
 launchclip shoot assign my-block t8 none           # leave it out
 ```
 
-or open the **Capture** step of `launchclip studio my-block`, play each one and
-choose where it goes.
+or open the **Storyboard** of `launchclip studio my-block`: each one shows on
+the card it most likely belongs to, with **Use this** and **Leave out**.
 
 **Which take is used.** The last take of a scene, the same way the recording
 edit keeps the later attempt inside one file. To choose another, mark it:
@@ -454,7 +453,7 @@ Each project gets its joined recording (or voiceover), any B-roll and a
 agent then makes each video in its folder the way it makes any video from a
 recording.
 
-In the studio this is the main way: **Make the video** at the end of Capture hands the block
+In the studio this is the main way: **Make my video** on the storyboard hands the video
 to your own agent, after asking once and showing the command it starts
 ([The studio](studio.md#your-agent-started-from-the-page)). With no agent on
 the computer the page gives you the sentence to paste into yours.
@@ -491,6 +490,29 @@ note, the reply and the changed frame appear by themselves, with **Looks
 right** and **Undo**; undo puts the plan back as it was before that change
 (and before any change made after it). Nothing is rendered on this screen at
 any stage, so a round of changes takes seconds.
+
+**Plan it before you film.** A filmed video can be planned from its script
+alone, so you see and change the whole video before recording anything.
+**Plan it first** on the storyboard hands it to your agent, or:
+
+```bash
+launchclip shoot draft my-block --only feed
+```
+
+writes the script's words at the plan's pace (2.5 words a second) and a
+stand-in for you: your own presenter clip from the gallery, or a drawn
+presenter. Your agent writes the storyboard on them and plans it with
+`launchclip finish <project> --plan-only`: free, nothing rendered. **Play
+it** plays the whole video live, each card marked **You film** or **Made for
+you**, B-roll still to film as a labelled card. Once you have filmed and the
+take is cut, the same plan moves onto your real words:
+
+```bash
+launchclip shoot retime my-block --only feed
+```
+
+Scenes, their choices and your notes on them carry over; nothing is planned
+again.
 
 ## The draft and its timeline
 

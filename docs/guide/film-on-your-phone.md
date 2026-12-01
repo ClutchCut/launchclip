@@ -31,11 +31,11 @@ launchclip studio my-block --tailscale
 ```
 
 The studio prints a `phone:` line with an address like
-`https://your-computer.your-tailnet.ts.net/shoot?b=my-block`, and the Capture
-page shows the same address as a QR code (under More). With Tailscale on, point the
+`https://your-computer.your-tailnet.ts.net/shoot?b=my-block`, and the
+storyboard shows the same address as a QR code (under More). With Tailscale on, point the
 phone's camera at the code, or type the address.
 
-On the phone, **Capture → Record**, allow the camera and
+On the phone, open the storyboard and press **Capture** under a line, allow the camera and
 microphone, and record:
 
 - **Record**, **Keep take** and **Pickup** are the large buttons; **Redo**
@@ -88,7 +88,7 @@ tailnet.
   to your wifi. (`--lan` is separate and still gives the local network the
   shot list and cue cards only.)
 - Through the tailnet address a device gets the Shoot section whole: the
-  Storyboard, Capture with the teleprompter, Review, the drafts with
+  Storyboard with its Capture buttons and the teleprompter, Review, the drafts with
   their notes, and sorting footage and making the videos. The gallery, the
   review pages and every project that is not a video of a shoot block are
   refused: those stay on the computer.
@@ -112,4 +112,4 @@ tailnet.
   (`launchclip doctor`).
 - The page asks the browser for 1080p at 30 frames a second and records
   what it is given. For everything the phone's camera can do, film with its
-  camera app from the cue cards and add them with **Add file** on the Capture page instead.
+  camera app from the cue cards and add them with **Add file** under the storyboard's cards instead.
