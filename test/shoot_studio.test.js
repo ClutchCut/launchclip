@@ -101,7 +101,7 @@ test("with --lan another device gets the shot list, read-only, and nothing else"
   assert.equal((await request("127.0.0.1", studio.port, "/media/renders/draft.mp4?p=video", { headers: { host: `127.0.0.1:${studio.port}` } })).raw, "a draft");
 });
 
-test("the Takes view reads the takes, plays one from where it lies, and settles one from the studio's own page only", async (t) => {
+test("the Capture step reads the takes, plays one from where it lies, and settles one from the studio's own page only", async (t) => {
   const { root, block } = await workspace();
   await mkdir(path.join(block, "footage"));
   await writeFile(path.join(block, "footage", "a.mov"), "footage a");
@@ -117,6 +117,8 @@ test("the Takes view reads the takes, plays one from where it lies, and settles 
   assert.deepEqual([info.takes.length, info.report.ambiguous.length, info.videos.map((video) => video.id)], [2, 2, ["feed", "gate"]]);
   // Each video carries its number, so the page can say whose "Scene 1" an option is.
   assert.deepEqual(info.videos.map((video) => [video.n, video.title]), [[1, "Three feeding mistakes"], [3, "The gate latch trick"]]);
+  // Each B-roll shot says how it is got, so Capture lists only the ones the person films.
+  assert.deepEqual(info.videos[0].broll.map((shot) => [shot.id, shot.source]), [["b1", "film"]]);
   assert.equal((await call("/shoot/take/t1?b=week")).raw, "footage a");
   for (const target of ["/shoot/take/t2?b=week", "/shoot/take/t9?b=week", "/shoot/take/..%2Fsecret.txt?b=week", "/shoot/take/t1?b=nope"]) assert.equal((await call(target)).status, 404, target);
 
@@ -259,4 +261,16 @@ test("making from the page is refused when launchclip make has no model set up",
   assert.equal((await call("/api/shoot/overview?b=week")).json.make_model, false);
   const refused = await call("/api/shoot/make?b=week", { method: "POST", body: JSON.stringify({ with: "key" }) });
   assert.deepEqual([refused.status, /no model key on this computer; hand this to your agent/.test(refused.json.error)], [409, true]);
+});
+
+test("the Shoot pages' old addresses land on the step that took their place", async (t) => {
+  const { root } = await workspace();
+  const studio = await startStudio(root, { port: 0, open: false });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`;
+  const call = (target) => request("127.0.0.1", studio.port, target, { headers: { host } });
+  const where = (target) => new Promise((resolve, reject) => http.get({ host: "127.0.0.1", port: studio.port, path: target, headers: { host } }, (response) => { response.resume(); resolve([response.statusCode, response.headers.location]); }).on("error", reject));
+  for (const [old, step] of [["overview", "storyboard"], ["film", "capture"], ["takes", "capture"], ["drafts", "review"]]) assert.deepEqual(await where(`/shoot?b=week&view=${old}&v=feed`), [302, `/shoot?b=week&view=${step}&v=feed`], old);
+  // The new steps and the views inside them are served as they are.
+  for (const view of ["storyboard", "capture", "review", "teleprompter", "cards"]) assert.equal((await call(`/shoot?b=week&view=${view}`)).status, 200, view);
 });

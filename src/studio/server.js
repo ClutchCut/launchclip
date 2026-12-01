@@ -80,6 +80,8 @@ export function tailnetAllowed(method, route, project) {
   if (/^\/(api\/project|api\/shots|api\/notes(\/n\d+)?|media\/.+)$/.test(route)) return BLOCK_VIDEO.test(project ?? "") && !/(^|\/)\.\.?(\/|$)/.test(project); // no way back up to another project
   return reading && TAILNET_PAGES.test(route);
 }
+/** The Shoot pages' old views, and the step each became. */
+export const LEGACY_VIEWS = { overview: "storyboard", film: "capture", takes: "capture", drafts: "review" };
 const LAN_ROUTES = /^\/(shoot|api\/shoot|static\/(shoot\.(js|css)|dom\.js|studio\.css))$/;
 
 const isProject = async (dir) => existsSync(path.join(dir, "storyboard.json")) || existsSync(path.join(dir, NOTES_FILE)) || (await renders(dir)).length > 0;
@@ -234,7 +236,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
 
     if (reading) {
       if (route === "/" || route === "/review") return file(PAGES, route === "/" ? "gallery.html" : "review.html", request, response);
-      if (route === "/shoot") return file(PAGES, "shoot.html", request, response);
+      if (route === "/shoot") {
+        // The pages were Overview, Film, Takes and Drafts; an address saved from then lands on the step that took their place.
+        const moved = LEGACY_VIEWS[url.searchParams.get("view")];
+        if (moved) { url.searchParams.set("view", moved); response.writeHead(302, { location: `/shoot?${url.searchParams}` }); return response.end(); }
+        return file(PAGES, "shoot.html", request, response);
+      }
       if (route === "/api/shoot") {
         const blocks = await findBlocks(workspace);
         const key = url.searchParams.get("b") ?? blocks[0]?.key;
@@ -260,7 +267,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const { dir } = await block(url);
         const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
         const { takes } = await readTakes(dir);
-        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed").map(({ video, n }) => ({ id: video.id, n, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what })) })) });
+        return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed").map(({ video, n }) => ({ id: video.id, n, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what, source: request.source })) })) });
       }
       if (route === "/api/shoot/storyboard") {
         const found = await block(url);

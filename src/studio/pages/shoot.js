@@ -2,16 +2,19 @@
 // at a time. This file is the shell every device gets: the block's row under
 // the studio's bar, the cue cards (one scene a screen) and the shot list
 // (the whole block on a page that prints). The views that change things
-// (the block home, Film, the teleprompter, Takes, Drafts) are loaded on the
-// computer running the studio only; another device is given the cue cards.
+// (Storyboard, Capture with the teleprompter, Review) are loaded on the
+// computer running the studio and the person's own devices on the tailnet;
+// another device is given the cue cards.
 import { h, icon } from "/static/dom.js";
 
 const root = document.getElementById("root"), picker = document.getElementById("block"), blockbar = document.getElementById("blockbar"), bar = document.getElementById("bar");
 const query = new URLSearchParams(location.search);
-const LOCAL_VIEWS = ["overview", "film", "takes", "drafts", "teleprompter", "storyboard", "draft"], ANY_VIEWS = ["cards", "sheet"];
+// The three steps, in the order the person works, and the views inside them.
+const STEPS = [["storyboard", "Storyboard"], ["capture", "Capture"], ["review", "Review"]];
+const LOCAL_VIEWS = ["storyboard", "capture", "review", "teleprompter", "draft"], ANY_VIEWS = ["cards", "sheet"];
 // What the server says this device may use: every page and action, or the cue cards and the shot list only.
 const full = () => data?.access === "full";
-let data = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
+let data = null, progress = null, sheet = null, steps = [], at = 0, view = query.get("view"), leave = null, memory = { done: {}, at: 0 };
 
 export const span = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`);
 const store = {
@@ -24,8 +27,9 @@ const store = {
 function setView(next, { replace = false, video = null } = {}) {
   view = next;
   const url = new URL(location.href);
-  // Which video a view is about (the storyboard) rides in the address too.
-  if (video) url.searchParams.set("v", video); else url.searchParams.delete("v");
+  // Which video a view is about (the storyboard) rides in the address too; the Storyboard step stays on the video it was on.
+  const about = video ?? (next === "storyboard" ? url.searchParams.get("v") ?? sheet?.videos[0]?.id : null);
+  if (about) url.searchParams.set("v", about); else url.searchParams.delete("v");
   url.searchParams.set("view", view);
   history[replace ? "replaceState" : "pushState"](null, "", url);
   paint();
@@ -34,22 +38,30 @@ addEventListener("popstate", () => { view = new URLSearchParams(location.search)
 
 function settleView() {
   const allowed = full() ? [...LOCAL_VIEWS, ...ANY_VIEWS] : ANY_VIEWS;
-  // Without a plan there is nothing to film from: the block home says what is missing.
-  if (!sheet) view = full() ? "overview" : "cards";
-  else if (!allowed.includes(view)) view = full() ? "overview" : "cards";
+  // Without a plan there is nothing to film from: the Storyboard step says what is missing.
+  if (!sheet) view = full() ? "storyboard" : "cards";
+  else if (!allowed.includes(view)) view = full() ? "storyboard" : "cards";
 }
 
 // The block's own row, under the studio's bar: which block, where it stands, and its places.
 function paintBlockbar(state) {
   if (!data?.block) { blockbar.hidden = true; return; }
   const tab = (id, label, on = view === id) => h("a", { href: `?b=${encodeURIComponent(data.block.key)}&view=${id}`, "aria-current": on ? "page" : null, onclick: (event) => { event.preventDefault(); setView(id); } }, label);
-  const film = ["film", "cards", "sheet", "teleprompter"].includes(view);
+  // Which step a view belongs to: the cue cards, the shot list and the teleprompter are ways to capture; a draft is reviewed.
+  const step = { teleprompter: "capture", cards: "capture", sheet: "capture", draft: "review" }[view] ?? view;
+  const said = { storyboard: sheet ? " ✓" : "", capture: progress?.capture?.total ? ` ${progress.capture.done} of ${progress.capture.total}` : "", review: progress?.counts?.drafts ? ` · ${progress.counts.drafts}` : "" };
   blockbar.hidden = false;
   blockbar.replaceChildren(
     h("div", { class: "which" }, h("b", {}, sheet?.title ?? data.block.name), h("span", { id: "blockstate" }, state ?? "")),
     full()
-      ? h("nav", { class: "tabs" }, tab("overview", "Overview"), tab("film", "Film", film), tab("takes", "Takes"), tab("drafts", "Drafts", ["drafts", "storyboard", "draft"].includes(view)))
+      ? h("nav", { class: "tabs steps-bar", "aria-label": "Steps" }, STEPS.map(([id, label]) => tab(id, `${label}${said[id]}`, step === id)))
       : h("nav", { class: "tabs" }, tab("cards", "Cue cards"), tab("sheet", "Shot list")));
+}
+/** A view that has just read the block's overview passes it on, so the steps' counts stay true. */
+function setProgress(overview) {
+  const before = JSON.stringify([progress?.capture, progress?.counts?.drafts]);
+  progress = overview;
+  if (before !== JSON.stringify([overview?.capture, overview?.counts?.drafts]) && view !== "teleprompter") { const state = document.getElementById("blockstate")?.textContent; paintBlockbar(state); }
 }
 /** A view says where the block stands, in the block's row. */
 function setState(text) { const el = document.getElementById("blockstate"); if (el) el.textContent = text; }
@@ -101,8 +113,8 @@ function endCard() {
   return h("div", { class: "card end-card" },
     h("h2", {}, left ? `${left} ${left === 1 ? "scene" : "scenes"} left to film` : "That is every scene"),
     toFilm.length ? h("div", {}, h("p", {}, "B-roll to film before you pack up:"), h("ul", {}, toFilm.map((request) => h("li", {}, h("strong", {}, `“${request.slate}” `), request.what, h("small", {}, `${request.why} · under “${request.under}”`))))) : null,
-    h("p", {}, full() ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Film page, or into the block's footage folder, and press Sort footage."),
-    full() ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("film") }, "Add the footage")) : null);
+    h("p", {}, full() ? "Then copy the files from your camera into this block and sort them." : "Then copy the files from your camera to the computer running the studio: drop them on the Capture page, or into the block's footage folder, and press Sort footage."),
+    full() ? h("p", {}, h("button", { class: "btn primary", type: "button", onclick: () => setView("capture") }, "Add the footage")) : null);
 }
 
 function paintCards() {
@@ -155,7 +167,7 @@ function paintSheet() {
 const showError = (error) => { root.prepend(h("p", { class: "error", style: { padding: "12px 20px 0" } }, error.message)); };
 
 // What the views loaded on the computer are given: the block, how to move, and how to say where the block stands.
-const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, showError, reload: load, bar, blockbar });
+const context = () => ({ tailnet: Boolean(data.tailnet), key: data.block.key, name: data.block.name, sheet, setView, setState, setProgress, showError, reload: load, bar, blockbar });
 
 function paint() {
   // Leaving a view lets go of what it held (the camera, a timer).
@@ -170,12 +182,12 @@ function paint() {
   const mount = (file, name) => { const wanted = view; import(file).then((module) => { if (view === wanted) leave = module[name](root, context()) ?? null; }).catch(showError); };
   if (view === "sheet") paintSheet();
   else if (view === "cards") paintCards();
-  else if (view === "overview") mount("/static/shoot-home.js", "mountHome");
-  else if (view === "film") mount("/static/shoot-home.js", "mountFilm");
-  else if (view === "drafts") mount("/static/shoot-home.js", "mountDrafts");
-  else if (view === "takes") mount("/static/shoot-takes.js", "mountTakes");
-  else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
+  // Before there is a plan, the Storyboard step is the block's first steps: ideas, then the plan.
+  else if (view === "storyboard" && !sheet) mount("/static/shoot-home.js", "mountHome");
   else if (view === "storyboard") mount("/static/shoot-storyboard.js", "mountStoryboard");
+  else if (view === "capture") mount("/static/shoot-takes.js", "mountCapture");
+  else if (view === "review") mount("/static/shoot-home.js", "mountDrafts");
+  else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
   else if (view === "draft") mount("/static/shoot-storyboard.js", "mountDraft");
 }
 
@@ -220,7 +232,10 @@ async function load() {
     return;
   }
   settleView();
+  // The storyboard is one video's: the first, when the address names none.
+  if (view === "storyboard" && sheet && !new URLSearchParams(location.search).get("v")) { const url = new URL(location.href); url.searchParams.set("v", sheet.videos[0].id); history.replaceState(null, "", url); }
   paint();
+  if (full()) fetch(`/api/shoot/overview?b=${encodeURIComponent(data.block.key)}`).then((response) => (response.ok ? response.json() : null)).then((overview) => overview && setProgress(overview), () => {});
 }
 
 addEventListener("keydown", (event) => {
