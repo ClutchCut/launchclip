@@ -1,6 +1,7 @@
 {
   "schema": "launchclip.story.v1",
   "title": "I nearly closed my bakery",
+  "editing_style": "animated-explainer",
   "notes": "Formats tab example: Personal story × Animated explainer, as rendered to example.mp4 (Remotion, local Kokoro voice af_heart at 1.2, the synth bed ducked under it, procedural sound effects). Word anchors are resolved to seconds so the tab can play it without the narration file. No paid calls.",
   "lane": "voiceover-motion",
   "format": {
@@ -77,11 +78,11 @@
     "kicks": [
       {
         "at": 0.52,
-        "scale": 1.12
+        "scale": 1.25
       },
       {
         "at": 2.127,
-        "scale": 1.12
+        "scale": 1.25
       },
       {
         "at": 3.739,
@@ -295,6 +296,11 @@
             "at": 0.35,
             "emphasis": true,
             "color": "accent"
+          },
+          {
+            "text": "EMPTY",
+            "at": 0.88,
+            "emphasis": true
           }
         ],
         "layout": "replace",
