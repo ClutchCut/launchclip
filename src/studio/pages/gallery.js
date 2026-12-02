@@ -67,7 +67,14 @@ function mount(card) {
     const video = h("video", { src: sample.url, muted: true, loop: true, playsInline: true, autoplay: true, preload: "metadata" });
     video.muted = true;
     video.onloadeddata = () => media.classList.remove("wait");
-    video.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: the example video could not be played.")); };
+    // Offline, or the published file cannot be had: the example story plays live instead.
+    video.onerror = () => {
+      media.classList.remove("wait");
+      if (!sample.fallback) { media.replaceChildren(placeholder("No preview: the example video could not be played.")); return; }
+      card.item.sample = sample.fallback;
+      media.dataset.live = "0"; media.className = "media";
+      mount(card);
+    };
     const sound = h("button", { class: "hint", type: "button", onclick: (event) => { event.stopPropagation(); video.muted = !video.muted; sound.textContent = video.muted ? "tap for sound" : "sound on"; } }, "tap for sound");
     media.replaceChildren(video, sound);
     return;
@@ -273,7 +280,9 @@ function open(item) {
     }
     if (sample.type === "video") {
       stage.classList.add("tall"); stage.style.aspectRatio = "";
-      stage.replaceChildren(h("video", { src: sample.url, controls: true, autoplay: true, playsInline: true, loop: true }));
+      const player = h("video", { src: sample.url, controls: true, autoplay: true, playsInline: true, loop: true });
+      if (sample.fallback) player.onerror = () => show(sample.fallback);
+      stage.replaceChildren(player);
       return;
     }
     const tall = sampleAspect(sample, prefs) === "p";

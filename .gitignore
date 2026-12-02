@@ -106,3 +106,6 @@ qa-preview/
 
 # launchclip score niche: one folder a niche (posts collected from other accounts)
 niches/
+
+# Formats-tab example videos live on the examples release (kit/recipes/examples.json); a local render stays local.
+kit/recipes/*/example.mp4

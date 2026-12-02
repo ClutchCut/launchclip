@@ -34,7 +34,8 @@ import { PACKAGE_ROOT } from "../runtime_paths.js";
 const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
 const FOOTAGE_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity-footage");
 const STYLES_DIR = path.join(PACKAGE_ROOT, "kit", "styles");
-export const RECIPES_DIR = path.join(PACKAGE_ROOT, "kit", "recipes");
+import { RECIPES_DIR, exampleVideo, hasExample } from "./examples.js";
+export { RECIPES_DIR };
 const LAYOUTS_DIR = path.join(PACKAGE_ROOT, "kit", "layouts");
 const FORMAT_NAMES = path.join(PACKAGE_ROOT, "kit", "formats", "catalogue.json");
 const CAPTION_BASE = path.join(PACKAGE_ROOT, "examples", "story", "minimal");
@@ -166,7 +167,8 @@ async function formatItems() {
     const format = formatOf.get(recipe.format), layout = layoutOf.get(recipe.layout);
     const hook = recipe.hook ?? {};
     // A card is named the way you would ask for it: the editing style, then the format. The example is one topic in it.
-    const video = existsSync(path.join(RECIPES_DIR, id, "example.mp4"));
+    // The example video is a local render or a published file the studio fetches on first view (src/studio/examples.js).
+    const video = hasExample(id);
     // An editing style filmed on a person: with a presenter of your own it plays live with you in it, and the example's sound.
     const presenter = layout?.needs?.includes("recording") ? frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, presenter: true, sound: video }) : null;
     items.push({
@@ -179,7 +181,8 @@ async function formatItems() {
       // The format itself, not the example: paste it, add a topic after "About: ".
       prompt: formatPrompt({ ...recipe, id }, layout, format),
       // A rendered example has its sound; without one the example story plays live and silent, in the page's style.
-      sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20 } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true }),
+      // A rendered example has its sound; without one (or offline) the example story plays live and silent, in the page's style.
+      sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20, fallback: frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true }) } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true }),
       ...(presenter ? { presenterSample: presenter } : {})
     });
   }
@@ -455,7 +458,7 @@ async function sampleStory(kind, key, options) {
     const dir = path.join(RECIPES_DIR, key);
     const recipe = await readJson(path.join(dir, "recipe.json"));
     const needs = (await readJson(path.join(LAYOUTS_DIR, `${recipe.layout}.json`)).catch(() => ({}))).needs ?? [];
-    const sound = existsSync(path.join(dir, "example.mp4")) ? path.join(dir, "example.mp4") : null;
+    const sound = await exampleVideo(key);
     return { story: await finish(await readJson(path.join(dir, recipe.example?.story ?? "story.json")), { fixed: true }), sourceDir: dir, presenter: needs.includes("recording"), sound };
   }
   if (Object.hasOwn(TEMPLATES, kind)) {
