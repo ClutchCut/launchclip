@@ -492,6 +492,7 @@ function paperProps(check, kind, props, rect, path) {
         if (part.shade && !(Array.isArray(part.box) && part.box.length === 4)) check.fail(`${at}.box`, 'must be [x, y, width, height]: a shaded path needs the box its shading fills');
       }
       if (part.shape === 'text' && typeof part.text !== 'string') check.fail(`${at}.text`, 'must be text');
+      if (part.shape === 'rect' && !(Number.isFinite(part.width) && part.width > 0 && Number.isFinite(part.height) && part.height > 0)) check.fail(`${at}`, 'a rect needs width and height (view units)');
       if (part.shade && !['dots', 'lines'].includes(part.shade.kind)) check.fail(`${at}.shade.kind`, 'must be dots or lines');
     });
   }
