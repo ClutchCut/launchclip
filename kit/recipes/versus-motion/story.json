@@ -1,23 +1,503 @@
 {
   "schema": "launchclip.story.v1",
-  "title": "Renting vs buying a camera for one shoot",
-  "notes": "Formats tab example: A vs B × Motion graphics. Silent: the words on screen carry it. Illustrative prices. No paid calls.",
+  "title": "Rent or buy?",
   "lane": "motion",
-  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 20 },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 30.1,
+    "platform": "youtube-shorts"
+  },
   "brand": {
-    "colors": { "bg": "#0f2527", "primary": "#7fd6c2", "accent": "#f2b880", "ink": "#0f2527", "paper": "#eef5f2" },
-    "fonts": { "display": "oswald", "body": "outfit", "meta": "jetbrains-mono" }
+    "colors": {
+      "bg": "#10141c",
+      "primary": "#ff5a36",
+      "accent": "#36d6a0",
+      "ink": "#10141c",
+      "paper": "#f5f2ec"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
   },
   "scenes": [
-    { "id": "hook", "module": "hook-title", "start": 0, "end": 3.4,
-      "params": { "eyebrow": "One shoot", "headline": "Rent the camera or buy it?", "emphasis": [{ "text": "Rent", "at": 0.6 }, { "text": "buy", "at": 1.5 }], "kicker": "The answer flips at shoot four", "kickerAt": 2.3 } },
-    { "id": "sides", "module": "compare", "start": 3.4, "end": 7.6,
-      "params": { "left": { "title": "Rent", "items": ["$90 a weekend", "Latest body", "Return it Monday"] }, "right": { "title": "Buy", "items": ["$1,400 once", "Yours to learn", "Resale later"] }, "mode": "columns", "variant": "versus" } },
-    { "id": "cost", "module": "coin-stack", "start": 7.6, "end": 11.4,
-      "params": { "title": "Cost after four shoots", "stacks": [{ "label": "Rent", "value": 360 }, { "label": "Buy", "value": 1400 }], "format": { "style": "currency" }, "per": 100, "highlight": 0, "callout": { "text": "Rent still wins", "stack": 0 }, "variant": "coins" } },
-    { "id": "table", "module": "comparison-table", "start": 11.4, "end": 15.8,
-      "params": { "title": "One shoot? Rent", "columns": ["Rent", "Buy"], "rows": [{ "label": "Low upfront", "values": [true, false] }, { "label": "Practise at home", "values": [false, true] }, { "label": "Under 15 shoots", "values": ["$", "$$$"] }, { "label": "Newest gear", "values": [true, null] }], "highlight": 0, "variant": "scorecard" } },
-    { "id": "verdict", "module": "compare", "start": 15.8, "end": 20,
-      "params": { "left": { "title": "Rent", "items": ["Fewer than 15 shoots a year"] }, "right": { "title": "Buy", "items": ["Shooting most weekends"] }, "variant": "verdict" } }
-  ]
+    {
+      "id": "s1",
+      "module": "count-up",
+      "start": 0,
+      "end": 2.65,
+      "energy": 3,
+      "params": {
+        "value": 2000,
+        "from": 1900,
+        "prefix": "$",
+        "label": "a camera, for one shoot?",
+        "hit": "both",
+        "countAt": 0.02,
+        "countDuration": 0.35,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "module": "glass-bars-3d",
+      "start": 2.65,
+      "end": 4.45,
+      "energy": 3,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      },
+      "params": {
+        "data": [
+          {
+            "label": "Buy",
+            "value": 2000,
+            "display": "$2,000"
+          },
+          {
+            "label": "Rent",
+            "value": 75,
+            "display": "$75"
+          }
+        ],
+        "highlight": 1,
+        "title": "Or rent it?",
+        "orbit": 18,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "module": "kinetic-words",
+      "start": 4.45,
+      "end": 5.65,
+      "energy": 2,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "#ff5a36"
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Stack",
+            "at": 0.25
+          },
+          {
+            "text": "it up",
+            "at": 0.6,
+            "emphasis": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "module": "waterfall",
+      "start": 5.65,
+      "end": 10.0,
+      "energy": 2,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "left"
+      },
+      "params": {
+        "opening": {
+          "label": "Camera",
+          "value": 2000
+        },
+        "steps": [
+          {
+            "label": "Lens, card, bag",
+            "delta": 400
+          }
+        ],
+        "total": "Buy",
+        "format": {
+          "style": "currency",
+          "currency": "USD"
+        },
+        "title": "Buy",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "module": "count-up",
+      "start": 10.0,
+      "end": 12.35,
+      "energy": 2,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#ff5a36",
+        "cover": 1
+      },
+      "params": {
+        "value": 60,
+        "prefix": "$",
+        "label": "Rent · a day",
+        "hit": "both",
+        "countAt": 0.3,
+        "countDuration": 0.3,
+        "color": "accent",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        },
+        "note": "lens included"
+      }
+    },
+    {
+      "id": "s6",
+      "module": "count-up",
+      "start": 12.35,
+      "end": 14.0,
+      "energy": 3,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "accent"
+      },
+      "params": {
+        "from": 60,
+        "value": 75,
+        "prefix": "$",
+        "label": "+ insurance · rent total",
+        "hit": "spark",
+        "countAt": 0.1,
+        "countDuration": 0.6,
+        "color": "accent",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "module": "glass-bars-3d",
+      "start": 14.0,
+      "end": 17.3,
+      "energy": 3,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "right"
+      },
+      "params": {
+        "data": [
+          {
+            "label": "Buy",
+            "value": 2400,
+            "display": "$2,400"
+          },
+          {
+            "label": "Rent",
+            "value": 75,
+            "display": "$75"
+          }
+        ],
+        "highlight": 1,
+        "highlightAt": 1.5,
+        "title": "One shoot",
+        "orbit": 22,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "module": "flip-clock",
+      "start": 17.3,
+      "end": 19.3,
+      "energy": "build",
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      },
+      "params": {
+        "values": [
+          "SAT",
+          "SUN",
+          "SAT",
+          "SUN",
+          "SAT"
+        ],
+        "label": "every weekend",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "module": "drop-grid",
+      "start": 19.3,
+      "end": 22.05,
+      "energy": 3,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "#ff5a36"
+      },
+      "params": {
+        "count": 32,
+        "cadence": 0.06,
+        "columns": 8,
+        "counter": {
+          "suffix": " shoots",
+          "label": "= the camera"
+        },
+        "variant": "tiles",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 700
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "module": "kinetic-words",
+      "start": 22.05,
+      "end": 23.35,
+      "energy": 3,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "left"
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Buying",
+            "at": 0.1
+          },
+          {
+            "text": "wins",
+            "at": 0.55,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "rect": {
+          "x": 90,
+          "y": 620,
+          "width": 840,
+          "height": 820
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "module": "kinetic-words",
+      "start": 23.35,
+      "end": 28.1,
+      "energy": 2,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#ff5a36",
+        "cover": 1
+      },
+      "params": {
+        "layout": "stack",
+        "words": [
+          {
+            "text": "One shoot?",
+            "at": 0.0
+          },
+          {
+            "text": "Rent",
+            "at": 1.4,
+            "emphasis": true,
+            "color": "accent"
+          },
+          {
+            "text": "Every weekend?",
+            "at": 2.45
+          },
+          {
+            "text": "Buy",
+            "at": 4.0,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 90,
+          "y": 620,
+          "width": 840,
+          "height": 820
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "module": "end-card",
+      "start": 28.1,
+      "end": 30.1,
+      "energy": 2,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "accent"
+      },
+      "params": {
+        "layout": "last-line",
+        "headline": "Save this before your next shoot"
+      }
+    }
+  ],
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.04,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "camera": {
+    "mode": "cuts",
+    "kicks": [
+      {
+        "at": 0.95
+      },
+      {
+        "at": 3.67
+      },
+      {
+        "at": 6.57
+      },
+      {
+        "at": 8.19
+      },
+      {
+        "at": 10.79
+      },
+      {
+        "at": 13.09
+      },
+      {
+        "at": 15.38
+      },
+      {
+        "at": 18.2
+      },
+      {
+        "at": 20.18
+      },
+      {
+        "at": 24.87
+      },
+      {
+        "at": 27.47
+      },
+      {
+        "at": 29.07
+      }
+    ]
+  },
+  "frame": {
+    "counter": {
+      "label": "ONE SHOOT",
+      "steps": [
+        {
+          "start": 5.7,
+          "text": "Buy $2,000"
+        },
+        {
+          "start": 8.8,
+          "text": "Buy $2,400"
+        },
+        {
+          "start": 10.1,
+          "text": "Rent $60"
+        },
+        {
+          "start": 13.0,
+          "text": "Rent $75"
+        },
+        {
+          "start": 15.4,
+          "text": "Save $2,325"
+        },
+        {
+          "start": 19.5,
+          "text": "32 shoots"
+        },
+        {
+          "start": 22.1,
+          "text": "Buy wins"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "text": "Illustrative prices",
+        "scene": "s4"
+      }
+    ]
+  },
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "accent"
+    }
+  },
+  "editing_style": "motion-graphics",
+  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls."
 }
