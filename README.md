@@ -31,7 +31,8 @@ Open your agent in `~/launchclip-videos` and ask. Drag a file into the chat when
 | Edit your footage | `make a 45-second Short from this video` |
 | Film a batch | `help me film three short videos about <topic>` |
 | Make a carousel | `make a 6-slide carousel about <topic>` |
-| Pick a look | `show me the themes`, then `use comic-print` |
+| Pick a format | `make a cutout presenter video about <topic>`, or Copy format in the studio |
+| Film on your phone | `set up filming on my phone` ([Tailscale](docs/guide/film-on-your-phone.md), once) |
 | Change it | `make the intro punchier` |
 | Review it | `open my studio` |
 | Export | `render the final` |

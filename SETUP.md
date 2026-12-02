@@ -34,5 +34,7 @@ no API keys, nothing paid.
      <your topic>`.
    - The first video takes 10–15 minutes longer: the renderer's browser and
      the offline voice download once.
+   - To film with their phone later, they can say "set up filming on my
+     phone": it needs Tailscale, and you walk them through it then.
 
 Do not render a video, add API keys or change their settings during setup.

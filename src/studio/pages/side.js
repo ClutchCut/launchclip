@@ -32,6 +32,20 @@ function presenterPanel() {
   return [status, h("div", { class: "presenter-actions" }, pick, reset), input];
 }
 
+// Without Tailscale a phone's browser is refused the camera (it needs https), so the studio says how to get there, once.
+const PHONE_ASK = "Set up filming on my phone";
+function phoneSetup() {
+  return [
+    h("p", {}, "A phone can film for you, reading your lines off a teleprompter. It needs Tailscale, once:"),
+    h("ol", { class: "phone-steps" },
+      h("li", {}, "Install Tailscale on this computer and on your phone, signed in to the same account (", h("a", { href: "https://tailscale.com/download", target: "_blank", rel: "noopener" }, "tailscale.com/download"), ")."),
+      h("li", {}, "In Tailscale's admin console, under DNS, turn on MagicDNS and HTTPS certificates."),
+      h("li", {}, "Ask your agent, and it restarts the studio with a phone address and a QR code.")),
+    pasteAsk(PHONE_ASK, { label: "Ask your agent" }),
+    h("p", {}, h("a", { href: "https://github.com/ClutchCut/launchclip/blob/main/docs/guide/film-on-your-phone.md", target: "_blank", rel: "noopener" }, "The full guide"))
+  ];
+}
+
 function paint() {
   const now = currentKey(location);
   const on = (row) => row.key === now || row.also === now;
@@ -51,7 +65,7 @@ function paint() {
     h("div", { class: "foot" },
       h("a", { href: "/", "aria-current": now === "library" ? "page" : null }, icon("grid"), "Library"),
       opens(presenter?.portrait ? "Using your presenter" : "Your presenter", "", ...presenterPanel()),
-      phone ? opens([icon("phone"), "Film on phone"], "", phoneCode(`${phone}${location.pathname}${location.search}`)) : null));
+      opens([icon("phone"), "Film on phone"], "", ...(phone ? [phoneCode(`${phone}${location.pathname}${location.search}`)] : phoneSetup()))));
   fresh = false;
 }
 
