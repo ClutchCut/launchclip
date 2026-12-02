@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "levels-motion",
+  "title": "$5 vs $50 vs $500 coffee maker",
+  "pitch": "Three price levels of one thing, and the one worth buying.",
+  "format": "levels",
+  "layout": "motion-graphics",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "contrast",
+    "text": "label"
+  },
+  "profile": "short-motion",
+  "aspect": "9:16",
+  "duration": 30,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "which coffee maker is worth it at $5, $50 and $500"
+  }
+}
