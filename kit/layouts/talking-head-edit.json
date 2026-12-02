@@ -113,9 +113,9 @@
             "ambient": {
               "scale": [
                 1.0,
-                1.02
+                1.03
               ],
-              "shift": 0.004,
+              "shift": 0.006,
               "period": [
                 2,
                 2.4
@@ -124,18 +124,6 @@
             "kicks": {
               "auto": true,
               "scale": 1.2,
-              "gap": 1.1
-            },
-            "footage": true
-          }
-        },
-        {
-          "name": "snap-cuts",
-          "feel": {
-            "preset": "snap",
-            "kicks": {
-              "auto": true,
-              "scale": 1.15,
               "gap": 1.1
             },
             "footage": true
