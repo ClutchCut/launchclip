@@ -201,6 +201,11 @@ function row(item) {
 // A sound is measured when its row comes on screen (the server makes it then, one at a time, and keeps it).
 const soundRows = new IntersectionObserver((entries) => { for (const entry of entries) if (entry.isIntersecting) { soundRows.unobserve(entry.target); entry.target.load(); } }, { rootMargin: "200px 0px" });
 
+function copyButton(text, label) {
+  const copy = h("button", { class: "btn copy", type: "button", title: text, onclick: async () => { await navigator.clipboard?.writeText(text).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = label; }, 1200); } }, label);
+  return copy;
+}
+
 function card(item) {
   const sample = item.sample;
   const media = h("div", { class: "media", "data-id": item.id });
@@ -213,7 +218,8 @@ function card(item) {
     media,
     h("div", { class: "body" }, h("div", { class: "name" }, item.title), item.description ? h("div", { class: "desc" }, item.description) : null,
       h("div", { class: "tags" }, item.variants?.length > 1 ? h("span", { class: "tag var" }, `${item.variants.length} variants`) : null, item.colors ? h("span", { class: "swatches" }, COLOR_ROLES.map((role) => h("i", { style: { background: item.colors[role] }, title: `${role} ${item.colors[role]}` }))) : null, item.tags.slice(0, 2).map((tag) => h("span", { class: "tag" }, tag)))));
-  const entry = { item, el, media };
+  // A format card copies its format, ready for a topic, from the grid too (a sibling: a button cannot hold a button).
+  const entry = { item, el: item.prompt ? h("div", { class: "cell" }, el, copyButton(item.prompt, "Copy format")) : el, media };
   if (sample.type === "none") media.append(placeholder(sample.why)); else near.observe(media);
   el.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") play(entry, true); });
   el.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") play(entry, false); });
@@ -280,9 +286,8 @@ function open(item) {
     const chip = h("button", { class: `chip${index === 0 ? " on" : ""}`, type: "button", disabled: !sample, title: sample ? "" : "No sample of this variant", onclick: () => { for (const other of chips) other.classList.toggle("on", other === chip); show(sample); } }, index === 0 ? `${name} (default)` : name);
     return chip;
   });
-  // A format card hands over a prompt to make one; every other card its id.
-  const label = item.prompt ? "Copy prompt" : "Copy id";
-  const copy = h("button", { class: "btn", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.prompt ?? item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = label; }, 1200); } }, label);
+  // A format card hands over its format, ready for a topic; every other card its id.
+  const copy = copyButton(item.prompt ?? item.id, item.prompt ? "Copy format" : "Copy id");
   dialog.replaceChildren(
     h("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => dialog.close() }, "×"),
     h("div", { class: "detail" }, h("div", { class: "stage-col" }, stage, transport), h("div", { class: "info" },

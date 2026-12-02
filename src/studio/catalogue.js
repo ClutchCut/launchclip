@@ -28,6 +28,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { deflateSync } from "node:zlib";
+import { HOOK_WORDS, formatPrompt } from "../format_card.js";
 import { PACKAGE_ROOT } from "../runtime_paths.js";
 
 const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
@@ -133,7 +134,6 @@ function themeDetail(pack) {
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const readDirJson = async (dir) => Promise.all((await readdir(dir).catch(() => [])).filter((name) => name.endsWith(".json")).sort().map((name) => readJson(path.join(dir, name)).catch(() => null))).then((list) => list.filter(Boolean));
 const recipeIds = async () => (await readdir(RECIPES_DIR, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isDirectory() && existsSync(path.join(RECIPES_DIR, entry.name, "recipe.json"))).map((entry) => entry.name).sort();
-const HOOK_WORDS = Object.freeze({ "the-thing-itself": "the thing itself, close up", "unusual-image": "an image that does not fit the feed", "subject-motion": "a fast move on the first frame", "pattern-interrupt": "a cut on the beat", "bold-claim": "a strong claim", "curiosity-gap": "a question it answers later", "personal-stake": "what you stand to gain or lose", contrast: "two things set against each other", claim: "the promise in a few words", question: "the question it answers", label: "names what you see" });
 
 /**
  * The Formats tab: whole videos, one per starter recipe (kit/recipes), each
@@ -159,7 +159,8 @@ async function formatItems() {
       detail: [layout && `${layout.title}: ${layout.definition}`, format && `${format.title}: ${format.definition}`, hook.visual && `Opens on ${HOOK_WORDS[hook.visual] ?? hook.visual}, says ${HOOK_WORDS[hook.spoken] ?? hook.spoken}, and shows ${HOOK_WORDS[hook.text] ?? hook.text}.`].filter(Boolean).join(" "),
       tags: [format && `format: ${format.title}`, layout && `editing style: ${layout.title}`].filter(Boolean),
       aliases: [recipe.title, ...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
-      prompt: `Make a ${recipe.duration ?? 30}-second ${layout?.title.toLowerCase() ?? ""} video about ${recipe.example?.topic ?? "my topic"}, as a${/^[aeiou]/i.test(format?.title ?? "") ? "n" : ""} ${format?.title ?? recipe.format}.`.replace(/ {2,}/g, " "),
+      // The format itself, not the example: paste it, add a topic after "About: ".
+      prompt: formatPrompt({ ...recipe, id }, layout, format),
       // A rendered example has its sound; without one the example story plays live and silent, in the page's style.
       sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20 } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true }),
       ...(presenter ? { presenterSample: presenter } : {})

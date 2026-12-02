@@ -31,6 +31,7 @@ import { markProvided } from "../provided_files.js";
 import { directionJson, withSubjects } from "@launchclip/core/direction.mjs";
 import { profileForStory, resolveProfile } from "../profile_store.js";
 import { chooseEditingStyle, editingStyleProfile } from "../editing_style.js";
+import { promptSettings } from "../format_card.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { getVoiceProvider } from "../voice/index.js";
@@ -173,8 +174,11 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const progress = (event) => notice(progressLine(event));
   const now = adapters.now ?? (() => performance.now());
   const clock = adapters.clock ?? (() => new Date().toISOString());
-  const text = String(prompt ?? "").trim();
-  if (!text) throw new Error("launchclip make needs a prompt: launchclip make \"A 30-second launch video for …\" [--assets ./assets]");
+  if (!String(prompt ?? "").trim()) throw new Error("launchclip make needs a prompt: launchclip make \"A 30-second launch video for …\" [--assets ./assets]");
+  // A copied format card ("(format card: <id>)") or a named format ("in the Case study format") pins settings the flags leave unset (src/format_card.js).
+  const pinned = promptSettings(String(prompt).trim());
+  for (const [key, value] of Object.entries(pinned.settings)) if (options[key] == null) options = { ...options, [key]: value };
+  const text = pinned.text;
   const { voice: voiceProvider, renderer, quality, script: scriptOptions } = validateMakeOptions(options);
   const speed = makeSpeed(options.speed);
   // A draft and its refine end at the plan-only stop (--stop-after storyboard): the project is left playable, and nothing is rendered.
@@ -195,6 +199,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     schema_version: MAKE_VERSION,
     status: "running",
     prompt: text,
+    ...(pinned.card || pinned.format ? { format_card: { card: pinned.card?.id ?? null, format: pinned.format?.id ?? null, settings: pinned.settings } } : {}),
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
