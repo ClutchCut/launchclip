@@ -1,15 +1,22 @@
 // Editing styles (docs/FORMATS_CATALOGUE_RFC.md §4.2): the binding edit spec of
 // an editing style (kit/layouts/<id>.json `edit`), and how it reaches a story.
-// Plain ESM, no imports: the loader (src/editing_style.js) reads the file.
+// Plain ESM: the loader (src/editing_style.js) reads the file.
 //
 //   story.editing_style = "motion-graphics"     the editing style, by id
 //   story.energy        = "high" | "balanced" | "calm"   (default: the spec's own)
+//
+// A long-form story (LONG_FORM_SECONDS and up, or the youtube-long-form
+// profile) keeps the style's look but not its short-form cadence: no pace,
+// render bands or profile of its own (the long-form band and profile hold
+// it), no automatic zoom kicks, sound on accents.
 //
 // applyEditingStyle(story, layout) fills what the story leaves open, the way a
 // style pack fills colours: motion grammar, feel, camera, background, sound
 // and the footage layout. A grammar outside the style's allowed range is
 // replaced. It stamps story.meta.edit (the spec at the story's energy), which
 // the pace and edit gates read, so an agent cannot leave the cadence out.
+
+import { LONG_FORM_SECONDS } from './long-form.mjs';
 
 export const ENERGY_LEVELS = Object.freeze(['calm', 'balanced', 'high']);
 
@@ -25,10 +32,21 @@ const SFX_DENSITY = Object.freeze({ 'every-hit': 'high', accents: 'normal', none
 const round = (value) => Math.round(value * 100) / 100;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The spec's numbers at an energy: {id, energy, pace, busyness, motion, sound}, or null without an edit block. */
-export function editSpec(layout, energy) {
+/** Whether a story is long form: the edit specs' short-form numbers do not hold it. */
+export const isLongFormStory = (story) => story?.profile === 'youtube-long-form' || Number(story?.format?.duration) >= LONG_FORM_SECONDS;
+
+// No automatic kicks: a punch every second or two reads as a Short over minutes.
+const noKicks = (feel) => (typeof feel === 'string' ? { preset: feel, kicks: false } : isObject(feel) ? { ...feel, kicks: false } : feel);
+
+/** The spec's numbers at an energy: {id, energy, pace, busyness, motion, sound}, or null without an edit block. longForm: see isLongFormStory. */
+export function editSpec(layout, energy, { longForm = false } = {}) {
   const edit = layout?.edit;
   if (!isObject(edit)) return null;
+  if (longForm) {
+    const motion = { ...(edit.motion ?? {}), feel: noKicks(edit.motion?.feel), ...(Array.isArray(edit.motion?.treatments) ? { treatments: edit.motion.treatments.map((treatment) => ({ ...treatment, feel: noKicks(treatment.feel) })) } : {}) };
+    const sound = { ...(edit.sound ?? {}), ...(edit.sound?.sfx === 'every-hit' ? { sfx: 'accents' } : {}) };
+    return { id: layout.id, energy: 'calm', long_form: true, pace: {}, busyness: { ...(edit.busyness ?? {}) }, motion, sound, render: {}, ...(Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {}) };
+  }
   const level = ENERGY_LEVELS.includes(energy) ? energy : ENERGY_LEVELS.includes(edit.energy) ? edit.energy : 'high';
   const scale = ENERGY_SCALE[level];
   const pace = { ...(edit.pace ?? {}) };
@@ -59,7 +77,7 @@ const pick = (list, key, recent = [], pinned) => {
 
 /** {background?, treatment?, music?}: the editing style's look for this story. recent = {background: [kinds], treatment: [names], music: [genres]} to skip. */
 export function chooseLook(layout, story, recent = {}) {
-  const edit = isObject(layout?.edit) ? layout.edit : {};
+  const edit = isLongFormStory(story) ? editSpec(layout, null, { longForm: true }) ?? {} : isObject(layout?.edit) ? layout.edit : {};
   const key = `${story?.seed ?? ''}|${story?.title ?? ''}`;
   const pinned = isObject(story?.meta?.look) ? story.meta.look : {};
   const background = pick(edit.busyness?.background, `${key}|background`, recent.background, pinned.background);
@@ -74,7 +92,7 @@ export function chooseLook(layout, story, recent = {}) {
  * style does not allow.
  */
 export function applyEditingStyle(story, layout, { recent } = {}) {
-  const spec = editSpec(layout, story?.energy);
+  const spec = editSpec(layout, story?.energy, { longForm: isLongFormStory(story) });
   if (!spec) return { story, applied: [] };
   const out = structuredClone(story);
   const applied = [];

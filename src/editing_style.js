@@ -13,7 +13,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { applyEditingStyle, chooseLook } from "@launchclip/core/edit-spec.mjs";
+import { applyEditingStyle, chooseLook, isLongFormStory } from "@launchclip/core/edit-spec.mjs";
 import { aspectOf, selectProfile } from "@launchclip/core/profiles.mjs";
 import { shippedProfiles } from "./profile_store.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
@@ -114,6 +114,8 @@ export function chooseEditingStyle(prompt, { lane, animation = false } = {}, lay
 
 /** Of the style's own cadence profiles, the one that fits the story's lane, aspect and length. */
 export function editingStyleProfile(layout, story) {
+  // The styles' own profiles are short-form; a long video takes the long-form one.
+  if (isLongFormStory(story)) return null;
   const own = shippedProfiles().filter((profile) => layout?.profiles?.includes(profile.id));
   return selectProfile(own, { lane: story.lane, aspect: aspectOf(story.format), duration: Number(story.format?.duration) }).profile?.id ?? null;
 }
