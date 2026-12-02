@@ -1,0 +1,106 @@
+{
+  "schema": "launchclip.cadence-profile.v1",
+  "id": "split-screen-reel",
+  "title": "Split screen reel",
+  "description": "A presenter in one half and the subject in the other (or two things compared), for Shorts, Reels and TikTok.",
+  "format": "footage-led",
+  "match": {
+    "lanes": [
+      "footage-led"
+    ],
+    "aspects": [
+      "9:16"
+    ],
+    "platforms": [
+      "youtube-shorts",
+      "instagram-reels",
+      "tiktok"
+    ]
+  },
+  "duration_seconds": [
+    5,
+    60
+  ],
+  "references": 0,
+  "provenance": {
+    "kind": "seed",
+    "note": "Seed ranges, not measured: short-talking-head's bands, except coverage and face time. A split screen dresses its panel the whole time and keeps the presenter in view most of it, so coverage runs to 100% (p10 0.6) and face time to 100% (p10 0.35: full-frame inserts and two-things-compared scenes hide the presenter). Ties with short-talking-head in automatic selection and loses (file order), so only a story with the Split screen editing style gets it.",
+    "sources": []
+  },
+  "measures": {
+    "shot_seconds": {
+      "p10": 0.8,
+      "p50": 2.2,
+      "p90": 5
+    },
+    "visual_changes_per_min": {
+      "p10": 10,
+      "p50": 22,
+      "p90": 45
+    },
+    "coverage": {
+      "p10": 0.6,
+      "p50": 0.85,
+      "p90": 1
+    },
+    "face_time": {
+      "p10": 0.35,
+      "p50": 0.6,
+      "p90": 1
+    },
+    "longest_undressed_seconds": {
+      "p50": 4,
+      "p90": 8
+    },
+    "first_visual_seconds": {
+      "p50": 0.5,
+      "p90": 1.5
+    },
+    "text_hold_seconds": {
+      "p10": 0.8,
+      "p50": 2,
+      "p90": 5
+    },
+    "caption_words_on_screen": {
+      "p50": 3,
+      "p90": 6
+    },
+    "layout_changes_per_min": {
+      "p50": 2,
+      "p90": 10
+    },
+    "subject_effect_share": {
+      "p50": 0.2,
+      "p90": 0.35
+    },
+    "flow_velocity_p90": {
+      "p10": 0,
+      "p50": 1.1,
+      "p90": 6
+    },
+    "hold_ratio": {
+      "p90": 0.995
+    },
+    "motion_bursts_per_min": {
+      "p10": 0
+    },
+    "change_energy_p50": {
+      "p10": 0
+    },
+    "first_motion_seconds": {
+      "p90": 2
+    },
+    "hook_events": {
+      "p10": 1
+    },
+    "hook_rate_ratio": {
+      "p10": 1.2
+    },
+    "max_event_gap_seconds": {
+      "p90": 6
+    },
+    "cuts_on_beat_ratio": {
+      "p10": 0.4
+    }
+  }
+}
