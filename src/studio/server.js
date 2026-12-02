@@ -15,7 +15,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gsapFile, listen, openBrowser, playerPage, serveFile } from "../preview.js";
-import { RECIPES_DIR, catalogue, createSamples, presenterStatus, sampleOptions, withPresenter } from "./catalogue.js";
+import { exampleVideo } from "./examples.js";
+import { catalogue, createSamples, presenterStatus, sampleOptions, withPresenter } from "./catalogue.js";
 import { CLIP, PHOTO, makePresenter, resetPresenter } from "./presenter.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { PLAN_FILE } from "../shoot/plan.js";
@@ -322,7 +323,12 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       if (route === "/api/catalogue") { const all = await catalogue(), status = presenterStatus(env); return json(response, 200, { ...withPresenter(all, status), controls: { ...all.controls, presenter: status } }); }
       // A starter recipe's rendered example, with its sound.
       const example = /^\/recipe\/([a-z0-9][a-z0-9-]*)\/example\.mp4$/.exec(route);
-      if (example) return file(path.join(RECIPES_DIR, example[1]), "example.mp4", request, kept(response));
+      if (example) {
+        // A local render, else the published file, fetched once and kept (src/studio/examples.js).
+        const video = await exampleVideo(example[1]);
+        if (!video) throw fail(404, "no example video");
+        return file(path.dirname(video), path.basename(video), request, kept(response));
+      }
       if (route.startsWith("/sample/")) {
         const target = safeJoin(samples.root, route.slice(8));
         const [kind, name, ...deeper] = route.slice(8).split("/");

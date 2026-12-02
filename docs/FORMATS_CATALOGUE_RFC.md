@@ -376,6 +376,7 @@ A **starter recipe** is a packaged example of a whole video, which the gallery l
 }
 ```
 
+- **Example videos are not in git or the npm package** (decided 2026-12-02: 17 videos were 55 MB of an 84 MB package, and every re-render stayed in git history). They are files on the `examples-v1` GitHub release, listed with their sha256 and size in `kit/recipes/examples.json`. The studio fetches one the first time its card is shown, checks it and keeps it in `~/.launchclip/examples/<release>/`. Offline, a card plays its live preview. A render in the recipe's folder (`example.mp4`, ignored by git) wins locally; `node scripts/publish-examples.mjs` uploads the changed ones and updates the manifest.
 - Built in: `kit/recipes/`. In a collection, the same schema
   ([COLLECTIONS_RFC.md](COLLECTIONS_RFC.md) recipes gain `layout` and
   `hook`).
