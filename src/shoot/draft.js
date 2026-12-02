@@ -42,6 +42,28 @@ export function estimateWords(script) {
   });
 }
 
+/**
+ * A screen + camera video's words: each scene takes the seconds the plan gives it (a demo pauses while things run),
+ * the time beyond its words shared out as pauses after its sentences. Other videos are said straight through.
+ */
+export function plannedWords(video) {
+  if (video.style !== "screen-camera" || !video.scenes?.length) return estimateWords(video.script);
+  const out = [];
+  let clock = 0;
+  for (const scene of video.scenes) {
+    const words = estimateWords(scene.lines), said = words.at(-1)?.end ?? 0;
+    const ends = words.filter((word) => /[.!?…]["”’)]*$/.test(word.text)).length || 1;
+    const pause = Math.max(0, (scene.seconds ?? 0) - said) / ends;
+    let shift = clock;
+    for (const word of words) {
+      out.push({ text: word.text, start: round(word.start + shift), end: round(word.end + shift) });
+      if (/[.!?…]["”’)]*$/.test(word.text)) shift += pause;
+    }
+    clock += Math.max(said, scene.seconds ?? 0);
+  }
+  return out;
+}
+
 /** The stand-in clip, looped to the length. */
 async function loopClip(source, outFile, seconds) {
   const partial = `${outFile}.part.mp4`;
@@ -67,7 +89,7 @@ export async function draftVideo(blockPath, videoId, adapters = {}) {
   const before = await readFile(path.join(project, DRAFT_FILE), "utf8").then(JSON.parse, () => null);
   const size = await stat(recording).then((info) => info.size, () => null);
   if (size !== null && size !== before?.recording_bytes) throw new Error(`${path.relative(block, recording)} is a real recording: plan this video on it instead`);
-  const words = estimateWords(video.script);
+  const words = plannedWords(video);
   const duration = round((words.at(-1)?.end ?? 0) + TAIL);
   const aspect = plan.aspect === "16:9" ? "l" : "p";
   const own = presenterFile(aspect, adapters.env ?? process.env), source = existsSync(own) ? own : STAND_IN;
