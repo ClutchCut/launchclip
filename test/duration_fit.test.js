@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SHORT_FORM_HOLD, durationErrors, fitDurations, paceErrors } from "../src/duration_fit.js";
+import { SHORT_FORM_HOLD, durationErrors, fitDurations, paceErrors, shotHold } from "../src/duration_fit.js";
 
 const format = { width: 1080, height: 1920, fps: 30, duration: 20 };
 const short = (index, id, module, min, got) => `params: scenes[${index}] (${id}): module "${module}" params: ${id} (${module}): duration must be between ${min} and 3600, got ${got}`;
@@ -79,6 +79,12 @@ test("pace: a short video's quick shots after the hook are flagged; long and foo
   assert.deepEqual(durationErrors(errors), [{ scene: 1, min: SHORT_FORM_HOLD, max: null, got: 1.5, pace: true }]);
   assert.deepEqual(paceErrors({ ...resolved, resolved: { duration: 120 } }), []);
   assert.deepEqual(paceErrors({ ...resolved, base: { src: "talk.mp4" } }), []);
+});
+
+test("pace: a fast profile holds its median shot, never longer than the short-form hold", () => {
+  assert.equal(shotHold({ measures: { shot_seconds: { p50: 1.6 } } }), 1.6);
+  assert.equal(shotHold({ measures: { shot_seconds: { p50: 11 } } }), SHORT_FORM_HOLD);
+  assert.equal(shotHold(null), SHORT_FORM_HOLD);
 });
 
 test("pace: a quick shot takes time from a neighbour only down to the hold, and is never merged away", () => {

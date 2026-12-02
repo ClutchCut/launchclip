@@ -64,9 +64,9 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 // Re-pinned after #695 (loops): ambient tweens fit whole half-cycles and a loop
 // hand-back lands on the last frame; nothing else in the HTML moved.
 const PRE_GRAMMAR_HTML_SHA256 = {
-  cooling: "7841fbe9c4e14896ecad0f5953030528feb97565fdd19969fa5dfc685b713802",
+  cooling: "6b2f67fc572133b6ef43cb274d70ea9f5f2f09e2e2f6cfbed0249235ca06ed9e",
   minimal: "8a26e48a1521e442db1686296eeccf6dd8e9e02216959f822b4a6d7e8fd35570",
-  "promo-16x9": "cf7b58cd098b77ad6105a4808d3a6a8aba589385038014a34c72746d980bf2d3",
+  "promo-16x9": "270d1d0dcc0e5acdf81fa5b5568c2d61d15155cba46ad4f7a752c8f33c068f0f",
   "explainer-9x16": "cdc0f0a0372ec2f9abae03c3eb8379a9bcfb19a57f6858624f24ade5a4ccfbf2",
   "data-story-9x16": "da3956f2b8ea56c2ff8d0a7411f1f732809179fa49f47c15814e0bd1c2bec1da",
   footage: "b4730f4b3d838d2daa12830c6d7335e6bffb14d420bb27ee65131d5d64f308df"

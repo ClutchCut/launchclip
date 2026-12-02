@@ -44,7 +44,7 @@ import { castGate } from "./cast.js";
 import { actingGate, tellsGate } from "./direction_guardrails.js";
 import { placeActions } from "./acting_place.js";
 import { lipSyncGate } from "./quality_gates.js";
-import { SHORT_FORM_HOLD, fitDurations, paceErrors } from "./duration_fit.js";
+import { fitDurations, paceErrors, shotHold } from "./duration_fit.js";
 import { EDIT_INSTRUCTIONS, EDIT_SCHEMA, EDIT_STALL, MAX_EDIT_ROUNDS, applyEdits, editProgress, editRequest, editable, extractEdits } from "./storyboard_edits.js";
 import { captionBandWarnings, settleCaptionBand } from "./caption_band_fit.js";
 import { captionVisibilityGate } from "./caption_visibility.js";
@@ -421,7 +421,7 @@ export async function planStoryboard(options = {}) {
           pinned.warnings = [...pinned.warnings, ...placed.changed.map((entry) => `acting: tooling ${entry}`)];
         }
       }
-      const checkOptions = { words: wordList, beats, tier, style, direction, profile, clipLed, bandErrors: directionSource === "model" || directionSource === "given", constraints, minHold: SHORT_FORM_HOLD, ...(script ? { script } : {}), ...(bible || explainer ? { castGate: true } : {}), ...(subjectTrack ? { track: subjectTrack } : {}) };
+      const checkOptions = { words: wordList, beats, tier, style, direction, profile, clipLed, bandErrors: directionSource === "model" || directionSource === "given", constraints, minHold: shotHold(profile), ...(script ? { script } : {}), ...(bible || explainer ? { castGate: true } : {}), ...(subjectTrack ? { track: subjectTrack } : {}) };
       checked = checkStoryboard(pinned.storyboard, checkOptions);
       // A scene shorter than its module allows, or an event time just outside
       // its module's window, is tooling's to fix, not a repair call's; a fix

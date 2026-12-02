@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chooseEditingStyle, editingStyleProfile, editingStyles, namedEditingStyle } from "../src/editing_style.js";
+
+const byId = (id) => editingStyles().find((layout) => layout.id === id);
+
+test("an editing style named in the prompt by title or alias resolves to its layout", () => {
+  assert.equal(namedEditingStyle("Make a motion graphics video about bees").id, "motion-graphics");
+  assert.equal(namedEditingStyle("a Faceless-Animation explainer on rent").id, "motion-graphics");
+  assert.equal(namedEditingStyle("greenscreen me talking about tax").id, "cutout-presenter");
+  assert.equal(namedEditingStyle("an animated explainer about tides").id, "animated-explainer");
+  assert.equal(namedEditingStyle("cutout presenter please").id, "cutout-presenter");
+  // The longest name wins: "talking head with cutout" over "talking head".
+  assert.equal(namedEditingStyle("talking head with cutout").id, "cutout-presenter");
+  // Whole words only.
+  assert.equal(namedEditingStyle("my cartoonist friend"), null);
+  assert.equal(namedEditingStyle("tax tips for sole traders"), null);
+});
+
+test("a named ready style the lane can carry is pinned; otherwise the default is chosen and the reason given", () => {
+  const pinned = chooseEditingStyle("faceless animation on rent vs buy", { lane: "motion" });
+  assert.equal(pinned.layout.id, "motion-graphics");
+  assert.equal(pinned.pinned, true);
+  assert.match(pinned.reason, /faceless animation/);
+
+  const planned = chooseEditingStyle("a split screen explainer", { lane: "footage-led" });
+  assert.equal(planned.layout.id, "talking-head-edit");
+  assert.equal(planned.pinned, false);
+  assert.match(planned.warning, /Split screen .* not built yet/);
+
+  const noFootage = chooseEditingStyle("a talking head edit about bees", { lane: "motion" });
+  assert.equal(noFootage.pinned, false);
+  assert.match(noFootage.warning, /needs footage/);
+
+  assert.equal(chooseEditingStyle("bees", { lane: "footage-led" }).layout.id, "talking-head-edit");
+  assert.equal(chooseEditingStyle("bees", { lane: "motion", animation: true }).layout.id, "animated-explainer");
+  assert.equal(chooseEditingStyle("bees", { lane: "motion" }).layout.id, "motion-graphics");
+});
+
+test("the style's own profile that fits the story's shape", () => {
+  const layout = byId("motion-graphics");
+  assert.equal(editingStyleProfile(layout, { lane: "motion", format: { width: 1080, height: 1920, duration: 30 } }), "short-motion");
+  assert.equal(editingStyleProfile(layout, { lane: "motion", format: { width: 1920, height: 1080, duration: 120 } }), "explainer-motion");
+});
+
+test("every shipped editing style is well formed, and motion graphics carries its edit spec", () => {
+  for (const layout of editingStyles()) {
+    assert.equal(layout.schema, "launchclip.layout.v1");
+    assert.ok(layout.title && Array.isArray(layout.aliases) && Array.isArray(layout.lanes), layout.id);
+  }
+  const motion = byId("motion-graphics");
+  assert.equal(motion.edit.energy, "high");
+  assert.equal(motion.edit.motion.feel.preset, "kinetic");
+  assert.equal(motion.edit.sound.sfx, "every-hit");
+});
