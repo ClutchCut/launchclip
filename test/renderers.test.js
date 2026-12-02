@@ -339,10 +339,13 @@ test("without LAUNCHCLIP_REMOTION_BROWSER, renders use the headless shell in Lau
     const folder = path.join(root, "node_modules/.remotion/chrome-headless-shell/linux64/chrome-headless-shell-linux64");
     await mkdir(folder, { recursive: true });
     await writeFile(path.join(folder, "chrome-headless-shell"), "");
-    assert.equal(remotionBrowserExecutable({}, { root, platform: "linux64" }), path.join(folder, "chrome-headless-shell"));
+    const starts = { root, platform: "linux64", works: () => true };
+    assert.equal(remotionBrowserExecutable({}, starts), path.join(folder, "chrome-headless-shell"));
+    // A shell that is there but does not start is named, with the fix, instead of failing every render.
+    assert.throws(() => remotionBrowserExecutable({}, { root, platform: "linux64", works: () => false }), /headless shell at .*chrome-headless-shell does not start.*npx remotion browser ensure/);
     // Remotion's own build of the shell is named headless_shell and wins, as in BrowserFetcher.
     await writeFile(path.join(folder, "headless_shell"), "");
-    assert.equal(remotionBrowserExecutable({}, { root, platform: "linux64" }), path.join(folder, "headless_shell"));
+    assert.equal(remotionBrowserExecutable({}, starts), path.join(folder, "headless_shell"));
     assert.equal(remotionBrowserExecutable({ LAUNCHCLIP_REMOTION_BROWSER: "/opt/chrome" }, { root, platform: "linux64" }), "/opt/chrome", "the env still wins");
   } finally {
     await rm(root, { recursive: true, force: true });

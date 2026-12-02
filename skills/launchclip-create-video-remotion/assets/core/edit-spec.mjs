@@ -82,6 +82,13 @@ export function applyEditingStyle(story, layout, { recent } = {}) {
     if (value === undefined || value === null || owner[key] !== undefined) return;
     owner[key] = value; applied.push(label);
   };
+  // The spec's motion is binding: it wins over what a style pack filled (a seeded
+  // calm look's world camera left a short mostly still), never over the story's own.
+  const styled = new Set(Array.isArray(story?.meta?.style?.applied) ? story.meta.style.applied : []);
+  const motionFill = (owner, key, value, label) => {
+    if (styled.has(label) && value !== undefined && value !== null && JSON.stringify(owner[key]) !== JSON.stringify(value)) { owner[key] = value; applied.push(`${label} (over the style's)`); }
+    else fill(owner, key, value, label);
+  };
   const { motion, busyness, sound } = spec;
   const look = chooseLook(layout, story, recent);
 
@@ -91,11 +98,11 @@ export function applyEditingStyle(story, layout, { recent } = {}) {
   if (grammar && allowed && !allowed.includes(grammar) && motion.grammar) {
     out.motion.grammar = motion.grammar; applied.push(`motion.grammar (${grammar} is not one this editing style uses)`);
   } else fill(out.motion, 'grammar', motion.grammar, 'motion.grammar');
-  fill(out.motion, 'feel', look.treatment?.feel ?? motion.feel, 'motion.feel');
+  motionFill(out.motion, 'feel', look.treatment?.feel ?? motion.feel, 'motion.feel');
   const camera = look.treatment?.camera ?? motion.camera;
   if (camera) {
     out.camera = isObject(out.camera) ? out.camera : {};
-    fill(out.camera, 'mode', camera, 'camera.mode');
+    motionFill(out.camera, 'mode', camera, 'camera.mode');
   }
   if (look.background && out.background === undefined && out.lane !== 'footage') { out.background = { kind: look.background }; applied.push('background'); }
   if (layout.footage_layout && out.layout === undefined && out.base) { out.layout = layout.footage_layout; applied.push('layout'); }

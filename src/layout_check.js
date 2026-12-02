@@ -117,6 +117,14 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
       }
     }
     if (params.rect) {
+      // A catalogue module still resolves as the render does, so a rect it rejects fails here too.
+      if (Object.hasOwn(catalogue, scene.module)) {
+        try { resolveModule(scene, resolved); }
+        catch (error) {
+          specFindings.push({ rule: "module-spec", severity: "error", ids: [scene.id], at: Number(scene.start), detail: `${scene.module}: ${error.message}${rectFitHint(scene, resolved, error.message)}`, ...(error.timing ? { timing: error.timing } : {}) });
+          return [];
+        }
+      }
       return [{
         id: scene.id,
         role: PARAM_ROLES.has(params.role) ? params.role : "text",

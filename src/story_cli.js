@@ -14,7 +14,7 @@ import { remotionInvocation, remotionRoot, COMPOSITION_ID } from "./renderers/re
 import { captureCommand, runCommand } from "./renderers/command.js";
 import { createPlannerClient, planStoryboard } from "./storyboard_planner.js";
 import { DEFAULT_BRAND } from "@launchclip/core/planning-prompt.mjs";
-import { readStoryEdl } from "./story_loader.js";
+import { narrationFile, readStoryEdl } from "./story_loader.js";
 import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
 import { resolveStyleV2 } from "./style_store.js";
@@ -186,7 +186,7 @@ export async function runStoryCommand(action, storyPath, flags = {}, adapters = 
       } catch (error) {
         errors.push(error.message);
       }
-    }
+    } else if (validation.ok) validation.warnings.push("anchors not resolved: no NARRATION.json beside the story (or --narration), so module params were not checked against the render; run launchclip voice or pass --narration first");
     // The direction map (RFC §6): required in the narrated lanes, checked
     // against the narration and the resolved storyboard, and measured
     // against the cadence profile.
@@ -438,11 +438,11 @@ async function existsFile(file) {
 
 async function loadWords(flag, story, storyDir) {
   let file = flag ? path.resolve(flag) : null;
-  if (!file && typeof story?.audio?.words === "string") {
-    const candidate = path.resolve(storyDir, story.audio.words);
-    if (await exists(candidate)) file = candidate;
+  // NARRATION.json beside the story when audio.words names none, as layout-check and finish read it.
+  if (!file) {
+    file = narrationFile(storyDir, story);
+    if (!(await exists(file))) return null;
   }
-  if (!file) return null;
   const data = await readJson(file, "NARRATION.json");
   const list = Array.isArray(data) ? data : Array.isArray(data?.words) ? data.words : null;
   if (!list) throw new Error(`${file} has no words array`);

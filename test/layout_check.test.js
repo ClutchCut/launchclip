@@ -333,3 +333,22 @@ test("layout-check measures a scene to its render end, as validate and both rend
   // On a plain cut the scene really is 1.67 s, and the check still says so.
   assert.match((await moduleSpec(null)).join("\n"), /duration must be between 2 and 3600/);
 });
+
+test("story validate and layout-check reject a catalogue rect the render rejects, with NARRATION.json beside the story", async () => {
+  const { runStoryCommand } = await import("../src/story_cli.js");
+  const project = await mkdtemp(path.join(os.tmpdir(), "launchclip-plan-render-"));
+  const words = ["Same", "money", "nearly", "three", "times", "apart"].map((text, index) => ({ text, start: index * 0.8, end: index * 0.8 + 0.6 }));
+  await writeFile(path.join(project, "NARRATION.json"), JSON.stringify({ words }));
+  await writeFile(path.join(project, "storyboard.json"), JSON.stringify({
+    schema: "launchclip.story.v1", lane: "motion", title: "Gap", format: { width: 1080, height: 1920, fps: 30, duration: 6 },
+    brand: { colors: { bg: "#06070d", primary: "#fdb022", accent: "#4f8cff", ink: "#14161c", paper: "#f2eee6" }, fonts: { display: "anton" } },
+    scenes: [{ id: "s1", module: "gauge-compare", start: 0, end: "word:apart", params: { style: "column", left: { label: "Simple", value: 3400 }, right: { label: "Compound", value: 10063 }, rect: { x: 80, y: 1500, width: 860, height: 780 } } }]
+  }));
+  // story validate finds the words without --narration, so the anchor resolves and the module is checked.
+  const validation = await runStoryCommand("validate", path.join(project, "storyboard.json"));
+  assert.equal(validation.anchors_resolved, true);
+  assert.match(validation.errors.join("\n"), /gauge-compare.*params\.rect\.y must be between/);
+  // layout-check resolves a catalogue module even when it sets params.rect.
+  const report = await checkLayoutProject(project);
+  assert.match(report.findings.filter((entry) => entry.rule === "module-spec").map((entry) => entry.detail).join("\n"), /params\.rect\.y must be between/);
+});

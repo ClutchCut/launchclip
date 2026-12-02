@@ -47,6 +47,19 @@ test("applying an editing style fills what the story leaves open and replaces a 
   assert.equal(applyEditingStyle(story({ motion: { grammar: "playful" } }), LAYOUT).story.motion.grammar, "playful");
 });
 
+test("the editing style's motion wins over a style pack's slow camera and feel, never over the story's own", () => {
+  // A seeded calm look filled a world camera and a slow feel; the short-form spec's cuts and kinetic feel replace them.
+  const seeded = story({ motion: { grammar: "documentary", feel: "calm" }, camera: { mode: "world", layout: "grid" }, meta: { style: { name: "seed-1", applied: ["motion.grammar", "motion.feel", "camera.mode", "camera.layout"] } } });
+  const { story: out, applied } = applyEditingStyle(seeded, LAYOUT);
+  assert.equal(out.camera.mode, "cuts");
+  assert.equal(out.motion.feel, "kinetic");
+  assert.ok(applied.includes("camera.mode (over the style's)") && applied.includes("motion.feel (over the style's)"));
+  // The story's own choice (not in meta.style.applied) is kept.
+  const own = applyEditingStyle({ ...seeded, meta: { style: { name: "seed-1", applied: ["motion.grammar"] } } }, LAYOUT).story;
+  assert.equal(own.camera.mode, "world");
+  assert.equal(own.motion.feel, "calm");
+});
+
 test("a style that lists backgrounds and camera treatments picks one of each per video, skips recent ones and keeps a pinned one", () => {
   const treatments = [{ name: "drift", feel: "kinetic" }, { name: "snap", feel: "snap" }, { name: "world", feel: "steady", camera: "world" }];
   const layout = { ...LAYOUT, edit: { ...LAYOUT.edit, busyness: { background: ["plasma", "rings", "cells"] }, motion: { ...LAYOUT.edit.motion, feel: undefined, camera: "cuts", treatments } } };

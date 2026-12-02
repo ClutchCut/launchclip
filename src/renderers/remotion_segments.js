@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { renderBudget } from "../capacity.js";
+import { browserWorks } from "./hyperframes_env.js";
 import { systemTempDir } from "../render_temp.js";
 
 const require = createRequire(import.meta.url);
@@ -195,10 +196,13 @@ async function listFonts(project) {
  * an app that runs make from a job folder never found the shell baked into its
  * image and downloaded Chrome (about 94 MB) on every render.
  */
-export function remotionBrowserExecutable(env = process.env, { root = LAUNCHCLIP_ROOT, platform = remotionPlatform() } = {}) {
+export function remotionBrowserExecutable(env = process.env, { root = LAUNCHCLIP_ROOT, platform = remotionPlatform(), works = browserWorks } = {}) {
   const value = env.LAUNCHCLIP_REMOTION_BROWSER?.trim();
   if (value) return value;
-  return ownHeadlessShell(root, platform);
+  const own = ownHeadlessShell(root, platform);
+  // Remotion reuses whatever is at this path, so a broken download would fail every render.
+  if (own && !works(own)) throw new Error(`Remotion's headless shell at ${own} does not start (\`--version\` fails); delete ${remotionShellPath({ root, platform })} and run \`npx remotion browser ensure\`, or set LAUNCHCLIP_REMOTION_BROWSER to a working Chrome`);
+  return own;
 }
 
 const LAUNCHCLIP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
