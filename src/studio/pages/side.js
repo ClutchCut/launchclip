@@ -46,6 +46,10 @@ function phoneSetup() {
   ];
 }
 
+// The stage line's tail: " · ▭ 20:00", with whichever of the shape and length is known.
+const SHAPES = { wide: "Wide 16:9", tall: "Tall 9:16", square: "Square" };
+const facts = (row) => (row.shape || row.length ? [" ", h("span", { class: "side-facts" }, "· ", row.shape ? h("span", { class: "shape", role: "img", "aria-label": SHAPES[row.shape], title: SHAPES[row.shape] }, icon(row.shape)) : null, row.length)] : []);
+
 function paint() {
   const now = currentKey(location);
   const on = (row) => row.key === now || row.also === now;
@@ -53,7 +57,7 @@ function paint() {
   const list = ["In progress", "Done"].map((group) => {
     const mine = rows.filter((row) => row.group === group);
     return mine.length ? h("section", {}, h("h2", {}, group), mine.map((row) => h("div", { class: "row" }, h("a", { href: row.href, "aria-current": on(row) ? "page" : null },
-      h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status), row.note ? h("small", {}, row.note) : null),
+      h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status, ...facts(row)), row.note ? h("small", {}, row.note) : null),
       row.remove ? h("button", { class: "del", type: "button", title: "Delete", "aria-label": `Delete ${row.title}`, onclick: () => askDelete(row.key) }, icon("trash")) : null))) : null;
   });
   // Each button opens what it is about right under it.
@@ -64,7 +68,7 @@ function paint() {
     h("nav", { class: "videos", "aria-label": "Your videos" }, list.some(Boolean) ? list : h("p", {}, "No videos yet")),
     h("div", { class: "foot" },
       h("a", { href: "/", "aria-current": now === "library" ? "page" : null }, icon("grid"), "Library"),
-      opens(presenter?.portrait ? "Using your presenter" : "Your presenter", "", ...presenterPanel()),
+      opens([icon("person"), presenter?.portrait ? "Using your presenter" : "Your presenter"], "", ...presenterPanel()),
       opens([icon("phone"), "Film on phone"], "", ...(phone ? [phoneCode(`${phone}${location.pathname}${location.search}`)] : phoneSetup()))));
   fresh = false;
 }

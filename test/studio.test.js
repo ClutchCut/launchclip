@@ -71,6 +71,11 @@ test("the studio serves a project's renders and nothing else of it", async (t) =
   assert.equal(detail.latest.path, "renders/draft.mp4");
   assert.deepEqual(detail.scenes.map((scene) => [scene.id, scene.start, scene.end, scene.label]), [["s1", 0, 3, "Hello"], ["s2", 3, 6, ""]]);
   assert.deepEqual((await get("/api/projects")).json.projects.map((entry) => [entry.key, entry.open, entry.drafts, entry.approved]), [["demo", 0, 1, false]]);
+  // Its size and length come from the storyboard's format, for the sidebar; a value it does not give is null.
+  assert.deepEqual((await get("/api/projects")).json.projects.map((entry) => [entry.width, entry.height, entry.seconds]), [[1080, 1920, 6]]);
+  const story = JSON.parse(await readFile(path.join(dir, "storyboard.json"), "utf8"));
+  await writeFile(path.join(dir, "storyboard.json"), JSON.stringify({ ...story, format: { width: 1920, duration: "soon" } }));
+  assert.deepEqual((await get("/api/projects")).json.projects.map((entry) => [entry.width, entry.height, entry.seconds]), [[1920, null, null]]);
   // A draft approved on its Review step is Approved in the sidebar.
   await addNote(dir, { note: "Draft approved.", mark: "approve" });
   assert.equal((await get("/api/projects")).json.projects[0].approved, true);

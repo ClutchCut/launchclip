@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { currentKey, deleteWording, sideRows, videoStatus } from "../src/studio/pages/side-rows.js";
+import { currentKey, deleteWording, sideRows, videoLength, videoShape, videoStatus } from "../src/studio/pages/side-rows.js";
 
 test("a video's place in the sidebar: the step it is on, and a click that opens that step", () => {
   const filmed = { id: "a", kind: "filmed", scenes: 3, filmed: 0, state: "waiting", render: null };
@@ -32,6 +32,19 @@ test("the sidebar lists each block's videos, a block with no plan yet, and proje
   assert.deepEqual(sideRows([{ key: ".", name: "here" }], [{ videos: [] }], [{ key: "videos/a", name: "videos/a" }]).map((row) => row.key), ["b:."]);
 });
 
+test("a row's shape and length: from the storyboard's size, else the plan's aspect, and nothing when neither says", () => {
+  assert.deepEqual([videoShape({ width: 1920, height: 1080 }), videoShape({ width: 1080, height: 1920 }), videoShape({ width: 1080, height: 1080 })], ["wide", "tall", "square"]);
+  assert.equal(videoShape({ width: 1080 }, "16:9"), "wide");
+  assert.equal(videoShape(null, "9:16"), "tall");
+  assert.equal(videoShape({}, undefined), null);
+  assert.equal(videoShape(null, "nonsense"), null);
+  assert.deepEqual([videoLength(44.2), videoLength(1200), videoLength(59.6), videoLength(null), videoLength(0)], ["0:44", "20:00", "1:00", null, null]);
+  const [row] = sideRows([{ key: "week", name: "week" }], [{ aspect: "16:9", videos: [{ id: "a", title: "A", kind: "faceless", scenes: 2, state: "waiting" }] }], [{ key: "week/videos/a", name: "A", seconds: 44 }]);
+  assert.deepEqual([row.shape, row.length], ["wide", "0:44"]);
+  const [own] = sideRows([], [], [{ key: "solo", name: "Solo" }]);
+  assert.deepEqual([own.shape, own.length], [null, null]);
+});
+
 test("the row the address is on", () => {
   assert.equal(currentKey({ pathname: "/shoot", search: "?b=week&view=capture&v=a" }), "v:week/a");
   assert.equal(currentKey({ pathname: "/shoot", search: "?b=next" }), "b:next");
@@ -51,7 +64,7 @@ test("videos are listed by title; a block's name shows only to tell two of the s
   assert.deepEqual(sideRows(blocks, overviews, []).map((row) => [row.title, row.note]), [["Same", "block-a"], ["Own", null], ["Same", "block-b"]]);
 });
 
-test("the sidebar's Library and Film on phone carry icons, and New video is not a main button", async () => {
+test("the sidebar's Library, presenter and Film on phone carry icons, and New video is not a main button", async () => {
   const side = await readFile(new URL("../src/studio/pages/side.js", import.meta.url), "utf8");
   assert.match(side, /icon\("grid"\), "Library"/);
   assert.match(side, /icon\("phone"\), "Film on phone"/);
