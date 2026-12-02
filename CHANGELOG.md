@@ -4,11 +4,16 @@
 
 ### Hardware explainer
 
-- **A real 3D world**: the `hardware-world` scene draws lit devices, cables
-  that plug in (copper legacy ones, glowing live ones), a module dropping
-  into a socket and UI cards standing in the world, with a camera that never
-  stops. One three.js painter draws it in both renderers; a 15 s portrait
-  short renders in about 30 s on a Mac.
+- **A real 3D world**: the `hardware-world` scene draws lit devices (a
+  rounded box, a small aluminium mini, a rack of units) that fall in under
+  gravity and send a glowing wave across the grid; cables that plug in with
+  sparks (copper legacy ones; live, primary and power ones glowing, with
+  light running along them in the direction of flow); trunk cables that split
+  at a junction into a branch per device; and UI cards standing in the world:
+  a glossy window, a real terminal, a counter, a document and a cutaway of a
+  device's insides. The camera whips to each shot on time and never stops.
+  One three.js painter draws it in both renderers; a 27 s portrait short
+  renders in about 26 s on a Mac.
 - **Selection-box captions**: the key word of each line sits in an editor
   selection box with corner handles.
 - **A peeking host**: `character-cameo` with `peek: true` rises from the

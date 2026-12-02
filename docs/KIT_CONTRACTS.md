@@ -7713,17 +7713,36 @@ both renderers. Remotion calls it from `catalog/WorldCanvas.tsx`; HyperFrames
 inlines it as `WORLD_RUNTIME` beside three.js (`threeScript()`), only in a
 story that uses the module.
 
-Kept cheap so a 15 s 1080×1920 short renders in seconds on a GPU:
+Kept cheap so a 30 s 1080×1920 short renders in under 30 s on a GPU:
 
-- No shadow maps or post passes: contact shadows are radial decals, the glow
-  of a live cable is an additive halo tube, reflections come from one PMREM
-  of a small procedural room (no HDR file).
+- No shadow maps or post passes: contact shadows are radial decals, glow is
+  additive halo tubes and sprites, reflections come from one PMREM of a small
+  procedural room (no HDR file).
 - Cables are tubes along a cubic Bézier, grown with `drawRange`; cards are
-  canvas textures redrawn only when their text changes; the scene is built
-  once per plan and reused for every frame.
-- The camera is a centripetal Catmull-Rom spline through the shots, eased
-  out per segment and drifting, so it never rests. The lens is 42°
-  horizontal whatever the aspect.
+  canvas textures redrawn only when what they show changes (a shine sweep or
+  a cutaway's flowing data redraws while it moves); the scene is built once
+  per plan and reused for every frame.
+- The grid is a mipmapped texture (one-pixel GL lines vanish at video
+  sizes); a sky dome centred on the camera draws a lit horizon line the floor
+  fades into.
+- Sparks are one `Points` cloud whose positions are written per frame from a
+  hash of the burst, so they are frame-pure.
+
+Motion, all closed-form in `t`:
+
+- **Gravity.** A device, a junction or a socket module falls for 0.5 s
+  (accelerating), squashes on the hit and rings down; the hit sends a
+  luminous ring and an echo across the grid, flashes the floor and jolts the
+  camera. Cards drop 1.3 units over 0.42 s and settle with a damped dip.
+- **Flow.** Glowing cables (live, primary, power) carry beads of light along
+  the drawn part of the cable, toward the device (`flow: in`) or away from it
+  (`out`), and pulse. A plug landing flashes and throws sparks; its port
+  lights; a rack unit's lights flicker with traffic once its port is lit.
+- **Camera.** Each shot starts at its own `at`: a whip of at most a second
+  lands on it, then the camera drifts 12% of the way toward the next shot
+  until that one starts, so it never rests. A shot on a cutaway is head-on
+  and at least 3.8 units back. The lens is 42° horizontal whatever the
+  aspect.
 
 Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 `swangle` (software, 0.5–3 s a frame) elsewhere; `LAUNCHCLIP_GL` overrides
@@ -7731,7 +7750,15 @@ Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 
 | Module | Params | Events | Motion |
 | --- | --- | --- | --- |
-| `hardware-world` | `devices` 1–6 `{id, size? hero · small, tone?, ports? 0–6, label? ≤ 18, logo?, socket? {at, host? ≤ 32}, at?, x?, z?}` (the first is the hero); `cables` ≤ 16 `{device, port? or top, kind? legacy · live, from?, at, dur? 0.4–4, out?}`; `cards` ≤ 6 `{kind window · terminal · counter · document, title?, lines? 1–7, counter?, near?, side?, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable) | build, seat, plug | Devices drop in over 0.55 s (back.out); a socket module seats and its rim glows; cables grow along their curve and plug in at `at + dur`, unplug at `out`; cards pop in facing the camera; the camera travels without stopping. Layout role `media`, `live`, occluded by anything |
+| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable) | build (a landing), seat, plug | Above. Layout role `media`, `live`, occluded by anything |
+
+Card looks: a terminal is a shell (a `❯` prompt in the accent for lines
+starting `$ `, grey output, a glowing block cursor, scanlines); a window is
+dark and glossy with rows of UI (a status dot and a label; a bold line is a
+heading) unless `theme: light`; a highlight glows in the line's tone (an
+error glows red), else the accent; a cutaway is a board with the parts as
+chips, traces between them and data flowing along the traces. Dark cards
+carry a top sheen and a shine that sweeps across every 3.6 s.
 
 Captions over it: the `selection-box` preset (sentence case, top of frame,
 one key word per line in an editor selection box with corner handles). A
