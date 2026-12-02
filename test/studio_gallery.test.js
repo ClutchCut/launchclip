@@ -103,10 +103,10 @@ test("the catalogue covers the kit, and every piece has a preview or says why it
   const by = Object.fromEntries(groups.map((group) => [group.id, group]));
   assert.ok(controls.styles.length >= 5 && controls.styles.every((style) => /^#[0-9a-f]{6}$/i.test(style.colors.primary)));
   assert.ok(controls.backgrounds.includes("mesh") && !controls.backgrounds.includes("logo-pattern"));
-  for (const id of ["styles", "text", "backgrounds", "endcards", "characters", "fonts", "finish", "profiles"]) assert.ok(by[id].items.length > 4, id);
+  for (const id of ["styles", "text", "backgrounds", "endcards", "characters", "fonts", "finish"]) assert.ok(by[id].items.length > 4, id);
   assert.deepEqual(by.styles.items.map((item) => item.id), controls.styles.map((style) => style.id));
   for (const group of groups) for (const item of group.items) {
-    assert.ok(["frame", "strip", "audio", "video", "none"].includes(item.sample.type), `${group.id}/${item.id}`);
+    assert.ok(["frame", "strip", "audio", "video", "image", "none"].includes(item.sample.type), `${group.id}/${item.id}`);
     if (item.sample.type === "none") assert.ok(item.sample.why, `${group.id}/${item.id}`);
   }
   // Every sound can be heard when ffmpeg is there, music and ambience included; without it each says why.
@@ -234,4 +234,17 @@ test("a presenter clip of your own replaces the drawn stand-in, except where the
   const behind = await readFile(await samples.file("footage", "s-subject-behind.html", options), "utf8");
   assert.match(behind, /assets\/presenter-p-[\d-]+\.mp4/);
   assert.match(behind, /assets\/presenter-p-matte-[\d-]+\.webm/);
+});
+
+test("grades and finish passes show on a still, before and after; format cards carry their pace targets", async (t) => {
+  const { groups } = await catalogue();
+  const finish = groups.find((group) => group.id === "finish").items;
+  const teal = finish.find((item) => item.id === "teal-amber");
+  if (teal.sample.type === "none") { t.skip(teal.sample.why); return; }
+  assert.deepEqual([teal.sample.type, teal.sample.url, teal.sample.before], ["image", "/sample/grade/teal-amber.png", "/sample/grade/teal-amber-before.png"]);
+  assert.equal(groups.some((group) => group.id === "profiles"), false, "pace targets live on the format cards now");
+  assert.match(groups[0].items.find((item) => item.id === "scale-motion").targets, /still frames/);
+  const { paceTargets } = await import("../src/studio/catalogue.js");
+  assert.equal(paceTargets({ edit: { pace: { per_min: { target: 20 } } } }), "Checked against: about 20 changes a minute.");
+  assert.equal(paceTargets({}), null);
 });
