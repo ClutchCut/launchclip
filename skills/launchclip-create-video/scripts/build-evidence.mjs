@@ -8,7 +8,8 @@
 // index.html, otherwise hyperframes.
 // HyperFrames stills: set HYPERFRAMES_BIN to a local hyperframes binary; otherwise npx is used.
 // Remotion stills come from the Remotion API: one bundle (the render's, when cached) and one browser.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,12 +31,14 @@ const hasExactFile = (dir, name) => existsSync(dir) && readdirSync(dir).includes
 // replaces the HYPERFRAMES_BIN / npx lookup.
 let COMMANDS = {};
 
+// Async, so the gate measurements finish runs beside the evidence keep going.
 function hyperframes(args) {
-  const options = { stdio: 'ignore', env: hyperframesEnv() };
-  if (COMMANDS.hyperframes) return execFileSync(COMMANDS.hyperframes[0], [...COMMANDS.hyperframes.slice(1), ...args], options);
+  const run = promisify(execFile);
+  const options = { env: hyperframesEnv(), maxBuffer: 1 << 26 };
+  if (COMMANDS.hyperframes) return run(COMMANDS.hyperframes[0], [...COMMANDS.hyperframes.slice(1), ...args], options);
   const bin = process.env.HYPERFRAMES_BIN;
-  if (bin) return execFileSync(bin, args, options);
-  return execFileSync('npx', ['--yes', `hyperframes@${HYPERFRAMES_VERSION}`, ...args], options);
+  if (bin) return run(bin, args, options);
+  return run('npx', ['--yes', `hyperframes@${HYPERFRAMES_VERSION}`, ...args], options);
 }
 
 function attr(html, name) {
@@ -154,10 +157,10 @@ function draftFps(draft) {
   return 30;
 }
 
-function hyperframesStills(project, schedule, out, frames) {
+async function hyperframesStills(project, schedule, out, frames) {
   const snapshots = path.join(project, 'snapshots');
   rmSync(snapshots, { recursive: true, force: true });
-  hyperframes(['snapshot', project, '--at', schedule.timestamps.map((t) => snapshotTime(frames.of(t), frames.fps)).join(',')]);
+  await hyperframes(['snapshot', project, '--at', schedule.timestamps.map((t) => snapshotTime(frames.of(t), frames.fps)).join(',')]);
   // Snapshot files are numbered in request order; HyperFrames may append extras after them.
   const files = readdirSync(snapshots).filter((file) => /^frame-\d+/.test(file)).sort();
   if (files.length < schedule.timestamps.length) throw new Error(`expected ${schedule.timestamps.length} snapshots, got ${files.length}`);
@@ -209,7 +212,7 @@ export async function buildEvidence(projectPath, { video = 'renders/draft.mp4', 
     if (!story) throw new Error('the remotion renderer needs storyboard.json');
     await remotionStills(project, schedule, out, story, entry, frames);
   } else {
-    hyperframesStills(path.resolve(stillsProject ?? project), schedule, out, frames);
+    await hyperframesStills(path.resolve(stillsProject ?? project), schedule, out, frames);
   }
   // Every encoded-draft frame from one decode of the draft.
   const wanted = [...new Set(schedule.entries.map((sample) => frames.of(sample.at_seconds)))].sort((a, b) => a - b);
