@@ -74,11 +74,64 @@
         "whip-pan",
         "push-blur",
         "zoom"
+      ],
+      "treatments": [
+        {
+          "name": "kinetic-drift",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.03,
+                1.075
+              ],
+              "shift": 0.018,
+              "period": [
+                2.5,
+                4
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.12,
+              "gap": 1.5
+            }
+          },
+          "camera": "cuts"
+        },
+        {
+          "name": "punch-in",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.0,
+                1.02
+              ],
+              "shift": 0.004,
+              "period": [
+                2,
+                2.4
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.2,
+              "gap": 1.1
+            }
+          },
+          "camera": "cuts"
+        }
       ]
     },
     "sound": {
       "sfx": "every-hit",
-      "music": "house",
+      "music": [
+        "house",
+        "chiptune",
+        "synthwave",
+        "acoustic-pluck"
+      ],
       "duck": true
     }
   }
