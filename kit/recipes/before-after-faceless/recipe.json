@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "before-after-faceless",
+  "title": "The sea that disappeared",
+  "pitch": "Satellite footage of the Aral Sea, then and now, cut to a voice.",
+  "format": "before-after",
+  "layout": "faceless-footage",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "bold-claim",
+    "text": "label"
+  },
+  "profile": "product-demo",
+  "aspect": "9:16",
+  "duration": 25,
+  "capture": [
+    "footage of the before and the after"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "how the Aral Sea dried up"
+  }
+}

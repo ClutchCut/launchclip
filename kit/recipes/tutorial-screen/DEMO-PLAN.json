@@ -1,0 +1,80 @@
+{
+  "schema": "launchclip.demo-plan.v1",
+  "app": {
+    "url": "http://localhost:4466"
+  },
+  "viewport": {
+    "width": 640,
+    "height": 1138,
+    "deviceScaleFactor": 2
+  },
+  "flows": [
+    {
+      "id": "find-a-style",
+      "title": "Find a video style",
+      "goal": "Open Formats, search a style by the name you know, open its card and copy its prompt",
+      "steps": [
+        {
+          "type": "goto",
+          "path": "/#formats"
+        },
+        {
+          "type": "wait-for",
+          "text": "Whole videos"
+        },
+        {
+          "type": "pause",
+          "ms": 4500
+        },
+        {
+          "type": "click",
+          "selector": "#q",
+          "label": "Filter"
+        },
+        {
+          "type": "type",
+          "selector": "#q",
+          "value": "greenscreen",
+          "label": "Filter"
+        },
+        {
+          "type": "pause",
+          "ms": 2500
+        },
+        {
+          "type": "click",
+          "text": "Cutout presenter \u00b7 Myth vs fact",
+          "label": "Cutout presenter card",
+          "callout": "Tap the card"
+        },
+        {
+          "type": "pause",
+          "ms": 2000
+        },
+        {
+          "type": "click",
+          "text": "Copy prompt",
+          "label": "Copy prompt",
+          "callout": "Copy its prompt"
+        },
+        {
+          "type": "pause",
+          "ms": 2000
+        },
+        {
+          "type": "pause",
+          "ms": 1500
+        },
+        {
+          "type": "click",
+          "text": "Close",
+          "label": "Close"
+        },
+        {
+          "type": "pause",
+          "ms": 3500
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "What free apps really cost",
+  "lane": "footage-led",
+  "editing_style": "talking-head",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 24.1,
+    "platform": "youtube-shorts"
+  },
+  "scenes": [
+    {
+      "id": "free",
+      "module": "bar-word",
+      "track": 1,
+      "start": 0,
+      "end": 2.4,
+      "params": {
+        "word": "FREE?",
+        "at": 0.05,
+        "label": "what it really costs",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 1.04,
+          "event": "pop"
+        },
+        {
+          "at": 2.014,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    },
+    {
+      "id": "not-money",
+      "module": "sticker",
+      "track": 1,
+      "start": 2.8,
+      "end": 5.3,
+      "params": {
+        "text": "not money",
+        "tilt": -4,
+        "at": 0.5,
+        "rect": {
+          "x": 220,
+          "y": 815,
+          "width": 640,
+          "height": 320
+        }
+      },
+      "hits": [
+        {
+          "at": 3.148,
+          "event": "pop"
+        },
+        {
+          "at": 4.688,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "ads",
+      "module": "bar-word",
+      "track": 1,
+      "start": 5.4,
+      "end": 8.1,
+      "params": {
+        "word": "ADS",
+        "at": 0.05,
+        "label": "every minute you scroll",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 5.68,
+          "event": "pop"
+        },
+        {
+          "at": 6.694,
+          "event": "pop"
+        },
+        {
+          "at": 7.064,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    },
+    {
+      "id": "never",
+      "module": "bar-word",
+      "track": 1,
+      "start": 10.3,
+      "end": 12.4,
+      "params": {
+        "word": "NEVER ENDS",
+        "at": 0.05,
+        "label": "the feed",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 10.933,
+          "event": "pop"
+        },
+        {
+          "at": 11.483,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    },
+    {
+      "id": "dot",
+      "module": "badge",
+      "track": 3,
+      "start": 12.2,
+      "end": 14.2,
+      "params": {
+        "text": "3",
+        "sub": "new",
+        "tone": "accent",
+        "at": 0.6,
+        "rect": {
+          "x": 300,
+          "y": 815,
+          "width": 480,
+          "height": 320
+        }
+      },
+      "hits": [
+        {
+          "at": 12.344,
+          "event": "pop"
+        },
+        {
+          "at": 13.159,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "off",
+      "module": "bar-word",
+      "track": 1,
+      "start": 14.95,
+      "end": 17.7,
+      "params": {
+        "word": "ALL OFF",
+        "at": 0.05,
+        "label": "the ones you didn't ask for",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 14.972,
+          "event": "pop"
+        },
+        {
+          "at": 15.791,
+          "event": "pop"
+        },
+        {
+          "at": 16.837,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    },
+    {
+      "id": "price",
+      "module": "bar-word",
+      "track": 1,
+      "start": 17.75,
+      "end": 19.85,
+      "params": {
+        "word": "YOUR TIME",
+        "at": 0.05,
+        "label": "is the price",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 18.021,
+          "event": "pop"
+        },
+        {
+          "at": 18.681,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    },
+    {
+      "id": "send",
+      "module": "bar-word",
+      "track": 1,
+      "start": 21.4,
+      "end": 24.1,
+      "params": {
+        "word": "SEND THIS",
+        "at": 0.05,
+        "label": "to someone still scrolling",
+        "position": "upper"
+      },
+      "hits": [
+        {
+          "at": 21.412,
+          "event": "pop"
+        },
+        {
+          "at": 22.618,
+          "event": "pop"
+        }
+      ],
+      "layer": "behind"
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#0a0f14",
+      "primary": "#ffd23f",
+      "accent": "#ff3b5c",
+      "ink": "#0a0f14",
+      "paper": "#f7f4ee"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 1,
+    "focus": {
+      "x": 0.5,
+      "y": 0.33
+    },
+    "subject": {
+      "mattes": [
+        {
+          "src": "assets/subject/0.000-30.000.webm",
+          "in": 0,
+          "out": 30,
+          "info": "assets/subject/0.000-30.000.json",
+          "plate": "assets/subject/0.000-30.000.plate.jpg"
+        }
+      ]
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.02,
+          1.04
+        ],
+        "shift": 0.015,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      },
+      "footage": true
+    }
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 1.04
+      },
+      {
+        "at": 3.15
+      },
+      {
+        "at": 5.68
+      },
+      {
+        "at": 10.93
+      },
+      {
+        "at": 13.16
+      },
+      {
+        "at": 14.97
+      },
+      {
+        "at": 16.84
+      },
+      {
+        "at": 18.68
+      },
+      {
+        "at": 21.41
+      }
+    ]
+  },
+  "notes": "Formats tab example: Talking head. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). Its recording and matte (a synthetic stand-in presenter, see PROVENANCE.md) are not copied here: the card plays example.mp4. No paid calls."
+}

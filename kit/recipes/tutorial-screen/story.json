@@ -1,0 +1,463 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Find any video style in 3 steps",
+  "lane": "motion",
+  "editing_style": "screen-recording",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 25.5
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "module": "clip",
+      "start": 0,
+      "end": 2.1,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 3.2
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "Find any video style",
+            "at": 0.2,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 0.365,
+          "event": "pop"
+        },
+        {
+          "at": 1.08,
+          "event": "pop"
+        },
+        {
+          "at": 1.561,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "module": "clip",
+      "start": 2.1,
+      "end": 4.0,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 24.0
+        },
+        "move": "push-in",
+        "zoom": 0.14,
+        "callouts": [
+          {
+            "text": "in 3 steps",
+            "at": 0.1,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.4
+        }
+      },
+      "hits": [
+        {
+          "at": 2.97,
+          "event": "pop"
+        },
+        {
+          "at": 3.275,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "zoom",
+        "dur": 0.25
+      }
+    },
+    {
+      "id": "formats",
+      "module": "clip",
+      "start": 4.0,
+      "end": 7.2,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 4.0
+        },
+        "move": "push-in",
+        "zoom": 0.12,
+        "callouts": [
+          {
+            "text": "1 · Open Formats",
+            "at": 0.1,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.3,
+          "y": 0.12
+        }
+      },
+      "hits": [
+        {
+          "at": 4.059,
+          "event": "pop"
+        },
+        {
+          "at": 5.384,
+          "event": "pop"
+        },
+        {
+          "at": 6.277,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "cards",
+      "module": "clip",
+      "start": 7.2,
+      "end": 9.9,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 4.6
+        },
+        "move": "push-in",
+        "zoom": 0.1,
+        "callouts": [
+          {
+            "text": "Every card is a whole video",
+            "at": 0.1
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 7.257,
+          "event": "pop"
+        },
+        {
+          "at": 7.542,
+          "event": "pop"
+        },
+        {
+          "at": 9.009,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "type",
+      "module": "clip",
+      "start": 9.9,
+      "end": 13.6,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 6.8
+        },
+        "move": "push-in",
+        "zoom": 0.14,
+        "callouts": [
+          {
+            "text": "2 · Type what you call it",
+            "at": 0.1,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.05
+        }
+      },
+      "hits": [
+        {
+          "at": 9.913,
+          "event": "pop"
+        },
+        {
+          "at": 10.873,
+          "event": "pop"
+        },
+        {
+          "at": 11.979,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "found",
+      "module": "clip",
+      "start": 13.6,
+      "end": 16.5,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 10.0
+        },
+        "move": "push-in",
+        "zoom": 0.12,
+        "callouts": [
+          {
+            "text": "greenscreen → Cutout presenter",
+            "at": 0.1
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.3,
+          "y": 0.45
+        }
+      },
+      "hits": [
+        {
+          "at": 13.138,
+          "event": "pop"
+        },
+        {
+          "at": 14.771,
+          "event": "pop"
+        },
+        {
+          "at": 15.306,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "tap",
+      "module": "clip",
+      "start": 16.5,
+      "end": 19.6,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 12.9
+        },
+        "move": "push-in",
+        "zoom": 0.1,
+        "callouts": [
+          {
+            "text": "3 · Tap it, copy the prompt",
+            "at": 0.1,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.6
+        }
+      },
+      "hits": [
+        {
+          "at": 2.97,
+          "event": "pop"
+        },
+        {
+          "at": 17.616,
+          "event": "pop"
+        },
+        {
+          "at": 18.936,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "paste",
+      "module": "clip",
+      "start": 19.6,
+      "end": 21.9,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 16.2
+        },
+        "move": "push-in",
+        "zoom": 0.14,
+        "callouts": [
+          {
+            "text": "Paste it to your agent",
+            "at": 0.3,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.2,
+          "y": 0.6
+        }
+      },
+      "hits": [
+        {
+          "at": 19.771,
+          "event": "pop"
+        },
+        {
+          "at": 20.501,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "done",
+      "module": "clip",
+      "start": 21.9,
+      "end": 23.1,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 18.0
+        },
+        "move": "push-in",
+        "zoom": 0.12,
+        "focus": {
+          "x": 0.5,
+          "y": 0.55
+        }
+      },
+      "hits": [
+        {
+          "at": 21.178,
+          "event": "pop"
+        },
+        {
+          "at": 22.466,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.25
+      }
+    },
+    {
+      "id": "save",
+      "module": "clip",
+      "start": 23.1,
+      "end": 25.5,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-formats.mp4",
+          "kind": "video",
+          "sourceStart": 21.4
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "Save this",
+            "at": 0.2,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 23.208,
+          "event": "pop"
+        },
+        {
+          "at": 24.001,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip",
+        "dur": 0.3
+      }
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#0e0f12",
+      "primary": "#ffb020",
+      "accent": "#6be3ff",
+      "ink": "#0e0f12",
+      "paper": "#f4f2ee"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.04,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "notes": "Formats tab example: Screen recording. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). No paid calls."
+}

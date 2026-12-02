@@ -43,13 +43,32 @@
         "smooth",
         "cinematic"
       ],
-      "feel": "kinetic",
+      "feel": {
+        "preset": "kinetic",
+        "ambient": {
+          "scale": [
+            1.04,
+            1.08
+          ],
+          "shift": 0.02,
+          "period": [
+            2,
+            3
+          ]
+        },
+        "kicks": {
+          "auto": true,
+          "scale": 1.12,
+          "gap": 1.1
+        }
+      },
       "camera": "world",
       "transitions": [
         "pan",
         "pull",
         "orbit",
-        "card-flip"
+        "card-flip",
+        "push-blur"
       ],
       "entrances": [
         "spring-scale-in",
@@ -60,6 +79,20 @@
       "sfx": "every-hit",
       "palette": "organic",
       "music": "acoustic-pluck"
+    },
+    "render": {
+      "still_share": {
+        "max": 0.02
+      },
+      "longest_still": {
+        "max": 0.3
+      },
+      "camera_moves_per_min": {
+        "min": 8
+      },
+      "big_changes_per_second": {
+        "min": 2
+      }
     }
   }
 }

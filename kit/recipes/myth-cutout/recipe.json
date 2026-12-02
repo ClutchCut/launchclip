@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "myth-cutout",
+  "title": "Does cracking your knuckles cause arthritis?",
+  "pitch": "A belief everyone's nan repeats, the 60-year test, and the real answer.",
+  "format": "myth-vs-fact",
+  "layout": "cutout-presenter",
+  "hook": {
+    "visual": "pattern-interrupt",
+    "spoken": "bold-claim",
+    "text": "claim"
+  },
+  "profile": "short-talking-head",
+  "aspect": "9:16",
+  "duration": 28,
+  "capture": [
+    "you, to camera, plain wall behind, one take"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "whether cracking your knuckles causes arthritis"
+  }
+}

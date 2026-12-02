@@ -45,7 +45,26 @@
         "playful",
         "smooth"
       ],
-      "feel": "kinetic",
+      "feel": {
+        "preset": "kinetic",
+        "ambient": {
+          "scale": [
+            1.02,
+            1.04
+          ],
+          "shift": 0.015,
+          "period": [
+            2,
+            3
+          ]
+        },
+        "kicks": {
+          "auto": true,
+          "scale": 1.12,
+          "gap": 1.6
+        },
+        "footage": true
+      },
       "camera": "cuts",
       "transitions": [
         "whip",
