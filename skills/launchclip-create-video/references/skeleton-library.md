@@ -40,6 +40,12 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 | `pov` POV | pov | character | 9:16 | 15–40 s | identity | better | ready |
 | `before-after` Before and after | before-after | demo, footage, motion | 9:16, 1:1, 16:9 | 15–60 s | useful | free | ready |
 | `how-its-made` How it is made | process | footage, motion | 9:16 | 20–60 s | useful | free | ready |
+| `tutorial` Tutorial | tutorial | demo, motion, footage | 9:16, 1:1, 16:9 | 20–60 s | useful | free | ready |
+| `case-study` Case study | case-study | motion, footage, demo | 9:16, 1:1, 16:9 | 25–60 s | useful | free | ready |
+| `levels` Levels | levels | motion, footage | 9:16, 1:1 | 20–50 s | useful | free | ready |
+| `question-answer` Q&A | qa | motion, character, footage | 9:16, 1:1 | 15–50 s | useful | free | ready |
+| `challenge` Challenge | challenge | character, footage, motion | 9:16 | 20–60 s | act | free | ready |
+| `reaction` Reaction | reaction | motion, footage | 9:16 | 15–50 s | debate | free | ready |
 
 ### `dollar-a-second`: $1 a second
 
@@ -160,6 +166,78 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 - **Voice:** free, curious, measured. **Sound:** normal density, long cues rare.
 - **Titles:** "How {thing} is really made", "The step nobody sees in {thing}". **Cover:** the unseen step, close up.
 - **Notes:** Strongest with real footage; in motion, use object scenes, not diagrams.
+
+### `tutorial`: Tutorial
+
+- **Hook:** Show the finished result first and name the step people get wrong. Template: "This takes {time}, and most people {get step two wrong}."
+- **Beats:** The result (hook, ~14%): The finished result on screen, and how little it takes. → The steps (mechanism, ~36%): Three steps at most, each a visible change, in the order the viewer does them. → The trap (proof, ~18%): The step people get wrong, shown wrong then right. → The shortcut (share, ~18%): The one tip worth saving, in one line. → Close (cta_or_loop, ~14%): One action, or a loop back to the result.
+- **Key shot:** the steps ticking off one by one beside the thing they change (`process-steps`, `step-rail`, `checklist`, `app-stage`, `phone-stage`, `device-frame`)
+- **Opening image:** the finished result, never a title card or step one (`app-stage`, `phone-stage`, `device-frame`, `photo-scene`, `object-card`, `checklist`)
+- **Share (useful):** The tip the viewer saves for when they do it.
+- **Avoid:** a title card as the hook; more than three steps in a Short; steps told, not shown
+- **Voice:** free, clear, brisk, friendly. **Sound:** normal density, long cues rare.
+- **Titles:** "How to {task} in {time}", "The step everyone gets wrong in {task}". **Cover:** the finished result with the step count.
+- **Notes:** A how-to the viewer does themselves; how-its-made is for how a thing is made.
+
+### `case-study`: Case study
+
+- **Hook:** Lead with the result and who got it; hold back how. Template: "{who} {did the surprising result} by {changing one thing}."
+- **Beats:** The result (hook, ~14%): The result and who got it, as one number. → Where they were (promise, ~14%): The starting point, one concrete picture. → The move (mechanism, ~24%): The one change they made, shown, not described. → What happened (proof, ~20%): The numbers, from the brief or evidence, with their source. → The lesson (share, ~16%): The lesson the viewer can use on their own thing. → Close (cta_or_loop, ~12%): One action, or a loop back to the result.
+- **Key shot:** the result climbing on a chart the moment the move lands (`growth-chart`, `growth-line`, `bar-chart`, `count-up`, `trend-chart`, `stat-card`)
+- **Opening image:** the result as a number or the thing itself (the shop, the product), never a title card (`count-up`, `stat-card`, `object-card`, `photo-scene`, `growth-chart`)
+- **Share (useful):** A lesson the viewer can apply to their own work and send to a colleague.
+- **Avoid:** a title card as the hook; a timeline of everything that happened; a result without a source
+- **Voice:** free, confident, a storyteller with numbers. **Sound:** normal density, long cues rare.
+- **Titles:** "How {who} {got the result}", "One change, {result}". **Cover:** the result number over the chart.
+- **Notes:** One real example; every number from the brief or EVIDENCE.md. A made-up example needs saying so on screen.
+
+### `levels`: Levels
+
+- **Hook:** Name the tiers and promise a verdict the viewer will not guess. Template: "{thing} at {low}, {mid} and {high}. Only one is worth it."
+- **Beats:** The tiers (hook, ~12%): The thing and its price or skill range, and the promise of a verdict. → Level one (proof, ~18%): The cheapest or easiest, with one concrete detail of what you get. → Level two (escalation, ~18%): The middle, and the one thing that changes. → Level three (escalation, ~18%): The top, and whether the jump shows. → Verdict (payoff, ~14%): Which level is worth it, from the details. → The rule (share, ~12%): The rule the viewer will repeat before they buy. → Loop (cta_or_loop, ~8%): The last line runs back into the hook, so the video loops.
+- **Key shot:** the tiers side by side, a bar or price rising with each level (`glass-bars-3d`, `coin-stack`, `bar-chart`, `comparison-table`, `leaderboard`, `gauge-compare`)
+- **Opening image:** the cheapest and the dearest on screen at once, never a title card (`object-card`, `compare`, `comparison-table`, `count-up`, `photo-scene`)
+- **Share (useful):** A buying rule the viewer will repeat ("past $20 you are paying for the label").
+- **Avoid:** a title card as the hook; more than four levels; a verdict that is just "the expensive one"
+- **Voice:** free, quick, amused, a tester with opinions. **Sound:** normal density, long cues rare.
+- **Titles:** "{low} vs {high} {thing}", "{thing} at every price, ranked". **Cover:** the cheapest and dearest side by side, prices huge.
+- **Notes:** Three levels suit a Short. Every level needs one concrete detail, not just its price.
+
+### `question-answer`: Q&A
+
+- **Hook:** The real question on screen in the asker's words, and a hint the answer surprises. Template: "{name} asked: "{the question}". The answer is {not what they think}."
+- **Beats:** The question (hook, ~16%): The question, word for word, as it was asked. → Short answer (payoff, ~16%): The answer in one sentence, straight away. → Why (mechanism, ~28%): Why it is true, with one picture or number. → The catch (proof, ~14%): The exception or the part people miss. → Send it (share, ~16%): The line the viewer sends to whoever asked them the same thing. → Ask next (cta_or_loop, ~10%): Invite the next question.
+- **Key shot:** the question on screen as it was asked, the answer building beside it (`social-post`, `feed-frame`, `quote-card`, `speech-bubble`, `excerpt`)
+- **Opening image:** the question itself (the comment, the message), never a title card (`social-post`, `feed-frame`, `quote-card`, `speech-bubble`, `cast-scene`)
+- **Share (useful):** An answer the viewer sends to the friend who asked them the same thing.
+- **Avoid:** a title card as the hook; a made-up question passed off as real; answering a different question
+- **Voice:** free, warm, direct, answering a friend. **Sound:** normal density, long cues rare.
+- **Titles:** "{the question}", "You asked: {the question}". **Cover:** the question as a comment, big.
+- **Notes:** One question per video. A question that was not really asked is shown as an example, not as a comment.
+
+### `challenge`: Challenge
+
+- **Hook:** The test, the length and what is at stake, in the first line. Template: "I {did X} for {N days}. If I {failed}, {the stake}."
+- **Beats:** The stakes (hook, ~14%): The test, how long, and what is lost if it fails. → Day one (promise, ~14%): Day one, one concrete picture of the starting point. → The wall (escalation, ~22%): The day it nearly failed, shown. → The result (payoff, ~22%): The last day and the measured result, held. → Would you? (share, ~16%): What the viewer should try, or the line they will argue with. → Loop (cta_or_loop, ~12%): The last line runs back into the hook, so the video loops.
+- **Key shot:** a day counter racing to the end while the result changes beside it (`live-counter`, `progress-ring`, `month-grid`, `count-up`, `percent-fill`, `cast-scene`)
+- **Opening image:** the challenger on day one, or the counter at zero, never a title card (`cast-scene`, `character-cameo`, `live-counter`, `month-grid`, `photo-scene`, `count-up`)
+- **Share (act):** One small test the viewer can try tomorrow, or a result they will argue with.
+- **Avoid:** a title card as the hook; a challenge with no stake; a result with no measure
+- **Voice:** free, first person, honest, a little out of breath. **Sound:** normal density, long cues rare.
+- **Titles:** "I tried {X} for {N days}", "Day {N}: {result}". **Cover:** day one and the last day side by side, the result as a number.
+- **Notes:** The stake must be real or clearly a story. The result must be measured, even if it is a flop.
+
+### `reaction`: Reaction
+
+- **Hook:** Their claim on screen first, in their words, then your verdict in three words. Template: ""{their claim}." {Half right / wrong / worse}."
+- **Beats:** Their claim (hook, ~16%): The claim, quoted or played, with your verdict. → What they get right (promise, ~14%): The fair part, so the response is not a pile-on. → What they miss (proof, ~28%): The evidence they leave out, from the brief or EVIDENCE.md. → Your take (payoff, ~16%): Your position, plainly. → The argument (share, ~16%): The line people will argue with, grounded in the evidence. → Close (cta_or_loop, ~10%): Ask which side the viewer is on, or loop to the claim.
+- **Key shot:** their claim on screen, then the evidence laid over it (`social-post`, `feed-frame`, `quote-card`, `excerpt`, `callout-arrow`, `stat-card`)
+- **Opening image:** their claim (the post, the quote, the clip), never a title card (`social-post`, `feed-frame`, `quote-card`, `excerpt`, `media-window`)
+- **Share (debate):** A grounded claim people will argue with, aimed at the idea, never the person.
+- **Avoid:** a title card as the hook; mocking a person instead of answering the claim; a clip the user has no right to use
+- **Voice:** free, calm, fair, a little dry. **Sound:** normal density, long cues rare.
+- **Titles:** ""{their claim}"? Not quite", "Responding to {the claim}". **Cover:** their claim with your verdict stamped beside it.
+- **Notes:** This is the structure; a clip playing in the corner is the Reaction editing style, and only with a clip the user may use. Without one, quote the claim as text with its source.
 
 ## Your own skeletons
 

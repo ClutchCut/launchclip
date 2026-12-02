@@ -42,8 +42,9 @@ const MIN_STABILITY = 0.7;
 /**
  * Analyse one alpha mask. alpha: Uint8Array (or any indexable) of
  * width × height values 0–255, row-major.
- * → {coverage, people: "none"|"one"|"several", body, head} with body and head
- *   null when there is no person.
+ * → {coverage, people: "none"|"one"|"several", body, head, heads?} with body and head
+ *   null when there is no person; heads (several people only) is each
+ *   person's head box, left to right.
  */
 export function maskStats(alpha, width, height, { threshold = MASK_THRESHOLD } = {}) {
   if (!(width > 0 && height > 0) || alpha.length < width * height) throw new Error(`mask needs ${width}×${height} values, got ${alpha.length}`);
@@ -57,7 +58,10 @@ export function maskStats(alpha, width, height, { threshold = MASK_THRESHOLD } =
   if (!largest || people === "none") return { coverage: round(coverage), people: "none", body: null, head: null };
   const body = gridBox(largest, grid);
   const head = headBox(alpha, width, height, threshold, body);
-  return { coverage: round(coverage), people, body, head };
+  if (people !== "several") return { coverage: round(coverage), people, body, head };
+  // Several people: each one's head, left to right, so a crop can follow whoever speaks.
+  const heads = personComponents(components, grid).map((component) => headBox(alpha, width, height, threshold, gridBox(component, grid))).filter(Boolean).sort((a, b) => a.x - b.x);
+  return { coverage: round(coverage), people, body, head, heads };
 }
 
 /**
@@ -345,10 +349,14 @@ function gridComponents({ cells, columns, rows }) {
   return components.sort((a, b) => b.area - a.area);
 }
 
-function personCount(components, { columns, rows }) {
+function personComponents(components, { columns, rows }) {
   const total = columns * rows;
   const largest = components[0]?.area ?? 0;
-  const people = components.filter((component) => component.area / total >= PERSON_MIN_AREA && component.area >= largest * PERSON_MIN_SHARE).length;
+  return components.filter((component) => component.area / total >= PERSON_MIN_AREA && component.area >= largest * PERSON_MIN_SHARE);
+}
+
+function personCount(components, grid) {
+  const people = personComponents(components, grid).length;
   return people === 0 ? "none" : people === 1 ? "one" : "several";
 }
 
@@ -465,6 +473,10 @@ function sampleErrors(sample, at, errors) {
   if (!fraction(sample.coverage)) errors.push(`${at}.coverage must be between 0 and 1`);
   if (!PEOPLE.includes(sample.people)) errors.push(`${at}.people must be one of ${PEOPLE.join(", ")}`);
   for (const key of ["head", "body"]) if (sample[key] !== null) boxErrors(sample[key], `${at}.${key}`, errors);
+  if (sample.heads !== undefined) {
+    if (!Array.isArray(sample.heads)) errors.push(`${at}.heads must be a list of boxes`);
+    else sample.heads.forEach((box, index) => boxErrors(box, `${at}.heads[${index}]`, errors));
+  }
 }
 
 function sourceErrors(source, at, errors) {

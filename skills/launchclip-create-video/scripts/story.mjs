@@ -796,7 +796,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
     return null;
   };
   // Zoom kicks (kit/core/kinetic.mjs): seconds or narration anchors.
-  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, anchorField, footageFeel: story.motion?.feel?.footage === true });
+  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, split: storyLayout(story)?.id === SPLIT, anchorField, footageFeel: story.motion?.feel?.footage === true });
   // Light (kit/core/lighting.mjs): layers and pulses, whose at is seconds or an anchor.
   validateLight(story.light, { err, anchorField });
   const timing = [];
@@ -1186,6 +1186,9 @@ function validateCaptionOptions(overlay, path, err) {
   if (overlay.emphasis !== undefined && !(overlay.emphasis === "auto" || overlay.emphasis === "none" || overlay.emphasis === false || (Array.isArray(overlay.emphasis) && overlay.emphasis.every(nonEmpty)))) err(`${path}.emphasis must be "auto", "none", false or a list of words`);
   if (overlay.hide_during_moves !== undefined && !(overlay.hide_during_moves === "auto" || typeof overlay.hide_during_moves === "boolean")) err(`${path}.hide_during_moves must be "auto" (dip out for vertical pans, push, pull and orbit), true (every camera move) or false`);
   if (overlay.keywords !== undefined && !(Array.isArray(overlay.keywords) && overlay.keywords.every(nonEmpty))) err(`${path}.keywords must be a list of words`);
+  if (overlay.speakers !== undefined) {
+    if (!isObject(overlay.speakers) || !Object.values(overlay.speakers).every((value) => nonEmpty(value) && (!value.startsWith("#") || /^#[0-9a-fA-F]{6}$/.test(value)))) err(`${path}.speakers must map each speaker id (the words' speaker, e.g. S1) to a brand colour role or a #rrggbb colour`);
+  }
   if (overlay.colors !== undefined) {
     if (!isObject(overlay.colors)) err(`${path}.colors must be an object of brand roles or hex colours`);
     else for (const [key, value] of Object.entries(overlay.colors)) {
@@ -1668,10 +1671,10 @@ function validateFeel(feel, err) {
   if (feel.spring !== undefined && !feelRange(feel.spring, 0, 0.6)) err("motion.feel.spring must be an overshoot between 0 and 0.6");
 }
 
-function validateKicks(kicks, { err, lane, anchorField, footageFeel = false }) {
+function validateKicks(kicks, { err, lane, split = false, anchorField, footageFeel = false }) {
   if (kicks === undefined || kicks === null) return;
   if (!Array.isArray(kicks)) { err("camera.kicks must be an array of {at, scale?, origin?}"); return; }
-  if (lane === "footage-led" && kicks.length && !footageFeel) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes (or set motion.feel.footage: true)");
+  if (lane === "footage-led" && kicks.length && !split && !footageFeel) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes (and a split screen, which moves as one frame, or a story whose motion.feel sets footage: true)");
   for (const [i, kick] of kicks.entries()) {
     const path = `camera.kicks[${i}]`;
     if (!isObject(kick)) { err(`${path} must be {at, scale?, origin?}`); continue; }
@@ -2475,6 +2478,13 @@ export const FOOTAGE_LAYOUTS = Object.freeze(["full", "split-left", "split-right
 export const CUTOUT = "cutout-presenter";
 // The band's share of the canvas height (`share`).
 export const CUTOUT_SHARE = Object.freeze({ default: 0.45, min: 0.3, max: 0.6 });
+// Split screen (§8 step 3): the presenter in one half and a panel in the
+// other, top/bottom on a tall canvas (stacked) and left/right on a wide one
+// (split-left, split-right). A story-level style only: it resolves to those
+// section layouts, so the renderers draw nothing new for it.
+export const SPLIT = "split-screen";
+// The presenter's side: top or bottom on a tall canvas, left or right on a wide one.
+export const SPLIT_SIDES = Object.freeze({ portrait: ["top", "bottom"], landscape: ["left", "right"] });
 export const SECTION_TRANSITIONS = Object.freeze(["layout-shift", "cut"]);
 export const PANEL_ROLES = Object.freeze(["bg", "primary", "accent", "paper", "ink"]);
 export const ROOM_MODES = Object.freeze(["keep", "dim", "replace"]);
@@ -2661,12 +2671,19 @@ export function layoutSpans(story) {
 // `sections` stays the one thing the compilers read. A story that writes
 // its own sections sets the layout there instead.
 
-/** The story-level editing style: {id, share?}, or null (none, or a style pack's layout settings object). */
+/** The story-level editing style: {id, share?, side?}, or null (none, or a style pack's layout settings object). */
 export function storyLayout(story) {
   const layout = story?.layout;
-  if (layout === CUTOUT) return { id: CUTOUT };
+  if (layout === CUTOUT || layout === SPLIT) return { id: layout };
   if (isObject(layout) && layout.id === CUTOUT) return { id: CUTOUT, ...(typeof layout.share === "number" ? { share: layout.share } : {}) };
+  if (isObject(layout) && layout.id === SPLIT) return { id: SPLIT, ...(typeof layout.side === "string" ? { side: layout.side } : {}), ...(typeof layout.share === "number" ? { share: layout.share } : {}) };
   return null;
+}
+
+// The section a split-screen story resolves to: {layout, side?, share?}.
+function splitSection(main, story) {
+  if (Number(story?.format?.height) > Number(story?.format?.width)) return { layout: "stacked", ...(main.side ? { side: main.side } : {}), ...(main.share !== undefined ? { share: main.share } : {}) };
+  return { layout: main.side === "right" ? "split-right" : "split-left" };
 }
 
 // Messages when a cutout needs what the story lacks: a recording, and a subject.
@@ -2679,10 +2696,16 @@ function cutoutRecordingNeeds(story) {
 
 function validateStoryLayout(story, { err }) {
   const layout = story?.layout;
-  if (typeof layout === "string" && layout !== CUTOUT) err(`layout must be "${CUTOUT}" (an editing style) or the style pack's layout settings`);
+  if (typeof layout === "string" && layout !== CUTOUT && layout !== SPLIT) err(`layout must be "${CUTOUT}" or "${SPLIT}" (an editing style) or the style pack's layout settings`);
   if (isObject(layout) && layout.id !== undefined) {
-    if (layout.id !== CUTOUT) err(`layout.id must be "${CUTOUT}"`);
-    if (layout.share !== undefined && !(typeof layout.share === "number" && layout.share >= CUTOUT_SHARE.min && layout.share <= CUTOUT_SHARE.max)) err(`layout.share must be ${CUTOUT_SHARE.min}–${CUTOUT_SHARE.max} (the presenter's band, a share of the height)`);
+    if (layout.id !== CUTOUT && layout.id !== SPLIT) err(`layout.id must be "${CUTOUT}" or "${SPLIT}"`);
+    if (layout.id === CUTOUT && layout.share !== undefined && !(typeof layout.share === "number" && layout.share >= CUTOUT_SHARE.min && layout.share <= CUTOUT_SHARE.max)) err(`layout.share must be ${CUTOUT_SHARE.min}–${CUTOUT_SHARE.max} (the presenter's band, a share of the height)`);
+    if (layout.id === SPLIT) {
+      const portrait = Number(story.format?.height) > Number(story.format?.width);
+      const sides = SPLIT_SIDES[portrait ? "portrait" : "landscape"];
+      if (layout.side !== undefined && !sides.includes(layout.side)) err(`layout.side must be ${sides.join(" or ")} on a ${portrait ? "tall" : "wide"} canvas (the presenter's half)`);
+      if (layout.share !== undefined && !(portrait && typeof layout.share === "number" && layout.share >= STACKED_SHARE.min && layout.share <= STACKED_SHARE.max)) err(`layout.share is the presenter's share of the height on a tall canvas, ${STACKED_SHARE.min}–${STACKED_SHARE.max}`);
+    }
   }
   const scenes = (Array.isArray(story?.scenes) ? story.scenes : []).filter((scene) => isObject(scene) && scene.layout !== undefined);
   for (const scene of scenes) if (!FOOTAGE_LAYOUTS.includes(scene.layout)) err(`scene ${scene.id}: layout must be one of ${FOOTAGE_LAYOUTS.join(", ")}`);
@@ -2691,6 +2714,7 @@ function validateStoryLayout(story, { err }) {
   // A resolved story carries the sections resolveStory made from the layout.
   if (Array.isArray(story.sections) && story.sections.length && !story.resolved) { err(`${main ? "layout" : `scene ${scenes[0].id}: layout`} and sections both set the layout; use one (put a cutout in sections as {layout: "${CUTOUT}"})`); return; }
   if (main?.id === CUTOUT || scenes.some((scene) => scene.layout === CUTOUT)) for (const need of cutoutRecordingNeeds(story)) err(need);
+  else if (main?.id === SPLIT && (story.lane !== "footage-led" || story.base == null)) err(`${SPLIT} needs the footage-led lane and a recording of you (base); two things compared with no presenter is a media-compare scene`);
   else if (story.lane !== "footage-led") err("a scene layout is a footage layout, which needs the footage-led lane");
   const timed = scenes.filter((scene) => typeof scene.start === "number" && typeof scene.end === "number").sort((a, b) => a.start - b.start);
   timed.forEach((scene, index) => { if (index && scene.start < timed[index - 1].end - EPS) err(`scene ${scene.id}: its layout overlaps scene ${timed[index - 1].id}'s; scenes that set a layout may not overlap`); });
@@ -2709,8 +2733,15 @@ export function layoutSections(story, duration) {
     .sort((a, b) => a.start - b.start);
   if (!main && !overrides.length) return null;
   const out = [];
+  // Split screen cuts between the split and a scene's own layout (a
+  // full-frame insert, a close-up): a hard cut, never a layout-shift, so
+  // the presenter never slides through the panel. Its full stretches are
+  // sections too, so leaving them cuts as well.
+  const split = main?.id === SPLIT ? splitSection(main, story) : null;
   const add = (id, start, end, layout) => {
-    if (end - start > EPS && layout !== "full") out.push({ id, start, end, layout, ...(layout === CUTOUT && main?.share !== undefined ? { share: main.share } : {}) });
+    if (!(end - start > EPS) || (layout === "full" && !split)) return;
+    if (split) out.push({ id, start, end, ...(layout === SPLIT ? split : { layout }), transition: { type: "cut" } });
+    else out.push({ id, start, end, layout, ...(layout === CUTOUT && main?.share !== undefined ? { share: main.share } : {}) });
   };
   let clock = 0;
   for (const scene of overrides) {
