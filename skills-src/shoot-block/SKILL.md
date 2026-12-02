@@ -183,12 +183,27 @@ centred").
   "cue": "Talk it through as you go; pause while it runs", "framing": "Head and shoulders, centred", "shot": "medium-close" }
 ```
 
-In the studio each scene is one card marked **Record screen + camera**: the
-browser asks which screen or window to share, then records it with the
-camera and the microphone, the lines floating on top in a small window where
-the browser can. A phone cannot share its screen: the person records on a
-computer, or adds a recording made another way (**Add file**). A screen
-recording with the camera already in it needs no camera file.
+Record it in **one take**, the default: the storyboard's main button,
+**Record the video**, shares the screen and starts the camera and the
+microphone once, and a teleprompter floats on top with the scene's lines,
+what it shows and what comes next. **→** (or space, or **Next**) ends a scene
+and starts the next, **R** starts the scene again (its last attempt is the one
+kept), **Esc** stops; nothing stops in between, and nobody cuts anything: each
+scene's attempt becomes its take, a span of the one recording, on its card.
+A scene's own card (**Record screen + camera**) records just that scene, for
+a redo later or for someone who wants breaks. The person needs focus on the
+prompter for the keys; while they click in another app, its buttons work.
+A phone cannot share its screen: the same run records the camera alone, or
+the person records on a computer.
+
+Another recorder (OBS, Screen Studio, Loom, QuickTime) works too: drop the
+files in (**Add camera files**, or the block's `footage/` and `launchclip
+shoot ingest`), and the long recording is cut into the scenes by its words.
+A webcam saved as its own file goes with the screen recording when its name
+says camera (`webcam`, `cam`, `camera`, `face`), lined up by the sound both
+picked up; in OBS that is the Source Record filter on the camera, or a second
+recording of the camera alone. One file with the camera already in it is
+used as it is, with no bubble added.
 `shoot make` composes every take into the look (`launchclip screen-camera`)
 before joining them, so `assets/recording.mp4` is already the finished
 picture: set `"editing_style": "screen-camera"` in `storyboard.json`, add no
