@@ -17,7 +17,7 @@ import { storyBase } from "@launchclip/core/story.mjs";
 import { brandFrameLayout, intersectRects } from "@launchclip/core/brand-frame.mjs";
 import { checkBehindText, checkSubjectFace, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectLocator } from "@launchclip/core/subject-layer.mjs";
 import { layoutCaptionZones } from "@launchclip/core/cast-captions.mjs";
-import { layoutPlan, layoutStateAt, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
+import { CUTOUT, cutoutNeeds, layoutGeometry, layoutPlan, layoutStateAt, storySections, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
 import { probeFullFrameMedia } from "./media_presence.js";
 import { textBlockFindings } from "./text_blocks.js";
 
@@ -195,6 +195,9 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   let textFindings = [];
   try { textFindings = await subjectTextFindings(project, resolved); }
   catch (error) { warnings.push(`behind-text check skipped: ${error.message}`); }
+  let cutout = [];
+  try { cutout = await cutoutFindings(project, resolved, warnings); }
+  catch (error) { warnings.push(`cutout presenter check skipped: ${error.message}`); }
   const frameFindings = brandFrameFindings(resolved, elements, canvas);
   // Background contrast (kit/core/backgrounds.mjs): caption and panel text
   // against every tone the story's background kind lays over bg.
@@ -205,7 +208,7 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   const paletteFindings = paleSurfaceFindings({ colors: resolved.brand?.colors, duration: Number(resolved.resolved?.duration) || 0, media: footage });
   // One idea per frame (src/text_blocks.js): the planner runs the same check on the same rects.
   const blockFindings = textBlockFindings(resolved, elements);
-  const findings = [...specFindings, ...report.findings, ...blockFindings, ...plateFindings, ...sweepFindings, ...faceFindings, ...textFindings, ...densityFindings, ...frameFindings, ...backgroundFindings, ...paletteFindings].sort((a, b) => a.at - b.at);
+  const findings = [...specFindings, ...report.findings, ...blockFindings, ...plateFindings, ...sweepFindings, ...faceFindings, ...textFindings, ...cutout, ...densityFindings, ...frameFindings, ...backgroundFindings, ...paletteFindings].sort((a, b) => a.at - b.at);
   return {
     stage: "layout-check",
     project,
@@ -405,6 +408,38 @@ export async function subjectFaceFindings(projectDir, resolved, elements, warnin
     .map((element) => ({ ...element, layer: depth.get(element.id)?.layer ?? "front", framesFace: depth.get(element.id)?.framesFace ?? false }));
   const fps = Number(resolved.resolved?.fps ?? resolved.format?.fps ?? 30);
   return checkSubjectFace({ elements: candidates, headAt, step: 1 / fps });
+}
+
+// The cutout presenter delivered (docs/FORMATS_CATALOGUE_RFC.md §9): a matte
+// covers each cutout section, and the presenter, from the top of the head to
+// the bottom edge, fills between half of their band and the band (with 3%
+// to spare), sampled every half second. A missing matte, or a presenter
+// that spills over the scenes above or shrinks out of sight, is an error.
+export async function cutoutFindings(projectDir, resolved, warnings = []) {
+  const sections = storySections(resolved).filter((section) => section.layout === CUTOUT);
+  if (!sections.length) return [];
+  const needs = cutoutNeeds(resolved);
+  if (needs.length) return needs.map((detail) => ({ rule: "cutout-presenter", severity: "error", ids: [sections[0].id], at: sections[0].start, detail }));
+  const view = await subjectView(projectDir, resolved, warnings);
+  const canvas = { width: Number(resolved.format?.width), height: Number(resolved.format?.height) };
+  const pct = (value) => `${Math.round(value * 100)}%`;
+  const findings = [];
+  for (const section of sections) {
+    const share = layoutGeometry(CUTOUT, null, canvas, { share: section.share }).window.height / canvas.height;
+    let worst = null, seen = 0;
+    for (let t = section.start; t < section.end - 1e-6; t += 0.5) {
+      const head = view?.at(t)?.head;
+      if (!head) continue;
+      seen += 1;
+      const presenter = (canvas.height - head.y) / canvas.height;
+      const off = presenter > share + 0.03 || presenter < share / 2 ? presenter - share : 0;
+      if (off && (!worst || Math.abs(off) > Math.abs(worst.off))) worst = { t, presenter, off };
+    }
+    if (!seen) warnings.push(`cutout presenter check: no head was measured in ${section.id} (its matte has no subject.json); the band is not checked`);
+    if (worst) findings.push({ rule: "cutout-presenter", severity: "error", ids: [section.id], at: Math.round(worst.t * 1000) / 1000,
+      detail: `${section.id}: the presenter takes ${pct(worst.presenter)} of the frame's height at ${Math.round(worst.t * 100) / 100} s, but their band is ${pct(share)}; ${worst.off > 0 ? "they cover the scenes above it" : "they are too small to read"}. Check the matte's subject.json, or set the layout's share` });
+  }
+  return findings;
 }
 
 // Repairs for a behind-layer word the presenter covers, by module.
