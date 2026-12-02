@@ -34,3 +34,8 @@ export function runMarks(run) {
   for (const attempt of run.attempts) if (!attempt.redone && attempt.end !== null && attempt.end > attempt.start) kept.set(attempt.scene, { scene: attempt.scene, start: attempt.start, end: attempt.end });
   return run.scenes.filter((scene) => kept.has(scene)).map((scene) => kept.get(scene));
 }
+
+// A scene's lines as prompts to talk from, not a script: each sentence's first words.
+export const bullets = (lines) => String(lines ?? "").split(/(?<=[.!?…])\s+/).map((line) => line.trim()).filter(Boolean).map((line) => { const words = line.split(/\s+/); return words.length > 6 ? `${words.slice(0, 6).join(" ")}…` : line; });
+// What to show, as short steps: the plan's shows (or cue), split at its semicolons and full stops.
+export const steps = (shows) => String(shows ?? "").split(/;\s*|(?<=\.)\s+/).map((step) => step.trim().replace(/\.$/, "")).filter(Boolean);

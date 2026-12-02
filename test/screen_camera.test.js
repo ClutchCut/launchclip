@@ -91,3 +91,16 @@ test("the style's footage is live: the plan's pace and hold gates leave the whol
   assert.deepEqual(planEvents({ ...story, meta: { edit: { live_base: true } } }).opaque, [[0, 60]]);
   assert.deepEqual(planEvents(story).opaque, []);
 });
+
+test("do, then say: a voice that runs past a silent screen holds the screen's last frame to the voice's end", async () => {
+  const video = (width, height) => ({ codec_type: "video", width, height });
+  const probe = async (file) => (file === "screen.mp4" ? { streams: [video(1920, 1080)], format: { duration: "3" } } : { streams: [video(1280, 720), { codec_type: "audio" }], format: { duration: "5" } });
+  const calls = [];
+  const exec = async (command, args) => { calls.push(args); return { stdout: "" }; };
+  const made = await composeScreenCamera({ screen: "screen.mp4", camera: "cam.mp4", offset: -0.2, out: "/tmp/never-written.mp4", zooms: "none", focus: { x: 0.5, y: 0.4 }, draft: true }, { probe, exec }).catch((error) => (/ENOENT|rename/.test(error.message) ? null : Promise.reject(error)));
+  const last = calls.at(-1), graph = last[last.indexOf("-filter_complex") + 1];
+  assert.equal(last[last.indexOf("-t") + 1], "4.8");
+  assert.match(graph, /tpad=stop_mode=clone:stop_duration=1\.8/);
+  assert.match(graph, /\[3:a\]atrim=start=0\.2/);
+  if (made) assert.equal(made.duration, 4.8);
+});

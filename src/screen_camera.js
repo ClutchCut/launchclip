@@ -273,6 +273,10 @@ export async function composeScreenCamera(options, adapters = {}) {
     offset = found.offset;
   }
   if (!Number.isFinite(offset)) throw new Error("offset must be a number of seconds, or audio");
+  // Do, then say: a silent screen recording with the voice recorded over its playback. A voice that runs past the
+  // screen holds the screen's last frame to the voice's end. shortcut: only holds the end; a pause mid-screen is not stretched.
+  const voiceEnd = !screenSound && cameraSound && !loop && options.duration === undefined ? offset + (Number(cameraProbe?.format?.duration) || 0) : 0;
+  const length = Math.max(duration, voiceEnd), hold = r3(length - duration);
 
   const geometry = screenCameraGeometry(canvas, size, { camera: Boolean(camera) });
   let picked = Array.isArray(zooms) ? zooms : zooms === "none" ? [] : autoZooms(await (adapters.activity ?? screenActivity)(screen, { exec }), { duration: Number(screenProbe.format?.duration) || duration });
@@ -298,7 +302,7 @@ export async function composeScreenCamera(options, adapters = {}) {
     await exec("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=black:s=${kw.width}x${kw.height}`, "-vf", `format=gray,${roundMask(kw.width, kw.height, kw.radius)}`, "-frames:v", "1", mask], { maxBuffer: 1 << 24 });
     const inputs = [...(loop ? ["-stream_loop", "-1"] : []), "-i", screen, "-loop", "1", "-i", bg, "-loop", "1", "-i", mask];
     const graph = [
-      `[0:v]fps=${S.fps},scale=${kw.width}:${kw.height},setsar=1,format=yuva420p[sv]`, `[2:v]format=gray[sm]`, `[sv][sm]alphamerge[sw]`,
+      `[0:v]${hold > 0 ? `tpad=stop_mode=clone:stop_duration=${hold},` : ""}fps=${S.fps},scale=${kw.width}:${kw.height},setsar=1,format=yuva420p[sv]`, `[2:v]format=gray[sm]`, `[sv][sm]alphamerge[sw]`,
       `[1:v]format=yuv420p,fps=${S.fps}[bg]`, `[bg][sw]overlay=${kw.x}:${kw.y}:eof_action=endall:format=auto[base]`
     ];
     const zoom = zoomFilter(targets, canvas, { k });
@@ -326,14 +330,14 @@ export async function composeScreenCamera(options, adapters = {}) {
       graph.push(offset >= 0 ? `[3:a]adelay=${Math.round(offset * 1000)}:all=1[a]` : `[3:a]atrim=start=${r3(-offset)},asetpts=PTS-STARTPTS[a]`);
       sound = ["-map", "[a]"];
     }
-    await exec("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", graph.join(";"), "-map", `[${last}]`, ...sound, "-t", String(r3(duration)),
+    await exec("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", graph.join(";"), "-map", `[${last}]`, ...sound, "-t", String(r3(length)),
       "-c:v", "libx264", "-preset", "veryfast", "-crf", draft ? "26" : "18", "-pix_fmt", "yuv420p", ...(sound.length ? ["-c:a", "aac", "-b:a", "192k"] : []), "-movflags", "+faststart", partial], { maxBuffer: 1 << 24 });
     await rename(partial, out);
   } finally {
     await rm(partial, { force: true });
     await rm(work, { recursive: true, force: true });
   }
-  return { file: out, duration: r3(duration), offset: r3(offset), zooms: targets, geometry };
+  return { file: out, duration: r3(length), offset: r3(offset), zooms: targets, geometry };
 }
 
 /**

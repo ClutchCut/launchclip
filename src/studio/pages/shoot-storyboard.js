@@ -7,7 +7,7 @@ import { h, icon } from "/static/dom.js";
 import { agreedLine, askAgent, handOff, jobStatus, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
-import { LAYOUT_KEY, captureFilter, lastExchange, mainStep, needsCapture, newestChange, readLayout } from "/static/storyboard-steps.js";
+import { LAYOUT_KEY, captureFilter, lastExchange, mainStep, needsCapture, newestChange, readLayout, screenLabel, screenStep } from "/static/storyboard-steps.js";
 
 const POLL_MS = 2000;
 // The agent question is asked once on Send: closed without a yes, notes are kept and wait to be asked for.
@@ -209,7 +209,7 @@ function mount(root, ctx, mode) {
   function capture(card) {
     const target = { video: state.video.id, ...card.capture };
     if (card.capture.screen) {
-      if (canCapture()) return cap.captureScreenCamera(target, linesOf(card)).catch(fail);
+      if (canCapture()) return screenCapture(card.capture.voice ? "voices" : "screens", [card]);
       // A phone cannot share its screen: the recording is made on a computer, or added here as a file.
       fail(new Error("Screen + camera is recorded on a computer: a phone cannot share its screen. Record it on the computer, or add the recording here."));
       return frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
@@ -218,6 +218,13 @@ function mount(root, ctx, mode) {
     if (canCapture()) return cap.captureScreen(target).catch(fail);
     // A phone cannot record its screen: a file it is.
     frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
+  }
+  // Screen + camera: record screens (DO), add voices over them (SAY), or one take talked over live (run; the camera alone on a phone).
+  function screenCapture(action, cards) {
+    const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice, lines: linesOf(card), shows: card.shows || card.how }));
+    if (action === "screens") return cap.recordScreens(state.video.id, scenes).catch(fail);
+    if (action === "voices") return cap.recordVoices(scenes.filter((scene) => scene.take).map((scene) => ({ take: scene.take, scene: scene.id, lines: scene.lines }))).catch(fail);
+    return cap.recordRun(state.video.id, scenes).catch(fail);
   }
   // The whole scene's lines (a scene is recorded once, whichever of its sentences was tapped).
   const linesOf = (card) => (ctx.sheet?.setups ?? []).flatMap((setup) => setup.items).find((item) => item.key === `${state.video.id}/${card.capture.scene}`)?.lines ?? card.says;
@@ -297,9 +304,9 @@ function mount(root, ctx, mode) {
       held.iframe = null; held.ready = false;
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
-      const capturing = need ? (scene.card.capture.screen ? (canCapture() ? "Record screen + camera" : "Add a screen recording") : scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
+      const capturing = need ? (scene.card.capture.screen ? (canCapture() ? screenLabel(scene.card, true) : "Add a screen recording") : scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
       held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
-        : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.screen ? (canCapture() ? "Tap to record screen + camera" : "Record on a computer, or tap to add the recording") : scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
+        : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.screen ? (canCapture() ? `Tap to ${screenLabel(scene.card, true).toLowerCase()}` : screenLabel(scene.card, false)) : scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
             : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" || light ? `“${scene.card.says}”` : scene.card.shows), light && scene.card.source !== "film" && scene.card.source !== "voice" ? h("small", {}, scene.card.shows) : null)]));
@@ -438,11 +445,14 @@ function mount(root, ctx, mode) {
   // The More under the header: everything the page can do besides its one next step.
   function extras(agent, film) {
     const again = { changed: () => { seen = ""; refresh(); }, showError: ctx.showError };
+    const live = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen);
     const left = (state.cards ?? []).some((card) => card.source === "film" && !card.take), extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
     return more(
       agreedLine(agent, again),
       !state.planned && state.video.kind === "filmed" && left ? h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(state.job?.running), onclick: planFirst }, "Plan it first"), " on a stand-in, before you film") : null,
       extra ? h("p", {}, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
+      // The second way for Screen + camera: everything in one take, talking over the screen live from prompts.
+      live.length && canCapture() ? h("p", {}, h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => screenCapture("run", live) }, "Record live (talk over it)"), " one take, the screen and you together, from prompts") : null,
       film.total ? h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"),
         " ", h("label", { class: "btn quiet" }, "Add camera files", h("input", { type: "file", multiple: true, hidden: true, accept: "video/*,audio/*", onchange: (event) => { problem = "Adding and sorting…"; seen = ""; paint(); cap.sendFootage([...event.target.files]).then(() => { problem = null; }, fail); } }))) : null,
       ...(!ctx.tailnet && film.total && state.phone_films && state.phone ? [h("p", {}, "Record on your phone: open this with Tailscale on."), phoneCode(state.phone)] : []),
@@ -481,11 +491,10 @@ function mount(root, ctx, mode) {
     shell.status.hidden = !status;
     // One main button, and it follows the stage: capture what is yours, then make the video, then approve the draft.
     const step = draft ? (() => { const done = allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith("Draft approved")); return { step: "approve", label: done ? "Approved" : "Approve", disabled: done }; })() : mainStep(state);
-    // Screen + camera: one recording for every scene still to capture, the teleprompter stepping through them.
-    const runScenes = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen)
-      .map((card) => ({ id: card.capture.scene, lines: linesOf(card), shows: card.shows }));
-    if (step.step === "capture" && runScenes.length) step.label = `Record the video (${runScenes.length} ${runScenes.length === 1 ? "scene" : "scenes"})`;
-    const go = step.step === "capture" && runScenes.length ? () => cap.recordRun(video.id, runScenes).catch(fail)
+    // Screen + camera, do then say: the screens first, then the voice over them; one take of the camera on a phone.
+    const screenWork = step.step === "capture" ? screenStep(state.cards, { computer: canCapture() }) : null;
+    if (screenWork) step.label = screenWork.label;
+    const go = screenWork ? () => screenCapture(screenWork.action, screenWork.cards)
       : step.step === "capture" ? () => capture((state.cards ?? []).find((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take))
       : step.step === "approve" ? () => approve("draft") : () => approve("storyboard");
     const stage = (label, on, onclick, enabled = true) => h("button", { class: "sb-stage", type: "button", "aria-current": on ? "step" : null, disabled: !enabled, onclick }, label);
