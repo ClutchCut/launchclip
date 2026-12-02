@@ -106,6 +106,7 @@ main.gallery { padding: 8px 20px 80px; max-width: 1760px; margin: 0 auto; }
 .group > p { margin: 3px 0 14px; color: var(--dim); max-width: 70ch; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .grid.tall { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
+.grid.big.tall { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .grid.rows { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 8px; }
 

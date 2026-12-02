@@ -16,6 +16,7 @@
 // rewritten: synthesised voice, words, captions and the mix are set on a copy
 // written to .launchclip/finish/storyboard.json (resolved:
 // .launchclip/finish/story.resolved.json), which is what gets rendered.
+import { applyProjectEditingStyle } from "./editing_style.js";
 import { motionBlurOptions } from "./motion_blur.js";
 import { gradeWarnings, storyGradeCube } from "./grade.js";
 import { applyFinish } from "./finish_pass.js";
@@ -65,7 +66,6 @@ import { ANIMATIC_FILE, ANIMATIC_VIDEO, writeAnimatic } from "./animatic.js";
 import { hasExactFile, readStoryEdl } from "./story_loader.js";
 import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
-import { applyProjectEditingStyle } from "./editing_style.js";
 import { typesetProjectStory } from "./math/index.js";
 import { storyCadence, styleAdherence, styleProfile } from "./style_adherence.js";
 import { analyzeReference } from "./style_reference.js";
@@ -82,7 +82,7 @@ import { applyScoreSounds } from "./sfx/score_sounds.js";
 import { structureGate } from "./skeletons.js";
 import { hookGate } from "./short_form_checks.js";
 import { applyDensity, densityAmount, densityTyping, eventKey, familySource, kitLibrary, libraryFallbacks, resolveCueFile, resolveLibraries, unitHash, userLibraryDir } from "./sfx/library.js";
-import { AMBIENCE_BEDS, GENRE_SPECS, HISTORIC_SFX_FAMILIES, MUSIC_GENRES, SOUND_PALETTES, TALLY_LANDS_AT, ambienceForWorld } from "@launchclip/core/sound/options.mjs";
+import { AMBIENCE_BEDS, GENRE_SPECS, HISTORIC_SFX_FAMILIES, MUSIC_GENRES, SFX_FAMILY_NAMES, SOUND_PALETTES, TALLY_LANDS_AT, ambienceForWorld } from "@launchclip/core/sound/options.mjs";
 import { musicChoice } from "@launchclip/core/sound/music.mjs";
 import { SONIFY_MODULES, chartNotes, renderSonification } from "@launchclip/core/sound/sonify.mjs";
 import { writeWavFile } from "./sfx/process.js";
@@ -892,7 +892,7 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
   if (!hasExactFile(project, "storyboard.json")) throw new Error(`launchclip finish needs ${storyFile}; author storyboard.json first`);
   // The style pack is merged into the working copy; storyboard.json stays as written.
   const styled = await applyProjectStyle(await readJson(storyFile, "storyboard.json"), { projectDir: project });
-  // Then its editing style, as every reader of the story applies it (src/story_loader.js): the spec the gates hold it to, and its footage layout.
+  // The editing style's binding spec (kit/core/edit-spec.mjs), as readProjectStory applies it.
   const story = (await applyProjectEditingStyle(styled.story, { projectDir: project })).story;
   // Equation scenes are typeset from their LaTeX into the working copy.
   await typesetProjectStory(story);
@@ -1524,6 +1524,10 @@ const STAGES = [
         if (scorePlan) scorePlan = plan.scoreFor(ctx.resolved);
         boundCues = scorePlan ? scorePlan.cues : paceCues(applyDensity(bindCues(ctx.resolved, { models, palette: Boolean(plan.sound.palette), sonify: Boolean(plan.sound.sonify) }).cues, plan.density, plan.storyId), plan.density, plan.storyId);
         typingPlan = typingSchedule(collectTyping(ctx.resolved, { models }), { seed: plan.storyId, ...densityTyping(plan.density) });
+        // Re-bound cues can name a family the kit was not asked for (a count-up's tally): render it too.
+        const asked = plan.kit?.only ?? [...HISTORIC_SFX_FAMILIES, ...(plan.kit?.with ?? [])];
+        const missing = [...new Set(boundCues.map((cue) => cue.cue))].filter((family) => SFX_FAMILY_NAMES.includes(family) && !asked.includes(family));
+        if (missing.length) await ctx.adapters.synthKit(kitDir, null, plan.kit?.only ? { ...plan.kit, only: [...plan.kit.only, ...missing] } : { ...(plan.kit ?? { ambience: plan.sound.ambience }), with: [...(plan.kit?.with ?? []), ...missing] });
       }
       const mixFile = path.join(ctx.project, PATHS.mix);
       // Scene times may have moved with the beat: direct the sound on the story as it now stands.

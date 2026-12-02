@@ -55,7 +55,7 @@ import { captionBandAt, profileGeometry } from "./layout-check.mjs";
 import { sourceTimeAt, subjectContext } from "./subject-layer.mjs";
 import { CUTOUT, CUTOUT_SHARE, SECTION_ROOMS, STACKED_SHARE, layoutSpans, sceneSection, storyBase, storySections } from "./story.mjs";
 
-export { CUTOUT, CUTOUT_SHARE, BREAKOUT_LAYOUTS, FOOTAGE_LAYOUTS, LAYOUT_SHIFT, LAYOUT_SIDES, PANEL_ROLES, ROOM_MODES, SECTION_ROOMS, SECTION_TRANSITIONS, STACKED_SHARE, layoutSpans, sceneSection, storySections, validateSections } from "./story.mjs";
+export { CUTOUT, CUTOUT_SHARE, SPLIT, BREAKOUT_LAYOUTS, FOOTAGE_LAYOUTS, LAYOUT_SHIFT, LAYOUT_SIDES, PANEL_ROLES, ROOM_MODES, SECTION_ROOMS, SECTION_TRANSITIONS, STACKED_SHARE, layoutSpans, sceneSection, storySections, validateSections } from "./story.mjs";
 
 export const LAYOUT_FRAME = "lc-layout-frame";
 // The frame's copy under the subject, in a story with a breakout section.

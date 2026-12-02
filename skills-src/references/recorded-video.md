@@ -549,6 +549,30 @@ section's, not a per-module transform. Place the section's scenes in its
 panel, and run `launchclip subject track` first so the reframe centres the
 real head.
 
+**Podcast clip** (editing style `podcast-clip`): a wide conversation with two
+or more people, cropped tall to whoever speaks. Before the storyboard:
+
+1. Transcribe the recording with word timings (local Whisper).
+2. `launchclip subject speakers <recording> --words <whisper.json> --speakers 2`
+   writes who says each word (S1, S2, … in the order heard) and the turns. It
+   runs locally with no model and gets most of the talk right, not all:
+   read the turns against the picture and fix a wrong stretch in the file
+   (short interjections are the usual misses).
+3. `launchclip subject follow <recording> --turns <turns.json> --seats S1=left,S2=right`
+   tracks the faces and writes a 1080×1920 video that cuts to the speaker on
+   each turn, punches between a wide and a tight crop on phrase breaks and
+   drifts inside every crop. A seat says which person a speaker is when
+   several are in view. Cut the excerpt first (its words in its own time),
+   then follow it.
+4. The follow video is the story's `base`; its words, with `speaker`, are
+   `audio.words`. Captions take `"speakers": {"S1": "accent", "S2": "primary"}`
+   so each line's highlight is its speaker's colour. Add `emphasis-caption`
+   on the key lines (position `lower`, held at least 1.2 s fully shown),
+   `punch-in` steps inside long shots and a `lower-third` per speaker, and name
+   the `podcast-clip` profile in `DIRECTION.json`.
+
+`kit/recipes/story-podcast/` is a complete example.
+
 For each aspect ratio define a separate readable layout. In 16:9 protect the
 face, gestures and useful negative space; in 9:16 inspect the actual crop and
 reserve caption/platform UI areas. Do not shrink a landscape scene into

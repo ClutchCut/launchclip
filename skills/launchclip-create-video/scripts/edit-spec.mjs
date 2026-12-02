@@ -38,7 +38,8 @@ export function editSpec(layout, energy) {
   // render: bands measured from the rendered pixels (still share, longest still, camera moves, big changes), read by the render's motion gate.
   // scene_modules: the scene a style is built on (Notes presenter's page, Reaction's clip); the edit gate asks for one.
   const modules = Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {};
-  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...modules };
+  // profile: the cadence profile the style's stories are gated against, where automatic choice would pick another.
+  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}), ...modules };
 }
 
 /**
