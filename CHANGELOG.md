@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.4.1 - 2026-12-03
+
+### First video, faster
+
+- **Storyboard first**: a new video goes to a playable storyboard in the
+  studio in about two minutes, and renders only after you approve it.
+- **One Storyboard page for every video**: shoot blocks and agent-made
+  videos share it. Each card can capture, record the screen, add a file or
+  take a note, then Approve → render, and Review once the render is done.
+  Notes sent while the agent is busy are all worked, not just the last one.
+- **Iterate without a render**: `launchclip stills` takes frames from the
+  live preview, and now seeks each recording to the scene's own time. The
+  skills render once, after approval.
+- **Faster renders**: segments render two at a time, checks run beside
+  their evidence, and the studio marks the video as ready.
+- **Designed theme by default**, and a stricter short-video script.
+- **A scene can hide the captions** while it plays (`captions: false`), so
+  a montage of clips with their own words can play full frame.
+- `launchclip measure` now renders what `finish` renders: motion blur,
+  captions, fitted scene timings, the draft encode, at a third of the size.
+  Its motion verdicts now match the full render's, at the cost of a slower
+  measure.
+
+### Fixes
+
+- Setup: snags found on a real first run (the studio creates its folder,
+  and SETUP asks before installing skills). New guidance on filming with
+  your phone over Tailscale.
+- A video made from a prompt shows in the studio, opens, and shows its
+  title.
+- First-video engine fixes: broken headless Chrome is caught, plan checks
+  match the render's, and the editing style beats a seeded camera.
+- README: Formats instead of Themes.
+- A video with many scenes mixes again: the sound level is a balanced
+  expression, which ffmpeg accepts at any length.
+
 ## 0.4.0 - 2026-12-02
 
 ### Formats, editing styles and pace
