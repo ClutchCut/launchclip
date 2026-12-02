@@ -1,0 +1,136 @@
+{
+ "schema": "launchclip.direction-map.v1",
+ "sections": [
+  {
+   "id": "hook",
+   "layout": "insert",
+   "lines": [
+    {
+     "words": [
+      0,
+      8
+     ],
+     "intent": "hook",
+     "treatment": "insert",
+     "scenes": [
+      "hook",
+      "q"
+     ],
+     "why": "both options on screen at once, the second on its word"
+    }
+   ]
+  },
+  {
+   "id": "phone",
+   "layout": "stacked",
+   "lines": [
+    {
+     "words": [
+      9,
+      17
+     ],
+     "intent": "product",
+     "treatment": "dress",
+     "scenes": [
+      "phone",
+      "steps"
+     ],
+     "why": "the phone's screen plays in the panel above the presenter"
+    },
+    {
+     "words": [
+      18,
+      20
+     ],
+     "intent": "number",
+     "treatment": "dress",
+     "scenes": [
+      "ten"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "laptop",
+   "layout": "stacked",
+   "lines": [
+    {
+     "words": [
+      21,
+      30
+     ],
+     "intent": "product",
+     "treatment": "dress",
+     "scenes": [
+      "laptop",
+      "month"
+     ]
+    },
+    {
+     "words": [
+      31,
+      37
+     ],
+     "intent": "proof",
+     "treatment": "dress",
+     "scenes": [
+      "bars"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "verdict",
+   "layout": "insert",
+   "lines": [
+    {
+     "words": [
+      38,
+      48
+     ],
+     "intent": "turn",
+     "treatment": "insert",
+     "scenes": [
+      "quick",
+      "verdict"
+     ],
+     "why": "two things compared: the two panels again, now with the verdict"
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "layout": "stacked",
+   "lines": [
+    {
+     "words": [
+      49,
+      58
+     ],
+     "intent": "list",
+     "treatment": "dress",
+     "scenes": [
+      "plan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "save",
+   "layout": "stacked",
+   "lines": [
+    {
+     "words": [
+      59,
+      64
+     ],
+     "intent": "cta",
+     "treatment": "dress",
+     "scenes": [
+      "save"
+     ]
+    }
+   ]
+  }
+ ]
+}

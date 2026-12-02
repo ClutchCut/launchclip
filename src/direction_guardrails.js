@@ -22,14 +22,14 @@ import { profileGeometry } from "@launchclip/core/layout-check.mjs";
 import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { TEXT_FADE, resolveModule } from "@launchclip/core/modules.mjs";
 import { TRANSFORM_KEYS } from "@launchclip/core/physics.mjs";
-import { samePlaceCuts, twoCopies } from "@launchclip/core/story.mjs";
+import { samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
+import { layoutGeometry } from "@launchclip/core/footage-layout.mjs";
 import { sceneWindows } from "@launchclip/core/transitions.mjs";
 import { ACTION_INFO, LOOK_ACTIONS, TARGET_REQUIRED, targetError } from "@launchclip/core/characters/actions.mjs";
 import { narrationWords } from "@launchclip/core/direction.mjs";
 import { abstractFindings } from "@launchclip/core/explainer.mjs";
 import { planTells } from "@launchclip/core/tells.mjs";
 import { footagePlates } from "@launchclip/core/plates.mjs";
-import { layoutAt } from "@launchclip/core/footage-layout.mjs";
 import { catalogBView, MODULES as B } from "@launchclip/core/catalog-b.mjs";
 import { catalogCView, MODULES as C } from "@launchclip/core/catalog-c.mjs";
 import { catalogEView, MODULES as E } from "@launchclip/core/catalog-e.mjs";
@@ -394,6 +394,7 @@ export function readingFindings(story) {
 export const DENSITY = Object.freeze({ step: 0.5, emptyRegion: 4, loneCard: 3, cover: 0.1 });
 const FILLING = ["text", "hero", "media"];
 const VISUAL = ["media"];
+const PRESENTER_WINDOWS = ["split-left", "split-right", "stacked", "framed", "cutout-presenter"];
 
 function coverShare(rect, region) {
   const w = Math.min(rect.x + rect.width, region.x + region.width) - Math.max(rect.x, region.x);
@@ -406,7 +407,6 @@ function coverShare(rect, region) {
  * from the layout check's element rects:
  * - empty-region: a third of the safe area (top, middle, bottom in 9:16;
  *   left, centre, right in 16:9) with only the plate in it for over 4 s
- *   (a presenter's layout window counts as filled);
  * - lone-card: a text card over a world plate with no character or other
  *   visual for over 3 s.
  * In a character story (kit/core/character-story.mjs) the captions fill the
@@ -433,14 +433,14 @@ export function densityGate(story, { rects = [], profile } = {}) {
     findings.push({ rule: finding.rule, severity: "error", at: round(from, 2), ids: finding.ids, detail: finding.detail(round(to - from, 1), round(from, 2), round(to, 2)) });
   };
   const close = (key, t) => { const run = runs.get(key); if (run) { report(key, run.from, t, run.finding); runs.delete(key); } };
+  // The presenter's window in a split, stacked or framed section is not the plate: it holds them.
+  const windows = storySections(story).filter((section) => PRESENTER_WINDOWS.includes(section.layout)).map((section) => ({ start: section.start, end: section.end, rect: layoutGeometry(section.layout, section.side, canvas, { share: section.share }).window }));
   for (const t of times(0, Math.max(0, duration - 1e-3), DENSITY.step)) {
     const active = rects.filter((element) => filling.includes(element.role) && element.rect && element.id !== "base" && element.start <= t + 1e-6 && element.end > t + 1e-6 && !(element.hide ?? []).some(([from, to]) => from <= t + 1e-6 && to > t + 1e-6));
-    // A presenter in a layout window (cutout band, stacked, split, framed) fills the part of the frame it sits in.
-    const layout = layoutAt(story, t);
-    if (layout?.presenter && layout.layout !== "full") active.push({ rect: layout.presenter });
+    const presenter = windows.filter((entry) => entry.start <= t + 1e-6 && entry.end > t + 1e-6);
     for (const region of regions) {
       const key = `region|${region.name}`;
-      const empty = !active.some((element) => coverShare(element.rect, region) >= DENSITY.cover);
+      const empty = ![...active, ...presenter].some((element) => coverShare(element.rect, region) >= DENSITY.cover);
       if (empty && !runs.has(key)) runs.set(key, { from: t, finding: { rule: "empty-region", limit: DENSITY.emptyRegion, ids: [], detail: (len, a, b) => `the ${region.name} third holds only the plate for ${len} s (${a}–${b} s); put a character, a prop moment or a card there` } });
       else if (!empty) close(key, t);
     }

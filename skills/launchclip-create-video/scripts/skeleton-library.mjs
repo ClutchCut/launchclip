@@ -11,7 +11,7 @@
 // share line in the last 40%; concrete visual nouns; five title options.
 // A library skeleton adds its key shot.
 //
-//   LIBRARY_SKELETONS                    the starter library (10 skeletons)
+//   LIBRARY_SKELETONS                    the starter library (16 skeletons)
 //   mergeSkeletons(extra)                the library plus the user's own (src/skeletons.js reads them)
 //   kitCapabilities()                    the modules, poses, actions and sets the kit has
 //   skeletonFeasibility(skeleton, kit)   → {ok, missing}: can the kit render its key shot?
@@ -38,7 +38,7 @@ import { SCRIPT_FORMAT_IDS, SHORT_VIDEO_SECONDS, chooseScriptPlan } from './scri
 import { coverFrame, storyBase } from './story.mjs';
 
 export const SKELETON_SCHEMA = 'launchclip.skeleton.v1';
-export const SKELETON_FAMILIES = Object.freeze(['scale', 'last-time', 'versus', 'if-were', 'nobody-tells', 'countdown', 'before-after', 'myth', 'pov', 'process']);
+export const SKELETON_FAMILIES = Object.freeze(['scale', 'last-time', 'versus', 'if-were', 'nobody-tells', 'countdown', 'before-after', 'myth', 'pov', 'process', 'tutorial', 'case-study', 'levels', 'qa', 'challenge', 'reaction']);
 export const SKELETON_MEDIA = Object.freeze(['motion', 'character', 'footage', 'demo']);
 export const SHARE_KINDS = Object.freeze(['surprise', 'identity', 'act', 'debate', 'useful']);
 export const VOICE_TIERS = Object.freeze(['free', 'better', 'human-or-premium']);
@@ -358,6 +358,186 @@ export const LIBRARY_SKELETONS = Object.freeze([
     packaging: Object.freeze({ titles: Object.freeze(['How {thing} is really made', 'The step nobody sees in {thing}']), cover: 'the unseen step, close up' }),
     examples: Object.freeze(['How a pencil gets its lead']),
     notes: 'Strongest with real footage; in motion, use object scenes, not diagrams.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'tutorial',
+    title: 'Tutorial',
+    version: '2026-12',
+    family: 'tutorial',
+    fits: Object.freeze(['\\b(how to|tutorial|walkthrough|set ?up|step[- ]by[- ]step|in \\d+ steps)\\b', '\\b(steps?|guide|beginners?|fix|make your)\\b']),
+    media: Object.freeze(['demo', 'motion', 'footage']),
+    aspects: Object.freeze(['9:16', '1:1', '16:9']),
+    duration: Object.freeze({ min: 20, target: 40, max: 60 }),
+    script_format: 'explainer',
+    hook: Object.freeze({ template: 'This takes {time}, and most people {get step two wrong}.', rule: 'Show the finished result first and name the step people get wrong.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'The result', 0.14, 'The finished result on screen, and how little it takes.'),
+      beat('steps', 'mechanism', 'The steps', 0.36, 'Three steps at most, each a visible change, in the order the viewer does them.'),
+      beat('trap', 'proof', 'The trap', 0.18, 'The step people get wrong, shown wrong then right.'),
+      beat('share', 'share', 'The shortcut', 0.18, 'The one tip worth saving, in one line.'),
+      beat('cta', 'cta_or_loop', 'Close', 0.14, 'One action, or a loop back to the result.')
+    ]),
+    key_shot: Object.freeze({ describe: 'the steps ticking off one by one beside the thing they change', beats: Object.freeze(['steps', 'trap']), modules: Object.freeze(['process-steps', 'step-rail', 'checklist', 'app-stage', 'phone-stage', 'device-frame']) }),
+    first_frame: Object.freeze({ describe: 'the finished result, never a title card or step one', modules: Object.freeze(['app-stage', 'phone-stage', 'device-frame', 'photo-scene', 'object-card', 'checklist']) }),
+    avoid: Object.freeze(['a title card as the hook', 'more than three steps in a Short', 'steps told, not shown']),
+    share: Object.freeze({ kind: 'useful', rule: 'The tip the viewer saves for when they do it.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'clear, brisk, friendly' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['How to {task} in {time}', 'The step everyone gets wrong in {task}']), cover: 'the finished result with the step count' }),
+    examples: Object.freeze(['How to set up a monthly budget in three steps']),
+    notes: 'A how-to the viewer does themselves; how-its-made is for how a thing is made.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'case-study',
+    title: 'Case study',
+    version: '2026-12',
+    family: 'case-study',
+    fits: Object.freeze(['\\b(case study|teardown|what happened|how (they|it|one \\w+) (grew|went|got|made|lost)|post-?mortem)\\b', '\\b(company|shop|brand|startup|business|team|customers?|revenue|sales)\\b', '\\b(\\d+(\\.\\d+)?\\s?(%|percent|x)|doubled|tripled)\\b']),
+    media: Object.freeze(['motion', 'footage', 'demo']),
+    aspects: Object.freeze(['9:16', '1:1', '16:9']),
+    duration: Object.freeze({ min: 25, target: 40, max: 60 }),
+    script_format: 'explainer',
+    hook: Object.freeze({ template: '{who} {did the surprising result} by {changing one thing}.', rule: 'Lead with the result and who got it; hold back how.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'The result', 0.14, 'The result and who got it, as one number.'),
+      beat('before', 'promise', 'Where they were', 0.14, 'The starting point, one concrete picture.'),
+      beat('move', 'mechanism', 'The move', 0.24, 'The one change they made, shown, not described.'),
+      beat('result', 'proof', 'What happened', 0.2, 'The numbers, from the brief or evidence, with their source.'),
+      beat('share', 'share', 'The lesson', 0.16, 'The lesson the viewer can use on their own thing.'),
+      beat('cta', 'cta_or_loop', 'Close', 0.12, 'One action, or a loop back to the result.')
+    ]),
+    key_shot: Object.freeze({ describe: 'the result climbing on a chart the moment the move lands', beats: Object.freeze(['move', 'result']), modules: Object.freeze(['growth-chart', 'growth-line', 'bar-chart', 'count-up', 'trend-chart', 'stat-card']) }),
+    first_frame: Object.freeze({ describe: 'the result as a number or the thing itself (the shop, the product), never a title card', modules: Object.freeze(['count-up', 'stat-card', 'object-card', 'photo-scene', 'growth-chart']) }),
+    avoid: Object.freeze(['a title card as the hook', 'a timeline of everything that happened', 'a result without a source']),
+    share: Object.freeze({ kind: 'useful', rule: 'A lesson the viewer can apply to their own work and send to a colleague.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'confident, a storyteller with numbers' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['How {who} {got the result}', 'One change, {result}']), cover: 'the result number over the chart' }),
+    examples: Object.freeze(['How one bakery doubled its orders with a single sign']),
+    notes: 'One real example; every number from the brief or EVIDENCE.md. A made-up example needs saying so on screen.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'levels',
+    title: 'Levels',
+    version: '2026-12',
+    family: 'levels',
+    fits: Object.freeze(['\\$\\d[\\d,]*\\s*(vs\\.?|versus|to)\\s*\\$\\d|\\b(levels?|tiers?|cheap (vs|to) (expensive|luxury)|beginner (vs|to) (pro|expert))\\b', '\\b(cheap|budget|expensive|luxury|premium|beginner|pro|expert|price)\\b', '\\$\\d']),
+    media: Object.freeze(['motion', 'footage']),
+    aspects: Object.freeze(['9:16', '1:1']),
+    duration: Object.freeze({ min: 20, target: 30, max: 50 }),
+    script_format: 'short-form',
+    hook: Object.freeze({ template: '{thing} at {low}, {mid} and {high}. Only one is worth it.', rule: 'Name the tiers and promise a verdict the viewer will not guess.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'The tiers', 0.12, 'The thing and its price or skill range, and the promise of a verdict.'),
+      beat('low', 'proof', 'Level one', 0.18, 'The cheapest or easiest, with one concrete detail of what you get.'),
+      beat('mid', 'escalation', 'Level two', 0.18, 'The middle, and the one thing that changes.'),
+      beat('high', 'escalation', 'Level three', 0.18, 'The top, and whether the jump shows.'),
+      beat('verdict', 'payoff', 'Verdict', 0.14, 'Which level is worth it, from the details.'),
+      beat('share', 'share', 'The rule', 0.12, 'The rule the viewer will repeat before they buy.'),
+      beat('loop', 'cta_or_loop', 'Loop', 0.08, LOOP)
+    ]),
+    key_shot: Object.freeze({ describe: 'the tiers side by side, a bar or price rising with each level', beats: Object.freeze(['mid', 'high', 'verdict']), modules: Object.freeze(['glass-bars-3d', 'coin-stack', 'bar-chart', 'comparison-table', 'leaderboard', 'gauge-compare']) }),
+    first_frame: Object.freeze({ describe: 'the cheapest and the dearest on screen at once, never a title card', modules: Object.freeze(['object-card', 'compare', 'comparison-table', 'count-up', 'photo-scene']) }),
+    avoid: Object.freeze(['a title card as the hook', 'more than four levels', 'a verdict that is just "the expensive one"']),
+    share: Object.freeze({ kind: 'useful', rule: 'A buying rule the viewer will repeat ("past $20 you are paying for the label").' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'quick, amused, a tester with opinions' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['{low} vs {high} {thing}', '{thing} at every price, ranked']), cover: 'the cheapest and dearest side by side, prices huge' }),
+    examples: Object.freeze(['$5 vs $50 vs $500 headphones']),
+    notes: 'Three levels suit a Short. Every level needs one concrete detail, not just its price.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'question-answer',
+    title: 'Q&A',
+    version: '2026-12',
+    family: 'qa',
+    fits: Object.freeze(['\\b(q ?& ?a|faq|someone asked|you asked|reply(ing)? to|asked me|question from|a viewer asked)\\b', '\\b(why does|why do|can you|should i|is it (true|ok|safe))\\b', '\\?']),
+    media: Object.freeze(['motion', 'character', 'footage']),
+    aspects: Object.freeze(['9:16', '1:1']),
+    duration: Object.freeze({ min: 15, target: 30, max: 50 }),
+    script_format: 'short-form',
+    hook: Object.freeze({ template: '{name} asked: "{the question}". The answer is {not what they think}.', rule: 'The real question on screen in the asker\'s words, and a hint the answer surprises.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'The question', 0.16, 'The question, word for word, as it was asked.'),
+      beat('short', 'payoff', 'Short answer', 0.16, 'The answer in one sentence, straight away.'),
+      beat('why', 'mechanism', 'Why', 0.28, 'Why it is true, with one picture or number.'),
+      beat('catch', 'proof', 'The catch', 0.14, 'The exception or the part people miss.'),
+      beat('share', 'share', 'Send it', 0.16, 'The line the viewer sends to whoever asked them the same thing.'),
+      beat('cta', 'cta_or_loop', 'Ask next', 0.1, 'Invite the next question.')
+    ]),
+    key_shot: Object.freeze({ describe: 'the question on screen as it was asked, the answer building beside it', beats: Object.freeze(['hook', 'why']), modules: Object.freeze(['social-post', 'feed-frame', 'quote-card', 'speech-bubble', 'excerpt']) }),
+    first_frame: Object.freeze({ describe: 'the question itself (the comment, the message), never a title card', modules: Object.freeze(['social-post', 'feed-frame', 'quote-card', 'speech-bubble', 'cast-scene']) }),
+    avoid: Object.freeze(['a title card as the hook', 'a made-up question passed off as real', 'answering a different question']),
+    share: Object.freeze({ kind: 'useful', rule: 'An answer the viewer sends to the friend who asked them the same thing.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'warm, direct, answering a friend' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['{the question}', 'You asked: {the question}']), cover: 'the question as a comment, big' }),
+    examples: Object.freeze(['Why does my phone battery die faster in the cold?']),
+    notes: 'One question per video. A question that was not really asked is shown as an example, not as a comment.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'challenge',
+    title: 'Challenge',
+    version: '2026-12',
+    family: 'challenge',
+    fits: Object.freeze(['\\b(i tried|we tried|challenge|experiment|for \\d+ (days|weeks|months)|for (a|one) (week|month)|\\d+[- ]day)\\b', '\\b(days?|weeks?|habit|every (day|morning)|results?|stakes?)\\b']),
+    media: Object.freeze(['character', 'footage', 'motion']),
+    aspects: Object.freeze(['9:16']),
+    duration: Object.freeze({ min: 20, target: 35, max: 60 }),
+    script_format: 'story',
+    hook: Object.freeze({ template: 'I {did X} for {N days}. If I {failed}, {the stake}.', rule: 'The test, the length and what is at stake, in the first line.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'The stakes', 0.14, 'The test, how long, and what is lost if it fails.'),
+      beat('start', 'promise', 'Day one', 0.14, 'Day one, one concrete picture of the starting point.'),
+      beat('struggle', 'escalation', 'The wall', 0.22, 'The day it nearly failed, shown.'),
+      beat('result', 'payoff', 'The result', 0.22, 'The last day and the measured result, held.'),
+      beat('share', 'share', 'Would you?', 0.16, 'What the viewer should try, or the line they will argue with.'),
+      beat('loop', 'cta_or_loop', 'Loop', 0.12, LOOP)
+    ]),
+    key_shot: Object.freeze({ describe: 'a day counter racing to the end while the result changes beside it', beats: Object.freeze(['struggle', 'result']), modules: Object.freeze(['live-counter', 'progress-ring', 'month-grid', 'count-up', 'percent-fill', 'cast-scene']) }),
+    first_frame: Object.freeze({ describe: 'the challenger on day one, or the counter at zero, never a title card', modules: Object.freeze(['cast-scene', 'character-cameo', 'live-counter', 'month-grid', 'photo-scene', 'count-up']) }),
+    avoid: Object.freeze(['a title card as the hook', 'a challenge with no stake', 'a result with no measure']),
+    share: Object.freeze({ kind: 'act', rule: 'One small test the viewer can try tomorrow, or a result they will argue with.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'first person, honest, a little out of breath' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['I tried {X} for {N days}', 'Day {N}: {result}']), cover: 'day one and the last day side by side, the result as a number' }),
+    examples: Object.freeze(['I walked 10,000 steps a day for 30 days']),
+    notes: 'The stake must be real or clearly a story. The result must be measured, even if it is a flop.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'reaction',
+    title: 'Reaction',
+    version: '2026-12',
+    family: 'reaction',
+    fits: Object.freeze(['\\b(react(ing|ion)? to|responds? to|response to|stitch|hot take|this (guy|video|post|tweet) (says|claims)|someone (said|says|claims))\\b', '\\b(claims?|said|says|viral|trend|wrong|right)\\b']),
+    media: Object.freeze(['motion', 'footage']),
+    aspects: Object.freeze(['9:16']),
+    duration: Object.freeze({ min: 15, target: 30, max: 50 }),
+    script_format: 'short-form',
+    hook: Object.freeze({ template: '"{their claim}." {Half right / wrong / worse}.', rule: 'Their claim on screen first, in their words, then your verdict in three words.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'Their claim', 0.16, 'The claim, quoted or played, with your verdict.'),
+      beat('right', 'promise', 'What they get right', 0.14, 'The fair part, so the response is not a pile-on.'),
+      beat('miss', 'proof', 'What they miss', 0.28, 'The evidence they leave out, from the brief or EVIDENCE.md.'),
+      beat('take', 'payoff', 'Your take', 0.16, 'Your position, plainly.'),
+      beat('share', 'share', 'The argument', 0.16, 'The line people will argue with, grounded in the evidence.'),
+      beat('cta', 'cta_or_loop', 'Close', 0.1, 'Ask which side the viewer is on, or loop to the claim.')
+    ]),
+    key_shot: Object.freeze({ describe: 'their claim on screen, then the evidence laid over it', beats: Object.freeze(['hook', 'miss']), modules: Object.freeze(['social-post', 'feed-frame', 'quote-card', 'excerpt', 'callout-arrow', 'stat-card']) }),
+    first_frame: Object.freeze({ describe: 'their claim (the post, the quote, the clip), never a title card', modules: Object.freeze(['social-post', 'feed-frame', 'quote-card', 'excerpt', 'media-window']) }),
+    avoid: Object.freeze(['a title card as the hook', 'mocking a person instead of answering the claim', 'a clip the user has no right to use']),
+    share: Object.freeze({ kind: 'debate', rule: 'A grounded claim people will argue with, aimed at the idea, never the person.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'calm, fair, a little dry' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['"{their claim}"? Not quite', 'Responding to {the claim}']), cover: 'their claim with your verdict stamped beside it' }),
+    examples: Object.freeze(['"You need 8 glasses of water a day." Half right.']),
+    notes: 'This is the structure; a clip playing in the corner is the Reaction editing style, and only with a clip the user may use. Without one, quote the claim as text with its source.'
   })
 ]);
 

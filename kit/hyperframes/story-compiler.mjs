@@ -634,7 +634,9 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   // wrapper (#lc-feel) around every scene and the world camera (and, with
   // motion.feel.footage, the recording and the cut-out, as in Remotion), under the
   // dot wipes, the medium, the brand frame and the captions, drifts,
-  // breathes and kicks, one tl.set per frame. Without, nothing changes.
+  // breathes and kicks, one tl.set per frame. Without, nothing changes. Over a
+  // recording (a split screen) the wrapper also holds the base and the layout
+  // frame, as Remotion's feel layer does, so the frame never covers the scenes.
   const feel = isolate ? null : feelPlan(story, { windows, camera: plan, words: captionWords });
   if (feel) warnings.push(...feel.warnings);
   const feelLines = feelGsap(feel);

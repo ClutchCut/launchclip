@@ -189,7 +189,9 @@ export function resolveFeel(story) {
   const kicksOwn = own.kicks;
   const kicks = kicksOwn === false ? { ...preset.kicks, auto: false } : { ...preset.kicks, ...(isObject(kicksOwn) ? kicksOwn : {}), ...(kicksOwn === 'auto' ? { auto: true } : {}) };
   if (!named) kicks.auto = false;
-  const camera = own.footage === true || !(story?.lane === 'footage-led' || isObject(story?.base) || typeof story?.base === 'string');
+  // A split screen moves as one frame (presenter, panel and seam), so its feel camera stays on over the recording.
+  const split = story?.layout === 'split-screen' || story?.layout?.id === 'split-screen';
+  const camera = own.footage === true || split || !(story?.lane === 'footage-led' || isObject(story?.base) || typeof story?.base === 'string');
   return {
     id: preset.id, describe: preset.describe, named, base: preset.base,
     ambient: ambient ? { mode: ambient.mode ?? 'drift', scale: [...ambient.scale], shift: ambient.shift, period: [...ambient.period], ...(ambient.mode === 'step' ? { hold: [...(ambient.hold ?? FEELS.snap.ambient.hold)], move: ambient.move ?? FEELS.snap.ambient.move, creep: ambient.creep ?? (preset.ambient.mode === 'step' ? preset.ambient.creep ?? 0 : 0) } : {}) } : null,

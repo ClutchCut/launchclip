@@ -1115,7 +1115,7 @@ params:
 - enter: cut|fade|settle (default cut, settle under snappy and playful): cut lets the scene's in transition do the dressing; settle eases a 6% scale in without dipping to the background
 - exit: cut|fade (default cut)
 - callouts: [{text ≤ 36, at?, until?, emphasis?: true colours it primary}] 1–3: pills in one slot, one after another, each on screen for its reading time (0.22 s a word, at least 1.2 s)
-- position: bottom|top (default bottom): the callout slot, inside the safe zone and above the caption band
+- position: bottom|top (default bottom): the callout slot, inside the safe zone and above the caption band (in a split section, inside the panel: the footage plays in the panel beside the presenter)
 - title: string ≤ 60, what the shot shows (alt text, optional)
 events: enter, callout-<i>
 
