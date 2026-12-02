@@ -156,7 +156,7 @@ Mixed (density 0.35 to 0.5):
 ## Captions
 
 - Captions are one overlay: {"type": "captions", "style": "word-highlight" | "line" | "none"}. Use "word-highlight" whenever there is a voice, except in the footage-led lane. In the footage-led lane write {"type": "captions"} with no style or preset: the default is the quiet sentence-case quiet-accent preset with one accent word per line; name word-highlight only when the brief asks for loud captions.
-- A caption preset may replace style: {"type": "captions", "preset": "<name>"}, one of word-highlight, karaoke-fill, pop-word, seam-word, bounce, typewriter, box-highlight, underline-sweep, kinetic-stack, minimal-line, glow, outline-heavy, split-color, lower-band, word-chip, bubble, quiet-accent, kinetic-hierarchy, soft-card, tag-chips, serif-accent. With a style pack, write {"type": "captions"} and let the pack choose the preset.
+- A caption preset may replace style: {"type": "captions", "preset": "<name>"}, one of word-highlight, karaoke-fill, pop-word, seam-word, bounce, typewriter, box-highlight, underline-sweep, kinetic-stack, minimal-line, glow, outline-heavy, split-color, lower-band, word-chip, bubble, quiet-accent, kinetic-hierarchy, soft-card, tag-chips, serif-accent, selection-box. With a style pack, write {"type": "captions"} and let the pack choose the preset.
 - Modules marked "hides captions" hide them while on screen; every other module keeps them visible, so its content stays above the caption band.
 - On-screen copy is shorter than the narration; never put a whole sentence on screen.
 
@@ -462,6 +462,7 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | compares costs or token counts as piles ("$1 versus $10", "ten times the cost", "three times more tokens"): stacks of coins or token discs drop in, sized by value | coin-stack |
 | lays out a family of models or plans row by row with a score and a price ("model by model", "each tier", "on the shelf"), or places them on a price scale: trays stack in and one slides out, or cubes glide along a price rail | rack-shelf |
 | talks about a server, GPU or box running live ("one GPU", "on a single node", "it has been up for", "requests so far"): the device lands with a screen counting requests and an uptime clock | device-box |
+| explains how software connects as if it were hardware ("plugs into", "every API", "one server", "connects to", "integration", "the protocol"): one lit 3D world of devices with ports, cables that plug in (copper for the old way, glowing for the new), a module dropping into a socket and UI cards standing beside them, the camera travelling between them; run it as one scene under the whole narration with the selection-box captions | hardware-world |
 | walks through a long document, report or paper section by section, with what passed and what failed ("chapter by chapter", "page 14", "the audit found", "red flags"): sections land as a stack and each gets a check or a red flag (books, or a folder that opens, as variants) | paper-stack |
 | introduces a product family from small to large ("the small one, the mid one, the flagship", "three sizes", "light, standard and pro"): each member as a moon, earth, sun or galaxy with its name and tagline, the camera tracking across | planet-family |
 | opens a video or turns a chapter on a set of the user's own pictures and one word ("meet the range", "this is summer", "new in"): five tall picture strips flip on the beat while the word builds across them | strip-flip |
@@ -2568,6 +2569,16 @@ params:
 events: build, lock, drop
 variants: drop (default), rise, stagger
 
+### hardware-world (keeps captions)
+A full-frame lit 3D world for hardware explainers: devices on a dark grid floor under a lit horizon (a rounded box with ports and an optional socket on top, a small aluminium mini, or a rack of units with status lights) that fall in under gravity and send a luminous wave across the grid; cables that run in along a curve and plug into a port with a burst of sparks (legacy ones copper; live ones in the accent, primary ones in the brand primary, power ones amber, all glowing with beads of light running in the direction of flow); trunk cables that split at a junction into a branch per device; a module that drops into a socket; UI cut-out cards standing in the world (a glossy window of rows, a terminal typing, an odometer counter, a document with a highlighted clause, a cutaway of a device's insides with data flowing between its parts); and a camera that travels between them without ever stopping. Built to run one scene for a whole short, captions on top.
+params:
+- devices: [{id, form?: box | mini | rack, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, at?: seconds, x?, z?}] 1–10, required: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack's height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it
+- cables: [{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device's socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it
+- trunks: [{to: [device id or {device, port?}] 1–8, kind?: legacy | live | primary | power, from?: left | right | front, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, split?: {x, z}}] up to 4: one thick cable runs in to a junction (dropped in front of the devices at at, or at split) and splits into a branch per device, each plugging in after the trunk lands (default kind primary)
+- cards: [{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)
+- camera: [{at: seconds, on?, distance?: close | mid | wide, angle?: number −75–75}] 2–16: shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)
+events: build, seat, plug
+
 ### exploded-view (keeps captions)
 One object as an isometric drawing of solid parts, in four tones with a single lit accent part and ink outlines, that comes apart along its axes, holds with its labels beside it, and snaps back. Built-in objects: server, phone, battery; or a parts list.
 params:
@@ -2964,6 +2975,7 @@ params:
 - world: {kind, time?} the world the character stands in (as cast-scene)
 - enter: fade | cut (as cast-scene)
 - exit: fade | cut (as cast-scene)
+- peek: boolean: small, low in the bottom corner on its side, rising from below the frame and sinking back out (over a hardware world or a recording), the frame edge cropping it at the waist; no card, panel or shot
 events: <character>-cue-<i>
 
 ### sprite-scene (keeps captions)
@@ -3148,6 +3160,7 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | picture-hall | 2 s | 0.5 s | scene − 0.65 s | the dolly runs at one rate from the first frame to the last; nothing is timed to an event |
 | bokeh-sweep | 2 s | 0.5 s | scene − 0.65 s | the sweep crosses once about every four seconds, a whole number of times in the scene; nothing is timed to an event |
 | column-word | 2 s | 0.5 s | scene − 0.65 s | a letter starts on every beat (every half beat for five letters or more; closer in a short scene) from at, and locks solid one step later; the word drops out at dropAt, at least 0.3 s after the last letter locks |
+| hardware-world | 2 s | 0.5 s | scene − 0.65 s | a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid; a socket module seats 0.45 s after its at; a cable plugs in at at + dur, with sparks; a trunk's branches plug in one after another once the trunk lands; the camera never rests: between shots it keeps moving, and after the last it creeps forward |
 | exploded-view | 2 s | 0.5 s | scene − 0.65 s | the explode takes about 1.1 s from at, the outermost part first; the snap back takes 0.6 s and ends before the exit; needs a scene of 4 s or more |
 | layer-stack | 2 s | 0.5 s | scene − 0.65 s | the scene is at least 20 beats at params.bpm (10 s at 120); after beat 20 it holds the opening frame; hook 0–3, play 3–6, tilt 6, one layer a beat from 7, snap 16, payoff 17–19, clear by 20 |
 | scatter-plot | 2 s | 0.5 s | scene − 0.65 s | the axes draw in 0.6 s from at; each series line draws in 0.9 s on its cue; default cues follow the build 0.45–0.8 s apart and squeeze to fit the scene |

@@ -1,0 +1,322 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Hardware explainer: one rack, every agent, and the new rules",
+  "lane": "voiceover-motion",
+  "profile": "hardware-explainer",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 27.5,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0a0c0f",
+      "primary": "#3b82f6",
+      "accent": "#19e0c0",
+      "ink": "#0a0c0f",
+      "paper": "#f4f6f8"
+    },
+    "fonts": {
+      "display": "inter-tight",
+      "body": "inter",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "audio": {
+    "narration": {
+      "text": "This rack runs every agent in the office. Power comes in on one thick cable, then splits to each little machine. Requests go out on the blue lines. Each project gets five thousand free requests a day. If you need more, from April first, you pay for it. But the bigger change is the rules. Every request now has to show which agent sent it. Look inside one machine: a signing chip stamps each call before it leaves.",
+      "provider": "kokoro"
+    }
+  },
+  "overlays": [
+    {
+      "type": "captions",
+      "preset": "selection-box",
+      "position": "top"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "world",
+      "module": "hardware-world",
+      "start": 0,
+      "end": 27.5,
+      "params": {
+        "devices": [
+          {
+            "id": "rack",
+            "form": "rack",
+            "units": 5,
+            "label": "AGENT RACK",
+            "at": 0.2
+          },
+          {
+            "id": "m1",
+            "form": "mini",
+            "x": -2.4,
+            "z": 2.6,
+            "at": 2.3
+          },
+          {
+            "id": "m2",
+            "form": "mini",
+            "x": -0.8,
+            "z": 2.6,
+            "at": 2.46
+          },
+          {
+            "id": "m3",
+            "form": "mini",
+            "x": 0.8,
+            "z": 2.6,
+            "at": 2.62,
+            "tone": "primary"
+          },
+          {
+            "id": "m4",
+            "form": "mini",
+            "x": 2.4,
+            "z": 2.6,
+            "at": 2.78
+          }
+        ],
+        "trunks": [
+          {
+            "to": [
+              "m1",
+              "m2",
+              "m3",
+              "m4"
+            ],
+            "kind": "power",
+            "from": "left",
+            "at": 2.9
+          }
+        ],
+        "cables": [
+          {
+            "device": "rack",
+            "port": 1,
+            "kind": "primary",
+            "from": "right",
+            "flow": "out",
+            "at": 6.8,
+            "dur": 1.1
+          },
+          {
+            "device": "rack",
+            "port": 2,
+            "kind": "primary",
+            "from": "right",
+            "flow": "out",
+            "at": 7.1,
+            "dur": 1.1
+          },
+          {
+            "device": "rack",
+            "port": 3,
+            "kind": "primary",
+            "from": "right",
+            "flow": "out",
+            "at": 7.4,
+            "dur": 1.1
+          },
+          {
+            "device": "rack",
+            "port": 4,
+            "kind": "legacy",
+            "from": "back",
+            "at": 0.6,
+            "dur": 1.3
+          }
+        ],
+        "cards": [
+          {
+            "id": "meter",
+            "kind": "counter",
+            "title": "Free tier",
+            "near": "rack",
+            "side": "right",
+            "at": 9.0,
+            "out": 13.0,
+            "counter": {
+              "from": 0,
+              "to": 5000,
+              "label": "requests a day",
+              "dur": 1.8,
+              "at": 9.6
+            }
+          },
+          {
+            "id": "pricing",
+            "kind": "window",
+            "title": "Pricing",
+            "near": "rack",
+            "side": "left",
+            "at": 12.2,
+            "out": 15.6,
+            "lines": [
+              {
+                "text": "Plans",
+                "bold": true
+              },
+              {
+                "text": "Free: 5,000 requests a day"
+              },
+              {
+                "text": "From April 1: pay per request",
+                "highlight": true,
+                "at": 13.3
+              }
+            ]
+          },
+          {
+            "id": "term",
+            "kind": "terminal",
+            "title": "ops-agent",
+            "near": "rack",
+            "side": "right",
+            "at": 15.4,
+            "out": 20.6,
+            "lines": [
+              {
+                "text": "$ agent send --project ops"
+              },
+              {
+                "text": "checking signature\u2026",
+                "tone": "muted"
+              },
+              {
+                "text": "403 unsigned request",
+                "tone": "error",
+                "highlight": true,
+                "at": 18.6
+              }
+            ]
+          },
+          {
+            "id": "cut",
+            "kind": "cutaway",
+            "title": "mini-02",
+            "near": "m2",
+            "at": 20.8,
+            "parts": [
+              {
+                "label": "CPU"
+              },
+              {
+                "label": "SIGNING CHIP",
+                "highlight": true
+              },
+              {
+                "label": "NETWORK",
+                "tone": "ok"
+              },
+              {
+                "label": "MEMORY"
+              }
+            ]
+          }
+        ],
+        "camera": [
+          {
+            "at": 0,
+            "on": "rack",
+            "distance": "mid",
+            "angle": -22
+          },
+          {
+            "at": 2.5,
+            "on": "wide",
+            "distance": "wide",
+            "angle": -8
+          },
+          {
+            "at": 4.6,
+            "on": "m2",
+            "distance": "mid",
+            "angle": 32
+          },
+          {
+            "at": 6.6,
+            "on": "rack",
+            "distance": "close",
+            "angle": -28
+          },
+          {
+            "at": 9.4,
+            "on": "meter",
+            "distance": "mid",
+            "angle": 24
+          },
+          {
+            "at": 12.4,
+            "on": "pricing",
+            "distance": "mid",
+            "angle": -26
+          },
+          {
+            "at": 15.8,
+            "on": "term",
+            "distance": "mid",
+            "angle": 28
+          },
+          {
+            "at": 19.0,
+            "on": "wide",
+            "distance": "wide",
+            "angle": 12
+          },
+          {
+            "at": 21.2,
+            "on": "cut",
+            "distance": "close"
+          },
+          {
+            "at": 27.5,
+            "on": "cut",
+            "distance": "close",
+            "angle": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "watermark",
+      "module": "channel-watermark",
+      "track": 2,
+      "start": 0,
+      "end": 27.5,
+      "params": {
+        "name": "Signal Lab"
+      }
+    },
+    {
+      "id": "subscribe",
+      "module": "subscribe-cta",
+      "track": 3,
+      "start": 3.4,
+      "end": 8.0,
+      "params": {
+        "name": "Signal Lab",
+        "variant": "compact"
+      }
+    },
+    {
+      "id": "host",
+      "module": "character-cameo",
+      "track": 4,
+      "start": 22.8,
+      "end": 26.4,
+      "params": {
+        "character": "maya",
+        "peek": true,
+        "side": "right",
+        "pose": "wave",
+        "expression": "happy"
+      }
+    }
+  ]
+}

@@ -33,17 +33,19 @@ test('kit/remotion imports only React, Remotion, @launchclip/core, @fontsource a
   const offenders = [];
   for (const file of kitFiles()) {
     for (const specifier of importsOf(file)) {
+      if (file === 'catalog/WorldCanvas.tsx' && specifier === 'three') continue;
       if (specifier.startsWith('.') ? /(^|\/)core\//.test(specifier) : !/^(react|react\/jsx-runtime|remotion|@launchclip\/core\/[\w./-]+\.mjs|@fontsource(-variable)?\/[\w./-]+\.woff2)$/.test(specifier)) offenders.push(`${file}: ${specifier}`);
     }
   }
   assert.deepEqual(offenders, []);
 });
 
-test('no kit module needs WebGL, and the gate would say so if one did', () => {
+test('only the hardware world needs WebGL, and the gate lists it', () => {
   const webgl = kitFiles().filter((file) => importsOf(file).some((specifier) => /^(three|@remotion\/three|@react-three\/)/.test(specifier)));
   const source = readFileSync(path.join(KIT, 'webgl.ts'), 'utf8');
-  assert.deepEqual(webgl, [], 'a kit file imports three.js: list its modules in WEBGL_MODULES (kit/remotion/webgl.ts)');
-  assert.match(source, /WEBGL_MODULES: readonly string\[\] = Object\.freeze\(\[\]\)/);
+  assert.deepEqual(webgl, ['catalog/WorldCanvas.tsx'], 'a kit file imports three.js: list its modules in WEBGL_MODULES (kit/remotion/webgl.ts)');
+  assert.match(source, /WEBGL_MODULES: readonly string\[\] = Object\.freeze\(\['hardware-world'\]\)/);
+  assert.equal(json(path.join(KIT, 'package.json')).dependencies.three, json(path.join(ROOT, 'package.json')).dependencies.three);
 });
 
 test('the package root loads no font files; the kit Root and "./fonts" do', () => {

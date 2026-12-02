@@ -19,7 +19,7 @@
 import { copyFile, cp, mkdir, open, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { baseMediaStyle, deriveBoundaries, storyBase, validateStory } from './story.mjs';
 import { knownModules, placeholderModel, PLACEHOLDER_STYLE, resolveModule } from './modules.mjs';
@@ -714,7 +714,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   <meta name="viewport" content="width=${W}, height=${H}">
   <meta http-equiv="Content-Security-Policy" content="${CSP}">
   <title>${text(story.title ?? 'LaunchClip story')}</title>
-  <script src="${GSAP_SRC}"></script>
+  <script src="${GSAP_SRC}"></script>${(story.scenes ?? []).some((scene) => scene.module === 'hardware-world') ? `\n  <script>${threeScript()}</script>` : ''}
   <style>
 ${fontCss.css.split('\n').map((line) => `    ${line}`).join('\n')}
     * { box-sizing: border-box; }
@@ -1344,6 +1344,20 @@ function resolveFontFile(specifier, roots) {
 // Start every declared face loading as soon as the page parses, so the
 // renderer's document.fonts.ready wait covers faces whose text is not on
 // screen yet (captions, later scenes).
+let threeSource = null;
+/**
+ * three.js as one classic inline script that sets window.THREE, for stories
+ * with a hardware-world scene (kit/core/world3d.mjs). Inlined from the
+ * installed package (its CommonJS build), so the render needs no network.
+ */
+export function threeScript() {
+  if (threeSource === null) {
+    const file = createRequire(import.meta.url).resolve('three');
+    threeSource = `(function () { var module = {exports: {}}, exports = module.exports;\n${readFileSync(file, 'utf8').replace(/<\/script/gi, '<\\/script')}\nwindow.THREE = module.exports; })();`;
+  }
+  return threeSource;
+}
+
 export const FONT_WARMUP = 'if (document.fonts) for (const face of document.fonts) face.load().catch(() => {});';
 
 function attr(value) {

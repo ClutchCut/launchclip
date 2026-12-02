@@ -367,7 +367,8 @@ export const CAPTION_PRESETS = Object.freeze({
   // stays, plain and quiet, and the key phrase lands in a solid ink chip
   // (tag-chips) or turns serif italic in the brand colour (serif-accent).
   'tag-chips': preset({ description: 'The sentence builds word by word; key phrases land in solid chips (ink on a light brand, paper on a dark one) that wipe in as they are said.', colors: { box: 'ink', boxText: 'paper' }, font: 'body', weight: 800, size: 58, lineHeight: 1.14, case: 'as-is', letterSpacing: '-0.01em', gap: 0.24, stroke: 0, shadow: SHADOW_SOFT, word: 'tag', emphasis: true, accents: 2, maxWords: 6, maxChars: 32, entrance: 'none', exit: 'fade' }),
-  'serif-accent': preset({ description: 'The sentence builds word by word; one key word per line turns serif italic in the brand colour.', colors: { accent: 'primary' }, font: 'body', weight: 750, size: 58, lineHeight: 1.14, case: 'as-is', letterSpacing: '-0.01em', gap: 0.24, stroke: 0, shadow: SHADOW_SOFT, word: 'serif', emphasis: true, accents: 1, maxWords: 6, maxChars: 32, entrance: 'none', exit: 'fade' })
+  'serif-accent': preset({ description: 'The sentence builds word by word; one key word per line turns serif italic in the brand colour.', colors: { accent: 'primary' }, font: 'body', weight: 750, size: 58, lineHeight: 1.14, case: 'as-is', letterSpacing: '-0.01em', gap: 0.24, stroke: 0, shadow: SHADOW_SOFT, word: 'serif', emphasis: true, accents: 1, maxWords: 6, maxChars: 32, entrance: 'none', exit: 'fade' }),
+  'selection-box': preset({ description: 'Sentence case, high on the frame; the line builds word by word, each word bright as it is said then dimmed, and one key word per line held bright inside an editor selection box with corner handles.', font: 'body', weight: 700, size: 58, lineHeight: 1.12, case: 'as-is', letterSpacing: '-0.012em', gap: 0.26, stroke: 0, shadow: SHADOW_SOFT, word: 'select', emphasis: true, accents: 1, maxWords: 5, maxChars: 26, entrance: 'none', exit: 'fade', plateStyle: 'scrim' })
 });
 
 export const CAPTION_PRESET_NAMES = Object.freeze(Object.keys(CAPTION_PRESETS));
@@ -1051,6 +1052,17 @@ export function captionPlan(chunks, overlay = {}, ctx = {}) {
           }
           break;
         }
+        case 'select': {
+          // Each word arrives bright as it is said, then dims; a key word keeps its brightness inside a selection box.
+          kids.push(...(em ? [{ tag: 'span', id: `${id}-b`, cls: 'lc-cap-sel' }, { tag: 'span', id: `${id}-h1`, cls: 'lc-cap-sel-h lc-cap-sel-tl' }, { tag: 'span', id: `${id}-h2`, cls: 'lc-cap-sel-h lc-cap-sel-br' }] : []), { tag: 'span', id: `${id}-t`, cls: 'lc-cap-t', text: word.text });
+          tw(id, start, 0.1, 'power2.out', { opacity: 1, y: 0 }, { opacity: 0, y: r4(0.12 * o.size) }, false);
+          if (em) {
+            tw(`${id}-b`, onAt, 0.18, 'power3.out', { scaleX: 1 }, { scaleX: 0 }, false);
+            tw(`${id}-h1`, onAt, 0.14, 'back.out', { scale: 1 }, { scale: 0 }, false);
+            tw(`${id}-h2`, onAt + 0.12, 0.14, 'back.out', { scale: 1 }, { scale: 0 }, false);
+          } else tw(`${id}-t`, offAt, 0.18, 'power1.out', { opacity: 0.42 }, { opacity: 1 }, false);
+          break;
+        }
         case 'serif': {
           span.text = word.text;
           if (em) span.cls += ' lc-cap-serif';
@@ -1163,6 +1175,10 @@ export function captionPlanCss(o, { zones = [], format } = {}) {
     case 'chip': lines.push(`.lc-cap-w { background-color: ${C.chip}; padding: 0.06em 0.34em 0.1em; border-radius: 0.5em; box-shadow: 0 6px 18px rgba(0,0,0,.35); opacity: 0; transform-origin: 50% 50%; }`); break;
     case 'tag': lines.push('.lc-cap-w { opacity: 0; }', `.lc-cap-em { color: ${C.idle}; }`, '.lc-cap-t { position: relative; }',
       `.lc-cap-tag-b { position: absolute; left: -0.16em; right: -0.16em; top: 0.02em; bottom: -0.04em; background: ${C.box}; border-radius: 0.14em; box-shadow: 0 0.08em 0.3em rgba(0,0,0,.35); transform-origin: 0% 50%; transform: scaleX(0); }`); break;
+    case 'select': lines.push('.lc-cap-w { opacity: 0; }', '.lc-cap-t { position: relative; }', '.lc-cap-em { font-weight: 800; margin: 0 0.12em; }',
+      `.lc-cap-sel { position: absolute; left: -0.14em; right: -0.14em; top: 0.02em; bottom: 0.02em; border: 0.04em solid ${C.box}; background: color-mix(in srgb, ${C.box} 22%, transparent); transform-origin: 0% 50%; transform: scaleX(0); }`,
+      `.lc-cap-sel-h { position: absolute; width: 0.2em; height: 0.2em; border-radius: 50%; background: ${C.box}; box-shadow: 0 0 0 0.035em #ffffff; transform: scale(0); }`,
+      '.lc-cap-sel-tl { left: -0.24em; top: -0.08em; }', '.lc-cap-sel-br { right: -0.24em; bottom: -0.08em; }'); break;
     case 'serif': lines.push('.lc-cap { align-items: baseline; }', '.lc-cap-w { opacity: 0; transform-origin: 50% 80%; }',
       `.lc-cap-serif { font-family: ${o.serif ?? "'Instrument Serif', serif"}; font-style: italic; font-weight: 400; letter-spacing: 0; font-size: 1.14em; color: ${C.accent}; }`); break;
     default: break;

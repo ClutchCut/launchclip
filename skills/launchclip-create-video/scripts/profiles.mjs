@@ -92,7 +92,7 @@ export const LOOK_MEASURES = Object.freeze(['moving_sharpness_ratio', 'soft_fram
 export const COVERAGE_MEASURES = Object.freeze(['coverage', 'face_time', 'longest_undressed_seconds', 'first_visual_seconds', 'subject_effect_share', 'longest_without_reset_seconds']);
 
 const TOP = new Set(['schema', 'id', 'title', 'description', 'format', 'match', 'duration_seconds', 'references', 'provenance', 'measures', 'notes']);
-const MATCH = new Set(['lanes', 'aspects', 'platforms', 'cast', 'demo']);
+const MATCH = new Set(['lanes', 'aspects', 'platforms', 'cast', 'demo', 'named']);
 const ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -120,7 +120,7 @@ export function validateProfile(profile) {
         const list = profile.match[key];
         if (list !== undefined && (!Array.isArray(list) || !list.length || !list.every(nonEmpty))) err(`match.${key} must be a non-empty list of strings`);
       }
-      for (const key of ['cast', 'demo']) if (profile.match[key] !== undefined && typeof profile.match[key] !== 'boolean') err(`match.${key} must be true or false`);
+      for (const key of ['cast', 'demo', 'named']) if (profile.match[key] !== undefined && typeof profile.match[key] !== 'boolean') err(`match.${key} must be true or false`);
     }
   }
   validateProvenance(profile, err);
@@ -191,7 +191,8 @@ export function aspectOf(format) {
  * demo (led by product-demo scenes), id (an explicit choice: a style's or a
  * direction map's profile)}. An explicit id wins when it exists; otherwise
  * the best match by lane, then aspect, then duration, then platform; a
- * measured profile beats a seed that fits as well.
+ * measured profile beats a seed that fits as well. A profile with
+ * match.named is skipped here: only an explicit id picks it.
  * → {profile, reason} or {profile: null, reason}.
  */
 export function selectProfile(profiles, context = {}) {
@@ -208,6 +209,8 @@ export function selectProfile(profiles, context = {}) {
   for (const profile of list) {
     const match = profile.match ?? {};
     if (profile.format !== format) continue;
+    // A narrow look (one reference style) is used only when a story names it.
+    if (match.named) continue;
     if (match.lanes && context.lane && !match.lanes.includes(context.lane)) continue;
     let score = 0;
     // A profile that names the aspect beats one that takes any aspect.
