@@ -2252,7 +2252,7 @@ async function runGates(ctx, { pixels = true } = {}) {
     // The motion floors are the cadence profile's bands (a locked-off talking
     // head barely moves; a motion explainer must).
     const { profile } = gateProfile(ctx.resolved, { direction: (await readProjectDirection(ctx.project)).map, style: await stylePack(ctx), project: ctx.project });
-    const motion = await ctx.adapters.motion(ctx.out, path.join(ctx.project, PATHS.motion), { expected: cinematicMotionExpectations({ duration, width: format.width, height: format.height, profile }).expected });
+    const motion = await ctx.adapters.motion(ctx.out, path.join(ctx.project, PATHS.motion), { expected: cinematicMotionExpectations({ duration, width: format.width, height: format.height, profile, render: ctx.resolved?.meta?.edit?.render ?? null }).expected });
     renderMotion = motion;
     // The absolute stillness measures, and the worst still spans with a
     // suggested fix each, so a director can act without opening the report.

@@ -35,6 +35,12 @@ const TOUCH = 0.05;
 export const SHORT_FORM_SECONDS = 90;
 export const SHORT_FORM_HOLD = 2.5;
 
+/** The shortest main shot a profile allows: SHORT_FORM_HOLD, or a faster profile's median shot (short-motion: 2 s). */
+export function shotHold(profile) {
+  const median = Number(profile?.measures?.shot_seconds?.p50);
+  return median > 0 ? Math.min(SHORT_FORM_HOLD, median) : SHORT_FORM_HOLD;
+}
+
 /**
  * Main-track shots of a resolved short video (no recorded base) that pass
  * faster than `hold` seconds, the first one (the hook) aside: one

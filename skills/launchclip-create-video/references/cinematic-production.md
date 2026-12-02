@@ -39,6 +39,10 @@ Before the concepts, pick the structure and find a fresh angle (details in
    library skeleton fits, every concept is built on its beats, key shot and
    share line; never use one the command reports as blocked (the kit can't
    draw its key shot). When none fits, use the script format's own skeleton.
+   Its `editing_style` is what is on screen (`kit/layouts/`): one the brief
+   names ("motion graphics", "faceless animation", "greenscreen") is pinned;
+   set `"editing_style": "<id>"` in `storyboard.json` and follow its `edit`
+   block (pace, busyness, motion, sound).
 2. **Angle.** Write `ANGLE.json`: `crowded` (how this topic is usually done,
    in one sentence), `inventory` (eight to twelve concrete things only this
    subject has: its place, numbers, constraint, the objects in its world) and

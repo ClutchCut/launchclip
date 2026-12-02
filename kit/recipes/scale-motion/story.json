@@ -1,25 +1,473 @@
 {
   "schema": "launchclip.story.v1",
-  "title": "How big is a billion, in seconds",
-  "notes": "Formats tab example: Scale × Motion graphics. Silent: the words on screen carry it. No paid calls.",
+  "title": "How big is a billion?",
   "lane": "motion",
-  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 20 },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 26.7,
+    "platform": "youtube-shorts"
+  },
   "brand": {
-    "colors": { "bg": "#0b1020", "primary": "#ffcc33", "accent": "#5ee0ff", "ink": "#0b1020", "paper": "#f4f1ea" },
-    "fonts": { "display": "anton", "body": "space-grotesk", "meta": "jetbrains-mono" }
+    "colors": {
+      "bg": "#0b1020",
+      "primary": "#ffcc33",
+      "accent": "#5ee0ff",
+      "ink": "#0b1020",
+      "paper": "#f4f1ea"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
   },
   "scenes": [
-    { "id": "hook", "module": "hook-title", "start": 0, "end": 3.6,
-      "params": { "eyebrow": "One coin a second", "headline": "I give you $1 every second. When are you a millionaire?", "emphasis": [{ "text": "$1", "at": 0.5 }, { "text": "millionaire", "at": 1.9 }], "kicker": "Guess first", "kickerAt": 2.8 } },
-    { "id": "million", "module": "count-up", "start": 3.6, "end": 7.6,
-      "params": { "value": 12, "suffix": " days", "label": "to a million", "note": "1,000,000 seconds", "hit": "both", "countAt": 0.3, "countDuration": 1.4 } },
-    { "id": "keep-going", "module": "kinetic-words", "start": 7.6, "end": 10,
-      "params": { "words": [{ "text": "Now", "at": 0.1 }, { "text": "keep", "at": 0.5 }, { "text": "going", "at": 0.9, "emphasis": true }, { "text": "to a billion", "at": 1.5, "color": "accent" }] } },
-    { "id": "billion", "module": "count-up", "start": 10, "end": 14, "in": { "type": "zoom", "dur": 0.5 },
-      "params": { "value": 32, "suffix": " years", "label": "to a billion", "note": "1,000,000,000 seconds", "hit": "both", "countAt": 0.3, "countDuration": 1.6 } },
-    { "id": "gap", "module": "coin-stack", "start": 14, "end": 17.6,
-      "params": { "title": "Seconds to get there", "stacks": [{ "label": "Million", "value": 1 }, { "label": "Billion", "value": 1000 }], "per": 100, "highlight": 1, "callout": { "text": "×1,000", "stack": 1 }, "variant": "coins" } },
-    { "id": "share", "module": "kinetic-words", "start": 17.6, "end": 20,
-      "params": { "words": [{ "text": "12 days", "at": 0.1 }, { "text": "vs", "at": 0.6 }, { "text": "32 years", "at": 1.0, "emphasis": true, "color": "accent" }] } }
-  ]
+    {
+      "id": "s1",
+      "module": "count-up",
+      "start": 0,
+      "end": 2.2,
+      "energy": 3,
+      "params": {
+        "value": 1,
+        "from": 0,
+        "prefix": "$",
+        "suffix": " a sec",
+        "label": "When are you a millionaire?",
+        "hit": "both",
+        "countAt": 0.02,
+        "countDuration": 0.35,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "module": "drop-grid",
+      "start": 2.2,
+      "end": 4.35,
+      "energy": 2,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      },
+      "params": {
+        "count": 4,
+        "times": [
+          0.5,
+          0.8,
+          1.1,
+          1.4
+        ],
+        "counter": {
+          "prefix": "$"
+        },
+        "title": "Guess: days? months? years?",
+        "variant": "coins",
+        "columns": 4,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "module": "count-up",
+      "start": 4.35,
+      "end": 5.5,
+      "energy": 3,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "#ffcc33"
+      },
+      "params": {
+        "value": 12,
+        "suffix": " days",
+        "label": "to a million",
+        "note": "1,000,000 seconds",
+        "hit": "both",
+        "countAt": 0.02,
+        "countDuration": 0.3,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "module": "kinetic-words",
+      "start": 5.5,
+      "end": 6.9,
+      "energy": 2,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "left"
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Not even",
+            "at": 0.1
+          },
+          {
+            "text": "2 weeks",
+            "at": 0.62,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "module": "live-counter",
+      "start": 6.9,
+      "end": 9.4,
+      "energy": "build",
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#ffcc33",
+        "cover": 1
+      },
+      "params": {
+        "from": 1000000,
+        "to": 1000000000,
+        "label": "keep going",
+        "pace": "accelerate",
+        "format": {
+          "style": "currency",
+          "currency": "USD",
+          "compact": true
+        },
+        "milestones": [
+          10000000,
+          100000000
+        ],
+        "tone": "primary",
+        "at": 0.5,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "module": "count-up",
+      "start": 9.4,
+      "end": 10.75,
+      "energy": 3,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "accent"
+      },
+      "params": {
+        "value": 32,
+        "suffix": " years",
+        "label": "to a billion",
+        "note": "1,000,000,000 seconds",
+        "hit": "both",
+        "countAt": 0.02,
+        "countDuration": 0.3,
+        "color": "accent",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "module": "kinetic-words",
+      "start": 10.75,
+      "end": 13.25,
+      "energy": 2,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "right"
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Same $1",
+            "at": 0.1,
+            "emphasis": true
+          },
+          {
+            "text": "Same second",
+            "at": 1.5,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s8",
+      "module": "month-grid",
+      "start": 13.25,
+      "end": 15.25,
+      "energy": 2,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      },
+      "params": {
+        "from": "2026-07-06",
+        "days": 12,
+        "title": "A million: 12 days",
+        "marks": [
+          {
+            "day": 12,
+            "label": "$1M",
+            "tone": "primary"
+          }
+        ],
+        "fillAt": 0.7,
+        "tone": "accent",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "module": "unit-grid",
+      "start": 15.25,
+      "end": 17.6,
+      "energy": 2,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "#ffcc33"
+      },
+      "params": {
+        "count": 32,
+        "icon": "calendar",
+        "title": "32 years",
+        "groups": [
+          {
+            "count": 16,
+            "label": "your life",
+            "tone": "accent"
+          },
+          {
+            "count": 16,
+            "label": "again",
+            "tone": "primary"
+          }
+        ],
+        "at": 0.5,
+        "splitAt": 2.0,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "module": "count-up",
+      "start": 17.6,
+      "end": 19.6,
+      "energy": 3,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26,
+        "direction": "left"
+      },
+      "params": {
+        "value": 1000,
+        "prefix": "×",
+        "label": "a billion over a million",
+        "hit": "both",
+        "countAt": 0.1,
+        "countDuration": 0.5,
+        "color": "primary",
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "module": "compare",
+      "start": 19.6,
+      "end": 22.3,
+      "energy": 3,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#ffcc33",
+        "cover": 1
+      },
+      "params": {
+        "variant": "versus",
+        "left": {
+          "title": "12 days",
+          "items": [
+            "a million"
+          ]
+        },
+        "right": {
+          "title": "32 years",
+          "items": [
+            "a billion"
+          ]
+        },
+        "at": 0.05,
+        "rect": {
+          "x": 90,
+          "y": 365,
+          "width": 840,
+          "height": 760
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "module": "end-card",
+      "start": 22.3,
+      "end": 26.7,
+      "energy": 2,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.4,
+        "color": "accent"
+      },
+      "params": {
+        "layout": "last-line",
+        "headline": "Send this to someone who thinks a billion is just a big million"
+      }
+    }
+  ],
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.04,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "camera": {
+    "mode": "cuts",
+    "kicks": [
+      {
+        "at": 0.74
+      },
+      {
+        "at": 2.92
+      },
+      {
+        "at": 6.29
+      },
+      {
+        "at": 8.06
+      },
+      {
+        "at": 12.34
+      },
+      {
+        "at": 14.03
+      },
+      {
+        "at": 15.98
+      },
+      {
+        "at": 18.59
+      },
+      {
+        "at": 21.14
+      },
+      {
+        "at": 23.55
+      },
+      {
+        "at": 25.17
+      }
+    ]
+  },
+  "frame": {
+    "counter": {
+      "label": "YOUR MONEY",
+      "steps": [
+        {
+          "start": 0.5,
+          "text": "$1"
+        },
+        {
+          "start": 4.5,
+          "text": "$1M"
+        },
+        {
+          "start": 9.5,
+          "text": "$1B"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "text": "$1 a second: 10^6 s ≈ 11.6 days, 10^9 s ≈ 31.7 years",
+        "scene": "s9"
+      }
+    ]
+  },
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "primary"
+    }
+  },
+  "editing_style": "motion-graphics",
+  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls."
 }

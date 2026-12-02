@@ -152,6 +152,12 @@ when its needs are met or can be captured. The storyboard's capture list
 reads it, so a cutout recipe asks for "you, to camera, plain wall behind".
 `status` is `ready`, `partial` or `planned`, and the Formats page shows it.
 
+A style named in the prompt by title or alias pins it (`src/editing_style.js`):
+`make` records it as `story.editing_style` and plans against the style's own
+cadence profile, and `launchclip skeletons choose` reports the same choice
+for the skills. Its `edit` block (pace, busyness, motion, sound) is the
+binding spec the tool applies and checks.
+
 | Layout | Definition | Aliases | Needs | Status |
 |---|---|---|---|---|
 | Talking head | You to camera, captions, little else. | yap, A-roll, room yap, car yap | recording | ready (`short-talking-head`) |

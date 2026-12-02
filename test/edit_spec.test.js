@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { applyEditingStyle, editFindings, editSpec } from "@launchclip/core/edit-spec.mjs";
+import { feelErrors } from "@launchclip/core/feel.mjs";
 import { GRAMMAR_NAMES } from "@launchclip/core/grammar.mjs";
 import { STORY_CAMERA_MODES } from "@launchclip/core/story.mjs";
 import { TRANSITION_TYPES } from "@launchclip/core/transitions.mjs";
@@ -91,9 +92,7 @@ test("every editing style's spec names only what the kit has", async () => {
     for (const key of Object.keys(edit.pace ?? {})) assert.ok(paceKeys.has(key), where(`pace.${key}`));
     const { motion = {}, sound = {}, busyness = {} } = edit;
     for (const grammar of [motion.grammar, ...(motion.grammars ?? [])].filter(Boolean)) assert.ok(GRAMMAR_NAMES.includes(grammar), where(grammar));
-    // A feel is a preset name or the story's object form ({preset, ambient?, kicks?}).
-    const feel = typeof motion.feel === "object" ? motion.feel?.preset : motion.feel;
-    if (motion.feel) assert.ok(["kinetic", "snap", "steady"].includes(feel), where(JSON.stringify(motion.feel)));
+    if (motion.feel) assert.deepEqual(feelErrors(motion.feel), [], where("motion.feel"));
     if (motion.camera) assert.ok(STORY_CAMERA_MODES.includes(motion.camera), where(motion.camera));
     for (const type of motion.transitions ?? []) assert.ok(TRANSITION_TYPES.includes(type), where(type));
     for (const name of motion.entrances ?? []) assert.ok(entrances.has(name), where(name));

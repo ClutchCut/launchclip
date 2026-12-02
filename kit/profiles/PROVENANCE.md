@@ -53,7 +53,7 @@ Short motion: motion, 5–60 s, 9:16.
 
 - Provenance: seed
 - References: 0
-- Note: Seed ranges, not measured: set conservatively wide from the RFC placeholders and the current gate floors until a reference set is measured with launchclip profile measure. Treat the bands as guard rails, not targets to tune to. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format.
+- Note: Seed ranges; the render bands (still share, longest still, camera moves, hard changes) were tightened on 2026-12-02 to a fast short-form reel we rate highly (30 fps, 72×128 grey: 1.8% near-still frame pairs, longest still 0.1 s, about 3 hard changes a second, a whole-frame camera move about every 3 s). Its measurements are not stored as a reference yet, so this stays a seed: launchclip profile measure <folder> --replace short-motion --rights … replaces it with a measured one. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format. Motion graphics' own pace is its edit spec (kit/layouts/motion-graphics.json).
 
 ## short-talking-head
 
