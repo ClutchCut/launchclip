@@ -71,6 +71,14 @@ Short talking head: footage-led, 5–60 s, 9:16.
 - References: 0
 - Note: Seed ranges, not measured: set conservatively wide from the RFC placeholders and the current gate floors until a reference set is measured with launchclip profile measure. Treat the bands as guard rails, not targets to tune to. face_time p90 0.85: a short that never cuts away from the presenter reads as static; lines that name something the viewer could see cut to full-frame inserts. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format.
 
+## split-screen-reel
+
+Split screen reel: footage-led, 5–60 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges, not measured: short-talking-head's bands, except coverage and face time. A split screen dresses its panel the whole time and keeps the presenter in view most of it, so coverage runs to 100% (p10 0.6) and face time to 100% (p10 0.35: full-frame inserts and two-things-compared scenes hide the presenter). Ties with short-talking-head in automatic selection and loses (file order), so only a story with the Split screen editing style gets it.
+
 ## story-characters
 
 Story with characters: characters, 20–180 s, 16:9 or 9:16.

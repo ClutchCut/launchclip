@@ -56,7 +56,7 @@ export function resolveProfile(value, { projectDir = process.cwd() } = {}) {
  * product-demo scenes fill at least 40% of the runtime is demo-led.
  */
 export function profileForStory(story, { profile = null, direction = null, style = null, projectDir = process.cwd() } = {}) {
-  const explicit = profile ?? direction?.profile ?? styleProfile(style) ?? story?.profile ?? null;
+  const explicit = profile ?? direction?.profile ?? styleProfile(style) ?? story?.profile ?? story?.meta?.edit?.profile ?? null;
   if (explicit && typeof explicit === "object") {
     const check = validateProfile(explicit);
     if (!check.ok) throw new Error(`the style's cadence profile is invalid:\n- ${check.errors.join("\n- ")}`);

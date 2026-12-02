@@ -13,11 +13,11 @@ import { backgroundContrastFindings } from "@launchclip/core/backgrounds.mjs";
 import { paleSurfaceFindings } from "@launchclip/core/palette.mjs";
 import { driftExtent, sceneDrift } from "@launchclip/core/ambient.mjs";
 import { emptyPlates, sceneWindows } from "@launchclip/core/transitions.mjs";
-import { storyBase } from "@launchclip/core/story.mjs";
+import { storyBase, storyLayout } from "@launchclip/core/story.mjs";
 import { brandFrameLayout, intersectRects } from "@launchclip/core/brand-frame.mjs";
 import { checkBehindText, checkSubjectFace, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectLocator } from "@launchclip/core/subject-layer.mjs";
 import { layoutCaptionZones } from "@launchclip/core/cast-captions.mjs";
-import { CUTOUT, cutoutNeeds, layoutGeometry, layoutPlan, layoutStateAt, storySections, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
+import { CUTOUT, SPLIT, cutoutNeeds, layoutGeometry, layoutPlan, layoutStateAt, sceneSection, storySections, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
 import { probeFullFrameMedia } from "./media_presence.js";
 import { textBlockFindings } from "./text_blocks.js";
 
@@ -198,6 +198,7 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   let cutout = [];
   try { cutout = await cutoutFindings(project, resolved, warnings); }
   catch (error) { warnings.push(`cutout presenter check skipped: ${error.message}`); }
+  cutout.push(...splitFindings(resolved));
   const frameFindings = brandFrameFindings(resolved, elements, canvas);
   // Background contrast (kit/core/backgrounds.mjs): caption and panel text
   // against every tone the story's background kind lays over bg.
@@ -438,6 +439,30 @@ export async function cutoutFindings(projectDir, resolved, warnings = []) {
     if (!seen) warnings.push(`cutout presenter check: no head was measured in ${section.id} (its matte has no subject.json); the band is not checked`);
     if (worst) findings.push({ rule: "cutout-presenter", severity: "error", ids: [section.id], at: Math.round(worst.t * 1000) / 1000,
       detail: `${section.id}: the presenter takes ${pct(worst.presenter)} of the frame's height at ${Math.round(worst.t * 100) / 100} s, but their band is ${pct(share)}; ${worst.off > 0 ? "they cover the scenes above it" : "they are too small to read"}. Check the matte's subject.json, or set the layout's share` });
+  }
+  return findings;
+}
+
+// Split screen delivered (docs/FORMATS_CATALOGUE_RFC.md §9): two regions
+// are on screen. In each of a split-screen story's split sections (stacked,
+// split-left, split-right) a scene fills the panel; a panel left bare for
+// more than SPLIT_EMPTY seconds is an error, since the frame is then half a
+// talking head and half flat colour.
+export const SPLIT_EMPTY = 1;
+export function splitFindings(resolved) {
+  if (storyLayout(resolved)?.id !== SPLIT) return [];
+  const findings = [];
+  const scenes = (resolved.scenes ?? []).filter((scene) => Number.isFinite(Number(scene?.start)) && Number.isFinite(Number(scene?.end)));
+  for (const section of storySections(resolved).filter((entry) => ["stacked", "split-left", "split-right"].includes(entry.layout))) {
+    const held = scenes.filter((scene) => sceneSection([section], Number(scene.start), Number(scene.end)) === section).map((scene) => [Math.max(section.start, Number(scene.start)), Math.min(section.end, Number(scene.end))]).sort((a, b) => a[0] - b[0]);
+    let clock = section.start;
+    const gaps = [];
+    for (const [from, to] of [...held, [section.end, section.end]]) {
+      if (from - clock > SPLIT_EMPTY + 1e-6) gaps.push([clock, from]);
+      clock = Math.max(clock, to);
+    }
+    for (const [from, to] of gaps) findings.push({ rule: "split-screen", severity: "error", ids: [section.id], at: Math.round(from * 1000) / 1000,
+      detail: `${section.id}: the panel beside the presenter is empty from ${Math.round(from * 100) / 100} to ${Math.round(to * 100) / 100} s; put a scene in it (footage, a module), or give that line its own layout (a scene's layout: "full" or "insert")` });
   }
   return findings;
 }
