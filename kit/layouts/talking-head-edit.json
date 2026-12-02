@@ -86,6 +86,20 @@
     "sound": {
       "sfx": "every-hit",
       "music": "house"
+    },
+    "render": {
+      "still_share": {
+        "max": 0.1
+      },
+      "longest_still": {
+        "max": 0.35
+      },
+      "camera_moves_per_min": {
+        "min": 10
+      },
+      "big_changes_per_second": {
+        "min": 1
+      }
     }
   }
 }
