@@ -35,5 +35,7 @@ export const needsCapture = (card) => Boolean(card?.capture && !card.capture.opt
 
 /** "To capture": how many cards are left, and whether a card shows with the filter on or off. */
 export function captureFilter(cards, on) {
-  return { left: (cards ?? []).filter(needsCapture).length, shows: (card) => !on || needsCapture(card) };
+  // A filmed line split into several cards (one a sentence) is one capture: count each scene or B-roll shot once.
+  const left = new Set((cards ?? []).filter(needsCapture).map((card) => card.capture.scene ? `scene:${card.capture.scene}` : card.capture.broll ? `broll:${card.capture.broll}` : `card:${card.id}`)).size;
+  return { left, shows: (card) => !on || needsCapture(card) };
 }
