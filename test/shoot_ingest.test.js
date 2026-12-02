@@ -114,3 +114,20 @@ test("shoot ingest, assign and status from the command line", async () => {
   await assert.rejects(runCli(["shoot", "assign", dir, vague.id, "--mark", "great"], io), /a take is marked good, redo, pickup/);
   await assert.rejects(runCli(["shoot", "ingest", dir, path.join(dir, "nowhere")], io), /is not a folder: put the files from your camera in it/);
 });
+
+test("a Screen + camera shoot: one long recording is cut into its scenes, and the webcam file beside it goes with it, lined up by sound", async () => {
+  const said = { "obs-screen.mkv": "Most people overfeed in winter. Here is what the scales told us after ninety days. Weigh the hay, don't guess it.", "obs-webcam.mkv": "" };
+  const dir = await block(said);
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  await writeFile(path.join(dir, PLAN_FILE), JSON.stringify(plan));
+  const calls = [], lined = [];
+  await ingestFootage(dir, {}, { ...adapters(calls, said), audioOffset: async (screen, camera) => { lined.push([path.basename(screen), path.basename(camera)]); return { offset: -0.25, confidence: 0.8 }; } });
+  // The webcam is never transcribed or sorted as a take of its own.
+  assert.deepEqual(calls, ["obs-screen.mkv"]);
+  assert.deepEqual(lined, [["obs-screen.mkv", "obs-webcam.mkv"]]);
+  const { takes } = await readTakes(dir);
+  assert.ok(takes.length >= 2 && takes.every((take) => take.file === "footage/obs-screen.mkv"), JSON.stringify(takes));
+  assert.deepEqual([...new Set(takes.flatMap((take) => take.scenes))].sort(), ["s1", "s2", "s3"]);
+  assert.ok(takes.every((take) => take.camera?.file === "footage/obs-webcam.mkv" && take.camera.offset === -0.25));
+});

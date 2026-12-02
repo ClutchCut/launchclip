@@ -187,10 +187,11 @@ async function composedTakes(entry, adapters, aspect) {
   await mkdir(dir, { recursive: true });
   const out = [];
   for (const segment of entry.segments) {
-    const file = path.join(dir, `${segment.take}.mp4`);
+    // Composed once a recording: the scenes of a one-take recording are spans of the same file, cut by join.
+    const file = path.join(dir, `${path.basename(path.dirname(segment.file))}-${path.basename(segment.file).replace(/\.[^.]+$/, "")}.mp4`);
     const made = await stat(file).then((info) => info.mtimeMs, () => 0);
     const sources = await Promise.all([segment.file, segment.camera?.file].filter(Boolean).map((source) => stat(source).then((info) => info.mtimeMs)));
-    if (!(made > Math.max(...sources))) await (adapters.compose ?? composeScreenCamera)({ screen: segment.file, camera: segment.camera?.file ?? null, offset: segment.camera?.offset ?? 0, out: file, aspect: aspect === "9:16" ? "9:16" : "16:9" }, { head: (camera) => (adapters.subjectHead ?? subjectHead)(camera) });
+    if (!(made > Math.max(...sources)) && !out.some((done) => done.file === file)) await (adapters.compose ?? composeScreenCamera)({ screen: segment.file, camera: segment.camera?.file ?? null, offset: segment.camera?.offset ?? 0, out: file, aspect: aspect === "9:16" ? "9:16" : "16:9" }, { head: (camera) => (adapters.subjectHead ?? subjectHead)(camera) });
     out.push({ ...segment, file });
   }
   return out;
