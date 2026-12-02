@@ -37,6 +37,7 @@
         "walkthrough"
       ],
       "backed_by": [
+        "tutorial",
         "how-its-made"
       ]
     },
@@ -47,7 +48,9 @@
       "aliases": [
         "teardown"
       ],
-      "backed_by": []
+      "backed_by": [
+        "case-study"
+      ]
     },
     {
       "id": "a-vs-b",
@@ -83,7 +86,9 @@
         "$1 vs $100",
         "tiers"
       ],
-      "backed_by": []
+      "backed_by": [
+        "levels"
+      ]
     },
     {
       "id": "scale",
@@ -154,7 +159,9 @@
         "faq",
         "reply to comment"
       ],
-      "backed_by": []
+      "backed_by": [
+        "question-answer"
+      ]
     },
     {
       "id": "personal-story",
@@ -202,7 +209,9 @@
         "stitch",
         "hot take"
       ],
-      "backed_by": []
+      "backed_by": [
+        "reaction"
+      ]
     },
     {
       "id": "challenge",
@@ -212,7 +221,9 @@
         "experiment",
         "i tried"
       ],
-      "backed_by": []
+      "backed_by": [
+        "challenge"
+      ]
     }
   ]
 }

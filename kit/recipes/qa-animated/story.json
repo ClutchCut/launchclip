@@ -1,0 +1,697 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Why does my phone die in the cold?",
+  "editing_style": "animated-explainer",
+  "lane": "motion",
+  "skeleton": {
+    "id": "question-answer",
+    "version": "2026-12"
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 28.97,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0f1b2b",
+      "primary": "#7fd4ff",
+      "accent": "#ffd166",
+      "ink": "#0f1b2b",
+      "paper": "#f2f7fb"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "outfit",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "world": {
+    "kind": "mountains",
+    "time": "day",
+    "depth": true
+  },
+  "cast": {
+    "style": "soft-shade",
+    "characters": [
+      {
+        "id": "kenji",
+        "acting": "lively"
+      }
+    ]
+  },
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.0,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          2.4
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 0.525
+      },
+      {
+        "at": 2.22
+      },
+      {
+        "at": 2.9
+      },
+      {
+        "at": 5.24
+      },
+      {
+        "at": 7.24
+      },
+      {
+        "at": 9.04
+      },
+      {
+        "at": 10.58
+      },
+      {
+        "at": 12.7
+      },
+      {
+        "at": 14.52
+      },
+      {
+        "at": 15.46
+      },
+      {
+        "at": 18.03
+      },
+      {
+        "at": 19.69
+      },
+      {
+        "at": 20.68
+      },
+      {
+        "at": 22.87
+      },
+      {
+        "at": 24.55
+      },
+      {
+        "at": 25.52
+      },
+      {
+        "at": 27.18
+      }
+    ]
+  },
+  "cover": {
+    "text": "Why phones die in the cold",
+    "frame": 2.035
+  },
+  "scenes": [
+    {
+      "id": "a",
+      "module": "social-post",
+      "start": 0,
+      "end": 2.85,
+      "energy": 3,
+      "params": {
+        "platform": "threads",
+        "name": "Viewer",
+        "handle": "@example.viewer",
+        "demo": true,
+        "text": "why does my phone die in the cold??",
+        "highlight": [
+          {
+            "text": "die",
+            "at": 1.425
+          },
+          {
+            "text": "cold??",
+            "at": 2.035
+          }
+        ],
+        "focus": true,
+        "focusAt": 2.22,
+        "at": 0,
+        "rect": {
+          "x": 80,
+          "y": 420,
+          "width": 860,
+          "height": 640
+        }
+      },
+      "hits": [
+        {
+          "at": 0.525,
+          "event": "asked",
+          "cue": "pop"
+        },
+        {
+          "at": 1.425,
+          "event": "highlight",
+          "cue": "swipe"
+        },
+        {
+          "at": 2.035,
+          "event": "highlight-2",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "module": "cast-scene",
+      "start": 2.85,
+      "end": 7.188,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "set": "phone",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "kenji",
+            "pose": "stand",
+            "expression": "surprised",
+            "cues": [
+              {
+                "at": 0.725,
+                "pose": "shrug",
+                "expression": "confused",
+                "shot": "close"
+              },
+              {
+                "at": 1.354,
+                "pose": "point",
+                "expression": "excited"
+              },
+              {
+                "at": 2.474,
+                "pose": "think",
+                "expression": "thinking"
+              },
+              {
+                "at": 3.344,
+                "pose": "facepalm",
+                "expression": "frustrated",
+                "shot": "close"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 4.204,
+          "event": "charge",
+          "cue": "chime"
+        },
+        {
+          "at": 6.194,
+          "event": "fast",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "b1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 2.85,
+      "end": 5.244,
+      "params": {
+        "words": [
+          {
+            "text": "NOT",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "LOST",
+            "at": 1.195,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 400
+        }
+      }
+    },
+    {
+      "id": "b2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 5.244,
+      "end": 7.188,
+      "params": {
+        "words": [
+          {
+            "text": "CAN'T GET",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "IT OUT",
+            "at": 0.605,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 400
+        }
+      }
+    },
+    {
+      "id": "c",
+      "module": "percent-fill",
+      "start": 7.188,
+      "end": 10.525,
+      "energy": 3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "variant": "battery",
+        "value": 80,
+        "label": "inside the battery",
+        "sub": "ions carry the charge",
+        "at": 0.1,
+        "tone": "accent"
+      },
+      "hits": [
+        {
+          "at": 8.613,
+          "event": "ions",
+          "cue": "tick"
+        },
+        {
+          "at": 9.303,
+          "event": "across",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "module": "cast-scene",
+      "start": 10.525,
+      "end": 12.645,
+      "energy": 2,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.3
+      },
+      "params": {
+        "set": "standing",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "kenji",
+            "pose": "arms-crossed",
+            "expression": "worried",
+            "cues": [
+              {
+                "at": 0.305,
+                "pose": "slump",
+                "expression": "frustrated",
+                "shot": "close"
+              },
+              {
+                "at": 1.155,
+                "pose": "shrug",
+                "expression": "deadpan"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 10.525,
+          "event": "cold",
+          "cue": "thud"
+        },
+        {
+          "at": 11.68,
+          "event": "syrup",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "d1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 10.525,
+      "end": 12.645,
+      "params": {
+        "words": [
+          {
+            "text": "SLOW",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "LIKE SYRUP",
+            "at": 1.155,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 400
+        }
+      }
+    },
+    {
+      "id": "e",
+      "module": "count-up",
+      "start": 12.645,
+      "end": 15.414,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "value": 3.4,
+        "from": 4.2,
+        "decimals": 1,
+        "suffix": " V",
+        "label": "battery voltage in the cold",
+        "hit": "both",
+        "countAt": 1.134,
+        "countDuration": 0.6,
+        "color": "accent"
+      },
+      "hits": [
+        {
+          "at": 14.164,
+          "event": "hit",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "module": "percent-fill",
+      "start": 15.414,
+      "end": 17.975,
+      "energy": 3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "variant": "battery",
+        "value": 30,
+        "label": "shuts off at",
+        "at": 0.1,
+        "tone": "#ff5a5a"
+      },
+      "hits": [
+        {
+          "at": 15.654,
+          "event": "panics",
+          "cue": "error-buzz"
+        },
+        {
+          "at": 16.449,
+          "event": "off",
+          "cue": "thud"
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "module": "cast-scene",
+      "start": 17.975,
+      "end": 22.819,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "set": "phone",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "kenji",
+            "pose": "stand",
+            "expression": "focused",
+            "cues": [
+              {
+                "at": 0.818,
+                "pose": "stretch",
+                "expression": "happy"
+              },
+              {
+                "at": 1.334,
+                "pose": "cheer",
+                "expression": "delighted",
+                "shot": "close"
+              },
+              {
+                "at": 2.786,
+                "pose": "point",
+                "expression": "side-eye"
+              },
+              {
+                "at": 3.732,
+                "pose": "arms-crossed",
+                "expression": "deadpan",
+                "shot": "close"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 19.309,
+          "event": "back",
+          "cue": "chime"
+        },
+        {
+          "at": 20.761,
+          "event": "never",
+          "cue": "tape-stop"
+        }
+      ]
+    },
+    {
+      "id": "g1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 17.975,
+      "end": 20.681,
+      "params": {
+        "words": [
+          {
+            "text": "WARM IT",
+            "at": 0.619,
+            "emphasis": true
+          },
+          {
+            "text": "IT COMES BACK",
+            "at": 1.267,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 460
+        }
+      }
+    },
+    {
+      "id": "g2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 20.681,
+      "end": 22.819,
+      "params": {
+        "words": [
+          {
+            "text": "NEVER",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "FROZEN",
+            "at": 1.026,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 460
+        }
+      }
+    },
+    {
+      "id": "h",
+      "module": "compare",
+      "start": 22.819,
+      "end": 25.473,
+      "energy": 3,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.3
+      },
+      "params": {
+        "variant": "verdict",
+        "mode": "columns",
+        "left": {
+          "title": "Your bag",
+          "items": [
+            "cold"
+          ]
+        },
+        "right": {
+          "title": "Inside pocket",
+          "items": [
+            "body-warm"
+          ]
+        },
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 23.345,
+          "event": "pocket",
+          "cue": "pop"
+        },
+        {
+          "at": 24.554,
+          "event": "bag",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "i",
+      "module": "cast-scene",
+      "start": 25.473,
+      "end": 28.97,
+      "energy": 2,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "set": "standing",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "kenji",
+            "pose": "point",
+            "expression": "happy",
+            "cues": [
+              {
+                "at": 0.255,
+                "pose": "wave",
+                "expression": "excited",
+                "shot": "close"
+              },
+              {
+                "at": 1.875,
+                "pose": "point-self",
+                "expression": "wink"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 25.728,
+          "event": "ask",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "i1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 25.473,
+      "end": 28.97,
+      "params": {
+        "words": [
+          {
+            "text": "GOT A",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "QUESTION?",
+            "at": 1.405,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 400
+        }
+      }
+    }
+  ],
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "primary"
+    }
+  },
+  "notes": "Formats tab example: Q&A × Animated explainer. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed ducked under the voice and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+}
