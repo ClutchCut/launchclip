@@ -8,6 +8,7 @@ import { assignSpeakers, stretches } from "../src/subject/speakers.js";
 import { loadEditingStyle } from "../src/editing_style.js";
 import { checkLayoutProject } from "../src/layout_check.js";
 import { RECIPES_DIR } from "../src/studio/catalogue.js";
+import { readExamples } from "../src/studio/examples.js";
 import path from "node:path";
 import { readFile, stat } from "node:fs/promises";
 
@@ -107,6 +108,7 @@ test("the Podcast clip starter recipe is a project that passes the layout check,
   assert.ok(story.overlays.some((overlay) => overlay.type === "captions" && overlay.speakers));
   const report = await checkLayoutProject(dir, { story });
   assert.equal(report.status, "passed", JSON.stringify(report.findings.filter((finding) => finding.severity === "error")));
-  const example = await stat(path.join(dir, "example.mp4"));
-  assert.ok(example.size > 500_000 && example.size < 4.5 * 1024 * 1024, `example.mp4 is ${example.size} bytes`);
+  // The example video is published on the examples release, not kept in git (kit/recipes/examples.json).
+  const example = readExamples().videos["story-podcast"];
+  assert.ok(example && example.bytes > 500_000 && example.bytes < 4.5 * 1024 * 1024, `story-podcast example: ${JSON.stringify(example)}`);
 });

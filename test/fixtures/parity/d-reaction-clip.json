@@ -1,0 +1,56 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "title": "Catalogue D parity: reaction-clip",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 4
+    },
+    "brand": {
+      "colors": {
+        "bg": "#0b1116",
+        "primary": "#5fc4c4",
+        "accent": "#e8b04a",
+        "ink": "#0b1116",
+        "paper": "#f2eee6"
+      },
+      "fonts": {
+        "display": "anton",
+        "body": "space-grotesk",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "scenes": [
+      {
+        "id": "el",
+        "module": "reaction-clip",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "media": {
+            "src": "assets/testsrc.mp4",
+            "sourceStart": 0
+          },
+          "rights": "own",
+          "credit": "clip: test source",
+          "rect": {
+            "x": 80,
+            "y": 688,
+            "width": 860,
+            "height": 470
+          },
+          "pauses": [
+            {
+              "at": 1.5,
+              "until": 2.5
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "sceneId": "el"
+}

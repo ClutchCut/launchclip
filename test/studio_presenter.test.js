@@ -6,6 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { hasExample } from "../src/studio/examples.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 import { RECIPES_DIR, catalogue, presenterFile, presenterMatte, presenterStatus, withPresenter } from "../src/studio/catalogue.js";
 import { PHOTO_SECONDS, PRESENTER_SIZE, makePresenter, resetPresenter } from "../src/studio/presenter.js";
@@ -32,8 +33,8 @@ test("the presenter cards are the editing styles filmed on a person, and they pl
   const cutout = formats.find((item) => item.id === "myth-cutout");
   assert.equal(cutout.sample.type, "video", "without a presenter: the rendered example");
   assert.deepEqual([cutout.presenterSample.type, cutout.presenterSample.url, cutout.presenterSample.presenter, cutout.presenterSample.sound], ["frame", "/sample/recipe/myth-cutout.html", true, true]);
-  // No example video, so no sound to play under you.
-  assert.equal(formats.find((item) => item.id === "notes-breakdown").presenterSample.sound, false);
+  // A presenter card plays the example's sound under you exactly when it has an example video.
+  for (const item of formats.filter((entry) => entry.presenterSample)) assert.equal(item.presenterSample.sound, hasExample(item.id), item.id);
 
   assert.equal(withPresenter(all, { portrait: false }), all);
   const mine = withPresenter(all, { portrait: true }).groups.find((group) => group.id === "formats").items;
