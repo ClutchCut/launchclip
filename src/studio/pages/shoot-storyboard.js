@@ -402,7 +402,9 @@ function mount(root, ctx, mode) {
       extra ? h("p", {}, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
       film.total ? h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"),
         " ", h("label", { class: "btn quiet" }, "Add camera files", h("input", { type: "file", multiple: true, hidden: true, accept: "video/*,audio/*", onchange: (event) => { problem = "Adding and sorting…"; seen = ""; paint(); cap.sendFootage([...event.target.files]).then(() => { problem = null; }, fail); } }))) : null,
-      ...(!ctx.tailnet && film.total && state.phone_films && state.phone ? [h("p", {}, "Record on your phone: open this with Tailscale on."), phoneCode(state.phone)] : []));
+      ...(!ctx.tailnet && film.total && state.phone_films && state.phone ? [h("p", {}, "Record on your phone: open this with Tailscale on."), phoneCode(state.phone)] : []),
+      // The sidebar's own dialog: it knows whether this is the block's last video.
+      h("p", {}, h("button", { class: "btn quiet bad", type: "button", disabled: Boolean(state.job?.running), onclick: () => import("/static/side.js").then((side) => side.askDelete(`v:${ctx.key}/${state.video.id}`)) }, "Delete video")));
   }
 
   function paint() {
