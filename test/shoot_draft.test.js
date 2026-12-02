@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { DRAFT_FILE, SCREEN_STAND_IN, estimateWords, isDraft, draftVideo, retimeStory, retimeVideo, retimer } from "../src/shoot/draft.js";
+import { DRAFT_FILE, SCREEN_STAND_IN, estimateWords, plannedWords, isDraft, draftVideo, retimeStory, retimeVideo, retimer } from "../src/shoot/draft.js";
 import { ESTIMATE, PLAN_FILE } from "../src/shoot/plan.js";
 import { samplePlan } from "./helpers/shoot.js";
 
@@ -129,4 +129,15 @@ test("a screen-camera video's stand-in is the whole look, and its brief says wha
   const brief = await readFile(path.join(dir, "videos", "feed", "assets", "brief.md"), "utf8");
   assert.match(brief, /editing_style "screen-camera"/);
   assert.match(brief, /on the screen: The feed calculator, typing in a weight/);
+});
+
+test("a screen-camera video's scenes keep their planned seconds, the time beyond the words spent as pauses after sentences", () => {
+  const video = { style: "screen-camera", script: "One two. Three four.", scenes: [{ lines: "One two.", seconds: 10 }, { lines: "Three four.", seconds: 1 }] };
+  const words = plannedWords(video);
+  assert.deepEqual(words.map((word) => word.text), ["One", "two.", "Three", "four."]);
+  const straight = estimateWords("Three four.");
+  // The first scene takes its 10 s; the second starts there, said at the plan's pace.
+  assert.ok(Math.abs(words[2].start - (10 + straight[0].start)) < 0.02, JSON.stringify(words));
+  assert.ok(words[1].end < 3);
+  assert.deepEqual(plannedWords({ script: "One two. Three four.", scenes: video.scenes }), estimateWords("One two. Three four."));
 });
