@@ -208,11 +208,19 @@ function mount(root, ctx, mode) {
   // A card the person supplies: the teleprompter for a line to camera (the whole scene, from its first line), this screen for B-roll.
   function capture(card) {
     const target = { video: state.video.id, ...card.capture };
+    if (card.capture.screen) {
+      if (canCapture()) return cap.captureScreenCamera(target, linesOf(card)).catch(fail);
+      // A phone cannot share its screen: the recording is made on a computer, or added here as a file.
+      fail(new Error("Screen + camera is recorded on a computer: a phone cannot share its screen. Record it on the computer, or add the recording here."));
+      return frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
+    }
     if (!card.capture.broll) return cap.record(target);
     if (canCapture()) return cap.captureScreen(target).catch(fail);
     // A phone cannot record its screen: a file it is.
     frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
   }
+  // The whole scene's lines (a scene is recorded once, whichever of its sentences was tapped).
+  const linesOf = (card) => (ctx.sheet?.setups ?? []).flatMap((setup) => setup.items).find((item) => item.key === `${state.video.id}/${card.capture.scene}`)?.lines ?? card.says;
   // A video of its own needs nothing from the person: its cards offer Capture and Add file without asking for them.
   const needs = (card) => !draft && needsCapture(card);
 
@@ -283,15 +291,15 @@ function mount(root, ctx, mode) {
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
     // Planned, every card is that moment of the video itself (the cut, the level, the stand-in where a recording is still to come), so the card and the video agree.
-    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? "need" : ""}` : need ? `need|${scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
+    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? "need" : ""}` : need ? `need|${scene.card.capture.screen ? "screen-camera" : scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
     if (held.key !== key) {
       stopIn(held);
       held.iframe = null; held.ready = false;
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
-      const capturing = need ? (scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
+      const capturing = need ? (scene.card.capture.screen ? (canCapture() ? "Record screen + camera" : "Add a screen recording") : scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
       held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
-        : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
+        : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.screen ? (canCapture() ? "Tap to record screen + camera" : "Record on a computer, or tap to add the recording") : scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
             : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" || light ? `“${scene.card.says}”` : scene.card.shows), light && scene.card.source !== "film" && scene.card.source !== "voice" ? h("small", {}, scene.card.shows) : null)]));

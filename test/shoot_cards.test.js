@@ -103,3 +103,19 @@ test("each card says what the person captures for it: a scene's sentence cards a
   p.videos[0].scenes[1].broll[0].source = "draw";
   assert.equal(videoCards(p, "feed").cards.find((card) => card.id === "s2/b1").capture, undefined);
 });
+
+test("a screen + camera video is one card a scene, recorded as screen + camera, showing what is on the screen", () => {
+  const input = samplePlan();
+  const feed = input.videos.find((video) => video.id === "feed");
+  feed.style = "screen-camera";
+  feed.scenes[0].shows = "The calculator: type 500 kg";
+  const { plan } = validatePlan(input);
+  const { cards, to_film } = videoCards(plan, "feed");
+  const filmed = cards.filter((card) => card.source === "film");
+  assert.equal(filmed.length, feed.scenes.length);
+  assert.deepEqual(filmed.map((card) => card.capture), feed.scenes.map((scene) => ({ scene: scene.id, screen: true })));
+  assert.equal(filmed[0].shows, "The calculator: type 500 kg");
+  assert.equal(filmed[1].shows, "Your screen, with you in the corner");
+  assert.equal(filmed[0].says, feed.scenes[0].lines.replace(/\s+/g, " ").trim());
+  assert.equal(to_film.total, cardsToFilm(cards).length);
+});
