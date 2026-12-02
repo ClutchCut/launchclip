@@ -156,6 +156,19 @@ test("the room's level is a straight line between points", () => {
   assert.equal(levelExpression([[0, 0], [2, 1]]), "if(lt(t,2),0+(1-(0))*(t-0)/(2-0),1)");
 });
 
+test("a level with many points stays shallow enough for ffmpeg and still draws the same line", () => {
+  const points = Array.from({ length: 80 }, (_, i) => [0.5 + i * 0.6, i % 2 ? 0.2 : 0.9]);
+  const expression = levelExpression(points);
+  let depth = 0, deepest = 0;
+  for (const c of expression) { depth += c === "(" ? 1 : c === ")" ? -1 : 0; deepest = Math.max(deepest, depth); }
+  assert.ok(deepest < 30, `nested ${deepest} deep`);
+  const at = (t) => Function("t", `const IF = (c, a, b) => (c ? a : b), LT = (a, b) => a < b; return ${expression.replaceAll("if(", "IF(").replaceAll("lt(", "LT(")};`)(t);
+  assert.equal(at(0), 0.9);
+  assert.equal(at(1.1), 0.2);
+  assert.ok(Math.abs(at(0.8) - 0.55) < 1e-9);
+  assert.equal(at(100), points.at(-1)[1]);
+});
+
 test("the score's graph places each cue, keeps the voice centred and ducks the rest under it", () => {
   const cues = [{ file: "a.wav", at: 1, volume: 0.5, pan: 0.5 }, { file: "b.wav", at: 2, volume: 0.9, sweep: [-1, 1], sweep_seconds: 1.4 }];
   const graph = scoreGraph({ cues, duration: 5, hasVoice: true, room: [[0, 0.2], [4, 0.5]], mono: [0] });
