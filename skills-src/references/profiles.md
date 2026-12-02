@@ -74,8 +74,8 @@ A faceless animated explainer for Reels, Shorts and TikTok, 30–75 s in 9:16: i
 
 | Measure | p10 | p50 | p90 |
 | --- | --- | --- | --- |
-| still_share | 2% | 10% | 19% |
-| longest_still_seconds | 0.1 | 0.2665 | 0.433 |
+| still_share | 0% | 1% | 3% |
+| longest_still_seconds | 0.1 | 0.2 | 0.3 |
 | shot_seconds | 7.133 | 10.9775 | 14.822 |
 | visual_changes_per_min | 46.15 | 49.92 | 53.69 |
 | coverage | 100% | 100% | 100% |
@@ -87,7 +87,8 @@ A faceless animated explainer for Reels, Shorts and TikTok, 30–75 s in 9:16: i
 | change_energy_p50 | 1.619 | 2.9401 | 4.2612 |
 | first_motion_seconds | 0 | 0 | 0 |
 | hook_events | 4 | 4 | 4 |
-| camera_moves_per_min | 10.256 | 13.7575 | 17.259 |
+| camera_moves_per_min | 15 | 20 | 30 |
+| expression_changes_per_min | 30 | 60 | — |
 
 ## explainer-motion
 
@@ -220,7 +221,7 @@ A fully animated story told by a cast (setup, problem, attempt, turn, resolution
 | longest_undressed_seconds | — | 0 | 1 |
 | first_visual_seconds | — | 0 | 0.5 |
 | character_screen_time | 40% | 70% | 95% |
-| expression_changes_per_min | 3 | 8 | 20 |
+| expression_changes_per_min | 6 | 20 | 90 |
 | problem_lands_seconds | — | 5 | 12 |
 | speaker_turns_per_min | 4 | 12 | 30 |
 | line_seconds | 0.8 | 2.2 | 5 |
