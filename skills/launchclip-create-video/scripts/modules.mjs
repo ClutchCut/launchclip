@@ -30,7 +30,7 @@ import { sceneAmbient } from './ambient.mjs';
 import { panelFill, storyPanel } from './panels.mjs';
 import { cardFillStyles, fieldStyle, panelFillPlan } from './backgrounds.mjs';
 import { subjectContext, subjectModelErrors } from './subject-layer.mjs';
-import { sceneLayoutAt, storySections } from './footage-layout.mjs';
+import { sceneLayoutAt, sceneSection, storySections } from './footage-layout.mjs';
 import { resolveShotStates, stateSpec, stateTargetRect } from './shot-states.mjs';
 import { scenePassage } from './media-passage.mjs';
 import { publishAnchors } from './anchors.mjs';
@@ -314,8 +314,10 @@ export function subjectDensityFindings(story, { profile = null } = {}) {
   if (!storyBase(story)) return [];
   const fps = Number(story?.resolved?.fps ?? story?.format?.fps ?? 30);
   const frame = 1 / (Number.isFinite(fps) && fps > 0 ? fps : 30);
+  // In a cutout-presenter section every scene sits behind the presenter: that is the layout, not an effect.
+  const cutouts = storySections(story).filter((section) => section.layout === 'cutout-presenter');
   const effects = (Array.isArray(story.scenes) ? story.scenes : [])
-    .filter((scene) => isSubjectEffect(scene) && Number.isFinite(Number(scene.start)) && Number.isFinite(Number(scene.end)))
+    .filter((scene) => isSubjectEffect(scene) && Number.isFinite(Number(scene.start)) && Number.isFinite(Number(scene.end)) && !sceneSection(cutouts, Number(scene.start), Number(scene.end)))
     .map((scene) => ({ id: scene.id, module: scene.module, start: Number(scene.start), end: Number(scene.end) }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
   if (!effects.length) return [];

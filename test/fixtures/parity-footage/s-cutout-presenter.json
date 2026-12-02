@@ -1,0 +1,6 @@
+{
+  "project": "examples/story/cutout-presenter",
+  "mode": "story",
+  "times": [1.0, 2.5, 4.5, 6.0, 8.5],
+  "threshold": { "ssim": 0.97 }
+}
