@@ -19,7 +19,7 @@
 // Pure ESM; imports only kit/core siblings. Canonical copy: kit/core/long-form.mjs.
 
 import { CHAPTER_MIN_COUNT, CHAPTER_MIN_SECONDS, resolveStory, storyBase, storyChapters } from './story.mjs';
-import { isGraphicScene, resetGaps, resetTimes } from './cadence.mjs';
+import { CADENCE_TARGETS, isGraphicScene, resetGaps, resetTimes } from './cadence.mjs';
 import { narrationWords, segmentLines } from './direction.mjs';
 import { isIcon } from './icons.mjs';
 
@@ -473,8 +473,18 @@ export function longFormLines() {
     `Long form (${LONG_FORM_SECONDS / 60} min and up, or the youtube-long-form profile): each section is a chapter. Give every section a short \`title\` (2–5 words, the chapter name viewers see in the YouTube chapter list) and make each one at least ${CHAPTER_MIN_SECONDS} s; aim for 3–10 chapters, a new one every 1–3 minutes.`,
     'The first section opens with the hook line and the promise: say what the video will cover. The structure pass adds an "In this video" icon-row of the chapters after the hook line, a section-card insert at each later chapter start, and a progress line with chapter ticks in the brand frame (`launchclip story long-form`; the headless planner runs it).',
     'Leave the first 2–3 s of each chapter free of other scenes so its section card has room; a planned scene in the way starts later or the card shortens.',
-    'Attention resets: plan a layout change (a section with another layout), an insert line or a section card about every minute (the profile\'s longest_without_reset_seconds p50), never more than its p90 apart. Where a run is longer, the structure pass turns an overlay card near the right time into an insert, else switches the layout for up to 20 s.'
+    'Attention resets: plan a layout change (a section with another layout), an insert line or a section card about every minute (the profile\'s longest_without_reset_seconds p50), never more than its p90 apart. Where a run is longer, the structure pass turns an overlay card near the right time into an insert, else switches the layout for up to 20 s.',
+    longFormPaceLine(),
+    'The editing style relaxes by itself at long form: its Shorts pace, render bands, kicks and every-hit sound give way to the long-form targets (energy calm). Do not raise the pace to match a Shorts reference.',
+    'On footage (a `base` recording), the promise and section cards are inserts that cover the speaker, so keep chapter openings free and keep inserts (screen recordings, cards) to about 4 a minute; most moments stay on the speaker, dressed with overlays.',
+    'A long plan is too big to read whole: plan it chapter by chapter. `launchclip story lines <project> --from <s> --to <s>` prints just that window\'s lines with their word ranges, and NARRATION.json never needs to be read whole.'
   ];
+}
+
+/** The long-form pace line, from the cadence targets the pace gate uses. */
+function longFormPaceLine() {
+  const { gap, cut_gap, longest_static } = CADENCE_TARGETS['long-form'];
+  return `Pace: long form is not Shorts pace. Aim for a visual event every ${gap.p50_min}–${gap.p50_max} s (p50), cuts or layout changes ${cut_gap.min}–${cut_gap.max} s apart, and no static run past ${longest_static} s.`;
 }
 
 /**

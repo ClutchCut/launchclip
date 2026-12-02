@@ -77,6 +77,10 @@ While a character speaks, a scene that draws that character is on screen: every 
 - The first section opens with the hook line and the promise: say what the video will cover. The structure pass adds an "In this video" icon-row of the chapters after the hook line, a section-card insert at each later chapter start, and a progress line with chapter ticks in the brand frame (`launchclip story long-form`; the headless planner runs it).
 - Leave the first 2–3 s of each chapter free of other scenes so its section card has room; a planned scene in the way starts later or the card shortens.
 - Attention resets: plan a layout change (a section with another layout), an insert line or a section card about every minute (the profile's longest_without_reset_seconds p50), never more than its p90 apart. Where a run is longer, the structure pass turns an overlay card near the right time into an insert, else switches the layout for up to 20 s.
+- Pace: long form is not Shorts pace. Aim for a visual event every 4–6.5 s (p50), cuts or layout changes 15–25 s apart, and no static run past 14 s.
+- The editing style relaxes by itself at long form: its Shorts pace, render bands, kicks and every-hit sound give way to the long-form targets (energy calm). Do not raise the pace to match a Shorts reference.
+- On footage (a `base` recording), the promise and section cards are inserts that cover the speaker, so keep chapter openings free and keep inserts (screen recordings, cards) to about 4 a minute; most moments stay on the speaker, dressed with overlays.
+- A long plan is too big to read whole: plan it chapter by chapter. `launchclip story lines <project> --from <s> --to <s>` prints just that window's lines with their word ranges, and NARRATION.json never needs to be read whole.
 - `launchclip story long-form <project>` then writes `chapters` into storyboard.json (and section titles into the map); `launchclip finish` writes `renders/chapters.txt` for the YouTube description and puts the chapters in the MP4 and the NLE exports.
 
 ## Required
