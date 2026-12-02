@@ -34,7 +34,6 @@ import { PACKAGE_ROOT } from "../runtime_paths.js";
 const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
 const FOOTAGE_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity-footage");
 const STYLES_DIR = path.join(PACKAGE_ROOT, "kit", "styles");
-const PROFILES_DIR = path.join(PACKAGE_ROOT, "kit", "profiles");
 export const RECIPES_DIR = path.join(PACKAGE_ROOT, "kit", "recipes");
 const LAYOUTS_DIR = path.join(PACKAGE_ROOT, "kit", "layouts");
 const FORMAT_NAMES = path.join(PACKAGE_ROOT, "kit", "formats", "catalogue.json");
@@ -139,6 +138,23 @@ const recipeIds = async () => (await readdir(RECIPES_DIR, { withFileTypes: true 
  * The Formats tab: whole videos, one per starter recipe (kit/recipes), each
  * playing its example story live, then the editing styles not built yet.
  */
+/**
+ * An editing style's pace targets in words, from its edit spec (what used to
+ * be its profile's numbers on the Profiles tab): the render bands, else the
+ * plan's change rate. null when it has none.
+ */
+export function paceTargets(layout) {
+  const render = layout?.edit?.render ?? {}, pace = layout?.edit?.pace ?? {};
+  const parts = [
+    render.still_share?.max != null && `at most ${Math.round(render.still_share.max * 1000) / 10}% still frames`,
+    render.longest_still?.max != null && `no hold over ${render.longest_still.max} s`,
+    render.camera_moves_per_min?.min != null && `${render.camera_moves_per_min.min}+ camera moves a minute`,
+    render.big_changes_per_second?.min != null && `${render.big_changes_per_second.min}+ big changes a second`,
+    !Object.keys(render).length && pace.per_min?.target != null && `about ${pace.per_min.target} changes a minute`
+  ].filter(Boolean);
+  return parts.length ? `Checked against: ${parts.join(", ")}.` : null;
+}
+
 async function formatItems() {
   const [layouts, names] = await Promise.all([readDirJson(LAYOUTS_DIR), readJson(FORMAT_NAMES).catch(() => ({ formats: [] }))]);
   const layoutOf = new Map(layouts.map((entry) => [entry.id, entry]));
@@ -157,6 +173,7 @@ async function formatItems() {
       id, title: [layout?.title, format?.title].filter(Boolean).join(" · ") || recipe.title,
       description: `Example: ${recipe.title} ${recipe.pitch ?? ""}`.trim(),
       detail: [layout && `${layout.title}: ${layout.definition}`, format && `${format.title}: ${format.definition}`, hook.visual && `Opens on ${HOOK_WORDS[hook.visual] ?? hook.visual}, says ${HOOK_WORDS[hook.spoken] ?? hook.spoken}, and shows ${HOOK_WORDS[hook.text] ?? hook.text}.`].filter(Boolean).join(" "),
+      targets: paceTargets(layout),
       tags: [format && `format: ${format.title}`, layout && `editing style: ${layout.title}`].filter(Boolean),
       aliases: [recipe.title, ...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
       // The format itself, not the example: paste it, add a topic after "About: ".
@@ -242,11 +259,6 @@ async function build() {
     id: pack.name, title: pack.name, description: pack.description ?? "", detail: themeDetail(pack), tags: ["style", pack.brand?.fonts?.display, pack.captions?.preset].filter(Boolean),
     colors: pack.brand?.colors ?? null, sample: template("style", pack.name, 3.2, 10, {})
   }));
-  const profileItems = (await readdir(PROFILES_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort().map((file) => {
-    let profile = {};
-    try { profile = JSON.parse(readFileSync(path.join(PROFILES_DIR, file), "utf8")); } catch { /* listed by name */ }
-    return { id: file.slice(0, -5), title: profile.name ?? file.slice(0, -5), description: profile.description ?? "", tags: ["profile", profile.format].filter(Boolean), sample: missing("Nothing to draw.") };
-  });
 
   const glKinds = new Set(await core("gl-backgrounds.mjs").then((gl) => gl.GL_BACKGROUND_KINDS));
   const backgroundItems = backgrounds.BACKGROUND_KINDS.map((id) => ({
@@ -260,10 +272,12 @@ async function build() {
     sample: layout.grounds?.every((ground) => ground === "footage") ? missing("This layout sits over footage; there is no short sample of one yet.") : template("endcard", layout.id, 3.2, 4.5)
   }));
 
-  const AFTER_RENDER = "Not drawn live.";
+  // A grade or pass is shown on one still, before and after (passSample); it needs the source checkout's sample story and ffmpeg.
+  const canPreviewPass = haveFfmpeg && existsSync(path.join(PACKAGE_ROOT, "examples", "story", "explainer-9x16", "storyboard.json"));
+  const passImage = (kind, id) => (canPreviewPass ? { type: "image", url: `/sample/${kind}/${encodeURIComponent(id)}.png`, before: `/sample/${kind}/${encodeURIComponent(id)}-before.png`, native: "p" } : missing(haveFfmpeg ? SOURCE_ONLY : "ffmpeg is not installed, so this cannot be drawn. Install it (brew install ffmpeg) and restart the studio."));
   const finishItems = [
-    ...grade.GRADE_PRESET_NAMES.map((id) => ({ id, title: id, description: "A colour grade: the story's grade.preset.", tags: ["grade"], sample: missing(AFTER_RENDER) })),
-    ...finish.FINISH_PASS_NAMES.filter((id) => id !== "grade").map((id) => ({ id, title: id, description: "A finish pass: an entry of the story's finish list.", tags: ["finish pass"], sample: missing(AFTER_RENDER) }))
+    ...grade.GRADE_PRESET_NAMES.map((id) => ({ id, title: id, description: "A colour grade: the story's grade.preset.", tags: ["grade"], sample: passImage("grade", id) })),
+    ...finish.FINISH_PASS_NAMES.filter((id) => id !== "grade").map((id) => ({ id, title: id, description: "A finish pass: an entry of the story's finish list.", tags: ["finish pass"], sample: passImage("finish", id) }))
   ];
 
   const characterItems = cast.STARTER_CAST.map((entry) => ({ id: entry.id, title: entry.id, description: entry.description ?? entry.params?.kind ?? "", tags: ["character", entry.params?.kind].filter(Boolean), sample: template("character", entry.id, 1.5, 4, {}) }));
@@ -293,8 +307,7 @@ async function build() {
       { id: "effects", title: "Effects", blurb: "Canvas effects cued on a moment, and weather loops behind a scene.", items: effects },
       { id: "characters", title: "Characters", blurb: "The starter cast: a cast-scene names them by id.", items: characterItems },
       { id: "fonts", title: "Fonts", blurb: "The bundled faces a brand can name for display, body and meta.", items: fontItems },
-      { id: "finish", title: "Grades and finish", blurb: "Colour grades and the passes run over the rendered frames.", note: "These are applied to the rendered frames, not to the live page, so the gallery cannot draw them. In a source checkout, node scripts/finish-sheet.mjs makes a contact sheet of them.", items: finishItems },
-      { id: "profiles", title: "Profiles", blurb: "Pacing and coverage targets for a kind of video.", note: "A profile is a set of numbers a video is checked against (pace, motion, coverage), so it has no picture of its own.", items: profileItems },
+      { id: "finish", title: "Grades and finish", blurb: "Colour grades and the passes run over the rendered frames, each shown on one still: the left half before, the right half after. Hover or tap to see all of it.", items: finishItems },
       { id: "sound", title: "Sound", blurb: "Effect families, the palettes that voice them, ambience beds and music genres.", items: soundItems }
     ],
     controls: {
@@ -584,6 +597,49 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
     }
   }
 
+  // Grades and finish passes: one Remotion still of a sample story, made once,
+  // then that still through the grade or pass (src/finish_previews.js), at half
+  // size. "<name>-before.png" is the untouched still the card compares with.
+  let base = null;
+  const PREVIEW_STORY = path.join(PACKAGE_ROOT, "examples", "story", "explainer-9x16");
+  const PREVIEW_AT = 3.2, PREVIEW_SCALE = 0.5;
+  function previewBase() {
+    base ??= (async () => {
+      const work = await mkdtemp(path.join(root, ".finish-base-"));
+      const project = path.join(work, "project");
+      await cp(PREVIEW_STORY, project, { recursive: true });
+      const [{ readProjectStory }, { storyFinishProtect, storyFrames }, { getRenderer }] = await Promise.all([import("../story_loader.js"), import("../render_segments.js"), import("../renderers/index.js")]);
+      const { resolved: story } = await readProjectStory(project);
+      const frames = storyFrames(story);
+      const frame = Math.round(PREVIEW_AT * frames.fps);
+      const still = path.join(work, "still.png");
+      await getRenderer("remotion").still(project, frame / frames.fps, still);
+      const width = Math.round(frames.width * PREVIEW_SCALE / 2) * 2, height = Math.round(frames.height * PREVIEW_SCALE / 2) * 2;
+      const rects = (await storyFinishProtect(project, story)).map((rect) => Object.fromEntries(Object.entries(rect).map(([key, value]) => [key, typeof value === "number" ? Math.round(value * PREVIEW_SCALE) : value])));
+      return { project, story, still, width, height, fps: frames.fps, frame, rects };
+    })();
+    base.catch(() => { base = null; });
+    return base;
+  }
+
+  async function passSample(kind, name, file) {
+    const [{ GRADE_PRESET_NAMES }, { FINISH_PASS_NAMES, resolveFinish }] = await Promise.all([core("grade.mjs"), core("finish.mjs")]);
+    const before = name.endsWith("-before");
+    const id = before ? name.slice(0, -"-before".length) : name;
+    if (!(kind === "grade" ? GRADE_PRESET_NAMES : FINISH_PASS_NAMES).includes(id)) throw gone(`no such ${kind}`);
+    const b = await previewBase();
+    if (before) {
+      await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", b.still, "-vf", `scale=${b.width}:${b.height}`, "-frames:v", "1", file]);
+      return;
+    }
+    const { previewFinish } = await import("../finish_previews.js");
+    const { finishChain, runFinishPass } = await import("../finish_pass.js");
+    const { finish, offset } = previewFinish(kind, id);
+    const chain = resolveFinish({ ...b.story, grade: undefined, finish: finish.map((entry) => (entry.at === "here" ? { ...entry, at: [(b.frame - offset) / b.fps] } : entry)) });
+    if (!chain) throw gone(`${kind} ${id} has nothing to show on a still`);
+    await runFinishPass({ input: b.still, output: file, ...(await finishChain(b.project, b.story, chain)), width: b.width, height: b.height, fps: b.fps, frameStart: b.frame, rects: b.rects, kind: "image" });
+  }
+
   async function stripSample(kind, name, file) {
     const vfx = await core("vfx/catalog.mjs");
     const table = kind === "vfx" ? vfx.VFX_MODULES : kind === "weather" ? vfx.VFX_WEATHER : null;
@@ -636,7 +692,7 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
   }
 
   const page = [".html", frameSample];
-  const MAKERS = { parity: page, footage: page, captions: page, looks: page, style: page, recipe: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
+  const MAKERS = { grade: [".png", passSample], finish: [".png", passSample], parity: page, footage: page, captions: page, looks: page, style: page, recipe: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
 
   const api = {
     root, stats,
