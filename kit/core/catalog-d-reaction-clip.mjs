@@ -22,8 +22,9 @@
 import {fitText, r2, rt} from './catalog-b-base.mjs';
 import {abs, el, set, tw} from './catalog-b-view.mjs';
 import {createFootageBase} from './catalog-c.mjs';
+import {getEase} from './motion.mjs';
 
-export const REACTION_CLIP_TIMING = Object.freeze({minDuration: 1.5, enter: 0.35, minPause: 0.5, minPlay: 0.4, dim: 0.12, badge: 0.22, punch: 0.04, freezeRate: 0.1});
+export const REACTION_CLIP_TIMING = Object.freeze({minDuration: 1.5, enter: 0.35, minPause: 0.5, minPlay: 0.4, dim: 0.12, badge: 0.22, punch: 0.06, sway: 0.03, swayPeriod: 2.4, freezeRate: 0.1});
 const T = REACTION_CLIP_TIMING;
 export const REACTION_RIGHTS = Object.freeze(['own', 'licensed', 'permission']);
 const ASPECTS = Object.freeze({'16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '4:5': 4 / 5, '9:16': 9 / 16});
@@ -141,18 +142,21 @@ export function reactionClipTimeline(model) {
   const ops = [];
   const frames = [`${id}-shadow`, `${id}-overlay`, ...c.stretches.map((_, i) => videoId(model, i))];
   const scale = s => ({scaleX: s, scaleY: s});
+  // The window's scale, one sample per frame: it pops in, breathes (so the frame never sits still), and punches in on each pause.
+  const enterEase = getEase(m.enterEase), punchEase = getEase('power3.out');
+  const punchAt = t => Math.max(0, ...c.pauses.map(p => t < p.at ? 0 : t < p.until ? punchEase(Math.min(1, (t - p.at) / 0.18)) : 1 - punchEase(Math.min(1, (t - p.until) / 0.22))));
+  const scaleAt = t => {
+    const enter = m.enterFrom.scale + (1 - m.enterFrom.scale) * enterEase(Math.min(1, (t - start) / Math.max(1e-6, m.enterDuration)));
+    return Math.round(enter * (1 + T.sway * Math.sin((2 * Math.PI * (t - start)) / T.swayPeriod)) * (1 + T.punch * punchAt(t)) * 1e5) / 1e5;
+  };
+  const first = Math.ceil(start * model.fps - 1e-6), last = Math.floor(end * model.fps + 1e-6);
   for (const target of frames) {
     const shown = target.startsWith(`${id}-v`) ? c.stretches[Number(target.slice(`${id}-v`.length))] : null;
     set(ops, target, start, {opacity: shown && shown.start > start + 1e-6 ? 0 : m.enterFrom.opacity, x: 0, y: 0, ...scale(m.enterFrom.scale)});
-    tw(ops, target, start, m.enterDuration, m.enterEase, {...scale(m.enterFrom.scale)}, {...scale(1)});
     if (!shown || shown.start <= start + 1e-6) tw(ops, target, start, Math.min(0.15, m.enterDuration), 'power1.out', {opacity: m.enterFrom.opacity}, {opacity: 1});
     if (shown && shown.start > start + 1e-6) set(ops, target, shown.start, {opacity: 1});
     if (shown) set(ops, target, shown.end, {opacity: 0});
-    // A pause punches the window in a touch; the next play eases it back.
-    for (const pause of c.pauses) {
-      tw(ops, target, pause.at, 0.18, 'power3.out', {...scale(1)}, {...scale(1 + T.punch)});
-      tw(ops, target, pause.until, 0.22, 'power2.inOut', {...scale(1 + T.punch)}, {...scale(1)});
-    }
+    for (let frame = first + 1; frame <= last; frame++) ops.push({type: 'set', target, time: Math.round((frame / model.fps - 0.0005) * 1e6) / 1e6, props: scale(scaleAt(frame / model.fps))});
     set(ops, target, end, {opacity: 0});
   }
   set(ops, `${id}-badge`, start, {opacity: 0, ...scale(1.6)});

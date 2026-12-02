@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "notes-breakdown",
+  "title": "How do noise-cancelling headphones work?",
+  "pitch": "You, cut out over your notes, marking each step as you say it.",
+  "format": "breakdown",
+  "layout": "notes-presenter",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "bold-claim",
+    "text": "claim"
+  },
+  "profile": "short-talking-head",
+  "aspect": "9:16",
+  "duration": 18,
+  "capture": ["you, to camera, plain wall, one take", "the page you talk through, as an image (a screenshot, article or your notes)"],
+  "example": {
+    "story": "story.json",
+    "topic": "how noise-cancelling headphones work"
+  }
+}

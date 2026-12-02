@@ -17,7 +17,7 @@ import {VARIANT_PARAM, createHBase, r2, rt} from './catalog-h-base.mjs';
 import {CATALOG_B_TIMING} from './catalog-b-base.mjs';
 import {getEase} from './motion.mjs';
 
-export const PAGE_SCROLL_TIMING = Object.freeze({minDuration: 1.6, move: 0.5, lead: 0.42, sweep: 0.32, creep: 0.035, blur: 7});
+export const PAGE_SCROLL_TIMING = Object.freeze({minDuration: 1.6, move: 0.5, lead: 0.42, sweep: 0.32, creep: 0.032, drift: 22, blur: 7});
 const T = PAGE_SCROLL_TIMING;
 export const PAGE_MARKS = Object.freeze(['marker', 'underline', 'circle', 'box']);
 const VARIANTS = Object.freeze(['bleed']);
@@ -71,7 +71,9 @@ function resolvePage(params, ctx) {
     // The camera comes in on the passage, never so close it outgrows the frame's width.
     const s = Math.max(1, Math.min(zoom, (canvas.width * 0.92) / Math.max(1, rect.width)));
     b.events.push({id: `${b.id}-mark-${i}`, name: `mark-${i}`, time: at, endTime: rt(at + T.sweep), role: 'emphasis', cue: style === 'marker' || style === 'underline' ? 'pen-scribble' : 'pop'});
-    return {index: i, at, style, color, rect, key: {t: rt(at - T.lead), s, fx: rect.x + rect.width / 2, fy: rect.y + rect.height / 2}};
+    // Keep the text column centred while the passage fits the zoomed frame; centre the passage when it does not.
+    const fits = rect.x * s >= canvas.width * (s - 1) / 2 - 1e-6 && (rect.x + rect.width) * s <= canvas.width * (s + 1) / 2 + 1e-6;
+    return {index: i, at, style, color, rect, key: {t: rt(at - T.lead), s, fx: fits ? canvas.width / 2 : rect.x + rect.width / 2, fy: rect.y + rect.height / 2}};
   });
 
   // Camera keys: the opening view, then one move onto each mark. Between
@@ -119,7 +121,7 @@ function resolvePage(params, ctx) {
 // and drifts down the page, so the frame keeps moving between marks.
 function settled(key, since, unit) {
   const t = Math.max(0, since);
-  return {s: key.s * (1 + T.creep * Math.min(1, t / 3)), fx: key.fx, fy: key.fy + t * 6 * unit};
+  return {s: key.s * (1 + Math.min(0.2, T.creep * t)), fx: key.fx, fy: key.fy + t * T.drift * unit};
 }
 
 function pageView(model) {
