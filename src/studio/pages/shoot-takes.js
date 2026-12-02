@@ -4,10 +4,13 @@
 // screen + camera scene records the screen, the camera and the microphone
 // together (the camera is filed beside the take); Add
 // file files a clip under either. A take is filed where it was asked for,
-// so nothing has to be sorted afterwards. Footage from another camera is
+// so nothing has to be sorted afterwards. Record the video records once for
+// every scene: the teleprompter steps through them (→ next, R redo, Esc stop)
+// and each scene's last attempt becomes its take, a span of the one recording. Footage from another camera is
 // dropped into the block and sorted. Loaded on the computer running the
 // studio and the person's own devices on the tailnet.
 import { h } from "/static/dom.js";
+import { oneTakeKey, runMarks, startRun, stepRun } from "/static/one-take-logic.js";
 
 const PREFS = "launchclip.shoot.teleprompter";
 const TYPES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
@@ -108,6 +111,111 @@ export function capturer(ctx, { changed }) {
     changed();
   }
 
+  // Record the video: one recording, every scene. scenes: [{id, lines, shows}] in order. With screen (a computer), the screen,
+  // the camera and the microphone; on a phone, the camera and the microphone. The prompter floats on top (Document
+  // Picture-in-Picture) while another window is shared, else covers this page. Nothing stops between scenes.
+  async function recordRun(videoId, scenes, { screen: withScreen = canCapture() } = {}) {
+    const av = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const shared = withScreen ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }) : null;
+    let camera;
+    try {
+      camera = await navigator.mediaDevices.getUserMedia({ video: withScreen ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : { facingMode: "user" }, audio: av });
+    } catch (error) {
+      shared?.getTracks().forEach((track) => track.stop());
+      throw new Error(error.name === "NotAllowedError" ? "the browser was not allowed to use the camera and microphone: allow them for this page, then try again" : `the camera could not be opened (${error.message})`);
+    }
+    const type = TYPES.find((candidate) => MediaRecorder.isTypeSupported(candidate));
+    const options = type ? { mimeType: type } : {};
+    // With a screen: the screen and the voice are the recording, the camera is its own file. Without: the camera is the recording.
+    const recorders = shared
+      ? [new MediaRecorder(new MediaStream([...shared.getVideoTracks(), ...camera.getAudioTracks()]), { ...options, videoBitsPerSecond: 8_000_000 }), new MediaRecorder(camera, { ...options, videoBitsPerSecond: 3_000_000 })]
+      : [new MediaRecorder(camera, { ...options, videoBitsPerSecond: 5_000_000 })];
+    const chunks = recorders.map(() => []), started = recorders.map(() => 0);
+    let run = null, left = recorders.length;
+    const now = () => (started[0] ? (performance.now() - started[0]) / 1000 : 0);
+    const prompter = await runPrompter({ floating: Boolean(shared), camera: shared ? null : camera, act });
+    function act(action) {
+      if (!run || run.done) return;
+      run = stepRun(run, action, now());
+      if (run.done) stop(); else prompter.show(run, scenes);
+    }
+    recorders.forEach((recorder, i) => {
+      recorder.onstart = () => { started[i] = performance.now(); if (i === 0) { run = startRun(scenes.map((scene) => scene.id), 0); prompter.show(run, scenes); } };
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks[i].push(event.data); };
+      recorder.onstop = () => { if (--left === 0) finish(); };
+    });
+    function stop() {
+      if (run && !run.done) run = stepRun(run, "stop", now());
+      for (const recorder of recorders) if (recorder.state !== "inactive") recorder.stop();
+    }
+    async function finish() {
+      [...(shared?.getTracks() ?? []), ...camera.getTracks()].forEach((track) => track.stop());
+      prompter.close();
+      state.recording = null;
+      const marks = run ? runMarks(run) : [];
+      const [shown, face] = chunks.map((list, i) => new Blob(list, { type: recorders[i].mimeType || "video/webm" }));
+      if (!shown.size || !marks.length) return changed();
+      const where = `${videoId}/run`;
+      state.busy[where] = "Adding the recording…";
+      changed();
+      try {
+        const response = await fetch(api("/api/shoot/run", ctx.key, `&video=${encodeURIComponent(videoId)}&marks=${encodeURIComponent(JSON.stringify(marks.map((mark) => ({ scene: mark.scene, start: +mark.start.toFixed(3), end: +mark.end.toFixed(3) }))))}`), { method: "POST", headers: { "Content-Type": (shown.type || "video/webm").split(";")[0] }, body: shown });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
+        if (face?.size && data.takes?.[0]?.id) {
+          state.busy[where] = "Adding the camera…";
+          changed();
+          await sendCamera(data.takes[0].id, face, (started[1] - started[0]) / 1000);
+        }
+      } catch (error) { ctx.showError(error); } finally { delete state.busy[where]; changed(); }
+    }
+    shared?.getVideoTracks()[0]?.addEventListener("ended", stop);
+    state.recording = { key: `${videoId}/run`, stop };
+    recorders.forEach((recorder) => recorder.start(1000));
+    changed();
+  }
+
+  // The run's teleprompter: the scene's lines large, what it shows, the scene number and the next one, and the keys.
+  // floating: in a window of its own on top of the shared one, where the browser has one. camera: a preview (a phone).
+  async function runPrompter({ floating, camera, act }) {
+    let win = null;
+    if (floating && window.documentPictureInPicture) {
+      try { win = await window.documentPictureInPicture.requestWindow({ width: 520, height: 420 }); } catch { win = null; }
+    }
+    const doc = win ? win.document : document;
+    const box = doc.createElement("div");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Recording");
+    box.style.cssText = `${win ? "" : "position:fixed;inset:0;z-index:1000;"}box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;gap:10px;padding:16px;background:#0d0d10;color:#f4f4f4;font:18px/1.4 system-ui,sans-serif`;
+    if (win) doc.body.style.cssText = "margin:0;background:#0d0d10";
+    const preview = camera ? Object.assign(doc.createElement("video"), { muted: true, playsInline: true, autoplay: true, srcObject: camera }) : null;
+    if (preview) preview.style.cssText = "width:96px;height:96px;object-fit:cover;border-radius:50%;transform:scaleX(-1);align-self:flex-end";
+    const head = doc.createElement("div"), lines = doc.createElement("div"), shows = doc.createElement("div"), next = doc.createElement("div"), bar = doc.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:10px;font-weight:600";
+    lines.style.cssText = "flex:1;overflow:auto;font-size:clamp(22px,4.2vw,40px);line-height:1.35";
+    shows.style.cssText = "color:#9fd3ff;font-size:16px";
+    next.style.cssText = "color:#9a9aa6;font-size:15px";
+    bar.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    const button = (label, action, color) => { const b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.style.cssText = `flex:1;min-width:96px;min-height:48px;font:600 17px system-ui,sans-serif;border:0;border-radius:10px;color:#fff;background:${color}`; b.onclick = () => act(action); return b; };
+    bar.append(button("Next →", "next", "#3a5bd9"), button("Redo (R)", "redo", "#55555f"), button("Stop (Esc)", "stop", "#e5484d"));
+    box.append(...[preview, head, lines, shows, next, bar].filter(Boolean));
+    doc.body.append(box);
+    const keys = (event) => { if (event.repeat) return; const action = oneTakeKey(event); if (action) { event.preventDefault(); act(action); } };
+    doc.addEventListener("keydown", keys);
+    if (win) { document.addEventListener("keydown", keys); win.addEventListener("pagehide", () => act("stop")); }
+    return {
+      show(run, scenes) {
+        const scene = scenes[run.index], upcoming = scenes[run.index + 1];
+        const again = run.attempts.filter((attempt) => attempt.scene === scene.id).length;
+        head.replaceChildren(`● Scene ${run.index + 1} of ${scenes.length}${again > 1 ? ` · attempt ${again}` : ""}`, Object.assign(doc.createElement("span"), { textContent: "→ next · R redo · Esc stop", style: "margin-left:auto;font-weight:400;color:#9a9aa6;font-size:15px" }));
+        lines.replaceChildren(...String(scene.lines ?? "").split(/\n+/).map((line) => Object.assign(doc.createElement("p"), { textContent: line, style: "margin:0 0 .5em" })));
+        shows.textContent = scene.shows ? `On screen: ${scene.shows}` : "";
+        next.textContent = upcoming ? `Next: ${String(upcoming.lines ?? "").split(/\s+/).slice(0, 10).join(" ")}…` : "Last scene: → or Stop ends the recording";
+      },
+      close() { doc.removeEventListener("keydown", keys); document.removeEventListener("keydown", keys); box.remove(); win?.close(); }
+    };
+  }
+
   async function sendCamera(id, blob, offset) {
     const response = await fetch(api(`/api/shoot/take/${encodeURIComponent(id)}/camera`, ctx.key, `&offset=${offset.toFixed(3)}`), { method: "POST", headers: { "Content-Type": (blob.type || "video/webm").split(";")[0] }, body: blob });
     const data = await response.json().catch(() => ({}));
@@ -151,5 +259,5 @@ export function capturer(ctx, { changed }) {
   }
   const assign = (take, change) => call("POST", api("/api/shoot/assign", ctx.key), { take, ...change }).then(changed);
 
-  return { state, key, upload, captureScreen, captureScreenCamera, record, addFile, sendFootage, assign, stop: () => state.recording?.stop() };
+  return { state, key, upload, captureScreen, captureScreenCamera, recordRun, record, addFile, sendFootage, assign, stop: () => state.recording?.stop() };
 }
