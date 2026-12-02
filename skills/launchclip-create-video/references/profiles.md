@@ -15,6 +15,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | animated-explainer-reel | motion | motion, voiceover-motion | 9:16 | 30–75 s | measured |
 | explainer-motion | motion | motion, voiceover-motion | any | 20–180 s | seed |
 | paper-diorama | motion | style-named | 9:16 | 30–75 s | measured |
+| podcast-clip | footage-led | podcast-clip | 9:16 | 15–90 s | seed |
 | product-demo | demo-led | motion, voiceover-motion | any | 20–120 s | seed |
 | short-motion | motion | motion, voiceover-motion | 9:16 | 5–60 s | seed |
 | short-talking-head | footage-led | footage-led | 9:16 | 5–60 s | seed |
@@ -138,6 +139,32 @@ A faceless reel staged as a printed paper diorama in real 3D: cut-outs and folds
 | top_light_ratio | 0.3569 | 0.4759 | 0.5949 |
 | midtone_share | 18% | 24% | 30% |
 | burst_change_mean | 6.8918 | 9.189 | 11.4863 |
+
+## podcast-clip
+
+An excerpt of a conversation, cropped tall to whoever speaks, for Shorts, Reels and TikTok.
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| shot_seconds | 0.8 | 2.2 | 5 |
+| visual_changes_per_min | 10 | 22 | 45 |
+| coverage | 35% | 60% | 92% |
+| face_time | 60% | 90% | 100% |
+| longest_undressed_seconds | — | 6 | 12 |
+| first_visual_seconds | — | 0.5 | 1.5 |
+| text_hold_seconds | 0.8 | 2 | 5 |
+| caption_words_on_screen | — | 3 | 6 |
+| layout_changes_per_min | — | 2 | 10 |
+| subject_effect_share | — | 60% | 95% |
+| flow_velocity_p90 | 0 | 1.1 | 6 |
+| hold_ratio | — | — | 100% |
+| motion_bursts_per_min | 0 | — | — |
+| change_energy_p50 | 0 | — | — |
+| first_motion_seconds | — | — | 2 |
+| hook_events | 1 | — | — |
+| hook_rate_ratio | 1.2 | — | — |
+| max_event_gap_seconds | — | — | 6 |
+| cuts_on_beat_ratio | 40% | — | — |
 
 ## product-demo
 

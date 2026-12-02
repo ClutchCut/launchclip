@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "story-podcast",
+  "title": "I thought I would not get this",
+  "pitch": "A guest's short story from a conversation, the crop cutting to whoever speaks.",
+  "format": "personal-story",
+  "layout": "podcast-clip",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "personal-stake",
+    "text": "label"
+  },
+  "profile": "podcast-clip",
+  "aspect": "9:16",
+  "duration": 35,
+  "capture": [
+    "a conversation on video, two or more people, each on their own microphone"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "the internship she thought she would not get"
+  }
+}
