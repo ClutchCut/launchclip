@@ -39,6 +39,14 @@ Paper diorama reel: motion, 30–75 s, 9:16.
 | --- | --- | --- | --- |
 | reel-c.mp4 | public-statistics | 33.451 s | `c02b1c914cb4` |
 
+## podcast-clip
+
+Podcast clip: footage-led, 15–90 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges: the Short talking head bands, changed where a conversation differs. Picked by name only (the Podcast clip editing style and its direction map name it); its lane is no story lane, so it never replaces Short talking head for other footage. face_time is 0.6–1: the faces are the video, and the graphics sit on them rather than cutting away. subject_effect_share reaches 0.95: the crop punches between wide and tight on most lines. longest_undressed_seconds p90 12: a guest's answer runs on the faces and captions alone between punches. Checked against one example (kit/recipes/story-podcast), not measured from references.
+
 ## product-demo
 
 Product demo: demo-led, 20–120 s.
