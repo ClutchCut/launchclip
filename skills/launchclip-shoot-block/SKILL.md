@@ -155,6 +155,49 @@ and run it again until it passes):
 Good scenes: one to four sentences, short enough to say without a slip. Vary
 shot size and framing between a video's scenes so each cut reads as meant.
 
+### A demo talked over live: Screen + camera
+
+Pick the **Screen + camera** editing style when the person shows something on
+their screen and talks over it as they go: a demo, a walkthrough, a tutorial,
+"show them how it works". Their screen fills most of the frame in a rounded
+window on a soft gradient, their camera sits in a round bubble in the
+bottom-right corner the whole way through, captions run along the bottom, and
+the picture zooms into what they type or click, then back out. Not for a video
+to camera with screenshots in it (that is a talking head with inserts), nor a
+screen recording with a voice added later (Screen recording).
+
+Plan it with `"style": "screen-camera"` on the video. Each scene is then one
+recording of the screen and the camera together, talked through live, so make
+a scene a whole section (30 s to 2 min), not a sentence, and give it `shows`:
+what is on the screen while its lines are said, as steps the person can follow
+("Claude Code in an empty folder: type the setup line; the steps scroll; click
+the studio link"). `lines` stay the script word for word, as for any filmed
+video; they are the prompt the person reads from, not words to recite to the
+lens, and the take keeps what they actually said. `shot` and `framing`
+describe the camera in the bubble (`medium-close`, "head and shoulders,
+centred").
+
+```json
+{ "id": "setup", "setup": "desk", "lines": "Open Claude Code in an empty folder and paste this one line. …",
+  "shows": "Claude Code in an empty folder: type the setup line; the steps scroll by; click the studio link",
+  "cue": "Talk it through as you go; pause while it runs", "framing": "Head and shoulders, centred", "shot": "medium-close" }
+```
+
+In the studio each scene is one card marked **Record screen + camera**: the
+browser asks which screen or window to share, then records it with the
+camera and the microphone, the lines floating on top in a small window where
+the browser can. A phone cannot share its screen: the person records on a
+computer, or adds a recording made another way (**Add file**). A screen
+recording with the camera already in it needs no camera file.
+`shoot make` composes every take into the look (`launchclip screen-camera`)
+before joining them, so `assets/recording.mp4` is already the finished
+picture: set `"editing_style": "screen-camera"` in `storyboard.json`, add no
+camera moves of your own (no `punch-in`, no feel camera), and keep the
+bubble's corner clear. Captions, chapter cards and the odd full-frame insert
+go on top. The zooms come from where the screen changes; when one is wrong,
+re-compose the take with a zoom list (`launchclip screen-camera --zooms
+<zooms.json>`) rather than adding a camera move.
+
 ## 3 and 4. The sheet, and filming
 
 ```bash
@@ -240,6 +283,11 @@ cut yet), then `launchclip layout-check <project>` and `launchclip finish
   `body`, on its phrase. Never a made-up screen or clip standing in for it.
 - **Do not use `subject` commands**: the stand-in is not the person. Keep
   cards beside where a head would be.
+- **Screen + camera** (`"style": "screen-camera"`): the stand-in is already
+  the whole look, a looped product flow in the window with the stand-in in
+  the bubble, so plan only what goes on top: captions, chapter cards and the
+  odd insert, clear of the bubble's corner. The brief lists what each scene
+  shows on the screen.
 
 The studio's storyboard plays it (**Play it**) and shows each scene marked
 **You film** or **Made for you**. Work the person's notes on it as "The

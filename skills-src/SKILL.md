@@ -53,6 +53,8 @@ Read a reference when its step comes up, not all at once.
   [references/recorded-video.md](references/recorded-video.md),
   [references/finishing-in-an-nle.md](references/finishing-in-an-nle.md): the
   SFX library, editorial modules, recorded footage and NLE export.
+  A demo the person talks over live (their screen, their camera in a bubble)
+  is the Screen + camera style: "Screen + camera" in recorded-video.md.
 
 The planning artifacts `cinematic-check` expects for a new story:
 `BRIEF.md`, `EVIDENCE.md`, `CONCEPTS.json`, `STORY.json`, `SCRIPT.md`,
