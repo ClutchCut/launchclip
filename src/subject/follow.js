@@ -23,6 +23,7 @@ export const SEATS = Object.freeze(["left", "right", "centre"]);
 const JUMP = 0.2; // a face moving this far (of the width) between track frames is a camera cut
 const DRIFT = 0.05; // re-centre when the face is this far off centre…
 const HOLD = 0.4; // …for this long (s)
+const CONFIRM = 0.3; // a jump must hold this long (s) before the crop cuts to it
 const LOST = 0.5; // no face for this long (s) frames the speaker's seat instead
 const SEAT_X = Object.freeze({ left: 0.25, centre: 0.5, right: 0.75 });
 
@@ -72,7 +73,12 @@ export function followPlan(track, words, { seats = {}, aspect = 9 / 16 } = {}) {
   const half = Math.min(0.5, (height * aspect) / width / 2);
   const clamp = (x) => Math.min(1 - half, Math.max(half, x));
   const segments = [];
-  let current = null, speaker = null, driftSince = null, lostSince = null;
+  let current = null, speaker = null, pending = null, lostSince = null;
+  const cut = (t, x, who) => {
+    if (segments.length) segments.at(-1).end = t;
+    segments.push({ start: t, end: duration, x: round(x), speaker: who });
+    current = x; speaker = who; pending = null;
+  };
   for (const frame of track.frames) {
     const who = speakerAt(words, frame.t);
     const head = headFor(frame, seats[who]);
@@ -80,14 +86,13 @@ export function followPlan(track, words, { seats = {}, aspect = 9 / 16 } = {}) {
     // No face for a while (a wide shot whose people are too small to find): the speaker's side of the frame.
     const lost = lostSince !== null && frame.t - lostSince >= LOST;
     const target = head ? clamp(head.x) : lost || current === null ? clamp(SEAT_X[seats[who]] ?? 0.5) : current;
-    const cut = current === null || who !== speaker || Math.abs(target - current) > JUMP;
-    if (!cut && Math.abs(target - current) > DRIFT) driftSince ??= frame.t;
-    else if (!cut) driftSince = null;
-    if (cut || (driftSince !== null && frame.t - driftSince >= HOLD)) {
-      if (segments.length) segments.at(-1).end = frame.t;
-      segments.push({ start: frame.t, end: duration, x: round(target), speaker: who });
-      current = target; speaker = who; driftSince = null;
-    }
+    if (current === null || who !== speaker) { cut(frame.t, target, who); continue; }
+    if (Math.abs(target - current) <= DRIFT) { pending = null; continue; }
+    // A new place for the face must hold before the crop moves there (a jump
+    // CONFIRM s, a drift HOLD s), so a frame or two of a misread track never
+    // flashes a crop; the cut goes back to where it began.
+    if (!pending || Math.abs(target - pending.x) > DRIFT) pending = { since: frame.t, x: target };
+    if (frame.t - pending.since >= (Math.abs(pending.x - current) > JUMP ? CONFIRM : HOLD)) cut(pending.since, target, who);
   }
   if (segments.length) segments[0].start = 0;
   // Merge neighbours that ended up on the same crop.
