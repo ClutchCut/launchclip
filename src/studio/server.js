@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gsapFile, listen, openBrowser, playerPage, serveFile } from "../preview.js";
-import { catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
+import { RECIPES_DIR, catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
 import { runTailscale, serveStudio } from "./tailscale.js";
@@ -313,6 +313,9 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         return file(path.dirname(library), path.basename(library), request, kept(response));
       }
       if (route === "/api/catalogue") { const all = await catalogue(); return json(response, 200, { ...all, controls: { ...all.controls, presenter: presenterStatus() } }); }
+      // A starter recipe's rendered example, with its sound.
+      const example = /^\/recipe\/([a-z0-9][a-z0-9-]*)\/example\.mp4$/.exec(route);
+      if (example) return file(path.join(RECIPES_DIR, example[1]), "example.mp4", request, kept(response));
       if (route.startsWith("/sample/")) {
         const target = safeJoin(samples.root, route.slice(8));
         const [kind, name, ...deeper] = route.slice(8).split("/");
