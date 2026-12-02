@@ -510,7 +510,7 @@ full sequence for distracting crop oscillation as well as individual cards.
 
 Write each run into `storyboard.json` as a `sections` entry with its
 `layout` (`full`, `split-left`, `split-right`, `framed`, `stacked` for 9:16,
-or `insert`; see "Footage layouts (sections)" in `storyboard-modules.md`). Both
+`insert`, or `cutout-presenter` for the presenter cut out over changing scenes; see "Footage layouts (sections)" in `storyboard-modules.md`). Both
 renderers reframe the presenter with the base camera, draw the brand panel
 and animate each change as a `layout-shift`, so the run's crop is the
 section's, not a per-module transform. Place the section's scenes in its

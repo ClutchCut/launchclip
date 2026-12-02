@@ -75,7 +75,8 @@ export async function runFx(video, module, options = {}, adapters = {}) {
   // and reads the words the anchors need).
   let resolved;
   try {
-    ({ resolved } = await readProjectStory(project));
+    // A cutout's missing mattes are made below.
+    ({ resolved } = await readProjectStory(project, { cutout: false }));
     resolveModule(resolved.scenes[0], resolved);
   } catch (error) {
     throw new Error(`the ${module} scene does not fit this clip: ${String(error?.message ?? error).replace(/^storyboard\.json is invalid: /, "")}`);
