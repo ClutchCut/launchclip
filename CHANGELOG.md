@@ -33,6 +33,8 @@
 - First-video engine fixes: broken headless Chrome is caught, plan checks
   match the render's, and the editing style beats a seeded camera.
 - README: Formats instead of Themes.
+- A video with many scenes mixes again: the sound level is a balanced
+  expression, which ffmpeg accepts at any length.
 
 ## 0.4.0 - 2026-12-02
 
