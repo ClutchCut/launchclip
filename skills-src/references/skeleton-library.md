@@ -195,7 +195,7 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 
 - **Hook:** Name the tiers and promise a verdict the viewer will not guess. Template: "{thing} at {low}, {mid} and {high}. Only one is worth it."
 - **Beats:** The tiers (hook, ~12%): The thing and its price or skill range, and the promise of a verdict. → Level one (proof, ~18%): The cheapest or easiest, with one concrete detail of what you get. → Level two (escalation, ~18%): The middle, and the one thing that changes. → Level three (escalation, ~18%): The top, and whether the jump shows. → Verdict (payoff, ~14%): Which level is worth it, from the details. → The rule (share, ~12%): The rule the viewer will repeat before they buy. → Loop (cta_or_loop, ~8%): The last line runs back into the hook, so the video loops.
-- **Key shot:** the tiers side by side, a bar or price rising with each level (`bar-chart`, `comparison-table`, `leaderboard`, `gauge-compare`, `count-up`, `object-card`)
+- **Key shot:** the tiers side by side, a bar or price rising with each level (`glass-bars-3d`, `coin-stack`, `bar-chart`, `comparison-table`, `leaderboard`, `gauge-compare`)
 - **Opening image:** the cheapest and the dearest on screen at once, never a title card (`object-card`, `compare`, `comparison-table`, `count-up`, `photo-scene`)
 - **Share (useful):** A buying rule the viewer will repeat ("past $20 you are paying for the label").
 - **Avoid:** a title card as the hook; more than four levels; a verdict that is just "the expensive one"
