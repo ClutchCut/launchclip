@@ -102,26 +102,30 @@ launchclip notes flags
     measured: 520 ms · one hit · mid · mixed
 ```
 
-### Your own presenter in the footage cards
+### Your own presenter
 
-The modules that sit over a recording (lower thirds, callouts, frame
-furniture, the lights) are shown over a drawn stand-in, because LaunchClip
-ships no footage of a real person. To see them on one, save a clip of your own
-here and reload the gallery:
+LaunchClip ships no footage of a real person, so the presenter formats and the
+modules that sit over a recording show a drawn stand-in. To see them on you,
+open **Your presenter** in the side bar (on a phone, in the menu) and choose a
+photo or a short clip; a phone offers its camera too.
 
-```text
-~/.launchclip/studio/presenter-9x16.mp4
-```
+The studio frames it 9:16 and removes the background on your machine with the
+local subject matte (no upload anywhere, no paid call). A photo becomes a
+gently moving still and takes a few seconds; a clip keeps its first 6 seconds
+and takes about a minute, since every frame is cut out. Then:
 
-(`$LAUNCHCLIP_HOME/studio/` if you set `LAUNCHCLIP_HOME`.) A good clip is
-portrait, 1080 by 1920, at least 20 seconds, one person from the chest up with
-their eyes about a third of the way down the frame, a still camera, and no
-captions or graphics burned in. A shorter clip loops. The clip stays on your
-machine.
+- the Formats cards filmed on a person (talking head, talking head edit,
+  cutout presenter, notes presenter, split screen, reaction, podcast clip)
+  play their story live with you in it, with the example's sound (tap for
+  sound). Faceless formats stay the rendered videos.
+- the module cards tagged "over footage" play over you, and the ones that put
+  graphics behind the presenter use your cut-out.
 
-Cards that put graphics *behind* the presenter or light them (the `light-*`
-modules, `masthead`, `dolly-zoom`, `glass-word` and the like) need a cut-out
-of the person as well, so they keep the stand-in for now.
+**Reset** goes back to the stand-in. The files are kept in
+`~/.launchclip/studio/` (`$LAUNCHCLIP_HOME/studio/` if you set
+`LAUNCHCLIP_HOME`): `presenter-9x16.mp4` and its cut-out
+`presenter-9x16.matte.webm`. A clip you save there yourself works too; without
+a cut-out beside it, the cards that need one keep the stand-in.
 
 ### For an agent
 
