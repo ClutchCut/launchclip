@@ -62,13 +62,15 @@ rules in docs/CAROUSELS_RFC.md.
    hand-over, as a plan change the page shows.
 7. **Notes.** `launchclip notes list <project>`; change the storyboard, run
    `--plan-only` again (the page plays the new plan), answer each with
-   `launchclip notes done <id> --reply "..."`, and stop again.
+   `launchclip notes done <id> --reply "..."`, and stop again. Before the
+   approval nothing renders: look with `launchclip stills <project>` ("Iterate
+   without a render" in the storyboard-first reference).
 8. **On approval** (the approval note, or "render it" in chat):
    `launchclip finish <project> --renderer hyperframes`
    renders `renders/draft.mp4` with the −14 LUFS master and the gates (it
    records the video time). A failing
-   guardrail names the fix; repair the storyboard, never the gate, at most
-   three passes. Deliver the review link to the video; `--quality high` only
+   guardrail names the fix; repair the storyboard, never the gate, and
+   re-render only that scene (`--scene <id>`), at most three passes. Deliver the review link to the video; `--quality high` only
    once the person approves the draft.
 
 **The full cinematic path** (long-form, a flagship, or when asked): `BRIEF.md`,
