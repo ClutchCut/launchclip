@@ -1,10 +1,11 @@
 // Speaker turns for a conversation (docs/FORMATS_CATALOGUE_RFC.md §11): who
 // says each transcript word, found on the laptop with no model and no paid
 // call. The transcript's words are split into stretches at pauses and
-// sentence ends; each stretch is described by its voice (the mean and spread
-// of 12 MFCCs over its voiced frames, so loudness does not count); the
-// stretches are clustered into `speakers` voices (k-means, longest stretch
-// first, weighted by duration); a short stretch between two of the same voice
+// sentence ends; each stretch is described by its voice (the mean of 12
+// MFCCs over its louder frames, so loudness does not count); the stretches
+// of a second or more are clustered into `speakers` voices (k-means, best of
+// 20 seeded starts, weighted by duration) and every stretch takes the
+// nearest; a short stretch between two of the same voice
 // takes theirs. Speakers are named S1, S2, … in the order they are first heard.
 //
 // shortcut: plain voice features separate speakers on their own microphones
@@ -91,17 +92,16 @@ export async function runSpeakerTurns(src, words, { speakers = 2, ffmpeg } = {})
   return { schema: SPEAKERS_SCHEMA, method: "transcript stretches + MFCC voice features, k-means", ...result };
 }
 
-// The voice of [start, end]: mean and spread of c1–c12 over the louder half of its frames.
+// The voice of [start, end]: the mean of c1–c12 over the louder half of its frames.
 function describe(audio, start, end) {
   const a = Math.max(0, Math.floor(start * RATE)), b = Math.min(audio.length, Math.ceil(end * RATE));
   const frames = [];
   for (let at = a; at + FRAME <= b; at += HOP) frames.push(mfcc(audio, at));
-  if (!frames.length) return new Array(CEPS * 2).fill(0);
+  const mean = new Array(CEPS).fill(0);
+  if (!frames.length) return mean;
   const loud = [...frames].sort((x, y) => y.energy - x.energy).slice(0, Math.max(1, Math.ceil(frames.length / 2)));
-  const mean = new Array(CEPS).fill(0), spread = new Array(CEPS).fill(0);
   for (const frame of loud) frame.c.forEach((value, k) => { mean[k] += value / loud.length; });
-  for (const frame of loud) frame.c.forEach((value, k) => { spread[k] += (value - mean[k]) ** 2 / loud.length; });
-  return [...mean, ...spread.map(Math.sqrt)];
+  return mean;
 }
 
 const WINDOW = Float32Array.from({ length: FRAME }, (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (FRAME - 1)));
@@ -156,34 +156,44 @@ function fft(re, im) {
   }
 }
 
-// k-means on z-scored features, weighted by duration; seeded from the longest stretch, then farthest-first.
+// k-means on z-scored features, fitted on the stretches of FIT seconds or more
+// (short ones are too noisy to place a voice) and weighted by duration; the
+// best of STARTS seeded k-means++ runs; every stretch takes its nearest voice.
+const FIT = 1;
+const STARTS = 20;
 function cluster(features, weights, k) {
+  let fit = features.map((_, i) => i).filter((i) => weights[i] >= FIT);
+  if (fit.length < k) fit = features.map((_, i) => i);
   const dims = features[0]?.length ?? 0;
   const mean = new Array(dims).fill(0), sd = new Array(dims).fill(0);
-  for (const f of features) f.forEach((v, d) => { mean[d] += v / features.length; });
-  for (const f of features) f.forEach((v, d) => { sd[d] += (v - mean[d]) ** 2 / features.length; });
+  for (const i of fit) features[i].forEach((v, d) => { mean[d] += v / fit.length; });
+  for (const i of fit) features[i].forEach((v, d) => { sd[d] += (v - mean[d]) ** 2 / fit.length; });
   const z = features.map((f) => f.map((v, d) => (v - mean[d]) / (Math.sqrt(sd[d]) || 1)));
   const dist = (a, b) => a.reduce((sum, v, d) => sum + (v - b[d]) ** 2, 0);
-  let longest = 0;
-  weights.forEach((w, i) => { if (w > weights[longest]) longest = i; });
-  const centres = [z[longest]];
-  while (centres.length < k) {
-    let far = 0, best = -1;
-    z.forEach((point, i) => { const d = Math.min(...centres.map((c) => dist(point, c))) * Math.sqrt(weights[i]); if (d > best) { best = d; far = i; } });
-    centres.push(z[far]);
+  const nearest = (point, centres) => centres.reduce((best, c, j) => (dist(point, c) < dist(point, centres[best]) ? j : best), 0);
+  let best = null;
+  for (let start = 1; start <= STARTS; start += 1) {
+    let seed = start;
+    const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    let centres = [z[fit[Math.floor(random() * fit.length)]]];
+    while (centres.length < k) {
+      const far = fit.map((i) => Math.min(...centres.map((c) => dist(z[i], c))));
+      let pick = random() * far.reduce((a, b) => a + b, 0), j = 0;
+      for (; j < far.length - 1 && pick > far[j]; j += 1) pick -= far[j];
+      centres.push(z[fit[j]]);
+    }
+    let labels = [];
+    for (let round = 0; round < 50; round += 1) {
+      labels = fit.map((i) => nearest(z[i], centres));
+      centres = centres.map((c, j) => {
+        let total = 0;
+        const sum = new Array(dims).fill(0);
+        fit.forEach((i, n) => { if (labels[n] === j) { total += weights[i]; z[i].forEach((v, d) => { sum[d] += v * weights[i]; }); } });
+        return total > 0 ? sum.map((v) => v / total) : c;
+      });
+    }
+    const inertia = fit.reduce((sum, i, n) => sum + weights[i] * dist(z[i], centres[labels[n]]), 0);
+    if (!best || inertia < best.inertia) best = { inertia, centres };
   }
-  let labels = z.map(() => 0);
-  for (let round = 0; round < 50; round += 1) {
-    const next = z.map((point) => centres.reduce((bestIndex, c, j) => (dist(point, c) < dist(point, centres[bestIndex]) ? j : bestIndex), 0));
-    const same = next.every((label, i) => label === labels[i]);
-    labels = next;
-    centres.forEach((_, j) => {
-      let total = 0;
-      const sum = new Array(dims).fill(0);
-      z.forEach((point, i) => { if (labels[i] === j) { total += weights[i]; point.forEach((v, d) => { sum[d] += v * weights[i]; }); } });
-      if (total > 0) centres[j] = sum.map((v) => v / total);
-    });
-    if (same && round > 0) break;
-  }
-  return labels;
+  return z.map((point) => nearest(point, best.centres));
 }
