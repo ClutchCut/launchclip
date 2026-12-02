@@ -214,7 +214,12 @@ test("one recording for the whole video becomes a take for each scene marked, th
   // s1 was redone: its last mark wins. Each span is padded a little, within the recording.
   const run = await post(`/api/shoot/run?b=week&video=feed&marks=${marks([{ scene: "s1", start: 0.1, end: 4 }, { scene: "s1", start: 5, end: 12 }, { scene: "s3", start: 12, end: 39.9 }])}`, own, "the whole video");
   assert.equal(run.status, 201);
-  assert.deepEqual(run.json.takes.map((take) => [take.file, take.scenes[0], take.start, take.end, take.source]), [["takes/feed-run-1.mp4", "s1", 4.6, 12.4, "studio"], ["takes/feed-run-1.mp4", "s3", 11.6, 40, "studio"]]);
+  assert.deepEqual(run.json.takes.map((take) => [take.file, take.scenes[0], take.start, take.end, take.source]), [["takes/feed-run-1.mp4", "s1", 4.6, 12, "studio"], ["takes/feed-run-1.mp4", "s3", 12, 40, "studio"]]);
+  // Back to back, or nearly: padded toward a gap only, so no two spans overlap and a seam never plays twice.
+  const tight = (await post(`/api/shoot/run?b=week&video=feed&marks=${marks([{ scene: "s1", start: 0, end: 3.16 }, { scene: "s2", start: 3.16, end: 7.07 }, { scene: "s3", start: 7.37, end: 9 }])}`, own, "again")).json.takes;
+  assert.deepEqual(tight.map((take) => [take.start, take.end]), [[0, 3.16], [3.16, 7.22], [7.22, 9.4]]);
+  for (let i = 1; i < tight.length; i += 1) assert.ok(tight[i].start >= tight[i - 1].end);
+  for (const take of tight) assert.equal((await request("127.0.0.1", studio.port, `/api/shoot/take/${take.id}?b=week`, { method: "DELETE", headers: own })).status, 200);
   const camera = await post(`/api/shoot/take/${run.json.takes[0].id}/camera?b=week&offset=0.05`, own, "camera");
   assert.equal(camera.status, 201);
   assert.deepEqual((await readTakes(block)).takes.map((take) => take.camera), [{ file: "takes/feed-run-1.cam.mp4", offset: 0.05 }, { file: "takes/feed-run-1.cam.mp4", offset: 0.05 }]);

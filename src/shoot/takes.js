@@ -371,8 +371,13 @@ export async function saveStudioRun(blockPath, { video: videoId, marks, type }, 
   const ledger = await readTakes(block);
   const file = path.relative(block, target).split(path.sep).join("/");
   const saved = [];
+  // Padded toward a gap only: where two kept spans meet (or nearly), each stops at the middle, so a seam never plays twice.
+  const byTime = [...byScene.values()].sort((a, b) => a.start - b.start);
   for (const { scene, start, end } of byScene.values()) {
-    const take = { id: nextId(ledger.takes), file, start: round(Math.max(0, start - RUN_PAD)), end: round(Math.min(seconds || end + RUN_PAD, end + RUN_PAD)), source: "studio", slate: null, heard: scene.lines.split(/\s+/).slice(0, 14).join(" "), mark: null, status: "assigned", by: "studio", video: video.id, scenes: [scene.id], broll: null, score: 1, why: null, candidates: [] };
+    const i = byTime.findIndex((entry) => entry.scene === scene), before = byTime[i - 1], after = byTime[i + 1];
+    const from = Math.max(0, start - RUN_PAD, before ? (before.end + start) / 2 : 0);
+    const to = Math.min(seconds || end + RUN_PAD, end + RUN_PAD, after ? (end + after.start) / 2 : Infinity);
+    const take = { id: nextId(ledger.takes), file, start: round(from), end: round(to), source: "studio", slate: null, heard: scene.lines.split(/\s+/).slice(0, 14).join(" "), mark: null, status: "assigned", by: "studio", video: video.id, scenes: [scene.id], broll: null, score: 1, why: null, candidates: [] };
     ledger.takes.push(take);
     saved.push(take);
   }
