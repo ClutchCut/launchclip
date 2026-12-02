@@ -12,6 +12,7 @@ import path from "node:path";
 import { TITLE_CARD_MODULES, chooseSkeleton, kitCapabilities, mergeSkeletons, skeletonById, skeletonFeasibility, skeletonProblems, skeletonStale, structureCheck } from "@launchclip/core/skeleton-library.mjs";
 import { SCRIPT_SKELETONS } from "@launchclip/core/script-formats.mjs";
 import { readProjectScript } from "./publish_manifest.js";
+import { chooseEditingStyle } from "./editing_style.js";
 import { pinnedHome } from "./state_dirs.js";
 
 /** Where skeletons are read from, in override order: the user's, then the project's. */
@@ -136,7 +137,10 @@ export async function runSkeletonsCommand(action, target, flags = {}, { project 
   }
   if (action === "choose") {
     const result = chooseSkeleton({ prompt: target ?? "", duration: Number(flags.duration ?? 30), aspect: flags.aspect ?? "9:16", medium: flags.medium ?? "motion", requested: flags.skeleton ?? "auto", skeletons, kit });
-    return { action: "choose", skeleton: result.skeleton?.id ?? null, reasons: result.reasons, candidates: result.candidates, blocked: result.blocked };
+    // The editing style make would use: named in the brief pins it (docs/FORMATS_CATALOGUE_RFC.md §6).
+    const medium = String(flags.medium ?? "motion");
+    const editing = chooseEditingStyle(target ?? "", { lane: medium === "footage" ? "footage-led" : "motion", animation: medium === "character" });
+    return { action: "choose", skeleton: result.skeleton?.id ?? null, reasons: result.reasons, candidates: result.candidates, blocked: result.blocked, editing_style: { id: editing.layout?.id ?? null, title: editing.layout?.title ?? null, pinned: editing.pinned, reason: editing.reason, ...(editing.warning ? { warning: editing.warning } : {}) } };
   }
   throw new Error(`unknown skeletons action ${action}; use list, show or choose`);
 }
