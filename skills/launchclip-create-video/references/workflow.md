@@ -169,11 +169,11 @@ on a palette nobody would pick for the topic.
    | money, saving, investing, interest | bold-creator, editorial-dark, neon-explainer |
    | science, space, maths, the body | neon-explainer, glass-explainer, comic-print |
    | history, biography, documentary | warm-documentary, paper-collage, editorial-dark |
+   | how-to, tutorial, setup, a fix | minimal-tech, bold-creator, signal-ui |
    | food, travel, nature, animals, crafts | warm-documentary, comic-print, bold-creator |
    | kids, comedy, myths, stories | comic-print, neon-explainer, bold-creator |
    | habits, tips, careers, fitness, creators | bold-creator, signal-ui, neon-explainer |
    | business, culture, psychology, news | editorial-dark, paper-collage, bold-creator |
-   | how-to, tutorial, setup | minimal-tech, signal-ui, bold-creator |
 
    With no topic match: calm → warm-documentary, serious or premium →
    editorial-dark, technical → signal-ui, playful → comic-print, otherwise

@@ -20,11 +20,11 @@ export const THEME_TOPICS = Object.freeze([
   [/\b(money|finance|financial|invest\w*|interest|saving|savings|save|budget\w*|stocks?|crypto|tax|taxes|debt|loan|bank\w*|salary|wealth|retire\w*|inflation|economy)\b/, ["bold-creator", "editorial-dark", "neon-explainer"]],
   [/\b(science|space|planet\w*|star|stars|physics|chemistry|biology|math|maths|brain|body|atom\w*|quantum|universe|climate|ocean|dna|cell|cells|energy|gravity|black holes?|light|sound|evolution|weather|volcano\w*|moon|sun|earth)\b/, ["neon-explainer", "glass-explainer", "comic-print"]],
   [/\b(history|historical|ancient|empire|war|wars|century|medieval|biography|archive|documentary)\b/, ["warm-documentary", "paper-collage", "editorial-dark"]],
+  [/\b(how to|how-to|tutorial|step by step|steps|guide|setup|set up|install|sharpen\w*|fix|repair)\b/, ["minimal-tech", "bold-creator", "signal-ui"]],
   [/\b(food|cook\w*|recipe|kitchen|coffee|travel|nature|garden\w*|animal\w*|horse\w*|farm\w*|craft|wood\w*|home)\b/, ["warm-documentary", "comic-print", "bold-creator"]],
   [/\b(kids?|children|fun|funny|comic|joke|cartoon|myth|myths|story|stories|game|games)\b/, ["comic-print", "neon-explainer", "bold-creator"]],
   [/\b(habit\w*|productivity|tips?|hacks?|career|motivation|fitness|gym|workout|creator|social media|tiktok|youtube|challenge)\b/, ["bold-creator", "signal-ui", "neon-explainer"]],
-  [/\b(business|strategy|culture|books?|philosophy|psychology|news|politics|law|design|art)\b/, ["editorial-dark", "paper-collage", "bold-creator"]],
-  [/\b(how to|how-to|tutorial|step by step|steps|guide|setup|set up|install)\b/, ["minimal-tech", "signal-ui", "bold-creator"]]
+  [/\b(business|strategy|culture|books?|philosophy|psychology|news|politics|law|design|art)\b/, ["editorial-dark", "paper-collage", "bold-creator"]]
 ]);
 const TONE_THEMES = Object.freeze({
   calm: ["warm-documentary", "editorial-dark", "glass-explainer"],
