@@ -81,3 +81,10 @@ test("Add your voice on the teleprompter talks over the scene's last screen reco
   assert.equal(screenPassFor(takes, "v", "nothing"), null);
   assert.equal(screenPassFor([pass("t9", { status: "unmatched" })], "v", "s"), null);
 });
+
+test("a Screen + camera scene is named in a few words, not its whole script", async () => {
+  const { shortLabel } = await import("../src/studio/pages/storyboard-steps.js");
+  assert.equal(shortLabel("LaunchClip is two things Claude Code uses. Skills, so Claude knows how to write the script."), "LaunchClip is two things Claude Code…");
+  assert.equal(shortLabel("Open the studio.  Then\nwatch it."), "Open the studio");
+  assert.equal(shortLabel(""), "");
+});

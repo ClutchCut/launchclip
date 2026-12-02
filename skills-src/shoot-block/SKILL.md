@@ -207,8 +207,10 @@ is always the next one:
    the screen holds its last frame.
 
 Each card shows its two steps (**① Screen ✓ 17 s**, **② Voice: to add**); an
-open card shows them as tiles with what to show, the aim and **Record again**,
-and the card is marked done once both are. A bar over the steps counts them
+open card is those two parts, **Visual** (the screen recording: what to show,
+the aim, **Record again**) and **Voice + camera** (on this computer or on your
+phone, the script folded under **Script**), and is marked done once both are.
+A scene is named by its first few words, not its whole script. A bar over the steps counts them
 ("4 of 15 steps done").
 
 The voice can be added **on a phone**, whose front camera sits by the lines:
