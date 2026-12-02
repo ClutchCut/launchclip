@@ -111,11 +111,20 @@ render, a repair re-renders only the scene it touches:
   `curl -s http://127.0.0.1:4400/api/projects` (its `workspace`), and start a
   new one when it is not this folder; it takes the next free port and prints
   its address.
-- The link: `<studio address>review?p=<project path relative to the folder,
-  URL-encoded>`, for example `…/review?p=.launchclip%2Fagent-compound-interest`.
-  A project with a plan and no render opens on its storyboard: the plan plays
-  live with its voice and music, the scenes sit on a timeline, a note can be
-  left on a scene or a range, and **Approve → render** records the approval.
+- The link: `<studio address>shoot?b=<project path relative to the folder,
+  URL-encoded>&view=storyboard&v=video`, for example
+  `…/shoot?b=.launchclip%2Fagent-compound-interest&view=storyboard&v=video`
+  (`…/review?p=<project>` lands there too while nothing is rendered). It is
+  the Storyboard page every video uses: a card a scene, each playing in
+  place, a note on any card, and **Approve → render** at the top, which
+  records the approval. After the render the Review step is the player and
+  timeline.
+- A card's **Capture** (film with the teleprompter, or record the screen) and
+  **Add file** (a clip, screenshot or photo) save the person's own picture for
+  that scene in `takes/` and leave a change note on the scene naming the file.
+  Put it in: copy it into `assets/`, make that scene a `clip` scene with
+  `params.media.src` on the copy and the same start and end (its words become
+  the clip's callouts), and plan again.
 - Notes and the approval reach you as review notes (the hooks print them, or
   `launchclip notes list <project>`). An approval of the whole storyboard is
   the go-ahead; a change note is not.

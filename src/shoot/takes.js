@@ -6,7 +6,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { writeFileAtomic } from "../atomic_write.js";
@@ -219,6 +219,7 @@ export async function assignTake(blockPath, id, target, { mark } = {}) {
 // What a browser's recorder hands over. Either is turned into a plain MP4 (H.264, AAC, a steady
 // frame rate): a recorder's own file has no length or seek table written, and the edit needs both.
 export const RECORDED_TYPES = Object.freeze({ "video/webm": ".webm", "video/mp4": ".mp4", "video/x-matroska": ".mkv", "video/quicktime": ".mov" });
+export const STILL_TYPES = Object.freeze({ "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" });
 export const RECORDED_MAX_BYTES = 4e9;
 const exists = (file) => stat(file).then(() => true, () => false);
 
@@ -234,22 +235,25 @@ async function toMp4(source, target) {
  * adapters: {convert(source, target), duration(file)}
  * → the take as saved.
  */
-export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId, broll: brollId = null, mark = null, type }, body, adapters = {}) {
+export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId, broll: brollId = null, mark = null, type, plan: given = null }, body, adapters = {}) {
   const block = path.resolve(blockPath);
-  const plan = await readPlan(block);
+  // given: a video of its own (src/studio/single.js) has no shoot-plan.json; a screenshot or photo may stand in for one of its scenes.
+  const plan = given ?? await readPlan(block);
   const video = plan.videos.find((entry) => entry.id === videoId && entry.kind === "filmed");
   // A file added to a B-roll request (a screen recording, say) is filed under it, as a scene's take is under its scene.
   const request = brollId ? video?.scenes.flatMap((entry) => entry.broll ?? []).find((entry) => entry.id === brollId) : null;
   const scene = brollId ? (request ? { id: request.id, lines: request.what } : null) : video?.scenes.find((entry) => entry.id === sceneId);
   if (!scene) throw Object.assign(new Error(brollId ? `the block has no B-roll ${videoId}/broll/${brollId}` : `the block has no filmed scene ${videoId}/${sceneId}`), { status: 404 });
   if (mark !== null && !TAKE_MARKS.includes(mark)) throw Object.assign(new Error(`a take is marked ${TAKE_MARKS.join(", ")}`), { status: 400 });
-  const extension = RECORDED_TYPES[String(type ?? "").split(";")[0].trim().toLowerCase()];
-  if (!extension) throw Object.assign(new Error(`a recorded take is ${Object.keys(RECORDED_TYPES).join(" or ")}, not "${type ?? ""}"`), { status: 415 });
+  const media = String(type ?? "").split(";")[0].trim().toLowerCase(), still = given ? STILL_TYPES[media] : null;
+  const extension = still ?? RECORDED_TYPES[media];
+  if (!extension) throw Object.assign(new Error(`a recorded take is ${Object.keys(given ? { ...RECORDED_TYPES, ...STILL_TYPES } : RECORDED_TYPES).join(" or ")}, not "${type ?? ""}"`), { status: 415 });
   const dir = path.join(block, TAKES_DIR);
   await mkdir(dir, { recursive: true });
   let n = 1;
-  while (await exists(path.join(dir, `${video.id}-${scene.id}-${n}.mp4`))) n += 1;
-  const target = path.join(dir, `${video.id}-${scene.id}-${n}.mp4`), upload = path.join(dir, `.upload-${process.pid}-${Date.now()}${extension}`);
+  const kept = still ?? ".mp4";
+  while (await exists(path.join(dir, `${video.id}-${scene.id}-${n}${kept}`))) n += 1;
+  const target = path.join(dir, `${video.id}-${scene.id}-${n}${kept}`), upload = path.join(dir, `.upload-${process.pid}-${Date.now()}${extension}`);
   try {
     let size = 0;
     const out = createWriteStream(upload);
@@ -261,12 +265,12 @@ export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId
       }
     } finally { await new Promise((resolve) => out.end(resolve)); }
     if (!size) throw Object.assign(new Error("the take is empty"), { status: 400 });
-    try { await (adapters.convert ?? toMp4)(upload, target); } catch (error) {
+    try { await (still ? rename(upload, target) : (adapters.convert ?? toMp4)(upload, target)); } catch (error) {
       await rm(target, { force: true });
       throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)})`), { status: 422 });
     }
   } finally { await rm(upload, { force: true }); }
-  const seconds = await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
+  const seconds = still ? 0 : await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
   const ledger = await readTakes(block);
   const take = { id: nextId(ledger.takes), file: path.relative(block, target).split(path.sep).join("/"), start: 0, end: round(seconds), source: "studio", slate: null, heard: brollId ? null : scene.lines.split(/\s+/).slice(0, 14).join(" "), mark, status: "assigned", by: "studio", video: video.id, scenes: brollId ? [] : [scene.id], broll: brollId ? request.id : null, score: 1, why: null, candidates: [] };
   ledger.takes.push(take);

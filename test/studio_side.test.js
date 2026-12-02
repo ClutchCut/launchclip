@@ -24,6 +24,10 @@ test("the sidebar lists each block's videos, a block with no plan yet, and proje
     ["In progress", "Next theme", "Storyboard", "/shoot?b=next", "b:next"],
     ["In progress", "promo", "2 open notes", "/review?p=promo", "p:promo"]
   ]);
+  // A video made from a prompt opens on the Storyboard page until it is rendered, and is the same row there.
+  const agent = sideRows([], [], [{ key: ".launchclip/agent-x", name: "X", planned: "2026-12-02T10:00:00Z" }])[0];
+  assert.deepEqual([agent.status, agent.href, agent.also], ["Storyboard", "/shoot?b=.launchclip%2Fagent-x&view=storyboard&v=video", "v:.launchclip/agent-x/video"]);
+  assert.equal(sideRows([], [], [{ key: ".launchclip/agent-x", name: "X", planned: "t", latest: {} }])[0].href, "/review?p=.launchclip%2Fagent-x");
   // A block at the top of the folder: its videos are videos/<id>.
   assert.deepEqual(sideRows([{ key: ".", name: "here" }], [{ videos: [] }], [{ key: "videos/a", name: "videos/a" }]).map((row) => row.key), ["b:."]);
 });

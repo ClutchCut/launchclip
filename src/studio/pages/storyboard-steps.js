@@ -5,6 +5,8 @@
 export function mainStep(state) {
   const notes = state.notes ?? [];
   const approved = (start) => notes.some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith(start));
+  // A video of its own (made from a prompt) is approved here and rendered by its agent: nothing of the person's is required.
+  if (state.single && !state.latest) return { step: "make", label: approved("Storyboard approved") ? "Approved" : "Approve → render", disabled: approved("Storyboard approved") || !state.planned || Boolean(state.job?.running) };
   // What holds the video back is what the person says to camera; B-roll still to collect never does.
   const left = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take).length;
   if (left > 0) return { step: "capture", label: `Capture (${left} to go)`, disabled: false };

@@ -144,6 +144,8 @@ export function agentAsk(kind, { video } = {}) {
  * options: {only: [video ids], video: {id, n}, note (one note's id), sha (the storyboard approved)}.
  */
 export function agentTask(kind, { only = [], video, note, sha } = {}) {
+  // A video of its own (made from a prompt, outside a block): the agent is in its project folder and follows the create-video skill.
+  if (video?.single) return singleTask(kind, { note, sha });
   const skill = `Read ${SKILL_FILE} first (the launchclip-shoot-block skill) and follow it exactly; it names the create-video skill beside it for the storyboard. You are in the shoot block's folder. \`launchclip\` is on your PATH.`;
   const project = video ? `videos/${video.id}` : null;
   const steps = {
@@ -179,6 +181,22 @@ export function agentTask(kind, { only = [], video, note, sha } = {}) {
     ]
   }[kind];
   if (!steps) throw Object.assign(new Error("an agent task is make, draft, plan, build, approve or note"), { status: 400 });
+  return [steps[0], "", skill, "", ...steps.slice(1), "", NEVER, ""].join("\n");
+}
+
+function singleTask(kind, { note, sha }) {
+  const skill = "You are in the project folder of a video made with the launchclip-create-video skill (or its Remotion twin): follow that skill's storyboard-first reference. `launchclip` is on your PATH.";
+  const steps = {
+    approve: [
+      `The person approved this video's storyboard as it is now${sha ? ` (story sha256 ${sha})` : ""}: render it from that plan.`,
+      "Run `launchclip notes list .`. A note that names a file the person added (takes/...) puts that file in its scene first; then `launchclip finish . --quality draft` with the flags it was planned with. Read the gates in finish.json; if one fails, say which and why. Then answer the approval note: `launchclip notes done <id> . --reply \"what was rendered\"`."
+    ],
+    note: [
+      note ? `The person left note ${note} on this video. Apply that one note and nothing else.` : "The person left notes on this video. Work every open one.",
+      "Run `launchclip notes list .`. Change only the scene a note names in storyboard.json; a note that names a file the person added (takes/...) puts that file in the scene as its picture. When renders/ holds no draft, plan again (`launchclip finish . --plan-only`): nothing is rendered. When it holds one, render that scene alone and splice it in (`launchclip finish . --scene <id>` with the draft's flags). Then answer each note with `launchclip notes done <id> . --reply \"what changed\"`."
+    ]
+  }[kind];
+  if (!steps) throw Object.assign(new Error("a video made outside a shoot block takes the approve and note tasks only"), { status: 400 });
   return [steps[0], "", skill, "", ...steps.slice(1), "", NEVER, ""].join("\n");
 }
 
