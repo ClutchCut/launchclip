@@ -37,6 +37,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { browserWorks } from "../renderers/hyperframes_env.js";
 import { assertSafeUrl, harProblems, redactWith } from "./guardrails.js";
 import { DEFAULT_VIEWPORT, sessionProblems, uploadFileProblems, uploadPath, validateDemoPlan } from "./plan.js";
 
@@ -50,9 +51,16 @@ export const ACTION_LOG_SCHEMA = "launchclip.demo-actions.v1";
  * can render a video can also draw a sheet or record a demo.
  * → {path: string | null, looked: [string]} (every place tried, in order).
  */
-export async function chromiumSearch({ env = process.env, playwrightPath = null, home = os.homedir(), platform = process.platform, root = undefined } = {}) {
+export async function chromiumSearch({ env = process.env, playwrightPath = null, home = os.homedir(), platform = process.platform, root = undefined, works = browserWorks } = {}) {
   const looked = [];
-  const tried = (label, file) => { looked.push(`${label} (${file})`); return existsSync(file) ? file : null; };
+  // A build that is there but does not start (a broken download) is skipped, and named.
+  const starts = (file) => {
+    if (!existsSync(file)) return false;
+    if (works(file)) return true;
+    looked.push(`${file} is there but does not start (\`--version\` fails): delete it or reinstall it`);
+    return false;
+  };
+  const tried = (label, file) => { looked.push(`${label} (${file})`); return starts(file) ? file : null; };
   const done = (file) => ({ path: file, looked });
   if (env.LAUNCHCLIP_CHROMIUM) { const file = tried("LAUNCHCLIP_CHROMIUM", env.LAUNCHCLIP_CHROMIUM); if (file) return done(file); }
   else looked.push("LAUNCHCLIP_CHROMIUM (not set)");
@@ -63,22 +71,22 @@ export async function chromiumSearch({ env = process.env, playwrightPath = null,
     ? ["chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome-mac/Chromium.app/Contents/MacOS/Chromium"]
     : platform === "win32" ? ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"] : ["chrome-linux64/chrome", "chrome-linux/chrome"];
   looked.push(`Playwright's browser cache (${path.join(cache, "chromium-*")})`);
-  for (const build of builds) for (const rel of inside) if (existsSync(path.join(cache, build, rel))) return done(path.join(cache, build, rel));
+  for (const build of builds) for (const rel of inside) if (starts(path.join(cache, build, rel))) return done(path.join(cache, build, rel));
   const system = platform === "darwin" ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"] : platform === "win32" ? [] : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
   for (const file of system) { const found = tried("a system Chrome", file); if (found) return done(found); }
   // The renderers' own browsers: both are Chrome headless shells, which Playwright drives.
   const { remotionBrowserExecutable, remotionShellPath } = await import("../renderers/remotion_segments.js");
   if (env.LAUNCHCLIP_REMOTION_BROWSER?.trim()) { const file = tried("LAUNCHCLIP_REMOTION_BROWSER", env.LAUNCHCLIP_REMOTION_BROWSER.trim()); if (file) return done(file); }
-  const shell = remotionBrowserExecutable({}, root ? { root } : {});
+  const shell = remotionBrowserExecutable({}, { ...(root ? { root } : {}), works: () => true }); // checked by starts() below, which skips instead of throwing
   looked.push(`the Remotion renderer's headless shell (${remotionShellPath(root ? { root } : {}) ?? "no build for this platform"})`);
-  if (shell) return done(shell);
+  if (shell && starts(shell)) return done(shell);
   for (const name of ["HYPERFRAMES_BROWSER_PATH", "PRODUCER_HEADLESS_SHELL_PATH"]) if (env[name]?.trim()) { const file = tried(name, env[name].trim()); if (file) return done(file); }
   const hyperframes = path.join(home, ".cache", "hyperframes", "chrome", "chrome-headless-shell");
   looked.push(`the HyperFrames renderer's headless shell (${path.join(hyperframes, "*")})`);
   // Newest build first: mac_arm-152.0.7977.30 over mac_arm-152.0.7928.2.
   const versions = (await readdir(hyperframes).catch(() => [])).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
   for (const version of versions) for (const folder of await readdir(path.join(hyperframes, version)).catch(() => [])) {
-    for (const name of ["chrome-headless-shell", "chrome-headless-shell.exe"]) if (existsSync(path.join(hyperframes, version, folder, name))) return done(path.join(hyperframes, version, folder, name));
+    for (const name of ["chrome-headless-shell", "chrome-headless-shell.exe"]) if (starts(path.join(hyperframes, version, folder, name))) return done(path.join(hyperframes, version, folder, name));
   }
   return done(null);
 }

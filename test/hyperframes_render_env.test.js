@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { HYPERFRAMES_FFMPEG_TIMEOUT_MS, createHyperframesRenderer, hyperframesRenderEnv } from "../src/renderers/hyperframes.js";
-import { HYPERFRAMES_NAVIGATION_TIMEOUT_MS, hyperframesEnv } from "../src/renderers/hyperframes_env.js";
+import { HYPERFRAMES_NAVIGATION_TIMEOUT_MS, browserWorks, hyperframesBrowser, hyperframesEnv } from "../src/renderers/hyperframes_env.js";
 import { runHyperframes } from "../src/toolchain.js";
 
 test("HyperFrames renders give ffmpeg extraction 30 minutes unless the caller set a timeout", async (t) => {
@@ -36,4 +36,27 @@ test("HyperFrames snapshots and checks give a long composition's page 3 minutes 
   await runHyperframes(run, ["snapshot", "--at", "1", dir], { cwd: dir });
   assert.equal(calls.length, 4);
   for (const call of calls) assert.equal(call.options.env.PRODUCER_PAGE_NAVIGATION_TIMEOUT_MS, String(HYPERFRAMES_NAVIGATION_TIMEOUT_MS), call.args.join(" "));
+});
+
+test("HyperFrames gets a cached headless shell that starts, never a broken one HyperFrames would pick first", { skip: process.platform === "win32" && "shell-script fake browsers" }, async (t) => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "launchclip-hf-browser-"));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const shell = async (cache, version, body) => {
+    const folder = path.join(home, ".cache", cache, "chrome-headless-shell", version, "chrome-headless-shell-mac-arm64");
+    await mkdir(folder, { recursive: true });
+    const file = path.join(folder, "chrome-headless-shell");
+    await writeFile(file, `#!/bin/sh\n${body}\n`);
+    await chmod(file, 0o755);
+    return file;
+  };
+  assert.equal(hyperframesBrowser({}, { home }), null, "nothing cached: HyperFrames finds or downloads its own");
+  // HyperFrames' snapshot reads Puppeteer's cache first, where a broken 121 build sat.
+  const broken = await shell("puppeteer", "mac_arm-121.0.6167.85", "exit 137");
+  assert.equal(browserWorks(broken), false);
+  assert.throws(() => hyperframesBrowser({}, { home }), (error) => error.message.includes(broken) && /npx hyperframes browser ensure --force/.test(error.message));
+  const good = await shell(path.join("hyperframes", "chrome"), "mac_arm-152.0.7928.2", "echo 'Google Chrome for Testing 152.0.7928.2'");
+  assert.equal(hyperframesEnv({ PATH: "/bin" }, { home }).HYPERFRAMES_BROWSER_PATH, good);
+  // A browser the caller pins must start too; the error names the variable and the path.
+  assert.throws(() => hyperframesEnv({ HYPERFRAMES_BROWSER_PATH: broken }, { home }), new RegExp(`HYPERFRAMES_BROWSER_PATH=${broken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} does not start`));
+  assert.equal(hyperframesEnv({ HYPERFRAMES_BROWSER_PATH: good }, { home }).HYPERFRAMES_BROWSER_PATH, good);
 });

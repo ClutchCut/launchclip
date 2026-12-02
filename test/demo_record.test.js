@@ -58,7 +58,7 @@ test("findChromium prefers LAUNCHCLIP_CHROMIUM and never invents a path", async 
   t.after(() => rm(dir, { recursive: true, force: true }));
   const fake = path.join(dir, "chrome");
   await writeFile(fake, "");
-  assert.equal(await findChromium({ env: { LAUNCHCLIP_CHROMIUM: fake } }), fake);
+  assert.equal(await findChromium({ env: { LAUNCHCLIP_CHROMIUM: fake }, works: () => true }), fake);
   const found = await findChromium({ env: { PLAYWRIGHT_BROWSERS_PATH: dir } });
   assert.ok(found === null || typeof found === "string");
 });
@@ -68,7 +68,7 @@ test("findChromium finds the browser a renderer already has when Playwright's is
   t.after(() => rm(dir, { recursive: true, force: true }));
   const empty = path.join(dir, "no-playwright");
   // A machine with no Playwright Chromium and no system Chrome (win32 has no system list), only renderer browsers.
-  const base = { env: { PLAYWRIGHT_BROWSERS_PATH: empty }, home: path.join(dir, "home"), platform: "win32", root: path.join(dir, "root") };
+  const base = { env: { PLAYWRIGHT_BROWSERS_PATH: empty }, home: path.join(dir, "home"), platform: "win32", root: path.join(dir, "root"), works: () => true };
   assert.equal(await findChromium(base), null);
 
   // HyperFrames' cache: the newest build wins.
@@ -79,6 +79,11 @@ test("findChromium finds the browser a renderer already has when Playwright's is
   }
   const hyperframes = path.join(base.home, ".cache", "hyperframes", "chrome", "chrome-headless-shell", "mac_arm-152.0.7977.30", "chrome-headless-shell-mac-arm64", "chrome-headless-shell");
   assert.equal(await findChromium(base), hyperframes);
+  // A newest build that does not start (a broken download) is skipped for the next, and named.
+  const older = path.join(base.home, ".cache", "hyperframes", "chrome", "chrome-headless-shell", "mac_arm-152.0.7928.2", "chrome-headless-shell-mac-arm64", "chrome-headless-shell");
+  const skipping = await chromiumSearch({ ...base, works: (file) => file !== hyperframes });
+  assert.equal(skipping.path, older);
+  assert.ok(skipping.looked.some((line) => line.includes(hyperframes) && line.includes("does not start")));
 
   // The Remotion renderer's own headless shell comes before HyperFrames'.
   const { remotionShellPath } = await import("../src/renderers/remotion_segments.js");
