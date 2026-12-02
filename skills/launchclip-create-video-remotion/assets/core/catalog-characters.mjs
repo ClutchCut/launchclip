@@ -796,13 +796,18 @@ function followOps(model, ops) {
 function resolveCameo(params, ctx) {
   // The cameo keeps inside a brand frame's safe area (its card kicker would
   // otherwise sit on the frame's kicker); params.rect places it within that.
-  const b = createBase('character-cameo', params, ctx, {allowed: ['character', ...ACTOR_KEYS.filter(key => key !== 'id'), 'side', 'card', 'panel', 'light', 'world', 'enter', 'exit', 'shot'], required: ['character'], frameSafe: true});
+  const b = createBase('character-cameo', params, ctx, {allowed: ['character', ...ACTOR_KEYS.filter(key => key !== 'id'), 'side', 'card', 'panel', 'light', 'world', 'enter', 'exit', 'shot', 'peek'], required: ['character'], frameSafe: true});
   const {check, rect, u, portrait} = b;
   const p = b.params;
+  // peek: a small character rising from the bottom corner of the frame over
+  // whatever plays (a hardware world, a recording), its body running off the
+  // bottom edge, then sinking back out.
+  const peek = p.peek === undefined ? false : check.bool(p.peek, 'params.peek');
+  if (peek && (p.card !== undefined || p.panel === true)) check.fail('params.peek', 'takes no card or panel');
   let cast;
   try { cast = resolveStoryCast({cast: ctx.cast ?? null, brand: ctx.brand}); } catch (error) { check.fail('story.cast', error.message); }
   const side = p.side === undefined ? 'left' : check.oneOf(p.side, 'params.side', ['left', 'right']);
-  const panel = p.panel === undefined ? !p.card : check.bool(p.panel, 'params.panel');
+  const panel = peek ? false : p.panel === undefined ? !p.card : check.bool(p.panel, 'params.panel');
   let card = null;
   if (p.card !== undefined) {
     check.obj(p.card, 'params.card', ['kicker', 'title', 'body'], ['title']);
@@ -811,7 +816,9 @@ function resolveCameo(params, ctx) {
   const actorRaw = {id: p.character, ...Object.fromEntries(ACTOR_KEYS.filter(key => key !== 'id' && p[key] !== undefined).map(key => [key, p[key]]))};
   const facingDefault = side === 'left' ? 'right' : 'left';
   // Character area: a column beside the card (landscape) or under it (portrait).
-  const area = !card ? {...rect}
+  // A peek stands its whole figure in a box that runs past the frame's bottom edge, so only the top half shows.
+  const area = peek ? {x: r2(b.canvas.width * (side === 'left' ? 0.02 : 0.68)), y: r2(b.canvas.height * 0.79), width: r2(b.canvas.width * 0.3), height: r2(b.canvas.height * 0.31)}
+    : !card ? {...rect}
     : portrait ? {x: rect.x, y: r2(rect.y + rect.height * 0.34), width: rect.width, height: r2(rect.height * 0.66)}
       : {x: side === 'left' ? rect.x : r2(rect.x + rect.width * 0.64), y: rect.y, width: r2(rect.width * 0.36), height: rect.height};
   const world = standingWorld(b, ctx);
@@ -825,12 +832,20 @@ function resolveCameo(params, ctx) {
   // The shot (characters/framing.mjs): medium or close frames the character
   // from the top of its area, its body running off the frame's bottom edge.
   const shot = p.shot === undefined ? 'wide' : check.oneOf(p.shot, 'params.shot', SHOTS);
+  if (peek && shot !== 'wide') check.fail('params.shot', 'must be wide (or left out) with peek: the frame edge already crops the figure');
+  if (peek) {
+    // Rise from below the frame and sink back: no fade, no scale.
+    const drop = r2(b.canvas.height * 0.2);
+    b.motion.enterFrom = {opacity: 1, x: 0, y: drop, scale: 1};
+    b.motion.exitTo = {opacity: 1, x: 0, y: drop, scale: 1};
+  }
   const marks = framingMarks(probe.geometry, probe.height, {seated: false});
   const {safe} = frameGuides(b.canvas);
   const focus = sceneFocus(world, ctx, b.canvas, null);
   const place = (fit, shift) => {
     const frame = shot === 'wide' ? null : frameCast(shot, {canvas: b.canvas, actors: [{x: x0, scale, marks}], floor: floor0, box: {x: area.x, y: area.y + pad, width: area.width}, fit, shift});
-    const at = frame ? {x: frame.xs[0], floor: frame.floor, scale: frame.scale, wideScale: scale, cut: b.canvas.height, marks} : {x: x0, floor: floor0, scale};
+    // A peek, like a framed shot, is cut by the frame's bottom edge.
+    const at = frame ? {x: frame.xs[0], floor: frame.floor, scale: frame.scale, wideScale: scale, cut: b.canvas.height, marks} : {x: x0, floor: floor0, scale, ...(peek ? {cut: b.canvas.height} : {})};
     const placed = directActor(b, {...probe, ...at}, 'params', {focus, actors: [{...probe, ...at}], canvas: b.canvas, safe, anchorsOf: ctx.anchorsOf});
     const contact = playContacts(b, [placed], [], null);
     return {contact, actors: contact.actors.map(one => ({...one, reach: actorReach(one)}))};
@@ -843,7 +858,7 @@ function resolveCameo(params, ctx) {
   // is drawn (the reach the cast gate measures).
   if (shot === 'wide') {
     const lo = Math.max(area.x, safe.x) + pad, hi = Math.min(area.x + area.width, safe.x + safe.width) - pad;
-    let at = {x: actor.x, floor: actor.floor, scale: actor.scale};
+    let at = {x: actor.x, floor: actor.floor, scale: actor.scale, ...(peek ? {cut: b.canvas.height} : {})};
     for (let round = 0; round < 4; round++) {
       const {left, right} = actor.reach;
       if (left >= lo - 0.5 && right <= hi + 0.5) break;
@@ -912,7 +927,7 @@ const DEFINITIONS = {
     events: ['<character>-cue-<i>']},
   'character-cameo': {resolve: resolveCameo, view: cameoView, timeline: cameoTimeline,
     describe: 'One animated character beside a card (kicker, title, body) or alone on a panel, for a beat in a footage-led or explainer video.',
-    params: {character: 'a cast or starter character id, or "@1", "@2"… by place in the story cast', shot: `${SHOTS.join(' | ')} (default wide: the whole figure in its rect; medium = knees up, close = chest up: the head at the top of the rect, the body running off the frame's bottom edge)`, pose: POSES.filter(p => p !== 'sit').join(' | '), expression: EXPRESSIONS.join(' | '), facing: 'left | right', target: 'what the character attends to (as cast-scene)', cues: `[{at, pose?, expression?, action?: ${ACTIONS.join(' | ')}, target?, facing?}]`, says: '[{from, to}] | "auto"', side: 'left | right (where the character stands)', card: '{kicker?, title ≤ 64, body? ≤ 140}', panel: 'boolean (default: true without a card)', rect: '{x, y, width, height} canvas px inside the safe zone (and the brand frame\'s safe area), at least half its width and 35% of its height; default: the whole safe area', light: '{dir?, color?, intensity?} the key light (as cast-scene)', world: '{kind, time?} the world the character stands in (as cast-scene)', enter: 'fade | cut (as cast-scene)', exit: 'fade | cut (as cast-scene)'},
+    params: {character: 'a cast or starter character id, or "@1", "@2"… by place in the story cast', shot: `${SHOTS.join(' | ')} (default wide: the whole figure in its rect; medium = knees up, close = chest up: the head at the top of the rect, the body running off the frame's bottom edge)`, pose: POSES.filter(p => p !== 'sit').join(' | '), expression: EXPRESSIONS.join(' | '), facing: 'left | right', target: 'what the character attends to (as cast-scene)', cues: `[{at, pose?, expression?, action?: ${ACTIONS.join(' | ')}, target?, facing?}]`, says: '[{from, to}] | "auto"', side: 'left | right (where the character stands)', card: '{kicker?, title ≤ 64, body? ≤ 140}', panel: 'boolean (default: true without a card)', rect: '{x, y, width, height} canvas px inside the safe zone (and the brand frame\'s safe area), at least half its width and 35% of its height; default: the whole safe area', light: '{dir?, color?, intensity?} the key light (as cast-scene)', world: '{kind, time?} the world the character stands in (as cast-scene)', enter: 'fade | cut (as cast-scene)', exit: 'fade | cut (as cast-scene)', peek: 'boolean: small, low in the bottom corner on its side, rising from below the frame and sinking back out (over a hardware world or a recording), the frame edge cropping it at the waist; no card, panel or shot'},
     events: ['<character>-cue-<i>']},
   // Illustrated (sprite) characters: kit/core/catalog-sprites.mjs.
   'sprite-scene': SPRITE_SCENE
