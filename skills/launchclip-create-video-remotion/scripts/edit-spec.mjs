@@ -35,7 +35,8 @@ export function editSpec(layout, energy) {
   if (isObject(pace.per_min)) pace.per_min = Object.fromEntries(Object.entries(pace.per_min).map(([key, value]) => [key, round(Number(value) * scale.rate)]));
   for (const key of ['hook_window', 'gap_warn', 'gap_fail', 'max_still']) if (Number.isFinite(pace[key])) pace[key] = round(pace[key] * scale.seconds);
   if (Number.isFinite(pace.hook_events)) pace.hook_events = Math.max(1, pace.hook_events - scale.hook);
-  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) } };
+  // render: bands measured from the rendered pixels (still share, longest still, camera moves, big changes), read by the render's motion gate.
+  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) } };
 }
 
 /**

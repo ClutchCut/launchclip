@@ -230,7 +230,7 @@ const EPS = 1e-6;
 // light: the story's lighting (a style pack's light; kit/core/lighting.mjs).
 // grade: the colour grade applied to the finished render (a style pack's grade; kit/core/grade.mjs).
 // finish: whole-frame shader passes over the finished render (kit/core/finish.mjs, src/finish_pass.js).
-const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook"]);
+const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook", "editing_style", "energy"]);
 
 // ---------------------------------------------------------------------------
 // Anchors
@@ -588,6 +588,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   if (story.phase !== undefined && story.phase !== 2) err("phase must be 2 when set (the phase-2 cinematic contract)");
   if (story.cinematic_contract !== undefined && story.cinematic_contract !== "phase-2") err('cinematic_contract must be "phase-2" when set');
   for (const key of Object.keys(story)) if (!TOP_LEVEL.has(key)) warn(`${key} is not a story.json v1 field and is ignored`);
+  if (story.editing_style !== undefined && !(typeof story.editing_style === "string" && /^[a-z0-9][a-z0-9-]*$/.test(story.editing_style))) err("editing_style must be an editing style id (launchclip layouts)");
+  if (story.energy !== undefined && !["calm", "balanced", "high"].includes(story.energy)) err("energy must be calm, balanced or high");
 
   if (story.style !== undefined && story.style !== null) {
     const style = story.style;
