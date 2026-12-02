@@ -3,11 +3,13 @@
 import { h, icon } from "/static/dom.js";
 import { pasteAsk } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
-import { currentKey, sideRows } from "/static/side-rows.js";
+import { currentKey, deleteWording, sideRows } from "/static/side-rows.js";
 
 const ASK = "Plan a shoot block of short videos about <your theme>";
 const json = (url) => fetch(url).then((response) => (response.ok ? response.json() : null), () => null);
 let side = null, rows = [], phone = null, presenter = null;
+// After the open video was deleted the page lands on /#new: read before the page rewrites its address.
+let fresh = location.hash === "#new";
 
 // Your presenter: a photo or a few seconds of you, cut out on this computer and played in the presenter formats.
 function presenterPanel() {
@@ -36,19 +38,47 @@ function paint() {
   // Videos by their title and stage; a block's name only tells apart two videos of the same title.
   const list = ["In progress", "Done"].map((group) => {
     const mine = rows.filter((row) => row.group === group);
-    return mine.length ? h("section", {}, h("h2", {}, group), mine.map((row) => h("a", { href: row.href, "aria-current": on(row) ? "page" : null },
-      h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status), row.note ? h("small", {}, row.note) : null))) : null;
+    return mine.length ? h("section", {}, h("h2", {}, group), mine.map((row) => h("div", { class: "row" }, h("a", { href: row.href, "aria-current": on(row) ? "page" : null },
+      h("span", {}, row.title), h("em", { class: row.group === "Done" ? "good" : "" }, row.status), row.note ? h("small", {}, row.note) : null),
+      row.remove ? h("button", { class: "del", type: "button", title: "Delete", "aria-label": `Delete ${row.title}`, onclick: () => askDelete(row.key) }, icon("trash")) : null))) : null;
   });
   // Each button opens what it is about right under it.
   const opens = (label, className, ...content) => h("details", {}, h("summary", { class: className }, ...[label].flat()), h("div", { class: "side-panel" }, ...content));
   side.replaceChildren(
     h("a", { class: "brand", href: "/" }, h("i"), "LaunchClip Studio"),
-    opens("New video", "btn", pasteAsk(ASK, { label: "Ask your agent" })),
+    Object.assign(opens("New video", "btn", pasteAsk(ASK, { label: "Ask your agent" })), { open: fresh }),
     h("nav", { class: "videos", "aria-label": "Your videos" }, list.some(Boolean) ? list : h("p", {}, "No videos yet")),
     h("div", { class: "foot" },
       h("a", { href: "/", "aria-current": now === "library" ? "page" : null }, icon("grid"), "Library"),
       opens(presenter?.portrait ? "Using your presenter" : "Your presenter", "", ...presenterPanel()),
       phone ? opens([icon("phone"), "Film on phone"], "", phoneCode(`${phone}${location.pathname}${location.search}`)) : null));
+  fresh = false;
+}
+
+/** Ask, then move a row's video to the Trash (key: its row key, as on the row or its review-page key). */
+export function askDelete(key) {
+  const row = rows.find((entry) => entry.key === key || entry.also === key);
+  if (!row?.remove) return;
+  const problem = h("p", { class: "error", role: "alert", hidden: true });
+  const cancel = h("button", { class: "btn", type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel");
+  const go = h("button", { class: "btn danger", type: "button", onclick: async () => {
+    go.disabled = cancel.disabled = true;
+    const response = await fetch(`/api/video?${row.remove}`, { method: "DELETE" }).catch(() => null);
+    const result = await response?.json().catch(() => null);
+    if (!response?.ok) { go.disabled = cancel.disabled = false; problem.hidden = false; problem.textContent = `Not deleted: ${result?.error ?? "the studio did not answer"}.`; return; }
+    const open = row.key === currentKey(location) || row.also === currentKey(location);
+    dialog.close();
+    // The video on screen is gone: start a new one.
+    if (open) { location.href = "/#new"; return; }
+    await refresh();
+  } }, "Delete");
+  const dialog = h("dialog", { class: "confirm", "aria-labelledby": "confirm-text" }, h("p", { id: "confirm-text" }, deleteWording(row)), problem, h("div", { class: "actions" }, cancel, go));
+  // The backdrop is the dialog's own box outside its content; Escape closes it by itself.
+  dialog.addEventListener("click", (event) => { if (event.target === dialog && !cancel.disabled) dialog.close(); });
+  dialog.addEventListener("cancel", (event) => { if (cancel.disabled) event.preventDefault(); });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 /** Put the sidebar on the page. Call mark() after the address changes without a reload. */
@@ -58,6 +88,7 @@ export async function mountSide() {
   const shade = h("div", { class: "side-shade", onclick: () => menu.click() });
   document.body.prepend(h("div", { class: "side-top" }, menu, h("a", { class: "brand", href: "/" }, h("i"), "LaunchClip Studio")), side, shade);
   side.append(h("p", { class: "wait" }, "Loading…"));
+  if (fresh) menu.click();
   await refresh();
 }
 

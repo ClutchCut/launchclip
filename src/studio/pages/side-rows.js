@@ -10,25 +10,33 @@ export function videoStatus(video, project) {
   return [video.state === "ready" ? "Ready to make" : "Storyboard", "storyboard", false];
 }
 
-/** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page, note}] from what the APIs said. note: the block's name, only when two rows share a title. */
+/** Every row of the list: [{group: "In progress"|"Done", block, title, status, href, key, also: its key on the review page, note, remove: the query DELETE /api/video takes (null: not from here), last: a block's only video}] from what the APIs said. note: the block's name, only when two rows share a title. */
 export function sideRows(blocks, overviews, projects) {
   const inBlock = (key) => blocks.some((block) => key.startsWith(block.key === "." ? "videos/" : `${block.key}/videos/`));
   const rows = blocks.flatMap((block, index) => {
     const videos = overviews[index]?.videos ?? [];
-    if (!videos.length) return [{ group: "In progress", block: block.name, title: overviews[index]?.title ?? block.name, status: "Storyboard", href: shootLink(block.key), key: `b:${block.key}` }];
+    if (!videos.length) return [{ group: "In progress", block: block.name, title: overviews[index]?.title ?? block.name, status: "Storyboard", href: shootLink(block.key), key: `b:${block.key}`, remove: `b=${encodeURIComponent(block.key)}`, last: true }];
     return videos.map((video) => {
       const projectKey = block.key === "." ? `videos/${video.id}` : `${block.key}/videos/${video.id}`;
       const project = projects.find((entry) => entry.key === projectKey);
       const [status, view, done] = videoStatus(video, project);
-      return { group: done ? "Done" : "In progress", block: block.name, title: video.title, status, href: shootLink(block.key, view, video.id), key: `v:${block.key}/${video.id}`, also: `p:${projectKey}` };
+      return { group: done ? "Done" : "In progress", block: block.name, title: video.title, status, href: shootLink(block.key, view, video.id), key: `v:${block.key}/${video.id}`, also: `p:${projectKey}`, remove: `b=${encodeURIComponent(block.key)}&v=${encodeURIComponent(video.id)}`, last: videos.length === 1 };
     });
   });
   // A project made outside a block is reviewed on the review page.
   for (const project of projects.filter((entry) => !inBlock(entry.key))) {
-    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}` });
+    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}`, remove: project.key === "." ? null : `p=${encodeURIComponent(project.key)}` });
   }
   const count = (title) => rows.filter((row) => row.title === title).length;
   return rows.map((row) => ({ ...row, note: row.block && count(row.title) > 1 ? row.block : null }));
+}
+
+/** What the delete dialog asks about a row. A block's last video takes the block folder with it. */
+export function deleteWording(row) {
+  const restore = "so you can restore it from there.";
+  if (row.key.startsWith("b:")) return `Delete ${row.title}? The shoot block folder moves to the Trash, ${restore}`;
+  const whole = row.last ? ` It is the last video of ${row.block}, so the shoot block folder goes with it.` : "";
+  return `Delete ${row.title}? The project folder moves to the Trash, ${restore}${whole}`;
 }
 
 /** Which row the address ({pathname, search}) is on. */
