@@ -85,6 +85,25 @@ modules to the topic.
   do not stop the storyboard: hand it over, then fix them as a plan change the
   page shows. They must pass before the render's gates do.
 
+## Iterate without a render
+
+Every change before the approval, and every look you take at your own work,
+uses the tools that render nothing. A full render happens once, after the
+approval.
+
+| To | Use | Time (the 30 s example) |
+|---|---|---|
+| check a change: validation, anchors, the plan checks | `launchclip finish <project> --plan-only --music synth` | about 8 s |
+| see frames: your own review of the layout, text, overlaps | `launchclip stills <project>` (a contact sheet every 2 s in `qa/stills.jpg`; `--at 1,3.5` for chosen moments, `--out <folder>` for PNGs) | about 6 s for 15 frames |
+| watch it move, with the voice and music | the studio storyboard, or `launchclip preview <project>` | live |
+| pace numbers (still frames, camera moves) when a gate asks | `launchclip measure <project>` (a silent 1/5-size render) | about a minute |
+| the video, once approved | `launchclip finish <project>` | minutes |
+
+Open the contact sheet and look at it after each change you make on your own
+(a plan check fix, a note): it shows the frame the person will see. After the
+render, a repair re-renders only the scene it touches:
+`launchclip finish <project> --scene <id>`.
+
 ## The studio
 
 - `launchclip studio .` serves the folder the person makes videos in. A
@@ -104,6 +123,6 @@ modules to the topic.
 ## After the approval
 
 Render once with `launchclip finish <project> --renderer <renderer>` (renders
-run one at a time through LaunchClip's queue). Do not re-plan or polish what
-was approved. The draft opens in the same studio page; `--quality high` only
+go through LaunchClip's machine queue). Do not re-plan or polish what was
+approved; a repair after the render is `--scene <id>`, not a whole render. The draft opens in the same studio page; `--quality high` only
 after the person approves the draft.
