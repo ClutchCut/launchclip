@@ -148,13 +148,21 @@ export function directFilters(direct) {
 /** A level over time as an ffmpeg expression: straight lines between [seconds, level] points. */
 export function levelExpression(points) {
   if (!points.length) return '1';
-  let expression = String(points[points.length - 1][1]);
-  for (let i = points.length - 2; i >= 0; i -= 1) {
+  // Leaves in time order, each [start, expression]; a balanced if() tree over them keeps the nesting at log2(n),
+  // since ffmpeg refuses an expression nested one if() per point once a video has about 25 scenes.
+  const leaves = points[0][0] > 0 ? [[-Infinity, String(points[0][1])]] : [];
+  for (let i = 0; i < points.length - 1; i += 1) {
     const [a, levelA] = points[i];
     const [b, levelB] = points[i + 1];
-    expression = `if(lt(t,${b}),${levelA}+(${levelB}-(${levelA}))*(t-${a})/(${b}-${a}),${expression})`;
+    leaves.push([a, `${levelA}+(${levelB}-(${levelA}))*(t-${a})/(${b}-${a})`]);
   }
-  return points[0][0] > 0 ? `if(lt(t,${points[0][0]}),${points[0][1]},${expression})` : expression;
+  leaves.push([points[points.length - 1][0], String(points[points.length - 1][1])]);
+  const node = (lo, hi) => {
+    if (lo === hi) return leaves[lo][1];
+    const mid = (lo + hi) >> 1;
+    return `if(lt(t,${leaves[mid + 1][0]}),${node(lo, mid)},${node(mid + 1, hi)})`;
+  };
+  return node(0, leaves.length - 1);
 }
 
 /**
