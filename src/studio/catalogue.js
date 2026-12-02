@@ -34,7 +34,7 @@ const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
 const FOOTAGE_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity-footage");
 const STYLES_DIR = path.join(PACKAGE_ROOT, "kit", "styles");
 const PROFILES_DIR = path.join(PACKAGE_ROOT, "kit", "profiles");
-const RECIPES_DIR = path.join(PACKAGE_ROOT, "kit", "recipes");
+export const RECIPES_DIR = path.join(PACKAGE_ROOT, "kit", "recipes");
 const LAYOUTS_DIR = path.join(PACKAGE_ROOT, "kit", "layouts");
 const FORMAT_NAMES = path.join(PACKAGE_ROOT, "kit", "formats", "catalogue.json");
 const CAPTION_BASE = path.join(PACKAGE_ROOT, "examples", "story", "minimal");
@@ -136,17 +136,21 @@ async function formatItems() {
     try { recipe = await readJson(path.join(RECIPES_DIR, id, "recipe.json")); story = await readJson(path.join(RECIPES_DIR, id, recipe.example?.story ?? "story.json")); } catch { continue; }
     const format = formatOf.get(recipe.format), layout = layoutOf.get(recipe.layout);
     const hook = recipe.hook ?? {};
+    // A card is named the way you would ask for it: the editing style, then the format. The example is one topic in it.
+    const video = existsSync(path.join(RECIPES_DIR, id, "example.mp4"));
     items.push({
-      id, title: recipe.title, description: recipe.pitch ?? "",
-      detail: [format && `${format.title}: ${format.definition}`, layout && `${layout.title}: ${layout.definition}`, hook.visual && `Opens on ${HOOK_WORDS[hook.visual] ?? hook.visual}, says ${HOOK_WORDS[hook.spoken] ?? hook.spoken}, and shows ${HOOK_WORDS[hook.text] ?? hook.text}.`].filter(Boolean).join(" "),
-      tags: [format?.title, layout?.title].filter(Boolean),
-      aliases: [...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
-      prompt: `Make a ${recipe.duration ?? 30}-second ${layout?.title.toLowerCase() ?? ""} video about ${recipe.example?.topic ?? "my topic"}, as a${/^[aeiou]/i.test(format?.title ?? "") ? "n" : ""} ${format?.title ?? recipe.format} (recipe ${id}).`.replace(/ {2,}/g, " "),
-      sample: frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true })
+      id, title: [layout?.title, format?.title].filter(Boolean).join(" · ") || recipe.title,
+      description: `Example: ${recipe.title} ${recipe.pitch ?? ""}`.trim(),
+      detail: [layout && `${layout.title}: ${layout.definition}`, format && `${format.title}: ${format.definition}`, hook.visual && `Opens on ${HOOK_WORDS[hook.visual] ?? hook.visual}, says ${HOOK_WORDS[hook.spoken] ?? hook.spoken}, and shows ${HOOK_WORDS[hook.text] ?? hook.text}.`].filter(Boolean).join(" "),
+      tags: [format && `format: ${format.title}`, layout && `editing style: ${layout.title}`].filter(Boolean),
+      aliases: [recipe.title, ...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
+      prompt: `Make a ${recipe.duration ?? 30}-second ${layout?.title.toLowerCase() ?? ""} video about ${recipe.example?.topic ?? "my topic"}, as a${/^[aeiou]/i.test(format?.title ?? "") ? "n" : ""} ${format?.title ?? recipe.format}.`.replace(/ {2,}/g, " "),
+      // A rendered example has its sound; without one the example story plays live and silent, in the page's style.
+      sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20 } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true })
     });
   }
   for (const layout of layouts.filter((entry) => entry.status === "planned")) {
-    items.push({ id: `layout-${layout.id}`, title: layout.title, description: layout.definition, tags: ["editing style", "coming"], aliases: layout.aliases ?? [], planned: true, sample: missing(`Coming: the ${layout.title} editing style is not built yet.`) });
+    items.push({ id: `layout-${layout.id}`, title: layout.title, description: layout.definition, tags: [`editing style: ${layout.title}`, "coming"], aliases: layout.aliases ?? [], planned: true, sample: missing(`Coming: the ${layout.title} editing style is not built yet.`) });
   }
   return items;
 }
@@ -260,7 +264,7 @@ async function build() {
 
   return {
     groups: [
-      { id: "formats", title: "Formats", blurb: "Whole videos LaunchClip can make: a story format, an editing style and an opening hook. Each plays an example; copy its prompt to make one about your topic.", items: await formatItems() },
+      { id: "formats", title: "Formats", blurb: "Whole videos, named the way you would ask for one: the editing style (what is on screen), then the format (how the story runs). Say the editing style in your prompt, \"a cutout presenter video about…\", and LaunchClip picks the rest.", items: await formatItems() },
       { id: "modules", title: "Modules", blurb: "What a scene draws. A scene names one in its module field and fills its params.", items: modules },
       { id: "styles", title: "Styles", blurb: "A whole look in one name: colours, fonts, motion, captions and sound. Pick one above to see every other piece drawn in it.", items: styleItems },
       { id: "text", title: "Text effects", blurb: "How a title arrives: the variants of the motion-title module.", items: textItems },
