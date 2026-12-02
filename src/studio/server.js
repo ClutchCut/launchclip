@@ -163,7 +163,10 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
  */
 export async function startStudio(workspacePath = ".", options = {}, adapters = {}) {
   const workspace = path.resolve(String(workspacePath));
-  if (!(await stat(workspace).catch(() => null))?.isDirectory()) throw new Error(`${workspace} is not a folder`);
+  // A videos folder that does not exist yet is made (a first run); a file in its place is still refused.
+  const found = await stat(workspace).catch(() => null);
+  if (found && !found.isDirectory()) throw new Error(`${workspace} is not a folder`);
+  if (!found) await mkdir(workspace, { recursive: true });
   const env = adapters.env ?? process.env;
   const samples = await createSamples({ env });
   const lan = options.lan ? lanAddresses(adapters.interfaces) : [];

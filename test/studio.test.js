@@ -229,6 +229,18 @@ test("launchclip notes lists open notes and marks one done", async () => {
   assert.match(await run("studio", "--help"), /launchclip studio \[workspace\]/);
 });
 
+test("the studio makes its videos folder on a first run, and refuses a file in its place", async (t) => {
+  const { mkdtemp, writeFile, stat } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const base = await mkdtemp(path.join(os.tmpdir(), "studio-first-run-"));
+  const fresh = path.join(base, "launchclip-videos");
+  const studio = await startStudio(fresh, { port: 0, open: false });
+  t.after(() => studio.close());
+  assert.ok((await stat(fresh)).isDirectory());
+  await writeFile(path.join(base, "a-file"), "x");
+  await assert.rejects(startStudio(path.join(base, "a-file"), { port: 0, open: false }), /is not a folder/);
+});
+
 test("a video an agent made in .launchclip/agent-<slug> shows in the studio; other hidden folders do not", async () => {
   const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
   const os = await import("node:os");
