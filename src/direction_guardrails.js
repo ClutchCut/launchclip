@@ -29,6 +29,7 @@ import { narrationWords } from "@launchclip/core/direction.mjs";
 import { abstractFindings } from "@launchclip/core/explainer.mjs";
 import { planTells } from "@launchclip/core/tells.mjs";
 import { footagePlates } from "@launchclip/core/plates.mjs";
+import { layoutAt } from "@launchclip/core/footage-layout.mjs";
 import { catalogBView, MODULES as B } from "@launchclip/core/catalog-b.mjs";
 import { catalogCView, MODULES as C } from "@launchclip/core/catalog-c.mjs";
 import { catalogEView, MODULES as E } from "@launchclip/core/catalog-e.mjs";
@@ -404,7 +405,8 @@ function coverShare(rect, region) {
  * Density (docs/DIRECTION_GUARDRAILS.md §5), every 0.5 s over the safe area,
  * from the layout check's element rects:
  * - empty-region: a third of the safe area (top, middle, bottom in 9:16;
- *   left, centre, right in 16:9) with only the plate in it for over 4 s;
+ *   left, centre, right in 16:9) with only the plate in it for over 4 s
+ *   (a presenter's layout window counts as filled);
  * - lone-card: a text card over a world plate with no character or other
  *   visual for over 3 s.
  * In a character story (kit/core/character-story.mjs) the captions fill the
@@ -433,6 +435,9 @@ export function densityGate(story, { rects = [], profile } = {}) {
   const close = (key, t) => { const run = runs.get(key); if (run) { report(key, run.from, t, run.finding); runs.delete(key); } };
   for (const t of times(0, Math.max(0, duration - 1e-3), DENSITY.step)) {
     const active = rects.filter((element) => filling.includes(element.role) && element.rect && element.id !== "base" && element.start <= t + 1e-6 && element.end > t + 1e-6 && !(element.hide ?? []).some(([from, to]) => from <= t + 1e-6 && to > t + 1e-6));
+    // A presenter in a layout window (cutout band, stacked, split, framed) fills the part of the frame it sits in.
+    const layout = layoutAt(story, t);
+    if (layout?.presenter && layout.layout !== "full") active.push({ rect: layout.presenter });
     for (const region of regions) {
       const key = `region|${region.name}`;
       const empty = !active.some((element) => coverShare(element.rect, region) >= DENSITY.cover);
