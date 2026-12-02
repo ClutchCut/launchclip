@@ -1,0 +1,156 @@
+{
+  "schema": "launchclip.cadence-profile.v1",
+  "id": "hardware-explainer",
+  "title": "Hardware explainer",
+  "format": "motion",
+  "match": {
+    "named": true,
+    "lanes": [
+      "voiceover-motion",
+      "motion"
+    ],
+    "aspects": [
+      "9:16"
+    ]
+  },
+  "duration_seconds": [
+    15,
+    90
+  ],
+  "references": 1,
+  "provenance": {
+    "kind": "measured",
+    "tool": "launchclip profile measure",
+    "measured_at": "2026-12-02T21:06:16.284Z",
+    "note": "Measured from 1 reference video (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds. One public faceless tech explainer short (9:16, 70 s, fetched at 360p): a single continuous 3D world of devices and cables with UI cut-outs standing in it, the camera travelling between them with one hard cut in 70 s; top-third captions built word by word with a selected key word, a corner logo, a mid-video subscribe prompt and a small character cameo. face_time is left out because the face probe reads the cartoon cameo as a presenter; text_hold_seconds because the captions are on screen the whole time. Measured at 360p, so the sharpness and soft-frame measures read softer than a 1080p render.",
+    "sources": [
+      {
+        "id": "ref-01",
+        "title": "ref-01.mp4",
+        "rights": "public-statistics",
+        "sha256": "f70a88d89e4b0f26020deaef46419a1b6b12c38f0b633efdb192fecb5c22a21e",
+        "duration_seconds": 69.632,
+        "width": 360,
+        "height": 640,
+        "measured_at": "2026-12-02T21:06:16.284Z"
+      }
+    ]
+  },
+  "measures": {
+    "shot_seconds": {
+      "p10": 34.816,
+      "p50": 34.816,
+      "p90": 34.816
+    },
+    "visual_changes_per_min": {
+      "p10": 49.12,
+      "p50": 49.12,
+      "p90": 49.12
+    },
+    "coverage": {
+      "p10": 1,
+      "p50": 1,
+      "p90": 1
+    },
+    "longest_undressed_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "first_visual_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "flow_velocity_p90": {
+      "p10": 8.2844,
+      "p50": 8.2844,
+      "p90": 8.2844
+    },
+    "hold_ratio": {
+      "p10": 0.616,
+      "p50": 0.616,
+      "p90": 0.616
+    },
+    "motion_bursts_per_min": {
+      "p10": 50.839,
+      "p50": 50.839,
+      "p90": 50.839
+    },
+    "change_energy_p50": {
+      "p10": 1.3903,
+      "p50": 1.3903,
+      "p90": 1.3903
+    },
+    "first_motion_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "hook_events": {
+      "p10": 6,
+      "p50": 6,
+      "p90": 6
+    },
+    "hook_rate_ratio": {
+      "p10": 1.758,
+      "p50": 1.758,
+      "p90": 1.758
+    },
+    "max_event_gap_seconds": {
+      "p10": 4.9,
+      "p50": 4.9,
+      "p90": 4.9
+    },
+    "still_share": {
+      "p10": 0.2196,
+      "p50": 0.2196,
+      "p90": 0.2196
+    },
+    "longest_still_seconds": {
+      "p10": 0.433,
+      "p50": 0.433,
+      "p90": 0.433
+    },
+    "camera_moves_per_min": {
+      "p10": 8.617,
+      "p50": 8.617,
+      "p90": 8.617
+    },
+    "big_changes_per_second": {
+      "p10": 2.1,
+      "p50": 2.1,
+      "p90": 2.1
+    },
+    "moving_sharpness_ratio": {
+      "p10": 0.896,
+      "p50": 0.896,
+      "p90": 0.896
+    },
+    "soft_frame_share": {
+      "p10": 0.0062,
+      "p50": 0.0062,
+      "p90": 0.0062
+    },
+    "change_p99": {
+      "p10": 26.993,
+      "p50": 26.993,
+      "p90": 26.993
+    },
+    "top_light_ratio": {
+      "p10": 0.176,
+      "p50": 0.176,
+      "p90": 0.176
+    },
+    "midtone_share": {
+      "p10": 0.1125,
+      "p50": 0.1125,
+      "p90": 0.1125
+    },
+    "burst_change_mean": {
+      "p10": 9.499,
+      "p50": 9.499,
+      "p90": 9.499
+    }
+  }
+}

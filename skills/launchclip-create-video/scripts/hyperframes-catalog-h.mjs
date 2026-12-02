@@ -7,6 +7,7 @@
 import {MODULES, catalogHTimeline, catalogHView, cssProps} from './catalog-h.mjs';
 import {gsapOwnedTransforms, opsToGsap, renderNode} from './hyperframes-catalog-b.mjs';
 import {PARTICLE_RUNTIME} from './particles.mjs';
+import {WORLD_RUNTIME} from './world3d.mjs';
 import {UI_RUNTIME} from './ui-runtime.mjs';
 
 const num = value => Math.round(value * 1e4) / 1e4;
@@ -20,8 +21,18 @@ const num = value => Math.round(value * 1e4) / 1e4;
 export function paintMotion(model) {
   const paint = model.content?.paint;
   if (!paint || !Object.keys(paint).length) return '';
-  const lines = [PARTICLE_RUNTIME];
+  const worlds = Object.values(paint).some(plan => plan.kind === 'world');
+  const lines = worlds ? [WORLD_RUNTIME] : [PARTICLE_RUNTIME];
   for (const [canvasId, plan] of Object.entries(paint)) {
+    // A hardware world (kit/core/world3d.mjs) is drawn in WebGL with the three.js the page head inlines.
+    if (plan.kind === 'world') {
+      lines.push(`(function () {
+  var canvas = document.getElementById(${JSON.stringify(canvasId)}), plan = ${JSON.stringify(plan).replace(/</g, '\\u003c')}, clock = {t: ${num(model.start)}};
+  window.lcPaintWorld(window.THREE, canvas, plan, clock.t);
+  tl.fromTo(clock, {t: ${num(model.start)}}, {t: ${num(model.end)}, duration: ${num(model.end - model.start)}, ease: 'none', immediateRender: false, onUpdate: function () { window.lcPaintWorld(window.THREE, canvas, plan, clock.t); }}, ${num(model.start)});
+})();`);
+      continue;
+    }
     lines.push(`(function () {
   var canvas = document.getElementById(${JSON.stringify(canvasId)}), c2 = canvas.getContext('2d'), plan = ${JSON.stringify(plan).replace(/</g, '\\u003c')}, clock = {t: ${num(model.start)}};
   window.lcPaintParticles(c2, plan, clock.t);

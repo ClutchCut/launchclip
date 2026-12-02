@@ -14,6 +14,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | --- | --- | --- | --- | --- | --- |
 | animated-explainer-reel | motion | motion, voiceover-motion | 9:16 | 30–75 s | measured |
 | explainer-motion | motion | motion, voiceover-motion | any | 20–180 s | seed |
+| hardware-explainer | motion | voiceover-motion, motion | 9:16 | 15–90 s | measured |
 | paper-diorama | motion | style-named | 9:16 | 30–75 s | measured |
 | podcast-clip | footage-led | podcast-clip | 9:16 | 15–90 s | seed |
 | product-demo | demo-led | motion, voiceover-motion | any | 20–120 s | seed |
@@ -115,6 +116,36 @@ A motion or voiceover-motion explainer of 30 s to 3 minutes, any aspect.
 | hook_rate_ratio | 1.2 | — | — |
 | max_event_gap_seconds | — | — | 3.5 |
 | cuts_on_beat_ratio | 50% | — | — |
+
+## hardware-explainer
+
+Hardware explainer
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| shot_seconds | 34.816 | 34.816 | 34.816 |
+| visual_changes_per_min | 49.12 | 49.12 | 49.12 |
+| coverage | 100% | 100% | 100% |
+| longest_undressed_seconds | 0 | 0 | 0 |
+| first_visual_seconds | 0 | 0 | 0 |
+| flow_velocity_p90 | 8.2844 | 8.2844 | 8.2844 |
+| hold_ratio | 62% | 62% | 62% |
+| motion_bursts_per_min | 50.839 | 50.839 | 50.839 |
+| change_energy_p50 | 1.3903 | 1.3903 | 1.3903 |
+| first_motion_seconds | 0 | 0 | 0 |
+| hook_events | 6 | 6 | 6 |
+| hook_rate_ratio | 1.758 | 1.758 | 1.758 |
+| max_event_gap_seconds | 4.9 | 4.9 | 4.9 |
+| still_share | 22% | 22% | 22% |
+| longest_still_seconds | 0.433 | 0.433 | 0.433 |
+| camera_moves_per_min | 8.617 | 8.617 | 8.617 |
+| big_changes_per_second | 2.1 | 2.1 | 2.1 |
+| moving_sharpness_ratio | 0.896 | 0.896 | 0.896 |
+| soft_frame_share | 1% | 1% | 1% |
+| change_p99 | 26.993 | 26.993 | 26.993 |
+| top_light_ratio | 0.176 | 0.176 | 0.176 |
+| midtone_share | 11% | 11% | 11% |
+| burst_change_mean | 9.499 | 9.499 | 9.499 |
 
 ## paper-diorama
 
