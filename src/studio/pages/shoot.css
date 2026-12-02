@@ -202,6 +202,9 @@ body.shoot.full { height: 100dvh; overflow: hidden; }
 .tp-cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; background: #000; }
 .tp-cam.mirror { transform: scaleX(-1); }
 .tp-cam.whole { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* Add your voice: the screen recording under the lines (the lines stay at the top, by the lens), as a guide. */
+.tp-screen { flex: 0 1 auto; align-self: center; width: min(92%, 720px); max-height: 34vh; margin: 6px 0; object-fit: contain; border-radius: 10px; background: #000; box-shadow: 0 8px 24px #0009; }
+@media (orientation: landscape) and (max-height: 600px) { .tp-screen { max-height: 30vh; } }
 .tp.black .tp-cam, .tp.black .tp-scrim { visibility: hidden; }
 /* White text must be readable over a bright window or a white wall: 62% black over pure white leaves #616161,
    6.2:1 against white text. It eases off below the lines, where the picture is for framing. */
@@ -358,6 +361,25 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-check li .link { font-size: 13.5px; color: var(--text); } .sb-check li .link:disabled { cursor: default; color: var(--dim); } .sb-check li.done .link { color: var(--good); } .sb-check li.done .link.again { margin-left: 8px; color: var(--dim); text-decoration: underline; }
 .sb-check .sb-shows { margin: 2px 0; padding-left: 1.3em; color: var(--dim); font-size: 13.5px; }
 .sb-flag.done { color: var(--good); } .sb-unsaved { display: block; } .sb-status > span + span { display: block; margin-top: 4px; }
+/* The steps as progress: a bar of steps done, the open card's two steps as tiles, a tick drawn in when a step lands. */
+.sb-progress { flex-basis: 100%; display: flex; align-items: center; gap: 10px; } .sb-progress small { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+.sb-progress .bar { flex: 1; max-width: 420px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.sb-progress .bar i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--good); transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+.sb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 4px; }
+.sb-tile { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg, #0000); }
+.sb-tile header { display: flex; align-items: center; gap: 8px; } .sb-tile header b { font-size: 14.5px; }
+.sb-tile-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--line-soft); color: var(--accent); } .sb-tile-icon svg { width: 16px; height: 16px; }
+.sb-tile-state { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+.sb-tile.done { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); } .sb-tile.done .sb-tile-icon { color: var(--good); } .sb-tile.done .sb-tile-state { color: var(--good); }
+.sb-tick { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--good); color: #fff; } .sb-tick svg { width: 12px; height: 12px; }
+.sb-tile .sb-shows { margin: 0; padding-left: 1.3em; color: var(--dim); font-size: 13.5px; line-height: 1.4; } .sb-tile small { color: var(--dim); font-size: 12.5px; }
+.sb-tile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; } .sb-tile-actions .btn { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+.sb-phone { display: flex; flex-direction: column; gap: 6px; } .sb-phone .phone-code svg { width: 150px; height: 150px; }
+.sb-tile.landed { animation: sb-land 1.4s ease-out; } .sb-tile.landed .sb-tick { animation: sb-tick 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes sb-land { from { background: color-mix(in srgb, var(--good) 18%, transparent); } }
+@keyframes sb-tick { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.sb-scene.done .sb-frame { outline: 2px solid color-mix(in srgb, var(--good) 70%, transparent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .sb-tile.landed, .sb-tile.landed .sb-tick { animation: none; } .sb-progress .bar i { transition: none; } }
 .sb-loose { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; }
 .sb-say { gap: 6px; } .sb-say p { margin: 0; font-size: 13.5px; }
 .sb-say textarea { width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; }
@@ -482,7 +504,9 @@ dialog.agent-ask .agent-consent { padding: 0; border: 0; } dialog.agent-ask > .b
   .sb-strip.grid .sb-card.open { margin: -6px; padding: 6px; gap: 8px 10px; }
   .sb-strip.list .sb-card, .sb-strip.list.wide .sb-card { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; padding: 10px; }
   .sb-strip.list .sb-card > .sb-say, .sb-strip.list .sb-card > .sb-cap { grid-column: 1 / -1; grid-row: auto; }
-  .sb-say textarea { font-size: 16px; } .sb-say .btn, .sb-cap .btn { min-height: 44px; } .sb-step, .sb-check li .link { min-height: 44px; }
+  .sb-say textarea { font-size: 16px; } .sb-say .btn, .sb-cap .btn { min-height: 44px; } .sb-tiles { grid-template-columns: 1fr; } .sb-tile-actions .btn { min-height: 44px; }
+  /* A phone: the open card with steps is one column, the tiles under the script. */
+  .sb-strip.grid .sb-card.open:has(.sb-tiles) { grid-template-columns: minmax(0, 1fr); } .sb-strip.grid .sb-card.open:has(.sb-tiles) > .sb-scene { grid-row: auto; } .sb-step, .sb-check li .link { min-height: 44px; }
   .sb-talk { padding: 16px 12px; overflow: visible; }
   .dr-watch { gap: 14px; } .dr-screen { max-height: 62vh; margin-inline: auto; width: auto; max-width: 100%; }
   .dr-item { min-height: 48px; }

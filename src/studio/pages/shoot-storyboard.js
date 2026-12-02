@@ -52,6 +52,9 @@ function mount(root, ctx, mode) {
   // Capture lives on the cards: a take arriving, or a recording starting, draws the page again.
   const cap = capturer(ctx, { changed: () => { seen = ""; refresh(); } });
   let studio = null, stale = false, unreachable = false;
+  // Screen + camera: each step as last seen (a step that lands gets its tick drawn in), the card showing the phone's code, the progress bar.
+  const stepsSeen = new Map(), progressFill = h("i");
+  let phoneFor = null;
   const fail = (error) => { if (error?.name !== "NotAllowedError") { problem = error.message; seen = ""; refresh(); } };
   const memory = () => { try { return JSON.parse(localStorage.getItem(drafts)) ?? {}; } catch { return {}; } };
   const remember = (patch) => { try { localStorage.setItem(drafts, JSON.stringify({ ...memory(), ...patch })); } catch { /* a private window */ } };
@@ -224,6 +227,8 @@ function mount(root, ctx, mode) {
   // Screen + camera: record screens (DO), add voices over them (SAY), or one take talked over live (run; the camera alone on a phone).
   function screenCapture(action, cards) {
     if (action === "camera") return capture(cards[0]);
+    // The voice on a phone: the teleprompter, the screen recording playing under the lines.
+    if (action === "voices" && !canCapture()) return location.assign(voiceLink(cards[0]));
     const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice ?? card.steps?.screen?.take, lines: linesOf(card), shows: card.shows || card.how, aim: card.aim }));
     if (action === "screens") return cap.recordScreens(state.video.id, scenes).catch(fail);
     if (action === "voices") return cap.recordVoices(scenes.filter((scene) => scene.take).map((scene) => ({ take: scene.take, scene: scene.id, lines: scene.lines }))).catch(fail);
@@ -236,19 +241,50 @@ function mount(root, ctx, mode) {
 
   // A Screen + camera card's two steps, each marked off as it is done and each a tap away: ① the screen, ② the voice over it.
   // Open, it says what to show and how long to aim for.
-  function checklist(card, open) {
+  // The teleprompter's Add your voice for one scene, from there through the rest that have a screen recorded.
+  const voiceLink = (card, origin = "") => `${origin ? `${origin}&` : `/shoot?b=${encodeURIComponent(ctx.key)}&`}view=teleprompter&voice=${encodeURIComponent(`${state.video.id}/${card.capture.scene}`)}`;
+
+  // The open card's two steps, as tiles in the space beside its picture: what each is, where it stands, and its buttons.
+  // A step that lands while the page is open draws its tick in.
+  function tiles(card) {
+    const { screen, voice } = card.steps, computer = canCapture(), busyNow = Boolean(cap.state.recording), scene = card.capture.scene;
+    const landed = (name, done) => { const key = `${state.video.id}/${scene}/${name}`, before = stepsSeen.get(key); stepsSeen.set(key, done); return done && before === false; };
+    const tile = (name, n, mark, title, done, status, body, actions) => h("section", { class: `sb-tile${done ? " done" : ""}${landed(name, done) ? " landed" : ""}`, "aria-label": `Step ${n}: ${title}` },
+      h("header", {}, h("span", { class: "sb-tile-icon" }, icon(mark)), h("b", {}, title), h("span", { class: "sb-tile-state" }, done ? h("span", { class: "sb-tick" }, icon("check")) : null, status)),
+      ...body, h("div", { class: "sb-tile-actions" }, ...actions.filter(Boolean)));
+    const button = (label, onclick, { primary = false, disabled = false } = {}) => h("button", { class: `btn${primary ? " primary" : " quiet"}`, type: "button", disabled: disabled || busyNow, onclick }, label);
+    const seconds = screen?.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : "";
+    // Again: the screen pass before is marked redo (kept, not deleted) and the card asks for the screen again; a voice again is a new file over the same screen.
+    const screenAgain = () => cap.assign(screen.take, { mark: "redo" }).then(() => screenCapture("screens", [card])).catch(fail);
+    const phoneReady = Boolean(state.phone && state.phone_films);
+    const shows = showSteps(card.shows);
+    return h("div", { class: "sb-tiles" },
+      tile("screen", 1, "monitor", "Record the screen", Boolean(screen), screen ? seconds.trim() || "Done" : "To do",
+        [h("ol", { class: "sb-shows" }, (shows.length ? shows : ["Show what this scene is about"]).map((step) => h("li", {}, step))),
+          card.aim ? h("small", {}, `Aim for about ${card.aim} s`) : null,
+          computer ? null : h("small", {}, "Recorded on a computer: a phone cannot share its screen.")],
+        [screen ? null : button("Record the screen", () => screenCapture("screens", [card]), { primary: true, disabled: !computer }),
+          screen ? button("Record again", screenAgain, { disabled: !computer }) : null]),
+      tile("voice", 2, "mic", "Add your voice", voice, voice ? "Done" : screen ? "To do" : "After the screen",
+        [h("small", {}, "The screen plays back with your lines over it; the camera and microphone record."),
+          phoneFor === scene && phoneReady && computer ? h("div", { class: "sb-phone" }, phoneCode(voiceLink(card, state.phone)), h("small", {}, "Point your phone's camera at the code: it opens this scene's voice, the lines by the front camera.")) : null,
+          !phoneReady && computer && screen && !voice ? h("small", {}, "On your phone too, once the studio is started with --tailscale.") : null],
+        screen ? [
+          button(voice ? "Record again" : computer ? "On this computer" : "Add your voice", () => screenCapture("voices", [card]), { primary: !voice }),
+          computer && phoneReady ? button(phoneFor === scene ? "Hide the code" : "On your phone", () => { phoneFor = phoneFor === scene ? null : scene; seen = ""; paint(); }) : null] : []));
+  }
+
+  function checklist(card) {
     const { screen, voice } = card.steps, phone = !canCapture(), busyNow = Boolean(cap.state.recording);
     // A step done is done again with Record again: the screen pass before it is marked redo (kept, not deleted), so the card asks
     // for the screen again; a voice recorded again is a new file over the same screen.
-    const item = (done, text, onclick, disabled, again) => h("li", { class: done ? "done" : null }, h("button", { class: "link", type: "button", disabled: disabled || busyNow, onclick }, text),
-      done && again ? h("button", { class: "link again", type: "button", disabled: busyNow || phone, onclick: again }, "Record again") : null);
+    const item = (done, text, onclick, disabled, again, againOff = false) => h("li", { class: done ? "done" : null }, h("button", { class: "link", type: "button", disabled: disabled || busyNow, onclick }, text),
+      done && again ? h("button", { class: "link again", type: "button", disabled: busyNow || againOff, onclick: again }, "Record again") : null);
     const screenAgain = () => cap.assign(screen.take, { mark: "redo" }).then(() => screenCapture("screens", [card])).catch(fail);
     return h("div", { class: "sb-check" },
       h("ol", {},
-        item(Boolean(screen), screen ? `① Screen ✓${screen.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : ""}` : "① Screen: to record", () => screenCapture("screens", [card]), phone || voice, screenAgain),
-        item(voice, voice ? "② Voice ✓" : screen ? "② Voice: to add" : "② Voice: after the screen", () => screenCapture("voices", [card]), phone || !screen || voice, () => screenCapture("voices", [card]))),
-      open ? h("small", {}, card.aim ? `Aim for about ${card.aim} s` : null, phone ? " · recorded on a computer" : null) : null,
-      open && !screen ? h("ol", { class: "sb-shows" }, (showSteps(card.shows).length ? showSteps(card.shows) : ["Show what this scene is about"]).map((step) => h("li", {}, step))) : null);
+        item(Boolean(screen), screen ? `① Screen ✓${screen.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : ""}` : "① Screen: to record", () => screenCapture("screens", [card]), phone || voice, screenAgain, phone),
+        item(voice, voice ? "② Voice ✓" : screen ? "② Voice: to add" : "② Voice: after the screen", () => screenCapture("voices", [card]), !screen || voice, () => screenCapture("voices", [card]))));
   }
 
   // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
@@ -258,7 +294,7 @@ function mount(root, ctx, mode) {
     const done = Boolean(card.take);
     if (busy) return [h("small", { role: "status" }, busy)];
     if (live) return [h("button", { class: "btn rec", type: "button", onclick: () => cap.stop() }, "Stop")];
-    if (card.steps) return [checklist(card, open), ...(open ? [cap.addFile(target, done ? "Replace" : "Add file")] : [])];
+    if (card.steps) return open ? [cap.addFile(target, done ? "Replace" : "Add file")] : [checklist(card)];
     const row = !open ? [] : card.capture.optional
       // Film it with the teleprompter, record this screen, or add a clip, screenshot or photo: each replaces the scene's picture.
       ? [h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => cap.record(target) }, "Capture"),
@@ -282,6 +318,7 @@ function mount(root, ctx, mode) {
     return [
       h("p", { class: "sb-line" }, `“${card.says}”`),
       h("small", { class: "sb-state" }, WHO[card.state] ?? `${card.state[0].toUpperCase()}${card.state.slice(1)}`),
+      card.steps && !draft ? tiles(card) : null,
       change ? h("p", { class: "sb-changed" }, "Changed · ", h("button", { class: "link", type: "button", title: "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo")) : null,
       last ? h("p", { class: "sb-mine" }, last.note) : null,
       last?.reply ? h("p", { class: "sb-reply" }, last.reply) : busyLine(scene),
@@ -340,7 +377,7 @@ function mount(root, ctx, mode) {
     const waiting = notesOf(scene).filter((note) => note.status === "open").length, changed = Boolean(newestChange(state.changes, scene.id));
     held.frame.style.aspectRatio = `${format.width} / ${format.height}`;
     held.el.className = `sb-card${open ? " open" : ""}${shown ? " shown" : ""}`;
-    held.btn.className = `sb-scene${changed ? " changed" : ""}${need ? " to-capture" : ""}`;
+    held.btn.className = `sb-scene${changed ? " changed" : ""}${need ? " to-capture" : ""}${scene.card?.steps?.voice ? " done" : ""}`;
     held.btn.setAttribute("aria-pressed", String(open));
     held.info.replaceChildren(...(shown ? about(scene) : []).filter(Boolean));
     held.actions.replaceChildren(...captureRow(scene.card, shown));
@@ -531,9 +568,12 @@ function mount(root, ctx, mode) {
     const todo = filter();
     // Screen + camera: the steps in order, each with how far it has got; a step is a tap away while it has scenes left.
     const capSteps = draft ? [] : captureSteps(state.cards);
+    const doneSteps = capSteps.reduce((sum, entry) => sum + entry.done, 0), allSteps = capSteps.reduce((sum, entry) => sum + entry.total, 0);
+    if (allSteps) requestAnimationFrame(() => { progressFill.style.width = `${Math.round((doneSteps / allSteps) * 100)}%`; });
+    const progress = allSteps ? h("div", { class: "sb-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(allSteps), "aria-valuenow": String(doneSteps) }, h("span", { class: "bar" }, progressFill), h("small", {}, `${doneSteps} of ${allSteps} steps done`)) : null;
     const stepsBar = capSteps.length ? h("ol", { class: "sb-steps", "aria-label": "Steps" }, capSteps.map((entry) => {
       const list = stepCards(state.cards, entry.id), finished = entry.done === entry.total;
-      const usable = list.length > 0 && !cap.state.recording && (entry.id === "camera" || canCapture());
+      const usable = list.length > 0 && !cap.state.recording && (entry.id !== "screens" || canCapture());
       return h("li", { class: finished ? "done" : null }, h("button", { class: "sb-step", type: "button", disabled: !usable, onclick: () => screenCapture(entry.id, list) }, h("b", {}, entry.n), ` ${entry.label}`, h("small", {}, `${entry.done} of ${entry.total}${finished ? " ✓" : ""}`)));
     })) : null;
     // Shown while there is something to capture, and while it is on, so it can always be turned off.
@@ -547,7 +587,7 @@ function mount(root, ctx, mode) {
       todoButton,
       draft ? null : extras(agent, film),
       h("button", { class: "btn primary", type: "button", disabled: step.disabled || Boolean(cap.state.recording), onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵")),
-      stepsBar].filter(Boolean));
+      progress, stepsBar].filter(Boolean));
     if (draft) {
       paintDraft(list, format);
       const chosen = list.find((scene) => scene.id === selected);

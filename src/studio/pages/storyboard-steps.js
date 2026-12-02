@@ -80,6 +80,9 @@ export function screenStep(cards, { computer }) {
   if (!steps.length) return null;
   const count = (list) => `${list.length} ${list.length === 1 ? "scene" : "scenes"}`;
   if (!computer) {
+    // A phone adds the voices over screens recorded on the computer (the teleprompter), and records the rest in one take of the camera.
+    const voices = stepCards(cards, "voices");
+    if (voices.length) return { action: "voices", cards: voices, label: `2 · Add your voice (${count(voices)})` };
     const run = stepCards(cards, "run", { computer });
     if (run.length) return { action: "run", cards: run, label: `Record the video (${count(run)})` };
   } else {

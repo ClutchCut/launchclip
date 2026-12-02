@@ -206,15 +206,24 @@ is always the next one:
    is lined up with the screen by the playback clock; a voice that runs past
    the screen holds its last frame.
 
-Each card shows its two steps as a checklist (**① Screen ✓ 17 s**, **② Voice:
-to add**), each a tap to do that step for that scene, and is marked done once
-both are. Scenes said to camera (`to_camera`) are a third step, **Film to
+Each card shows its two steps (**① Screen ✓ 17 s**, **② Voice: to add**); an
+open card shows them as tiles with what to show, the aim and **Record again**,
+and the card is marked done once both are. A bar over the steps counts them
+("4 of 15 steps done").
+
+The voice can be added **on a phone**, whose front camera sits by the lines:
+the voice tile's **On your phone** shows a code that opens the teleprompter on
+that scene (with the studio started with `--tailscale`). It plays the screen
+recording muted under the lines and records the front camera and microphone;
+Space keeps it and goes to the next scene, R redoes it, Esc keeps it and
+stops. The voice is filed as the screen recording's camera, lined up by the
+playback clock, as on the computer. Scenes said to camera (`to_camera`) are a third step, **Film to
 camera**. A recording that cannot be saved is kept on the page with **Try
 again**, and a page older than its studio offers **Reload**. **Record live (talk over it)**, under More, is the second way:
 one take of the screen, the camera and the voice together, the scenes stepped
 through with → / R / Esc, the prompter showing each sentence's first words
 rather than the script. A phone cannot share its screen: its main button
-records the camera alone, in one take.
+adds the voices waiting, then records the camera alone, in one take.
 
 Another recorder (OBS, Screen Studio, Loom, QuickTime) works too: drop the
 files in (**Add camera files**, or the block's `footage/` and `launchclip
