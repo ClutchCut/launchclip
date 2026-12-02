@@ -32,10 +32,13 @@ Every command reads the block folder and is safe to run again.
    to ten.
 2. **Scripts and the plan.** Write each picked video's script, check it, cut
    the filmed ones into scenes, and write `shoot-plan.json`.
-3. **The sheet.** `launchclip shoot list <block>`, then hand the person the
-   pages to film from. Offer to plan each filmed video first ("Planning
-   before filming" below): the person plays it and leaves notes before
-   anything is filmed.
+3. **Plan, then the sheet.** Plan every filmed video before you hand it
+   over ("Planning before filming" below), without asking: the storyboard
+   then opens with the whole video playing on a stand-in, every scene on its
+   card, and the person leaves notes and fills in the blanks (Capture, and
+   the storyboard's "To capture" filter for what is left). A storyboard of
+   empty "Tap to film" cards is not a hand-over. Then `launchclip shoot list
+   <block>` for the pages to film from.
 4. **Filming.** The person films. Faceless videos need no footage: start
    them now (step 6 with `--only`).
 5. **Ingest.** Sort the footage into videos and scenes; settle what is
