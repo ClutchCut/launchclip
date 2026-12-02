@@ -38,6 +38,9 @@ export const isLongFormStory = (story) => story?.profile === 'youtube-long-form'
 // No automatic kicks: a punch every second or two reads as a Short over minutes.
 const noKicks = (feel) => (typeof feel === 'string' ? { preset: feel, kicks: false } : isObject(feel) ? { ...feel, kicks: false } : feel);
 
+// live_base: the style's footage moves on its own the whole time (a screen recording with its zooms baked in), so the plan's pace and hold gates leave it to the render.
+const liveBase = (edit) => (edit.live_base === true ? { live_base: true } : {});
+
 /** The spec's numbers at an energy: {id, energy, pace, busyness, motion, sound}, or null without an edit block. longForm: see isLongFormStory. */
 export function editSpec(layout, energy, { longForm = false } = {}) {
   const edit = layout?.edit;
@@ -45,7 +48,7 @@ export function editSpec(layout, energy, { longForm = false } = {}) {
   if (longForm) {
     const motion = { ...(edit.motion ?? {}), feel: noKicks(edit.motion?.feel), ...(Array.isArray(edit.motion?.treatments) ? { treatments: edit.motion.treatments.map((treatment) => ({ ...treatment, feel: noKicks(treatment.feel) })) } : {}) };
     const sound = { ...(edit.sound ?? {}), ...(edit.sound?.sfx === 'every-hit' ? { sfx: 'accents' } : {}) };
-    return { id: layout.id, energy: 'calm', long_form: true, pace: {}, busyness: { ...(edit.busyness ?? {}) }, motion, sound, render: {}, ...(Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {}) };
+    return { id: layout.id, energy: 'calm', long_form: true, pace: {}, busyness: { ...(edit.busyness ?? {}) }, motion, sound, render: {}, ...liveBase(edit), ...(Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {}) };
   }
   const level = ENERGY_LEVELS.includes(energy) ? energy : ENERGY_LEVELS.includes(edit.energy) ? edit.energy : 'high';
   const scale = ENERGY_SCALE[level];
@@ -57,7 +60,7 @@ export function editSpec(layout, energy, { longForm = false } = {}) {
   // scene_modules: the scene a style is built on (Notes presenter's page, Reaction's clip); the edit gate asks for one.
   const modules = Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {};
   // profile: the cadence profile the style's stories are gated against, where automatic choice would pick another.
-  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}), ...modules };
+  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}), ...liveBase(edit), ...modules };
 }
 
 // Looks: busyness.background may list several moving backgrounds,

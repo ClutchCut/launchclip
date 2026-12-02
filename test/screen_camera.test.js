@@ -80,3 +80,14 @@ test("composing without the screen's video, or with an unknown shape, says what 
   await assert.rejects(composeScreenCamera({ screen: "a.mp4", out: "o.mp4" }, { probe }), /has no video/);
   await assert.rejects(composeScreenCamera({ screen: "a.mp4", out: "o.mp4", aspect: "4:3" }, { probe }), /aspect must be/);
 });
+
+test("the style's footage is live: the plan's pace and hold gates leave the whole run to the render", async () => {
+  const { editSpec } = await import("@launchclip/core/edit-spec.mjs");
+  const { planEvents } = await import("../src/movement_guardrails.js");
+  const layout = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../kit/layouts/screen-camera.json", import.meta.url), "utf8"));
+  assert.equal(editSpec(layout, "medium").live_base, true);
+  assert.equal(editSpec(layout, "medium", { longForm: true }).live_base, true);
+  const story = { schema: "launchclip.story.v1", lane: "footage-led", format: { width: 1920, height: 1080, fps: 30, duration: 60 }, base: { src: "assets/recording.mp4" }, scenes: [] };
+  assert.deepEqual(planEvents({ ...story, meta: { edit: { live_base: true } } }).opaque, [[0, 60]]);
+  assert.deepEqual(planEvents(story).opaque, []);
+});
