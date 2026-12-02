@@ -49,6 +49,30 @@ test("chooseSkeleton matches a skeleton's own cue, says when a fit is blocked, a
   assert.equal(pick("How big is a billion", { aspect: "16:9" }).skeleton, null);
 });
 
+test("the planned formats have skeletons: each picked by its own cue, ready, and named in the formats catalogue", async () => {
+  const pick = (prompt, options = {}) => chooseSkeleton({ prompt, ...options }).skeleton?.id;
+  assert.equal(pick("How to set up a monthly budget in three steps"), "tutorial");
+  assert.equal(pick("Case study: how one bakery doubled its orders"), "case-study");
+  assert.equal(pick("$5 vs $50 vs $500 headphones"), "levels");
+  assert.equal(pick("A viewer asked: why does my phone battery die in the cold?"), "question-answer");
+  assert.equal(pick("I tried waking at 5am for 30 days", { medium: "character" }), "challenge");
+  assert.equal(pick("Reacting to the claim that you need 8 glasses of water"), "reaction");
+  // The older cues keep their skeletons.
+  assert.equal(pick("How a pencil is made"), "how-its-made");
+  assert.equal(pick("Renting vs buying a house"), "versus");
+  const kit = kitCapabilities();
+  for (const id of ["tutorial", "case-study", "levels", "question-answer", "challenge", "reaction"]) assert.equal(skeletonFeasibility(skeletonById(id), kit).ok, true, id);
+  // Every skeleton a format names exists, and no format is left with none.
+  const { readFile } = await import("node:fs/promises");
+  const { formats } = JSON.parse(await readFile(new URL("../kit/formats/catalogue.json", import.meta.url), "utf8"));
+  const { SCRIPT_SKELETONS, SCRIPT_FORMAT_IDS } = await import("@launchclip/core/script-formats.mjs");
+  const known = new Set([...LIBRARY_SKELETONS.map((skeleton) => skeleton.id), ...Object.keys(SCRIPT_SKELETONS), ...SCRIPT_FORMAT_IDS]);
+  for (const format of formats) {
+    assert.ok(format.backed_by.length, `${format.id} has no skeleton`);
+    for (const id of format.backed_by) assert.ok(known.has(id), `${format.id}: ${id}`);
+  }
+});
+
 test("a skeleton's script plan writes on its beats, roles included, and lets its last beat decide the call to action", () => {
   const plan = skeletonScriptPlan({ prompt: "How big is a billion", duration: 30, aspect: "9:16" }, skeletonById("dollar-a-second"));
   assert.equal(plan.skeleton, "dollar-a-second");
@@ -143,7 +167,7 @@ test("launchclip skeletons list, show and choose", async () => {
   const list = await runSkeletonsCommand("list", null, {});
   assert.equal(list.skeletons.find((entry) => entry.id === "last-time").status, "blocked");
   assert.ok(list.script_skeletons.includes("call-out-pas"));
-  assert.deepEqual((await runSkeletonsCommand("list", null, { medium: "character" })).skeletons.map((entry) => entry.id), ["last-time", "pov"]);
+  assert.deepEqual((await runSkeletonsCommand("list", null, { medium: "character" })).skeletons.map((entry) => entry.id), ["last-time", "pov", "question-answer", "challenge"]);
   assert.equal((await runSkeletonsCommand("show", "versus", {})).status, "ready");
   assert.equal((await runSkeletonsCommand("show", "call-out-pas", {})).kind, "script-format skeleton");
   await assert.rejects(runSkeletonsCommand("show", "kazoo", {}), /unknown skeleton kazoo/);

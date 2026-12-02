@@ -100,22 +100,22 @@ Where nothing exists yet, the row says so and the format is listed as
 |---|---|---|---|
 | Breakdown | Takes one thing apart and explains how it works. | explainer, deep dive | `explainer`, `data-explainer` |
 | Listicle | A counted set of points, in order. | list, "N things", countdown | `countdown`, `stakes-list` |
-| Tutorial | The steps to do one task, in order. | how-to, walkthrough | `how-its-made` (partial) |
-| Case study | One real example: what happened and why. | teardown | planned |
+| Tutorial | The steps to do one task, in order. | how-to, walkthrough | `tutorial`, `how-its-made` |
+| Case study | One real example: what happened and why. | teardown | `case-study` |
 | A vs B | Two options compared on clear criteria. | versus, comparison, matchup | `versus`, `fair-test` |
 | Tier list | Several items ranked against each other. | ranking, best to worst | `countdown` (variant) |
-| Levels | The same thing at rising levels of cost or skill. | "$1 vs $100", tiers | planned |
+| Levels | The same thing at rising levels of cost or skill. | "$1 vs $100", tiers | `levels` |
 | Scale | An abstract number made concrete. | "if X were Y", "$1 a second" | `dollar-a-second`, `if-it-were` |
 | Myth vs fact | Names a common belief, then corrects it. | mistake, mythbusting | `myth-check`, `misconception-first` |
 | Hidden cost | The thing nobody tells you about X. | nobody tells you | `nobody-tells` |
 | Problem and solution | A pain, then the fix. | pain and fix | `call-out-pas` |
 | Before and after | A change between two states. | transformation | `before-after`, `before-after-bridge` |
-| Q&A | Answers one real question from the audience. | FAQ, reply to comment | planned |
+| Q&A | Answers one real question from the audience. | FAQ, reply to comment | `question-answer` |
 | Personal story | A first-person story with a turn. | storytime, epiphany | `story-spine`, `last-time` |
 | Scenario | Walks the viewer through a situation. | POV, "imagine this" | `pov` |
 | About us | Who the maker is and why it matters. | about me, origin story | `launch` (partial) |
-| Reaction | Responds to someone else's clip or claim. | response, stitch, hot take | planned (needs §4 Reaction layout) |
-| Challenge | Sets a test with stakes, shows the result. | experiment, "I tried X" | planned |
+| Reaction | Responds to someone else's clip or claim. | response, stitch, hot take | `reaction` (a clip in the corner needs the §4 Reaction layout) |
+| Challenge | Sets a test with stakes, shows the result. | experiment, "I tried X" | `challenge` |
 
 Notes:
 
