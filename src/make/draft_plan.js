@@ -30,6 +30,16 @@ export const DRAFT_JOIN_SECONDS = 2.2;
 /** A card is fully shown for its scene less this, and needs READ_SECONDS a word. */
 const SETTLE_SECONDS = 0.8;
 const READ_SECONDS = 0.22;
+/** A character changes pose about this often (the animated explainer's acting pace), and not in a scene's last ACT_TAIL s. */
+export const ACT_EVERY = 1.1;
+const ACT_TAIL = 0.6;
+
+/** Cues alternating two looks every ACT_EVERY s from the first, at scene seconds. → [{at, pose, expression}] */
+export function actingBeats(seconds, looks, first = ACT_EVERY) {
+  const cues = [];
+  for (let at = first, i = 0; at <= seconds - ACT_TAIL + 1e-9; at += ACT_EVERY, i += 1) cues.push({ at: round2(at), ...looks[i % looks.length] });
+  return cues;
+}
 
 // How a character acts a line, by what the line is: [pose, expression], then the change mid-line.
 const ACTING = Object.freeze({
@@ -136,7 +146,8 @@ export function draftStoryboard(options = {}) {
     // The guide opens and closes; the cast takes turns between.
     const character = index === 0 || index === last ? members[0] : members[(turn += 1) % members.length];
     const params = { character, pose, expression, side: index % 2 ? "right" : "left", ...(portrait ? { shot: "medium" } : {}), card: { title: lineTitle(span.text, seconds) } };
-    if (seconds >= 2.4) params.cues = [{ at: round2(Math.min(seconds - 0.6, Math.max(1.2, seconds / 2))), pose: nextPose, expression: nextExpression }];
+    const cues = actingBeats(seconds, [{ pose: nextPose, expression: nextExpression }, { pose, expression }]);
+    if (cues.length) params.cues = cues;
     return { id: `d${index + 1}`, module: "character-cameo", start: span.start, end: span.end, energy: index === 0 ? 3 : 2, params };
   };
   const together = (span, index) => {
@@ -144,7 +155,11 @@ export function draftStoryboard(options = {}) {
     const pair = members.slice(0, 2);
     const feeling = lineFeeling(span.text);
     const [pose, expression] = ACTING[feeling][0];
-    return { id: `d${index + 1}`, module: "cast-scene", start: span.start, end: span.end, energy: 2, params: { set: "standing", shot: "medium", cast: pair.map((id, at) => (at === 0 ? { id, pose, expression, ...(seconds >= 2.4 ? { cues: [{ at: round2(seconds / 2), pose: "point", expression: "happy" }] } : {}) } : { id, pose: "wave", expression: "happy", ...(seconds >= 3 ? { cues: [{ at: round2(seconds * 0.7), pose: "cheer", expression: "excited" }] } : {}) })) } };
+    return { id: `d${index + 1}`, module: "cast-scene", start: span.start, end: span.end, energy: 2, params: { set: "standing", shot: "medium", cast: pair.map((id, at) => {
+      // The two act in turn, half a beat apart, so one of them is always moving.
+      const cues = at === 0 ? actingBeats(seconds, [{ pose: "point", expression: "happy" }, { pose, expression }]) : actingBeats(seconds, [{ pose: "cheer", expression: "excited" }, { pose: "wave", expression: "happy" }], ACT_EVERY * 1.5);
+      return { id, pose: at === 0 ? pose : "wave", expression: at === 0 ? expression : "happy", ...(cues.length ? { cues } : {}) };
+    }) } };
   };
   const drawn = (span, index) => {
     const seconds = span.end - span.start;
