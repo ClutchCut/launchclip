@@ -894,6 +894,8 @@ function finishModel(model, { module, scene }) {
   model.module = model.module ?? module;
   model.sceneId = scene.id;
   if (typeof model.hidesCaptions !== 'boolean') model.hidesCaptions = false;
+  // A scene can ask for no captions while it plays (scene.captions: false).
+  if (scene?.captions === false) model.hidesCaptions = true;
   clampTextFades(model);
   return model;
 }
