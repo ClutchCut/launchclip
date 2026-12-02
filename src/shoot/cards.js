@@ -49,8 +49,8 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
       const seconds = scene.seconds ?? Math.max(1, Math.round(wordsIn(scene.lines) / ESTIMATE.WORDS_PER_SECOND));
       const take = takeOf(chosen[`${video.id}/${scene.id}`]);
       const setup = plan.setups.find((entry) => entry.id === scene.setup);
-      // Do, then say: the screen recorded and its voice still to come (the card asks for the voice, on that take).
-      const waiting = screen && !take ? takes.findLast((entry) => entry.pass === "screen" && !entry.camera && entry.status === "assigned" && entry.video === video.id && entry.scenes.includes(scene.id)) : null;
+      // Do, then say: the screen recorded and its voice still to come (the card asks for the voice, on that take). One marked redo is not counted.
+      const waiting = screen && !take ? takes.findLast((entry) => entry.pass === "screen" && !entry.camera && entry.mark !== "redo" && entry.status === "assigned" && entry.video === video.id && entry.scenes.includes(scene.id)) : null;
       // Its two steps, marked off as they are done: the screen (the screen pass, or a take that has it), then the voice (a take).
       const screenTake = screen ? (take ? byId.get(take.id) : waiting) : null;
       const steps = screen ? { screen: screenTake ? { take: screenTake.id, start: screenTake.start, seconds: round((screenTake.screen_end ?? screenTake.end) - screenTake.start) } : null, voice: Boolean(take) } : null;

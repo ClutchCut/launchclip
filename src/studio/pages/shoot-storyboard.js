@@ -224,7 +224,7 @@ function mount(root, ctx, mode) {
   // Screen + camera: record screens (DO), add voices over them (SAY), or one take talked over live (run; the camera alone on a phone).
   function screenCapture(action, cards) {
     if (action === "camera") return capture(cards[0]);
-    const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice, lines: linesOf(card), shows: card.shows || card.how, aim: card.aim }));
+    const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice ?? card.steps?.screen?.take, lines: linesOf(card), shows: card.shows || card.how, aim: card.aim }));
     if (action === "screens") return cap.recordScreens(state.video.id, scenes).catch(fail);
     if (action === "voices") return cap.recordVoices(scenes.filter((scene) => scene.take).map((scene) => ({ take: scene.take, scene: scene.id, lines: scene.lines }))).catch(fail);
     return cap.recordRun(state.video.id, scenes).catch(fail);
@@ -238,14 +238,17 @@ function mount(root, ctx, mode) {
   // Open, it says what to show and how long to aim for.
   function checklist(card, open) {
     const { screen, voice } = card.steps, phone = !canCapture(), busyNow = Boolean(cap.state.recording);
-    const item = (done, text, onclick, disabled) => h("li", { class: done ? "done" : null }, h("button", { class: "link", type: "button", disabled: disabled || busyNow, onclick }, text));
+    // A step done is done again with Record again: the screen pass before it is marked redo (kept, not deleted), so the card asks
+    // for the screen again; a voice recorded again is a new file over the same screen.
+    const item = (done, text, onclick, disabled, again) => h("li", { class: done ? "done" : null }, h("button", { class: "link", type: "button", disabled: disabled || busyNow, onclick }, text),
+      done && again ? h("button", { class: "link again", type: "button", disabled: busyNow || phone, onclick: again }, "Record again") : null);
+    const screenAgain = () => cap.assign(screen.take, { mark: "redo" }).then(() => screenCapture("screens", [card])).catch(fail);
     return h("div", { class: "sb-check" },
       h("ol", {},
-        item(Boolean(screen), screen ? `① Screen ✓${screen.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : ""}` : "① Screen: to record", () => screenCapture("screens", [card]), phone || voice),
-        item(voice, voice ? "② Voice ✓" : screen ? "② Voice: to add" : "② Voice: after the screen", () => screenCapture("voices", [card]), phone || !screen || voice)),
+        item(Boolean(screen), screen ? `① Screen ✓${screen.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : ""}` : "① Screen: to record", () => screenCapture("screens", [card]), phone || voice, screenAgain),
+        item(voice, voice ? "② Voice ✓" : screen ? "② Voice: to add" : "② Voice: after the screen", () => screenCapture("voices", [card]), phone || !screen || voice, () => screenCapture("voices", [card]))),
       open ? h("small", {}, card.aim ? `Aim for about ${card.aim} s` : null, phone ? " · recorded on a computer" : null) : null,
-      open && !screen ? h("ol", { class: "sb-shows" }, (showSteps(card.shows).length ? showSteps(card.shows) : ["Show what this scene is about"]).map((step) => h("li", {}, step))) : null,
-      open && voice ? h("button", { class: "btn quiet", type: "button", disabled: busyNow || phone, onclick: () => screenCapture("screens", [card]) }, "Record again") : null);
+      open && !screen ? h("ol", { class: "sb-shows" }, (showSteps(card.shows).length ? showSteps(card.shows) : ["Show what this scene is about"]).map((step) => h("li", {}, step))) : null);
   }
 
   // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
