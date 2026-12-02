@@ -1,7 +1,8 @@
 # Setup, for your AI agent
 
 Someone asked you to "setup https://github.com/ClutchCut/launchclip". Do the
-steps below in order without asking at each one; ask only where a step says so.
+steps below one at a time, in order (each needs the one before), without
+asking at each one; ask only where a step says so.
 Tell them in one line what you are doing. Everything runs on their machine:
 no API keys, nothing paid.
 
@@ -20,8 +21,11 @@ no API keys, nothing paid.
    `launchclip`.
 4. **Check.** `launchclip doctor`. Report only what it says is missing, in
    plain words.
-5. **Skills.** `launchclip skills install --agent claude` (Codex:
-   `--agent codex`).
+5. **Skills.** Ask once: "Next I add LaunchClip's skills to your agent's
+   skills folder, so it knows how to make videos. OK?" With their yes, run
+   `launchclip skills install --agent claude` (Codex: `--agent codex`). If
+   your agent's permission check still stops it, give them that command to
+   run themselves, and go on.
 6. **A folder for their videos.** `mkdir -p ~/launchclip-videos`.
 7. **The studio.** Start `launchclip studio ~/launchclip-videos --no-open` in
    the background and leave it running. Its first line gives the address
