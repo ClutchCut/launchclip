@@ -394,6 +394,7 @@ export function readingFindings(story) {
 export const DENSITY = Object.freeze({ step: 0.5, emptyRegion: 4, loneCard: 3, cover: 0.1 });
 const FILLING = ["text", "hero", "media"];
 const VISUAL = ["media"];
+const PRESENTER_WINDOWS = ["split-left", "split-right", "stacked", "framed", CUTOUT];
 
 function coverShare(rect, region) {
   const w = Math.min(rect.x + rect.width, region.x + region.width) - Math.max(rect.x, region.x);
@@ -425,9 +426,6 @@ export function densityGate(story, { rects = [], profile } = {}) {
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration) || 0;
   const worlds = scenesOf(story).filter((scene) => scene?.module === "world" && (scene.track ?? 0) === 0);
   const filling = isCharacterStory(story) ? [...FILLING, "caption"] : FILLING;
-  // A cut-out presenter fills their band: it is footage on screen, not an empty plate.
-  const presenter = storySections(story).filter((section) => section.layout === CUTOUT).map((section) => ({ id: `presenter-${section.id}`, role: "media", rect: layoutGeometry(CUTOUT, null, canvas, { share: section.share }).window, start: section.start, end: section.end }));
-  rects = [...rects, ...presenter];
   const findings = [];
   const runs = new Map();
   const report = (key, from, to, finding) => {
@@ -435,11 +433,14 @@ export function densityGate(story, { rects = [], profile } = {}) {
     findings.push({ rule: finding.rule, severity: "error", at: round(from, 2), ids: finding.ids, detail: finding.detail(round(to - from, 1), round(from, 2), round(to, 2)) });
   };
   const close = (key, t) => { const run = runs.get(key); if (run) { report(key, run.from, t, run.finding); runs.delete(key); } };
+  // The presenter's window in a split, stacked or framed section is not the plate: it holds them.
+  const windows = storySections(story).filter((section) => PRESENTER_WINDOWS.includes(section.layout)).map((section) => ({ start: section.start, end: section.end, rect: layoutGeometry(section.layout, section.side, canvas, { share: section.share }).window }));
   for (const t of times(0, Math.max(0, duration - 1e-3), DENSITY.step)) {
     const active = rects.filter((element) => filling.includes(element.role) && element.rect && element.id !== "base" && element.start <= t + 1e-6 && element.end > t + 1e-6 && !(element.hide ?? []).some(([from, to]) => from <= t + 1e-6 && to > t + 1e-6));
+    const presenter = windows.filter((entry) => entry.start <= t + 1e-6 && entry.end > t + 1e-6);
     for (const region of regions) {
       const key = `region|${region.name}`;
-      const empty = !active.some((element) => coverShare(element.rect, region) >= DENSITY.cover);
+      const empty = ![...active, ...presenter].some((element) => coverShare(element.rect, region) >= DENSITY.cover);
       if (empty && !runs.has(key)) runs.set(key, { from: t, finding: { rule: "empty-region", limit: DENSITY.emptyRegion, ids: [], detail: (len, a, b) => `the ${region.name} third holds only the plate for ${len} s (${a}–${b} s); put a character, a prop moment or a card there` } });
       else if (!empty) close(key, t);
     }

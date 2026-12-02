@@ -1,0 +1,400 @@
+{
+ "schema": "launchclip.story.v1",
+ "title": "I thought I would not get this",
+ "lane": "footage-led",
+ "editing_style": "podcast-clip",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration": 34.9,
+  "platform": "youtube-shorts"
+ },
+ "brand": {
+  "colors": {
+   "bg": "#0b0d17",
+   "primary": "#ffcc33",
+   "accent": "#5ee0ff",
+   "ink": "#0b0d17",
+   "paper": "#f4f1ea"
+  },
+  "fonts": {
+   "display": "anton",
+   "body": "space-grotesk",
+   "meta": "jetbrains-mono"
+  }
+ },
+ "audio": {
+  "words": "NARRATION.json"
+ },
+ "base": {
+  "src": "assets/recording.mp4",
+  "fit": "cover",
+  "volume": 1
+ },
+ "scenes": [
+  {
+   "id": "guest",
+   "module": "lower-third",
+   "track": 1,
+   "start": 0.2,
+   "end": 3.2,
+   "params": {
+    "name": "The intern",
+    "title": "NASA Ames, summer 2019",
+    "at": 0
+   }
+  },
+  {
+   "id": "p-grateful",
+   "module": "punch-in",
+   "track": 2,
+   "start": 0.9,
+   "end": 3.5,
+   "params": {
+    "steps": [
+     {
+      "at": 0.1,
+      "scale": 1.1
+     },
+     {
+      "at": 0.9,
+      "scale": 1.16
+     },
+     {
+      "at": 1.9,
+      "scale": 1.22
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "no",
+   "module": "emphasis-caption",
+   "track": 1,
+   "start": 3.4,
+   "end": 5.8,
+   "params": {
+    "text": "Not get this",
+    "at": 0.3,
+    "position": "lower"
+   }
+  },
+  {
+   "id": "p-really",
+   "module": "punch-in",
+   "track": 2,
+   "start": 5.0,
+   "end": 7.3,
+   "params": {
+    "steps": [
+     {
+      "at": 0.76,
+      "scale": 1.12
+     },
+     {
+      "at": 1.6,
+      "scale": 1.18
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "p-passions",
+   "module": "punch-in",
+   "track": 2,
+   "start": 7.4,
+   "end": 10.1,
+   "params": {
+    "steps": [
+     {
+      "at": 0.1,
+      "scale": 1.1
+     },
+     {
+      "at": 1.74,
+      "scale": 1.2
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true
+   }
+  },
+  {
+   "id": "p-advice",
+   "module": "punch-in",
+   "track": 2,
+   "start": 10.2,
+   "end": 12.1,
+   "params": {
+    "steps": [
+     {
+      "at": 0.64,
+      "scale": 1.1
+     },
+     {
+      "at": 1.24,
+      "scale": 1.18
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "p-doubt",
+   "module": "punch-in",
+   "track": 2,
+   "start": 12.15,
+   "end": 14.2,
+   "params": {
+    "steps": [
+     {
+      "at": 0.07,
+      "scale": 1.1
+     },
+     {
+      "at": 0.65,
+      "scale": 1.2
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "doubt",
+   "module": "emphasis-caption",
+   "track": 1,
+   "start": 11.95,
+   "end": 14.25,
+   "params": {
+    "text": "Don't doubt yourself",
+    "at": 0.25,
+    "position": "lower"
+   }
+  },
+  {
+   "id": "host",
+   "module": "lower-third",
+   "track": 1,
+   "start": 14.3,
+   "end": 17.3,
+   "params": {
+    "name": "The host",
+    "title": "NASA in Silicon Valley Live",
+    "at": 0
+   }
+  },
+  {
+   "id": "p-excellent",
+   "module": "punch-in",
+   "track": 2,
+   "start": 14.3,
+   "end": 17.4,
+   "params": {
+    "steps": [
+     {
+      "at": 0.5,
+      "scale": 1.12
+     },
+     {
+      "at": 1.5,
+      "scale": 1.2
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.38
+    },
+    "blur": true
+   }
+  },
+  {
+   "id": "p-confidence",
+   "module": "punch-in",
+   "track": 2,
+   "start": 17.7,
+   "end": 21.6,
+   "params": {
+    "steps": [
+     {
+      "at": 0.26,
+      "scale": 1.08
+     },
+     {
+      "at": 1.4,
+      "scale": 1.14
+     },
+     {
+      "at": 2.3,
+      "scale": 1.18
+     },
+     {
+      "at": 3.26,
+      "scale": 1.24
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "try",
+   "module": "emphasis-caption",
+   "track": 1,
+   "start": 19.8,
+   "end": 22.3,
+   "params": {
+    "text": "Unless I try",
+    "at": 0.53,
+    "position": "lower"
+   }
+  },
+  {
+   "id": "p-surprised",
+   "module": "punch-in",
+   "track": 2,
+   "start": 21.6,
+   "end": 26.7,
+   "params": {
+    "steps": [
+     {
+      "at": 0.06,
+      "scale": 1.08
+     },
+     {
+      "at": 0.95,
+      "scale": 1.12
+     },
+     {
+      "at": 2.47,
+      "scale": 1.18
+     },
+     {
+      "at": 3.45,
+      "scale": 1.24
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true
+   }
+  },
+  {
+   "id": "p-real",
+   "module": "punch-in",
+   "track": 2,
+   "start": 26.8,
+   "end": 30.5,
+   "params": {
+    "steps": [
+     {
+      "at": 0.73,
+      "scale": 1.1
+     },
+     {
+      "at": 2.45,
+      "scale": 1.18
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true
+   }
+  },
+  {
+   "id": "real",
+   "module": "emphasis-caption",
+   "track": 1,
+   "start": 28.7,
+   "end": 31.0,
+   "params": {
+    "text": "Real work",
+    "at": 0.45,
+    "position": "lower"
+   }
+  },
+  {
+   "id": "p-free",
+   "module": "punch-in",
+   "track": 2,
+   "start": 30.6,
+   "end": 34.9,
+   "params": {
+    "steps": [
+     {
+      "at": 0.37,
+      "scale": 1.08
+     },
+     {
+      "at": 1.17,
+      "scale": 1.14
+     },
+     {
+      "at": 2.53,
+      "scale": 1.22
+     }
+    ],
+    "focus": {
+     "x": 0.5,
+     "y": 0.32
+    },
+    "blur": true
+   }
+  },
+  {
+   "id": "free",
+   "module": "emphasis-caption",
+   "track": 1,
+   "start": 32.6,
+   "end": 34.9,
+   "params": {
+    "text": "Free game",
+    "at": 0.45,
+    "position": "lower"
+   }
+  }
+ ],
+ "overlays": [
+  {
+   "type": "captions",
+   "style": "word-highlight",
+   "speakers": {
+    "S2": "primary",
+    "S1": "accent"
+   }
+  }
+ ]
+}

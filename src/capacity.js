@@ -9,7 +9,7 @@
 // Overrides, strongest first: LAUNCHCLIP_SLOTS=render:1,plan:6, then the
 // library file's slots (passed in as options.librarySlots once
 // launchclip.library.json lands), then the measured rule.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import { promisify } from "node:util";
@@ -159,7 +159,7 @@ export async function detectGpu({ platform = process.platform, run = execFileAsy
 }
 
 /** launchclip doctor --capacity. */
-export async function diagnoseCapacity({ env = process.env, librarySlots = null, machine = measureMachine(), gpu } = {}) {
+export async function diagnoseCapacity({ env = process.env, librarySlots = null, machine = measureMachine(), gpu, live = liveHeadroom() } = {}) {
   const detected = gpu === undefined ? await detectGpu({ platform: machine.platform }) : gpu;
   const { slots, sources, recommended } = resolveSlots({ machine, env, librarySlots });
   return {
@@ -170,8 +170,47 @@ export async function diagnoseCapacity({ env = process.env, librarySlots = null,
     recommended,
     render_concurrency: renderShare({ machine, env, librarySlots }),
     video_cache_gb: round1(renderBudget({ machine, env, librarySlots }).video_cache_bytes / GB),
+    live,
     rule: `render = min(cores ÷ ${RULE.RENDER_CORES}, (RAM − ${RULE.BASE_GB} GB) ÷ ${RULE.RENDER_GB} GB), at least 1; local-model = 1, or 2 with ${RULE.LOCAL_MODEL_TWO_AT_GB} GB+; plan = ${RULE.PLAN}; io = 1 per disk; tabs per render = min(cores, (RAM − ${RULE.RENDER_OVERHEAD_GB} GB − video cache) ÷ ${RULE.TAB_GB} GB)`
   };
+}
+
+/**
+ * What the machine has free right now: {available_gb, load, cores}. macOS:
+ * kern.memorystatus_level (the share of memory available, as Activity
+ * Monitor's memory pressure reads it); Linux: MemAvailable; else freemem.
+ * load is the one-minute load average (0 on Windows).
+ */
+export function liveHeadroom({ platform = process.platform, read = (file) => readFileSync(file, "utf8"), sysctl = darwinSysctl } = {}) {
+  const totalGb = os.totalmem() / 2 ** 30;
+  let availableGb = os.freemem() / 2 ** 30;
+  if (platform === "darwin") {
+    const level = Number(sysctl("kern.memorystatus_level"));
+    if (Number.isFinite(level) && level > 0) availableGb = (totalGb * level) / 100;
+  } else if (platform === "linux") {
+    const match = /^MemAvailable:\s+(\d+)\s+kB/m.exec((() => { try { return read("/proc/meminfo"); } catch { return ""; } })());
+    if (match) availableGb = Number(match[1]) / 2 ** 20;
+  }
+  return { available_gb: round1(availableGb), load: round1(os.loadavg()[0]), cores: os.availableParallelism?.() ?? os.cpus().length };
+}
+
+function darwinSysctl(name) {
+  try { return execFileSync("sysctl", ["-n", name], { encoding: "utf8", timeout: 1000 }).trim(); } catch { return null; }
+}
+
+/**
+ * Whether one more job of a kind fits now, beside the ones running. The first
+ * job of a kind always starts (nothing waits for ever); each one after it
+ * needs a render's memory free and the CPU not already full. The slot count
+ * stays the ceiling; this only holds a job back on a busy machine.
+ * → {ok, why}
+ */
+export function admitNow(kind, running, headroom = liveHeadroom()) {
+  if (running < 1 || (kind !== "render" && kind !== "local-model")) return { ok: true, why: null };
+  const needGb = kind === "render" ? RULE.RENDER_GB * 0.8 : 4;
+  if (headroom.available_gb < needGb) return { ok: false, why: `${headroom.available_gb} GB free, a ${kind} needs about ${round1(needGb)} GB` };
+  if (headroom.cores && headroom.load > headroom.cores * 0.9) return { ok: false, why: `the CPU is busy (load ${headroom.load} on ${headroom.cores} cores)` };
+  return { ok: true, why: null };
 }
 
 export function formatCapacity(report) {
@@ -181,7 +220,8 @@ export function formatCapacity(report) {
     `machine: ${machine.cores} cores, ${machine.ram_gb} GB RAM, GPU ${gpu}`,
     ...SLOT_KINDS.map((kind) => `  ${kind.padEnd(12)}${String(report.slots[kind]).padStart(2)}${report.sources[kind] === "rule" ? "" : `  (${report.sources[kind]}; rule says ${report.recommended[kind]})`}`),
     `each render uses ${report.render_concurrency} core${report.render_concurrency === 1 ? "" : "s"} (--concurrency overrides), video cache ${report.video_cache_gb} GB`,
-    `rule: ${report.rule}`
+    `rule: ${report.rule}`,
+    ...(report.live ? [`now: ${report.live.available_gb} GB free, load ${report.live.load} on ${report.live.cores} cores. A render past the first starts only with about ${round1(RULE.RENDER_GB * 0.8)} GB free and the load under ${round1(report.live.cores * 0.9)} (LAUNCHCLIP_QUEUE_ADMIT=off turns this off).`] : [])
   ];
   return `${lines.join("\n")}\n`;
 }

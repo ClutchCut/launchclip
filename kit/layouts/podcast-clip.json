@@ -5,7 +5,9 @@
   "definition": "An excerpt of a conversation, the crop following who speaks.",
   "aliases": [
     "clip",
-    "interview clip"
+    "interview clip",
+    "podcast",
+    "podcast clip"
   ],
   "needs": [
     "recording"
@@ -13,6 +15,69 @@
   "lanes": [
     "footage"
   ],
-  "status": "planned",
-  "profiles": []
+  "status": "ready",
+  "profiles": [
+    "podcast-clip"
+  ],
+  "edit": {
+    "energy": "high",
+    "pace": {
+      "per_min": {
+        "min": 30,
+        "target": 45,
+        "max": 90
+      },
+      "hook_window": 3,
+      "hook_events": 4,
+      "hook_ratio": 1.3,
+      "gap_warn": 1.5,
+      "gap_fail": 3,
+      "max_still": 0.3,
+      "cuts_on_beat": 0.6
+    },
+    "busyness": {
+      "min_elements": 3,
+      "type_sizes": 3
+    },
+    "motion": {
+      "grammar": "snappy",
+      "grammars": [
+        "snappy",
+        "playful",
+        "smooth"
+      ],
+      "feel": "kinetic",
+      "camera": "cuts",
+      "transitions": [
+        "zoom",
+        "whip",
+        "push-blur",
+        "slash-wipe"
+      ],
+      "entrances": [
+        "spring-scale-in",
+        "kinetic-center-build",
+        "per-character-rise"
+      ]
+    },
+    "sound": {
+      "sfx": "every-hit",
+      "music": "house",
+      "duck": true
+    },
+    "render": {
+      "still_share": {
+        "max": 0.02
+      },
+      "longest_still": {
+        "max": 0.3
+      },
+      "camera_moves_per_min": {
+        "min": 15
+      },
+      "big_changes_per_second": {
+        "min": 1
+      }
+    }
+  }
 }

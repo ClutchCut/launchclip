@@ -632,7 +632,9 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   // Story feel (kit/core/kinetic.mjs): with motion.feel or camera.kicks, one
   // wrapper (#lc-feel) around every scene and the world camera, under the
   // dot wipes, the medium, the brand frame and the captions, drifts,
-  // breathes and kicks, one tl.set per frame. Without, nothing changes.
+  // breathes and kicks, one tl.set per frame. Without, nothing changes. Over a
+  // recording (a split screen) the wrapper also holds the base and the layout
+  // frame, as Remotion's feel layer does, so the frame never covers the scenes.
   const feel = isolate ? null : feelPlan(story, { windows, camera: plan, words: captionWords });
   if (feel) warnings.push(...feel.warnings);
   const feelLines = feelGsap(feel);
@@ -732,9 +734,9 @@ ${fontCss.css.split('\n').map((line) => `    ${line}`).join('\n')}
 <body>
   <div id="launchclip-root" data-composition-id="${COMPOSITION_ID}" data-start="0" data-duration="${num(D)}" data-width="${W}" data-height="${H}" data-fps="${format.fps}" data-launchclip-cinematic-contract="phase-2" data-launchclip-story="${attr(story.schema)}">
     <div id="lc-bg" class="clip" data-start="0" data-duration="${num(D)}" data-track-index="1">${worldBackdrop?.html ?? ''}${worldLight ? `<div id="lc-light-under-world" class="lc-ambient-field" data-launchclip-light="under" aria-hidden="true">${worldLight.html}</div>` : ''}</div>
-    ${staged ? `${lookUnderMarkup(staged)}\n    ` : ''}${baseMarkup.join('\n    ')}
+    ${staged ? `${lookUnderMarkup(staged)}\n    ` : ''}${feelLines.length && baseMarkup.length ? '<div id="lc-feel" class="lc-feel">' : ''}${baseMarkup.join('\n    ')}
     ${audio}
-    ${feelLines.length ? '<div id="lc-feel" class="lc-feel">' : ''}${plan ? cameraMarkup(plan, story.brand, world, worldField.html, !worldBackdrop && !covered, stack?.html ?? '') : ''}
+    ${feelLines.length && !baseMarkup.length ? '<div id="lc-feel" class="lc-feel">' : ''}${plan ? cameraMarkup(plan, story.brand, world, worldField.html, !worldBackdrop && !covered, stack?.html ?? '') : ''}
     ${hoisted.join('\n    ')}
     ${markup.join('\n    ')}${feelLines.length ? '\n    </div>' : ''}${lightOver ? `\n    <div id="${LIGHT_OVER_ID}" data-launchclip-light="over" aria-hidden="true" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;pointer-events:none;z-index:${LIGHT_Z.hyperframes}">${lightOver.html}</div>` : ''}${audioReactHtml ? `\n    ${audioReactHtml}` : ''}${vfx ? `\n    ${vfxCanvas('color')}${vfxCanvas('light')}${vfxWords}` : ''}${vfx || backdrop?.layers.some((layer) => layer.vfx) ? `\n    <script>\n${VFX_RUNTIME}\n    </script>` : ''}${glUsed ? `\n    <script>\n(${installGl.toString()})(window);\n    </script>` : ''}${models.some((model) => model.content?.rigScene) ? `\n    <script>\n${RIG_RUNTIME}\n    </script>` : ''}${wipeMarkup.length ? `\n    ${wipeMarkup.join('\n    ')}` : ''}
     ${look?.under ? `${lookGradeMarkup(look)}\n    ` : ''}${medium ? `${mediumDefs(medium)}<div id="${MEDIUM_LAYER_ID}" data-launchclip-medium="${medium.kind}" aria-hidden="true"></div>\n    ` : ''}${look && (look.furniture || (look.grade && !look.under)) ? `${look.under ? '' : lookGradeMarkup(look)}${lookFurnitureMarkup(look)}\n    ` : ''}${frame ? `<div id="lc-frame-root" aria-hidden="true"></div>\n    <script>\n${brandFrameRuntime(frame)}</script>\n    ` : ''}${captions ? '<div id="lc-captions" class="lc-captions"></div>' : ''}
