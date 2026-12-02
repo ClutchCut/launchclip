@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadStoryModule, readProjectStory } from "../story_loader.js";
 import { adapterError, captureCommand, runCommand } from "./command.js";
 import { blendSubframes } from "../motion_blur.js";
-import { MEZZANINE, encodeRemotionDelivery, remotionBrowserExecutable, remotionRoot, renderRemotionAudio, renderRemotionSegments } from "./remotion_segments.js";
+import { DELIVERY, MEZZANINE, encodeRemotionDelivery, remotionBrowserExecutable, remotionRoot, renderRemotionAudio, renderRemotionSegments } from "./remotion_segments.js";
 
 export { remotionRoot };
 
@@ -20,6 +20,11 @@ export const DEFAULT_REMOTION_ENTRY = path.join(PACKAGE_ROOT, "kit", "remotion",
 export const DEFAULT_LAYOUT_CHECK_MODULE = fileURLToPath(import.meta.resolve("@launchclip/core/layout-check.mjs"));
 const RESOLVED_STORY = path.join(".launchclip", "story.resolved.json");
 const SUBFRAME_STORY = path.join(".launchclip", "story.subframes.json");
+// The draft delivery encode, as Remotion flags and, after a motion-blur blend, as ffmpeg's.
+const MEASURE_ENCODE = Object.freeze({
+  remotion: ["--crf", String(DELIVERY.draft.crf), "--x264-preset", DELIVERY.draft.x264Preset],
+  ffmpeg: ["-c:v", "libx264", "-preset", DELIVERY.draft.x264Preset, "-crf", String(DELIVERY.draft.crf)]
+});
 const LAYOUT_CHECK_EXPORTS = ["checkStoryLayout", "checkLayout", "layoutCheck", "default"];
 const BLOCKING_SEVERITIES = new Set(["error", "blocking", "fatal", "major"]);
 
@@ -81,8 +86,10 @@ export function createRemotionRenderer(defaults = {}) {
       const { quality = "draft", concurrency } = opts;
       const args = ["render", entry, COMPOSITION_ID, path.resolve(outFile), ...sharedArgs(propsFile, project, browser(opts)), "--codec", "h264"];
       if (quality === "draft") args.push("--crf", "28", "--x264-preset", "veryfast");
-      // measure (launchclip measure): a fifth of the size and silent, only for the motion analysis.
-      if (quality === "measure") args.push("--scale", "0.2", "--muted", "--crf", "30", "--x264-preset", "ultrafast");
+      // measure (launchclip measure): a third of the size and silent, only for
+      // the motion analysis, encoded as a draft is (the encode sets which
+      // near-still frames come out identical, so it moves the still share).
+      if (quality === "measure") args.push("--scale", String(1 / 3), "--muted", ...MEASURE_ENCODE.remotion);
       if (concurrency != null && concurrency !== "auto") args.push("--concurrency", String(concurrency));
       return args;
     },
@@ -107,7 +114,7 @@ export function createRemotionRenderer(defaults = {}) {
       const target = blur ? `${output}.subframes.mp4` : output;
       const result = await remotion(runner(opts), adapter.renderArgs(prepared, target, opts), prepared.project);
       if (!result.ok) throw adapterError("Remotion render", result);
-      if (blur) await (opts.blend ?? blendSubframes)(target, output, { samples: blur.samples, fps: blur.fps, rate: blur.rate, ...(blur.guard ? { guard: blur.guard } : {}) });
+      if (blur) await (opts.blend ?? blendSubframes)(target, output, { samples: blur.samples, fps: blur.fps, rate: blur.rate, ...(blur.guard ? { guard: blur.guard } : {}), ...(opts.quality === "measure" ? { encode: MEASURE_ENCODE.ffmpeg } : {}) });
       return { renderer: "remotion", output, format: prepared.format, props: prepared.propsFile, raw: result, ...(blur ? { motionBlur: { samples: blur.samples, rate: blur.rate } } : {}) };
     },
 
