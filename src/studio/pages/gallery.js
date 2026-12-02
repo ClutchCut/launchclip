@@ -196,9 +196,10 @@ const soundRows = new IntersectionObserver((entries) => { for (const entry of en
 function card(item) {
   const sample = item.sample;
   const media = h("div", { class: "media", "data-id": item.id });
-  if (sample.type === "frame") media.style.aspectRatio = prefs.aspect === "l" ? "16 / 9" : "9 / 16";
+  if (sample.type === "video") media.style.aspectRatio = sample.native === "l" ? "16 / 9" : "9 / 16";
+  else if (sample.type === "frame") media.style.aspectRatio = prefs.aspect === "l" ? "16 / 9" : "9 / 16";
   else if (sample.type === "strip") media.style.aspectRatio = `${sample.width} / ${sample.height}`;
-  else media.style.aspectRatio = group.items.some((other) => other.sample.type === "frame") ? (prefs.aspect === "l" ? "16 / 9" : "9 / 16") : "16 / 9";
+  else media.style.aspectRatio = group.items.some((other) => other.sample.type === "video") ? "9 / 16" : group.items.some((other) => other.sample.type === "frame") ? (prefs.aspect === "l" ? "16 / 9" : "9 / 16") : "16 / 9";
   // With a mouse a click opens the detail view. By touch, a tap on the picture plays it and a tap on the text opens it.
   const el = h("button", { class: "tile", type: "button", "data-id": item.id, onclick: (event) => { if (touch.matches && sample.type !== "none" && event.target.closest(".media")) tap(entry); else open(item); } },
     media,
@@ -309,8 +310,9 @@ function render() {
   const query = words();
   const shown = group.items.filter((item) => visible(group, item, query)).sort((a, b) => Number(Boolean(b.theme) && b.theme === prefs.style) - Number(Boolean(a.theme) && a.theme === prefs.style));
   const themed = group.id === "transitions" && themeTransitions();
-  const rows = !group.items.some((item) => item.sample.type === "frame" || item.sample.type === "strip");
-  const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
+  // A tab of pictures (live pages, strips or rendered videos) is a grid; sounds and profiles are rows.
+  const rows = !group.items.some((item) => ["frame", "strip", "video"].includes(item.sample.type));
+  const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "video") ? "tall" : group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
   for (const item of shown) {
     if (rows) { grid.append(row(item)); continue; }
     const entry = card(item);
