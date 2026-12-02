@@ -133,6 +133,13 @@ test("the motion gate's floors are profile bands: a locked-off talking head pass
   assert.equal(evaluateMotionQuality(still, motion.expected).ok, false);
 });
 
+test("an editing style's render bands win over the profile's", () => {
+  const edited = cinematicMotionExpectations({ duration: 20, width: 1080, height: 1920, profile: profile("short-motion"), render: { still_share: { max: 0.05 }, big_changes_per_second: { min: 2.5 } } });
+  assert.equal(edited.expected.maximum_still_share, 0.05);
+  assert.equal(edited.expected.minimum_big_changes_per_second, 2.5);
+  assert.equal(edited.expected.maximum_longest_still_seconds, 0.3, "unset bands keep the profile's");
+});
+
 test("the critic rubric carries the RFC categories", () => {
   for (const category of ["missed-opportunity", "sparseness", "brand-consistency", "acting", "character-consistency"]) assert.ok(CRITIC_CATEGORIES.includes(category), category);
   assert.deepEqual(MAKE_CRITIC_SCHEMA.properties.findings.items.properties.category.enum, CRITIC_CATEGORIES);
