@@ -330,6 +330,33 @@ test("runFinish runs every stage, writes the resolved copy and report, then reus
   }
 });
 
+test("the video is ready after master, and the gates' video measurements run beside the evidence", async () => {
+  const project = await narratedProject();
+  try {
+    const adapters = fakeAdapters();
+    const events = [];
+    adapters.progress = (event) => events.push(event);
+    const evidence = adapters.buildEvidence;
+    adapters.buildEvidence = async (...args) => {
+      // Started while the stills render, not after the evidence stage.
+      for (let i = 0; i < 100 && !(adapters.calls.motion && adapters.calls.audio); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.equal(adapters.calls.motion, 1);
+      assert.equal(adapters.calls.audio, 1);
+      return evidence(...args);
+    };
+    const report = await runFinish(project, { renderer: "remotion" }, adapters);
+    assert.equal(adapters.calls.motion, 1, "measured once");
+    assert.equal(report.gates.motion.status, "passed");
+    const ready = events.find((event) => event.ready);
+    assert.deepEqual(ready && { step: ready.step, ready: ready.ready }, { step: "master", ready: "renders/draft.mp4" });
+    assert.ok(events.indexOf(ready) < events.findIndex((event) => event.step === "evidence"));
+    assert.equal(typeof report.ready_seconds, "number");
+    assert.ok(report.ready_seconds <= report.seconds);
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
 test("a card in a mid-frame caption band from 0 s moves out of it instead of failing validate, and the captions stay on", async () => {
   // Captions in the middle of the frame, where every card sits, and a card up
   // from the first frame: the cards move above the band, nothing is hidden.
