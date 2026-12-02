@@ -1,0 +1,25 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "How big is a billion, in seconds",
+  "notes": "Formats tab example: Scale × Motion graphics. Silent: the words on screen carry it. No paid calls.",
+  "lane": "motion",
+  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 20 },
+  "brand": {
+    "colors": { "bg": "#0b1020", "primary": "#ffcc33", "accent": "#5ee0ff", "ink": "#0b1020", "paper": "#f4f1ea" },
+    "fonts": { "display": "anton", "body": "space-grotesk", "meta": "jetbrains-mono" }
+  },
+  "scenes": [
+    { "id": "hook", "module": "hook-title", "start": 0, "end": 3.6,
+      "params": { "eyebrow": "One coin a second", "headline": "I give you $1 every second. When are you a millionaire?", "emphasis": [{ "text": "$1", "at": 0.5 }, { "text": "millionaire", "at": 1.9 }], "kicker": "Guess first", "kickerAt": 2.8 } },
+    { "id": "million", "module": "count-up", "start": 3.6, "end": 7.6,
+      "params": { "value": 12, "suffix": " days", "label": "to a million", "note": "1,000,000 seconds", "hit": "both", "countAt": 0.3, "countDuration": 1.4 } },
+    { "id": "keep-going", "module": "kinetic-words", "start": 7.6, "end": 10,
+      "params": { "words": [{ "text": "Now", "at": 0.1 }, { "text": "keep", "at": 0.5 }, { "text": "going", "at": 0.9, "emphasis": true }, { "text": "to a billion", "at": 1.5, "color": "accent" }] } },
+    { "id": "billion", "module": "count-up", "start": 10, "end": 14, "in": { "type": "zoom", "dur": 0.5 },
+      "params": { "value": 32, "suffix": " years", "label": "to a billion", "note": "1,000,000,000 seconds", "hit": "both", "countAt": 0.3, "countDuration": 1.6 } },
+    { "id": "gap", "module": "coin-stack", "start": 14, "end": 17.6,
+      "params": { "title": "Seconds to get there", "stacks": [{ "label": "Million", "value": 1 }, { "label": "Billion", "value": 1000 }], "per": 100, "highlight": 1, "callout": { "text": "×1,000", "stack": 1 }, "variant": "coins" } },
+    { "id": "share", "module": "kinetic-words", "start": 17.6, "end": 20,
+      "params": { "words": [{ "text": "12 days", "at": 0.1 }, { "text": "vs", "at": 0.6 }, { "text": "32 years", "at": 1.0, "emphasis": true, "color": "accent" }] } }
+  ]
+}

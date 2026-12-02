@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Renting vs buying a camera for one shoot",
+  "notes": "Formats tab example: A vs B × Motion graphics. Silent: the words on screen carry it. Illustrative prices. No paid calls.",
+  "lane": "motion",
+  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 20 },
+  "brand": {
+    "colors": { "bg": "#0f2527", "primary": "#7fd6c2", "accent": "#f2b880", "ink": "#0f2527", "paper": "#eef5f2" },
+    "fonts": { "display": "oswald", "body": "outfit", "meta": "jetbrains-mono" }
+  },
+  "scenes": [
+    { "id": "hook", "module": "hook-title", "start": 0, "end": 3.4,
+      "params": { "eyebrow": "One shoot", "headline": "Rent the camera or buy it?", "emphasis": [{ "text": "Rent", "at": 0.6 }, { "text": "buy", "at": 1.5 }], "kicker": "The answer flips at shoot four", "kickerAt": 2.3 } },
+    { "id": "sides", "module": "compare", "start": 3.4, "end": 7.6,
+      "params": { "left": { "title": "Rent", "items": ["$90 a weekend", "Latest body", "Return it Monday"] }, "right": { "title": "Buy", "items": ["$1,400 once", "Yours to learn", "Resale later"] }, "mode": "columns", "variant": "versus" } },
+    { "id": "cost", "module": "coin-stack", "start": 7.6, "end": 11.4,
+      "params": { "title": "Cost after four shoots", "stacks": [{ "label": "Rent", "value": 360 }, { "label": "Buy", "value": 1400 }], "format": { "style": "currency" }, "per": 100, "highlight": 0, "callout": { "text": "Rent still wins", "stack": 0 }, "variant": "coins" } },
+    { "id": "table", "module": "comparison-table", "start": 11.4, "end": 15.8,
+      "params": { "title": "One shoot? Rent", "columns": ["Rent", "Buy"], "rows": [{ "label": "Low upfront", "values": [true, false] }, { "label": "Practise at home", "values": [false, true] }, { "label": "Under 15 shoots", "values": ["$", "$$$"] }, { "label": "Newest gear", "values": [true, null] }], "highlight": 0, "variant": "scorecard" } },
+    { "id": "verdict", "module": "compare", "start": 15.8, "end": 20,
+      "params": { "left": { "title": "Rent", "items": ["Fewer than 15 shoots a year"] }, "right": { "title": "Buy", "items": ["Shooting most weekends"] }, "variant": "verdict" } }
+  ]
+}

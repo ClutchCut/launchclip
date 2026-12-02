@@ -119,6 +119,24 @@ test("the catalogue covers the kit, and every piece has a preview or says why it
   assert.deepEqual([lowerThird.sample.footage, lowerThird.sample.fixed, lowerThird.sample.native], [true, true, "p"]);
 });
 
+test("formats come first: each recipe names a known format and editing style, finds by slang, and its example page builds", async (t) => {
+  const { groups } = await catalogue();
+  assert.equal(groups[0].id, "formats");
+  const recipes = groups[0].items.filter((item) => !item.planned);
+  assert.ok(recipes.length >= 3);
+  for (const item of recipes) {
+    assert.equal(item.tags.length, 2, `${item.id}: a format and an editing style`);
+    assert.match(item.prompt, /^Make a \d+-second .+ video about .+/);
+    assert.equal(item.sample.type, "frame");
+  }
+  // Slang finds the planned editing style it means.
+  assert.ok(groups[0].items.find((item) => item.id === "layout-cutout-presenter").aliases.includes("greenscreen"));
+  const samples = await createSamples();
+  t.after(() => samples.close());
+  for (const item of recipes) assert.ok((await stat(await samples.file("recipe", `${item.id}.html`, await sampleOptions(new URLSearchParams("a=p"))))).size > 1000, item.id);
+  await assert.rejects(samples.file("recipe", "nope.html", await sampleOptions(new URLSearchParams(""))), /no such recipe/);
+});
+
 test("the sample cache makes a page once per way of drawing it, and drops the oldest past its limit", async (t) => {
   const samples = await createSamples({ pageLimit: 3 });
   t.after(() => samples.close());

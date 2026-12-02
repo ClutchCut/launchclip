@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "screen-recording",
+  "title": "Screen recording",
+  "definition": "A screen capture, with a voice or captions.",
+  "aliases": [
+    "screencast",
+    "ui walkthrough",
+    "demo"
+  ],
+  "needs": [
+    "screen-capture"
+  ],
+  "lanes": [
+    "footage",
+    "motion"
+  ],
+  "status": "ready",
+  "profiles": [
+    "ui-explainer-reel",
+    "ui-steady-reel"
+  ]
+}

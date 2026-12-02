@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "story-animated",
+  "title": "I nearly closed my bakery",
+  "pitch": "A short first-person story, drawn, with a turn and one lesson.",
+  "format": "personal-story",
+  "layout": "animated-explainer",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "personal-stake",
+    "text": "label"
+  },
+  "profile": "animated-explainer-reel",
+  "aspect": "9:16",
+  "duration": 30,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "how one question saved a small bakery"
+  }
+}

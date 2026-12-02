@@ -1,0 +1,18 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "paper-diorama",
+  "title": "Paper diorama",
+  "definition": "Printed paper cut-outs on a moving camera.",
+  "aliases": [
+    "stop motion",
+    "papercraft"
+  ],
+  "needs": [],
+  "lanes": [
+    "motion"
+  ],
+  "status": "ready",
+  "profiles": [
+    "paper-diorama"
+  ]
+}

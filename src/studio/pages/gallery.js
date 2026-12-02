@@ -256,7 +256,9 @@ function open(item) {
     const chip = h("button", { class: `chip${index === 0 ? " on" : ""}`, type: "button", disabled: !sample, title: sample ? "" : "No sample of this variant", onclick: () => { for (const other of chips) other.classList.toggle("on", other === chip); show(sample); } }, index === 0 ? `${name} (default)` : name);
     return chip;
   });
-  const copy = h("button", { class: "btn", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy id"; }, 1200); } }, "Copy id");
+  // A format card hands over a prompt to make one; every other card its id.
+  const label = item.prompt ? "Copy prompt" : "Copy id";
+  const copy = h("button", { class: "btn", type: "button", onclick: async () => { await navigator.clipboard?.writeText(item.prompt ?? item.id).catch(() => {}); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = label; }, 1200); } }, label);
   dialog.replaceChildren(
     h("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => dialog.close() }, "×"),
     h("div", { class: "detail" }, h("div", { class: "stage-col" }, stage, transport), h("div", { class: "info" },
@@ -264,6 +266,7 @@ function open(item) {
       h("div", { class: "tags", style: { marginBottom: "10px" } }, h("span", { class: "tag" }, group.title), item.tags.map((tag) => h("span", { class: "tag" }, tag))),
       item.description ? h("p", { class: "lead" }, item.description) : null,
       item.detail ? h("p", { class: "more" }, item.detail) : null,
+      item.prompt ? h("p", { class: "more" }, h("code", {}, item.prompt)) : null,
       h("div", { class: "actions" }, item.sample.type === "frame" ? restart : null, copy),
       item.sample.type === "frame" ? h("p", { class: "more" }, `${clock(item.sample.duration)} long. Play, pause and scrub under the picture.`) : null,
       item.colors ? [h("h4", {}, "Colours"), h("div", { class: "chips" }, COLOR_ROLES.map((role) => h("span", { class: "chip swatch" }, h("i", { style: { background: item.colors[role] } }), `${role} ${item.colors[role]}`)))] : null,
@@ -368,7 +371,7 @@ async function start() {
   const response = await fetch("/api/catalogue");
   data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "the catalogue could not be read");
-  for (const entry of data.groups) for (const item of entry.items) item.text = [item.id, item.title, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), entry.title].join(" ").toLowerCase();
+  for (const entry of data.groups) for (const item of entry.items) item.text = [item.id, item.title, item.description, item.detail, ...(item.tags ?? []), ...(item.variants ?? []), ...(item.params ?? []).map((param) => param.name), ...(item.aliases ?? []), entry.title].join(" ").toLowerCase();
   flags = new Map((await fetch("/api/flags").then((r) => r.json()).catch(() => ({ flags: [] }))).flags.map((entry) => [entry.piece, entry]));
   lists = { styles: data.controls.styles.map((entry) => entry.id), backgrounds: data.controls.backgrounds, drawings: data.controls.drawings ?? [], tabs: data.groups.map((entry) => entry.id) };
   prefs = loadPrefs(storage, lists);

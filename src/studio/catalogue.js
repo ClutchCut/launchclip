@@ -34,6 +34,9 @@ const PARITY_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity");
 const FOOTAGE_DIR = path.join(PACKAGE_ROOT, "test", "fixtures", "parity-footage");
 const STYLES_DIR = path.join(PACKAGE_ROOT, "kit", "styles");
 const PROFILES_DIR = path.join(PACKAGE_ROOT, "kit", "profiles");
+const RECIPES_DIR = path.join(PACKAGE_ROOT, "kit", "recipes");
+const LAYOUTS_DIR = path.join(PACKAGE_ROOT, "kit", "layouts");
+const FORMAT_NAMES = path.join(PACKAGE_ROOT, "kit", "formats", "catalogue.json");
 const CAPTION_BASE = path.join(PACKAGE_ROOT, "examples", "story", "minimal");
 const SYNTH_SCRIPT = path.join(PACKAGE_ROOT, "src", "scripts", "synth-audio-kit.mjs");
 const SOURCE_ONLY = "Samples come with the source checkout (git clone), not the installed package.";
@@ -112,6 +115,40 @@ function themeDetail(pack) {
     transitions?.length ? `Transitions: ${transitions.join(", ")} and cut only.` : null
   ].filter(Boolean);
   return parts.length ? parts.join(" ") : null;
+}
+
+const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
+const readDirJson = async (dir) => Promise.all((await readdir(dir).catch(() => [])).filter((name) => name.endsWith(".json")).sort().map((name) => readJson(path.join(dir, name)).catch(() => null))).then((list) => list.filter(Boolean));
+const recipeIds = async () => (await readdir(RECIPES_DIR, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isDirectory() && existsSync(path.join(RECIPES_DIR, entry.name, "recipe.json"))).map((entry) => entry.name).sort();
+const HOOK_WORDS = Object.freeze({ "the-thing-itself": "the thing itself, close up", "unusual-image": "an image that does not fit the feed", "subject-motion": "a fast move on the first frame", "pattern-interrupt": "a cut on the beat", "bold-claim": "a strong claim", "curiosity-gap": "a question it answers later", "personal-stake": "what you stand to gain or lose", contrast: "two things set against each other", claim: "the promise in a few words", question: "the question it answers", label: "names what you see" });
+
+/**
+ * The Formats tab: whole videos, one per starter recipe (kit/recipes), each
+ * playing its example story live, then the editing styles not built yet.
+ */
+async function formatItems() {
+  const [layouts, names] = await Promise.all([readDirJson(LAYOUTS_DIR), readJson(FORMAT_NAMES).catch(() => ({ formats: [] }))]);
+  const layoutOf = new Map(layouts.map((entry) => [entry.id, entry]));
+  const formatOf = new Map(names.formats.map((entry) => [entry.id, entry]));
+  const items = [];
+  for (const id of await recipeIds()) {
+    let recipe, story;
+    try { recipe = await readJson(path.join(RECIPES_DIR, id, "recipe.json")); story = await readJson(path.join(RECIPES_DIR, id, recipe.example?.story ?? "story.json")); } catch { continue; }
+    const format = formatOf.get(recipe.format), layout = layoutOf.get(recipe.layout);
+    const hook = recipe.hook ?? {};
+    items.push({
+      id, title: recipe.title, description: recipe.pitch ?? "",
+      detail: [format && `${format.title}: ${format.definition}`, layout && `${layout.title}: ${layout.definition}`, hook.visual && `Opens on ${HOOK_WORDS[hook.visual] ?? hook.visual}, says ${HOOK_WORDS[hook.spoken] ?? hook.spoken}, and shows ${HOOK_WORDS[hook.text] ?? hook.text}.`].filter(Boolean).join(" "),
+      tags: [format?.title, layout?.title].filter(Boolean),
+      aliases: [...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
+      prompt: `Make a ${recipe.duration ?? 30}-second ${layout?.title.toLowerCase() ?? ""} video about ${recipe.example?.topic ?? "my topic"}, as a${/^[aeiou]/i.test(format?.title ?? "") ? "n" : ""} ${format?.title ?? recipe.format} (recipe ${id}).`.replace(/ {2,}/g, " "),
+      sample: frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true })
+    });
+  }
+  for (const layout of layouts.filter((entry) => entry.status === "planned")) {
+    items.push({ id: `layout-${layout.id}`, title: layout.title, description: layout.definition, tags: ["editing style", "coming"], aliases: layout.aliases ?? [], planned: true, sample: missing(`Coming: the ${layout.title} editing style is not built yet.`) });
+  }
+  return items;
 }
 
 let built = null;
@@ -223,6 +260,7 @@ async function build() {
 
   return {
     groups: [
+      { id: "formats", title: "Formats", blurb: "Whole videos LaunchClip can make: a story format, an editing style and an opening hook. Each plays an example; copy its prompt to make one about your topic.", items: await formatItems() },
       { id: "modules", title: "Modules", blurb: "What a scene draws. A scene names one in its module field and fills its params.", items: modules },
       { id: "styles", title: "Styles", blurb: "A whole look in one name: colours, fonts, motion, captions and sound. Pick one above to see every other piece drawn in it.", items: styleItems },
       { id: "text", title: "Text effects", blurb: "How a title arrives: the variants of the motion-title module.", items: textItems },
@@ -377,6 +415,12 @@ async function sampleStory(kind, key, options) {
     const { applyStyle } = await core("style.mjs");
     // The reel names its style; a project would merge the pack in as it loads, so that is done here.
     return { story: resolveStory(applyStyle(stylePreviewStory(pack, { aspect: options.aspect === "l" ? "16:9" : "9:16" }), pack).story), sourceDir: null };
+  }
+  if (kind === "recipe") {
+    if (!plain || !(await recipeIds()).includes(key)) throw gone("no such recipe");
+    const dir = path.join(RECIPES_DIR, key);
+    const recipe = await readJson(path.join(dir, "recipe.json"));
+    return { story: await finish(await readJson(path.join(dir, recipe.example?.story ?? "story.json")), { fixed: true }), sourceDir: dir };
   }
   if (Object.hasOwn(TEMPLATES, kind)) {
     if (!(await TEMPLATE_KEYS[kind]()).includes(key)) throw gone(`no such ${kind}`);
@@ -536,7 +580,7 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
   }
 
   const page = [".html", frameSample];
-  const MAKERS = { parity: page, footage: page, captions: page, looks: page, style: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
+  const MAKERS = { parity: page, footage: page, captions: page, looks: page, style: page, recipe: page, ...Object.fromEntries(Object.keys(TEMPLATES).map((kind) => [kind, page])), vfx: [".png", stripSample], weather: [".png", stripSample], sfx: [".wav", audioSample], palette: [".wav", audioSample], music: [".wav", audioSample], ambience: [".wav", audioSample] };
 
   const api = {
     root, stats,

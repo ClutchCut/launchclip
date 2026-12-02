@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "talking-head-edit",
+  "title": "Talking head edit",
+  "definition": "You to camera, cut with footage, graphics and zooms.",
+  "aliases": [
+    "hybrid",
+    "full screen",
+    "a-roll and b-roll"
+  ],
+  "needs": [
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "ready",
+  "profiles": [
+    "short-talking-head"
+  ]
+}
