@@ -77,7 +77,7 @@ import { CAMERA_STACK, resolveCamera, rideWorldPlates, backgroundFieldTiles, bac
 // @ts-ignore plain ESM from kit/core
 import { ambientField, blobBackground, blobStyle, fieldTileTransform, driftStyle, sceneDrift } from "@launchclip/core/ambient.mjs";
 // @ts-ignore plain ESM from kit/core
-import { backgroundPlan, fieldStyle, layerStyle as backgroundLayerStyle, layerSvg, layoutFillClip, panelFillPlan, sceneBackground } from "@launchclip/core/backgrounds.mjs";
+import { backgroundPlan, fieldStyle, layerStyle as backgroundLayerStyle, layerSvg, layoutFillClip, panelFillPlan, sceneBackground, cutoutBackground } from "@launchclip/core/backgrounds.mjs";
 // @ts-ignore plain ESM from kit/core
 import { scenePlatePlan, scenePlateSpec, storyPlatePlan } from "@launchclip/core/plates.mjs";
 // @ts-ignore plain ESM from kit/core
@@ -815,6 +815,8 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
     <AbsoluteFill style={{ backgroundColor: background, fontFamily: fonts.body, ["--lc-font-display" as any]: fonts.display, ["--lc-font-body" as any]: fonts.body, ["--lc-font-meta" as any]: fonts.meta }}>
       {/* The look's stage (kit/core/look.mjs): the floor under every scene layer; the layers take lookPlaneStyle. */}
       {look?.stage ? <div style={{ position: "absolute", left: 0, top: 0 }} dangerouslySetInnerHTML={{ __html: lookUnderMarkup(look) }} /> : null}
+      {/* A cutout hides the room: the story's background moves under everything (kit/core/backgrounds.mjs cutoutBackground), as the HyperFrames #lc-bg. */}
+      {backdrop && cutoutBackground(story) ? <BackgroundField plan={backdrop} t={pictureFrame / fps} /> : null}
       {picture(feelWrap(<>
       {base ? <BaseLayer base={base} cameraOps={cameraOps} rooms={subject.rooms} /> : null}
       {subject.needed ? layers.filter((layer: any) => subject.depth(layer) !== "front").map((layer: any) => sceneElement(layer, subject.depth(layer) === "split" ? "behind" : undefined)) : null}
