@@ -149,8 +149,6 @@ export function structureLongForm(story, options = {}) {
   const list = narrationWords(words);
   const duration = Number(out?.format?.duration);
   const footage = Boolean(storyBase(out));
-  // Footage-led overlays sit above the base (track 1); inserts and motion scenes on track 0.
-  const overlayTrack = footage ? 1 : 0;
 
   // Drop what an earlier pass added, so the pass is idempotent.
   const ours = (scene) => scene?.id === PROMISE_ID || (typeof scene?.id === 'string' && scene.id.startsWith('chapter-') && scene.module === 'section-card');
@@ -269,13 +267,14 @@ export function structureLongForm(story, options = {}) {
       const starts = [at, ...narration.slice(1).map((line) => line.start).filter((start) => start > at)].filter((start) => start + PROMISE_MIN_SECONDS <= limit);
       let slot = null;
       for (const start of starts) {
-        slot = place(start, Math.min(PROMISE_SECONDS, limit - start), PROMISE_MIN_SECONDS, { label: 'opening promise', late: PROMISE_SECONDS, track: overlayTrack, quiet: true });
+        slot = place(start, Math.min(PROMISE_SECONDS, limit - start), PROMISE_MIN_SECONDS, { label: 'opening promise', late: PROMISE_SECONDS, quiet: true });
         if (slot) break;
       }
       if (!slot) warnings.push(starts.length ? `no opening promise: no room for ${PROMISE_MIN_SECONDS} s between ${round(at)} and ${round(limit)} s (planned scenes fill it); leave a line after the hook free` : `no opening promise: the first chapter is too short to hold one after the hook (${round(at)}–${round(limit)} s)`);
       if (slot) {
         const items = upcoming.map((chapter) => ({ icon: options.icon?.(chapter) ?? chapterIcon(chapter), label: fit(chapter.title, 24) }));
-        add({ id: PROMISE_ID, module: 'icon-row', ...(overlayTrack ? { track: overlayTrack } : {}), start: slot.start, end: slot.end, params: { title: 'In this video', items } }, 'promise');
+        // An insert in footage, like the section cards: up to five chapters beside a centred presenter do not fit.
+        add({ id: PROMISE_ID, module: 'icon-row', start: slot.start, end: slot.end, ...(footage ? { insert: true, in: { type: 'fade', dur: 0.25 } } : {}), params: { title: 'In this video', items } }, 'promise');
       }
     }
   }

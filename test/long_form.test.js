@@ -76,7 +76,7 @@ test("structureLongForm: section cards, the opening promise and the progress lin
   // The promise lists the chapters to come, right after the hook line.
   const promise = result.story.scenes.find((scene) => scene.id === PROMISE_ID);
   assert.equal(promise.module, "icon-row");
-  assert.equal(promise.track, 1);
+  assert.equal(promise.insert, true, "an insert in footage: five chapters beside a centred presenter do not fit");
   assert.deepEqual(promise.params.items.map((item) => item.label), LONG_FORM_TITLES.slice(1));
   assert.ok(promise.params.items.every((item) => typeof item.icon === "string"));
   assert.equal(promise.params.items[0].icon, "wrench", "\"Tool of the week\" gets a tool icon");
