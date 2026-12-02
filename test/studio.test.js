@@ -228,3 +228,15 @@ test("launchclip notes lists open notes and marks one done", async () => {
   await assert.rejects(run("notes", "wat"), /Unknown notes action/);
   assert.match(await run("studio", "--help"), /launchclip studio \[workspace\]/);
 });
+
+test("a video an agent made in .launchclip/agent-<slug> shows in the studio; other hidden folders do not", async () => {
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const ws = await mkdtemp(path.join(os.tmpdir(), "studio-agent-"));
+  for (const dir of [".launchclip/agent-compound-interest", ".cache/thing", "visible"]) {
+    await mkdir(path.join(ws, dir), { recursive: true });
+    await writeFile(path.join(ws, dir, "storyboard.json"), "{}");
+  }
+  const keys = (await findProjects(ws)).map((entry) => entry.key).sort();
+  assert.deepEqual(keys, [".launchclip/agent-compound-interest", "visible"]);
+});

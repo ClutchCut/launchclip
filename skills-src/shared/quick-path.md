@@ -85,8 +85,8 @@ into `storyboard.json`, then renders, checks and exports per destination
    `launchclip finish <project> --renderer remotion`
 <!-- /renderer -->
    to render `renders/draft.mp4` with voice, captions, music, SFX, the −14 LUFS
-   master, `qa/temporal-evidence/manifest.json`, critic sheets and gates
-   (`AUDIO-MANIFEST.json` included). Fix one scene with
+   master, `qa/temporal-evidence/manifest.json`, critic sheets and gates.
+   Fix one scene with
    `--preview-scene <id>`, then `--scene <id>`. The gates include the
    guardrails:
    - physics, acting, lip-sync, ghosting, density and variety;
@@ -104,8 +104,8 @@ into `storyboard.json`, then renders, checks and exports per destination
 <!-- renderer: remotion -->
    `launchclip cinematic-check <project> --renderer remotion --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
 <!-- /renderer -->
-   to write `CINEMATIC-READINESS.json`. Deliver the draft; render
-   `--quality high` only after the user explicitly approves the final.
+   to write `CINEMATIC-READINESS.json`. Deliver it in the studio
+   (`launchclip studio .` in the background): give the link to this video. Render `--quality high` only once the user approves.
 
 Essential rules:
 
@@ -120,8 +120,7 @@ Essential rules:
   which never pays.
 - Supplied narration is authoritative; never invent capabilities, numbers or
   testimonials.
-- Keep motion deterministic: catalogue modules first, bespoke code only for
-  flagship work.
+- Catalogue modules first; bespoke code only for flagship work.
 - Never weaken a gate or mark an accidental overlap as intentional; report
   `needs-repair` after three passes.
-- Do not publish or upload anything unless the user asks.
+- Publish or upload nothing unless asked.

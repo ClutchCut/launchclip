@@ -106,7 +106,8 @@ async function findFolders(workspace, wanted) {
     if (await wanted(dir)) found.push({ key: path.relative(workspace, dir).split(path.sep).join("/") || ".", dir });
     if (!left) return;
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-      if (!entry.isDirectory() || entry.name.startsWith(".") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
+      // Hidden folders are skipped, except .launchclip, where an agent makes a video (.launchclip/agent-<slug>).
+      if (!entry.isDirectory() || (entry.name.startsWith(".") && entry.name !== ".launchclip") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
       await walk(path.join(dir, entry.name), left - 1);
     }
   };
