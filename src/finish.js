@@ -65,6 +65,7 @@ import { ANIMATIC_FILE, ANIMATIC_VIDEO, writeAnimatic } from "./animatic.js";
 import { hasExactFile, readStoryEdl } from "./story_loader.js";
 import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
+import { applyProjectEditingStyle } from "./editing_style.js";
 import { typesetProjectStory } from "./math/index.js";
 import { storyCadence, styleAdherence, styleProfile } from "./style_adherence.js";
 import { analyzeReference } from "./style_reference.js";
@@ -891,7 +892,8 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
   if (!hasExactFile(project, "storyboard.json")) throw new Error(`launchclip finish needs ${storyFile}; author storyboard.json first`);
   // The style pack is merged into the working copy; storyboard.json stays as written.
   const styled = await applyProjectStyle(await readJson(storyFile, "storyboard.json"), { projectDir: project });
-  const story = styled.story;
+  // Then its editing style, as every reader of the story applies it (src/story_loader.js): the spec the gates hold it to, and its footage layout.
+  const story = (await applyProjectEditingStyle(styled.story, { projectDir: project })).story;
   // Equation scenes are typeset from their LaTeX into the working copy.
   await typesetProjectStory(story);
   const quality = String(options.quality ?? "draft").toLowerCase();

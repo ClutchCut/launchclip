@@ -1,6 +1,7 @@
 import { narrationFile, readStoryEdl } from "./story_loader.js";
 import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
+import { applyProjectEditingStyle } from "./editing_style.js";
 import { catalogModules, rectFitHint, resolveModule as resolveModuleAt, sceneRenderEnd, subjectDensityFindings } from "@launchclip/core/modules.mjs";
 import { profileForStory } from "./profile_store.js";
 import { readFile, stat } from "node:fs/promises";
@@ -42,7 +43,8 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   const project = path.resolve(projectDir);
   const storyFile = path.join(project, "storyboard.json");
   if (!options.story && !(await exists(storyFile))) throw new Error(`layout-check needs ${storyFile}; author storyboard.json first`);
-  const story = (await applyProjectStyle(options.story ?? JSON.parse(await readFile(storyFile, "utf8")), { projectDir: project })).story;
+  // The editing style fills what the story leaves open (its footage layout too), as the loader does.
+  const story = (await applyProjectEditingStyle((await applyProjectStyle(options.story ?? JSON.parse(await readFile(storyFile, "utf8")), { projectDir: project })).story, { projectDir: project })).story;
   const storyCore = adapters.storyCore ?? await loadStoryCore();
   if (typeof storyCore.validateStory === "function") {
     const validation = storyCore.validateStory(story);
@@ -198,6 +200,9 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   let cutout = [];
   try { cutout = await cutoutFindings(project, resolved, warnings); }
   catch (error) { warnings.push(`cutout presenter check skipped: ${error.message}`); }
+  let notes = [];
+  try { notes = pageAndClipFindings(resolved); }
+  catch (error) { warnings.push(`page and reaction clip check skipped: ${error.message}`); }
   const frameFindings = brandFrameFindings(resolved, elements, canvas);
   // Background contrast (kit/core/backgrounds.mjs): caption and panel text
   // against every tone the story's background kind lays over bg.
@@ -208,7 +213,7 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
   const paletteFindings = paleSurfaceFindings({ colors: resolved.brand?.colors, duration: Number(resolved.resolved?.duration) || 0, media: footage });
   // One idea per frame (src/text_blocks.js): the planner runs the same check on the same rects.
   const blockFindings = textBlockFindings(resolved, elements);
-  const findings = [...specFindings, ...report.findings, ...blockFindings, ...plateFindings, ...sweepFindings, ...faceFindings, ...textFindings, ...cutout, ...densityFindings, ...frameFindings, ...backgroundFindings, ...paletteFindings].sort((a, b) => a.at - b.at);
+  const findings = [...specFindings, ...report.findings, ...blockFindings, ...plateFindings, ...sweepFindings, ...faceFindings, ...textFindings, ...cutout, ...notes, ...densityFindings, ...frameFindings, ...backgroundFindings, ...paletteFindings].sort((a, b) => a.at - b.at);
   return {
     stage: "layout-check",
     project,
@@ -438,6 +443,46 @@ export async function cutoutFindings(projectDir, resolved, warnings = []) {
     if (!seen) warnings.push(`cutout presenter check: no head was measured in ${section.id} (its matte has no subject.json); the band is not checked`);
     if (worst) findings.push({ rule: "cutout-presenter", severity: "error", ids: [section.id], at: Math.round(worst.t * 1000) / 1000,
       detail: `${section.id}: the presenter takes ${pct(worst.presenter)} of the frame's height at ${Math.round(worst.t * 100) / 100} s, but their band is ${pct(share)}; ${worst.off > 0 ? "they cover the scenes above it" : "they are too small to read"}. Check the matte's subject.json, or set the layout's share` });
+  }
+  return findings;
+}
+
+// Notes presenter and Reaction (docs/FORMATS_CATALOGUE_RFC.md §8, steps 2
+// and 4). A page-scroll mark must be on screen, clear of the cut-out
+// presenter's band, once it has drawn (rule page-mark, error). A
+// reaction-clip's window must stay smaller than the presenter's band
+// (reaction-share, error), and every run names the clip, whose rights are
+// the person's call (reaction-rights, warning).
+export function pageAndClipFindings(resolved) {
+  const W = Number(resolved.format?.width), H = Number(resolved.format?.height);
+  const cutouts = storySections(resolved).filter((section) => section.layout === CUTOUT);
+  const bandAt = (t) => {
+    const section = cutouts.find((entry) => t >= entry.start - 1e-6 && t < entry.end);
+    return section ? layoutGeometry(CUTOUT, null, { width: W, height: H }, { share: section.share }).window : null;
+  };
+  const findings = [];
+  for (const scene of resolved.scenes ?? []) {
+    if (scene?.module !== "page-scroll" && scene?.module !== "reaction-clip") continue;
+    const model = resolveModule(scene, resolved);
+    const c = model.content;
+    if (scene.module === "reaction-clip") {
+      findings.push({ rule: "reaction-rights", severity: "warning", ids: [scene.id], at: model.start,
+        detail: `${scene.id} plays ${c.media.src} (rights: ${c.rights}). Posting someone else's clip is your call: keep it short, credit it, and add what you think. LaunchClip never downloads a clip` });
+      const band = bandAt(model.start);
+      if (band && c.window.width * c.window.height > band.width * band.height) findings.push({ rule: "reaction-share", severity: "error", ids: [scene.id], at: model.start,
+        detail: `${scene.id}: the clip's window (${Math.round(c.window.width)} × ${Math.round(c.window.height)} px) is bigger than your band (${band.width} × ${band.height} px); give the layout a larger share (0.5 or more) or a narrower clip aspect` });
+      continue;
+    }
+    for (const mark of c.marks) {
+      const t = mark.at + 0.35;
+      const sample = [...c.samples].reverse().find((entry) => entry.t <= t + 1e-6) ?? c.samples[0];
+      const box = { x: sample.x + sample.scale * mark.rect.x, y: sample.y + sample.scale * mark.rect.y, width: sample.scale * mark.rect.width, height: sample.scale * mark.rect.height };
+      const band = bandAt(t);
+      const floor = band ? band.y : H;
+      if (box.x >= -1 && box.y >= -1 && box.x + box.width <= W + 1 && box.y + box.height <= floor + 1) continue;
+      findings.push({ rule: "page-mark", severity: "error", ids: [scene.id], at: Math.round(t * 1000) / 1000,
+        detail: `${scene.id}: mark ${mark.index} sits at y ${Math.round(box.y)}–${Math.round(box.y + box.height)} px at ${Math.round(t * 100) / 100} s, ${band ? `but the presenter's band starts at ${band.y} px` : "off the frame"}; mark a shorter passage, lower the zoom, or move the mark later on the page` });
+    }
   }
   return findings;
 }
