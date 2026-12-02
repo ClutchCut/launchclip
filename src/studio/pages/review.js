@@ -270,7 +270,7 @@ function build() {
   root.replaceChildren(h("main", { class: "review" },
     h("section", {},
       ui.banner, ui.player,
-      h("div", { class: "meta" }, h("strong", {}, detail.title), renders ?? (detail.latest ? h("span", {}, `${detail.latest.name} · rendered ${ago(detail.latest.modified)}`) : onStoryboard() ? h("span", { class: "badge" }, "Storyboard · not rendered") : null), ui.times, h("span", { style: { flex: 1 } }), ui.clock),
+      h("div", { class: "meta" }, h("strong", {}, detail.title), detail.storyboard?.page ? h("a", { href: detail.storyboard.page }, "Storyboard") : null, renders ?? (detail.latest ? h("span", {}, `${detail.latest.name} · rendered ${ago(detail.latest.modified)}`) : onStoryboard() ? h("span", { class: "badge" }, "Storyboard · not rendered") : null), ui.times, h("span", { style: { flex: 1 } }), ui.clock),
       detail.warning ? h("div", { class: "warn" }, detail.warning) : null,
       ui.timeline,
       ui.touchbar,
@@ -306,6 +306,8 @@ async function start() {
   if (query.get("p") !== key) { history.replaceState(null, "", `?p=${encodeURIComponent(key)}`); mark(); }
   detail = await fetch(api("/api/project")).then((response) => response.json());
   if (detail.error) throw new Error(detail.error);
+  // Not rendered yet: every video's storyboard is the Storyboard page.
+  if (!detail.latest && detail.storyboard?.page) return location.replace(detail.storyboard.page);
   build();
   setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 4000);
 }

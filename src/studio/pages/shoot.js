@@ -189,6 +189,8 @@ function paint() {
   // Before there is a plan, the Storyboard step is the block's first steps: ideas, then the plan.
   else if (view === "storyboard" && !sheet) mount("/static/shoot-home.js", "mountHome");
   else if (view === "storyboard") mount("/static/shoot-storyboard.js", "mountStoryboard");
+  // A video of its own is reviewed on the review page, as every project made outside a block.
+  else if ((view === "review" || view === "draft") && sheet?.single) location.replace(`/review?p=${encodeURIComponent(data.block.key)}`);
   else if (view === "review") mount("/static/shoot-home.js", "mountDrafts");
   else if (view === "teleprompter") mount("/static/record.js", "mountRecorder");
   else if (view === "draft") mount("/static/shoot-storyboard.js", "mountDraft");

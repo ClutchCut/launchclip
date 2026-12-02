@@ -65,7 +65,7 @@ function mount(root, ctx, mode) {
   const boxOf = (sceneId) => (draft ? input : frames.get(sceneId)?.input);
 
   // Whose the card is, said plainly: what the person still films, and what is made for them.
-  const WHO = { "to film": "You film", "to collect": "You film", "made for you": "Made for you", "found for you": "Made for you" };
+  const WHO = { "to film": "You film", "to collect": "You film", "made for you": "Made for you", "found for you": "Made for you", yours: "Yours: your agent puts it in" };
   const SOURCE = { film: "To camera", collect: "B-roll you capture", library: "B-roll from the library", graphic: "Drawn", voice: "Voice and pictures" };
   // The storyboard is the video's cards (src/shoot/cards.js), at every stage; the draft is the planned video's own scenes on its timeline.
   // A card that is a planned scene is known by that scene's id, so a note left on it here is the same note on the draft.
@@ -179,6 +179,15 @@ function mount(root, ctx, mode) {
   async function approve(what = draft ? "draft" : "storyboard") {
     problem = null;
     const storyboard = what === "storyboard";
+    if (storyboard && state.single) {
+      // A video of its own is rendered by the agent that made it: the approval note is the hand-over, and an agreed agent is started on it.
+      if (!state.agent?.configured && state.agent?.detected?.length) await agentAgreed(state.asks?.approve);
+      try {
+        await call("POST", `/api/shoot/storyboard/note${query}`, { note: "Storyboard approved: render this video.", mark: "approve" });
+        if (state.agent?.configured) await call("POST", `/api/shoot/storyboard/approve${query}&sha=${encodeURIComponent(state.sha ?? "")}`);
+      } catch (error) { problem = error.message; }
+      return refresh();
+    }
     if (storyboard && !state.agent?.configured) {
       // No agent agreed: the question first. With none found and a key set, the make is billed to the person, so it is asked first.
       if (state.agent?.detected?.length || !state.make_model) { if (!(await agentAgreed(state.asks?.approve))) return; }
@@ -201,7 +210,8 @@ function mount(root, ctx, mode) {
     // A phone cannot record its screen: a file it is.
     frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
   }
-  const needs = (card) => !draft && card?.capture && !card.take;
+  // A video of its own needs nothing from the person: its cards offer Capture and Add file without asking for them.
+  const needs = (card) => !draft && card?.capture && !card.capture.optional && !card.take;
 
   // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
   function captureRow(card, open) {
@@ -210,7 +220,12 @@ function mount(root, ctx, mode) {
     const done = Boolean(card.take);
     if (busy) return [h("small", { role: "status" }, busy)];
     if (live) return [h("button", { class: "btn rec", type: "button", onclick: () => cap.stop() }, "Stop")];
-    const row = open ? [done ? h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => capture(card) }, "Retake") : null, cap.addFile(target, done ? "Replace" : "Add file")] : [];
+    const row = !open ? [] : card.capture.optional
+      // Film it with the teleprompter, record this screen, or add a clip, screenshot or photo: each replaces the scene's picture.
+      ? [h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => cap.record(target) }, "Capture"),
+        canCapture() ? h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => cap.captureScreen(target).catch(fail) }, "Record screen") : null,
+        cap.addFile(target, done ? "Replace" : "Add file", "video/*,image/png,image/jpeg,image/webp")]
+      : [done ? h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => capture(card) }, "Retake") : null, cap.addFile(target, done ? "Replace" : "Add file")];
     // A take that could not be placed, on the card it most likely is: use it here, or leave it out.
     const first = !card.part || card.part === 1;
     const loose = first ? (state.loose ?? []).filter((take) => (take.guess.scene && take.guess.scene === card.capture.scene) || (take.guess.broll && take.guess.broll === card.capture.broll)) : [];
@@ -253,7 +268,9 @@ function mount(root, ctx, mode) {
       held.el = h("div", { class: "sb-card" }, held.btn, held.info, held.actions, h("div", { class: "sb-say" }, held.input, held.send));
       frames.set(scene.id, held);
     }
-    const live = state.planned && scene.card?.planned !== false, take = scene.card?.capture ? scene.card.take : null, need = needs(scene.card);
+    const take = scene.card?.capture ? scene.card.take : null, need = needs(scene.card);
+    // A scene of a video of its own with the person's file shows that file until the agent puts it in.
+    const live = state.planned && scene.card?.planned !== false && !(scene.card?.capture?.optional && take);
     held.scene = scene; held.take = take;
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
@@ -267,6 +284,7 @@ function mount(root, ctx, mode) {
       const capturing = need ? (scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
       held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
         : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
+        : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
             : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows))]));
       held.key = key;
@@ -392,6 +410,15 @@ function mount(root, ctx, mode) {
     }
   }
 
+  const approvedStoryboard = () => allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith("Storyboard approved"));
+  // How long the video took, as the review page says it: "storyboard in 57s · approved after 2m 3s · video in 4m 1s".
+  const timesLine = (timings) => {
+    const said = (s) => (s >= 60 ? `${Math.floor(Math.round(s) / 60)}m ${Math.round(s) % 60}s` : `${Math.round(s)}s`);
+    const { storyboard, approve, video } = timings?.seconds ?? {};
+    const text = [storyboard != null && `storyboard in ${said(storyboard)}`, approve != null && `approved after ${said(approve)}`, video != null && `video in ${said(video)}`].filter(Boolean).join(" · ");
+    return text ? h("small", { class: "sb-times" }, text) : null;
+  };
+
   // The More under the header: everything the page can do besides its one next step.
   function extras(agent, film) {
     const again = { changed: () => { seen = ""; refresh(); }, showError: ctx.showError };
@@ -431,6 +458,7 @@ function mount(root, ctx, mode) {
     const agent = state.agent ?? { configured: null, detected: [] };
     // Only what is under way or went wrong is said; the rest is on the cards.
     const status = problem ?? (job ? "running"
+      : state.single && !state.latest && approvedStoryboard() ? `Approved. Tell your agent “render it” (it sees this approval), or run launchclip finish ${ctx.key}`
       : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : draft && arrived ? "Rendered again just now: the changed scene is in the draft." : "");
     shell.status.replaceChildren(...(job && !problem ? [jobStatus(job, { onStop: () => stopJob(ctx.key).then(refresh, ctx.showError) })] : [status]));
     shell.status.className = `sb-status${problem ? " bad" : ""}`;
@@ -444,7 +472,8 @@ function mount(root, ctx, mode) {
     shell.top.replaceChildren(...[
       h("h1", { class: "sb-title" }, video.title),
       h("nav", { class: "sb-stages", "aria-label": "Stage" }, stage("Storyboard", !draft, () => ctx.setView("storyboard", { video: video.id })), h("span", { "aria-hidden": "true" }, "·"),
-        stage("Review", draft, () => ctx.setView("draft", { video: video.id }), Boolean(state.latest))),
+        stage("Review", draft, () => (state.single ? location.assign(`/review?p=${encodeURIComponent(ctx.key)}`) : ctx.setView("draft", { video: video.id })), Boolean(state.latest))),
+      timesLine(state.timings),
       draft ? null : h("div", { class: "sb-views" }, view("grid", "Grid"), view("list", "List")),
       draft ? null : extras(agent, film),
       h("button", { class: "btn primary", type: "button", disabled: step.disabled, onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));

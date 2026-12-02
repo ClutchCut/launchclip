@@ -66,8 +66,8 @@ export function capturer(ctx, { changed }) {
     ctx.setView("teleprompter", { video: target.video });
   }
 
-  const addFile = (target, label = "Add file") => h("label", { class: "btn quiet" }, label,
-    h("input", { type: "file", hidden: true, accept: "video/*", onchange: (event) => { const file = event.target.files[0]; if (file) upload(target, file).catch(ctx.showError); } }));
+  const addFile = (target, label = "Add file", accept = "video/*") => h("label", { class: "btn quiet" }, label,
+    h("input", { type: "file", hidden: true, accept, onchange: (event) => { const file = event.target.files[0]; if (file) upload(target, file).catch(ctx.showError); } }));
 
   // Footage from another camera: into the block's footage folder, then sorted by its slates and words.
   async function sendFootage(files) {

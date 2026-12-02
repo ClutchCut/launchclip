@@ -23,9 +23,9 @@ export function sideRows(blocks, overviews, projects) {
       return { group: done ? "Done" : "In progress", block: block.name, title: video.title, status, href: shootLink(block.key, view, video.id), key: `v:${block.key}/${video.id}`, also: `p:${projectKey}`, remove: `b=${encodeURIComponent(block.key)}&v=${encodeURIComponent(video.id)}`, last: videos.length === 1 };
     });
   });
-  // A project made outside a block is reviewed on the review page.
+  // A project made outside a block is a video of its own: its storyboard on the Storyboard page until it is rendered, then the review page.
   for (const project of projects.filter((entry) => !inBlock(entry.key))) {
-    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : project.planned ? "Storyboard" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}`, remove: project.key === "." ? null : `p=${encodeURIComponent(project.key)}` });
+    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : project.planned ? "Storyboard" : "No draft", href: project.latest || !project.planned ? `/review?p=${encodeURIComponent(project.key)}` : shootLink(project.key, "storyboard", "video"), key: `p:${project.key}`, also: `v:${project.key}/video`, remove: project.key === "." ? null : `p=${encodeURIComponent(project.key)}` });
   }
   const count = (title) => rows.filter((row) => row.title === title).length;
   return rows.map((row) => ({ ...row, note: row.block && count(row.title) > 1 ? row.block : null }));
