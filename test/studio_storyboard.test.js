@@ -204,6 +204,10 @@ test("To capture shows only the cards still to film, record or add, and counts t
   assert.deepEqual([film, planned, taken, optional].map(on.shows), [true, false, false, false]);
   assert.equal(captureFilter([film, planned], false).shows(planned), true);
   assert.equal(captureFilter(undefined, true).left, 0);
+  // One filmed line split into two sentence cards, plus a B-roll shot: two captures, three cards shown.
+  const split = [{ id: "s2", capture: { scene: "s2" } }, { id: "s2-2", capture: { scene: "s2" } }, { id: "s2/b1", capture: { broll: "b1" } }];
+  assert.equal(captureFilter(split, true).left, 2);
+  assert.equal(split.filter(captureFilter(split, true).shows).length, 3);
 });
 
 test("the storyboard page plays cards in place and asks about the agent in a dialog, not on the page", async () => {
