@@ -38,6 +38,7 @@ body.full { --side: 0px; } body.full .sidebar, body.full .side-top { display: no
 .sidebar nav a small { margin: 0; font-size: 11.5px; }
 .side-panel { margin-top: 8px; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
 .side-panel .ask { display: grid; gap: 6px; } .side-panel .ask small { margin: 0; text-transform: uppercase; letter-spacing: 0.07em; font-size: 11px; } .side-panel .ask p { margin: 0; overflow-wrap: anywhere; } .side-panel .ask .btn { justify-self: start; }
+.side-panel .presenter-status { margin: 0; font-size: 12.5px; color: var(--dim); } .side-panel .presenter-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .side-panel .phone-code { display: grid; gap: 6px; } .side-panel .phone-code svg { width: 100%; height: auto; border-radius: 8px; } .side-panel .addr { font-size: 11.5px; overflow-wrap: anywhere; }
 .side-top, .side-shade { display: none; }
 /* A phone, upright or on its side: the sidebar is a drawer. */
