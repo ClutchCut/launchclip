@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 import { writeFileAtomic } from "../atomic_write.js";
 import { probeMedia } from "../media_trim.js";
 import { transcribeRecording } from "../recording_workflow.js";
+import { audioOffset } from "../screen_camera.js";
 import { readPlan } from "./block.js";
 import { chooseTakes, sortTake, splitAtSlates } from "./match.js";
 
@@ -22,6 +23,8 @@ export const FOOTAGE_DIR = "footage";
 export const REPORT_FILE = "INGEST-REPORT.md";
 export const TAKE_MARKS = Object.freeze(["good", "redo", "pickup"]);
 export const FOOTAGE = /\.(mp4|mov|m4v|webm|mkv|mp3|m4a|wav|aac)$/i;
+// A webcam recorded beside a screen recording (OBS Source Record, Screen Studio's camera file): named for the camera.
+export const CAMERA_FILE = /(^|[^a-z])(cam|webcam|camera|facecam|face)([^a-z]|$)/i;
 
 const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -74,7 +77,10 @@ export async function ingestFootage(blockPath, options = {}, adapters = {}) {
   const plan = await readPlan(block);
   const folder = path.resolve(options.from ?? path.join(block, FOOTAGE_DIR));
   if (!(await stat(folder).catch(() => null))?.isDirectory()) throw new Error(`${folder} is not a folder: put the files from your camera in it, or name the folder: launchclip shoot ingest <block> <folder>`);
-  const files = await footageFiles(folder);
+  const found = await footageFiles(folder);
+  // A Screen + camera shoot: a webcam file is not a take of its own; it goes with the screen recording it shares sound with.
+  const cameras = plan.videos.some((video) => video.style === "screen-camera") ? found.filter((file) => CAMERA_FILE.test(path.basename(file).replace(/\.[^.]+$/, ""))) : [];
+  const files = found.filter((file) => !cameras.includes(file));
   if (!files.length) throw new Error(`${folder} has no footage (${FOOTAGE.source.replace(/\\\.\(|\)\$/g, "").split("|").join(", ")})`);
   const log = adapters.log ?? (() => {});
   const transcribe = adapters.transcribe ?? transcribeRecording;
@@ -114,11 +120,28 @@ export async function ingestFootage(blockPath, options = {}, adapters = {}) {
       }
     }
   }
+  if (cameras.length) await pairCameras(block, cameras, files, ledger, { duration, log, offset: adapters.audioOffset ?? audioOffset });
   ledger.takes.sort((a, b) => byName.compare(a.file, b.file) || a.start - b.start);
   await writeTakes(block, ledger);
   const report = takesReport(plan, ledger.takes, { block, folder, files: files.length });
   await writeFileAtomic(path.join(block, REPORT_FILE), formatIngest(report));
   return report;
+}
+
+// Each webcam file to the screen recording nearest its length, lined up by their sound (two recorders started by hand),
+// and named on that recording's takes as their camera. Sound too unlike to line up: taken as started together, and said.
+async function pairCameras(block, cameras, files, ledger, { duration, log, offset }) {
+  const name = (file) => (path.relative(block, file).startsWith("..") ? file : path.relative(block, file).split(path.sep).join("/"));
+  const lengths = new Map(await Promise.all(files.map(async (file) => [file, await duration(file)])));
+  for (const camera of cameras) {
+    const length = await duration(camera);
+    const screen = files.filter((file) => ledger.takes.some((take) => take.file === name(file))).sort((a, b) => Math.abs(lengths.get(a) - length) - Math.abs(lengths.get(b) - length))[0];
+    if (!screen) continue;
+    const lined = await offset(screen, camera).catch(() => ({ offset: 0, confidence: 0 }));
+    const at = lined.confidence >= 0.3 ? lined.offset : 0;
+    if (lined.confidence < 0.3) log(`${path.basename(camera)} and ${path.basename(screen)} do not share enough sound to line up: taken as started together`);
+    for (const take of ledger.takes) if (take.file === name(screen)) take.camera = { file: name(camera), offset: Math.round(at * 1000) / 1000 };
+  }
 }
 
 /** What the takes cover: {block, counts, videos: [{id, n, title, scenes: [{id, n, takes, chosen}]}], ambiguous, unmatched, missing, broll, ready} */
@@ -267,7 +290,9 @@ export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, 
   // Read again after the upload: other takes may have been saved meanwhile.
   const ledger = await readTakes(block), saved = ledger.takes.find((entry) => entry.id === id);
   if (!saved) { await rm(file, { force: true }); throw Object.assign(new Error(`take ${id} was removed`), { status: 404 }); }
-  saved.camera = { file: path.relative(block, file).split(path.sep).join("/"), offset: Math.round(at * 1000) / 1000 };
+  // A one-take recording holds several scenes' takes: the camera goes with each of them.
+  const camera = { file: path.relative(block, file).split(path.sep).join("/"), offset: Math.round(at * 1000) / 1000 };
+  for (const entry of ledger.takes) if (entry.file === saved.file && entry.source === "studio") entry.camera = camera;
   await writeTakes(block, ledger);
   return saved;
 }
@@ -308,6 +333,58 @@ export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId
   return take;
 }
 
+// A scene cut from a one-take recording keeps a little either side of its marks: the key press lands as the person starts or stops talking.
+export const RUN_PAD = 0.4;
+
+/**
+ * One recording for many scenes (the studio's Record the video): the person stepped through the
+ * scenes with the teleprompter and marked where each starts and ends. The recording is saved once
+ * (takes/<video>-run-<n>.mp4) and each mark becomes a take of its scene on that file, padded by
+ * RUN_PAD. marks: [{scene, start, end}] seconds into the recording; a scene marked twice keeps its
+ * last mark. → the takes as saved, in the order of the marks.
+ */
+export async function saveStudioRun(blockPath, { video: videoId, marks, type }, body, adapters = {}) {
+  const block = path.resolve(blockPath);
+  const plan = await readPlan(block);
+  const video = plan.videos.find((entry) => entry.id === videoId && entry.kind === "filmed");
+  if (!video) throw Object.assign(new Error(`the block has no filmed video ${videoId}`), { status: 404 });
+  const list = Array.isArray(marks) ? marks : [];
+  const byScene = new Map();
+  for (const mark of list) {
+    const scene = video.scenes.find((entry) => entry.id === mark?.scene);
+    const start = Number(mark?.start), end = Number(mark?.end);
+    if (!scene) throw Object.assign(new Error(`${videoId} has no scene ${mark?.scene}`), { status: 400 });
+    if (!(Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start)) throw Object.assign(new Error(`scene ${scene.id}'s mark must run forwards from 0 or later`), { status: 400 });
+    byScene.delete(scene.id);
+    byScene.set(scene.id, { scene, start, end });
+  }
+  if (!byScene.size) throw Object.assign(new Error("the recording has no scene marked"), { status: 400 });
+  const extension = RECORDED_TYPES[String(type ?? "").split(";")[0].trim().toLowerCase()];
+  if (!extension) throw Object.assign(new Error(`a recording is ${Object.keys(RECORDED_TYPES).join(" or ")}, not "${type ?? ""}"`), { status: 415 });
+  const dir = path.join(block, TAKES_DIR);
+  await mkdir(dir, { recursive: true });
+  let n = 1;
+  while (await exists(path.join(dir, `${video.id}-run-${n}.mp4`))) n += 1;
+  const target = path.join(dir, `${video.id}-run-${n}.mp4`);
+  await receive(body, target, { extension, convert: adapters.convert });
+  const seconds = await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
+  const ledger = await readTakes(block);
+  const file = path.relative(block, target).split(path.sep).join("/");
+  const saved = [];
+  // Padded toward a gap only: where two kept spans meet (or nearly), each stops at the middle, so a seam never plays twice.
+  const byTime = [...byScene.values()].sort((a, b) => a.start - b.start);
+  for (const { scene, start, end } of byScene.values()) {
+    const i = byTime.findIndex((entry) => entry.scene === scene), before = byTime[i - 1], after = byTime[i + 1];
+    const from = Math.max(0, start - RUN_PAD, before ? (before.end + start) / 2 : 0);
+    const to = Math.min(seconds || end + RUN_PAD, end + RUN_PAD, after ? (end + after.start) / 2 : Infinity);
+    const take = { id: nextId(ledger.takes), file, start: round(from), end: round(to), source: "studio", slate: null, heard: scene.lines.split(/\s+/).slice(0, 14).join(" "), mark: null, status: "assigned", by: "studio", video: video.id, scenes: [scene.id], broll: null, score: 1, why: null, candidates: [] };
+    ledger.takes.push(take);
+    saved.push(take);
+  }
+  await writeTakes(block, ledger);
+  return saved;
+}
+
 /** Remove a take recorded in the studio, and its file. Footage from a camera is never deleted: leave it out instead. */
 export async function removeStudioTake(blockPath, id) {
   const block = path.resolve(blockPath);
@@ -317,6 +394,8 @@ export async function removeStudioTake(blockPath, id) {
   if (take.source !== "studio") throw Object.assign(new Error(`${id} is footage from a camera; it is not deleted here (assign it to none to leave it out)`), { status: 400 });
   ledger.takes = ledger.takes.filter((entry) => entry !== take);
   await writeTakes(block, ledger);
+  // Another scene's take on the same one-take recording keeps the file.
+  if (ledger.takes.some((entry) => entry.file === take.file)) return take;
   await rm(takeFile(block, take), { force: true });
   if (take.camera?.file) await rm(path.resolve(block, take.camera.file), { force: true });
   return take;

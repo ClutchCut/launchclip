@@ -195,3 +195,23 @@ test("a screen-camera video's takes are composed into the look, each with its ca
   await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
   assert.equal(composed.length, 2);
 });
+
+test("a one-take recording is composed once, and each scene is its own span of it", async () => {
+  const run = { file: "takes/feed-run-1.mp4", source: "studio", camera: { file: "takes/feed-run-1.cam.mp4", offset: 0.1 } };
+  const takes = [take("t1", "feed", ["s1"], { ...run, start: 0, end: 9 }), take("t2", "feed", ["s2"], { ...run, start: 9, end: 20 }), take("t3", "feed", ["s3"], { ...run, start: 20, end: 31 })];
+  const dir = await block([]);
+  await mkdir(path.join(dir, "takes"), { recursive: true });
+  for (const name of ["feed-run-1.mp4", "feed-run-1.cam.mp4"]) await writeFile(path.join(dir, "takes", name), name);
+  await writeFile(path.join(dir, "takes.json"), JSON.stringify({ schema: "launchclip.shoot-takes.v1", takes }));
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  await writeFile(path.join(dir, PLAN_FILE), JSON.stringify(plan));
+  const { adapters } = fakes();
+  const composed = [], spans = [];
+  adapters.compose = async (options) => { composed.push(path.basename(options.screen)); await writeFile(options.out, "composed"); };
+  adapters.join = async (segments, out) => { spans.push(...segments.map((segment) => [path.basename(segment.file), segment.start, segment.end])); await writeFile(out, "joined"); return { file: out, video: true }; };
+  adapters.subjectHead = async () => null;
+  await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
+  assert.deepEqual(composed, ["feed-run-1.mp4"]);
+  assert.deepEqual(spans, [["takes-feed-run-1.mp4", 0, 9], ["takes-feed-run-1.mp4", 9, 20], ["takes-feed-run-1.mp4", 20, 31]]);
+});
