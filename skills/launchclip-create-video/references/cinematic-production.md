@@ -60,25 +60,63 @@ different narrative engines and three different visual metaphors. Every concept
 must contain a hook, proof, payoff, factual evidence links, and at least four
 causal beats. Keep each spoken hook to 18 words or fewer.
 
+### The hook is three parts
+
+Every concept gets three hook options. Each option is written as three parts
+that must agree: the image shows what the line claims, and the words on screen
+sharpen the line rather than repeat it. The script writer drafts the spoken
+and text parts; the art director picks the visual part.
+
+| Part | Kind | What it is |
+| --- | --- | --- |
+| `visual` | `subject-motion` | The first frame moves: crash zoom, whip, fast action. |
+| `visual` | `unusual-image` | An opening shot that does not fit the feed. |
+| `visual` | `pattern-interrupt` | A cut on a beat that breaks the scroll. |
+| `visual` | `the-thing-itself` | The subject of the video, close and concrete. |
+| `spoken` | `bold-claim` | A line that takes a strong position (needs evidence like any claim). |
+| `spoken` | `curiosity-gap` | A line that holds back the answer until after 40% of the runtime. |
+| `spoken` | `personal-stake` | "You", and what the viewer stands to lose or gain. |
+| `spoken` | `contrast` | Two things set against each other, both named in the first line. |
+| `text` | `claim` | The promise in 8 words or fewer, on screen by 0.5 s. |
+| `text` | `question` | The question the video answers, on screen by 0.5 s. |
+| `text` | `label` | Names what the image shows, on screen by 0.5 s. |
+
+```json
+"hook": {
+  "visual": { "kind": "subject-motion", "describe": "crash zoom onto the tyre gauge as the needle drops" },
+  "spoken": { "kind": "curiosity-gap", "line": "One number on your bike decides if it's safe to ride." },
+  "text":   { "kind": "claim", "words": "The number nobody checks" },
+  "agree": "all three point at the one number"
+}
+```
+
+Try at least two kinds of opening across a concept's three options, and vary
+the kinds across a batch so videos don't all open the same way. Never open on
+a title card or a logo. The plan is the same for a one-line prompt and for an
+expert brief: the person's prompt sets the topic, never the craft.
+
 Judge all five in a fresh context: a new subagent that sees only the brief,
 evidence, source observations, the skeleton and `ANGLE.json`, and the
 anonymous concepts. Only if subagents are unavailable, run a separate judging
 pass without the proposal rationale or an announced favorite, and say so in
-`judging`. Score each criterion from 0–10:
+`judging`. For each concept the judge picks the best of its three hook options
+(the one that stops the scroll and whose parts agree). Score each criterion
+from 0–10, with agreement scoring that picked hook:
 
 | Criterion | Weight |
 | --- | ---: |
-| Scroll stop | 14 |
+| Scroll stop | 12 |
 | Promise clarity | 7 |
 | Audience fit | 6 |
 | Causality | 8 |
 | Grounded proof | 10 |
-| Visual originality | 14 |
+| Visual originality | 12 |
 | Motion potential | 8 |
-| Sound potential | 4 |
+| Sound potential | 3 |
 | Feasibility | 7 |
 | Angle freshness (how far from `crowded`) | 12 |
 | Share strength (does the share line give a reason to send it) | 10 |
+| Agreement (the picked hook's image, line and words point at one thing) | 5 |
 
 Subtract `0.8 × genericism`, `1.0 × slideshow risk`, and `1.5 × unsupported
 clickbait`. Select the deterministic highest score; break ties by original
@@ -101,7 +139,8 @@ that is present is still validated.
 | `schema_version` | warn | `"launchclip.concepts.v1"` |
 | `concepts` | yes | exactly 5 |
 | `concepts[].id`, `title`, `logline`, `hook` | yes | non-empty strings; `hook` is the spoken hook, 18 words or fewer (warn) |
-| `concepts[].scores` | yes | the eleven criteria above, each 0–10 (missing criteria warn; a non-number fails) |
+| `concepts[].hook_parts` | warn | the picked three-part hook `{visual, spoken, text, agree}`; missing on the chosen concept warns |
+| `concepts[].scores` | yes | the twelve criteria above, each 0–10 (missing criteria warn; a non-number fails) |
 | `concepts[].penalties` | warn | `{genericism, slideshow_risk, unsupported_clickbait}` |
 | `concepts[].total` | warn | weighted score minus penalties; a chosen concept that is not the highest total warns |
 | `concepts[].chosen` | yes | exactly one `true` |
@@ -118,9 +157,15 @@ that is present is still validated.
       "title": "The stalled launch",
       "logline": "A release checklist where everything ships except the launch video, until one command unblocks it.",
       "hook": "Shipping is the easy part. The launch video is what stalls you.",
-      "scores": { "scroll_stop": 7, "promise_clarity": 9, "audience_fit": 9, "causality": 9, "grounded_proof": 9, "visual_originality": 6, "motion_potential": 8, "sound_potential": 7, "feasibility": 8, "angle_freshness": 7, "share_strength": 6 },
+      "hook_parts": {
+        "visual": { "kind": "the-thing-itself", "describe": "a release checklist, every box ticked except 'Launch video'" },
+        "spoken": { "kind": "contrast", "line": "Shipping is the easy part. The launch video is what stalls you." },
+        "text": { "kind": "claim", "words": "Shipped. Except the video." },
+        "agree": "the one unticked box"
+      },
+      "scores": { "scroll_stop": 7, "promise_clarity": 9, "audience_fit": 9, "causality": 9, "grounded_proof": 9, "visual_originality": 6, "motion_potential": 8, "sound_potential": 7, "feasibility": 8, "angle_freshness": 7, "share_strength": 6, "agreement": 9 },
       "penalties": { "genericism": 4, "slideshow_risk": 3, "unsupported_clickbait": 0 },
-      "total": 69.1,
+      "total": 70.3,
       "chosen": true
     }
   ],
@@ -164,6 +209,10 @@ curiosity 8, clarity 8, proof 8, payoff 8, speakability 7, and visuality 8.
 Keep revising until the returned story meets every floor and all factual claims
 remain grounded. Save the canonical story, scores, findings, and concept link in
 `STORY.json`; write the exact final spoken copy to `SCRIPT.md`.
+
+The first beat opens on the picked hook's spoken line. Copy the picked hook
+into `storyboard.json` as `hook`: `finish` and `cinematic-check` then warn when
+its on-screen words run past 8 words or are not on screen by 0.5 s.
 
 ### `STORY.json` schema (`launchclip.story-receipt.v1`)
 

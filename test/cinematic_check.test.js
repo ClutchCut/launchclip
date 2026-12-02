@@ -1,3 +1,4 @@
+import { fakeHookOptions } from "./helpers/concept_fakes.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -303,12 +304,13 @@ test("recordedStory is a footage-led lane with base.src or base.edl", () => {
 
 // Minimal valid creative receipts (launchclip.concepts.v1 / launchclip.story-receipt.v1).
 function conceptsReceipt() {
-  const scores = (value) => ({ scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, grounded_proof: value, visual_originality: value, motion_potential: value, sound_potential: value, feasibility: value, angle_freshness: value, share_strength: value });
+  const scores = (value) => ({ scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, grounded_proof: value, visual_originality: value, motion_potential: value, sound_potential: value, feasibility: value, angle_freshness: value, share_strength: value, agreement: value });
   const concepts = [1, 2, 3, 4, 5].map((n) => ({
     id: `concept-${n}`,
     title: `Concept ${n}`,
     logline: `Treatment ${n} in one sentence.`,
     hook: `Hook line ${n}.`,
+    hook_parts: fakeHookOptions(n)[0],
     scores: scores(n === 4 ? 9 : 5),
     penalties: { genericism: 1, slideshow_risk: 1, unsupported_clickbait: 0 },
     chosen: n === 4
@@ -336,6 +338,11 @@ test("CONCEPTS.json and STORY.json are validated against their minimal schemas",
   assert.equal(validateConceptsReceipt(conceptsReceipt()).ok, true);
   assert.deepEqual(validateConceptsReceipt(conceptsReceipt()).warnings, []);
   assert.equal(validateConceptsReceipt(conceptsReceipt()).chosen_id, "concept-4");
+  // The picked three-part hook is a warning, never an error, so older receipts still pass.
+  const noHook = conceptsReceipt();
+  for (const concept of noHook.concepts) delete concept.hook_parts;
+  assert.equal(validateConceptsReceipt(noHook).ok, true);
+  assert.deepEqual(validateConceptsReceipt(noHook).warnings, ["concepts[3] (concept-4).hook_parts is missing: the picked three-part hook {visual, spoken, text, agree}"]);
   const missing = conceptsReceipt();
   delete missing.concepts[1].logline;
   missing.concepts[2].chosen = true;

@@ -91,6 +91,7 @@ qa/parity-social/
 qa/format-eval*/
 # Animation scorecard (npm run eval:formats -- --animation)
 qa/animation-eval/
+qa/prompt-independence/out/
 /kit/core/types/
 /kit/remotion/dist/
 /packages/engine/src/

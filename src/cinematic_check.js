@@ -18,6 +18,7 @@ import { analyzeProductionAudio, evaluateAudioQuality } from "./render_audio_ana
 import { writeMotionReport } from "./render_motion_analysis.js";
 import { getRenderer, resolveRendererName } from "./renderers/index.js";
 import { hasExactFile, readProjectStory } from "./story_loader.js";
+import { plannedHookWarnings } from "./short_form_checks.js";
 import { readStorySubject } from "./subject/project.js";
 import { catalogModules, resolveModule } from "@launchclip/core/modules.mjs";
 import { storyBase } from "@launchclip/core/story.mjs";
@@ -146,6 +147,8 @@ export async function checkCinematicProject(projectPath, options = {}, adapters 
     subject: subjectGate,
     blockers: readiness.blockers,
     repair_findings: readiness.repair_findings,
+    // The planned three-part hook against the opening (src/short_form_checks.js), warnings only.
+    hook_warnings: storyboard ? plannedHookWarnings(storyboard.resolved ?? storyboard.story) : [],
     receipt_warnings: [...(conceptsCheck?.warnings ?? []).map((message) => `CONCEPTS.json: ${message}`), ...(storyCheck?.warnings ?? []).map((message) => `STORY.json: ${message}`)],
     ...(phase2Evidence ? { cinematic_contract: phase2Evidence.summary } : {})
   };

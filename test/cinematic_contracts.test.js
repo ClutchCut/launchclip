@@ -1,3 +1,4 @@
+import { fakeHookOptions } from "./helpers/concept_fakes.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -102,6 +103,7 @@ function sampleConceptSet() {
           proof_tease: `Watch the result become visible in treatment ${number}.`,
           promised_payoff: `A repeatable way to turn the input into outcome ${number}.`
         },
+        hook_options: fakeHookOptions(number),
         audience_tension: "Useful ideas often become forgettable slides.",
         thesis: `A causal visual world makes idea ${number} memorable.`,
         narrative_engine: engine,
@@ -134,7 +136,8 @@ function sampleJudgment() {
     schema_version: CINEMATIC_CONCEPT_JUDGMENT_VERSION,
     evaluations: totals.map((value, index) => ({
       candidate_id: `concept-${index + 1}`,
-      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value },
+      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value, agreement: value },
+      hook_pick: 0,
       penalties: { genericism: index === 0 ? 1 : 0, slideshow_risk: index === 0 ? 1 : 0, clickbait_or_unsupported: index === 0 ? 2 : 0 },
       rationale: `Treatment ${index + 1} earns its score.`,
       required_improvements: ["Sharpen the first proof reveal."]

@@ -19,7 +19,7 @@ import { PRODUCTION_PATHS } from "./production_contracts.js";
 
 const DRAFT_JOB_ID = "retention-story-draft";
 const STORY_JOB_ID = "retention-story";
-const DRAFT_WORKER_VERSION = "retention-story-draft.v1";
+const DRAFT_WORKER_VERSION = "retention-story-draft.v2";
 const EDITOR_WORKER_VERSION = "retention-story-editor.v1";
 const STORY_DRAFT_PATH = "production/plans/story.draft.json";
 const STORY_REVIEW_PATH = "production/plans/story-review.json";
@@ -29,7 +29,7 @@ const WRITER_INSTRUCTIONS = `You are an elite short-form scriptwriter. Turn the 
 
 Rules:
 - Preserve the selected concept's causal engine and apply every required improvement from the tournament.
-- Start with an immediately comprehensible hook, then create a real open loop, mechanism, grounded proof, midpoint rehook, escalation, memorable payoff, and closing reframe or CTA.
+- Start with an immediately comprehensible hook (when selected_hook is supplied, the first beat opens on its spoken.line, tightened only if needed, and its visual_noun is what selected_hook.visual describes), then create a real open loop, mechanism, grounded proof, midpoint rehook, escalation, memorable payoff, and closing reframe or CTA.
 - Every beat must change the viewer's question or answer; join beats with "but" or "therefore", never "and then". Remove throat-clearing, feature lists, repetition, empty superlatives, and generic creator language.
 - Read the goal from the brief. To convert (sign-ups, sales, installs, a launch offer), lead with the concrete outcome the viewer gets rather than curiosity bait, and favour fit to the audience over stopping the scroll. For reach, curiosity must still carry self-interest. Pay off the hook's promise in the final quarter, before the CTA.
 - Use concrete visual nouns and write phrases that can trigger meaningful object, camera, transition, sound, or proof events. Text is not the primary visual.
@@ -164,6 +164,8 @@ function buildStoryInput(intake, evidence, entities, selectedConcept, concepts, 
     // The checker's structure rules, stated to the writer (cinematic_contracts.js storyStructureRules).
     structure_requirements: storyStructureRules(duration),
     selected_concept: selectedConcept,
+    // The three-part hook the judge picked (kit/core/hook.mjs); absent on an older tournament.
+    ...(concepts.selection?.hook ? { selected_hook: concepts.selection.hook } : {}),
     required_improvements: concepts.selection?.required_improvements ?? [],
     narration_authority: suppliedNarration
       ? { source: "supplied", transcript: suppliedNarration.transcript, duration_seconds: duration }
