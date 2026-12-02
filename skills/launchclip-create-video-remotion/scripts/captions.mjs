@@ -111,7 +111,7 @@ function keepPhraseEnds(chunks, { maxWords, maxChars, gapSeconds }) {
  */
 export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.28, keepPhrase = false } = {}) {
   const clean = joinAttachedWords(words
-    .map((word) => ({ text: String(word.text ?? word.word ?? '').trim(), start: Number(word.start), end: Number(word.end) }))
+    .map((word) => ({ text: String(word.text ?? word.word ?? '').trim(), start: Number(word.start), end: Number(word.end), ...(typeof word.speaker === 'string' && word.speaker ? { speaker: word.speaker } : {}) }))
     .filter((word) => word.text && Number.isFinite(word.start) && Number.isFinite(word.end) && word.end >= word.start));
   const chunks = [];
   let current = [];
@@ -123,7 +123,8 @@ export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.
   for (const word of clean) {
     const previous = current.at(-1);
     const length = current.reduce((sum, entry) => sum + entry.text.length + 1, 0) + word.text.length;
-    if (previous && (word.start - previous.end > gapSeconds || current.length >= maxWords || length > maxChars)) flush();
+    // A line never holds two speakers.
+    if (previous && (word.start - previous.end > gapSeconds || current.length >= maxWords || length > maxChars || previous.speaker !== word.speaker)) flush();
     current.push(word);
     if (STRONG_BREAK.test(word.text) || (SOFT_BREAK.test(word.text) && current.length > 1)) flush();
   }
@@ -134,7 +135,7 @@ export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.
   return chunks.map((chunk, index) => {
     const next = chunks[index + 1];
     const hold = next ? Math.min(next.start, chunk.end + 0.6) : chunk.end + 0.4;
-    return { id: `cap-${String(index + 1).padStart(3, '0')}`, start: round(chunk.start), end: round(Math.max(hold, chunk.end)), words: chunk.words.map((word) => ({ text: word.text, start: round(word.start), end: round(word.end) })) };
+    return { id: `cap-${String(index + 1).padStart(3, '0')}`, start: round(chunk.start), end: round(Math.max(hold, chunk.end)), words: chunk.words.map((word) => ({ text: word.text, start: round(word.start), end: round(word.end), ...(word.speaker ? { speaker: word.speaker } : {}) })) };
   });
 }
 
@@ -931,7 +932,10 @@ export function captionPlan(chunks, overlay = {}, ctx = {}) {
     const held = legible && o.plateStyle === 'scrim' && lineZone < 0 ? ' lc-cap-held' : '';
     const line = { tag: 'div', id: chunk.id, cls: `${o.plate ? 'lc-cap lc-cap-plate' : legible ? 'lc-cap lc-cap-legible' : 'lc-cap'}${held}${zoneCls(lineZone)}${toneCls}`, children: [] };
     nodes.push(line);
-    const C = toned?.swapped ? { ...o.colors, idle: toned.idle, accent: toned.accent, active: toned.active, spoken: toned.spoken } : o.colors;
+    const lineColors = toned?.swapped ? { ...o.colors, idle: toned.idle, accent: toned.accent, active: toned.active, spoken: toned.spoken } : o.colors;
+    // A conversation: the line's highlight is its speaker's colour (overlay.speakers).
+    const voice = overlay?.speakers?.[chunk.words[0]?.speaker];
+    const C = voice ? { ...lineColors, active: captionColor(voice, ctx.brand?.colors, lineColors.active) } : lineColors;
     const inTo = Object.fromEntries(Object.keys(entrance.from).map((key) => [key, key === 'opacity' || key === 'scale' ? 1 : 0]));
     // One word at a time: the line leaves when the next arrives, and its
     // entrance ends before that exit starts. On a seeked GSAP timeline an
