@@ -29,6 +29,7 @@ import { renderBudget } from "../capacity.js";
 import { mapLimit } from "../concurrency.js";
 import { browserWorks } from "./hyperframes_env.js";
 import { systemTempDir } from "../render_temp.js";
+import { WORLD_MODULES } from "@launchclip/core/world3d.mjs";
 
 const require = createRequire(import.meta.url);
 const REMOTION_VERSION = require("@remotion/renderer/package.json").version;
@@ -265,6 +266,24 @@ export function segmentLanes(count, concurrency) {
   return { lanes, tabs: Math.max(1, Math.ceil(total / lanes)) };
 }
 
+/**
+ * Chrome's GL backend for a story with a WebGL scene (kit/core/world3d.mjs):
+ * LAUNCHCLIP_GL when set, else the GPU through ANGLE on a Mac and software
+ * (swangle) elsewhere. Null for a story without one, so Chrome keeps its own
+ * choice. Software WebGL is many times slower (docs/WEBGL_SCENES_RFC.md).
+ */
+export function remotionGl(props, env = process.env, platform = process.platform) {
+  const story = props?.story ?? props;
+  if (!(story?.scenes ?? []).some((scene) => WORLD_MODULES.includes(scene?.module))) return null;
+  if (env.LAUNCHCLIP_GL) return env.LAUNCHCLIP_GL;
+  return platform === "darwin" ? "angle" : "swangle";
+}
+
+function glOptions(props) {
+  const gl = remotionGl(props);
+  return gl ? { chromiumOptions: { gl } } : {};
+}
+
 export async function renderRemotionSegments({ entry, project, props, segments, kitHash, concurrency, bundleRoot, onSegment, logLevel = "error", browserExecutable = remotionBrowserExecutable(), memory = remotionMemoryOptions(), renderer = null, browser: shared = null }) {
   const { openBrowser, renderMedia, selectComposition } = renderer ?? await import("@remotion/renderer");
   const bundleStarted = performance.now();
@@ -272,7 +291,7 @@ export async function renderRemotionSegments({ entry, project, props, segments, 
   const bundleSeconds = (performance.now() - bundleStarted) / 1000;
   const results = [];
   if (!segments.length) return { bundle: { cached, seconds: bundleSeconds }, segments: results };
-  const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable });
+  const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable, ...glOptions(props) });
   try {
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps: props, puppeteerInstance: browser, logLevel, ...memory });
     const { lanes, tabs } = segmentLanes(segments.length, concurrency);
@@ -319,7 +338,7 @@ export async function renderRemotionStills({ entry, project, props, stills, kitH
   const { openBrowser, renderStill, selectComposition } = renderer ?? await import("@remotion/renderer");
   const { serveUrl, cached } = await cachedBundle({ entry, project, kitHash, bundleRoot });
   if (!stills.length) return { bundle: { cached }, stills: [] };
-  const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable });
+  const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable, ...glOptions(props) });
   try {
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps: props, puppeteerInstance: browser, logLevel, ...memory });
     // Each still opens its own tab in the one browser; a few at once.

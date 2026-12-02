@@ -11,6 +11,7 @@ import {MODULES, catalogHStyle, catalogHTimeline, catalogHView} from '../../core
 import {frameState} from '../../core/catalog-b-view.mjs';
 import type {FrameProps, ViewNode} from './CatalogB';
 import {PaintCanvas} from './PaintCanvas';
+import {WorldCanvas} from './WorldCanvas';
 import {UiHost} from './UiHost';
 
 type Paint = {plans: Record<string, unknown>; ui: Record<string, unknown>; t: number} | null;
@@ -21,6 +22,8 @@ function renderNode(node: ViewNode | string, state: Map<string, FrameProps>, key
   const style = props ? {...(node.style ?? {}), ...catalogHStyle(props)} : node.style;
   const attrs: Record<string, unknown> = {...(node.attrs ?? {})};
   // A canvas with a paint plan (kit/core/particles.mjs) is drawn by the painter.
+  // A hardware-world plan (kit/core/world3d.mjs) is drawn in WebGL.
+  if (node.tag === 'canvas' && node.id && (paint?.plans[node.id] as {kind?: string} | undefined)?.kind === 'world') return <WorldCanvas key={key} id={node.id} plan={paint!.plans[node.id]} t={paint!.t} style={style as React.CSSProperties} attrs={attrs} />;
   if (node.tag === 'canvas' && node.id && paint?.plans[node.id]) return <PaintCanvas key={key} id={node.id} plan={paint.plans[node.id]} t={paint.t} style={style as React.CSSProperties} attrs={attrs} />;
   // A ui-scene host (kit/core/ui-runtime.mjs) is drawn by the UI painter.
   if (node.tag === 'div' && node.id && paint?.ui[node.id]) return <UiHost key={key} id={node.id} spec={paint.ui[node.id]} t={paint.t} style={style as React.CSSProperties} attrs={attrs} />;
