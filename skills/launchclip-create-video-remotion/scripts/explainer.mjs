@@ -34,6 +34,27 @@ export const CAST_SCENE_SECONDS = 4;
 export const EXPLAINER_CAST_MAX = 3;
 /** The drawing style an explainer's cast is drawn in. */
 export const EXPLAINER_CAST_STYLE = 'chibi';
+/** How an explainer's cast moves (characters/acting.mjs): a short-form host, about twice the default's idle movement. */
+export const EXPLAINER_ACTING = 'lively';
+/**
+ * The animated explainer's pace, filled in where the plan and its style set
+ * none: the kinetic camera (drift, breathing, zoom kicks on the stressed
+ * words) and a sound effect on most hits.
+ */
+export const EXPLAINER_FILL = Object.freeze({ motion: Object.freeze({ feel: 'kinetic' }), audio: Object.freeze({ sfx_density: 'high' }) });
+
+/** An explainer cast with every drawn member acting EXPLAINER_ACTING unless it names its own. */
+export function livelyCast(cast) {
+  return { ...cast, characters: (cast?.characters ?? []).map((member) => (member.art || member.acting ? member : { ...member, acting: EXPLAINER_ACTING })) };
+}
+
+/** EXPLAINER_FILL on a storyboard: a field the story or its style pack already sets is kept. */
+export function fillExplainerPace(story, pack = null) {
+  const out = { ...story };
+  if (out.motion?.feel === undefined && pack?.motion?.feel === undefined) out.motion = { ...(out.motion ?? {}), feel: EXPLAINER_FILL.motion.feel };
+  if (out.audio?.sfx_density === undefined && pack?.sound?.sfx_density === undefined) out.audio = { ...(out.audio ?? {}), sfx_density: EXPLAINER_FILL.audio.sfx_density };
+  return out;
+}
 /** Scene modules that put a character on screen. */
 export const CHARACTER_SCENE_MODULES = Object.freeze(['cast-scene', 'character-cameo', 'sprite-scene']);
 /** Line and node diagrams: a sketch of lines, or dots joined in a row. */
@@ -150,7 +171,8 @@ export function explainerStoryboardLines(explainer) {
     `Put two or three of them together in a cast-scene for the moments they meet, disagree or celebrate${short ? ': set "standing" with shot "medium" or "close" (objects, mascots and animals are short, and the furniture sets are built for people and hide them)' : ''}. A cast-scene draws its own world. In 9:16 a cast-scene ends within 4 s (longer leaves the top of the frame empty and fails the density gate); cameos carry the longer lines.`,
     'Shapes: {"id": "s1", "module": "character-cameo", "start": 0, "end": "word:<text>", "energy": 2, "params": {"character": "<id>", "pose": "shrug", "expression": "confused", "card": {"kicker": "<2 words>", "title": "<the line in 3–7 words>"}, "cues": [{"at": "word:<text>", "pose": "think", "expression": "thinking"}]}} and {"id": "s4", "module": "cast-scene", "start": "word:<text>", "end": "word:<text>", "energy": 2, "params": {"set": "standing", "shot": "medium", "cast": [{"id": "<id>", "pose": "wave", "expression": "happy", "cues": [{"at": "word:<text>", "pose": "cheer", "expression": "delighted"}]}, {"id": "<id>", "pose": "arms-crossed", "expression": "smirk"}]}}. A cue\'s word is one spoken while its scene is on screen.',
     'Never write a world scene in this storyboard: every scene is on track 0, back to back, and a world scene under a character scene overlaps it (a validation error). The place comes from story.world, which the character scenes draw themselves.',
-    'They act, they do not stand there: pose and expression say the line\'s feeling (confused at the question, surprised at the turn, delighted at the payoff), and every character scene has cues on the narration\'s words ({"at": "word:<text>", "pose", "expression"}) so something changes about every 1.5 s. No two character scenes in a row share the same character, pose and framing.',
+    'They act, they do not stand there: pose and expression say the line\'s feeling (confused at the question, surprised at the turn, delighted at the payoff), and every character scene has cues on the narration\'s words ({"at": "word:<text>", "pose", "expression"}) so something changes about every second (the cast acts lively by default: bigger idle movement and quicker moves). No two character scenes in a row share the same character, pose and framing.',
+    'Sound and camera carry the pace too: give each scene a hit on its stressed word with a cue that names what happens (thud, pop, whoosh, ding, footstep, cash, error-buzz), and join two character scenes with a cut (the kinetic camera kicks on the stressed words, so the cut still lands hard). A whip-pan, push-blur or zoom is for a change from or to a card or a chart.',
     'The opening scene is a character scene from 0 s (a character-cameo whose card title is the hook in 6–8 words): a character is drawn whole on frame 0. Never open on a module that draws itself from an empty plate (line-diagram, doodle-outline, feynman-diagram, a particle piece).',
     'Diagrams, charts and cards support the cast: use one where it shows what a character cannot (how parts fit together, a number, the steps in order), never two in a row, and never as the whole video.',
     'Reading time: a card is fully shown for its scene minus about 0.8 s, and needs 0.22 s a word (at least 1.2 s). A 3 s scene holds 10 words at most, a 2.5 s scene 7: count title, body, labels and steps together, and cut words or split the scene rather than go over.',
