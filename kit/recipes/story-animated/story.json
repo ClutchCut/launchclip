@@ -1,25 +1,984 @@
 {
   "schema": "launchclip.story.v1",
   "title": "I nearly closed my bakery",
-  "notes": "Formats tab example: Personal story × Animated explainer. Silent: the words on screen carry it. No paid calls.",
-  "lane": "motion",
-  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 20 },
-  "brand": {
-    "colors": { "bg": "#2a1d17", "primary": "#f5a65b", "accent": "#ffd6a5", "ink": "#2a1d17", "paper": "#fff6ec" },
-    "fonts": { "display": "anton", "body": "outfit", "meta": "jetbrains-mono" }
+  "notes": "Formats tab example: Personal story × Animated explainer, as rendered to example.mp4 (Remotion, local Kokoro voice af_heart at 1.2, the synth bed ducked under it, procedural sound effects). Word anchors are resolved to seconds so the tab can play it without the narration file. No paid calls.",
+  "lane": "voiceover-motion",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 29.6,
+    "platform": "youtube-shorts"
   },
-  "world": { "kind": "cafe", "time": "dusk" },
-  "cast": { "style": "soft-shade", "characters": [{ "id": "maya" }, { "id": "theo" }] },
+  "brand": {
+    "colors": {
+      "bg": "#2a1d17",
+      "primary": "#f5a65b",
+      "accent": "#ffd6a5",
+      "ink": "#2a1d17",
+      "paper": "#fff6ec"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "outfit",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "world": {
+    "kind": "cafe",
+    "time": "day",
+    "depth": true,
+    "props": [
+      {
+        "id": "trash-can",
+        "at": 0.86
+      }
+    ]
+  },
+  "cast": {
+    "style": "soft-shade",
+    "characters": [
+      {
+        "id": "maya",
+        "acting": "lively"
+      },
+      {
+        "id": "theo",
+        "acting": "lively"
+      },
+      {
+        "id": "amara",
+        "acting": "lively"
+      }
+    ]
+  },
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.03,
+          1.075
+        ],
+        "shift": 0.018,
+        "period": [
+          2.5,
+          4
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.5
+      }
+    }
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 0.52,
+        "scale": 1.12
+      },
+      {
+        "at": 2.127,
+        "scale": 1.12
+      },
+      {
+        "at": 3.739,
+        "scale": 1.12
+      },
+      {
+        "at": 5.582,
+        "scale": 1.12
+      },
+      {
+        "at": 7.728,
+        "scale": 1.12
+      },
+      {
+        "at": 9.587,
+        "scale": 1.12
+      },
+      {
+        "at": 11.662,
+        "scale": 1.12
+      },
+      {
+        "at": 15.973,
+        "scale": 1.12
+      },
+      {
+        "at": 19.153,
+        "scale": 1.12
+      },
+      {
+        "at": 20.886,
+        "scale": 1.12
+      },
+      {
+        "at": 22.933,
+        "scale": 1.12
+      },
+      {
+        "at": 24.919,
+        "scale": 1.12
+      },
+      {
+        "at": 26.694,
+        "scale": 1.12
+      },
+      {
+        "at": 28.3,
+        "scale": 1.12
+      },
+      {
+        "at": 13.326,
+        "scale": 1.12
+      },
+      {
+        "at": 17.519,
+        "scale": 1.12
+      }
+    ]
+  },
+  "audio": {
+    "narration": {
+      "provider": "kokoro",
+      "voice": "af_heart",
+      "speed": 1.2,
+      "lines": [
+        {
+          "text": "I nearly closed my bakery."
+        },
+        {
+          "text": "Three slow months. Empty tables. Bread in the bin. Rent due Friday."
+        },
+        {
+          "text": "I'd already written the sign."
+        },
+        {
+          "text": "Then one regular asked me: why can't I just buy a slice?"
+        },
+        {
+          "text": "I'd never asked anyone what they actually wanted."
+        },
+        {
+          "text": "So I asked twelve of them. Same answer. Smaller, cheaper, every morning."
+        },
+        {
+          "text": "I changed one shelf."
+        },
+        {
+          "text": "Orders went up forty percent in a month."
+        },
+        {
+          "text": "The sign went in the bin."
+        },
+        {
+          "text": "Ask the people who still come in what they come for."
+        }
+      ]
+    },
+    "music": "synth",
+    "sfx": "auto",
+    "sfx_density": "high"
+  },
+  "overlays": [
+    {
+      "type": "captions"
+    }
+  ],
   "scenes": [
-    { "id": "slow", "module": "cast-scene", "start": 0, "end": 4.4,
-      "params": { "set": "kitchen-counter", "cast": [{ "id": "maya", "pose": "stand", "expression": "frustrated", "cues": [{ "at": 2.2, "pose": "shrug", "expression": "confused" }] }] } },
-    { "id": "months", "module": "kinetic-words", "start": 4.4, "end": 7.2,
-      "params": { "words": [{ "text": "Three", "at": 0.1 }, { "text": "slow", "at": 0.5, "emphasis": true }, { "text": "months.", "at": 0.9 }, { "text": "I'd decided", "at": 1.6 }, { "text": "to close.", "at": 2.1, "color": "accent" }] } },
-    { "id": "ask", "module": "cast-scene", "start": 7.2, "end": 11.6,
-      "params": { "set": "desk-laptop", "cast": [{ "id": "maya", "pose": "type", "expression": "focused", "cues": [{ "at": 2.4, "pose": "cheer", "expression": "delighted" }] }, { "id": "theo", "expression": "neutral", "cues": [{ "at": 1.6, "pose": "point", "expression": "happy" }] }] } },
-    { "id": "result", "module": "stat-card", "start": 11.6, "end": 15.4,
-      "params": { "value": "+40%", "label": "orders, after one question to regulars", "icon": "chart" } },
-    { "id": "lesson", "module": "quote-card", "start": 15.4, "end": 20,
-      "params": { "quote": "Ask the people who still come in what they come for.", "author": "Maya", "role": "Baker", "highlight": "what they come for", "variant": "pull" } }
+    {
+      "id": "a",
+      "module": "cast-scene",
+      "start": 0,
+      "end": 3.36,
+      "energy": 3,
+      "params": {
+        "set": "kitchen-counter",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "slump",
+            "expression": "sad",
+            "holds": "sign",
+            "cues": [
+              {
+                "at": 0.52,
+                "pose": "facepalm",
+                "expression": "crying"
+              },
+              {
+                "at": 0.972,
+                "pose": "point",
+                "expression": "sad",
+                "shot": "close"
+              },
+              {
+                "at": 1.43,
+                "pose": "slump",
+                "expression": "crying"
+              },
+              {
+                "at": 1.899,
+                "pose": "think",
+                "expression": "worried"
+              },
+              {
+                "at": 2.368,
+                "pose": "slump",
+                "expression": "sad"
+              }
+            ]
+          }
+        ],
+        "shot": "medium"
+      },
+      "hits": [
+        {
+          "at": 0.52,
+          "event": "closed",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 0,
+      "end": 1.82,
+      "params": {
+        "words": [
+          {
+            "text": "NEARLY",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "CLOSED",
+            "at": 0.37,
+            "emphasis": true,
+            "color": "accent"
+          },
+          {
+            "text": "MY BAKERY",
+            "at": 0.8,
+            "emphasis": true
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 330
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 1.82,
+      "end": 3.36,
+      "params": {
+        "words": [
+          {
+            "text": "3 SLOW",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "MONTHS",
+            "at": 0.35,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 330
+        }
+      },
+      "hits": [
+        {
+          "at": 2.127,
+          "event": "beat-1",
+          "cue": "tick"
+        },
+        {
+          "at": 2.368,
+          "event": "beat-2",
+          "cue": "thud"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "module": "cast-scene",
+      "start": 3.36,
+      "end": 6.26,
+      "energy": 2,
+      "params": {
+        "set": "standing",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "stand",
+            "expression": "worried",
+            "holds": "box",
+            "cues": [
+              {
+                "at": 0.059,
+                "action": "look-far",
+                "expression": "sad"
+              },
+              {
+                "at": 2.222,
+                "action": "throw",
+                "target": "right",
+                "expression": "angry"
+              }
+            ]
+          }
+        ],
+        "shot": "wide"
+      },
+      "hits": [
+        {
+          "at": 3.739,
+          "event": "empty",
+          "cue": "whoosh"
+        },
+        {
+          "at": 5.582,
+          "event": "bin",
+          "cue": "thud"
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "module": "cast-scene",
+      "start": 6.26,
+      "end": 9.14,
+      "energy": 3,
+      "params": {
+        "set": "kitchen-counter",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "slump",
+            "expression": "worried",
+            "holds": "sign",
+            "cues": [
+              {
+                "at": 0.512,
+                "expression": "scared"
+              },
+              {
+                "at": 1.563,
+                "pose": "slump",
+                "expression": "crying"
+              },
+              {
+                "at": 2.144,
+                "pose": "think",
+                "expression": "sad"
+              }
+            ]
+          }
+        ],
+        "shot": "medium"
+      },
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "hits": [
+        {
+          "at": 8.106,
+          "event": "written",
+          "cue": "pen-scribble"
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 6.26,
+      "end": 7.66,
+      "params": {
+        "words": [
+          {
+            "text": "RENT DUE",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "FRIDAY",
+            "at": 0.35,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 330
+        }
+      },
+      "hits": [
+        {
+          "at": 6.772,
+          "event": "beat-2",
+          "cue": "error-buzz"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "module": "cast-scene",
+      "start": 9.14,
+      "end": 12.48,
+      "energy": 2,
+      "params": {
+        "set": "standing",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "slump",
+            "expression": "sad",
+            "cues": [
+              {
+                "at": 0.447,
+                "action": "turn-to-look",
+                "target": {
+                  "character": "theo"
+                },
+                "expression": "surprised"
+              },
+              {
+                "at": 2.522,
+                "pose": "lean-in",
+                "expression": "confused"
+              }
+            ],
+            "position": "left"
+          },
+          {
+            "id": "theo",
+            "pose": "walk",
+            "expression": "happy",
+            "cues": [
+              {
+                "at": 0.078,
+                "action": "walk-to",
+                "target": {
+                  "character": "maya"
+                }
+              },
+              {
+                "at": 1.573,
+                "pose": "shrug",
+                "expression": "confused"
+              },
+              {
+                "at": 2.522,
+                "pose": "point",
+                "expression": "excited",
+                "shot": "close"
+              }
+            ],
+            "position": "right"
+          }
+        ],
+        "shot": "wide"
+      },
+      "hits": [
+        {
+          "at": 9.218,
+          "event": "door",
+          "cue": "ding"
+        },
+        {
+          "at": 9.587,
+          "event": "step",
+          "cue": "footstep"
+        },
+        {
+          "at": 11.662,
+          "event": "slice",
+          "cue": "boing"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 7.66,
+      "end": 9.14,
+      "params": {
+        "words": [
+          {
+            "text": "CLOSING",
+            "at": 0.25,
+            "emphasis": true
+          },
+          {
+            "text": "FOR GOOD",
+            "at": 0.59,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 330
+        }
+      }
+    },
+    {
+      "id": "d1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 9.14,
+      "end": 10.64,
+      "params": {
+        "words": [
+          {
+            "text": "ONE",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "REGULAR",
+            "at": 0.3,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 200,
+          "y": 290,
+          "width": 680,
+          "height": 430
+        }
+      }
+    },
+    {
+      "id": "d2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 10.64,
+      "end": 12.48,
+      "params": {
+        "words": [
+          {
+            "text": "JUST",
+            "at": 0.4,
+            "emphasis": true
+          },
+          {
+            "text": "A SLICE?",
+            "at": 0.78,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 200,
+          "y": 290,
+          "width": 680,
+          "height": 430
+        }
+      }
+    },
+    {
+      "id": "e",
+      "module": "cast-scene",
+      "start": 12.48,
+      "end": 15.2,
+      "energy": 2,
+      "params": {
+        "set": "kitchen-counter",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "facepalm",
+            "expression": "sheepish",
+            "cues": [
+              {
+                "at": 0.846,
+                "pose": "shrug",
+                "expression": "confused"
+              },
+              {
+                "at": 1.351,
+                "pose": "think",
+                "expression": "thinking"
+              },
+              {
+                "at": 1.984,
+                "pose": "point",
+                "expression": "excited"
+              }
+            ]
+          }
+        ],
+        "shot": "close"
+      },
+      "hits": [
+        {
+          "at": 12.691,
+          "event": "never",
+          "cue": "tape-stop"
+        },
+        {
+          "at": 14.464,
+          "event": "idea",
+          "cue": "chime"
+        }
+      ],
+      "vfx": [
+        {
+          "effect": "confused",
+          "at": 13.326,
+          "mask": "cast:maya"
+        },
+        {
+          "effect": "key-glint",
+          "at": 14.464,
+          "x": 0.5,
+          "y": 0.3
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "module": "drop-grid",
+      "start": 15.2,
+      "end": 17.23,
+      "energy": 3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "count": 12,
+        "columns": 4,
+        "times": [
+          0.5,
+          0.58,
+          0.66,
+          0.74,
+          0.82,
+          0.9,
+          0.98,
+          1.06,
+          1.14,
+          1.22,
+          1.3,
+          1.38
+        ],
+        "variant": "cards",
+        "counter": {
+          "label": "regulars asked"
+        }
+      },
+      "hits": [
+        {
+          "at": 15.973,
+          "event": "build",
+          "cue": "tally"
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "module": "cast-scene",
+      "start": 17.23,
+      "end": 22.2,
+      "energy": 2,
+      "params": {
+        "set": "standing",
+        "cast": [
+          {
+            "id": "amara",
+            "pose": "point",
+            "expression": "happy",
+            "cues": [
+              {
+                "at": 0.289,
+                "pose": "cheer",
+                "expression": "delighted"
+              },
+              {
+                "at": 1.923,
+                "pose": "wave",
+                "expression": "excited"
+              }
+            ],
+            "position": "centre"
+          },
+          {
+            "id": "theo",
+            "pose": "point",
+            "expression": "happy",
+            "cues": [
+              {
+                "at": 0.289,
+                "pose": "cheer",
+                "expression": "excited"
+              },
+              {
+                "at": 1.923,
+                "pose": "hands-on-hips",
+                "expression": "smirk"
+              },
+              {
+                "at": 3.656,
+                "pose": "wave",
+                "expression": "happy"
+              }
+            ],
+            "position": "right"
+          },
+          {
+            "id": "maya",
+            "pose": "lean-in",
+            "expression": "surprised",
+            "cues": [
+              {
+                "at": 2.649,
+                "pose": "cheer",
+                "expression": "delighted"
+              },
+              {
+                "at": 4.243,
+                "pose": "point-self",
+                "expression": "happy"
+              }
+            ],
+            "position": "left"
+          }
+        ],
+        "shot": "wide"
+      },
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.26
+      },
+      "hits": [
+        {
+          "at": 17.233,
+          "event": "same",
+          "cue": "snap"
+        },
+        {
+          "at": 20.886,
+          "event": "changed",
+          "cue": "slide"
+        }
+      ]
+    },
+    {
+      "id": "g1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 18.56,
+      "end": 20.68,
+      "params": {
+        "words": [
+          {
+            "text": "SMALLER",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "CHEAPER",
+            "at": 0.44,
+            "color": "accent",
+            "emphasis": true
+          },
+          {
+            "text": "EVERY MORNING",
+            "at": 0.94,
+            "emphasis": true
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 200,
+          "y": 290,
+          "width": 680,
+          "height": 430
+        }
+      },
+      "hits": [
+        {
+          "at": 18.628,
+          "event": "beat-1",
+          "cue": "pop"
+        },
+        {
+          "at": 19.153,
+          "event": "beat-2",
+          "cue": "pop"
+        },
+        {
+          "at": 19.879,
+          "event": "beat-3",
+          "cue": "cash"
+        }
+      ]
+    },
+    {
+      "id": "h1",
+      "module": "count-up",
+      "start": 22.2,
+      "end": 24.42,
+      "params": {
+        "value": 40,
+        "prefix": "+",
+        "suffix": "%",
+        "label": "orders, in one month",
+        "countAt": 0.4,
+        "countDuration": 0.8,
+        "hit": "both",
+        "color": "primary"
+      },
+      "hits": [
+        {
+          "at": 23.223,
+          "event": "hit",
+          "cue": "impact"
+        }
+      ],
+      "vfx": [
+        {
+          "effect": "collect-burst",
+          "at": 23.223,
+          "x": 0.5,
+          "y": 0.24
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "energy": 3
+    },
+    {
+      "id": "j",
+      "module": "cast-scene",
+      "start": 24.42,
+      "end": 29.6,
+      "energy": 2,
+      "params": {
+        "set": "standing",
+        "cast": [
+          {
+            "id": "maya",
+            "pose": "stand",
+            "expression": "smirk",
+            "holds": "sign",
+            "cues": [
+              {
+                "at": 1.109,
+                "action": "throw",
+                "target": "right",
+                "expression": "delighted"
+              },
+              {
+                "at": 1.996,
+                "pose": "point",
+                "expression": "happy"
+              },
+              {
+                "at": 2.895,
+                "pose": "cheer",
+                "expression": "laughing"
+              },
+              {
+                "at": 3.352,
+                "pose": "point",
+                "expression": "wink"
+              }
+            ]
+          }
+        ],
+        "shot": "medium"
+      },
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "hits": [
+        {
+          "at": 24.694,
+          "event": "sign",
+          "cue": "whoosh"
+        },
+        {
+          "at": 25.529,
+          "event": "land",
+          "cue": "thud"
+        },
+        {
+          "at": 26.026,
+          "event": "ask",
+          "cue": "chime"
+        },
+        {
+          "at": 27.772,
+          "event": "resolve",
+          "cue": "success"
+        }
+      ]
+    },
+    {
+      "id": "j1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 27.24,
+      "end": 29.6,
+      "params": {
+        "words": [
+          {
+            "text": "ASK WHAT",
+            "at": 0,
+            "emphasis": true
+          },
+          {
+            "text": "THEY COME FOR",
+            "at": 0.3,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 200,
+          "y": 290,
+          "width": 680,
+          "height": 430
+        }
+      }
+    }
   ]
 }
