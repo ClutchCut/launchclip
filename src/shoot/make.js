@@ -18,6 +18,7 @@ import { PACKAGE_ROOT } from "../runtime_paths.js";
 import { StorageError } from "../storage_check.js";
 import { VIDEOS_DIR, readPlan } from "./block.js";
 import { cropFit, framingNote, shownSize } from "./framing.js";
+import { composeScreenCamera } from "../screen_camera.js";
 import { readTakes, takeFile, takesReport } from "./takes.js";
 
 const run = promisify(execFile);
@@ -60,7 +61,8 @@ export async function blockVideos(block, plan, takes) {
       else if (unsure.length) Object.assign(entry, { state: "waiting", why: `${unsure.join(", ")} may belong to it: settle ${unsure.length === 1 ? "it" : "them"} first (launchclip shoot assign)` });
       // A take that holds several scenes is used once, where its first scene falls.
       const ids = [...new Set(mine.scenes.flatMap((scene) => scene.chosen))];
-      entry.segments = ids.map((id) => byId.get(id)).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end }));
+      // A screen + camera take carries its camera recording: {file, offset (s into the screen recording where it starts)}.
+      entry.segments = ids.map((id) => byId.get(id)).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end, ...(take.camera?.file ? { camera: { file: path.resolve(block, take.camera.file), offset: Number(take.camera.offset) || 0 } } : {}) }));
       entry.broll = video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ ...request, takes: takes.filter((take) => take.status === "assigned" && take.video === video.id && take.broll === request.id).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end })) }));
     }
     // What the last make was given. A video is made again only when this changes.
@@ -130,7 +132,10 @@ async function prepare(block, plan, entry, adapters) {
   const brief = [`# ${video.title}`, "", video.hook ? `Hook: ${video.hook}` : null, `Format: ${video.format}.`];
   const args = [];
   if (video.kind === "filmed") {
-    const joined = await (adapters.join ?? joinTakes)(entry.segments, path.join(assets, entry.segments.every((segment) => /\.(mp3|m4a|wav|aac)$/i.test(segment.file)) ? "recording.m4a" : "recording.mp4"));
+    // Screen + camera: each take is composed into the look first (screen in its window, the camera in its bubble, the zooms), then joined.
+    const segments = video.style === "screen-camera" ? await composedTakes(entry, adapters, adapters.aspect ?? plan.aspect) : entry.segments;
+    if (video.style === "screen-camera") brief.push("", "Editing style: screen-camera (set editing_style \"screen-camera\" in storyboard.json). recording.mp4 is already the whole look: the screen in a rounded window, the camera in a bubble bottom right, zooms in the footage. Add no camera moves; keep the bubble's corner clear.");
+    const joined = await (adapters.join ?? joinTakes)(segments, path.join(assets, segments.every((segment) => /\.(mp3|m4a|wav|aac)$/i.test(segment.file)) ? "recording.m4a" : "recording.mp4"));
     brief.push("", `The presenter says the script to camera in ${path.basename(joined.file)}: it is the base of the video, slates and spare takes already removed.`);
     // A recording that does not have the video's shape: how much a crop keeps, where the head is, and whether to crop at all.
     const aspect = adapters.aspect ?? plan.aspect ?? null;
@@ -171,6 +176,24 @@ async function prepare(block, plan, entry, adapters) {
   }
   await writeFileAtomic(path.join(assets, "brief.md"), `${brief.filter((line) => line !== null).join("\n")}\n`);
   return ["--assets", assets, "--out", entry.project, "--format", video.format, ...args];
+}
+
+/**
+ * Each take of a screen + camera video composed into the look (src/screen_camera.js), in shoot/screen-camera/<take>.mp4;
+ * a composed file newer than its recordings is used again. → the segments, on the composed files.
+ */
+async function composedTakes(entry, adapters, aspect) {
+  const dir = path.join(entry.project, "shoot", "screen-camera");
+  await mkdir(dir, { recursive: true });
+  const out = [];
+  for (const segment of entry.segments) {
+    const file = path.join(dir, `${segment.take}.mp4`);
+    const made = await stat(file).then((info) => info.mtimeMs, () => 0);
+    const sources = await Promise.all([segment.file, segment.camera?.file].filter(Boolean).map((source) => stat(source).then((info) => info.mtimeMs)));
+    if (!(made > Math.max(...sources))) await (adapters.compose ?? composeScreenCamera)({ screen: segment.file, camera: segment.camera?.file ?? null, offset: segment.camera?.offset ?? 0, out: file, aspect: aspect === "9:16" ? "9:16" : "16:9" }, { head: (camera) => (adapters.subjectHead ?? subjectHead)(camera) });
+    out.push({ ...segment, file });
+  }
+  return out;
 }
 
 // The presenter's head in a recording, as shares of the frame, from the local subject probe; null when there is no person or no probe.

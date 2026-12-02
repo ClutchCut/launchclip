@@ -132,7 +132,8 @@ function slug(value) {
  *     section switches the layout for up to 20 s.
  * options: {words, map, profile (its longest_without_reset_seconds sets the
  *   reset target, p50, and ceiling, p90), promise: true, cards: true,
- *   segments (style.segments), resets: true, frame: true, cardSeconds,
+ *   segments (style.segments), resets: true, layoutResets: true (false: promote cards only, never switch
+ *   the footage's layout), frame: true, cardSeconds,
  *   kicker(chapter, n), icon(chapter)}
  * → {story, map, chapters, added: [{id, module, start, end, kind}],
  *    changed: [{id, start, end, was}], resets: {target, ceiling, times,
@@ -281,7 +282,7 @@ export function structureLongForm(story, options = {}) {
 
   const segmentPlan = segments.length ? applySegments({ out, chapters, segments, scenes, mapOut, footage, warnings }) : [];
 
-  const resets = options.resets !== false && footage ? planResets({ out, scenes, raw, mapOut, lines, duration, profile: options.profile, warnings }) : null;
+  const resets = options.resets !== false && footage ? planResets({ out, scenes, raw, mapOut, lines, duration, profile: options.profile, warnings, layouts: options.layoutResets !== false }) : null;
 
   if (options.frame !== false && chapters.length > 1) {
     if (out.frame === false) warnings.push('frame: false, so there is no progress line; chapters still export');
@@ -345,7 +346,7 @@ export function resetBand(profile) {
 }
 
 // Plan attention resets into the long runs (mutates out, scenes, raw and the map).
-function planResets({ out, scenes, raw, mapOut, lines, duration, profile, warnings }) {
+function planResets({ out, scenes, raw, mapOut, lines, duration, profile, warnings, layouts = true }) {
   const band = resetBand(profile);
   const portrait = Number(out.format?.height) > Number(out.format?.width);
   const mapSections = () => (mapOut?.sections ?? []).map((section) => {
@@ -372,7 +373,7 @@ function planResets({ out, scenes, raw, mapOut, lines, duration, profile, warnin
         for (const { line } of lines) if (Array.isArray(line.scenes) && line.scenes.includes(chosen.id) && line.treatment === 'dress') line.treatment = 'insert';
         continue;
       }
-      const section = layoutReset(out, want, { span: Math.min(RESET_LAYOUT_SECONDS, span / (count + 1) - 1), portrait, scenes });
+      const section = layouts ? layoutReset(out, want, { span: Math.min(RESET_LAYOUT_SECONDS, span / (count + 1) - 1), portrait, scenes }) : null;
       if (section) added.push(section.id);
       else warnings.push(`attention reset: nothing to reset at ${round(want)} s (no overlay card to make an insert, no room for a layout change); add an insert or a layout change between ${round(a)} and ${round(b)} s`);
     }

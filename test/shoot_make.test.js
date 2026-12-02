@@ -175,3 +175,23 @@ test("a make stopped at its storyboard is planned, not failed, and passes the fl
   assert.deepEqual(calls.at(-1).slice(-2), ["--stop-after", "storyboard"]);
   assert.match((await import("../src/shoot/make.js")).formatMake(report), /planned  numbers .*nothing rendered/);
 });
+
+test("a screen-camera video's takes are composed into the look, each with its camera, before they are joined", async () => {
+  const takes = [take("t1", "feed", ["s1"], { camera: { file: "footage/t1.cam.mp4", offset: 0.08 } }), take("t3", "feed", ["s2", "s3"])];
+  const dir = await block(takes);
+  await writeFile(path.join(dir, "footage", "t1.cam.mp4"), "camera t1");
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  await writeFile(path.join(dir, PLAN_FILE), JSON.stringify(plan));
+  const { joins, adapters } = fakes();
+  const composed = [];
+  adapters.compose = async (options) => { composed.push(options); await writeFile(options.out, "composed"); };
+  adapters.subjectHead = async () => null;
+  await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
+  assert.deepEqual(composed.map((options) => [path.basename(options.screen), options.camera && path.basename(options.camera), options.offset]), [["t1.mov", "t1.cam.mp4", 0.08], ["t3.mov", null, 0]]);
+  assert.deepEqual(joins.map((join) => join.takes), [["t1", "t3"]]);
+  assert.match(await readFile(path.join(dir, "videos", "feed", "assets", "brief.md"), "utf8"), /editing_style "screen-camera"/);
+  // Composed once: a second prepare reuses the files.
+  await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
+  assert.equal(composed.length, 2);
+});

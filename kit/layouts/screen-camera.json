@@ -1,0 +1,88 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "screen-camera",
+  "title": "Screen + camera",
+  "definition": "Your screen in a rounded window, your camera in a bubble in the corner, talking it through live.",
+  "aliases": [
+    "screen and camera",
+    "screen and webcam",
+    "screen recording with webcam",
+    "webcam bubble",
+    "facecam",
+    "walkthrough",
+    "talk over my screen"
+  ],
+  "needs": [
+    "screen-capture",
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "ready",
+  "profiles": [
+    "short-talking-head"
+  ],
+  "notes": [
+    "The person records their screen and their camera at the same time and talks over what they do (the studio's Record screen + camera, or two files started together). launchclip screen-camera composes them into assets/recording.mp4: the screen in a rounded window on a soft gradient, the camera in a round bubble in the bottom-right corner (centred under the window on 9:16), and zooms into where the screen is busy (typing, a click, the cursor resting on something), then back out. shoot make does it for every take of a video whose plan says style screen-camera.",
+    "A screen recording that already has the camera in it is framed alone (no --camera). The voice is the screen recording's sound, else the camera's.",
+    "The zooms are in the footage, so the story adds no camera of its own: captions, chapter cards and the odd insert ride on top. Leave the bubble's corner clear."
+  ],
+  "edit": {
+    "energy": "medium",
+    "live_base": true,
+    "pace": {
+      "per_min": {
+        "min": 8,
+        "target": 14,
+        "max": 30
+      },
+      "hook_window": 3,
+      "hook_events": 2,
+      "hook_ratio": 1.2,
+      "gap_warn": 5,
+      "gap_fail": 9,
+      "cuts_on_beat": 0.3
+    },
+    "busyness": {
+      "min_elements": 2,
+      "type_sizes": 2
+    },
+    "motion": {
+      "grammar": "smooth",
+      "grammars": [
+        "smooth",
+        "snappy",
+        "editorial"
+      ],
+      "feel": "steady",
+      "camera": "cuts",
+      "transitions": [
+        "cut",
+        "zoom",
+        "push-blur"
+      ],
+      "entrances": [
+        "spring-scale-in",
+        "mask-reveal-up",
+        "short-slide-right"
+      ]
+    },
+    "sound": {
+      "sfx": "accents",
+      "music": "lo-fi",
+      "duck": true
+    },
+    "render": {
+      "still_share": {
+        "max": 0.3
+      },
+      "longest_still": {
+        "max": 2
+      },
+      "camera_moves_per_min": {
+        "min": 4
+      }
+    }
+  }
+}

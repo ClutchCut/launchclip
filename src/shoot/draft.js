@@ -13,6 +13,7 @@ import { mkdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { writeFileAtomic } from "../atomic_write.js";
+import { composeScreenCamera } from "../screen_camera.js";
 import { PACKAGE_ROOT } from "../runtime_paths.js";
 import { presenterFile } from "../studio/catalogue.js";
 import { VIDEOS_DIR, readPlan } from "./block.js";
@@ -22,6 +23,8 @@ export const DRAFT_SCHEMA = "launchclip.shoot-draft.v1";
 export const DRAFT_FILE = "shoot/draft.json";
 // The drawn presenter the gallery shows over-footage modules on.
 export const STAND_IN = path.join(PACKAGE_ROOT, "examples", "story", "footage", "assets", "recording.mp4");
+// A screen-camera video's stand-in screen: a short recorded product flow, looped, under the presenter's bubble.
+export const SCREEN_STAND_IN = path.join(PACKAGE_ROOT, "examples", "story", "demo-autopilot-16x9", "assets", "demo", "create-project.mp4");
 // A breath after each sentence, a little lead-in, and a tail so the last word is not cut.
 const SENTENCE_PAUSE = 0.35, LEAD = 0.3, TAIL = 0.5;
 const round = (seconds) => Math.round(seconds * 100) / 100;
@@ -37,6 +40,28 @@ export function estimateWords(script) {
     at = end + (/[.!?…]["”’)]*$/.test(text) ? SENTENCE_PAUSE : 0.04);
     return { text, start: round(start), end: round(end) };
   });
+}
+
+/**
+ * A screen + camera video's words: each scene takes the seconds the plan gives it (a demo pauses while things run),
+ * the time beyond its words shared out as pauses after its sentences. Other videos are said straight through.
+ */
+export function plannedWords(video) {
+  if (video.style !== "screen-camera" || !video.scenes?.length) return estimateWords(video.script);
+  const out = [];
+  let clock = 0;
+  for (const scene of video.scenes) {
+    const words = estimateWords(scene.lines), said = words.at(-1)?.end ?? 0;
+    const ends = words.filter((word) => /[.!?…]["”’)]*$/.test(word.text)).length || 1;
+    const pause = Math.max(0, (scene.seconds ?? 0) - said) / ends;
+    let shift = clock;
+    for (const word of words) {
+      out.push({ text: word.text, start: round(word.start + shift), end: round(word.end + shift) });
+      if (/[.!?…]["”’)]*$/.test(word.text)) shift += pause;
+    }
+    clock += Math.max(said, scene.seconds ?? 0);
+  }
+  return out;
 }
 
 /** The stand-in clip, looped to the length. */
@@ -64,16 +89,20 @@ export async function draftVideo(blockPath, videoId, adapters = {}) {
   const before = await readFile(path.join(project, DRAFT_FILE), "utf8").then(JSON.parse, () => null);
   const size = await stat(recording).then((info) => info.size, () => null);
   if (size !== null && size !== before?.recording_bytes) throw new Error(`${path.relative(block, recording)} is a real recording: plan this video on it instead`);
-  const words = estimateWords(video.script);
+  const words = plannedWords(video);
   const duration = round((words.at(-1)?.end ?? 0) + TAIL);
   const aspect = plan.aspect === "16:9" ? "l" : "p";
   const own = presenterFile(aspect, adapters.env ?? process.env), source = existsSync(own) ? own : STAND_IN;
   await mkdir(path.join(project, "assets"), { recursive: true });
-  await (adapters.loop ?? loopClip)(source, recording, duration);
+  // Screen + camera: the stand-in is the whole look (a looped product flow in the window, the presenter in the bubble), so the plan is seen as it will be.
+  if (video.style === "screen-camera") await (adapters.compose ?? composeScreenCamera)({ screen: SCREEN_STAND_IN, camera: source, out: recording, aspect: plan.aspect === "9:16" ? "9:16" : "16:9", loop: true, duration, draft: true });
+  else await (adapters.loop ?? loopClip)(source, recording, duration);
   await writeFileAtomic(path.join(project, "NARRATION.json"), `${JSON.stringify({ schema_version: "launchclip.narration.v1", provider: "estimate", words }, null, 2)}\n`);
   const broll = video.scenes.flatMap((scene) => scene.broll ?? []).filter((request) => request.source === "film");
   await writeFileAtomic(path.join(project, "assets", "brief.md"), [`# ${video.title}`, "", video.hook ? `Hook: ${video.hook}` : null, `Format: ${video.format}.`, "",
     "Planned before filming. assets/recording.mp4 is a stand-in for the presenter and NARRATION.json holds the script's words at an estimated pace: plan the scenes on them; they are re-timed to the real take once it is cut (launchclip shoot retime).",
+    video.style === "screen-camera" ? "Editing style: screen-camera (set editing_style \"screen-camera\" in storyboard.json). The stand-in is already the whole look: a screen in a rounded window, the presenter in a bubble bottom right, zooms in the footage. Add no camera moves; captions, chapter cards and the odd insert go on top, clear of the bubble. Each scene's shows says what will be on the screen." : null,
+    ...video.scenes.filter((scene) => scene.shows).map((scene) => `- Scene ${scene.id}, on the screen: ${scene.shows}`),
     ...broll.map((request) => `- Under "${request.under}", B-roll to film: ${request.what}. Until it is filmed, show it as a labelled card (scene id broll-${request.id}).`), ""].filter((line) => line !== null).join("\n"));
   const recording_bytes = (await stat(recording)).size;
   await writeFileAtomic(path.join(project, DRAFT_FILE), `${JSON.stringify({ schema: DRAFT_SCHEMA, video: video.id, stand_in: path.basename(source), recording_bytes, estimated: words, duration }, null, 2)}\n`);

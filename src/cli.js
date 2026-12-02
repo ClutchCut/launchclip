@@ -21,7 +21,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
+const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "screen-camera", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -482,6 +482,10 @@ export async function runCli(argv, io = {}) {
       const { takeStills } = await import("./stills.js");
       result = await takeStills(required(firstArg, "project path"), { at: flags.at, every: flags.every, out: flags.out, width: flags.width });
       if (!flags.json) { stdout.write(`${result.files.length === 1 ? result.files[0] : result.out}: ${result.times.length} frames (${result.times.join(", ")} s) in ${result.seconds} s\n`); return; }
+    } else if (command === "screen-camera") {
+      const { runScreenCamera } = await import("./screen_camera.js");
+      result = await runScreenCamera(required(firstArg, "screen recording"), flags);
+      if (!flags.json) { stdout.write(`${result.file}: ${result.duration} s, ${result.zooms.length} ${result.zooms.length === 1 ? "zoom" : "zooms"}${result.zooms.length ? ` (${result.zooms.map((zoom) => `${zoom.at}–${zoom.until} s ×${zoom.scale}`).join(", ")})` : ""}${result.offset ? `, camera from ${result.offset} s` : ""}\n`); return; }
     } else if (command === "timings") {
       const { formatTimings, markStage, readTimings } = await import("./timings.js");
       const project = path.resolve(required(firstArg, "project path"));

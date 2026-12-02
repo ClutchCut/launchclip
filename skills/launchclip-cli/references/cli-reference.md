@@ -1937,6 +1937,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip stills <project> [--at 1,3.5] [--every 2] [--out qa/stills.jpg|<folder>] [--width 270] [--json] # frames of a planned video from its live page, with no render: a contact sheet or PNGs, in seconds
   ```
 
+- `screen-camera`: The Screen + camera editing style's footage (kit/layouts/screen-camera.json): one screen recording, and optionally the camera recorded with it, composed into one video. The screen sits in a rounded window on a soft gradient, the camera in a round bubble bottom right (centred under the window on 9:16), and the picture zooms into where the screen is busy (typing, a click, the cursor resting on something), easing in and back out; the bubble stays put. --offset is where in the screen recording the camera starts (seconds; audio finds it from the sound both picked up). --zooms auto reads them from the screen, none leaves them out, or a JSON file lists [{at, until, box: {x, y, width, height} as shares of the screen, scale?}]. The voice is the screen recording's sound, else the camera's. shoot make does this for every take of a video whose plan has style screen-camera. Local FFmpeg, no model.
+
+  ```text
+  launchclip screen-camera <screen.mp4> [--camera <camera.mp4>] [--offset <seconds>|audio] [--zooms auto|none|<zooms.json>] [--aspect 16:9|9:16] [--out assets/recording.mp4] [--quality draft] [--json] # the Screen + camera look: the screen in a rounded window on a gradient, the camera in a bubble, zooms where the screen is busy; one video, the footage base
+  ```
+
 - `timings`: Show or record how long a video took, stage by stage, in .launchclip/timings.json: start (the prompt; the agent records it with --mark start), storyboard (the first finish --plan-only), approve (the first approval note) and video (the first whole render). --mark start begins a new run. The studio shows "storyboard in 1m 52s" from it.
 
   ```text

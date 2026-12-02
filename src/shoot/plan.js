@@ -12,6 +12,9 @@ export const VIDEO_FORMATS = Object.freeze(SCRIPT_FORMATS.filter((format) => for
 export const SHOT_SIZES = Object.freeze(["wide", "medium", "medium-close", "close"]);
 export const BROLL_SOURCES = Object.freeze(["film", "library", "draw"]);
 export const BLOCK_VIDEOS_MAX = 20;
+// Editing styles that change how a filmed video is captured: screen-camera records the screen and the camera together
+// (kit/layouts/screen-camera.json), and its takes are composed into the look before they are joined.
+export const CAPTURE_STYLES = Object.freeze(["screen-camera"]);
 // The shape the block's videos are made in, when the plan says: it decides how to hold the camera.
 export const BLOCK_ASPECTS = Object.freeze(["9:16", "16:9", "1:1"]);
 const HOLD = Object.freeze({ "9:16": "Film upright: these videos are tall (9:16). A camera held sideways loses two thirds of its picture.", "16:9": "Film sideways: these videos are wide (16:9).", "1:1": "These videos are square (1:1): film upright and keep yourself in the middle of the frame." });
@@ -94,6 +97,7 @@ export function validatePlan(input) {
     if (!VIDEO_KINDS.includes(entry?.kind)) bad(`${label}: kind must be ${VIDEO_KINDS.join(" or ")}`);
     if (!VIDEO_FORMATS.includes(entry?.format)) bad(`${label}: format must be one of ${VIDEO_FORMATS.join(", ")}`);
     if (!text(entry?.script)) bad(`${label}: script is missing`);
+    if (entry?.style !== undefined && !(entry?.kind === "filmed" && CAPTURE_STYLES.includes(entry.style))) bad(`${label}: style must be ${CAPTURE_STYLES.join(" or ")}, on a filmed video`);
     const scenes = [];
     // B-roll is numbered through the video, not the scene: "video one, b-roll two" names one request.
     const requested = [];
@@ -110,6 +114,7 @@ export function validatePlan(input) {
       if (!SHOT_SIZES.includes(item?.shot)) bad(`${where}: shot must be one of ${SHOT_SIZES.join(", ")}`);
       if (!text(item?.framing)) bad(`${where}: framing is missing (where the person sits in the frame)`);
       if (!text(item?.cue)) bad(`${where}: cue is missing (how to say it, in a few words)`);
+      if (item?.shows !== undefined && (!text(item.shows) || text(item.shows).length > 400)) bad(`${where}: shows is what is on the screen while the lines are said, in up to 400 characters`);
       const spoken = words.length / ESTIMATE.WORDS_PER_SECOND;
       const seconds = item?.seconds === undefined ? Math.max(1, Math.round(spoken)) : Number(item.seconds);
       if (!(seconds > 0) || seconds > 600) bad(`${where}: seconds must be a number from 1 to 600`);
@@ -131,13 +136,13 @@ export function validatePlan(input) {
         else if (!` ${words.join(" ")} `.includes(` ${under} `)) bad(`${spot}: under "${text(request.under)}" is not said in this scene's lines`);
         broll.push({ id: brollId, what: text(request?.what), why: text(request?.why), under: text(request?.under), source: request?.source });
       }
-      scenes.push({ id: sceneId, setup: item?.setup, lines, cue: text(item?.cue), framing: text(item?.framing), shot: item?.shot, seconds, ...(broll.length ? { broll } : {}) });
+      scenes.push({ id: sceneId, setup: item?.setup, lines, cue: text(item?.cue), framing: text(item?.framing), shot: item?.shot, seconds, ...(text(item?.shows) ? { shows: text(item.shows) } : {}), ...(broll.length ? { broll } : {}) });
     }
     if (entry?.kind === "filmed" && scenes.length && text(entry?.script)) {
       const gap = coverageError(entry.script, scenes);
       if (gap) bad(`${label}: the scenes do not say the script word for word: ${gap}`);
     }
-    videos.push({ id, title: text(entry?.title), kind: entry?.kind, format: entry?.format, ...(text(entry?.hook) ? { hook: text(entry.hook) } : {}), script: text(entry?.script), ...(entry?.score !== undefined ? { score: entry.score } : {}), ...(entry?.kind === "filmed" ? { scenes } : {}) });
+    videos.push({ id, title: text(entry?.title), kind: entry?.kind, format: entry?.format, ...(CAPTURE_STYLES.includes(entry?.style) ? { style: entry.style } : {}), ...(text(entry?.hook) ? { hook: text(entry.hook) } : {}), script: text(entry?.script), ...(entry?.score !== undefined ? { score: entry.score } : {}), ...(entry?.kind === "filmed" ? { scenes } : {}) });
   }
   if (videos.some((video) => video.kind === "filmed") && !setups.length) bad("setups is empty: a block with a filmed video needs at least one setup");
   for (const setup of setups) if (setup.id && !videos.some((video) => video.scenes?.some((scene) => scene.setup === setup.id))) bad(`setup ${setup.id}: no scene uses it`);
@@ -162,7 +167,7 @@ export function shootSheet(plan) {
   const setups = plan.setups.map((setup) => {
     const items = numbered.flatMap((video) => (video.scenes ?? []).map((scene, index) => ({ scene, n: index + 1, video })).filter(({ scene }) => scene.setup === setup.id).map(({ scene, n, video }) => ({
       key: `${video.id}/${scene.id}`, video: video.n, video_id: video.id, title: video.title, scene: n, scene_id: scene.id, slate: slateLine(video.n, n),
-      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, broll: scene.broll ?? []
+      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, ...(scene.shows ? { shows: scene.shows } : {}), broll: scene.broll ?? []
     })));
     return { ...setup, items, seconds: items.reduce((sum, item) => sum + item.seconds, 0) };
   });
@@ -196,7 +201,7 @@ export function sheetMarkdown(sheet) {
   for (const [index, setup] of sheet.setups.entries()) {
     lines.push("", `## Setup ${index + 1}: ${setup.where}`, "", `- Light: ${setup.lighting}`, `- Camera: ${setup.camera}`, `- Sound: ${setup.audio}`, ...(setup.notes ? [`- Note: ${setup.notes}`] : []));
     for (const item of setup.items) {
-      lines.push("", `### "${item.slate}" · ${item.title}`, "", `${item.shot}, ${item.framing} · ${item.cue} · ${span(item.seconds)}`, "", ...item.lines.split(/\n+/).map((line) => `> ${line}`));
+      lines.push("", `### "${item.slate}" · ${item.title}`, "", `${item.shot}, ${item.framing} · ${item.cue} · ${span(item.seconds)}`, ...(item.shows ? ["", `On screen: ${item.shows}`] : []), "", ...item.lines.split(/\n+/).map((line) => `> ${line}`));
       for (const request of item.broll) lines.push("", `B-roll (${request.source}): ${request.what}, under "${request.under}"`);
     }
   }
