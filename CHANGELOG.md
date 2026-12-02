@@ -1,6 +1,67 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-02
+
+### Formats, editing styles and pace
+
+- **Formats tab** in the studio Library, first: 17 starter recipes, each an
+  editing style × a story format (Motion graphics · Scale, Cutout presenter ·
+  Myth vs fact, Podcast clip · Personal story, a stick-figure Q&A, a SaaS
+  product tour and more), each playing a rendered example with sound.
+  **Copy format** copies the format, not the example: paste it and add a
+  topic; `make` and the skills read it back to that card's settings.
+- **Editing styles** (`kit/layouts/`, `launchclip layouts`): 12 of them,
+  each with a binding **edit spec**: pace, busyness, motion (grammar range,
+  feel, camera treatments, transitions, entrances), sound (effects density,
+  music genres) and render targets (still frames, longest hold, camera
+  moves, big changes). A story names one with `editing_style` (and
+  `energy`: calm, balanced or high); the tool fills what the story leaves
+  open, and a video picks its background, camera and music from the style's
+  measured lists. New editing styles: Cutout presenter, Notes presenter,
+  Split screen, Reaction, Podcast clip.
+- **Story formats** as skeletons, named as people say them (A vs B, Myth vs
+  fact, Case study, Levels, Q&A, Challenge, Reaction…), with aliases, in
+  `kit/formats/catalogue.json`.
+- **Three-part hook**: the visual, spoken and text hook are written
+  together and checked for agreement.
+- `launchclip edit-check <project>`: the plan against its editing style.
+  The Claude Code plugin's Stop hook runs it, so an agent cannot finish on a
+  plan that breaks its style (once; it never blocks twice).
+- `launchclip measure <project>`: the render's pace from a silent render at
+  a fifth of the size, against the editing style's targets, in about a
+  minute; `finish` makes the video once.
+
+### Rendering
+
+- The render queue starts a render past the first only when the machine
+  has room now (free memory and load), so a bigger machine runs more at
+  once and a busy one is not pushed over. `launchclip doctor --capacity`
+  shows the live numbers; `LAUNCHCLIP_QUEUE_ADMIT=off` turns it off.
+
+### Studio
+
+- **Your presenter**: upload a photo or a short clip; its background is
+  removed locally and every presenter card plays live with you in it.
+- **Delete** a video from the sidebar or its More menu, after a confirm; the
+  folder moves to the Trash.
+- Grades and finish passes have previews: one still, before and after
+  (source checkout).
+- Bigger Formats tiles; the Profiles tab is folded into the format cards
+  ("Checked against: …"); a background's tile keeps its background when a
+  style is picked.
+
+### Packaging
+
+- The Formats tab's example videos are files on the `examples-v1` GitHub
+  release, not in git or the npm package; the studio fetches each on first
+  view, checks its sha256 and keeps it in `~/.launchclip/examples/`.
+  `scripts/publish-examples.mjs` publishes new ones. The npm package is
+  27 MB (was 84 MB).
+- The repository's history was rewritten to drop old rendered videos and a
+  committed build cache: a clone is about 100 MB. Commit IDs from before
+  2026-12-02 no longer exist on `main`.
+
+### Earlier in this release
 
 ### Changed
 
