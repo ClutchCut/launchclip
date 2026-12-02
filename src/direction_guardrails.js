@@ -22,7 +22,7 @@ import { profileGeometry } from "@launchclip/core/layout-check.mjs";
 import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { TEXT_FADE, resolveModule } from "@launchclip/core/modules.mjs";
 import { TRANSFORM_KEYS } from "@launchclip/core/physics.mjs";
-import { samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
+import { CUTOUT, samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
 import { layoutGeometry } from "@launchclip/core/footage-layout.mjs";
 import { sceneWindows } from "@launchclip/core/transitions.mjs";
 import { ACTION_INFO, LOOK_ACTIONS, TARGET_REQUIRED, targetError } from "@launchclip/core/characters/actions.mjs";
@@ -394,7 +394,7 @@ export function readingFindings(story) {
 export const DENSITY = Object.freeze({ step: 0.5, emptyRegion: 4, loneCard: 3, cover: 0.1 });
 const FILLING = ["text", "hero", "media"];
 const VISUAL = ["media"];
-const PRESENTER_WINDOWS = ["split-left", "split-right", "stacked", "framed"];
+const PRESENTER_WINDOWS = ["split-left", "split-right", "stacked", "framed", CUTOUT];
 
 function coverShare(rect, region) {
   const w = Math.min(rect.x + rect.width, region.x + region.width) - Math.max(rect.x, region.x);

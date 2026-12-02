@@ -125,6 +125,8 @@ export const PHRASE_MODULE_TABLE = Object.freeze([
   { module: 'progress', when: 'reports progress toward a goal', patterns: ['\\b(progress|toward|goal|of the way|percent complete)\\b'] },
   { module: 'status-rack', when: 'reports the state of several systems', patterns: ['\\b(status|uptime|healthy|passing|failing|green|red)\\b'] },
   { module: 'excerpt-window', when: 'quotes a passage from a doc, README or article', patterns: ['\\b(readme|docs?|documentation|article|the paper)\\b'] },
+  { module: 'page-scroll', lanes: ['footage-led'], when: 'talks through a page, article or screenshot they supply (assets/… image and its size): the page scrolls to each passage and marks it on the word; the Notes presenter backdrop', patterns: ['\\b(this (article|page|post|screenshot)|it says|the notes|highlighted)\\b'] },
+  { module: 'reaction-clip', lanes: ['footage-led'], when: 'reacts to a clip the person supplied and may use (assets/… video, rights own|licensed|permission): it plays above them and freezes on each of their lines; never a downloaded clip', patterns: ['\\b(react(ing|ion)? to|this clip|watch this|stitch|duet)\\b'] },
   { module: 'audience-grid', when: 'speaks to several audiences or groups', patterns: ['\\bfor (developers|designers|teams|everyone|students)\\b', '\\bwhether you\\b'] },
   { module: 'focus-flow', when: 'picks one option from several', patterns: ['\\b(choose|pick|instead of|which one|options?)\\b'] },
   { module: 'photo-scene', lanes: ['motion', 'voiceover-motion'], when: 'sets a scene or mood with a real photo or clip (assets/… image or video, full bleed)', patterns: ['\\b(picture|imagine|out (in|on) the|on location|at the|scene|landscape|outdoors?|in the field)\\b'] },

@@ -36,8 +36,10 @@ export function editSpec(layout, energy) {
   for (const key of ['hook_window', 'gap_warn', 'gap_fail', 'max_still']) if (Number.isFinite(pace[key])) pace[key] = round(pace[key] * scale.seconds);
   if (Number.isFinite(pace.hook_events)) pace.hook_events = Math.max(1, pace.hook_events - scale.hook);
   // render: bands measured from the rendered pixels (still share, longest still, camera moves, big changes), read by the render's motion gate.
+  // scene_modules: the scene a style is built on (Notes presenter's page, Reaction's clip); the edit gate asks for one.
+  const modules = Array.isArray(layout.scene_modules) && layout.scene_modules.length ? { scene_modules: [...layout.scene_modules] } : {};
   // profile: the cadence profile the style's stories are gated against, where automatic choice would pick another.
-  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}) };
+  return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}), ...modules };
 }
 
 /**
@@ -89,6 +91,7 @@ export function applyEditingStyle(story, layout) {
  *   grammar     (error)   a grammar the editing style does not allow
  *   transition  (warning) a scene transition outside the style's set
  *   sound       (warning) no sound effects in a style that hits on every beat
+ *   scene-module (error)  none of the scenes the style is built on (scene_modules)
  */
 export function editFindings(resolved) {
   const spec = resolved?.meta?.edit;
@@ -102,6 +105,8 @@ export function editFindings(resolved) {
     const off = [...new Set((resolved.scenes ?? []).map((scene) => scene?.in?.type).filter((type) => type && type !== 'cut' && !transitions.includes(type)))];
     if (off.length) findings.push({ rule: 'transition', severity: 'warning', detail: `${off.join(', ')} ${off.length === 1 ? 'is' : 'are'} outside ${spec.id}'s transitions (${transitions.join(', ')})` });
   }
+  const needs = spec.scene_modules;
+  if (Array.isArray(needs) && needs.length && !(resolved.scenes ?? []).some((scene) => needs.includes(scene?.module))) findings.push({ rule: 'scene-module', severity: 'error', detail: `${spec.id} is built on a ${needs.join(' or ')} scene; this story has none` });
   if (spec.sound?.sfx === 'every-hit' && resolved.audio?.sound?.sfx_density === 0) findings.push({ rule: 'sound', severity: 'warning', detail: `${spec.id} puts a sound on every hit; this story turns sound effects off` });
   return findings;
 }
