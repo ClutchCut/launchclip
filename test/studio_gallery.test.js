@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
-import { catalogue, createSamples, presenterFile, sampleOptions } from "../src/studio/catalogue.js";
+import { RECIPES_DIR, catalogue, createSamples, presenterFile, sampleOptions } from "../src/studio/catalogue.js";
 import { LIVE_LIMIT, LivePool, liveLimits } from "../src/studio/pages/pool.js";
 import { DEFAULT_PREFS, PREFS_KEY, cleanPrefs, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "../src/studio/pages/prefs.js";
 
@@ -106,7 +106,7 @@ test("the catalogue covers the kit, and every piece has a preview or says why it
   for (const id of ["styles", "text", "backgrounds", "endcards", "characters", "fonts", "finish", "profiles"]) assert.ok(by[id].items.length > 4, id);
   assert.deepEqual(by.styles.items.map((item) => item.id), controls.styles.map((style) => style.id));
   for (const group of groups) for (const item of group.items) {
-    assert.ok(["frame", "strip", "audio", "none"].includes(item.sample.type), `${group.id}/${item.id}`);
+    assert.ok(["frame", "strip", "audio", "video", "none"].includes(item.sample.type), `${group.id}/${item.id}`);
     if (item.sample.type === "none") assert.ok(item.sample.why, `${group.id}/${item.id}`);
   }
   // Every sound can be heard when ffmpeg is there, music and ambience included; without it each says why.
@@ -127,10 +127,16 @@ test("formats come first: each recipe names a known format and editing style, fi
   for (const item of recipes) {
     assert.equal(item.tags.length, 2, `${item.id}: a format and an editing style`);
     assert.match(item.prompt, /^Make a \d+-second .+ video about .+/);
-    assert.equal(item.sample.type, "frame");
+    assert.ok(["frame", "video"].includes(item.sample.type));
+  }
+  // Every example scene fits its module's own rules, so no card ever shows a "Missing module" box.
+  const { validateModuleParams } = await import("@launchclip/core/module-schemas.mjs");
+  for (const item of recipes) {
+    const story = JSON.parse(await readFile(path.join(RECIPES_DIR, item.id, "story.json"), "utf8"));
+    for (const scene of story.scenes) assert.deepEqual(validateModuleParams(scene.module, scene.params), [], `${item.id}/${scene.id}`);
   }
   // Slang finds the planned editing style it means.
-  assert.ok(groups[0].items.find((item) => item.id === "layout-cutout-presenter").aliases.includes("greenscreen"));
+  assert.ok(groups[0].items.find((item) => item.id === "layout-notes-presenter").aliases.includes("article greenscreen"));
   const samples = await createSamples();
   t.after(() => samples.close());
   for (const item of recipes) assert.ok((await stat(await samples.file("recipe", `${item.id}.html`, await sampleOptions(new URLSearchParams("a=p"))))).size > 1000, item.id);

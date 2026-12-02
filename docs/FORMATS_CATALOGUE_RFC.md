@@ -183,6 +183,81 @@ normal case. The storyboard card shows the scene's layout.
 | Fully animated explainer | Animated explainer |
 | Reaction video | Reaction layout + Reaction format |
 
+### 4.2 The edit spec: cadence, busyness, motion and sound (decided 2026-12-02)
+
+A written rule does not make an agent follow it. The first starter examples
+showed this. They were written by hand with no camera, no sound and a flat
+background, and nothing stopped them. The kit already had every piece:
+
+- motion grammars (editorial, snappy, smooth, playful, documentary, cinematic);
+- feels (kinetic, snap, steady);
+- camera modes and zoom kicks;
+- transitions such as whip, push-blur and dot-wipe;
+- the sound kit, the pace bands and the pace check.
+
+What was missing was a binding. These were optional fields on a story, the
+pace bands were unmeasured seeds (a 1 s still allowed in motion graphics,
+about 20 changes a minute), and nothing tied them to the kind of video.
+
+**Cadence belongs to the editing style, not the format.** Motion graphics is
+fast whether it runs an A vs B or a Scale. The format only places the peaks:
+a denser hook, the key shot, the share beat. Length and platform scale it
+through `energy`.
+
+Each editing style carries an `edit` block in `kit/layouts/<id>.json`:
+
+```json
+"edit": {
+  "energy": "high",
+  "pace": { "per_min": {"min": 30, "target": 45, "max": 90}, "hook_window": 3, "hook_events": 4, "hook_ratio": 1.3, "gap_warn": 1.5, "gap_fail": 3, "max_still": 0.3, "cuts_on_beat": 0.6 },
+  "busyness": { "min_elements": 4, "type_sizes": 3, "background": "mesh" },
+  "motion": { "grammar": "snappy", "grammars": ["snappy", "playful", "smooth"], "feel": "kinetic", "camera": "cuts", "transitions": ["whip", "push-blur", "zoom"], "entrances": ["spring-scale-in"] },
+  "sound": { "sfx": "every-hit", "music": "house" }
+}
+```
+
+- **pace**: the pace check's own keys (`kit/core/cadence.mjs`), so the check
+  reads them unchanged. The values are for `high` energy. `balanced` and
+  `calm` loosen them: the rate falls to 0.75× and 0.5×, and the seconds grow
+  1.35× and 1.8×.
+- **busyness**: how much is on screen. This is the motion level (light,
+  balanced, full) under another name.
+- **motion**: the motion vocabulary. Bounce-in is the playful grammar's
+  overshoot. A slow push is the cinematic grammar with the steady feel. Motion
+  blur is push-blur. A roll is the camera's orbit. A brand style may change
+  the grammar only within `grammars`.
+- **sound**: effects on every hit, on accents or none, plus the music genre.
+
+A story names its style with `editing_style` (and, optionally, `energy`).
+This is a separate field from `layout`, which is the footage layout and a
+style pack's settings.
+
+**How agents are made to follow it**, strongest first:
+
+1. **The tool applies it, not the agent.** When a story loads
+   (`readProjectStory`), the spec fills what the story leaves open: grammar,
+   feel, camera, background, sound and the footage layout. A grammar outside
+   the style's range is replaced. The spec is stamped on `meta.edit`.
+   Leaving it out is no longer possible.
+2. **Checks block the work.** The pace check, on the plan and on the render,
+   uses the editing style's pace. The render check measures still frames from
+   the pixels against `max_still`. A new edit check reports a grammar outside
+   the range (error), transitions outside the vocabulary and sound turned off
+   (warnings). `launchclip edit-check <project>` runs both on the plan and
+   exits 1 on failure.
+3. **A hook stops the agent in Claude Code.** The plugin's Stop hook runs
+   `edit-check` on storyboards changed in the last three hours. A failing plan
+   blocks the end of the turn once, with the findings. It never blocks twice,
+   so nobody is trapped. Codex and other agents get the same check through the
+   CLI, and the skills tell them to run it.
+4. **An eval proves it.** The prompt-independence eval (§6) compares measured
+   pace between plain and expert prompts.
+
+Ownership: the numbers in each `edit` block come from measured reference reels
+(`launchclip profile measure`), never from taste alone. The first two,
+Motion graphics and Animated explainer, are tuned against a reference reel:
+under 2% still frames, no hold over about 0.1 s, a camera move about every 3 s.
+
 ## 5. Hooks (the first seconds, in three parts)
 
 The hook is three parts written together, not one line. The script writer
