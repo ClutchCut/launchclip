@@ -126,7 +126,8 @@ test("formats come first: each recipe names a known format and editing style, fi
   assert.ok(recipes.length >= 3);
   for (const item of recipes) {
     assert.equal(item.tags.length, 2, `${item.id}: a format and an editing style`);
-    assert.match(item.prompt, /^Make a \d+-second .+ video about .+/);
+    // The format itself, not the example's topic: it ends ready for one, and names its card.
+    assert.match(item.prompt, new RegExp(`^Make an? .+ video in the .+ format \\(format card: ${item.id}\\)\\. .+ About: $`));
     assert.ok(["frame", "video"].includes(item.sample.type));
   }
   // Every example scene fits its module's own rules, so no card ever shows a "Missing module" box.
