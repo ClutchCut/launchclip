@@ -10,11 +10,11 @@
   },
   "scenes": [
     { "id": "hook", "module": "hook-title", "start": 0, "end": 3.4,
-      "params": { "eyebrow": "One shoot", "headline": "Rent the camera or buy it?", "emphasis": [{ "text": "Rent", "at": 0.6 }, { "text": "buy", "at": 1.5 }], "kicker": "The answer flips at shoot four", "kickerAt": 2.3 } },
+      "params": { "eyebrow": "One shoot", "headline": "Rent the camera or buy it?", "emphasis": [{ "text": "Rent", "at": 0.6 }, { "text": "buy", "at": 1.5 }], "kicker": "Flips at shoot 4", "kickerAt": 2.3 } },
     { "id": "sides", "module": "compare", "start": 3.4, "end": 7.6,
       "params": { "left": { "title": "Rent", "items": ["$90 a weekend", "Latest body", "Return it Monday"] }, "right": { "title": "Buy", "items": ["$1,400 once", "Yours to learn", "Resale later"] }, "mode": "columns", "variant": "versus" } },
     { "id": "cost", "module": "coin-stack", "start": 7.6, "end": 11.4,
-      "params": { "title": "Cost after four shoots", "stacks": [{ "label": "Rent", "value": 360 }, { "label": "Buy", "value": 1400 }], "format": { "style": "currency" }, "per": 100, "highlight": 0, "callout": { "text": "Rent still wins", "stack": 0 }, "variant": "coins" } },
+      "params": { "title": "Cost after four shoots", "stacks": [{ "label": "Rent", "value": 360 }, { "label": "Buy", "value": 1400 }], "format": { "style": "currency" }, "per": 100, "highlight": 0, "callout": { "text": "Rent wins", "stack": 0 }, "variant": "coins" } },
     { "id": "table", "module": "comparison-table", "start": 11.4, "end": 15.8,
       "params": { "title": "One shoot? Rent", "columns": ["Rent", "Buy"], "rows": [{ "label": "Low upfront", "values": [true, false] }, { "label": "Practise at home", "values": [false, true] }, { "label": "Under 15 shoots", "values": ["$", "$$$"] }, { "label": "Newest gear", "values": [true, null] }], "highlight": 0, "variant": "scorecard" } },
     { "id": "verdict", "module": "compare", "start": 15.8, "end": 20,
