@@ -146,6 +146,12 @@ test('motion.feel.footage moves the recording and the cut-out with the scenes; w
   assert.ok(html.indexOf('lc-subject-media') > html.indexOf('id="lc-feel"'));
 });
 
+test('camera.kicks on a footage story need motion.feel.footage', () => {
+  const kicks = {camera: {kicks: [{at: 1}]}};
+  assert.match(errors(story(kicks)), /footage-led stories keep their base camera/);
+  assert.doesNotMatch(errors(story({...kicks, motion: {feel: {preset: 'kinetic', footage: true}}})), /camera\.kicks/);
+});
+
 test('layout check: the example passes; a missing matte fails the cutout rule', async () => {
   const report = await checkLayoutProject(EXAMPLE);
   assert.equal(report.status, 'passed', JSON.stringify(report.findings));

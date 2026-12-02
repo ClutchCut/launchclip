@@ -796,7 +796,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
     return null;
   };
   // Zoom kicks (kit/core/kinetic.mjs): seconds or narration anchors.
-  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, anchorField });
+  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, anchorField, footageFeel: story.motion?.feel?.footage === true });
   // Light (kit/core/lighting.mjs): layers and pulses, whose at is seconds or an anchor.
   validateLight(story.light, { err, anchorField });
   const timing = [];
@@ -1668,10 +1668,10 @@ function validateFeel(feel, err) {
   if (feel.spring !== undefined && !feelRange(feel.spring, 0, 0.6)) err("motion.feel.spring must be an overshoot between 0 and 0.6");
 }
 
-function validateKicks(kicks, { err, lane, anchorField }) {
+function validateKicks(kicks, { err, lane, anchorField, footageFeel = false }) {
   if (kicks === undefined || kicks === null) return;
   if (!Array.isArray(kicks)) { err("camera.kicks must be an array of {at, scale?, origin?}"); return; }
-  if (lane === "footage-led" && kicks.length) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes");
+  if (lane === "footage-led" && kicks.length && !footageFeel) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes (or set motion.feel.footage: true)");
   for (const [i, kick] of kicks.entries()) {
     const path = `camera.kicks[${i}]`;
     if (!isObject(kick)) { err(`${path} must be {at, scale?, origin?}`); continue; }
