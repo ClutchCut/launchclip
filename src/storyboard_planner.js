@@ -57,7 +57,7 @@ import { featuredPrompt, unusedFeatured } from "./asset_understanding.js";
 import { bareNotesLine, mediaNotesLine, snapMediaWindows } from "./inventory_notes.js";
 import { cardErrors, fitShotCallouts, hookErrors, hookTimingErrors, storyboardSeconds } from "./short_form_checks.js";
 import { layoutSpec, talkingHeadLayout } from "./talking_head_layout.js";
-import { abstractErrors, castFromDirection, characterErrors, characterShare, defaultExplainerCast, openingErrors } from "@launchclip/core/explainer.mjs";
+import { abstractErrors, castFromDirection, characterErrors, characterShare, defaultExplainerCast, fillExplainerPace, livelyCast, openingErrors } from "@launchclip/core/explainer.mjs";
 import { readingFindings } from "./direction_guardrails.js";
 import { storyboardOrderErrors } from "./list_order.js";
 import { visualDensityErrors } from "./visual_density.js";
@@ -206,7 +206,12 @@ export async function planStoryboard(options = {}) {
   let planStyle = style;
   if (wantsCast && !explainer) explainer = defaultCasting();
   // The explainer's cast is the story's, pinned like a bound one.
-  if (explainer) boundCast = explainer.cast;
+  if (explainer) {
+    explainer.cast = livelyCast(explainer.cast);
+    boundCast = explainer.cast;
+    if (direction?.cast) direction = { ...direction, cast: explainer.cast };
+    fixed.explainerPace = style ?? true;
+  }
   if (boundCast) {
     fixed.cast = boundCast;
     if (style) planStyle = { ...style, cast: { ...(style.cast ?? {}), members: boundCast.characters, ...(explainer ? { drawing_style: boundCast.style } : {}) } };
@@ -1188,6 +1193,8 @@ export function pinInputs(story, fixed) {
   if (fixed.lane === "footage-led") copy.base = fixed.base;
   else if (copy.base !== undefined && copy.base !== null) { warnings.push("base is only for the footage-led lane and has been removed"); copy.base = null; }
   if (copy.schema === undefined) copy.schema = "launchclip.story.v1";
+  // A character-led explainer moves and sounds like one unless the plan or its style says otherwise.
+  if (fixed.explainerPace) Object.assign(copy, fillExplainerPace(copy, fixed.explainerPace === true ? null : fixed.explainerPace));
   if (fixed.cast) {
     if (copy.cast !== undefined && JSON.stringify(copy.cast) !== JSON.stringify(fixed.cast)) warnings.push(fixed.bible ? "cast was changed by the model and has been reset to the show bible's cast: a plan cannot change who is in the story" : "cast was changed by the model and has been reset to the story's bound cast");
     copy.cast = JSON.parse(JSON.stringify(fixed.cast));

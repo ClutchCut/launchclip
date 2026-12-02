@@ -46,12 +46,15 @@ export const ACTING = Object.freeze({turn: 0.12, poseTween: 0.45, poseEase: 'pow
 //   lag           how far the head, forearms and hands trail the body
 //   blinks, darts, shifts   how often it blinks, its eyes dart, its weight shifts
 //   breath, breathRate      depth and speed of breathing
-const profile = values => Object.freeze({pace: 1, anticipation: 1, settle: 1, lag: 1, blinks: 1, darts: 1, shifts: 1, breath: 1, breathRate: 1, ...values});
+//   amplitude     size of the idle head, arm and body sway
+const profile = values => Object.freeze({pace: 1, anticipation: 1, settle: 1, lag: 1, blinks: 1, darts: 1, shifts: 1, breath: 1, breathRate: 1, amplitude: 1, ...values});
 export const ACTING_PROFILES = Object.freeze({
   default: profile({}),
   calm: profile({anticipation: 0.5, settle: 0.5, lag: 1.3, blinks: 0.7, darts: 0.5, shifts: 0.6, breath: 1.25, breathRate: 0.85}),
   bouncy: profile({pace: 0.88, anticipation: 1.7, settle: 1.8, lag: 1.4, blinks: 1.1, shifts: 1.3, breath: 1.5, breathRate: 1.1}),
-  nervous: profile({pace: 0.78, anticipation: 0.8, settle: 1.2, lag: 0.7, blinks: 1.8, darts: 2.4, shifts: 1.8, breath: 1.3, breathRate: 1.35})
+  nervous: profile({pace: 0.78, anticipation: 0.8, settle: 1.2, lag: 0.7, blinks: 1.8, darts: 2.4, shifts: 1.8, breath: 1.3, breathRate: 1.35}),
+  // A short-form host: about twice the idle movement of the default, quicker moves with more wind-up and follow-through.
+  lively: profile({pace: 0.8, anticipation: 1.6, settle: 1.6, lag: 1.3, blinks: 1.2, darts: 1.8, shifts: 2, breath: 1.8, breathRate: 1.3, amplitude: 2})
 });
 export const ACTING_PROFILE_NAMES = Object.freeze(Object.keys(ACTING_PROFILES));
 
@@ -165,10 +168,12 @@ export function poseChangeOps(ops, from, to, time, P = ACTING_PROFILES.default) 
 }
 
 // A small stable hash, so each character blinks on its own rhythm.
+// Ids that differ in one character (g-c0, g-c1) must land far apart, or a group sways in step.
 function phase(id) {
-  let h = 0;
-  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 997;
-  return h / 997;
+  let h = 2166136261;
+  for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
 /**
@@ -361,20 +366,21 @@ export function actingOps(ops, actor) {
   // Idle: breathing and a slow head sway for the whole scene.
   const p = phase(cid);
   swing(ops, [`${cid}-breath`], 'scaleY', start, end, rt(A.breath / P.breathRate), 1, rt(1 + A.breathDepth * P.breath));
-  swing(ops, [`${cid}-headidle`, `${cid}-hbidle`], 'rotation', start + p * 0.8, end, A.sway, 0, A.swayDeg);
+  // Each character sways on its own period too, so a group never moves in step.
+  swing(ops, [`${cid}-headidle`, `${cid}-hbidle`], 'rotation', start + p * 0.8, end, rt(A.sway * (0.85 + 0.3 * p)), 0, A.swayDeg * P.amplitude);
   // Idle arms and body (geometry.idleArms): each arm swings on its own
   // rhythm, so a figure drawn in lines never holds dead still. These move
   // wrappers inside the posed joints (armidle, foreidle), so a pose change
   // never fights them; they are absolute tweens, so any frame seeks alike.
   if (actor.geometry?.idleArms) {
-    swing(ops, [`${cid}-armidle-l`], 'rotation', start + p * 0.7, end, A.armSway, 0, A.armDeg);
-    swing(ops, [`${cid}-armidle-r`], 'rotation', start + 0.35 + p * 0.5, end, A.armSway * 1.13, 0, A.armDeg);
-    swing(ops, [`${cid}-foreidle-l`], 'rotation', start + 0.2 + p * 0.9, end, A.foreSway, 0, A.foreDeg);
-    swing(ops, [`${cid}-foreidle-r`], 'rotation', start + 0.6 + p * 0.4, end, A.foreSway * 1.09, 0, A.foreDeg);
+    swing(ops, [`${cid}-armidle-l`], 'rotation', start + p * 0.7, end, A.armSway, 0, A.armDeg * P.amplitude);
+    swing(ops, [`${cid}-armidle-r`], 'rotation', start + 0.35 + p * 0.5, end, A.armSway * 1.13, 0, A.armDeg * P.amplitude);
+    swing(ops, [`${cid}-foreidle-l`], 'rotation', start + 0.2 + p * 0.9, end, A.foreSway, 0, A.foreDeg * P.amplitude);
+    swing(ops, [`${cid}-foreidle-r`], 'rotation', start + 0.6 + p * 0.4, end, A.foreSway * 1.09, 0, A.foreDeg * P.amplitude);
     // The body leans out from upright, then sways side to side about it.
-    const half = A.bodySway / 2;
-    if (start + p + half <= end) tw(ops, `${cid}-breath`, rt(start + p), half, 'sine.out', {rotation: 0}, {rotation: A.bodyDeg});
-    swing(ops, [`${cid}-breath`], 'rotation', start + p + half, end, A.bodySway, A.bodyDeg, -A.bodyDeg);
+    const half = A.bodySway / 2, body = A.bodyDeg * P.amplitude;
+    if (start + p + half <= end) tw(ops, `${cid}-breath`, rt(start + p), half, 'sine.out', {rotation: 0}, {rotation: body});
+    swing(ops, [`${cid}-breath`], 'rotation', start + p + half, end, A.bodySway, body, -body);
   }
   // Blinks: irregular, with the odd double blink, and one as each big move starts.
   for (const t of blinkTimes(seed, start, end, P, moveBlinks)) {
@@ -468,7 +474,7 @@ export function shiftTimes(seed, start, end, P = ACTING_PROFILES.default) {
   for (let t = start + 0.7 + rand() * 1.5; ;) {
     const duration = 0.8 + rand() * 0.5;
     if (t + duration > end) break;
-    out.push({time: rt(t), duration: rt(duration), rotation: rt(side * A.shiftDeg * (0.6 + 0.4 * rand()) * Math.min(1.5, P.shifts))});
+    out.push({time: rt(t), duration: rt(duration), rotation: rt(side * A.shiftDeg * (0.6 + 0.4 * rand()) * Math.min(1.5, P.shifts) * P.amplitude)});
     side = -side;
     t += duration + (1.4 + rand() * 2.8) / P.shifts;
   }

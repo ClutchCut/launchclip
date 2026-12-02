@@ -276,3 +276,15 @@ test('a saved character takes its acting profile from the story cast entry that 
   assert.deepEqual(used, [{id: 'pip', from: 'pip'}]);
   assert.equal(resolveStoryCast(story).members.get('pip').acting, 'bouncy');
 });
+
+test('lively doubles the idle sway; a group of characters sways out of step', () => {
+  const peak = (ops, target) => Math.max(...ops.filter(op => op.target === target && op.to?.rotation !== undefined).map(op => Math.abs(op.to.rotation)));
+  const plain = acted([{time: 0, pose: 'stand', expression: 'happy'}]);
+  const lively = acted([{time: 0, pose: 'stand', expression: 'happy'}], {acting: 'lively'});
+  assert.equal(peak(lively, 'c-headidle'), 2 * peak(plain, 'c-headidle'));
+  // Ids one character apart (a scene's c0, c1, c2) start and repeat their sway at different times.
+  const sway = cid => { const ops = []; actingOps(ops, {...actor([{time: 0, pose: 'stand', expression: 'happy'}]), cid}); return ops.find(op => op.target === `${cid}-headidle`); };
+  const [a, b, c] = ['g-c0', 'g-c1', 'g-c2'].map(sway);
+  assert.equal(new Set([a.duration, b.duration, c.duration]).size, 3);
+  assert.ok(Math.abs(a.start - b.start) > 0.05 || Math.abs(b.start - c.start) > 0.05);
+});

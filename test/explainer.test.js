@@ -274,3 +274,15 @@ test("from the first real run: character scenes that share a character are joine
   const blink = { ...resolved(planned), scenes: resolved(planned).scenes.map((scene) => (scene.id === "rise" ? { ...scene, module: "concept-card", params: { text: "Gas", sub: "Lifts the whole loaf" }, end: scene.start + 1.7 } : scene.id === "tang" ? { ...scene, start: 14.15 + 1.7 } : scene)) };
   assert.match(planReadingErrors(blink).find((error) => error.includes("rise")), /a card needs at least 1\.2 s to be read; lengthen the scene, or drop it and give its 5 words to the scene before or after it/);
 });
+
+test("an explainer's cast acts lively and its plan takes the kinetic camera and dense sound unless set", async () => {
+  const { fillExplainerPace, livelyCast } = await import("@launchclip/core/explainer.mjs");
+  const cast = livelyCast({ style: "chibi", characters: [{ id: "a", kind: "blob" }, { id: "b", kind: "blob", acting: "calm" }, { id: "c", art: "assets/cast/c" }] });
+  assert.deepEqual(cast.characters.map((member) => member.acting), ["lively", "calm", undefined]);
+  const filled = fillExplainerPace({ scenes: [] });
+  assert.deepEqual([filled.motion.feel.preset, filled.motion.feel.kicks.scale, filled.audio.sfx_density], ["kinetic", 1.12, "high"]);
+  const own = fillExplainerPace({ motion: { feel: "steady" }, audio: { sfx_density: "low" } });
+  assert.deepEqual([own.motion.feel, own.audio.sfx_density], ["steady", "low"]);
+  const styled = fillExplainerPace({}, { motion: { feel: "snap" }, sound: { sfx_density: "normal" } });
+  assert.deepEqual(styled, {});
+});
