@@ -18,6 +18,7 @@ import { directionFileFor } from "./story_cli.js";
 import { profileForStory } from "./profile_store.js";
 import { resolveStyleV2 } from "./style_store.js";
 import { storyStyleRequest } from "@launchclip/core/style.mjs";
+import { loadEditingStyle } from "./editing_style.js";
 
 /** The storyboard file a project path or storyboard path names. */
 export async function storyFileOf(target) {
@@ -46,7 +47,9 @@ export async function runLongFormCommand(target, flags = {}) {
   const pack = request ? (await resolveStyleV2(request.name, { projectDir: storyDir })).pack : null;
   let profile = null;
   try { profile = profileForStory(story, { direction: map, style: pack, projectDir: storyDir }).profile; } catch { profile = null; }
-  const result = structureLongForm(story, { words, map, profile, segments: pack?.segments });
+  // A style whose footage is live (screen + camera) is composed whole: a split reset would squash it.
+  const editing = await loadEditingStyle(story.editing_style, { projectDir: storyDir });
+  const result = structureLongForm(story, { words, map, profile, segments: pack?.segments, layoutResets: editing?.edit?.live_base !== true });
   const check = validateStory(result.story);
   if (!check.ok) throw new Error(`the structured story is invalid:\n- ${check.errors.join("\n- ")}`);
   const duration = Number(result.story.format?.duration);
