@@ -88,6 +88,10 @@ test('HyperFrames places the panel footage and clips it per frame', async () => 
   const {html} = await compileStoryToHyperFrames(resolveStory(story()), {write: false});
   assert.match(html, /id="shot-media"[^>]*left:-64px;top:-64px;width:1208px;height:1088px/);
   assert.match(html, /inset\(5\.882% 5\.298% 5\.882% 5\.298%\)/);
+  // With the feel camera on, the wrapper holds the recording and the layout frame too (as Remotion's feel layer), so the frame never covers the scenes.
+  const {html: felt} = await compileStoryToHyperFrames(resolveStory(story({motion: {feel: 'kinetic'}})), {write: false});
+  const at = (pattern) => felt.search(pattern);
+  assert.ok(at(/id="lc-feel"/) >= 0 && at(/id="lc-feel"/) < at(/id="lc-layout-frame"/) && at(/id="lc-layout-frame"/) < at(/id="shot-media"/));
 });
 
 test('layout check: a split panel left empty for over a second is an error', () => {
