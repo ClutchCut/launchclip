@@ -184,6 +184,16 @@ export function patternIcons(story, icons = 'auto') {
 }
 
 /**
+ * A cutout presenter hides the room, so with ambient.background: true the
+ * story's background moves behind the presenter and the scenes, under
+ * everything, as world mode's fixed backdrop does.
+ */
+export function cutoutBackground(story) {
+  const layout = story?.layout;
+  return story?.lane === 'footage-led' && (layout?.id ?? layout) === 'cutout-presenter' && story?.ambient?.background === true;
+}
+
+/**
  * Whether a scene's plate draws the background. For blobs this is the
  * ambient field's rule (sceneAmbient().background, off at level "off"). Any
  * other kind is part of the look, so it draws at every level (level "off"
