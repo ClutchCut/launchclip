@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "case-study-paper",
+  "title": "One text tripled a bike shop's repeat customers",
+  "pitch": "One real-world example: the move, the numbers, the lesson.",
+  "format": "case-study",
+  "layout": "paper-diorama",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "bold-claim",
+    "text": "claim"
+  },
+  "profile": "paper-diorama",
+  "aspect": "9:16",
+  "duration": 30,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "how a bike shop won back its customers"
+  }
+}
