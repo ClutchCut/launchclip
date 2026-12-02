@@ -81,6 +81,8 @@ export function createRemotionRenderer(defaults = {}) {
       const { quality = "draft", concurrency } = opts;
       const args = ["render", entry, COMPOSITION_ID, path.resolve(outFile), ...sharedArgs(propsFile, project, browser(opts)), "--codec", "h264"];
       if (quality === "draft") args.push("--crf", "28", "--x264-preset", "veryfast");
+      // measure (launchclip measure): a fifth of the size and silent, only for the motion analysis.
+      if (quality === "measure") args.push("--scale", "0.2", "--muted", "--crf", "30", "--x264-preset", "ultrafast");
       if (concurrency != null && concurrency !== "auto") args.push("--concurrency", String(concurrency));
       return args;
     },

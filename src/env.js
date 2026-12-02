@@ -77,7 +77,7 @@ export function parseDotEnv(text, { native = true } = {}) {
 }
 
 // Commands whose first argument is a project or workspace directory.
-const PROJECT_COMMANDS = new Set(["finish", "voice", "layout-check", "edit-check", "cinematic-check", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "align", "motion-render", "music", "direct", "produce"]);
+const PROJECT_COMMANDS = new Set(["finish", "voice", "layout-check", "edit-check", "measure", "cinematic-check", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "align", "motion-render", "music", "direct", "produce"]);
 
 // How many parent directories above a project the .env walk visits.
 export const MAX_ENV_WALK = 6;
