@@ -399,3 +399,8 @@ test("point-fact: a list with no points warns; a script with no list is unaffect
   assert.equal(pointFacts(checkScript({ narration: DECKING })).length, 1);
   assert.deepEqual(pointFacts(checkScript({ narration: "Your invoices pile up every Friday. This tool sends them for you. Try it free today." })), []);
 });
+
+test("cta: a share line as the ending is a call to action", () => {
+  const script = "Save a thousand dollars at sixteen and never touch it. Every year, your interest earns its own interest. Send this to a friend who's sixteen.";
+  assert.ok(!ids(check(script), "errors").includes("cta-missing"), formatScriptCheck(check(script)));
+});

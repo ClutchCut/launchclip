@@ -362,7 +362,7 @@ it unchanged:
 \`audio.narration.voice\` is the narrator's voice. \`world\` is the bible's
 world (its kind and time): the cast then stands in that place, full frame,
 and not in a small room of its own. \`motion\` keeps the camera alive under
-people who stand and talk. With the seeded style from the quick path's
+people who stand and talk. With the style from the quick path's
 step 1, name it in \`style\` as [workflow.md](workflow.md) ("No style
 given") says, leave \`motion.grammar\` to it, and pass
 it to the bible too (\`bible freeze --pack <style>\`). Do not write a

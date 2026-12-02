@@ -25,7 +25,8 @@
     "package:smoke": "node ./scripts/package-smoke.js",
     "release:check": "npm run check && npm run package:smoke",
     "skills:sync": "node ./scripts/sync-skills.mjs",
-    "skills:check": "node ./scripts/sync-skills.mjs --check"
+    "skills:check": "node ./scripts/sync-skills.mjs --check",
+    "qa:time-to-storyboard": "node ./scripts/time-to-storyboard.mjs"
   },
   "keywords": [
     "video",

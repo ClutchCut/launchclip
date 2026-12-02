@@ -48,7 +48,10 @@ Work in this order:
    script longer than the duration allows, a figure, quote, rating or
    deadline that is not in the brief, a greeting or long first sentence, no
    single call to action at the end, a sentence over 25 words. Treat its
-   warnings as an editor's notes.
+   warnings as an editor's notes. Then do the self-check in
+   [script-formats.md](script-formats.md) ("Short videos"): read it as a
+   16-year-old who has never met the subject, at 2 s, at 10 s and line by
+   line, and rewrite every line where they would scroll, before any voice.
 2. **Measure it:** `launchclip voice <project>` (or
    `launchclip voice --text "..." --voice kokoro --speed 1.2` without a
    project). It synthesises the take (cached), writes `NARRATION.json`, and

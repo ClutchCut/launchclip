@@ -227,7 +227,14 @@ dialog::backdrop { background: #000000b0; backdrop-filter: blur(3px); }
 main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; padding: 18px 20px 60px; max-width: 1500px; margin: 0 auto; align-items: start; }
 .picker { max-width: 260px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .player { background: #050608; border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; display: grid; place-items: center; min-height: 240px; }
-.player video { display: block; max-width: 100%; max-height: min(64vh, 720px); background: #000; }
+.player { --ph: min(64vh, 720px); }
+.player video { display: block; max-width: 100%; max-height: var(--ph); background: #000; }
+.player iframe { display: block; border: 0; height: auto; background: #000; }
+.meta .times { color: var(--good); font-variant-numeric: tabular-nums; }
+.meta .badge { padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; }
+.approved { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; line-height: 1.6; }
+.approved strong { color: var(--good); }
+.approved code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; word-break: break-all; }
 .player .none { padding: 48px 20px; text-align: center; color: var(--dim); }
 .player .none code { display: inline-block; margin-top: 10px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; color: var(--text); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 2px 0; color: var(--dim); font-size: 13px; }
@@ -383,7 +390,7 @@ main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 2
 
   main.review { padding: 10px 12px calc(40px + env(safe-area-inset-bottom)); gap: 14px; }
   .review-page .bar { position: static; }
-  .player video { max-height: 58dvh; }
+  .player { --ph: 58dvh; }
   .meta strong { flex-basis: 100%; }
   .review-page .picker { max-width: 46vw; }
   .ruler span:nth-child(even) { display: none; }
@@ -406,6 +413,6 @@ main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 2
   .transport .btn { width: 48px; padding: 0; } .transport .btn svg { width: 16px; height: 16px; }
   .detail .info { overflow-y: auto; flex: 1; width: auto; padding-right: max(16px, env(safe-area-inset-right)); }
   main.review { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .player video { max-height: 78dvh; }
+  .player { --ph: 78dvh; }
 }
 @media (prefers-reduced-motion: reduce) { .media.wait::before, .tile:hover .strip { animation: none; } .tile { transition: none; } }

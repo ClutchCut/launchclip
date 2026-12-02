@@ -16,6 +16,7 @@
 // Pure ESM; imports only kit/core siblings. Canonical copy: kit/core/script-formats.mjs.
 
 import { LONG_FORM_SECONDS } from './long-form.mjs';
+import { HOOK_TEXT_MAX_WORDS } from './hook.mjs';
 
 export const SCRIPT_PLAN_VERSION = 'launchclip.script-plan.v1';
 export const SCRIPT_FORMAT_IDS = Object.freeze(['short-form', 'long-form', 'explainer', 'data-explainer', 'story', 'promo']);
@@ -463,6 +464,13 @@ export const SHORT_VIDEO_RULES = Object.freeze([
   'Over 30 s, keep them to the end: open a loop in the first quarter (a payoff promised for later: "the last one is the cheapest fix", "one fix I\'ll give you at the end") and close it before the call to action; put one pattern interrupt near the middle, a short line that reframes what came before. Open the next question before the last one closes: after the hook\'s promise is paid, at about 60–70% of the script, give the viewer a new reason to stay, so they never feel done before the end.',
   'Disarm the doubt: name to yourself the one reason this video gives a viewer to scroll ("this is an ad", "this needs skills I don\'t have", "this only works with a big budget", "I\'ve seen this") and answer it in a short aside where the doubt lands. One doubt, one line; skip it when none applies.',
   'No formula: before writing, put the core idea in ten words or fewer; if it takes more, it is not clear yet. If the script would still work with the subject swapped out, it is a template: rewrite it from what this viewer wants to know about this subject. Cut any line that is interesting but does not serve the hook\'s promise, however good it is.',
+  `Hook in three parts: the first 2 s are one picture, one spoken line of ${HOOK_MAX_WORDS} words or fewer and at most ${HOOK_TEXT_MAX_WORDS} on-screen words, all three pointing at the same concrete thing (the object, the number, the moment). The spoken line gives the viewer's stake ("you'd have three times more"), not the topic's definition or a setup ("Same thousand dollars. Same eight percent.").`,
+  'Follow the plan\'s beats in order, one idea per beat: each beat says one thing and shows one thing. A sentence that carries two numbers, two steps or a cause and its result is two sentences, or one of them goes.',
+  'Short spoken lines: most sentences 4 to 10 words, one breath each; a line the voice cannot say in one breath is two lines. Vary the length so the rhythm lands: a run of short lines, then one longer line that pays them off.',
+  'Earn every claim: the payoff and the last line may only claim what an earlier beat showed. "Time matters more than the rate" needs a beat that compares them; otherwise say what was shown.',
+  'End on the payoff, not a slogan: the last spoken line names the specific result or the one act, with its number or its when ("oil it every 12 months and it lasts 30 years"), never a motto ("Start small. Start now.").',
+  'The 16-year-old test: write for a sharp 16-year-old who has never met the subject. Every word is one they would say; any term they would not know is shown or explained in the same line; the stakes are ones they can feel (their own money, time, phone, first job), not only an adult\'s.',
+  'Self-check before you answer (before the voice is made): read the script top to bottom as that 16-year-old scrolling. At 2 s, do they know what this is and why it matters to them? At 10 s, have they learned one thing they did not know and been given a reason to stay? At every later line, would they keep watching? Rewrite each line where the answer is no, then check the hook\'s three parts still point at one thing.',
   'A call to action built into the story, never bolted on: when the plan names a comment keyword, end on it; otherwise give a reason to follow or save that follows from the last idea ("save this before your next build"). Never promise to send something the brief does not offer.'
 ]);
 
@@ -478,7 +486,7 @@ export function scriptRuleLines(plan = null) {
     `${sentences.rule} Hard maximum ${sentences.hard} words a sentence.`,
     'Write for the ear: contractions, "you", subject-verb-object order, no parentheses. Spell symbols as spoken ("per cent", not "%").',
     'Simplify spoken numbers ("4 in 10", not "43.7%") and keep to one number per sentence; the exact figure can go on screen.',
-    'Plain words: about grade 7 or below for consumers and cold audiences, grade 9 or below for business and technical buyers; define any harder word in the same line.',
+    'Plain words: about grade 7 or below for consumers and cold audiences (a 16-year-old who has never met the subject follows every line), grade 9 or below for business and technical buyers; define any harder word in the same line.',
     'Exactly one call to action, worded the same when spoken and when shown.',
     'No stock cadence: no "nobody checks", no "Not X. Y.", no "X. No Y.", no "here\'s the thing". Name the specific thing instead.',
     'Never invent facts: every number, name, customer, quote, rating, user count, price, deadline and guarantee must come from the brief, notes, assets or transcripts. No placeholder testimonials, no urgency or scarcity unless the brief gives a real deadline or limit. Illustrative numbers must be framed as examples. When the brief has no proof, use honest substitutes: a demo of the outcome, a plain product fact, "launching today".'

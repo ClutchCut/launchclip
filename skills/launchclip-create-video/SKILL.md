@@ -1,6 +1,6 @@
 ---
 name: launchclip-create-video
-description: Create an end-to-end cinematic HyperFrames video with the current subscription agent as the creative, editorial, and orchestration layer. Use when a user wants a high-quality portrait or landscape video, promo, explainer, product story, repository walkthrough, YouTube video, Short, Reel, or social clip from an idea, URL, repository, topic, brief, script, supplied media, a user-owned project style pack, or a downloaded HeyGen avatar while avoiding LaunchClip's metered model pipeline and not depending on HyperFrames plugin skills. Use the recorded-video direction workflow for existing footage; use a five-concept tournament and cinematic readiness gate for new stories. Preserve narration, develop motion and sound together, and verify the rendered result.
+description: Create an end-to-end cinematic HyperFrames video with the current subscription agent as the creative, editorial, and orchestration layer. Use when a user wants a high-quality portrait or landscape video, promo, explainer, product story, repository walkthrough, YouTube video, Short, Reel, or social clip from an idea, URL, repository, topic, brief, script, supplied media, a user-owned project style pack, or a downloaded HeyGen avatar while avoiding LaunchClip's metered model pipeline and not depending on HyperFrames plugin skills. Use the recorded-video direction workflow for existing footage. A new story goes storyboard first: a playable storyboard in the studio in about two minutes, rendered on approval; the five-concept tournament and cinematic readiness gate are for long-form or when asked. Preserve narration, develop motion and sound together, and verify the rendered result.
 ---
 
 # LaunchClip Create Video
@@ -11,117 +11,102 @@ HyperFrames tooling. Treat this skill as the agent-native counterpart to
 
 ## Quick path
 
-The minimum, in order, for a new story (a 30–60 s Short or promo). Every step
-names the reference that holds its detail; load a reference only when you
-reach its step. `launchclip <command> --help` prints any command's usage.
+The default is **storyboard first**: a one-line prompt reaches a playable
+storyboard in the studio in about two minutes, you hand over its link and
+stop, and you render only when the person approves. Details, a worked
+storyboard and the slips that cost time:
+[references/storyboard-first.md](references/storyboard-first.md).
+`launchclip <command> --help` prints any command's usage.
 
-The CLI equivalent with no agent session: `launchclip make "<prompt>"
-[--assets <dir>]` writes the script and storyboard with an API model (OpenAI
-or Anthropic key) and runs finish headlessly ("Make a video headlessly" in the
-launchclip-cli reference). Use it for a hands-off draft or with no agent
-subscription; use this skill for the bespoke, reviewed path below.
+**Headless, no review** ("just make it", "no need to show me", or no agent
+session): `launchclip make "<prompt>" [--assets <dir>]` writes the script and
+storyboard with an API model and runs finish ("Make a video headlessly" in the
+launchclip-cli reference). In a session with no key, run the steps below and
+go straight from 5 to the render.
 
-**Characters telling a story** (an animated short, a skit, people talking to
-each other) take the animation branch: after step 1, follow
-[references/animation.md](references/animation.md) in place of steps 2 to 4
-(`SCRIPT.json` with speakers, the frozen show bible `BIBLE.json`, the shot
-list, the animatic `ANIMATIC.json`), stop for the user after the bible and
-after the animatic, then rejoin at step 5. Headless:
-`launchclip make "<prompt>" --animation`.
+**Characters telling a story** (an animated short, a skit) take the animation
+branch: [references/animation.md](references/animation.md) (`SCRIPT.json` with
+speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
+after the animatic). Headless: `launchclip make "<prompt>" --animation`.
+**A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
+rules in docs/CAROUSELS_RFC.md.
 
-**A carousel or a single-image post** (slides, not a video):
-`launchclip carousel make "<brief>"` plans the slides, caption and alt text
-into `storyboard.json`, then renders, checks and exports per destination
-(`--help` lists the flags). After an edit, run
-`launchclip carousel render|check|export <project>`. Rules: docs/CAROUSELS_RFC.md.
-
-1. **Brief.** Ask at most three grouped questions (story, delivery, materials
-   and audio), default the rest, and write `BRIEF.md`, `EVIDENCE.md` and
-   `SOURCE.md` into the output project (`.launchclip/agent-<slug>`).
-   Details: [references/workflow.md](references/workflow.md) ("Conduct the
-   compact intake", "Freeze the brief and evidence"). Pointed at a SaaS
-   codebase? Record its key flows next with `launchclip demo record` ("Record
-   the product (demo autopilot)" in the same reference) and show them as
-   `product-demo` scenes. No style or brand given? Write the art-direction
-   constraints into `BRIEF.md` and generate a seeded style
-   (`launchclip style generate --project <project> --tone <tone>`; "No
-   style given" in [references/workflow.md](references/workflow.md)).
-2. **Concept and story.** A [skeleton](references/skeleton-library.md) and
-   `ANGLE.json`; five concepts judged in a fresh context → `CONCEPTS.json`;
-   an edited retention story → `STORY.json`; the narration on a
-   [script format](references/script-formats.md) → `SCRIPT.md`. Details:
-   [references/cinematic-production.md](references/cinematic-production.md).
-3. **Voice.** Put the script in `storyboard.json` `audio.narration`, run
-   `launchclip voice <project>` (local Kokoro, cached), and adjust the text or
-   `speed` until the measured take fits. It writes `NARRATION.json`; size
-   `format.duration` and the scenes to that take.
-4. **Direction map, then storyboard.** First write `DIRECTION.json` from
-   [references/direction-map.md](references/direction-map.md): every
-   narration line gets an intent and a treatment, aimed at the cadence
-   profile in [references/profiles.md](references/profiles.md). Then write
-   `storyboard.json` against it from
-   [references/storyboard-modules.md](references/storyboard-modules.md):
-   one catalogue module per scene, typed `in` transitions (the boundaries
-   `cinematic-check` reads), and scene starts and hits anchored to narration
-   words (`word:<text>`). Set `editing_style` (`launchclip layouts`)
-   for the pace. Check with `launchclip edit-check`, `launchclip story validate` (it checks the map too),
-   `launchclip layout-check` and `launchclip finish <project> --plan-only`,
-   which runs the direction and motion checks without rendering (`plan.checks.gates` in
-   `finish.json`). Also write `STORYBOARD.md`, `DESIGN.md` and
-   `QUALITY.md`. A story with characters follows the direction guardrails
-   ("Direction guardrails" in [references/workflow.md](references/workflow.md)):
-   - every map line with cast cues names its key `action`, and a cast scene
-     acts it with an acting cue toward a `target`;
-   - world furniture moves only with the camera;
-   - one copy of a person is on screen at a time;
-   - cards and the cast share the frame.
-   Hand-authoring HyperFrames HTML instead? Put
-   `data-launchclip-cinematic-contract="phase-2"` on the composition root and
-   follow "Author and repair" in
-   [references/workflow.md](references/workflow.md) and the runtime reference.
-5. **Candidates.** Render two opening candidates and two for one risky
-   transition, each from its own candidate project, with no paid calls:
-   `launchclip finish <candidate> --candidate <id> --into <project>
-   [--boundary <scene>]`. Score them from the pixels in
-   `qa/rendered-candidates.json` (`cinematic-check` requires four admissible
-   candidates). Details: "Render critical candidates" in
-   [references/cinematic-production.md](references/cinematic-production.md).
-6. **Draft.** Run
+1. **Start the clock.** Make `.launchclip/agent-<slug>` and run
+   `launchclip timings <project> --mark start`. Ask nothing a prompt already
+   answers; write a three-line `BRIEF.md` (topic, length and aspect, delivery).
+2. **Pick, don't deliberate.** One concept, not a tournament (the five-concept
+   tournament is for long-form or when asked). Editing style from the prompt
+   (`launchclip layouts`; a faceless video with no footage is
+   `motion-graphics`), format from the formats catalogue (a how-it-works
+   prompt is a breakdown). No style given: set `"style"` to the designed
+   theme that fits ("No style given" in the style reference); a seeded
+   style only when the user asks for a new look.
+3. **Script, once.** Write the narration in one pass (about 2.6 words a
+   second) straight into `storyboard.json` `audio.narration.text`; never
+   invent numbers or claims. Run the self-check in the script formats
+   reference (a 16-year-old at 2 s and 10 s) before the voice.
+4. **Voice.** `launchclip voice <project>` (local Kokoro, cached); set
+   `format.duration` to the take plus a short tail.
+5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a
+   beat ([references/storyboard-modules.md](references/storyboard-modules.md)),
+   `editing_style` set (it brings the pace, motion and sound), starts anchored
+   to words (`word:<text>`, `word:<text>#2` for a repeat). Run
+   `launchclip finish <project> --plan-only --music synth` (voice, captions,
+   music bed and SFX, the player; seconds, no render). It records the storyboard time.
+6. **Hand over, then stop.** If no studio serves this folder, start
+   `launchclip studio .` in the background. Give the person the link it
+   prints (`…/review?p=<project relative to the folder>`) and "storyboard in
+   Xm Ys" from `launchclip timings <project>`. Say what to do: play it, note
+   a scene, press **Approve → render**. End your turn. Plan checks that
+   failed (`plan.checks.failed` in `finish.json`) you name and fix after the
+   hand-over, as a plan change the page shows.
+7. **Notes.** `launchclip notes list <project>`; change the storyboard, run
+   `--plan-only` again (the page plays the new plan), answer each with
+   `launchclip notes done <id> --reply "..."`, and stop again. Before the
+   approval nothing renders: look with `launchclip stills <project>` ("Iterate
+   without a render" in the storyboard-first reference).
+8. **On approval** (the approval note, or "render it" in chat):
    `launchclip finish <project> --renderer hyperframes`
-   to render `renders/draft.mp4` with voice, captions, music, SFX, the −14 LUFS
-   master, `qa/temporal-evidence/manifest.json`, critic sheets and gates.
-   Fix one scene with
-   `--preview-scene <id>`, then `--scene <id>`. The gates include the
-   guardrails:
-   - physics, acting, lip-sync, ghosting, density and variety;
-   - caption legibility on the layout gate. Finish measures every caption line
-     on the frames, plates the ones that do not read and renders once more.
+   renders `renders/draft.mp4` with the −14 LUFS master and the gates (it
+   records the video time). A failing
+   guardrail names the fix; repair the storyboard, never the gate, and
+   re-render only that scene (`--scene <id>`), at most three passes. Deliver the review link to the video; `--quality high` only
+   once the person approves the draft.
 
-   A failing guardrail names the fix; repair the storyboard, never the gate.
-7. **Critic.** A fresh-context critic reviews `qa/critic-sheets/` and the
-   draft and writes `qa/critic.json`, citing every evidence ID it reviewed.
-   Repair the smallest responsible scene, at most three passes.
-8. **Gate.** Run
-   `launchclip cinematic-check <project> --renderer hyperframes --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
-   to write `CINEMATIC-READINESS.json`. Deliver it in the studio
-   (`launchclip studio .` in the background): give the link to this video. Render `--quality high` only once the user approves.
+**The full cinematic path** (long-form, a flagship, or when asked): `BRIEF.md`,
+`EVIDENCE.md` and `SOURCE.md` from
+[references/workflow.md](references/workflow.md); five concepts judged in a
+fresh context → `CONCEPTS.json`, `STORY.json`, `SCRIPT.md`
+([references/cinematic-production.md](references/cinematic-production.md));
+`launchclip voice` → `NARRATION.json`; `DIRECTION.json`
+([references/direction-map.md](references/direction-map.md)) then the
+storyboard from
+[references/storyboard-modules.md](references/storyboard-modules.md), with
+`STORYBOARD.md`, `DESIGN.md`, `QUALITY.md`, `AUDIO-MANIFEST.json`; the same
+storyboard stop; then candidates
+(`launchclip finish <candidate> --candidate <id> --into <project>`, scored in
+`qa/rendered-candidates.json`), the draft
+(`launchclip finish <project> --renderer hyperframes`, which writes
+`qa/temporal-evidence/manifest.json`), a fresh-context critic
+(`qa/critic.json`) and
+`launchclip cinematic-check <project> --renderer hyperframes --video renders/draft.mp4 --critique qa/critic.json --expect-audio`
+→ `CINEMATIC-READINESS.json`. Hand-authoring HTML? Put
+`data-launchclip-cinematic-contract="phase-2"` on the composition root and
+follow "Author and repair" in [references/workflow.md](references/workflow.md).
+Characters on screen follow "Direction guardrails" in
+[references/workflow.md](references/workflow.md).
 
 Essential rules:
 
 - Do not run `launchclip produce`, `creative-plan`, `direct-frames`,
   `production-critique` or `production-repair` (metered model stages); you are
-  the director and critic. Use `launchclip cinematic-check` as the local gate
-  (no model calls).
-- Never spend provider credits silently: ElevenLabs voice, music or SFX need
-  the user's explicit opt-in. With `ELEVENLABS_API_KEY` set, `finish` makes
-  ElevenLabs music by default (paid once, then locked), so pass
-  `--music synth` until the user opts in. Candidates use `finish --candidate`,
-  which never pays.
+  the director and critic. Use `launchclip cinematic-check` as the local gate.
+- Never spend provider credits silently: with `ELEVENLABS_API_KEY` set, pass
+  `--music synth` until the person opts in to paid music.
 - Supplied narration is authoritative; never invent capabilities, numbers or
   testimonials.
 - Catalogue modules first; bespoke code only for flagship work.
-- Never weaken a gate or mark an accidental overlap as intentional; report
-  `needs-repair` after three passes.
+- Never weaken a gate; report `needs-repair` after three passes.
 - Publish or upload nothing unless asked.
 
 ## Existing recordings

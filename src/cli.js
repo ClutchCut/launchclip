@@ -21,7 +21,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
+const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -439,6 +439,12 @@ export async function runCli(argv, io = {}) {
         ...(productionAdapters.finish ?? {})
       }).finally(restoreCache);
       stderr.write(`${progressLine({ stage: "finish", status: report.status, seconds: report.seconds })}\n`);
+      // The time to a playable storyboard, and to the video (src/timings.js); a partial render (a scene, a candidate) is neither.
+      if (report.status !== "failed") {
+        const whole = !flags.candidate && !flags.prototype && !flags.animatic && !flags.scene && !flags["preview-scene"] && !flags.chapter && !flags["stop-after"] && !flags.out;
+        const stage = flags["plan-only"] ? "storyboard" : whole ? "video" : null;
+        if (stage) await (await import("./timings.js")).markStage(path.resolve(firstArg), stage).catch(() => {});
+      }
       throwIfCostLimited(tracker);
       // --review: a vision model reviews the render (the staging review of an
       // animatic, else the critic); --retake: while it does not say ship, the
@@ -454,6 +460,15 @@ export async function runCli(argv, io = {}) {
         throw new Error(`launchclip finish failed at the ${failedStage?.name ?? "unknown"} stage: ${failedStage?.error ?? ""}`.trim());
       }
       return;
+    } else if (command === "stills") {
+      const { takeStills } = await import("./stills.js");
+      result = await takeStills(required(firstArg, "project path"), { at: flags.at, every: flags.every, out: flags.out, width: flags.width });
+      if (!flags.json) { stdout.write(`${result.files.length === 1 ? result.files[0] : result.out}: ${result.times.length} frames (${result.times.join(", ")} s) in ${result.seconds} s\n`); return; }
+    } else if (command === "timings") {
+      const { formatTimings, markStage, readTimings } = await import("./timings.js");
+      const project = path.resolve(required(firstArg, "project path"));
+      result = flags.mark ? await markStage(project, String(flags.mark)) : await readTimings(project);
+      if (!flags.json) { stdout.write(`${formatTimings(result) || (result.start ? `started ${result.start}` : "not timed yet (launchclip timings <project> --mark start)")}\n`); return; }
     } else if (command === "publish-manifest") {
       const { writePublishManifest } = await import("./publish_manifest.js");
       result = await writePublishManifest(required(firstArg, "project path"), { link: flags.link, utm: flags.utm, platforms: flags.platforms });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { designedThemes } from "../src/theme_pick.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -351,7 +352,7 @@ test("errors left after the one repair pass are a warning, not a failure", async
   }
 });
 
-test("a bare-prompt make uses a seeded style, keeps it on reruns, and --seed picks the look", async () => {
+test("a bare-prompt make uses a designed theme that fits, keeps it on reruns; \"surprise me\" and --seed generate a look", async () => {
   const assets = await assetsDir();
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-make-seed-"));
   try {
@@ -362,24 +363,29 @@ test("a bare-prompt make uses a seeded style, keeps it on reruns, and --seed pic
     const adapters = { env: {}, client: model, inventory, finish: fakeFinish([]), notice: (line) => notices.push(line), clock: () => "2026-10-26T00:00:00.000Z" };
     const report = await runMake(PROMPT, { assets, voice: "test", music: "synth", cwd, out: "bare" }, adapters);
     assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
-    assert.equal(report.style.source, "generated");
-    assert.match(report.style.name, /^seed-[0-9a-f]{8}$/);
+    assert.equal(report.style.source, "theme");
+    assert.ok(designedThemes().has(report.style.name), report.style.name);
+    assert.ok(notices.some((line) => line.startsWith(`style: ${report.style.name} (`)), notices.join("\n"));
     const project = path.join(cwd, "bare");
-    const pack = JSON.parse(await readFile(path.join(project, ".launchclip", "styles", report.style.name, "style.json"), "utf8"));
-    assert.equal(pack.generated.seed, report.style.seed);
-    assert.equal(pack.generated.tone, "energetic", "the prompt's launch wording sets the tone");
-    assert.match(report.style.summary, new RegExp(`^seed ${report.style.seed} \\(`));
-    assert.ok(notices.includes(`style: ${report.style.summary}. Reroll with launchclip style reroll`), notices.join("\n"));
     const story = JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8"));
     assert.equal(story.style, report.style.name);
-    assert.deepEqual(story.brand, pack.brand);
-    assert.deepEqual(story.motion.grammar, pack.motion.grammar, "the pack's grammar wins over the planner's");
-    assert.deepEqual(story.overlays.find((overlay) => overlay.type === "captions").preset, pack.captions.preset);
 
     // A rerun keeps the project's look.
     const again = await runMake(PROMPT, { assets, voice: "test", music: "synth", cwd, out: "bare" }, adapters);
     assert.equal(again.style.name, report.style.name);
     assert.equal(again.stages.storyboard.status, "cached");
+
+    // Asking for a new look generates one from the prompt's tone.
+    const fresh = await runMake(`${PROMPT} Surprise me with the look.`, { assets, voice: "test", music: "synth", cwd, out: "fresh" }, adapters);
+    assert.equal(fresh.style.source, "generated");
+    assert.match(fresh.style.name, /^seed-[0-9a-f]{8}$/);
+    const pack = JSON.parse(await readFile(path.join(cwd, "fresh", ".launchclip", "styles", fresh.style.name, "style.json"), "utf8"));
+    assert.equal(pack.generated.seed, fresh.style.seed);
+    assert.equal(pack.generated.tone, "energetic", "the prompt's launch wording sets the tone");
+    assert.ok(notices.includes(`style: ${fresh.style.summary}. Reroll with launchclip style reroll`), notices.join("\n"));
+    const freshStory = JSON.parse(await readFile(path.join(cwd, "fresh", "storyboard.json"), "utf8"));
+    assert.deepEqual(freshStory.brand, pack.brand);
+    assert.deepEqual(freshStory.motion.grammar, pack.motion.grammar, "the pack's grammar wins over the planner's");
 
     // --seed picks exactly that look; --style and --seed together are refused.
     const seeded = await runMake(PROMPT, { assets, voice: "test", music: "synth", cwd, out: "seeded", seed: "7f3a91c2" }, adapters);

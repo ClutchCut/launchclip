@@ -1925,6 +1925,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip preview <project> --export <dir> [--media light|original] [--json] # write the player as a folder of static files for a host to serve or embed; its clips and soundtrack are made light for streaming unless --media original
   ```
 
+- `stills`: Frames of a planned video without a render. The live preview page (the one launchclip preview and the studio storyboard play; rebuilt when the plan changed) is loaded headless, its timeline set to each time, and the screen captured. --at lists seconds, --every steps through the video (every 2 s when neither is given). --out ending in .jpg or .png writes one contact sheet with each frame's time (qa/stills.jpg by default); any other --out is a folder of PNGs. --width is the pixels a frame (270 by default). No encode, no audio, no render slot: use it to look at a plan while it changes, and render once after the approval. Needs a planned project (finish --plan-only) and a Chromium.
+
+  ```text
+  launchclip stills <project> [--at 1,3.5] [--every 2] [--out qa/stills.jpg|<folder>] [--width 270] [--json] # frames of a planned video from its live page, with no render: a contact sheet or PNGs, in seconds
+  ```
+
+- `timings`: Show or record how long a video took, stage by stage, in .launchclip/timings.json: start (the prompt; the agent records it with --mark start), storyboard (the first finish --plan-only), approve (the first approval note) and video (the first whole render). --mark start begins a new run. The studio shows "storyboard in 1m 52s" from it.
+
+  ```text
+  launchclip timings <project> [--mark start|storyboard|approve|video] [--json] # how long the video took: start → storyboard → approve → video; finish --plan-only, an approval note and a whole render record their own stage
+  ```
+
 - `publish-manifest`: Write publish.json next to the video: the title and title options (from SCRIPT.json, else the storyboard), a description, hashtags, the CTA, aspect, duration, the video, the designed cover and any .srt/.vtt captions, and whether it fits each platform (YouTube Shorts, TikTok, Reels, YouTube, LinkedIn, X; App Store and Product Hunt on request). --link attaches a URL; --utm tags it per platform (utm_source=<platform>, utm_medium=video, utm_campaign=<campaign>). finish and make write it after every finished video.
 
   ```text
