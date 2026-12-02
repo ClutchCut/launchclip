@@ -53,9 +53,10 @@ export const SAMPLES = Object.freeze({
   'logo-sting': {name: 'Signal Lab', tagline: 'AI, explained weekly'},
   'subscribe-cta': {name: 'Signal Lab'},
   'channel-watermark': {name: 'Signal Lab'},
-  'hardware-world': {devices: [{id: 'hub', label: 'REST API', socket: {at: 1.6, host: 'mcp.example.dev'}}, {id: 'files', label: 'Files', size: 'small'}],
-    cables: [{device: 'hub', port: 0, at: 0.2, out: 1.8}, {device: 'hub', top: true, at: 2}, {device: 'files', port: 1, kind: 'live', from: 'right', at: 2.6}],
-    cards: [{id: 'meter', kind: 'counter', at: 0.8, out: 3.4, counter: {to: 5000, label: 'requests today'}}]},
+  'hardware-world': {devices: [{id: 'rack', form: 'rack', units: 3, label: 'RACK'}, {id: 'm1', form: 'mini', x: -1.4, z: 2.4}, {id: 'm2', form: 'mini', x: 0, z: 2.4, tone: 'primary'}, {id: 'm3', form: 'mini', x: 1.4, z: 2.4}],
+    trunks: [{to: ['m1', 'm2', 'm3'], kind: 'power', at: 0.3, dur: 0.8}],
+    cables: [{device: 'rack', port: 1, kind: 'primary', from: 'right', flow: 'out', at: 0.4, dur: 1}],
+    cards: [{id: 'term', kind: 'terminal', title: 'ops', near: 'rack', side: 'right', at: 1.2, lines: [{text: '$ agent send'}, {text: '403 unsigned', tone: 'error', highlight: true, at: 2}]}]},
   // Code evidence: real public changes in rogerchappel/launchclip, mapped by src/evidence/github.js.
   'repo-pr-card': {repo: 'rogerchappel/launchclip', number: 88, title: 'feat: select and rotate fit-for-purpose free OpenRouter models', state: 'merged', author: {login: 'rogerchappel', avatar: 'assets/evidence/avatars/rogerchappel.jpg'}, date: '2026-07-17', file: 'src/intake.js', additions: 6, deletions: 5,
     lines: ['-  const model = String(flags.model ?? env.OPENAI_VIDEO_MODEL ?? (modelPolicy === "quality" ? "gpt-5.6" : "gpt-5.6-terra")).trim();', '+  const modelProvider = modelPolicy === "free" ? "openrouter" : "openai";', '+  const model = String(flags.model ?? (modelPolicy === "free" ? "openrouter/free" : env.OPENAI_VIDEO_MODEL ?? (modelPolicy === "quality" ? "gpt-5.6" : "gpt-5.6-terra"))).trim();', '   const resources = [];'],

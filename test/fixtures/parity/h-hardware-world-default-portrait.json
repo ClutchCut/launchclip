@@ -34,49 +34,73 @@
         "params": {
           "devices": [
             {
-              "id": "hub",
-              "label": "REST API",
-              "socket": {
-                "at": 1.6,
-                "host": "mcp.example.dev"
-              }
+              "id": "rack",
+              "form": "rack",
+              "units": 3,
+              "label": "RACK"
             },
             {
-              "id": "files",
-              "label": "Files",
-              "size": "small"
+              "id": "m1",
+              "form": "mini",
+              "x": -1.4,
+              "z": 2.4
+            },
+            {
+              "id": "m2",
+              "form": "mini",
+              "x": 0,
+              "z": 2.4,
+              "tone": "primary"
+            },
+            {
+              "id": "m3",
+              "form": "mini",
+              "x": 1.4,
+              "z": 2.4
+            }
+          ],
+          "trunks": [
+            {
+              "to": [
+                "m1",
+                "m2",
+                "m3"
+              ],
+              "kind": "power",
+              "at": 0.3,
+              "dur": 0.8
             }
           ],
           "cables": [
             {
-              "device": "hub",
-              "port": 0,
-              "at": 0.2,
-              "out": 1.8
-            },
-            {
-              "device": "hub",
-              "top": true,
-              "at": 2
-            },
-            {
-              "device": "files",
+              "device": "rack",
               "port": 1,
-              "kind": "live",
+              "kind": "primary",
               "from": "right",
-              "at": 2.6
+              "flow": "out",
+              "at": 0.4,
+              "dur": 1
             }
           ],
           "cards": [
             {
-              "id": "meter",
-              "kind": "counter",
-              "at": 0.8,
-              "out": 3.4,
-              "counter": {
-                "to": 5000,
-                "label": "requests today"
-              }
+              "id": "term",
+              "kind": "terminal",
+              "title": "ops",
+              "near": "rack",
+              "side": "right",
+              "at": 1.2,
+              "lines": [
+                {
+                  "text": "$ agent send"
+                },
+                {
+                  "text": "403 unsigned",
+                  "tone": "error",
+                  "highlight": true,
+                  "at": 2
+                }
+              ]
             }
           ],
           "variant": "default"
