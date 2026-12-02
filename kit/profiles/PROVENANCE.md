@@ -27,6 +27,18 @@ Explainer motion: motion, 20–180 s.
 - References: 0
 - Note: Seed ranges, not measured: set conservatively wide from the RFC placeholders and the current gate floors until a reference set is measured with launchclip profile measure. Treat the bands as guard rails, not targets to tune to. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format.
 
+## hardware-explainer
+
+Hardware explainer: motion, 15–90 s, 9:16.
+
+- Provenance: measured (measured 2026-12-02T21:06:16.284Z)
+- References: 1
+- Note: Measured from 1 reference video (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds. One public faceless tech explainer short (9:16, 70 s, fetched at 360p): a single continuous 3D world of devices and cables with UI cut-outs standing in it, the camera travelling between them with one hard cut in 70 s; top-third captions built word by word with a selected key word, a corner logo, a mid-video subscribe prompt and a small character cameo. face_time is left out because the face probe reads the cartoon cameo as a presenter; text_hold_seconds because the captions are on screen the whole time. Measured at 360p, so the sharpness and soft-frame measures read softer than a 1080p render.
+
+| Source | Rights | Duration | SHA-256 |
+| --- | --- | --- | --- |
+| ref-01.mp4 | public-statistics | 69.632 s | `f70a88d89e4b` |
+
 ## paper-diorama
 
 Paper diorama reel: motion, 30–75 s, 9:16.

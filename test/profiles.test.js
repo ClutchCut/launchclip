@@ -16,7 +16,7 @@ import { runProfileCommand } from "../src/profile_cli.js";
 import { runStoryCommand } from "../src/story_cli.js";
 import { runCli } from "../src/cli.js";
 
-const SHIPPED = ["animated-explainer-reel", "explainer-motion", "paper-diorama", "podcast-clip", "product-demo", "short-motion", "short-talking-head", "split-screen-reel", "story-characters", "ui-explainer-reel", "ui-steady-reel", "youtube-long-form", "youtube-talking-head-launch"];
+const SHIPPED = ["animated-explainer-reel", "explainer-motion", "hardware-explainer", "paper-diorama", "podcast-clip", "product-demo", "short-motion", "short-talking-head", "split-screen-reel", "story-characters", "ui-explainer-reel", "ui-steady-reel", "youtube-long-form", "youtube-talking-head-launch"];
 const example = (name) => fileURLToPath(new URL(`../examples/story/${name}/storyboard.json`, import.meta.url));
 
 async function resolved(name) {
@@ -29,7 +29,7 @@ function seed(overrides = {}) {
 }
 
 // Profiles measured from references; the rest are seeds.
-const MEASURED = ["animated-explainer-reel", "paper-diorama", "ui-explainer-reel", "ui-steady-reel"];
+const MEASURED = ["animated-explainer-reel", "paper-diorama", "ui-explainer-reel", "ui-steady-reel", "hardware-explainer"];
 
 test("the six RFC profiles and story-characters ship as valid seed profiles", () => {
   const profiles = shippedProfiles();
@@ -117,6 +117,9 @@ test("profiles are selected by lane, aspect, duration and platform", () => {
   assert.equal(pick({ lane: "motion", aspect: "9:16", duration: 60, cast: true }), "story-characters");
   assert.equal(pick({ lane: "footage-led", format: { width: 1080, height: 1920, duration: 20 } }), "short-talking-head");
   assert.equal(pick({ id: "youtube-long-form", lane: "motion" }), "youtube-long-form", "an explicit id wins");
+  // A name-only profile is never picked by fit, even where it fits best.
+  assert.notEqual(pick({ lane: "voiceover-motion", aspect: "9:16", duration: 15 }), "hardware-explainer");
+  assert.equal(pick({ id: "hardware-explainer", lane: "voiceover-motion" }), "hardware-explainer");
 });
 
 test("profileForStory picks from the story, and a named profile wins", async () => {
