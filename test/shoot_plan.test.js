@@ -78,6 +78,7 @@ test("a filmed video may be captured as screen + camera, its scenes saying what 
   assert.deepEqual(checked.errors, []);
   assert.equal(checked.plan.videos[0].style, "screen-camera");
   assert.equal(checked.plan.videos[0].scenes[0].shows, "The calculator: type 500 kg");
+  assert.match(sheetMarkdown(shootSheet(checked.plan)), /On screen: The calculator: type 500 kg\n\n> Most people overfeed in winter\./);
   plan.videos[0].style = "motion-graphics";
   plan.videos[1].style = "screen-camera";
   plan.videos[0].scenes[1].shows = "";
