@@ -1,0 +1,272 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Hardware explainer: one socket instead of a cable per API",
+  "lane": "voiceover-motion",
+  "profile": "hardware-explainer",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 15,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0a0c0f",
+      "primary": "#3b82f6",
+      "accent": "#19e0c0",
+      "ink": "#0a0c0f",
+      "paper": "#f4f6f8"
+    },
+    "fonts": {
+      "display": "inter-tight",
+      "body": "inter",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "audio": {
+    "narration": {
+      "text": "Every app your agent touches needs its own cable. A different API, a different login, a different rate limit. Now there is one socket on top. Plug the agent in once, and every tool lights up. That is what MCP actually does.",
+      "provider": "kokoro"
+    }
+  },
+  "overlays": [
+    {
+      "type": "captions",
+      "preset": "selection-box",
+      "position": "top"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "world",
+      "module": "hardware-world",
+      "start": 0,
+      "end": 15,
+      "params": {
+        "devices": [
+          {
+            "id": "hub",
+            "label": "REST API",
+            "logo": {
+              "tiles": [
+                "primary",
+                "accent",
+                "paper"
+              ]
+            },
+            "socket": {
+              "at": 6.6,
+              "host": "mcp.example.dev"
+            }
+          },
+          {
+            "id": "files",
+            "at": 9.0,
+            "logo": {
+              "tiles": [
+                "primary",
+                "paper"
+              ]
+            }
+          },
+          {
+            "id": "calendar",
+            "at": 9.3,
+            "tone": "primary"
+          }
+        ],
+        "cables": [
+          {
+            "device": "hub",
+            "port": 0,
+            "at": 0.3,
+            "dur": 1.2,
+            "out": 6.0
+          },
+          {
+            "device": "hub",
+            "port": 1,
+            "at": 0.7,
+            "dur": 1.2,
+            "out": 6.2
+          },
+          {
+            "device": "hub",
+            "port": 2,
+            "at": 1.1,
+            "dur": 1.2,
+            "out": 6.4
+          },
+          {
+            "device": "hub",
+            "port": 3,
+            "at": 1.5,
+            "dur": 1.2,
+            "out": 6.6
+          },
+          {
+            "device": "hub",
+            "top": true,
+            "at": 8.0,
+            "dur": 1.5
+          },
+          {
+            "device": "files",
+            "port": 1,
+            "kind": "live",
+            "from": "right",
+            "at": 10.0,
+            "dur": 1.3
+          },
+          {
+            "device": "calendar",
+            "port": 1,
+            "kind": "live",
+            "from": "left",
+            "at": 10.4,
+            "dur": 1.3
+          }
+        ],
+        "cards": [
+          {
+            "id": "term",
+            "kind": "terminal",
+            "title": "inbox-agent",
+            "side": "left",
+            "at": 2.2,
+            "out": 6.2,
+            "lines": [
+              {
+                "text": "$ agent call calendar.api"
+              },
+              {
+                "text": "auth: token #4 of 9",
+                "tone": "muted"
+              },
+              {
+                "text": "429 rate limit exceeded",
+                "tone": "error",
+                "highlight": true,
+                "at": 4.6
+              }
+            ]
+          },
+          {
+            "id": "meter",
+            "kind": "counter",
+            "title": "Standard tier",
+            "side": "right",
+            "at": 4.4,
+            "out": 7.2,
+            "counter": {
+              "from": 42,
+              "to": 5000,
+              "label": "requests today",
+              "dur": 2.2
+            }
+          },
+          {
+            "id": "summary",
+            "kind": "window",
+            "title": "MCP server",
+            "side": "above",
+            "at": 11.8,
+            "lines": [
+              {
+                "text": "one protocol",
+                "bold": true
+              },
+              {
+                "text": "30 tools: search, send, reply"
+              },
+              {
+                "text": "every agent, one plug",
+                "highlight": true
+              }
+            ]
+          }
+        ],
+        "camera": [
+          {
+            "at": 0,
+            "on": "hub",
+            "distance": "mid",
+            "angle": -22
+          },
+          {
+            "at": 2.6,
+            "on": "term",
+            "distance": "mid",
+            "angle": -30
+          },
+          {
+            "at": 4.8,
+            "on": "meter",
+            "distance": "mid",
+            "angle": 28
+          },
+          {
+            "at": 6.9,
+            "on": "hub",
+            "distance": "close",
+            "angle": 8
+          },
+          {
+            "at": 9.6,
+            "on": "wide",
+            "distance": "wide",
+            "angle": -14
+          },
+          {
+            "at": 12.4,
+            "on": "summary",
+            "distance": "mid",
+            "angle": 18
+          },
+          {
+            "at": 15,
+            "on": "summary",
+            "distance": "close",
+            "angle": 26
+          }
+        ]
+      }
+    },
+    {
+      "id": "watermark",
+      "module": "channel-watermark",
+      "track": 2,
+      "start": 0,
+      "end": 15,
+      "params": {
+        "name": "Signal Lab"
+      }
+    },
+    {
+      "id": "subscribe",
+      "module": "subscribe-cta",
+      "track": 3,
+      "start": 5.2,
+      "end": 10.2,
+      "params": {
+        "name": "Signal Lab",
+        "variant": "compact"
+      }
+    },
+    {
+      "id": "host",
+      "module": "character-cameo",
+      "track": 4,
+      "start": 9.8,
+      "end": 13.4,
+      "params": {
+        "character": "maya",
+        "peek": true,
+        "side": "right",
+        "pose": "wave",
+        "expression": "happy"
+      }
+    }
+  ]
+}

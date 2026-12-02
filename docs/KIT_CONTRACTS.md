@@ -7702,6 +7702,49 @@ Parity fixtures: `test/fixtures/parity/h-layer-stack-default-*.json` (a
 storyboard, style and image stack in both aspects, sampled through the hook,
 the play, the explode, the snap and the seam).
 
+### Catalogue I: hardware world (`catalog-i-hardware.mjs`, `world3d.mjs`)
+
+`hardware-world` is the one WebGL module (`WEBGL_MODULES`): a full-frame lit
+three.js world of devices, cables and UI cut-out cards that one scene holds
+for a whole short, with captions and channel furniture on higher tracks.
+`resolve` writes a plan (`model.content.paint`); the frame-pure painter
+`paintWorld(THREE, canvas, plan, t)` in `kit/core/world3d.mjs` draws it in
+both renderers. Remotion calls it from `catalog/WorldCanvas.tsx`; HyperFrames
+inlines it as `WORLD_RUNTIME` beside three.js (`threeScript()`), only in a
+story that uses the module.
+
+Kept cheap so a 15 s 1080×1920 short renders in seconds on a GPU:
+
+- No shadow maps or post passes: contact shadows are radial decals, the glow
+  of a live cable is an additive halo tube, reflections come from one PMREM
+  of a small procedural room (no HDR file).
+- Cables are tubes along a cubic Bézier, grown with `drawRange`; cards are
+  canvas textures redrawn only when their text changes; the scene is built
+  once per plan and reused for every frame.
+- The camera is a centripetal Catmull-Rom spline through the shots, eased
+  out per segment and drifting, so it never rests. The lens is 42°
+  horizontal whatever the aspect.
+
+Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
+`swangle` (software, 0.5–3 s a frame) elsewhere; `LAUNCHCLIP_GL` overrides
+(`remotionGl` in `src/renderers/remotion_segments.js`).
+
+| Module | Params | Events | Motion |
+| --- | --- | --- | --- |
+| `hardware-world` | `devices` 1–6 `{id, size? hero · small, tone?, ports? 0–6, label? ≤ 18, logo?, socket? {at, host? ≤ 32}, at?, x?, z?}` (the first is the hero); `cables` ≤ 16 `{device, port? or top, kind? legacy · live, from?, at, dur? 0.4–4, out?}`; `cards` ≤ 6 `{kind window · terminal · counter · document, title?, lines? 1–7, counter?, near?, side?, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable) | build, seat, plug | Devices drop in over 0.55 s (back.out); a socket module seats and its rim glows; cables grow along their curve and plug in at `at + dur`, unplug at `out`; cards pop in facing the camera; the camera travels without stopping. Layout role `media`, `live`, occluded by anything |
+
+Captions over it: the `selection-box` preset (sentence case, top of frame,
+one key word per line in an editor selection box with corner handles). A
+host can peek in from the bottom corner: `character-cameo` with
+`peek: true` (wide shot, cut by the frame edge, no card or panel).
+
+Profile: `hardware-explainer` (measured from one public reference,
+`match.named`, so a story picks it with `"profile": "hardware-explainer"`
+and selection by fit never does).
+
+Parity fixtures: `test/fixtures/parity/h-hardware-world-default-*.json`.
+Example: `examples/story/hardware-explainer-9x16`.
+
 ### Motion titles (`catalog-h-text.mjs`)
 
 `motion-title` is a caption-independent title (it hides captions). Its

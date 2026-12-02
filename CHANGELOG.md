@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Hardware explainer
+
+- **A real 3D world**: the `hardware-world` scene draws lit devices, cables
+  that plug in (copper legacy ones, glowing live ones), a module dropping
+  into a socket and UI cards standing in the world, with a camera that never
+  stops. One three.js painter draws it in both renderers; a 15 s portrait
+  short renders in about 30 s on a Mac.
+- **Selection-box captions**: the key word of each line sits in an editor
+  selection box with corner handles.
+- **A peeking host**: `character-cameo` with `peek: true` rises from the
+  bottom corner, cut by the frame edge.
+- **`hardware-explainer` profile**, measured from a reference and used only
+  when a story names it (`match.named`).
+- Fixed: the compact `subscribe-cta` failed its own choreography check.
+
 ## 0.4.1 - 2026-12-03
 
 ### First video, faster
