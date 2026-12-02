@@ -9,7 +9,7 @@
 // it annotates. On a world plate both stay in the plate, in that order, and
 // ride the camera (story-compiler.mjs soleVideo).
 
-import {MEDIA_LAYOUTS, clipTimeline, clipView, setPropTimeline, setPropView, evidenceClipTimeline, evidenceClipView, photoSceneTimeline, photoSceneView, mediaLayoutTimeline, mediaLayoutView, productDemoTimeline, productDemoView} from '../core/catalog-d.mjs';
+import {MEDIA_LAYOUTS, clipTimeline, clipView, reactionClipTimeline, reactionClipView, setPropTimeline, setPropView, evidenceClipTimeline, evidenceClipView, photoSceneTimeline, photoSceneView, mediaLayoutTimeline, mediaLayoutView, productDemoTimeline, productDemoView} from '../core/catalog-d.mjs';
 import {gsapOwnedTransforms, opsToGsap, renderNode} from './catalog-b.mjs';
 
 /** {html: the <video>, overlay: the annotation layer, css, motion, events, layout}. */
@@ -117,11 +117,37 @@ export function emitMediaLayout(model) {
     overlay: renderNode(view.overlay, timed(model.track + 1, ` data-layout-allow-occlusion="true" data-module="${model.module}"`))};
 }
 
+/**
+ * reaction-clip: the window's shadow stays in the scene layer; each stretch's
+ * <video> (and, while it plays, an <audio> of the same stretch at the clip's
+ * volume) is hoisted to the root, timed to the stretch, a pause at the
+ * slowest playback rate; the overlay (ring, dim, pause badge, credit) is
+ * hoisted one z-index above.
+ */
+export function emitReactionClip(model) {
+  const raw = reactionClipView(model);
+  const c = model.content;
+  const media = [];
+  raw.videos.forEach((node, i) => {
+    const stretch = c.stretches[i];
+    const timing = {class: 'clip', 'data-start': stretch.start, 'data-duration': Math.round((stretch.end - stretch.start) * 1e6) / 1e6, 'data-media-start': stretch.sourceStart, 'data-track-index': model.track};
+    media.push({...node, attrs: {...node.attrs, ...timing, ...(stretch.rate === 1 ? {} : {'data-playback-rate': stretch.rate})}});
+    if (stretch.kind === 'play' && c.volume > 0) media.push({tag: 'audio', id: `${node.id}-audio`, attrs: {...timing, src: c.media.src, 'data-volume': c.volume}, children: []});
+  });
+  const frame = {tag: 'div', id: `${model.id}-frame`, style: {position: 'absolute', left: 0, top: 0, width: model.canvas.width, height: model.canvas.height}, children: [raw.base, ...media]};
+  const {view, ops} = gsapOwnedTransforms({frame, overlay: raw.overlay}, reactionClipTimeline(model), model.start);
+  const timed = (track, extra = '') => `class="clip" data-start="${model.start}" data-duration="${model.duration}" data-track-index="${track}"${extra}`;
+  return {css: `#${model.id}-overlay{pointer-events:none}`, motion: opsToGsap(ops).join('\n'), events: model.events.map(event => ({...event})), layout: {...model.layout},
+    html: renderNode(view.frame, timed(model.track, ' data-module="reaction-clip"')),
+    overlay: renderNode(view.overlay, timed(model.track + 1, ' data-layout-allow-occlusion="true" data-module="reaction-clip"'))};
+}
+
 export const EMITTERS = {
   'product-demo': emitProductDemo,
   'photo-scene': emitPhotoScene,
   'set-prop': emitSetProp,
   'evidence-clip': emitEvidenceClip,
   clip: emitClip,
+  'reaction-clip': emitReactionClip,
   ...Object.fromEntries(MEDIA_LAYOUTS.map(def => [def.id, emitMediaLayout])),
 };

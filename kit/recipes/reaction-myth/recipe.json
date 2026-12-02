@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "reaction-myth",
+  "title": "Do you only use 10% of your brain?",
+  "pitch": "A clip says it, you stop it on every line and set it straight.",
+  "format": "myth-vs-fact",
+  "layout": "reaction",
+  "hook": {
+    "visual": "pattern-interrupt",
+    "spoken": "curiosity-gap",
+    "text": "label"
+  },
+  "profile": "short-talking-head",
+  "aspect": "9:16",
+  "duration": 22,
+  "capture": ["you, to camera, plain wall, one take", "the clip you react to, one you may use (yours, licensed, or with permission); LaunchClip never downloads one"],
+  "example": {
+    "story": "story.json",
+    "topic": "the 10% of your brain myth"
+  }
+}

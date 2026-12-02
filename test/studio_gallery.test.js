@@ -135,8 +135,8 @@ test("formats come first: each recipe names a known format and editing style, fi
     const story = JSON.parse(await readFile(path.join(RECIPES_DIR, item.id, "story.json"), "utf8"));
     for (const scene of story.scenes) assert.deepEqual(validateModuleParams(scene.module, scene.params), [], `${item.id}/${scene.id}`);
   }
-  // Slang finds the planned editing style it means.
-  assert.ok(groups[0].items.find((item) => item.id === "layout-notes-presenter").aliases.includes("article greenscreen"));
+  // Slang finds the editing style it means.
+  assert.ok(groups[0].items.find((item) => item.id === "notes-breakdown").aliases.includes("article greenscreen"));
   const samples = await createSamples();
   t.after(() => samples.close());
   for (const item of recipes) assert.ok((await stat(await samples.file("recipe", `${item.id}.html`, await sampleOptions(new URLSearchParams("a=p"))))).size > 1000, item.id);

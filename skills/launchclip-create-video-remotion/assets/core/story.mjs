@@ -1263,6 +1263,10 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
     });
     if (SPEAKING_MODULES.includes(scene.module)) scene.params = resolveCastAnchors(scene, (value, at) => resolve(value, `${path}.${at}`), words, storyCastIds(copy));
     if (scene.module === "ui-scene" && isObject(scene.params)) scene.params = resolveUiAnchors(scene.params, Number(scene.start), (value, at) => resolve(value, `${path}.${at}`));
+    // A page's marks and a reaction clip's pauses land on the words: anchors become seconds from the scene start.
+    for (const [module, list, keys] of TIMED_LISTS) if (scene.module === module && isObject(scene.params) && Array.isArray(scene.params[list])) {
+      scene.params = { ...scene.params, [list]: scene.params[list].map((entry, k) => isObject(entry) ? Object.fromEntries(Object.entries(entry).map(([key, value]) => [key, keys.includes(key) && typeof value === "string" ? Math.round((resolve(value, `${path}.params.${list}[${k}].${key}`) - Number(scene.start)) * 1000) / 1000 : value])) : entry) };
+    }
   });
   if (Array.isArray(copy.overlays)) copy.overlays.forEach((overlay, index) => {
     if (!isObject(overlay)) return;
@@ -1314,6 +1318,9 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
 // [...], markers[].at) may be a time anchor; anchors resolve to seconds from
 // the scene start, numbers are already scene times and stay as written.
 const UI_TIME_KEY = /^(at|out|[a-z][a-z0-9]*At)$/;
+
+// Scene params lists whose times may be word anchors: [module, list, keys].
+const TIMED_LISTS = Object.freeze([["page-scroll", "marks", ["at"]], ["reaction-clip", "pauses", ["at", "until"]]]);
 
 export function resolveUiAnchors(params, sceneStart, resolve) {
   const walk = (value, path, timed) => {
