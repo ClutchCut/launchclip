@@ -65,6 +65,20 @@
     "sound": {
       "sfx": "every-hit",
       "music": "synthwave"
+    },
+    "render": {
+      "still_share": {
+        "max": 0.03
+      },
+      "longest_still": {
+        "max": 0.3
+      },
+      "camera_moves_per_min": {
+        "min": 20
+      },
+      "big_changes_per_second": {
+        "min": 1
+      }
     }
   }
 }

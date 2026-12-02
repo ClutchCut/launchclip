@@ -1,0 +1,449 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "3 settings for a longer battery",
+  "lane": "footage-led",
+  "editing_style": "talking-head-edit",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 22.4,
+    "platform": "youtube-shorts"
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "module": "bar-word",
+      "track": 1,
+      "layer": "behind",
+      "start": 0,
+      "end": 2.6,
+      "params": {
+        "word": "3 SETTINGS",
+        "label": "for a longer battery",
+        "position": "upper",
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 0.06,
+          "event": "pop"
+        },
+        {
+          "at": 1.29,
+          "event": "pop"
+        },
+        {
+          "at": 2.096,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "module": "count-up",
+      "insert": true,
+      "start": 2.6,
+      "end": 5.5,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      },
+      "params": {
+        "value": 3,
+        "from": 0,
+        "prefix": "#",
+        "label": "Auto-brightness",
+        "hit": "both",
+        "countAt": 0.15,
+        "countDuration": 0.4,
+        "rect": {
+          "x": 80,
+          "y": 300,
+          "width": 860,
+          "height": 800
+        }
+      },
+      "hits": [
+        {
+          "at": 2.905,
+          "event": "pop"
+        },
+        {
+          "at": 0.06,
+          "event": "pop"
+        },
+        {
+          "at": 4.161,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "module": "bar-word",
+      "track": 1,
+      "layer": "behind",
+      "start": 5.5,
+      "end": 7.6,
+      "params": {
+        "word": "BIG DRAIN",
+        "label": "your screen",
+        "position": "upper",
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 5.846,
+          "event": "pop"
+        },
+        {
+          "at": 6.846,
+          "event": "pop"
+        },
+        {
+          "at": 7.221,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "module": "count-up",
+      "insert": true,
+      "start": 7.6,
+      "end": 10.6,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.35,
+        "color": "#3cf2a0"
+      },
+      "params": {
+        "value": 2,
+        "from": 0,
+        "prefix": "#",
+        "label": "Background refresh",
+        "hit": "both",
+        "countAt": 0.15,
+        "countDuration": 0.4,
+        "rect": {
+          "x": 80,
+          "y": 300,
+          "width": 860,
+          "height": 800
+        }
+      },
+      "hits": [
+        {
+          "at": 7.951,
+          "event": "pop"
+        },
+        {
+          "at": 8.909,
+          "event": "pop"
+        },
+        {
+          "at": 9.506,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "module": "sticker",
+      "track": 1,
+      "start": 10.6,
+      "end": 12.9,
+      "params": {
+        "text": "chat apps only",
+        "tilt": -4,
+        "at": 0.5,
+        "rect": {
+          "x": 220,
+          "y": 815,
+          "width": 640,
+          "height": 320
+        }
+      },
+      "hits": [
+        {
+          "at": 10.666,
+          "event": "pop"
+        },
+        {
+          "at": 11.331,
+          "event": "pop"
+        },
+        {
+          "at": 12.086,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "skip",
+      "module": "bar-word",
+      "track": 1,
+      "layer": "behind",
+      "start": 12.9,
+      "end": 14.9,
+      "params": {
+        "word": "#1",
+        "label": "most people skip it",
+        "position": "upper",
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 2.905,
+          "event": "pop"
+        },
+        {
+          "at": 13.497,
+          "event": "pop"
+        },
+        {
+          "at": 13.988,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "n1",
+      "module": "count-up",
+      "insert": true,
+      "start": 14.6,
+      "end": 16.7,
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#3cf2a0",
+        "cover": 1
+      },
+      "params": {
+        "value": 1,
+        "from": 0,
+        "prefix": "#",
+        "label": "Dark mode",
+        "hit": "both",
+        "countAt": 0.15,
+        "countDuration": 0.4,
+        "rect": {
+          "x": 80,
+          "y": 300,
+          "width": 860,
+          "height": 800
+        }
+      },
+      "hits": [
+        {
+          "at": 14.686,
+          "event": "pop"
+        },
+        {
+          "at": 14.924,
+          "event": "pop"
+        },
+        {
+          "at": 16.067,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "black",
+      "module": "kinetic-words",
+      "insert": true,
+      "start": 16.7,
+      "end": 18.85,
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.3,
+        "color": "accent"
+      },
+      "params": {
+        "words": [
+          {
+            "text": "black pixels",
+            "at": 0.15
+          },
+          {
+            "text": "switched OFF",
+            "at": 1.2,
+            "emphasis": true
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 16.889,
+          "event": "pop"
+        },
+        {
+          "at": 17.149,
+          "event": "pop"
+        },
+        {
+          "at": 17.908,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "save",
+      "module": "bar-word",
+      "track": 1,
+      "layer": "behind",
+      "start": 20.05,
+      "end": 22.4,
+      "params": {
+        "word": "SAVE THIS",
+        "label": "before it dies again",
+        "position": "upper",
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 20.1,
+          "event": "pop"
+        },
+        {
+          "at": 21.09,
+          "event": "pop"
+        },
+        {
+          "at": 21.364,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "p-power",
+      "module": "punch-in",
+      "track": 2,
+      "start": 18.85,
+      "end": 20.05,
+      "params": {
+        "scale": 1.18,
+        "release": 0.3
+      },
+      "hits": [
+        {
+          "at": 19.438,
+          "event": "punch"
+        },
+        {
+          "at": 19.088,
+          "event": "pop"
+        }
+      ]
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#07131a",
+      "primary": "#3cf2a0",
+      "accent": "#ffb21e",
+      "ink": "#07131a",
+      "paper": "#f3f6f2"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 1,
+    "focus": {
+      "x": 0.5,
+      "y": 0.33
+    },
+    "subject": {
+      "mattes": [
+        {
+          "src": "assets/subject/0.000-30.000.webm",
+          "in": 0,
+          "out": 30,
+          "info": "assets/subject/0.000-30.000.json",
+          "plate": "assets/subject/0.000-30.000.plate.jpg"
+        }
+      ]
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.02,
+          1.04
+        ],
+        "shift": 0.015,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      },
+      "footage": true
+    }
+  },
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "primary"
+    }
+  },
+  "ambient": {
+    "background": true
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 0.06
+      },
+      {
+        "at": 2.1
+      },
+      {
+        "at": 4.16
+      },
+      {
+        "at": 5.85
+      },
+      {
+        "at": 7.95
+      },
+      {
+        "at": 10.67
+      },
+      {
+        "at": 13.5
+      },
+      {
+        "at": 16.07
+      },
+      {
+        "at": 17.91
+      },
+      {
+        "at": 20.1
+      }
+    ]
+  },
+  "notes": "Formats tab example: Talking head edit. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). Its recording and matte (a synthetic stand-in presenter, see PROVENANCE.md) are not copied here: the card plays example.mp4. No paid calls."
+}

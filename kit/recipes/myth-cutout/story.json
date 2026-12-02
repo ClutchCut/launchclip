@@ -1,0 +1,508 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Does cracking your knuckles cause arthritis?",
+  "lane": "footage-led",
+  "layout": "cutout-presenter",
+  "editing_style": "cutout-presenter",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 27.6,
+    "platform": "youtube-shorts"
+  },
+  "scenes": [
+    {
+      "id": "myth",
+      "module": "quote-card",
+      "start": 0,
+      "end": 2.4,
+      "params": {
+        "quote": "Stop cracking your knuckles. You'll get arthritis.",
+        "author": "Everyone's nan",
+        "variant": "pull",
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 0.534,
+          "event": "pop"
+        },
+        {
+          "at": 1.445,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "who",
+      "module": "kinetic-words",
+      "start": 2.4,
+      "end": 5.8,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Your nan.",
+            "at": 0.2
+          },
+          {
+            "text": "Your teacher.",
+            "at": 1.7,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 2.654,
+          "event": "pop"
+        },
+        {
+          "at": 4.341,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "wrong",
+      "module": "kinetic-words",
+      "start": 5.8,
+      "end": 6.6,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "words": [
+          {
+            "text": "WRONG",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 5.871,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "pop",
+      "module": "kinetic-words",
+      "start": 6.6,
+      "end": 10.65,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.3
+      },
+      "params": {
+        "words": [
+          {
+            "text": "That pop",
+            "at": 0.1
+          },
+          {
+            "text": "gas bubble",
+            "at": 1.3,
+            "emphasis": true
+          },
+          {
+            "text": "in the joint",
+            "at": 2.5
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 6.736,
+          "event": "pop"
+        },
+        {
+          "at": 7.731,
+          "event": "pop"
+        },
+        {
+          "at": 9.159,
+          "event": "pop"
+        },
+        {
+          "at": 10.208,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "module": "compare",
+      "start": 10.65,
+      "end": 15.35,
+      "in": {
+        "type": "whip",
+        "dur": 0.3
+      },
+      "params": {
+        "variant": "versus",
+        "left": {
+          "title": "Cracked",
+          "items": [
+            "one hand",
+            "60 years"
+          ]
+        },
+        "right": {
+          "title": "Never",
+          "items": [
+            "the other hand",
+            "60 years"
+          ]
+        },
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 10.936,
+          "event": "pop"
+        },
+        {
+          "at": 12.43,
+          "event": "pop"
+        },
+        {
+          "at": 13.495,
+          "event": "pop"
+        },
+        {
+          "at": 14.202,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "none",
+      "module": "count-up",
+      "start": 15.35,
+      "end": 18.15,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      },
+      "params": {
+        "value": 0,
+        "from": 60,
+        "suffix": " hands",
+        "label": "with arthritis",
+        "note": "Unger, 2009",
+        "countAt": 0.6,
+        "countDuration": 1.0,
+        "hit": "both",
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 16.156,
+          "event": "pop"
+        },
+        {
+          "at": 17.566,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "studies",
+      "module": "kinetic-words",
+      "start": 18.15,
+      "end": 21.25,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Bigger studies",
+            "at": 0.1
+          },
+          {
+            "text": "same answer",
+            "at": 1.0
+          },
+          {
+            "text": "NO LINK",
+            "at": 2.3,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 18.213,
+          "event": "pop"
+        },
+        {
+          "at": 18.493,
+          "event": "pop"
+        },
+        {
+          "at": 19.256,
+          "event": "pop"
+        },
+        {
+          "at": 20.71,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "away",
+      "module": "kinetic-words",
+      "start": 21.25,
+      "end": 24.6,
+      "in": {
+        "type": "panel-slide",
+        "dur": 0.3
+      },
+      "params": {
+        "words": [
+          {
+            "text": "Crack away",
+            "at": 0.3,
+            "emphasis": true
+          },
+          {
+            "text": "bubble",
+            "at": 2.0
+          },
+          {
+            "text": "not damage",
+            "at": 2.6,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 21.555,
+          "event": "pop"
+        },
+        {
+          "at": 21.815,
+          "event": "pop"
+        },
+        {
+          "at": 23.88,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "module": "hook-title",
+      "start": 24.6,
+      "end": 27.6,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "headline": "Send this to the one who says stop",
+        "emphasis": "stop",
+        "rect": {
+          "x": 80,
+          "y": 285,
+          "width": 860,
+          "height": 720
+        }
+      },
+      "track": 1,
+      "hits": [
+        {
+          "at": 24.718,
+          "event": "pop"
+        },
+        {
+          "at": 25.307,
+          "event": "pop"
+        },
+        {
+          "at": 26.458,
+          "event": "pop"
+        }
+      ]
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#0d0a1a",
+      "primary": "#ff4d6d",
+      "accent": "#5ef0c8",
+      "ink": "#0d0a1a",
+      "paper": "#f6f1ea"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 1,
+    "subject": {
+      "mattes": [
+        {
+          "src": "assets/subject/0.000-30.000.webm",
+          "in": 0,
+          "out": 30,
+          "info": "assets/subject/0.000-30.000.json",
+          "plate": "assets/subject/0.000-30.000.plate.jpg"
+        }
+      ]
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.02,
+          1.04
+        ],
+        "shift": 0.015,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      },
+      "footage": true
+    }
+  },
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "primary"
+    }
+  },
+  "frame": {
+    "sources": [
+      {
+        "text": "Unger 2009 (60-year one-hand study); Castellanos & Axelrod 1990; deSilva 2011",
+        "scene": "none"
+      }
+    ]
+  },
+  "ambient": {
+    "background": true
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 0.53
+      },
+      {
+        "at": 2.65
+      },
+      {
+        "at": 4.34
+      },
+      {
+        "at": 6.74
+      },
+      {
+        "at": 9.16
+      },
+      {
+        "at": 10.94
+      },
+      {
+        "at": 13.49
+      },
+      {
+        "at": 16.16
+      },
+      {
+        "at": 18.21
+      },
+      {
+        "at": 20.71
+      },
+      {
+        "at": 23.88
+      },
+      {
+        "at": 26.46
+      }
+    ]
+  },
+  "notes": "Formats tab example: Cutout presenter. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). Its recording and matte (a synthetic stand-in presenter, see PROVENANCE.md) are not copied here: the card plays example.mp4. No paid calls."
+}

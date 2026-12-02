@@ -29,7 +29,7 @@ import { CAMERA_STACK, resolveCamera, rideWorldPlates, backgroundFieldTiles, bac
 import { getEase } from '../core/motion.mjs';
 import { sceneBehaviour } from '../core/behaviours.mjs';
 import { ambientField, blobBackground, fieldTileTransform, blobStateAt, blobTweens, driftGsap, sceneDrift } from '../core/ambient.mjs';
-import { backgroundPlan, fieldStyle, layerCss, layerSvg, layerTweens, layoutFillClip, panelFillPlan, sceneBackground } from '../core/backgrounds.mjs';
+import { backgroundPlan, fieldStyle, layerCss, layerSvg, layerTweens, layoutFillClip, panelFillPlan, sceneBackground, cutoutBackground } from '../core/backgrounds.mjs';
 import { scenePlatePlan, scenePlateSpec, storyPlatePlan } from '../core/plates.mjs';
 import { LIGHT_OVER_ID, LIGHT_Z, lightLayerActive, lightLayerCss, lightPlan, lightTweens } from '../core/lighting.mjs';
 import { VFX_Z, vfxPlan } from '../core/vfx/plan.mjs';
@@ -272,7 +272,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   const covered = Boolean(backdrops?.segments.every((segment) => segment.plan));
   const stack = backdrops ? worldBackdropStack(backdrops, bg, allocate) : null;
   if (stack) cameraMotion.push(...stack.motion);
-  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, backdrop) : null;
+  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, backdrop) : !plan && backdrop && cutoutBackground(story) ? backdropLayer('cutout', 0, D, backdrop) : null;
   if (worldBackdrop) cameraMotion.push(...worldBackdrop.motion);
   // World mode: the light's under group sits fixed under the camera, in #lc-bg.
   const worldLight = plan?.mode === 'world' && light?.under.length ? lightLayers(light.under, 'world', 0, D) : null;
@@ -493,6 +493,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
     }
   }
 
+  if (!plan && cameraMotion.length) motion.push('// cutout backdrop', ...cameraMotion);
   if (plan) {
     motion.push(`// world camera (${plan.mode}, ${plan.grammar}): ${plan.moves.length} move(s)${plan.drift ? ', drift' : ''}${plan.parallax ? ', parallax' : ''}${plan.blurSamples.length ? ', motion blur' : ''}`);
     motion.push(...cameraMotion);
@@ -630,7 +631,8 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   }
 
   // Story feel (kit/core/kinetic.mjs): with motion.feel or camera.kicks, one
-  // wrapper (#lc-feel) around every scene and the world camera, under the
+  // wrapper (#lc-feel) around every scene and the world camera (and, with
+  // motion.feel.footage, the recording and the cut-out, as in Remotion), under the
   // dot wipes, the medium, the brand frame and the captions, drifts,
   // breathes and kicks, one tl.set per frame. Without, nothing changes. Over a
   // recording (a split screen) the wrapper also holds the base and the layout

@@ -796,7 +796,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
     return null;
   };
   // Zoom kicks (kit/core/kinetic.mjs): seconds or narration anchors.
-  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, split: storyLayout(story)?.id === SPLIT, anchorField });
+  if (isObject(story.camera)) validateKicks(story.camera.kicks, { err, lane: story.lane, split: storyLayout(story)?.id === SPLIT, anchorField, footageFeel: story.motion?.feel?.footage === true });
   // Light (kit/core/lighting.mjs): layers and pulses, whose at is seconds or an anchor.
   validateLight(story.light, { err, anchorField });
   const timing = [];
@@ -1648,7 +1648,8 @@ function validateFeel(feel, err) {
   if (feel === undefined || feel === null || feel === false) return;
   if (typeof feel === "string") { if (!STORY_FEELS.includes(feel)) err(`motion.feel must be one of ${STORY_FEELS.join(", ")} or {preset, ...overrides}`); return; }
   if (!isObject(feel)) { err("motion.feel must be a feel name or {preset, ...overrides}"); return; }
-  for (const key of Object.keys(feel)) if (!["preset", "ambient", "kicks", "spring"].includes(key)) err(`motion.feel.${key} is not supported (allowed: preset, ambient, kicks, spring)`);
+  for (const key of Object.keys(feel)) if (!["preset", "ambient", "kicks", "spring", "footage"].includes(key)) err(`motion.feel.${key} is not supported (allowed: preset, ambient, kicks, spring, footage)`);
+  if (feel.footage !== undefined && typeof feel.footage !== "boolean") err("motion.feel.footage must be true or false (true: the feel's camera moves a footage story's recording too)");
   if (feel.preset !== undefined && !STORY_FEELS.includes(feel.preset)) err(`motion.feel.preset must be one of ${STORY_FEELS.join(", ")}`);
   const ambient = feel.ambient;
   if (ambient !== undefined && ambient !== false) {
@@ -1677,10 +1678,10 @@ function validateFeel(feel, err) {
   if (feel.spring !== undefined && !feelRange(feel.spring, 0, 0.6)) err("motion.feel.spring must be an overshoot between 0 and 0.6");
 }
 
-function validateKicks(kicks, { err, lane, split = false, anchorField }) {
+function validateKicks(kicks, { err, lane, split = false, anchorField, footageFeel = false }) {
   if (kicks === undefined || kicks === null) return;
   if (!Array.isArray(kicks)) { err("camera.kicks must be an array of {at, scale?, origin?}"); return; }
-  if (lane === "footage-led" && kicks.length && !split) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes (and a split screen, which moves as one frame)");
+  if (lane === "footage-led" && kicks.length && !split && !footageFeel) err("camera.kicks: footage-led stories keep their base camera and punch-ins; zoom kicks are for motion lanes (and a split screen, which moves as one frame, or a story whose motion.feel sets footage: true)");
   for (const [i, kick] of kicks.entries()) {
     const path = `camera.kicks[${i}]`;
     if (!isObject(kick)) { err(`${path} must be {at, scale?, origin?}`); continue; }

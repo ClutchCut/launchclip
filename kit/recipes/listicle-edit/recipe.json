@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "listicle-edit",
+  "title": "3 settings for a longer battery",
+  "pitch": "Three tips counted down, cut between you and full-screen graphics.",
+  "format": "listicle",
+  "layout": "talking-head-edit",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "personal-stake",
+    "text": "label"
+  },
+  "profile": "short-talking-head",
+  "aspect": "9:16",
+  "duration": 23,
+  "capture": [
+    "you, to camera, one take"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "phone settings that make the battery last longer"
+  }
+}
