@@ -208,5 +208,44 @@
    "intensity": 1
   }
  },
+ "motion": {
+  "feel": {
+   "footage": true
+  }
+ },
+ "camera": {
+  "kicks": [
+   {
+    "at": 0.99
+   },
+   {
+    "at": 2.415
+   },
+   {
+    "at": 6.062
+   },
+   {
+    "at": 7.833
+   },
+   {
+    "at": 12.849
+   },
+   {
+    "at": 14.413
+   },
+   {
+    "at": 17.37
+   },
+   {
+    "at": 19.098
+   },
+   {
+    "at": 20.91
+   }
+  ]
+ },
+ "ambient": {
+  "background": true
+ },
  "notes": "Formats tab example: Reaction. example.mp4 is this story rendered by launchclip finish with a synthetic stand-in presenter, a LaunchClip-made clip to react to, the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration, media and captions left out). No paid calls."
 }
