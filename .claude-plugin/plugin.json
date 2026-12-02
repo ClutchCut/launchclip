@@ -1,6 +1,6 @@
 {
   "name": "launchclip",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Make short videos locally with your coding agent: launch videos, product demos and edits from one prompt, with a gallery of the library and a review page whose notes reach the agent.",
   "author": {
     "name": "Roger Chappel",
