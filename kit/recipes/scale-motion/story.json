@@ -379,18 +379,18 @@
       "preset": "kinetic",
       "ambient": {
         "scale": [
-          1.04,
-          1.08
+          1.0,
+          1.03
         ],
-        "shift": 0.02,
+        "shift": 0.006,
         "period": [
           2,
-          3
+          2.4
         ]
       },
       "kicks": {
         "auto": true,
-        "scale": 1.12,
+        "scale": 1.2,
         "gap": 1.1
       }
     }
@@ -459,15 +459,21 @@
     ]
   },
   "background": {
-    "kind": "flow-field",
+    "kind": "dot-grid",
     "params": {
       "intensity": 1,
       "speed": 2,
-      "lines": 400,
-      "scale": 0.8,
-      "color": "primary"
+      "color": "primary",
+      "density": 0.8
     }
   },
   "editing_style": "motion-graphics",
-  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls.",
+  "meta": {
+    "look": {
+      "background": "dot-grid",
+      "treatment": "punch-in",
+      "music": "acoustic-pluck"
+    }
+  }
 }
