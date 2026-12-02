@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generate the stand-in recording and its exact matte for examples/story/subject/.
 //
-//   node scripts/make-subject-example.mjs [--out examples/story/subject] [--duration 6] [--product] [--aspect 9:16|16:9] [--track]
+//   node scripts/make-subject-example.mjs [--out examples/story/subject] [--duration 6] [--product] [--aspect 9:16|16:9] [--track] [--talking]
 //
 // Writes, deterministically (no models, no network):
 //   assets/recording.mp4                  6 s 720x1280 30 fps: a still striped
@@ -12,6 +12,9 @@
 //                                         measured from that alpha
 //   assets/subject/0.000-6.000.plate.jpg  the room alone (the exact plate)
 //   assets/subject/0.000-6.000.contours.json  the traced outline per frame
+//
+// --talking moves the presenter as someone speaking does: a quicker sway and
+// a nod (the room still holds still).
 //
 // --aspect 16:9 draws a 1280x720 recording with the presenter in a medium
 // shot instead. --track also writes assets/subject/track.json
@@ -40,6 +43,7 @@ const out = path.resolve(ROOT, flag('--out', 'examples/story/subject'));
 const LANDSCAPE = flag('--aspect', '9:16') === '16:9';
 const W = LANDSCAPE ? 1280 : 720, H = LANDSCAPE ? 720 : 1280, FPS = 30, DURATION = Number(flag('--duration', 6));
 const FRAMES = FPS * DURATION;
+const TALKING = args.includes('--talking');
 const STATS_W = W / 4, STATS_H = H / 4;
 // The presenter's figure in px: 9:16 is the original example's; 16:9 is a
 // medium shot of the same figure.
@@ -52,9 +56,12 @@ const RANGE = `0.000-${DURATION.toFixed(3)}`;
 // soft edge: a round head, a neck and a torso with sloped shoulders.
 function presenter(x, y, index) {
   const F = FIGURE;
-  const sway = Math.sin((index / FPS) * 1.6) * F.sway;
+  const t = index / FPS;
+  // --talking: a quicker sway and a nod, the way someone moves while they speak.
+  const sway = TALKING ? Math.sin(t * 2.7) * F.sway * 1.4 + Math.sin(t * 6.1) * F.sway * 0.25 : Math.sin(t * 1.6) * F.sway;
+  const nod = TALKING ? Math.sin(t * 7.3) * F.headR * 0.08 * (0.6 + 0.4 * Math.sin(t * 1.3)) : 0;
   const cx = W / 2 + sway;
-  const head = 1.5 - (Math.hypot(x - cx, (y - F.headY) * 0.92) - F.headR);
+  const head = 1.5 - (Math.hypot(x - cx, (y - F.headY - nod) * 0.92) - F.headR);
   const neck = Math.min(1.5 - (Math.abs(x - cx) - F.neckW), 1.5 - (Math.abs(y - F.neckY) - F.neckH));
   const shoulder = F.shoulder + Math.max(0, Math.abs(x - cx) - F.slopeFrom) * 0.35;
   const torso = Math.min(1.5 - (Math.abs(x - cx) - F.torsoW), y - shoulder + 1.5);
