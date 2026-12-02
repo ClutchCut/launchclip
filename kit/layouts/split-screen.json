@@ -1,0 +1,19 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "split-screen",
+  "title": "Split screen",
+  "definition": "Two panels: you and the subject, or two things side by side.",
+  "aliases": [
+    "duo",
+    "side by side",
+    "collab"
+  ],
+  "needs": [
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "planned",
+  "profiles": []
+}
