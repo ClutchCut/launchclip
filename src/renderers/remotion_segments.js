@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { renderBudget } from "../capacity.js";
+import { mapLimit } from "../concurrency.js";
 import { browserWorks } from "./hyperframes_env.js";
 import { systemTempDir } from "../render_temp.js";
 
@@ -248,6 +249,22 @@ export function remotionMemoryOptions(budget = renderBudget()) {
  * openBrowser) is used and left open; without it one is opened and closed. Returns
  * {bundle: {cached, seconds}, segments: [{output, seconds}]}.
  */
+/** Tabs for the evidence stills, which render while the next video's render may be running. */
+export const STILL_TABS = 4;
+
+/**
+ * How many segments render side by side, and the tabs each gets. One
+ * segment's set-up and encode leave its tabs idle, so two at once keep them
+ * busy; the tabs are split between them, so the total stays the render's share
+ * (src/capacity.js). concurrency null or "auto": Remotion picks, one at a time.
+ */
+export function segmentLanes(count, concurrency) {
+  const total = Number(concurrency);
+  if (concurrency == null || concurrency === "auto" || !Number.isFinite(total)) return { lanes: 1, tabs: concurrency === "auto" ? "auto" : null };
+  const lanes = Math.max(1, Math.min(count, 2, Math.floor(total / 2)));
+  return { lanes, tabs: Math.max(1, Math.ceil(total / lanes)) };
+}
+
 export async function renderRemotionSegments({ entry, project, props, segments, kitHash, concurrency, bundleRoot, onSegment, logLevel = "error", browserExecutable = remotionBrowserExecutable(), memory = remotionMemoryOptions(), renderer = null, browser: shared = null }) {
   const { openBrowser, renderMedia, selectComposition } = renderer ?? await import("@remotion/renderer");
   const bundleStarted = performance.now();
@@ -258,7 +275,11 @@ export async function renderRemotionSegments({ entry, project, props, segments, 
   const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable });
   try {
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps: props, puppeteerInstance: browser, logLevel, ...memory });
-    for (const segment of segments) {
+    const { lanes, tabs } = segmentLanes(segments.length, concurrency);
+    // The frame cache is the render's too: split between the lanes.
+    const cache = memory.offthreadVideoCacheSizeInBytes;
+    const laneMemory = lanes > 1 && cache ? { ...memory, offthreadVideoCacheSizeInBytes: Math.floor(cache / lanes) } : memory;
+    await mapLimit(segments, lanes, async (segment, index) => {
       const started = performance.now();
       await mkdir(path.dirname(segment.output), { recursive: true });
       await renderMedia({
@@ -274,14 +295,14 @@ export async function renderRemotionSegments({ entry, project, props, segments, 
         overwrite: true,
         puppeteerInstance: browser,
         logLevel,
-        ...memory,
-        ...(concurrency != null && concurrency !== "auto" ? { concurrency: Number(concurrency) || concurrency } : {}),
+        ...laneMemory,
+        ...(tabs != null ? { concurrency: tabs } : {}),
         ffmpegOverride: ({ args }) => losslessArgs(args)
       });
       const seconds = (performance.now() - started) / 1000;
-      results.push({ output: segment.output, seconds });
+      results[index] = { output: segment.output, seconds };
       onSegment?.(segment, seconds);
-    }
+    });
   } finally {
     if (!shared) await browser.close({ silent: true }).catch(() => {});
   }
@@ -301,11 +322,12 @@ export async function renderRemotionStills({ entry, project, props, stills, kitH
   const browser = shared ?? await openBrowser("chrome", { logLevel, browserExecutable });
   try {
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps: props, puppeteerInstance: browser, logLevel, ...memory });
-    for (const still of stills) {
+    // Each still opens its own tab in the one browser; a few at once.
+    await mapLimit(stills, STILL_TABS, async (still) => {
       await mkdir(path.dirname(still.output), { recursive: true });
       await renderStill({ serveUrl, composition, inputProps: props, frame: still.frame, output: path.resolve(still.output), imageFormat: "png", overwrite: true, puppeteerInstance: browser, logLevel, ...memory });
       onStill?.(still);
-    }
+    });
   } finally {
     if (!shared) await browser.close({ silent: true }).catch(() => {});
   }

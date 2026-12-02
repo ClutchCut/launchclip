@@ -996,6 +996,11 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
       const entry = await runStage(ctx, definition);
       stages.push(entry);
       if (entry.status === "failed") failed = entry.name;
+      // The video is playable once mastered; evidence and gates follow.
+      else if (definition.name === "master") {
+        ctx.readySeconds = round3((adapters.now() - started) / 1000);
+        adapters.progress?.({ step: "master", ready: rel(project, out), seconds: ctx.readySeconds });
+      }
     }
     // A drive unplugged mid-render: one clear line, and no report written to a
     // folder that is gone. Finished stages are cached, so a rerun resumes.
@@ -1031,6 +1036,7 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
     await temp.release();
   }
   const report = buildReport(ctx, stages, { seconds: round3((adapters.now() - started) / 1000), failed });
+  if (ctx.readySeconds != null) report.ready_seconds = ctx.readySeconds;
   if (finished) report.publish = await finishPublish(ctx, report);
   await writeJson(path.join(project, PATHS.report), report);
   return report;
@@ -1732,6 +1738,8 @@ const STAGES = [
       return { inputHash: hashValue({ video: await fileHash(ctx.out), story: ctx.resolved, renderer: ctx.rendererName, script: await fileHash(SCRIPT.evidence) }), outputs: [PATHS.evidence] };
     },
     async run(ctx) {
+      // The gates' video measurements run beside the stills (they read only the video).
+      videoMeasures(ctx);
       const hyperframes = hyperframesInvocation([]);
       const result = await ctx.adapters.buildEvidence(ctx.project, {
         video: ctx.out,
@@ -2153,6 +2161,37 @@ async function defaultSideBySide(left, right, output) {
 // analysis of the final MP4, the temporal evidence manifest, and (when the
 // story names a style) style adherence (src/style_adherence.js).
 // pixels: false (--plan-only) leaves out every gate that reads the rendered video (RENDER_ONLY_GATES).
+/**
+ * The gate measurements that read only the delivered video (motion, audio,
+ * style), started together once per run: the evidence stage starts them
+ * beside its stills, and the gates await them. A failure surfaces in the gate
+ * that awaits it.
+ */
+function videoMeasures(ctx) {
+  if (ctx.measures) return ctx.measures;
+  const format = storyFormat(ctx.resolved);
+  const duration = Number(ctx.resolved.resolved?.duration ?? format.duration);
+  // Handled now, so a failure before its gate awaits it is not an unhandled rejection.
+  const start = (run) => { const promise = run(); promise.catch(() => {}); return promise; };
+  ctx.measures = {
+    motion: start(async () => {
+      // The motion floors are the cadence profile's bands (a locked-off talking
+      // head barely moves; a motion explainer must).
+      const { profile } = gateProfile(ctx.resolved, { direction: (await readProjectDirection(ctx.project)).map, style: await stylePack(ctx), project: ctx.project });
+      const motion = await ctx.adapters.motion(ctx.out, path.join(ctx.project, PATHS.motion), { expected: cinematicMotionExpectations({ duration, width: format.width, height: format.height, profile, render: ctx.resolved?.meta?.edit?.render ?? null }).expected });
+      return { profile, motion };
+    }),
+    audio: start(async () => {
+      const manifest = existsSync(path.join(ctx.project, PATHS.audioManifest)) ? path.join(ctx.project, PATHS.audioManifest) : null;
+      // The same music volume cinematic-check resolves, so the two gates agree.
+      const mixSettings = await resolveMusicMix(ctx.project, manifest, { soundDetails: ctx.state.stages?.sound?.details ?? null });
+      return { manifest, mixSettings, audio: await ctx.adapters.audio(ctx.out, manifest, { musicVolume: mixSettings.music_volume }) };
+    }),
+    style: ctx.style ? start(() => ctx.adapters.styleReference(ctx.out)) : null
+  };
+  return ctx.measures;
+}
+
 async function runGates(ctx, { pixels = true } = {}) {
   let renderMotion = null;
   const format = storyFormat(ctx.resolved);
@@ -2254,11 +2293,9 @@ async function runGates(ctx, { pixels = true } = {}) {
       ? { status: "skipped", reason: master.reason }
       : { status: master.loudness?.compliant ? "passed" : "failed", target: master.loudness?.target, output: master.loudness?.output, ...(master.loudness?.repairs?.length ? { repairs: master.loudness.repairs.length } : {}), ...(master.loudness?.compliant ? {} : { errors: [`the master is ${master.loudness?.output?.integrated_lufs} LUFS / ${master.loudness?.output?.true_peak_dbtp} dBTP${master.loudness?.repairs?.length ? ` after ${master.loudness.repairs.length} re-master${master.loudness.repairs.length === 1 ? "" : "s"}` : ""}; target ${LOUDNESS_TARGET.lufs} LUFS (within ${LOUDNESS_TOLERANCE_LU} LU), ≤ ${LOUDNESS_TARGET.tp} dBTP`] }) };
 
+  const measures = pixels ? videoMeasures(ctx) : null;
   if (pixels) try {
-    // The motion floors are the cadence profile's bands (a locked-off talking
-    // head barely moves; a motion explainer must).
-    const { profile } = gateProfile(ctx.resolved, { direction: (await readProjectDirection(ctx.project)).map, style: await stylePack(ctx), project: ctx.project });
-    const motion = await ctx.adapters.motion(ctx.out, path.join(ctx.project, PATHS.motion), { expected: cinematicMotionExpectations({ duration, width: format.width, height: format.height, profile, render: ctx.resolved?.meta?.edit?.render ?? null }).expected });
+    const { profile, motion } = await measures.motion;
     renderMotion = motion;
     // The absolute stillness measures, and the worst still spans with a
     // suggested fix each, so a director can act without opening the report.
@@ -2276,10 +2313,7 @@ async function runGates(ctx, { pixels = true } = {}) {
   }
 
   if (pixels) try {
-    const manifest = existsSync(path.join(ctx.project, PATHS.audioManifest)) ? path.join(ctx.project, PATHS.audioManifest) : null;
-    // The same music volume cinematic-check resolves, so the two gates agree.
-    const mixSettings = await resolveMusicMix(ctx.project, manifest, { soundDetails: ctx.state.stages?.sound?.details ?? null });
-    const audio = await ctx.adapters.audio(ctx.out, manifest, { musicVolume: mixSettings.music_volume });
+    const { manifest, mixSettings, audio } = await measures.audio;
     if (audio && typeof audio === "object") audio.mix_settings = mixSettings;
     await writeJson(path.join(ctx.project, PATHS.audio), audio);
     gates.audio = { status: audio?.quality?.ok ? "passed" : "failed", report: PATHS.audio, manifest: manifest ? PATHS.audioManifest : null, findings: (audio?.quality?.findings ?? []).slice(0, 12) };
@@ -2304,7 +2338,7 @@ async function runGates(ctx, { pixels = true } = {}) {
     try {
       const request = storyStyleRequest(ctx.story ?? ctx.resolved)?.name ?? ctx.style.name;
       const { pack } = await ctx.adapters.resolveStyle(ctx.style.file ?? request, { projectDir: ctx.project });
-      const measured = await ctx.adapters.styleReference(ctx.out);
+      const measured = await measures.style;
       // Cadence from the storyboard (and the direction map's sections), as the coverage gate counts it.
       const { map } = await readProjectDirection(ctx.project);
       const check = styleAdherence({ story: ctx.resolved, pack, measured, profile: await styleProfile(pack), cadence: storyCadence(ctx.resolved, { map, words: ctx.words ?? [] }) });
