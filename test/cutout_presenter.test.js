@@ -127,6 +127,15 @@ test('HyperFrames: the cut-out mounts over the behind scenes with the room hidde
   assert.match(html, /tl\.set\('\.lc-subject-media', \{"filter":"drop-shadow\(/);
 });
 
+test('a cutout with ambient.background draws the story background under everything, and only then', async () => {
+  const {resolved} = await readProjectStory(EXAMPLE);
+  const plain = (await compileStoryToHyperFrames(resolved, {write: false, sourceDir: EXAMPLE})).html;
+  assert.doesNotMatch(plain, /lc-bg-cutout/);
+  const moving = {...resolved, ambient: {background: true}, background: {kind: 'flow-field'}};
+  const {html} = await compileStoryToHyperFrames(moving, {write: false, sourceDir: EXAMPLE});
+  assert.match(html, /<div id="lc-bg"[^>]*><div id="lc-bg-field-cutout"/);
+});
+
 test('layout check: the example passes; a missing matte fails the cutout rule', async () => {
   const report = await checkLayoutProject(EXAMPLE);
   assert.equal(report.status, 'passed', JSON.stringify(report.findings));
