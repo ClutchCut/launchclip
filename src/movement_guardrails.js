@@ -36,6 +36,7 @@ import { grammarMotionFindings, sceneMotionFindings } from "@launchclip/core/mot
 import { storyLoopFindings } from "@launchclip/core/story-loop.mjs";
 import { vfxCueFindings } from "@launchclip/core/vfx/plan.mjs";
 import { renderedModels } from "./direction_guardrails.js";
+import { storyBase } from "@launchclip/core/story.mjs";
 
 // Thresholds (docs/DIRECTION_GUARDRAILS.md §7).
 export const MOVEMENT = Object.freeze({ step: 0.25, still: 3, shot: 10 });
@@ -149,6 +150,7 @@ export function frozenSpans(story, limit, { media = {} } = {}) {
 export function planEvents(story) {
   const { windows, entries } = renderedModels(story);
   const out = [], opaque = [];
+  if (liveBase(story)) opaque.push([0, Number(story?.resolved?.duration ?? story?.format?.duration) || 0]);
   for (const entry of windows.scenes) {
     out.push(entry.start, ...stateTimes(entry.scene));
     for (const tw of entry.tweens ?? []) if (tw.duration > 0) out.push(tw.at);
@@ -168,6 +170,9 @@ export function planEvents(story) {
   return { events: out.filter(Number.isFinite).sort((a, b) => a - b), opaque };
 }
 
+// An editing style whose footage base moves the whole time (edit.live_base).
+const liveBase = (story) => story?.meta?.edit?.live_base === true && Boolean(storyBase(story));
+
 // Where something moves: live motion (tweens, cameras, playing media) and the hold drift.
 function motionSpans(story, { media = {} } = {}) {
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration) || 0;
@@ -177,6 +182,7 @@ function motionSpans(story, { media = {} } = {}) {
   let feel = null;
   try { feel = resolveFeel(story); } catch { feel = null; }
   if (feel?.camera && feel.ambient && feel.ambient.mode !== "step") live.push([0, duration]);
+  if (liveBase(story)) live.push([0, duration]);
   for (const entry of windows.scenes) {
     for (const tw of entry.tweens) if (tw.duration > 0) live.push([tw.at, tw.at + tw.duration]);
     const model = entries.get(entry.id)?.model;
