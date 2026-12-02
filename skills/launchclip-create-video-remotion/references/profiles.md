@@ -166,12 +166,12 @@ Motion graphics (with or without a voiceover) for Shorts, Reels and TikTok.
 
 | Measure | p10 | p50 | p90 |
 | --- | --- | --- | --- |
-| shot_seconds | 0.6 | 1.6 | 3.5 |
-| visual_changes_per_min | 24 | 40 | 90 |
+| shot_seconds | 0.8 | 2 | 8 |
+| visual_changes_per_min | 6 | 28 | 60 |
 | coverage | 90% | 100% | 100% |
 | longest_undressed_seconds | — | 0 | 1 |
 | first_visual_seconds | — | 0 | 0.5 |
-| text_hold_seconds | 0.6 | 1.6 | 3.5 |
+| text_hold_seconds | 0.8 | 2.2 | 6 |
 | caption_words_on_screen | — | 3 | 6 |
 | flow_velocity_p90 | 2 | — | — |
 | hold_ratio | — | — | 80% |
