@@ -51,6 +51,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | still_share | share of frame pairs that barely change (mean change under 0.4 grey levels on a 72×128 grey grid at 30 fps) | p90 (a ceiling) |
 | longest_still_seconds | longest near-still run inside the video (a closing hold does not count) | p90 (a ceiling) |
 | camera_moves_per_min | whole-frame camera moves (shifts, pans, zooms) per minute | p10 (a floor) |
+| big_changes_per_second | frame pairs per second that change hard (mean change over 12 grey levels on the stillness grid): cuts, whips, slams | p10 (a floor) |
 | moving_sharpness_ratio | median sharpness (Laplacian variance) of moving frames (change over 3 grey levels) over that of held frames (under 0.4); under 1 means moves blur | p90 (a ceiling) |
 | soft_frame_share | share of frames softer than 35% of the held frames' median sharpness (defocused, blurred or hazed) | p10 (a floor) |
 | change_p99 | 99th-percentile single-frame change (mean absolute grey difference): how hard the hardest jumps are | p90 (a ceiling) |
@@ -165,22 +166,26 @@ Motion graphics (with or without a voiceover) for Shorts, Reels and TikTok.
 
 | Measure | p10 | p50 | p90 |
 | --- | --- | --- | --- |
-| shot_seconds | 0.8 | 2 | 8 |
-| visual_changes_per_min | 6 | 28 | 60 |
+| shot_seconds | 0.6 | 1.6 | 3.5 |
+| visual_changes_per_min | 24 | 40 | 90 |
 | coverage | 90% | 100% | 100% |
 | longest_undressed_seconds | — | 0 | 1 |
 | first_visual_seconds | — | 0 | 0.5 |
-| text_hold_seconds | 0.8 | 2.2 | 6 |
+| text_hold_seconds | 0.6 | 1.6 | 3.5 |
 | caption_words_on_screen | — | 3 | 6 |
 | flow_velocity_p90 | 2 | — | — |
 | hold_ratio | — | — | 80% |
 | motion_bursts_per_min | 20 | — | — |
 | change_energy_p50 | 0.35 | — | — |
 | first_motion_seconds | — | — | 0.35 |
-| hook_events | 3 | — | — |
+| hook_events | 4 | — | — |
 | hook_rate_ratio | 1.3 | — | — |
-| max_event_gap_seconds | — | — | 2.5 |
+| max_event_gap_seconds | — | — | 1.5 |
 | cuts_on_beat_ratio | 60% | — | — |
+| still_share | — | — | 2% |
+| longest_still_seconds | — | — | 0.3 |
+| camera_moves_per_min | 15 | 21 | 40 |
+| big_changes_per_second | 2 | 3 | — |
 
 ## short-talking-head
 

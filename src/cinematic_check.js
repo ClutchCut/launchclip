@@ -329,7 +329,7 @@ function mixResult(volume, source, manifest) {
  * flow_velocity_p90 and motion_bursts_per_min floors (p10), hold_ratio and
  * first_motion_seconds ceilings (p90), change_energy_p50 floor and
  * hook_events floor, still_share and longest_still_seconds ceilings (p90)
- * and camera_moves_per_min floor (p10; no default), and the look bands with
+ * and camera_moves_per_min and big_changes_per_second floors (p10; no default), and the look bands with
  * no default: moving_sharpness_ratio and change_p99 ceilings (p90),
  * soft_frame_share, top_light_ratio, midtone_share and burst_change_mean
  * floors (p10).
@@ -369,6 +369,7 @@ export function cinematicMotionExpectations({ duration, width, height, profile: 
       maximum_longest_still_seconds: band("longest_still_seconds", "p90", stillDefaults.longest_still_seconds),
       // Only a profile measured with camera moves holds a floor on them.
       minimum_camera_moves_per_minute: band("camera_moves_per_min", "p10", null),
+      minimum_big_changes_per_second: band("big_changes_per_second", "p10", null),
       // Twice the reference's busiest: a camera that reframes far more often than a measured reel pumps.
       maximum_camera_moves_per_minute: band("camera_moves_per_min", "p90", null) == null ? null : band("camera_moves_per_min", "p90", null) * 2,
       // The look (src/render_look_analysis.js): no default, so only a

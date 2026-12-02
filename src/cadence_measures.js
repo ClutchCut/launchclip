@@ -50,6 +50,7 @@ export function motionMeasures(motion) {
     still_share: numberOrNull(motion.motion?.still_share),
     longest_still_seconds: numberOrNull(motion.motion?.longest_still_seconds),
     camera_moves_per_min: numberOrNull(motion.motion?.camera_moves_per_minute),
+    big_changes_per_second: numberOrNull(motion.motion?.big_changes_per_second),
     moving_sharpness_ratio: numberOrNull(motion.look?.moving_sharpness_ratio),
     soft_frame_share: numberOrNull(motion.look?.soft_frame_share),
     change_p99: numberOrNull(motion.look?.change_p99),
