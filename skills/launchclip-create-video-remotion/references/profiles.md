@@ -18,6 +18,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | product-demo | demo-led | motion, voiceover-motion | any | 20–120 s | seed |
 | short-motion | motion | motion, voiceover-motion | 9:16 | 5–60 s | seed |
 | short-talking-head | footage-led | footage-led | 9:16 | 5–60 s | seed |
+| split-screen-reel | footage-led | footage-led | 9:16 | 5–60 s | seed |
 | story-characters | characters | motion, voiceover-motion | 16:9, 9:16 | 20–180 s | seed |
 | ui-explainer-reel | motion | motion, voiceover-motion | 9:16 | 30–75 s | measured |
 | ui-steady-reel | motion | style-named | 9:16 | 30–75 s | measured |
@@ -198,6 +199,32 @@ A presenter on camera, dressed with graphics, for Shorts, Reels and TikTok.
 | visual_changes_per_min | 10 | 22 | 45 |
 | coverage | 35% | 60% | 92% |
 | face_time | 35% | 55% | 85% |
+| longest_undressed_seconds | — | 4 | 8 |
+| first_visual_seconds | — | 0.5 | 1.5 |
+| text_hold_seconds | 0.8 | 2 | 5 |
+| caption_words_on_screen | — | 3 | 6 |
+| layout_changes_per_min | — | 2 | 10 |
+| subject_effect_share | — | 20% | 35% |
+| flow_velocity_p90 | 0 | 1.1 | 6 |
+| hold_ratio | — | — | 100% |
+| motion_bursts_per_min | 0 | — | — |
+| change_energy_p50 | 0 | — | — |
+| first_motion_seconds | — | — | 2 |
+| hook_events | 1 | — | — |
+| hook_rate_ratio | 1.2 | — | — |
+| max_event_gap_seconds | — | — | 6 |
+| cuts_on_beat_ratio | 40% | — | — |
+
+## split-screen-reel
+
+A presenter in one half and the subject in the other (or two things compared), for Shorts, Reels and TikTok.
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| shot_seconds | 0.8 | 2.2 | 5 |
+| visual_changes_per_min | 10 | 22 | 45 |
+| coverage | 60% | 85% | 100% |
+| face_time | 35% | 60% | 100% |
 | longest_undressed_seconds | — | 4 | 8 |
 | first_visual_seconds | — | 0.5 | 1.5 |
 | text_hold_seconds | 0.8 | 2 | 5 |
