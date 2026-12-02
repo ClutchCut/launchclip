@@ -18,7 +18,7 @@ import { unlinkSync } from "node:fs";
 import { mkdir, open, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { SLOT_KINDS, resolveSlots } from "./capacity.js";
+import { SLOT_KINDS, admitNow, resolveSlots } from "./capacity.js";
 import { pinnedHome } from "./state_dirs.js";
 
 const MUTEX = ".mutex";
@@ -86,7 +86,7 @@ export async function acquireSlot(kind, options = {}) {
   let said = null;
   try {
     for (;;) {
-      const outcome = await withMutex(dir, () => tryTake(dir, kind, count, entry, waiter));
+      const outcome = await withMutex(dir, () => tryTake(dir, kind, count, entry, waiter, options.admit ?? (env.LAUNCHCLIP_QUEUE_ADMIT === "off" ? () => ({ ok: true }) : admitNow)));
       if (outcome.file) {
         owned.add(outcome.file);
         const release = async () => {
@@ -95,7 +95,7 @@ export async function acquireSlot(kind, options = {}) {
         };
         return { kind, n: outcome.n, file: outcome.file, release };
       }
-      const line = waitingLine(kind, count, outcome.holders, outcome.ahead);
+      const line = `${waitingLine(kind, count, outcome.holders, outcome.ahead)}${outcome.busy ? `; holding back: ${outcome.busy}` : ""}`;
       if (line !== said) log(line);
       said = line;
       await sleep(pollMs);
@@ -108,12 +108,15 @@ export async function acquireSlot(kind, options = {}) {
 
 // Inside the mutex: clear stale locks and waiters, then take the lowest free
 // slot if this job is next in line.
-async function tryTake(dir, kind, count, entry, waiter) {
+async function tryTake(dir, kind, count, entry, waiter, admit) {
   const locks = await liveEntries(dir, (name) => name.startsWith(`${kind}-`) && name.endsWith(".lock"), { prune: true });
   const waiters = (await liveEntries(path.join(dir, "waiting"), (name) => name.startsWith(`${kind}-`) && name.endsWith(".json"), { prune: true })).sort((a, b) => a.name.localeCompare(b.name));
   const ahead = Math.max(0, waiters.findIndex((item) => item.file === waiter));
   const holders = locks.map((item) => item.data);
   if (locks.length >= count || ahead >= count - locks.length) return { holders, ahead };
+  // A free slot is taken only when the machine can carry one more right now (capacity.js admitNow).
+  const fits = admit(kind, locks.length);
+  if (!fits.ok) return { holders, ahead, busy: fits.why };
   const taken = new Set(locks.map((item) => item.data.n));
   let n = 1;
   while (taken.has(n)) n += 1;
