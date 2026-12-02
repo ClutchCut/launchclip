@@ -64,10 +64,9 @@ test("sync copies kit core into both skills and the Remotion kit into assets", a
     assert.equal(await readFile(path.join(remotion, "scripts/motion.mjs"), "utf8"), "export const ease = {};\n");
     assert.equal(await readFile(path.join(temp, "skills/launchclip-create-video/scripts/motion.mjs"), "utf8"), "export const ease = {};\n");
     for (const script of SHARED_SCRIPTS) {
-      assert.deepEqual(
-        await readFile(path.join(remotion, "scripts", script)),
-        await readFile(path.join(root, "skills/launchclip-create-video/scripts", script))
-      );
+      // Compared as bytes, reported by name: a failed deepEqual on two Buffers prints every byte of both files.
+      const same = (await readFile(path.join(remotion, "scripts", script))).equals(await readFile(path.join(root, "skills/launchclip-create-video/scripts", script)));
+      assert.ok(same, `scripts/${script} differs from skills/launchclip-create-video/scripts/${script}: npm run skills:sync`);
     }
     assert.deepEqual(syncSkills({ root: temp, check: true }).changed, []);
 

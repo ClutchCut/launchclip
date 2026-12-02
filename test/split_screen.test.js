@@ -16,6 +16,7 @@ import {storyboardMeasures} from '@launchclip/core/cadence.mjs';
 import {editSpec} from '@launchclip/core/edit-spec.mjs';
 import {resolveFeel} from '@launchclip/core/feel.mjs';
 import {splitFindings} from '../src/layout_check.js';
+import {readExamples} from '../src/studio/examples.js';
 import {densityGate} from '../src/direction_guardrails.js';
 import {profileForStory} from '../src/profile_store.js';
 
@@ -126,7 +127,8 @@ test('the starter recipe: Split screen × A vs B with its story and example', ()
   const sample = JSON.parse(readFileSync(join(RECIPE, recipe.example.story), 'utf8'));
   assert.deepEqual(validateStory(sample).errors, []);
   assert.equal(sample.layout, 'split-screen');
-  assert.ok(existsSync(join(RECIPE, 'example.mp4')));
+  // The example video lives on a GitHub release (kit/recipes/examples.json), not in git.
+  assert.ok(readExamples().videos['split-a-vs-b'], 'split-a-vs-b has a published example');
   assert.ok(existsSync(join(RECIPE, 'PROVENANCE.md')));
   assert.deepEqual(splitFindings(resolveStory(sample)), []);
 });
