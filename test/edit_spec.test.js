@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { applyEditingStyle, editFindings, editSpec } from "@launchclip/core/edit-spec.mjs";
+import { applyEditingStyle, chooseLook, editFindings, editSpec } from "@launchclip/core/edit-spec.mjs";
 import { feelErrors } from "@launchclip/core/feel.mjs";
 import { GRAMMAR_NAMES } from "@launchclip/core/grammar.mjs";
 import { STORY_CAMERA_MODES } from "@launchclip/core/story.mjs";
@@ -12,7 +12,7 @@ import { BACKGROUND_KINDS } from "@launchclip/core/backgrounds.mjs";
 import { MUSIC_GENRES, SOUND_PALETTES } from "@launchclip/core/sound/options.mjs";
 import { TEXT_EFFECTS } from "@launchclip/core/catalog-h-text.mjs";
 import { CADENCE_TARGETS } from "@launchclip/core/cadence.mjs";
-import { listEditingStyles, loadEditingStyle } from "../src/editing_style.js";
+import { listEditingStyles, loadEditingStyle, recentLooks } from "../src/editing_style.js";
 import { checkEditProject } from "../src/edit_check.js";
 import { readProjectStory } from "../src/story_loader.js";
 import { stopDecision } from "../hooks/edit-check.mjs";
@@ -45,6 +45,54 @@ test("applying an editing style fills what the story leaves open and replaces a 
   assert.ok(applied.some((entry) => entry.startsWith("motion.grammar (documentary")));
   // Allowed choices are kept.
   assert.equal(applyEditingStyle(story({ motion: { grammar: "playful" } }), LAYOUT).story.motion.grammar, "playful");
+});
+
+test("a style that lists backgrounds and camera treatments picks one of each per video, skips recent ones and keeps a pinned one", () => {
+  const treatments = [{ name: "drift", feel: "kinetic" }, { name: "snap", feel: "snap" }, { name: "world", feel: "steady", camera: "world" }];
+  const layout = { ...LAYOUT, edit: { ...LAYOUT.edit, busyness: { background: ["plasma", "rings", "cells"] }, motion: { ...LAYOUT.edit.motion, feel: undefined, camera: "cuts", treatments } } };
+  const titles = Array.from({ length: 12 }, (_, i) => `Video ${i}`);
+  const looks = titles.map((title) => chooseLook(layout, story({ title })));
+  assert.deepEqual(chooseLook(layout, story({ title: "Video 3" })), looks[3], "the same story always gets the same look");
+  assert.ok(new Set(looks.map((look) => look.background)).size > 1 && new Set(looks.map((look) => look.treatment.name)).size > 1, "different stories get different looks");
+  const fresh = chooseLook(layout, story({ title: "Video 3" }), { background: ["plasma", "rings"], treatment: ["drift", "snap"] });
+  assert.deepEqual([fresh.background, fresh.treatment.name], ["cells", "world"]);
+  const { story: out } = applyEditingStyle(story({ title: "Video 3" }), layout, { recent: { background: ["plasma", "rings"], treatment: ["drift", "snap"] } });
+  assert.deepEqual(out.background, { kind: "cells" });
+  assert.equal(out.motion.feel, "steady");
+  assert.equal(out.camera.mode, "world");
+  assert.deepEqual(out.meta.look, { background: "cells", treatment: "world", music: "house" });
+  // A pinned look wins over the pick; a story's own background is kept and recorded.
+  const pinned = applyEditingStyle(story({ title: "Video 3", meta: { look: { background: "rings", treatment: "snap" } } }), layout).story;
+  assert.deepEqual([pinned.background.kind, pinned.motion.feel, pinned.camera.mode], ["rings", "snap", "cuts"]);
+  assert.deepEqual(applyEditingStyle(story({ background: { kind: "mesh" } }), layout).story.meta.look.background, "mesh");
+  // Every recent one used: the pick falls back to the whole list.
+  assert.ok(["plasma", "rings", "cells"].includes(chooseLook(layout, story(), { background: ["plasma", "rings", "cells"] }).background));
+});
+
+test("a style's music list gives videos different genres, and the genre reaches the synth bed's settings", async () => {
+  const { soundSettings } = await import("../src/finish.js");
+  const { musicChoice } = await import("@launchclip/core/sound/music.mjs");
+  const layout = { ...LAYOUT, edit: { ...LAYOUT.edit, sound: { sfx: "every-hit", music: ["house", "synthwave", "chiptune"] } } };
+  const outs = Array.from({ length: 9 }, (_, i) => applyEditingStyle(story({ title: `Video ${i}` }), layout).story);
+  assert.ok(new Set(outs.map((out) => out.audio.sound.music.genre)).size > 1);
+  for (const out of outs) {
+    assert.equal(soundSettings(null, out).genre, out.audio.sound.music.genre, "finish reads the style's genre");
+    assert.equal(out.meta.look.music, out.audio.sound.music.genre);
+  }
+  assert.equal(applyEditingStyle(story({ title: "Video 1" }), layout, { recent: { music: ["house", "synthwave"] } }).story.audio.sound.music.genre, "chiptune");
+  // finish seeds the bed with the style's seed and the video's id: tempo, key or progression differ by video.
+  const beds = ["a", "b", "c", "d"].map((id) => JSON.stringify(musicChoice({ genre: "house" }, `launchclip|${id}`)));
+  assert.ok(new Set(beds).size > 1);
+});
+
+test("make's batch skips the looks the videos beside it used last", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "looks-"));
+  for (const [index, name, look] of [[1, "a", { background: "plasma", treatment: "drift" }], [2, "b", { background: "rings" }]]) {
+    await mkdir(path.join(root, name));
+    await writeFile(path.join(root, name, "storyboard.json"), JSON.stringify({ meta: { look } }));
+    await utimes(path.join(root, name, "storyboard.json"), index * 1000, index * 1000);
+  }
+  assert.deepEqual(await recentLooks(path.join(root, "c")), { background: ["rings", "plasma"], treatment: ["drift"], music: [] });
 });
 
 test("the edit gate names drift from the spec", () => {
@@ -92,12 +140,15 @@ test("every editing style's spec names only what the kit has", async () => {
     for (const key of Object.keys(edit.pace ?? {})) assert.ok(paceKeys.has(key), where(`pace.${key}`));
     const { motion = {}, sound = {}, busyness = {} } = edit;
     for (const grammar of [motion.grammar, ...(motion.grammars ?? [])].filter(Boolean)) assert.ok(GRAMMAR_NAMES.includes(grammar), where(grammar));
-    if (motion.feel) assert.deepEqual(feelErrors(motion.feel), [], where("motion.feel"));
-    if (motion.camera) assert.ok(STORY_CAMERA_MODES.includes(motion.camera), where(motion.camera));
+    for (const treatment of [{ name: "spec", feel: motion.feel, camera: motion.camera }, ...(motion.treatments ?? [])]) {
+      if (treatment.feel) assert.deepEqual(feelErrors(treatment.feel), [], where(`motion.feel ${treatment.name}`));
+      if (treatment.camera) assert.ok(STORY_CAMERA_MODES.includes(treatment.camera), where(treatment.camera));
+    }
+    assert.equal(new Set((motion.treatments ?? []).map((treatment) => treatment.name)).size, (motion.treatments ?? []).length, where("treatment names"));
     for (const type of motion.transitions ?? []) assert.ok(TRANSITION_TYPES.includes(type), where(type));
     for (const name of motion.entrances ?? []) assert.ok(entrances.has(name), where(name));
-    if (busyness.background) assert.ok(BACKGROUND_KINDS.includes(busyness.background), where(busyness.background));
-    if (sound.music) assert.ok(MUSIC_GENRES.includes(sound.music), where(sound.music));
+    for (const kind of [busyness.background ?? []].flat()) assert.ok(BACKGROUND_KINDS.includes(kind), where(kind));
+    for (const genre of [sound.music ?? []].flat()) assert.ok(MUSIC_GENRES.includes(genre), where(genre));
     if (sound.palette) assert.ok(SOUND_PALETTES.includes(sound.palette), where(sound.palette));
     if (sound.sfx) assert.ok(["every-hit", "accents", "none"].includes(sound.sfx), where(sound.sfx));
   }

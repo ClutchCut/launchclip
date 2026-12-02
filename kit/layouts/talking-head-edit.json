@@ -81,11 +81,63 @@
         "per-character-rise",
         "mask-reveal-up",
         "short-slide-right"
+      ],
+      "treatments": [
+        {
+          "name": "kinetic-drift",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.02,
+                1.04
+              ],
+              "shift": 0.015,
+              "period": [
+                2,
+                3
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.12,
+              "gap": 1.6
+            },
+            "footage": true
+          }
+        },
+        {
+          "name": "punch-in",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.0,
+                1.03
+              ],
+              "shift": 0.006,
+              "period": [
+                2,
+                2.4
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.2,
+              "gap": 1.1
+            },
+            "footage": true
+          }
+        }
       ]
     },
     "sound": {
       "sfx": "every-hit",
-      "music": "house"
+      "music": [
+        "house",
+        "synthwave",
+        "cinematic-pulse"
+      ]
     },
     "render": {
       "still_share": {
