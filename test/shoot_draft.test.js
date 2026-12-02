@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { DRAFT_FILE, estimateWords, isDraft, draftVideo, retimeStory, retimeVideo, retimer } from "../src/shoot/draft.js";
+import { DRAFT_FILE, SCREEN_STAND_IN, estimateWords, isDraft, draftVideo, retimeStory, retimeVideo, retimer } from "../src/shoot/draft.js";
 import { ESTIMATE, PLAN_FILE } from "../src/shoot/plan.js";
 import { samplePlan } from "./helpers/shoot.js";
 
@@ -111,4 +111,22 @@ test("retimeStory leaves what has no time alone", () => {
   const words = [{ text: "a", start: 0, end: 1 }];
   const story = { scenes: [{ id: "x", module: "m" }], format: { duration: 2 } };
   assert.deepEqual(retimeStory(story, words, [{ text: "a", start: 1, end: 3 }]), { scenes: [{ id: "x", module: "m" }], format: { duration: 3.5 } });
+});
+
+test("a screen-camera video's stand-in is the whole look, and its brief says what each scene shows", async () => {
+  const dir = await block();
+  const plan = samplePlan();
+  const feed = plan.videos.find((video) => video.id === "feed");
+  feed.style = "screen-camera";
+  feed.scenes[0].shows = "The feed calculator, typing in a weight";
+  await writeFile(path.join(dir, PLAN_FILE), JSON.stringify(plan));
+  const composed = [];
+  const compose = async (options) => { composed.push(options); await writeFile(options.out, "composed stand-in"); };
+  await draftVideo(dir, "feed", { loop: () => assert.fail("a screen-camera stand-in is composed, not looped"), compose, env });
+  assert.equal(composed.length, 1);
+  assert.equal(composed[0].screen, SCREEN_STAND_IN);
+  assert.deepEqual([composed[0].loop, composed[0].draft, composed[0].out], [true, true, path.join(dir, "videos", "feed", "assets", "recording.mp4")]);
+  const brief = await readFile(path.join(dir, "videos", "feed", "assets", "brief.md"), "utf8");
+  assert.match(brief, /editing_style "screen-camera"/);
+  assert.match(brief, /on the screen: The feed calculator, typing in a weight/);
 });

@@ -69,3 +69,20 @@ test("the shot list films everything in one place together and keeps each scene'
   assert.equal(numberWord(21), "twenty-one");
   assert.equal(slateLine(12, 40), "video twelve, scene forty");
 });
+
+test("a filmed video may be captured as screen + camera, its scenes saying what is on the screen", () => {
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  plan.videos[0].scenes[0].shows = "The calculator: type 500 kg";
+  const checked = validatePlan(plan);
+  assert.deepEqual(checked.errors, []);
+  assert.equal(checked.plan.videos[0].style, "screen-camera");
+  assert.equal(checked.plan.videos[0].scenes[0].shows, "The calculator: type 500 kg");
+  plan.videos[0].style = "motion-graphics";
+  plan.videos[1].style = "screen-camera";
+  plan.videos[0].scenes[1].shows = "";
+  const errors = validatePlan(plan).errors.join("\n");
+  assert.match(errors, /video feed: style must be screen-camera/);
+  assert.match(errors, /video numbers: style must be screen-camera, on a filmed video/);
+  assert.match(errors, /video feed scene s2: shows is what is on the screen/);
+});
