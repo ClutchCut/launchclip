@@ -17,6 +17,8 @@ export function icon(name) {
     play: '<path d="M4 2.5v11l9-5.5z" fill="currentColor"/>',
     stop: '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="currentColor"/>',
     none: '<path d="M2 2l12 12M3.5 5.5v6h9v-1M6 3.5h6.5V9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    monitor: '<rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 13.8h5M8 11v2.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    mic: '<rect x="5.8" y="1.8" width="4.4" height="7.6" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     check: '<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     grid: '<path d="M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>',
     list: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
