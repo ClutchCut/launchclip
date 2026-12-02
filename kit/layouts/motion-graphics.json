@@ -50,8 +50,10 @@
       "camera": "cuts",
       "transitions": [
         "whip-pan",
-        "zoom",
+        "slash-wipe",
+        "panel-slide",
         "dot-wipe",
+        "zoom",
         "cut"
       ],
       "entrances": [
@@ -65,6 +67,20 @@
       "sfx": "every-hit",
       "music": "house",
       "duck": true
+    },
+    "render": {
+      "still_share": {
+        "max": 0.02
+      },
+      "longest_still": {
+        "max": 0.3
+      },
+      "camera_moves_per_min": {
+        "min": 15
+      },
+      "big_changes_per_second": {
+        "min": 2
+      }
     }
   }
 }

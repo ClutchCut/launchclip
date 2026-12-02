@@ -332,13 +332,17 @@ function mixResult(volume, source, manifest) {
  * and camera_moves_per_min and big_changes_per_second floors (p10; no default), and the look bands with
  * no default: moving_sharpness_ratio and change_p99 ceilings (p90),
  * soft_frame_share, top_light_ratio, midtone_share and burst_change_mean
- * floors (p10).
+ * floors (p10). An editing style's render bands (render, from the story's
+ * meta.edit.render) win over the profile's.
  * A locked-off talking head barely moves, so the footage-led profiles hold
  * far lower floors than the motion ones and no still-share ceiling. Without a
  * profile, or for a stillness measure the profile does not carry, the fixed
  * defaults for its format apply (STILLNESS_DEFAULTS).
  */
-export function cinematicMotionExpectations({ duration, width, height, profile: cadence = null }) {
+// An editing style's render bands (story meta.edit.render: {measure: {min | max}}) win over the profile's.
+const EDIT_RENDER_BANDS = Object.freeze({ still_share: ["max", "maximum_still_share"], longest_still: ["max", "maximum_longest_still_seconds"], camera_moves_per_min: ["min", "minimum_camera_moves_per_minute"], big_changes_per_second: ["min", "minimum_big_changes_per_second"] });
+
+export function cinematicMotionExpectations({ duration, width, height, profile: cadence = null, render = null }) {
   const orientation = height > width ? "portrait" : width > height ? "landscape" : "square";
   const profile = resolveProductionProfile("cinematic", { aspect: { orientation }, durationSeconds: duration });
   const band = (name, key, fallback) => {
@@ -379,7 +383,8 @@ export function cinematicMotionExpectations({ duration, width, height, profile: 
       maximum_change_p99: band("change_p99", "p90", null),
       minimum_top_light_ratio: band("top_light_ratio", "p10", null),
       minimum_midtone_share: band("midtone_share", "p10", null),
-      minimum_burst_change_mean: band("burst_change_mean", "p10", null)
+      minimum_burst_change_mean: band("burst_change_mean", "p10", null),
+      ...Object.fromEntries(Object.entries(EDIT_RENDER_BANDS).map(([field, [side, key]]) => [key, render?.[field]?.[side]]).filter(([, value]) => Number.isFinite(value)))
     }
   };
 }
