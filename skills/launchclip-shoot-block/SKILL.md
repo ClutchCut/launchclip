@@ -187,13 +187,17 @@ in the window.
 ```
 
 Record it **do, then say**, the default, so nobody has to read a script while
-driving a demo:
+driving a demo. The storyboard lists the steps under its header, each with
+how far it has got ("1 Record the screens · 2 of 6 ✓"), and its main button
+is always the next one:
 
-1. **Record the screen** (the storyboard's main button): the browser shares
+1. **Record the screens**: the browser shares
    one window or another tab, never the whole screen nor the studio (a
    browser that ignores those options offers its usual choice: pick a
    window). No talking. The scene's steps float beside it with **Next scene**
-   and **Stop**; each scene's screen is saved on its card.
+   and **Stop**, and a clock against the scene's aim (its voice at 2.5 words
+   a second, or the plan's `seconds`): under, about right or long, a guide
+   only. Each scene's screen is saved on its card, which shows it at once.
 2. **Add your voice**: the studio plays each screen recording back full
    width, the scene's lines in a band at the top under the camera, while the
    camera and the microphone record. **→** or space saves the scene and goes
@@ -202,8 +206,11 @@ driving a demo:
    is lined up with the screen by the playback clock; a voice that runs past
    the screen holds its last frame.
 
-A scene's card does the same for one scene (**Record the screen**, then **Add
-your voice**). **Record live (talk over it)**, under More, is the second way:
+Each card shows its two steps as a checklist (**① Screen ✓ 17 s**, **② Voice:
+to add**), each a tap to do that step for that scene, and is marked done once
+both are. Scenes said to camera (`to_camera`) are a third step, **Film to
+camera**. A recording that cannot be saved is kept on the page with **Try
+again**, and a page older than its studio offers **Reload**. **Record live (talk over it)**, under More, is the second way:
 one take of the screen, the camera and the voice together, the scenes stepped
 through with → / R / Esc, the prompter showing each sentence's first words
 rather than the script. A phone cannot share its screen: its main button

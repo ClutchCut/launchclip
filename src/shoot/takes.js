@@ -285,13 +285,17 @@ export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, 
   const take = (await readTakes(block)).takes.find((entry) => entry.id === id);
   if (!take) throw Object.assign(new Error(`no take ${id}`), { status: 404 });
   if (take.source !== "studio" || !/\.mp4$/i.test(take.file)) throw Object.assign(new Error(`${id} is not a recording made in the studio`), { status: 400 });
-  const file = takeFile(block, take).replace(/\.[^.]+$/, ".cam.mp4");
+  // A voice recorded again is a new file: the one before it is kept, never written over.
+  let file = takeFile(block, take).replace(/\.[^.]+$/, ".cam.mp4");
+  for (let n = 2; await stat(file).then(() => true, () => false); n += 1) file = takeFile(block, take).replace(/\.[^.]+$/, `.cam-${n}.mp4`);
   await receive(body, file, { extension, convert: adapters.convert });
   // Read again after the upload: other takes may have been saved meanwhile.
   const ledger = await readTakes(block), saved = ledger.takes.find((entry) => entry.id === id);
   if (!saved) { await rm(file, { force: true }); throw Object.assign(new Error(`take ${id} was removed`), { status: 404 }); }
   // A screen pass's voice (Add your voice) may run past the screen: the take runs to the voice's end, the screen held on its last frame.
   if (saved.pass === "screen") {
+    // The screen's own length is kept: the card says how long the screen ran, whatever the voice's length.
+    saved.screen_end ??= saved.end;
     const length = await (adapters.duration ?? (async (media) => Number((await probeMedia(media)).format?.duration) || 0))(file);
     if (length > 0) saved.end = round(Math.max(saved.start, at + length));
   }

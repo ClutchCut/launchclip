@@ -39,3 +39,26 @@ export function runMarks(run) {
 export const bullets = (lines) => String(lines ?? "").split(/(?<=[.!?…])\s+/).map((line) => line.trim()).filter(Boolean).map((line) => { const words = line.split(/\s+/); return words.length > 6 ? `${words.slice(0, 6).join(" ")}…` : line; });
 // What to show, as short steps: the plan's shows (or cue), split at its semicolons and full stops.
 export const steps = (shows) => String(shows ?? "").split(/;\s*|(?<=\.)\s+/).map((step) => step.trim().replace(/\.$/, "")).filter(Boolean);
+
+/**
+ * Sends a recording until it is saved. send() → a fetch Response; delay(attempt, status) → ms before trying again, or null
+ * to give up (status null: the studio could not be reached). → the reply's JSON, or throws the reason in words.
+ */
+export async function sendUntilSaved(send, delay, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  for (let attempt = 0; ; attempt += 1) {
+    let status = null, error;
+    try {
+      const response = await send();
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) return data;
+      status = response.status;
+      error = new Error(data.error ?? `the server answered ${status}`);
+    } catch (thrown) {
+      // fetch's own TypeError ("Failed to fetch"): nothing answered.
+      error = thrown instanceof TypeError ? new Error("the studio could not be reached (was it stopped or restarted?)") : thrown;
+    }
+    const ms = delay(attempt, status);
+    if (ms == null) throw error;
+    await wait(ms);
+  }
+}

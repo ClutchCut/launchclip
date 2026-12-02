@@ -349,6 +349,15 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-info .sb-thread { display: grid; gap: 4px; } .sb-info .sb-thread p { margin: 0; font-size: 13px; }
 .sb-cap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .sb-cap:empty { display: none; } .sb-cap small { color: var(--dim); font-size: 12.5px; }
 .sb-cap .btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+/* Screen + camera: the steps under the header (each a tap, with how far it has got), and each card's two steps. */
+.sb-steps { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.sb-step { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.sb-step b { color: var(--accent); } .sb-step small { color: var(--dim); font-size: 12.5px; } .sb-step:disabled { cursor: default; color: var(--dim); }
+.sb-steps li.done .sb-step { border-color: var(--good); } .sb-steps li.done .sb-step b, .sb-steps li.done .sb-step small { color: var(--good); }
+.sb-check { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; } .sb-check > ol { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.sb-check li .link { font-size: 13.5px; color: var(--text); } .sb-check li .link:disabled { cursor: default; color: var(--dim); } .sb-check li.done .link { color: var(--good); } .sb-check li.done .link.again { margin-left: 8px; color: var(--dim); text-decoration: underline; }
+.sb-check .sb-shows { margin: 2px 0; padding-left: 1.3em; color: var(--dim); font-size: 13.5px; }
+.sb-flag.done { color: var(--good); } .sb-unsaved { display: block; } .sb-status > span + span { display: block; margin-top: 4px; }
 .sb-loose { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; }
 .sb-say { gap: 6px; } .sb-say p { margin: 0; font-size: 13.5px; }
 .sb-say textarea { width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; }
@@ -473,7 +482,7 @@ dialog.agent-ask .agent-consent { padding: 0; border: 0; } dialog.agent-ask > .b
   .sb-strip.grid .sb-card.open { margin: -6px; padding: 6px; gap: 8px 10px; }
   .sb-strip.list .sb-card, .sb-strip.list.wide .sb-card { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; padding: 10px; }
   .sb-strip.list .sb-card > .sb-say, .sb-strip.list .sb-card > .sb-cap { grid-column: 1 / -1; grid-row: auto; }
-  .sb-say textarea { font-size: 16px; } .sb-say .btn, .sb-cap .btn { min-height: 44px; }
+  .sb-say textarea { font-size: 16px; } .sb-say .btn, .sb-cap .btn { min-height: 44px; } .sb-step, .sb-check li .link { min-height: 44px; }
   .sb-talk { padding: 16px 12px; overflow: visible; }
   .dr-watch { gap: 14px; } .dr-screen { max-height: 62vh; margin-inline: auto; width: auto; max-width: 100%; }
   .dr-item { min-height: 48px; }

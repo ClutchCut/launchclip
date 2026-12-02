@@ -8,7 +8,7 @@ import test from "node:test";
 import { runCli } from "../src/cli.js";
 import { SHEET_FILE, readPlan } from "../src/shoot/block.js";
 import { PLAN_FILE } from "../src/shoot/plan.js";
-import { TAKES_FILE, TAKES_SCHEMA, readTakes } from "../src/shoot/takes.js";
+import { TAKES_FILE, TAKES_SCHEMA, assignTake, readTakes } from "../src/shoot/takes.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { samplePlan } from "./helpers/shoot.js";
@@ -398,6 +398,11 @@ test("do, then say: a screen pass waits for its voice, which the card asks for, 
   assert.deepEqual(chooseTakes(plan, takes).chosen["feed/s1"], undefined);
   const waiting = videoCards(plan, "feed", { takes }).cards.find((card) => card.capture?.scene === "s1");
   assert.deepEqual([waiting.take, waiting.capture.voice, waiting.state], [null, screen.json.id, "voice to add"]);
+  // Its checklist: the screen marked off with its length, the voice still to add, and the aim from its words.
+  assert.deepEqual(waiting.steps, { screen: { take: screen.json.id, start: 0, seconds: 20 }, voice: false });
+  assert.ok(waiting.aim > 0);
+  const page = await request("127.0.0.1", studio.port, "/api/shoot/storyboard?b=week&v=feed", { headers: { host } });
+  assert.match(page.json.studio, /^\d+-\d+$/);
   // The voice ran 4 s past the screen: the take runs to its end (the screen is held on its last frame).
   length = 24;
   const voiced = await post(`/api/shoot/take/${screen.json.id}/camera?b=week&offset=-0.12`, "the voice and the face");
@@ -405,5 +410,19 @@ test("do, then say: a screen pass waits for its voice, which the card asks for, 
   assert.deepEqual([voiced.json.camera, voiced.json.end], [{ file: "takes/feed-s1-1.cam.mp4", offset: -0.12 }, 23.88]);
   takes = (await readTakes(block)).takes;
   assert.deepEqual(chooseTakes(plan, takes).chosen["feed/s1"], [screen.json.id]);
-  assert.ok(videoCards(plan, "feed", { takes }).cards.find((card) => card.capture?.scene === "s1").take);
+  const done = videoCards(plan, "feed", { takes }).cards.find((card) => card.capture?.scene === "s1");
+  assert.ok(done.take);
+  // The voice ran past the screen: the card still says how long the screen ran.
+  assert.deepEqual(done.steps, { screen: { take: screen.json.id, start: 0, seconds: 20 }, voice: true });
+  // The voice again: a new file over the same screen, the one before it kept.
+  const again = await post(`/api/shoot/take/${screen.json.id}/camera?b=week&offset=0`, "the voice again");
+  assert.equal(again.json.camera.file, "takes/feed-s1-1.cam-2.mp4");
+  assert.equal(await readFile(path.join(block, "takes/feed-s1-1.cam.mp4"), "utf8"), "the voice and the face");
+  // The screen again: the pass is marked redo (kept), and the card asks for the screen, not a voice.
+  const pass2 = await post("/api/shoot/take?b=week&video=feed&scene=s1&pass=screen", "a screen to redo");
+  const marked = await request("127.0.0.1", studio.port, "/api/shoot/assign?b=week", { method: "POST", headers: { ...own, "content-type": "application/json" }, body: JSON.stringify({ take: screen.json.id, mark: "redo" }) });
+  assert.equal(marked.status, 200);
+  await assignTake(block, pass2.json.id, undefined, { mark: "redo" });
+  const reset = videoCards(plan, "feed", { takes: (await readTakes(block)).takes }).cards.find((card) => card.capture?.scene === "s1");
+  assert.deepEqual([reset.take, reset.capture.voice, reset.steps], [null, undefined, { screen: null, voice: false }]);
 });

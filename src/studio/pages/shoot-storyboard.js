@@ -7,7 +7,8 @@ import { h, icon } from "/static/dom.js";
 import { agreedLine, askAgent, handOff, jobStatus, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
-import { LAYOUT_KEY, captureFilter, lastExchange, mainStep, needsCapture, newestChange, readLayout, screenLabel, screenStep } from "/static/storyboard-steps.js";
+import { LAYOUT_KEY, captureFilter, captureSteps, lastExchange, mainStep, needsCapture, newestChange, readLayout, screenLabel, screenStep, stepCards } from "/static/storyboard-steps.js";
+import { steps as showSteps } from "/static/one-take-logic.js";
 
 const POLL_MS = 2000;
 // The agent question is asked once on Send: closed without a yes, notes are kept and wait to be asked for.
@@ -50,6 +51,7 @@ function mount(root, ctx, mode) {
   const frames = new Map();
   // Capture lives on the cards: a take arriving, or a recording starting, draws the page again.
   const cap = capturer(ctx, { changed: () => { seen = ""; refresh(); } });
+  let studio = null, stale = false, unreachable = false;
   const fail = (error) => { if (error?.name !== "NotAllowedError") { problem = error.message; seen = ""; refresh(); } };
   const memory = () => { try { return JSON.parse(localStorage.getItem(drafts)) ?? {}; } catch { return {}; } };
   const remember = (patch) => { try { localStorage.setItem(drafts, JSON.stringify({ ...memory(), ...patch })); } catch { /* a private window */ } };
@@ -221,7 +223,8 @@ function mount(root, ctx, mode) {
   }
   // Screen + camera: record screens (DO), add voices over them (SAY), or one take talked over live (run; the camera alone on a phone).
   function screenCapture(action, cards) {
-    const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice, lines: linesOf(card), shows: card.shows || card.how }));
+    if (action === "camera") return capture(cards[0]);
+    const scenes = cards.map((card) => ({ id: card.capture.scene, take: card.capture.voice ?? card.steps?.screen?.take, lines: linesOf(card), shows: card.shows || card.how, aim: card.aim }));
     if (action === "screens") return cap.recordScreens(state.video.id, scenes).catch(fail);
     if (action === "voices") return cap.recordVoices(scenes.filter((scene) => scene.take).map((scene) => ({ take: scene.take, scene: scene.id, lines: scene.lines }))).catch(fail);
     return cap.recordRun(state.video.id, scenes).catch(fail);
@@ -231,6 +234,23 @@ function mount(root, ctx, mode) {
   // A video of its own needs nothing from the person: its cards offer Capture and Add file without asking for them.
   const needs = (card) => !draft && needsCapture(card);
 
+  // A Screen + camera card's two steps, each marked off as it is done and each a tap away: ① the screen, ② the voice over it.
+  // Open, it says what to show and how long to aim for.
+  function checklist(card, open) {
+    const { screen, voice } = card.steps, phone = !canCapture(), busyNow = Boolean(cap.state.recording);
+    // A step done is done again with Record again: the screen pass before it is marked redo (kept, not deleted), so the card asks
+    // for the screen again; a voice recorded again is a new file over the same screen.
+    const item = (done, text, onclick, disabled, again) => h("li", { class: done ? "done" : null }, h("button", { class: "link", type: "button", disabled: disabled || busyNow, onclick }, text),
+      done && again ? h("button", { class: "link again", type: "button", disabled: busyNow || phone, onclick: again }, "Record again") : null);
+    const screenAgain = () => cap.assign(screen.take, { mark: "redo" }).then(() => screenCapture("screens", [card])).catch(fail);
+    return h("div", { class: "sb-check" },
+      h("ol", {},
+        item(Boolean(screen), screen ? `① Screen ✓${screen.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : ""}` : "① Screen: to record", () => screenCapture("screens", [card]), phone || voice, screenAgain),
+        item(voice, voice ? "② Voice ✓" : screen ? "② Voice: to add" : "② Voice: after the screen", () => screenCapture("voices", [card]), phone || !screen || voice, () => screenCapture("voices", [card]))),
+      open ? h("small", {}, card.aim ? `Aim for about ${card.aim} s` : null, phone ? " · recorded on a computer" : null) : null,
+      open && !screen ? h("ol", { class: "sb-shows" }, (showSteps(card.shows).length ? showSteps(card.shows) : ["Show what this scene is about"]).map((step) => h("li", {}, step))) : null);
+  }
+
   // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
   function captureRow(card, open) {
     if (draft || !card?.capture) return [];
@@ -238,6 +258,7 @@ function mount(root, ctx, mode) {
     const done = Boolean(card.take);
     if (busy) return [h("small", { role: "status" }, busy)];
     if (live) return [h("button", { class: "btn rec", type: "button", onclick: () => cap.stop() }, "Stop")];
+    if (card.steps) return [checklist(card, open), ...(open ? [cap.addFile(target, done ? "Replace" : "Add file")] : [])];
     const row = !open ? [] : card.capture.optional
       // Film it with the teleprompter, record this screen, or add a clip, screenshot or photo: each replaces the scene's picture.
       ? [h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => cap.record(target) }, "Capture"),
@@ -290,6 +311,8 @@ function mount(root, ctx, mode) {
       frames.set(scene.id, held);
     }
     const take = scene.card?.capture ? scene.card.take : null, need = needs(scene.card);
+    // Do, then say: as soon as the screen is recorded the card shows it, not the stand-in.
+    const pass = !take && scene.card?.steps?.screen ? scene.card.steps.screen : null;
     // A scene of a video of its own with the person's file shows that file until the agent puts it in.
     // A long plan's player takes seconds to load and seek, and the cards share one page: only the open card is live, the rest show their words.
     const light = (state.duration ?? 0) >= LIVE_CARDS_BELOW_SECONDS && scene.id !== selected;
@@ -298,14 +321,15 @@ function mount(root, ctx, mode) {
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
     // Planned, every card is that moment of the video itself (the cut, the level, the stand-in where a recording is still to come), so the card and the video agree.
-    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? `need${scene.card.capture.voice ?? ""}` : ""}` : need ? `need|${scene.card.capture.screen ? `screen-camera${scene.card.capture.voice ?? ""}` : scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
+    const key = pass ? `pass|${pass.take}` : live ? `${scene.start}|${scene.end}|${version}|${need ? `need${scene.card.capture.voice ?? ""}` : ""}` : need ? `need|${scene.card.capture.screen ? `screen-camera${scene.card.capture.voice ?? ""}` : scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
     if (held.key !== key) {
       stopIn(held);
       held.iframe = null; held.ready = false;
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
       const capturing = need ? (scene.card.capture.screen ? (canCapture() ? screenLabel(scene.card, true) : "Add a screen recording") : scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
-      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
+      held.frame.replaceChildren(...(pass ? [h("video", { src: `/shoot/take/${encodeURIComponent(pass.take)}?b=${encodeURIComponent(ctx.key)}#t=${pass.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })]
+        : live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
         : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.screen ? (canCapture() ? `Tap to ${screenLabel(scene.card, true).toLowerCase()}` : screenLabel(scene.card, false)) : scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
@@ -329,8 +353,8 @@ function mount(root, ctx, mode) {
     const busy = busyOf(scene);
     held.badge.hidden = busy !== "working" && busy !== "queued";
     held.badge.replaceChildren(...(busy === "working" ? [h("span", { class: "js-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), "Working"] : busy === "queued" ? ["Queued"] : []));
-    held.flag.textContent = busy === "working" ? "Working on it" : busy === "queued" ? "Queued" : changed ? "Changed" : waiting ? "With your agent" : need ? "" : WHO[scene.card.state] ?? "";
-    held.flag.className = `sb-flag${changed || waiting ? "" : " quiet"}`;
+    held.flag.textContent = busy === "working" ? "Working on it" : busy === "queued" ? "Queued" : changed ? "Changed" : waiting ? "With your agent" : scene.card.steps?.voice ? "Done ✓" : need ? "" : WHO[scene.card.state] ?? "";
+    held.flag.className = `sb-flag${changed || waiting ? "" : scene.card.steps?.voice ? " done" : " quiet"}`;
     return held.el;
   }
   // A tap: a card to capture opens the capture; another card opens in place and plays; the open card plays again.
@@ -446,14 +470,11 @@ function mount(root, ctx, mode) {
   function extras(agent, film) {
     const again = { changed: () => { seen = ""; refresh(); }, showError: ctx.showError };
     const live = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen);
-    const screensLeft = live.filter((card) => !card.capture.voice);
     const left = (state.cards ?? []).some((card) => card.source === "film" && !card.take), extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
     return more(
       agreedLine(agent, again),
       !state.planned && state.video.kind === "filmed" && left ? h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(state.job?.running), onclick: planFirst }, "Plan it first"), " on a stand-in, before you film") : null,
       extra ? h("p", {}, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
-      // Voices come first once any are waiting; the screens still to record stay one press away.
-      screensLeft.length && canCapture() && live.some((card) => card.capture.voice) ? h("p", {}, h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => screenCapture("screens", screensLeft) }, `Record the screen (${screensLeft.length} ${screensLeft.length === 1 ? "scene" : "scenes"})`), " still to record") : null,
       // The second way for Screen + camera: everything in one take, talking over the screen live from prompts.
       live.length && canCapture() ? h("p", {}, h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => screenCapture("run", live) }, "Record live (talk over it)"), " one take, the screen and you together, from prompts") : null,
       film.total ? h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"),
@@ -489,9 +510,14 @@ function mount(root, ctx, mode) {
     const status = problem ?? (job ? "running"
       : state.single && !state.latest && approvedStoryboard() ? `Approved. Tell your agent “render it” (it sees this approval), or run launchclip finish ${ctx.key}`
       : state.job?.kind === "agent" && state.job.error ? `Your agent stopped: ${state.job.error.split("\n")[0]}` : draft && arrived ? "Rendered again just now: the changed scene is in the draft." : "");
-    shell.status.replaceChildren(...(job && !problem ? [jobStatus(job, { onStop: () => stopJob(ctx.key).then(refresh, ctx.showError) })] : [status]));
-    shell.status.className = `sb-status${problem ? " bad" : ""}`;
-    shell.status.hidden = !status;
+    // A recording that could not be saved is kept here until it is: the reason, and Try again.
+    const unsaved = cap.state.unsaved.map((entry) => h("span", { class: "sb-unsaved" }, `Couldn't save the ${entry.label}: ${entry.error}`, h("button", { class: "link", type: "button", onclick: () => entry.retry() }, "Try again")));
+    const notice = unreachable ? "The studio can't be reached: is it still running? This page tries again by itself."
+      : stale ? [`The studio was updated or restarted since this page opened${unsaved.length ? ": save the recordings below first" : ""}.`, h("button", { class: "link", type: "button", disabled: unsaved.length > 0, onclick: () => location.reload() }, "Reload")] : null;
+    const lines = [notice ? h("span", {}, ...[notice].flat()) : null, ...unsaved, job && !problem ? jobStatus(job, { onStop: () => stopJob(ctx.key).then(refresh, ctx.showError) }) : status ? h("span", {}, status) : null].filter(Boolean);
+    shell.status.replaceChildren(...lines);
+    shell.status.className = `sb-status${problem || unsaved.length || unreachable ? " bad" : ""}`;
+    shell.status.hidden = !lines.length;
     // One main button, and it follows the stage: capture what is yours, then make the video, then approve the draft.
     const step = draft ? (() => { const done = allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith("Draft approved")); return { step: "approve", label: done ? "Approved" : "Approve", disabled: done }; })() : mainStep(state);
     // Screen + camera, do then say: the screens first, then the voice over them; one take of the camera on a phone.
@@ -503,6 +529,13 @@ function mount(root, ctx, mode) {
     const stage = (label, on, onclick, enabled = true) => h("button", { class: "sb-stage", type: "button", "aria-current": on ? "step" : null, disabled: !enabled, onclick }, label);
     const view = (name, label) => h("button", { class: "sb-view", type: "button", title: label, "aria-label": label, "aria-pressed": String(layout === name), onclick: () => { layout = name; try { localStorage.setItem(LAYOUT_KEY, name); } catch { /* not remembered */ } paint(); } }, icon(name));
     const todo = filter();
+    // Screen + camera: the steps in order, each with how far it has got; a step is a tap away while it has scenes left.
+    const capSteps = draft ? [] : captureSteps(state.cards);
+    const stepsBar = capSteps.length ? h("ol", { class: "sb-steps", "aria-label": "Steps" }, capSteps.map((entry) => {
+      const list = stepCards(state.cards, entry.id), finished = entry.done === entry.total;
+      const usable = list.length > 0 && !cap.state.recording && (entry.id === "camera" || canCapture());
+      return h("li", { class: finished ? "done" : null }, h("button", { class: "sb-step", type: "button", disabled: !usable, onclick: () => screenCapture(entry.id, list) }, h("b", {}, entry.n), ` ${entry.label}`, h("small", {}, `${entry.done} of ${entry.total}${finished ? " ✓" : ""}`)));
+    })) : null;
     // Shown while there is something to capture, and while it is on, so it can always be turned off.
     const todoButton = !draft && (todo.left || todoOnly) ? h("div", { class: "sb-views" }, h("button", { class: "sb-view sb-todo", type: "button", "aria-pressed": String(todoOnly), onclick: () => { todoOnly = !todoOnly; remember({ todo: todoOnly }); paint(); } }, `To capture (${todo.left})`)) : null;
     shell.top.replaceChildren(...[
@@ -513,7 +546,8 @@ function mount(root, ctx, mode) {
       draft ? null : h("div", { class: "sb-views" }, view("grid", "Grid"), view("list", "List")),
       todoButton,
       draft ? null : extras(agent, film),
-      h("button", { class: "btn primary", type: "button", disabled: step.disabled || Boolean(cap.state.recording), onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));
+      h("button", { class: "btn primary", type: "button", disabled: step.disabled || Boolean(cap.state.recording), onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵")),
+      stepsBar].filter(Boolean));
     if (draft) {
       paintDraft(list, format);
       const chosen = list.find((scene) => scene.id === selected);
@@ -536,10 +570,16 @@ function mount(root, ctx, mode) {
     try {
       state = await call("GET", `/api/shoot/storyboard${query}`);
       project = draft && (state.planned || state.latest) ? await call("GET", `/api/project?p=${encodeURIComponent(state.video.key)}`) : null;
-    } catch (error) { if (!state) { ctx.showError(error); return; } problem = error.message; }
+      // Restarted, or its pages changed since this one loaded: this page is out of date, and says so.
+      unreachable = false; studio ??= state.studio; stale = Boolean(state.studio && state.studio !== studio);
+    } catch (error) {
+      if (!state) { ctx.showError(error); return; }
+      // fetch's own TypeError ("Failed to fetch"): the studio is not there, which is not this page's problem to word.
+      if (error instanceof TypeError) unreachable = true; else problem = error.message;
+    }
     if (gone) return;
     // The page is drawn again only when something it shows changed: a note being typed is never disturbed for nothing.
-    const now = JSON.stringify([state, project?.scenes, project?.notes, project?.latest, sending, problem]);
+    const now = JSON.stringify([state, project?.scenes, project?.notes, project?.latest, sending, problem, unreachable, stale]);
     if (now !== seen) { seen = now; paint(); }
     timer = setTimeout(refresh, POLL_MS);
   }
