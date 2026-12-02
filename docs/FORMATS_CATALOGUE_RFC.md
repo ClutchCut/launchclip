@@ -163,9 +163,9 @@ binding spec the tool applies and checks.
 | Talking head | You to camera, captions, little else. | yap, A-roll, room yap, car yap | recording | ready (`short-talking-head`) |
 | Talking head edit | You to camera, cut with B-roll, graphics and zooms. | hybrid, A-roll + B-roll | recording | ready (`short-talking-head` with cutaways) |
 | Cutout presenter | You, cut out, over visuals that change. | greenscreen, cutout | recording, matte | **planned**: matte exists (`src/subject`), layout does not |
-| Notes presenter | You, cut out, over a page, article or screenshot you talk through. | article greenscreen, notes greenscreen | recording, matte, a page | planned (after Cutout presenter) |
+| Notes presenter | You, cut out, over a page, article or screenshot you talk through. | article greenscreen, notes greenscreen | recording, matte, a page | ready (`page-scroll` behind the cutout; recipe `notes-breakdown`) |
 | Split screen | Two panels: you and the subject, or two things compared. | duo, side by side | recording | ready (`split-screen-reel`) |
-| Reaction | You in a corner, reacting to a clip that plays. | duet, stitch, react, PiP | recording, source clip | planned (rights rule §7) |
+| Reaction | You, cut out, reacting to a clip that plays above you and pauses on your lines. | duet, stitch, react, PiP | recording, matte, source clip | ready (`reaction-clip` behind the cutout; rights rule §7; recipe `reaction-myth`) |
 | Podcast clip | An excerpt of a conversation, the crop following who speaks. | clip, interview clip, podcast | recording with 2+ speakers | ready (`short-talking-head`; `subject speakers` + `subject follow`) |
 | Faceless footage | A voice over real footage, no presenter. | faceless, B-roll, editorial | footage | ready (footage lane, `product-demo`) |
 | Motion graphics | A voice over kinetic text, diagrams and charts. | faceless animation, kinetic type | nothing | ready (`short-motion`, `explainer-motion`) |
