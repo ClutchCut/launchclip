@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
-import { RECIPES_DIR, catalogue, createSamples, presenterFile, sampleOptions } from "../src/studio/catalogue.js";
+import { RECIPES_DIR, catalogue, createSamples, presenterFile, presenterMatte, sampleOptions } from "../src/studio/catalogue.js";
 import { LIVE_LIMIT, LivePool, liveLimits } from "../src/studio/pages/pool.js";
 import { DEFAULT_PREFS, PREFS_KEY, cleanPrefs, loadPrefs, sampleAspect, sampleUrl, savePrefs } from "../src/studio/pages/prefs.js";
 
@@ -203,10 +203,15 @@ test("a presenter clip of your own replaces the drawn stand-in, except where the
   const after = await samples.file("footage", "c-lower-third.html", options);
   assert.notEqual(after, before);
   const html = await readFile(after, "utf8");
-  const clip = html.match(/assets\/presenter-p-\d+\.mp4/)?.[0];
+  const clip = html.match(/assets\/presenter-p-[\d-]+\.mp4/)?.[0];
   assert.ok(clip, "the page plays the presenter clip");
   assert.doesNotMatch(html, /assets\/recording\.mp4/);
   assert.ok((await stat(path.join(path.dirname(after), clip))).size > 1000);
   // A scene that puts type behind the presenter needs a cut-out of them; the stand-in stays.
   assert.doesNotMatch(await readFile(await samples.file("footage", "s-subject-behind.html", options), "utf8"), /presenter-p-/);
+  // With your cut-out (the studio makes one from an upload), that scene shows you too.
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30:duration=2", "-vf", "format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", presenterMatte("p", env)]);
+  const behind = await readFile(await samples.file("footage", "s-subject-behind.html", options), "utf8");
+  assert.match(behind, /assets\/presenter-p-[\d-]+\.mp4/);
+  assert.match(behind, /assets\/presenter-p-matte-[\d-]+\.webm/);
 });

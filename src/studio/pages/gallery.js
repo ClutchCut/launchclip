@@ -70,7 +70,15 @@ function mount(card) {
     frame.setAttribute("aria-hidden", "true");
     // A portrait caption sample in a wide card fills the width and rests on the caption band.
     if (sample.focus && prefs.aspect === "l") Object.assign(frame.style, { height: "auto", aspectRatio: "9 / 16", top: "50%", bottom: "auto", translate: `0 -${sample.focus * 100}%` });
-    media.replaceChildren(frame, h("span", { class: "hint" }, touch.matches ? "tap to play" : "hover to play"));
+    // A presenter card with the example's sound: a tap on the hint plays it with sound, another mutes it.
+    const sound = sample.sound ? h("button", { class: "hint", type: "button", onclick: (event) => {
+      event.stopPropagation();
+      const on = sound.textContent !== "sound on";
+      say(frame, on ? "launchclip:unmute" : "launchclip:mute");
+      if (on) say(frame, "launchclip:play");
+      sound.textContent = on ? "sound on" : "tap for sound";
+    } }, "tap for sound") : null;
+    media.replaceChildren(frame, sound ?? h("span", { class: "hint" }, touch.matches ? "tap to play" : "hover to play"));
     media.frame = frame;
   });
 }
@@ -327,7 +335,7 @@ function render() {
     h("p", {}, group.blurb),
     themed ? h("p", { class: "note" }, `Only the transitions the ${prefs.style} theme plays. Pick “As designed” to see them all.`) : null,
     group.note ? h("p", { class: "note" }, group.note) : null,
-    footage && !(presenter.portrait || presenter.landscape) ? h("p", { class: "note" }, "Cards tagged “over footage” show a drawn stand-in for the presenter. To see them on a real person, save a clip of your own as ", h("code", {}, `${presenter.dir}/presenter-9x16.mp4`), " and reload.") : null,
+    footage && !(presenter.portrait || presenter.landscape) ? h("p", { class: "note" }, "Cards tagged “over footage” show a drawn stand-in for the presenter. To see them on you, add a photo or clip under “Your presenter” in the side bar.") : null,
     shown.length ? grid : h("div", { class: "empty" }, h("h3", {}, "Nothing here matches"), h("p", {}, "Try a module id, a word from its description, a variant or a param name."))));
   for (const link of nav.children) {
     const tab = data.groups.find((entry) => entry.id === link.dataset.id);
