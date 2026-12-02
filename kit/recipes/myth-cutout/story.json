@@ -426,31 +426,30 @@
       "preset": "kinetic",
       "ambient": {
         "scale": [
-          1.02,
-          1.04
+          1.0,
+          1.03
         ],
-        "shift": 0.015,
+        "shift": 0.006,
         "period": [
           2,
-          3
+          2.4
         ]
       },
       "kicks": {
         "auto": true,
-        "scale": 1.12,
+        "scale": 1.2,
         "gap": 1.1
       },
       "footage": true
     }
   },
   "background": {
-    "kind": "flow-field",
+    "kind": "rings",
     "params": {
       "intensity": 1,
       "speed": 2,
-      "lines": 400,
-      "scale": 0.8,
-      "color": "primary"
+      "color": "primary",
+      "density": 0.8
     }
   },
   "frame": {
@@ -504,5 +503,12 @@
       }
     ]
   },
-  "notes": "Formats tab example: Cutout presenter. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). Its recording and matte (a synthetic stand-in presenter, see PROVENANCE.md) are not copied here: the card plays example.mp4. No paid calls."
+  "notes": "Formats tab example: Cutout presenter. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). Its recording and matte (a synthetic stand-in presenter, see PROVENANCE.md) are not copied here: the card plays example.mp4. No paid calls.",
+  "meta": {
+    "look": {
+      "background": "rings",
+      "treatment": "punch-in",
+      "music": "cinematic-pulse"
+    }
+  }
 }

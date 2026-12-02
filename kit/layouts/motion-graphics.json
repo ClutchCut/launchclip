@@ -38,7 +38,14 @@
     "busyness": {
       "min_elements": 4,
       "type_sizes": 3,
-      "background": "flow-field"
+      "background": [
+        "flow-field",
+        "rings",
+        "caustics",
+        "cells",
+        "dot-grid",
+        "halftone"
+      ]
     },
     "motion": {
       "grammar": "snappy",
@@ -79,11 +86,88 @@
         "kinetic-center-build",
         "per-character-rise",
         "scramble"
+      ],
+      "treatments": [
+        {
+          "name": "kinetic-drift",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.04,
+                1.08
+              ],
+              "shift": 0.02,
+              "period": [
+                2,
+                3
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.12,
+              "gap": 1.1
+            }
+          },
+          "camera": "cuts"
+        },
+        {
+          "name": "punch-in",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.0,
+                1.03
+              ],
+              "shift": 0.006,
+              "period": [
+                2,
+                2.4
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.2,
+              "gap": 1.1
+            }
+          },
+          "camera": "cuts"
+        },
+        {
+          "name": "world-camera",
+          "feel": {
+            "preset": "kinetic",
+            "ambient": {
+              "scale": [
+                1.04,
+                1.08
+              ],
+              "shift": 0.02,
+              "period": [
+                2,
+                3
+              ]
+            },
+            "kicks": {
+              "auto": true,
+              "scale": 1.12,
+              "gap": 1.1
+            }
+          },
+          "camera": "world"
+        }
       ]
     },
     "sound": {
       "sfx": "every-hit",
-      "music": "house",
+      "music": [
+        "house",
+        "synthwave",
+        "chiptune",
+        "cinematic-pulse",
+        "acoustic-pluck"
+      ],
       "duck": true
     },
     "render": {

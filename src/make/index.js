@@ -30,7 +30,7 @@ import { captionBandWarnings, settleCaptionBand } from "../caption_band_fit.js";
 import { markProvided } from "../provided_files.js";
 import { directionJson, withSubjects } from "@launchclip/core/direction.mjs";
 import { profileForStory, resolveProfile } from "../profile_store.js";
-import { chooseEditingStyle, editingStyleProfile } from "../editing_style.js";
+import { chooseEditingStyle, editingStyleProfile, lookNames, recentLooks } from "../editing_style.js";
 import { promptSettings } from "../format_card.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
@@ -533,6 +533,7 @@ async function stageRoute(ctx) {
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
   const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing) });
   ctx.editingStyle = editing.layout;
+  ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
   if (editing.warning) report.warnings.push(editing.warning);
   for (const entry of routing.ignored) report.warnings.push(`${entry.path}: ${entry.reason}`);
@@ -1952,11 +1953,13 @@ export function finalizeStory(storyboard, ctx) {
   if (ctx.generatedStyle) adoptStyleLook(story, ctx.generatedStyle);
   // The editing style (kit/layouts/): its edit spec carries the pace, motion and sound.
   if (ctx.editingStyle && !story.editing_style) story.editing_style = ctx.editingStyle.id;
+  // Its look (background, camera treatment), picked so a batch does not repeat the last few videos beside it.
+  const look = ctx.editingStyle && !story.meta?.look ? lookNames(ctx.editingStyle, story, ctx.recentLooks) : null;
   // A draft that had to take one-line captions (planDraft) keeps them over the look's preset.
   if (ctx.draftCaptions) for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.preset !== "none" && overlay.style !== "none") overlay.preset = ctx.draftCaptions;
   const world = worldLook(story, ctx.text);
   if (world.length) ctx.report.notices.push(`world look: ${world.join("; ")}`);
-  story.meta = { ...(story.meta ?? {}), made_by: "launchclip make", prompt: ctx.text };
+  story.meta = { ...(story.meta ?? {}), ...(look && Object.keys(look).length ? { look } : {}), made_by: "launchclip make", prompt: ctx.text };
   return story;
 }
 

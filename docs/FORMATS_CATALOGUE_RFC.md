@@ -227,11 +227,18 @@ Each editing style carries an `edit` block in `kit/layouts/<id>.json`:
   `calm` loosen them: the rate falls to 0.75× and 0.5×, and the seconds grow
   1.35× and 1.8×.
 - **busyness**: how much is on screen. This is the motion level (light,
-  balanced, full) under another name.
+  balanced, full) under another name. `background` may be a list of moving
+  backgrounds; list only ones measured to keep still frames low.
 - **motion**: the motion vocabulary. Bounce-in is the playful grammar's
   overshoot. A slow push is the cinematic grammar with the steady feel. Motion
   blur is push-blur. A roll is the camera's orbit. A brand style may change
-  the grammar only within `grammars`.
+  the grammar only within `grammars`. `treatments` may list camera
+  treatments, `{name, feel, camera?}` (kinetic drift, snap cuts with kicks,
+  world camera, locked-off with punch-ins).
+- **looks**: so a style's videos do not all look alike, the tool picks one
+  background and one treatment per video from the story's seed and title
+  (`chooseLook`), and records them in `meta.look`, which pins them. `make`
+  skips the looks the last three videos in the same parent folder used.
 - **sound**: effects on every hit, on accents or none, plus the music genre.
 
 A story names its style with `editing_style` (and, optionally, `energy`).

@@ -48,9 +48,9 @@
       "ambient": {
         "scale": [
           1.0,
-          1.08
+          1.03
         ],
-        "shift": 0.02,
+        "shift": 0.006,
         "period": [
           2,
           2.4
@@ -58,7 +58,7 @@
       },
       "kicks": {
         "auto": true,
-        "scale": 1.12,
+        "scale": 1.2,
         "gap": 1.1
       }
     }
@@ -104,7 +104,8 @@
       {
         "at": 23.0
       }
-    ]
+    ],
+    "mode": "cuts"
   },
   "frame": {
     "sources": [
@@ -135,7 +136,7 @@
             "expression": "focused",
             "cues": [
               {
-                "at": 0.147,
+                "at": 0.08,
                 "pose": "arms-crossed",
                 "expression": "smirk",
                 "shot": "close"
@@ -157,7 +158,7 @@
       },
       "hits": [
         {
-          "at": 0.147,
+          "at": 0.08,
           "event": "banned",
           "cue": "impact"
         },
@@ -588,14 +589,19 @@
     }
   ],
   "background": {
-    "kind": "flow-field",
+    "kind": "caustics",
     "params": {
       "intensity": 1,
       "speed": 2,
-      "lines": 400,
-      "scale": 0.8,
       "color": "primary"
     }
   },
-  "notes": "Formats tab example: Challenge × Animated explainer. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed ducked under the voice and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+  "notes": "Formats tab example: Challenge × Animated explainer. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed ducked under the voice and captions; this file is its silent live preview (narration and captions left out). No paid calls.",
+  "meta": {
+    "look": {
+      "background": "caustics",
+      "treatment": "punch-in",
+      "music": "chiptune"
+    }
+  }
 }
