@@ -1,0 +1,81 @@
+{
+ "schema": "launchclip.direction-map.v1",
+ "profile": "podcast-clip",
+ "sections": [
+  {
+   "id": "s1",
+   "lines": [
+    {
+     "words": [
+      0,
+      17
+     ],
+     "intent": "hook",
+     "treatment": "dress",
+     "scenes": [
+      "guest",
+      "p-grateful",
+      "no"
+     ],
+     "why": "her doubt, in her words, is the hook"
+    },
+    {
+     "words": [
+      18,
+      43
+     ],
+     "intent": "personal",
+     "treatment": "dress",
+     "scenes": [
+      "p-really",
+      "p-passions",
+      "p-advice",
+      "p-doubt",
+      "doubt"
+     ]
+    },
+    {
+     "words": [
+      44,
+      65
+     ],
+     "intent": "turn",
+     "treatment": "dress",
+     "scenes": [
+      "host",
+      "p-excellent",
+      "p-confidence",
+      "try"
+     ]
+    },
+    {
+     "words": [
+      66,
+      76
+     ],
+     "intent": "turn",
+     "treatment": "camera",
+     "scenes": [
+      "p-surprised"
+     ],
+     "why": "the host's question: punch-ins on the asker"
+    },
+    {
+     "words": [
+      77,
+      99
+     ],
+     "intent": "proof",
+     "treatment": "dress",
+     "scenes": [
+      "p-real",
+      "real",
+      "p-free",
+      "free"
+     ]
+    }
+   ],
+   "layout": "full"
+  }
+ ]
+}

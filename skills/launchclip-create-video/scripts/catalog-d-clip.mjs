@@ -87,6 +87,10 @@ function resolveClip(params, ctx) {
   const {check, canvas, safe, fps, start, end, duration, u, colors, theme} = b;
   const p = b.params;
   const media = clipMedia(check, p.media, 'params.media', duration);
+  // In a split section's panel (kit/core/footage-layout.mjs) the footage plays
+  // in the panel, beside the presenter, not over them; the frame is the panel.
+  const panel = !ctx.insert && PANEL_LAYOUTS.includes(ctx.layout?.layout) && ctx.layout.panel ? ctx.layout.panel : null;
+  const win = panel ?? {x: 0, y: 0, width: canvas.width, height: canvas.height};
   const grammarId = ctx.grammar?.id ?? ctx.grammar?.base ?? 'editorial';
   const defaultMove = media.kind === 'image' ? 'push-in' : grammarId === 'cinematic' ? 'push-in' : 'none';
   const move = p.move === undefined ? defaultMove : check.oneOf(p.move, 'params.move', CLIP_MOVES);
@@ -115,7 +119,8 @@ function resolveClip(params, ctx) {
   const calloutsIn = p.callouts === undefined ? [] : check.arr(p.callouts, 'params.callouts', 1, 3);
   const portrait = canvas.height > canvas.width;
   const padX = u(26), padY = u(14);
-  const maxWidth = safe.width * (portrait ? 1 : 0.7);
+  const area = panel ? ctx.layout.safe ?? safe : safe;
+  const maxWidth = area.width * (portrait ? 1 : 0.7);
   const lastEnd = duration - T.leadOut;
   const parsed = calloutsIn.map((raw, i) => {
     const path = `params.callouts[${i}]`;
@@ -149,12 +154,12 @@ function resolveClip(params, ctx) {
   if (callouts.length) {
     b.requireContrast('callouts', theme.paper, colors.bg, 'brand.colors.paper on the callout pill (brand.colors.bg)');
     const height = r2(Math.max(...callouts.map(c => c.size * 1.16 * c.lines)) + 2 * padY);
-    const y = position === 'top' ? safe.y : r2(safe.y + safe.height - height);
+    const y = position === 'top' ? area.y : r2(area.y + area.height - height);
     for (const c of callouts) {
-      c.box = {x: r2(safe.x), y, width: c.width, height};
+      c.box = {x: r2(area.x), y, width: c.width, height};
       b.events.push({id: `${b.id}-callout-${c.index}`, name: `callout-${c.index}`, time: c.at, endTime: c.until, role: 'beat'});
     }
-    block = {x: r2(safe.x), y, width: r2(Math.max(...callouts.map(c => c.width))), height};
+    block = {x: r2(area.x), y, width: r2(Math.max(...callouts.map(c => c.width))), height};
   }
 
   // The move and the settle, sampled once per frame (a pure function of time).
@@ -165,7 +170,7 @@ function resolveClip(params, ctx) {
     const first = Math.ceil(start * fps - 1e-6), last = Math.floor(end * fps + 1e-6);
     for (let frame = first; frame <= last; frame++) {
       const t = frame / fps;
-      const kb = move === 'none' ? {scale: 1, x: 0, y: 0} : kenBurnsAt(move, Math.min(1, Math.max(0, (t - start) / duration)), {zoom, focus: pivot, canvas});
+      const kb = move === 'none' ? {scale: 1, x: 0, y: 0} : kenBurnsAt(move, Math.min(1, Math.max(0, (t - start) / duration)), {zoom, focus: pivot, canvas: win});
       const settle = enter === 'settle' && t < start + settleFor ? 1 + T.settleScale * (1 - easeSettle(Math.max(0, (t - start) / settleFor))) : 1;
       samples.push({t: rt(t), scale: Math.round(kb.scale * settle * 1e5) / 1e5, x: r2(kb.x) || 0, y: r2(kb.y) || 0});
     }
@@ -173,9 +178,9 @@ function resolveClip(params, ctx) {
   b.events.push({id: `${b.id}-enter`, name: 'enter', time: rt(start + enterFor), role: 'enter'});
 
   const content = {media, focus, pivot, objectPosition: `${r2(focus.x * 100)}% ${r2(focus.y * 100)}%`, move, zoom, enter, exit, title, position, callouts, samples, bleed: u(64),
-    origin: {x: r2(pivot.x * canvas.width), y: r2(pivot.y * canvas.height)}, pill: {padX, padY, radius: u(14), background: `${colors.bg}e0`},
+    frame: panel ? win : null, origin: {x: r2(pivot.x * win.width), y: r2(pivot.y * win.height)}, pill: {padX, padY, radius: u(14), background: `${colors.bg}e0`},
     rise: u(18), calloutFade: T.calloutFade, fadeEase: grammarEase(ctx.grammar, 'power2.out', {props: ['opacity']}), riseEase: grammarEase(ctx.grammar, 'power3.out', {props: ['y']})};
-  const model = b.finish(content, {rect: {x: 0, y: 0, width: canvas.width, height: canvas.height}, role: 'media', minTextPx: callouts.length ? Math.min(...callouts.map(c => c.size)) : null,
+  const model = b.finish(content, {rect: {...win}, role: 'media', minTextPx: callouts.length ? Math.min(...callouts.map(c => c.size)) : null,
     motion: {enterEnd: rt(start + enterFor), exitStart: rt(end - exitFor), enterFrom: enter === 'fade' ? {opacity: 0} : {opacity: 1}, exitTo: exit === 'fade' ? {opacity: 0} : {opacity: 1}, enterEase: 'power2.out', exitEase: 'power2.in'}});
   // The footage fills the frame: other scenes may sit over it, and it moves on its own.
   model.layout.allowOcclusion = ['*'];
@@ -196,7 +201,8 @@ export function clipView(model) {
   const {id, canvas, fonts} = model;
   const c = model.content;
   const B = c.bleed;
-  const style = abs(-B, -B, canvas.width + 2 * B, canvas.height + 2 * B, {objectFit: 'cover', objectPosition: c.objectPosition, opacity: 0,
+  const f = c.frame ?? {x: 0, y: 0, width: canvas.width, height: canvas.height};
+  const style = abs(f.x - B, f.y - B, f.width + 2 * B, f.height + 2 * B, {objectFit: 'cover', objectPosition: c.objectPosition, opacity: 0,
     transformOrigin: `${r2(c.origin.x + B)}px ${r2(c.origin.y + B)}px`, background: '#000000'});
   const media = c.media.kind === 'video'
     ? el('video', `${id}-media`, style, [], {src: c.media.src, muted: '', playsinline: ''})
@@ -226,8 +232,8 @@ export function clipTimeline(model) {
     set(ops, target, end, {opacity: 0});
   }
   if (c.samples.length) {
-    for (const sample of c.samples) ops.push({type: 'set', target: `${id}-media`, time: Math.max(0, Math.round((sample.t - 0.0005) * 1e6) / 1e6), props: {x: sample.x, y: sample.y, scaleX: sample.scale, scaleY: sample.scale}});
-  } else set(ops, `${id}-media`, start, {x: 0, y: 0, scaleX: 1, scaleY: 1});
+    for (const sample of c.samples) ops.push({type: 'set', target: `${id}-media`, time: Math.max(0, Math.round((sample.t - 0.0005) * 1e6) / 1e6), props: {x: sample.x, y: sample.y, scaleX: sample.scale, scaleY: sample.scale, ...panelClip(c, sample)}});
+  } else set(ops, `${id}-media`, start, {x: 0, y: 0, scaleX: 1, scaleY: 1, ...panelClip(c, {scale: 1, x: 0, y: 0})});
   for (const callout of c.callouts) {
     const target = `${id}-callout-${callout.index}`;
     set(ops, target, start, {opacity: 0, x: 0, y: c.rise, scaleX: 1, scaleY: 1});
@@ -236,6 +242,21 @@ export function clipTimeline(model) {
     tw(ops, target, callout.until, c.calloutFade, 'power2.in', {opacity: 1}, {opacity: 0});
   }
   return ops;
+}
+
+// Footage layouts whose panel the footage plays in (not insert, full or the cutout).
+const PANEL_LAYOUTS = ['split-left', 'split-right', 'stacked', 'framed'];
+
+// In a panel, the clip (clipT/R/B/L, % of the media box) that keeps the moved
+// footage inside the panel: the panel's edges mapped back through
+// translate(x, y) scale(s) about the origin. {} full frame.
+export function panelClip(c, {scale: s, x, y}) {
+  if (!c.frame) return {};
+  const B = c.bleed, w = c.frame.width + 2 * B, h = c.frame.height + 2 * B;
+  const o = {x: c.origin.x + B, y: c.origin.y + B};
+  const local = (edge, axis, shift) => o[axis] + (edge - o[axis] - shift) / s;
+  const pct = (value) => Math.round(Math.max(0, value) * 1e5) / 1e3;
+  return {clipL: pct(local(B, 'x', x) / w), clipR: pct(1 - local(B + c.frame.width, 'x', x) / w), clipT: pct(local(B, 'y', y) / h), clipB: pct(1 - local(B + c.frame.height, 'y', y) / h)};
 }
 
 export const clip = {
@@ -249,7 +270,7 @@ export const clip = {
     enter: 'cut|fade|settle (default cut, settle under snappy and playful): cut lets the scene\'s in transition do the dressing; settle eases a 6% scale in without dipping to the background',
     exit: 'cut|fade (default cut)',
     callouts: '[{text ≤ 36, at?, until?, emphasis?: true colours it primary}] 1–3: pills in one slot, one after another, each on screen for its reading time (0.22 s a word, at least 1.2 s)',
-    position: 'bottom|top (default bottom): the callout slot, inside the safe zone and above the caption band',
+    position: 'bottom|top (default bottom): the callout slot, inside the safe zone and above the caption band (in a split section, inside the panel: the footage plays in the panel beside the presenter)',
     title: 'string ≤ 60, what the shot shows (alt text, optional)'
   },
   events: ['enter', 'callout-<i>'],

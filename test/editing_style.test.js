@@ -23,10 +23,18 @@ test("a named ready style the lane can carry is pinned; otherwise the default is
   assert.equal(pinned.pinned, true);
   assert.match(pinned.reason, /faceless animation/);
 
-  const planned = chooseEditingStyle("a split screen explainer", { lane: "footage-led" });
-  assert.equal(planned.layout.id, "talking-head-edit");
-  assert.equal(planned.pinned, false);
-  assert.match(planned.warning, /Split screen .* not built yet/);
+  const split = chooseEditingStyle("a split screen explainer", { lane: "footage-led" });
+  assert.equal(split.layout.id, "split-screen");
+  assert.equal(split.pinned, true);
+
+  // A planned footage style (whichever is still unbuilt) is reported and the default is used.
+  const unbuilt = editingStyles().find((layout) => layout.status === "planned" && layout.lanes?.includes("footage"));
+  if (unbuilt) {
+    const planned = chooseEditingStyle(`a ${unbuilt.title.toLowerCase()} about bees`, { lane: "footage-led" });
+    assert.equal(planned.layout.id, "talking-head-edit");
+    assert.equal(planned.pinned, false);
+    assert.match(planned.warning, new RegExp(`${unbuilt.title} .* not built yet`));
+  }
 
   const noFootage = chooseEditingStyle("a talking head edit about bees", { lane: "motion" });
   assert.equal(noFootage.pinned, false);
