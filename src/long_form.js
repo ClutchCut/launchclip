@@ -11,7 +11,7 @@
 import { existsSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { directionJson } from "@launchclip/core/direction.mjs";
+import { directionJson, segmentLines } from "@launchclip/core/direction.mjs";
 import { structureLongForm, youtubeChapterProblems, youtubeChapters } from "@launchclip/core/long-form.mjs";
 import { resolveStory, storyChapters, validateStory } from "@launchclip/core/story.mjs";
 import { directionFileFor } from "./story_cli.js";
@@ -72,4 +72,27 @@ export async function runLongFormCommand(target, flags = {}) {
     segments: result.segments,
     warnings: [...result.warnings, ...check.warnings]
   };
+}
+
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
+
+/**
+ * launchclip story lines <project> [--from s] [--to s] [--json]: the narration as
+ * numbered lines (word range, times, text), the view a long video is planned
+ * from a stretch at a time; NARRATION.json of a 20-minute video is too big to read whole.
+ */
+export async function storyLinesCommand(target, flags = {}) {
+  const storyFile = await storyFileOf(target);
+  const story = JSON.parse(await readFile(storyFile, "utf8"));
+  const { file, words } = await storyWords(story, path.dirname(storyFile), flags.narration);
+  if (!words.length) throw new Error("story lines needs the narration words: audio.words in storyboard.json, or --narration NARRATION.json");
+  const from = flags.from === undefined ? 0 : Number(flags.from), to = flags.to === undefined ? Infinity : Number(flags.to);
+  if (!Number.isFinite(from) || Number.isNaN(to) || to <= from) throw new Error("--from and --to are seconds, --to after --from");
+  const lines = segmentLines(words).filter((line) => line.end > from && line.start < to);
+  return { narration: file, from, to: Number.isFinite(to) ? to : null, words: words.length, lines };
+}
+
+/** One line a row: "w12–w25  0:04.1–0:09.8  text". */
+export function formatStoryLines(report) {
+  return `${report.lines.map((line) => `w${line.words[0]}–w${line.words[1]}  ${clock(line.start)}–${clock(line.end)}  ${line.text}`).join("\n")}\n`;
 }
