@@ -279,7 +279,8 @@ test("an explainer's cast acts lively and its plan takes the kinetic camera and 
   const { fillExplainerPace, livelyCast } = await import("@launchclip/core/explainer.mjs");
   const cast = livelyCast({ style: "chibi", characters: [{ id: "a", kind: "blob" }, { id: "b", kind: "blob", acting: "calm" }, { id: "c", art: "assets/cast/c" }] });
   assert.deepEqual(cast.characters.map((member) => member.acting), ["lively", "calm", undefined]);
-  assert.deepEqual(fillExplainerPace({ scenes: [] }), { scenes: [], motion: { feel: "kinetic" }, audio: { sfx_density: "high" } });
+  const filled = fillExplainerPace({ scenes: [] });
+  assert.deepEqual([filled.motion.feel.preset, filled.motion.feel.kicks.scale, filled.audio.sfx_density], ["kinetic", 1.12, "high"]);
   const own = fillExplainerPace({ motion: { feel: "steady" }, audio: { sfx_density: "low" } });
   assert.deepEqual([own.motion.feel, own.audio.sfx_density], ["steady", "low"]);
   const styled = fillExplainerPace({}, { motion: { feel: "snap" }, sound: { sfx_density: "normal" } });

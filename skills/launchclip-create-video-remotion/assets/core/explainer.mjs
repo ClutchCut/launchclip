@@ -41,7 +41,12 @@ export const EXPLAINER_ACTING = 'lively';
  * none: the kinetic camera (drift, breathing, zoom kicks on the stressed
  * words) and a sound effect on most hits.
  */
-export const EXPLAINER_FILL = Object.freeze({ motion: Object.freeze({ feel: 'kinetic' }), audio: Object.freeze({ sfx_density: 'high' }) });
+// The camera never rests: a breathing drift strong enough that no frame holds still, and 1.12× kicks
+// (measured on the Personal story recipe: near-still frames 15 % → under 4 % against the plain kinetic feel).
+export const EXPLAINER_FILL = Object.freeze({
+  motion: Object.freeze({ feel: Object.freeze({ preset: 'kinetic', ambient: Object.freeze({ scale: Object.freeze([1.03, 1.075]), shift: 0.018, period: Object.freeze([2.5, 4]) }), kicks: Object.freeze({ auto: true, scale: 1.12, gap: 1.5 }) }) }),
+  audio: Object.freeze({ sfx_density: 'high' })
+});
 
 /** An explainer cast with every drawn member acting EXPLAINER_ACTING unless it names its own. */
 export function livelyCast(cast) {
@@ -51,7 +56,7 @@ export function livelyCast(cast) {
 /** EXPLAINER_FILL on a storyboard: a field the story or its style pack already sets is kept. */
 export function fillExplainerPace(story, pack = null) {
   const out = { ...story };
-  if (out.motion?.feel === undefined && pack?.motion?.feel === undefined) out.motion = { ...(out.motion ?? {}), feel: EXPLAINER_FILL.motion.feel };
+  if (out.motion?.feel === undefined && pack?.motion?.feel === undefined) out.motion = { ...(out.motion ?? {}), feel: structuredClone(EXPLAINER_FILL.motion.feel) };
   if (out.audio?.sfx_density === undefined && pack?.sound?.sfx_density === undefined) out.audio = { ...(out.audio ?? {}), sfx_density: EXPLAINER_FILL.audio.sfx_density };
   return out;
 }
