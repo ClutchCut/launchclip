@@ -71,6 +71,7 @@ test("the paper kinds refuse what they cannot draw", () => {
   const rect = { x: 100, y: 400, width: 400, height: 300 };
   bad({ kind: "cutout", rect, at: 0, props: { parts: [] } }, /non-empty array of shapes/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "star" }] } }, /shape must be one of|must be one of/);
+  bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "rect", x: 0, y: 0, w: 10, h: 10 }] } }, /needs width and height/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "path", d: "M0 0<script>" }] } }, /path commands/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "path", d: "M0 0 L9 9", shade: { kind: "dots" } }] } }, /needs the box/);
   bad({ kind: "limb", rect, at: 0, props: { path: [[0, 0]] } }, /at least two/);
