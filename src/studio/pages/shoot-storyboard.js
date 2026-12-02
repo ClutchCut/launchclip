@@ -481,7 +481,12 @@ function mount(root, ctx, mode) {
     shell.status.hidden = !status;
     // One main button, and it follows the stage: capture what is yours, then make the video, then approve the draft.
     const step = draft ? (() => { const done = allNotes().some((note) => note.mark === "approve" && note.status === "open" && !note.scene && note.note.startsWith("Draft approved")); return { step: "approve", label: done ? "Approved" : "Approve", disabled: done }; })() : mainStep(state);
-    const go = step.step === "capture" ? () => capture((state.cards ?? []).find((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take))
+    // Screen + camera: one recording for every scene still to capture, the teleprompter stepping through them.
+    const runScenes = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen)
+      .map((card) => ({ id: card.capture.scene, lines: linesOf(card), shows: card.shows }));
+    if (step.step === "capture" && runScenes.length) step.label = `Record the video (${runScenes.length} ${runScenes.length === 1 ? "scene" : "scenes"})`;
+    const go = step.step === "capture" && runScenes.length ? () => cap.recordRun(video.id, runScenes).catch(fail)
+      : step.step === "capture" ? () => capture((state.cards ?? []).find((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take))
       : step.step === "approve" ? () => approve("draft") : () => approve("storyboard");
     const stage = (label, on, onclick, enabled = true) => h("button", { class: "sb-stage", type: "button", "aria-current": on ? "step" : null, disabled: !enabled, onclick }, label);
     const view = (name, label) => h("button", { class: "sb-view", type: "button", title: label, "aria-label": label, "aria-pressed": String(layout === name), onclick: () => { layout = name; try { localStorage.setItem(LAYOUT_KEY, name); } catch { /* not remembered */ } paint(); } }, icon(name));
@@ -496,7 +501,7 @@ function mount(root, ctx, mode) {
       draft ? null : h("div", { class: "sb-views" }, view("grid", "Grid"), view("list", "List")),
       todoButton,
       draft ? null : extras(agent, film),
-      h("button", { class: "btn primary", type: "button", disabled: step.disabled, onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));
+      h("button", { class: "btn primary", type: "button", disabled: step.disabled || Boolean(cap.state.recording), onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));
     if (draft) {
       paintDraft(list, format);
       const chosen = list.find((scene) => scene.id === selected);

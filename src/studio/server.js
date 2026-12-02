@@ -28,7 +28,7 @@ import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
 import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, onPath, readAgent, runAgent } from "./agent.js";
-import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, saveTakeCamera, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
+import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, saveStudioRun, saveTakeCamera, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
 import { isDraft } from "../shoot/draft.js";
 import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
@@ -448,6 +448,15 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         await addNote(dir, { note: fileNote(take), mark: "change", scene: scene.id, start: scene.start, end: scene.end, author: "page" });
       }
       return json(response, 201, take);
+    }
+    // One recording for the whole video (Record the video): a take for each scene the person marked, on the same file.
+    if (request.method === "POST" && route === "/api/shoot/run") {
+      const { dir } = await block(url);
+      let marks;
+      try { marks = JSON.parse(url.searchParams.get("marks") ?? "[]"); } catch { throw fail(400, "marks must be a JSON list of {scene, start, end}"); }
+      const save = saving.then(() => saveStudioRun(dir, { video: url.searchParams.get("video"), marks, type: request.headers["content-type"] }, request, adapters.takes));
+      saving = save.catch(() => {});
+      return json(response, 201, { takes: await save.catch((error) => { throw fail(error.status ?? 500, error.message); }) });
     }
     // The camera recorded with a screen take (Record screen + camera), sent once the screen take is saved.
     const cameraOf = /^\/api\/shoot\/take\/(t\d+)\/camera$/.exec(route)?.[1];
