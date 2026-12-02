@@ -312,7 +312,8 @@ function render() {
   const themed = group.id === "transitions" && themeTransitions();
   // A tab of pictures (live pages, strips or rendered videos) is a grid; sounds and profiles are rows.
   const rows = !group.items.some((item) => ["frame", "strip", "video"].includes(item.sample.type));
-  const grid = h("div", { class: rows ? "grid rows" : `grid ${group.items.some((item) => item.sample.type === "video") ? "tall" : group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
+  // Whole videos get bigger tiles than the pieces they are made of.
+  const grid = h("div", { class: rows ? "grid rows" : `grid${group.id === "formats" ? " big" : ""} ${group.items.some((item) => item.sample.type === "video") ? "tall" : group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
   for (const item of shown) {
     if (rows) { grid.append(row(item)); continue; }
     const entry = card(item);
