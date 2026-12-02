@@ -205,6 +205,9 @@ test("the storyboard page plays cards in place and asks about the agent in a dia
   assert.match(board, /launchclip:play/);
   // A 20-minute video has ~200 cards, each frame the whole player: only the ones near the screen load.
   assert.match(board, /h\("iframe", \{ loading: "lazy", src: `\$\{state\.preview\}\?bare/);
+  // From long form only the open card is a live player; closed cards show their words.
+  assert.match(board, /const light = \(state\.duration \?\? 0\) >= LIVE_CARDS_BELOW_SECONDS && scene\.id !== selected;/);
+  assert.match(board, /state\.planned && !light/);
   assert.match(await page("shoot-agent.js"), /showModal\(\)/);
 });
 
