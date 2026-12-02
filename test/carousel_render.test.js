@@ -55,8 +55,11 @@ test("each destination gets its settled stills, a JPG where it takes one, and re
     // The stills are the contract's settled frames, rendered on each destination's canvas.
     const stills = calls.filter(([name]) => name === "renderStill").map(([, options]) => options);
     const expected = slideStills(JSON.parse(await readFile(SAMPLE, "utf8"))).map((still) => still.frame);
-    assert.deepEqual(stills.map((options) => options.frame), [...expected, ...expected]);
-    assert.deepEqual(stills.map((options) => options.inputProps.format.height), [...expected.map(() => 1350), ...expected.map(() => 1920)]);
+    // Stills render a few at a time, so they finish in any order within a destination.
+    const framesAt = (height) => stills.filter((options) => options.inputProps.format.height === height).map((options) => options.frame).sort((a, b) => a - b);
+    assert.deepEqual(framesAt(1350), [...expected].sort((a, b) => a - b));
+    assert.deepEqual(framesAt(1920), [...expected].sort((a, b) => a - b));
+    assert.equal(stills.length, expected.length * 2);
     assert.equal(calls.filter(([name]) => name === "openBrowser").length, 2, "one browser per destination");
 
     const manifest = JSON.parse(await readFile(path.join(tiktok.out, "render.json"), "utf8"));
