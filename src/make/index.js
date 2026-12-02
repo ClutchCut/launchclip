@@ -34,6 +34,7 @@ import { chooseEditingStyle, editingStyleProfile, lookNames, recentLooks } from 
 import { promptSettings } from "../format_card.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
+import { asksForNewLook, pickTheme } from "../theme_pick.js";
 import { getVoiceProvider } from "../voice/index.js";
 import { VOICE_SETTINGS, narrationCacheKey, narrationDocument, narrationRequest, normalizeVoiceSettings, storeNarrationTake, synthesizeNarration, voiceCacheDir } from "../voice/narrate.js";
 import { normalizePronunciation } from "../voice/pronunciation.js";
@@ -2994,7 +2995,15 @@ async function loadStyle(ctx) {
   let request = options.style && options.style !== true ? String(options.style) : null;
   let fromAssets = false;
   if (!request && routing.style) { request = path.join(project, "assets", routing.style.path); fromAssets = true; }
-  if (!request) return seededStyle(ctx);
+  let picked = null;
+  if (!request) {
+    // A seeded look only when asked for (--seed, "surprise me") or already the project's; else a designed theme that fits, used as if named.
+    if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || routing.brand || routing.logos?.length) return seededStyle(ctx);
+    picked = ctx.state.style?.theme ? { name: ctx.state.style.theme, reason: "this project's theme" } : pickTheme(ctx.text, { editingStyle: ctx.editingStyle });
+    request = picked.name;
+    ctx.state.style = { theme: picked.name };
+    ctx.say(`style: ${picked.name} (${picked.reason}); say "surprise me" for a generated look`);
+  }
   const looksLikePath = request.includes("/") || request.endsWith(".json") || request.startsWith(".");
   const loaded = await resolveStyleV2(looksLikePath ? path.resolve(ctx.options.cwd ?? process.cwd(), request) : request, { projectDir: project });
   // finish resolves the style by name, so a pack loaded by path is copied
@@ -3004,7 +3013,7 @@ async function loadStyle(ctx) {
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, `${JSON.stringify(loaded.pack, null, 2)}\n`);
   }
-  report.style = { name: loaded.name, source: fromAssets ? "assets" : loaded.source };
+  report.style = { name: loaded.name, source: fromAssets ? "assets" : picked ? "theme" : loaded.source, ...(picked ? { reason: picked.reason } : {}) };
   report.warnings.push(...(loaded.warnings ?? []));
   return loaded;
 }

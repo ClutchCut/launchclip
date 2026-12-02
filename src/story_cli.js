@@ -18,6 +18,8 @@ import { narrationFile, readStoryEdl } from "./story_loader.js";
 import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
 import { resolveStyleV2 } from "./style_store.js";
+import { asksForNewLook, pickTheme } from "./theme_pick.js";
+import { chooseEditingStyle } from "./editing_style.js";
 import { constraintFlags, generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "./style_seed_store.js";
 import { DIRECTION_FILE, DIRECTION_LANES, directionJson, directionMeasures, validateDirection } from "@launchclip/core/direction.mjs";
 import { compareMeasures } from "@launchclip/core/profiles.mjs";
@@ -309,11 +311,19 @@ export async function planStoryCommand(flags = {}, adapters = {}) {
   if (flags.seed && flags.style) throw new Error("--seed generates a style; pass --seed or --style, not both");
   let style = flags.style && flags.style !== true ? await resolveStyleV2(String(flags.style), { projectDir: outDir }) : null;
   if (style) warnings.push(...style.warnings);
-  // No style and no brand: a seeded style (docs/SEEDED_STYLES_RFC.md §4),
-  // reused when the storyboard already names one; --seed picks a look.
+  // No style and no brand: a designed theme that fits the brief and its
+  // editing style (src/theme_pick.js). A seeded style (docs/SEEDED_STYLES_RFC.md §4)
+  // only with --seed, a brief that asks for a new look, or a storyboard that already names one.
   let generated = null;
+  const existingSeed = !style && !flags.seed && !flags.brand ? await projectSeedStyle(outDir, { storyFile: out }) : null;
+  if (!style && !flags.seed && !flags.brand && !existingSeed && !asksForNewLook(brief)) {
+    const picked = pickTheme(brief, { editingStyle: chooseEditingStyle(brief, { lane }).layout });
+    style = await resolveStyleV2(picked.name, { projectDir: outDir });
+    warnings.push(...style.warnings);
+    (adapters.notice ?? ((line) => process.stderr.write(`${line}\n`)))(`style: ${picked.name} (${picked.reason}); pass --seed for a generated look`);
+  }
   if (!style && (flags.seed || !flags.brand)) {
-    const existing = flags.seed ? null : await projectSeedStyle(outDir, { storyFile: out });
+    const existing = flags.seed ? null : existingSeed;
     generated = existing ?? await generateProjectStyle(outDir, { seed: flags.seed && flags.seed !== true ? String(flags.seed) : undefined, tone: promptTone(brief, flags.tone && flags.tone !== true ? String(flags.tone) : null), constraints: promptConstraints(brief, constraintFlags(flags)), ...(adapters.clock ? { clock: adapters.clock } : {}) });
     style = { name: generated.name, pack: generated.pack, file: generated.file, source: existing ? "project" : "generated", warnings: [] };
     (adapters.notice ?? ((line) => process.stderr.write(`${line}\n`)))(generated.line);
