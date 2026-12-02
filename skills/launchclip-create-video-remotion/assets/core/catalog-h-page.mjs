@@ -149,7 +149,7 @@ function pageTimeline(model, ops) {
     const target = `${id}-mark-${mark.index}`;
     if (mark.style === 'marker' || mark.style === 'underline') {
       set(ops, target, start, {opacity: 1, clipT: 0, clipR: 100, clipB: 0, clipL: 0});
-      tw(ops, target, mark.at, c.sweep, 'power2.out', {clipR: 100}, {clipR: 0});
+      tw(ops, target, mark.at, c.sweep, 'power2.out', {clipT: 0, clipR: 100, clipB: 0, clipL: 0}, {clipT: 0, clipR: 0, clipB: 0, clipL: 0});
     } else {
       set(ops, target, start, {opacity: 0, scaleX: 1.35, scaleY: 1.35});
       tw(ops, target, mark.at, 0.12, 'power1.out', {opacity: 0}, {opacity: 1});

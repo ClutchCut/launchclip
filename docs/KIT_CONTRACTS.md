@@ -1074,7 +1074,7 @@ A style pack is `.launchclip/styles/<name>/style.json`:
 
 ```
 {schema: "launchclip.style.v3", name, description?,
- brand?: {colors: {bg, paper, ink, primary, accent, ...}, fonts: {display, body, meta}},
+ brand?: {colors: {bg, paper, ink, primary, accent, ...}, fonts: {display, body, meta}, palette?: auto|as-given},
  motion?: {grammar: name | {base, ...overrides}, ...},   // pass-through data
  camera?: {mode, ...}, ambient?: {level: off|subtle|standard|lively, ...},
  captions?: {preset, ...caption options,
@@ -1243,8 +1243,9 @@ saved pack is what renders, so a new version changes only rerolls.
   accent sit at least 30° apart unless the scheme is monochrome. Out-of-gamut
   colours lose chroma, never lightness or hue (`oklchToHex`).
 - Type: `FONT_PAIRINGS` (display, body, meta, case, weight, tones) over the
-  bundled fonts; a tone narrows the table to its pairings. Title case sets
-  `layout.title_case`.
+  bundled fonts; a tone narrows the table to its pairings. A third or fewer
+  use a body face the `overused-font` tell lists (`OVERUSED_FONTS`). Title
+  case sets `layout.title_case`.
 - Tone (`TONE_TABLE`, §3.3) narrows the grammars, themes, ambient levels,
   chroma, SFX density, music hints and the dials' centres (the seed adds up to
   ±0.12). `toneFromText(prompt)` reads tone words (`TONE_WORDS`). The grammar
@@ -1482,6 +1483,12 @@ underline).
   `brand_frame.sources` is ignored (a warning), like its labels.
   `validateStory` warns when a `unit-grid` or `number-line` scene has neither
   `params.source` nor a note on screen ("no source, no study claim").
+- Figure chrome (`figure: true | {label ≤ 12}`, off unless set): every
+  track-0 scene gets a section label top left ("FIG. 03", or the label as
+  prefix) and a counter step top right ("03 / 12"). `storyFrame` turns it
+  into plain `labels` and `counter`, so it is drawn by the same plan; the
+  kicker is off unless set, and a story's own labels and counter are
+  replaced (a warning). Parity: `f-frame-figure.json`.
 - `launchclip layout-check` warns (`brand-frame`) when key text or a hero
   overlaps the kicker or section label (`brandFrameFindings`).
 - Parity: `test/fixtures/parity-footage/f-frame-footage.json` (9:16 footage,
@@ -2098,6 +2105,7 @@ imports only `./ambient.mjs`, `./panels.mjs` and `./icons.mjs`, and
 | `weather` | type, intensity 0–1 (0.6), speed, color (primary) | a pixel weather loop plays (rain, snow, fog …); still at level off |
 | `rings` | density, intensity, weight 0.5–3 (1.5), bpm 40–200 (100), speed, color (primary) | a ring leaves the centre on every beat and grows past the corners (a scale glide per ring, a beat apart); speed 0 rests them concentric |
 | `bokeh` | density, intensity, scale, speed, color (accent) | soft discs with a hot core (light-sweep's falloff), a few white, drift slowly |
+| `flow-field` | seed 0–99999 (0: the story's seed), lines 80–400 (160), scale, octaves 1–4 (2), intensity, speed, color (primary) | dashes travel along seeded streamlines (one SVG, a `--flow` CSS variable glides 0 → −1 every 14 s ÷ speed); still at level off |
 
 `color` is `primary`, `accent` or `paper` (each kind has its own default).
 Density, intensity and grain default to 0.5 unless the table says otherwise.
@@ -3068,6 +3076,32 @@ a pure function of time, in both renderers.
 
 Kinds: `cutout` (an object drawn from shapes, die-cut, with halftone or engraved `shade`, a part's `at` pops it on its word), `limb` (grows from its first point, outline until `fillAt`), `paper-fold` (hinged panels opening like a map), `paper-sheet` (a page with `flaps` folding up), `torn-strip` (`typeAt` types it like a prompt), `tape`, `callout-pin` (a leader line to `target`, projected through the rig). A cut-out's `d` takes only SVG path commands and numbers, and its text is escaped. The `paper-collage` style has no frame-blended motion blur, which would ghost the stepped paper, and is gated by the `paper-diorama` profile.
 
+## Working palette (`kit/core/palette.mjs`)
+
+Brand colours are inputs, not surfaces. `resolveStory` hands both renderers
+`brand.colors` through `workingBrand`, so Remotion and HyperFrames draw the
+same palette by construction.
+
+- `brand.palette`: `"auto"` (default) or `"as-given"`. A style pack's
+  `brand.palette` fills a story's when the story sets none.
+- `tonalRamp(colors)` → `{deep, mid, light}` from the brand hue (primary,
+  else accent, else any given colour, chroma capped at 0.06). The deep step
+  is the brand's own darkest colour when it has one at OKLCH L ≤ 0.3, else
+  L 0.22; mid is L 0.36; light is L 0.95. Deep to light spans at least 0.6.
+- `"auto"`: a pale `bg` (OKLCH L ≥ 0.85, chroma < 0.1: a tint, paper or
+  white) is never the full-frame ground. The deep step becomes `bg` and the
+  pale colour becomes `paper` (type and cards) when it has 4.5:1 on it, else
+  the old paper or the light step. `ink` that loses 4.5:1 on the new paper
+  becomes `bg`. `primary` and `accent` are lifted to 4.5:1 on the new `bg` (highlight words are type). The
+  ramp is added as `colors.deep`, `colors.mid` and `colors.light` (roles a
+  panel or background can name). A story with no `bg` (a one-colour brand)
+  gets the same. Dark, mid and saturated grounds (a yellow) stay as given.
+- `"as-given"`: the colours as written. A light look on purpose sets it
+  (`kit/styles/minimal-tech.json` does).
+- Plan check (`paleSurfaceFindings`, in the layout gate): a `pale-surface`
+  warning when 60 % or more of the frame area over the runtime sits bare on a
+  pale `bg` (footage elements cover their share of the canvas).
+
 ## Colour grade (`kit/core/grade.mjs`, `src/grade.js`)
 
 `story.grade` (a style pack's `grade` when the story sets none) is `"off"`,
@@ -3302,6 +3336,84 @@ without a cut. The shape matches `evidence-clip`'s `focus`.
   next zoom (the camera travels box to box) or, on the last zoom, eases out
   so it is back at rest when the shot ends, before the next shot's move.
 
+**Camera landings in a cast scene** (`LAND` in `kit/core/zooms.mjs`,
+`kit/core/characters/landing.mjs`). A zoom with `land` instead of a box puts
+one named subject on a chosen point of the screen, for a reason the plan
+states. The camera solves its centre so the subject lands exactly there,
+`centre = subject − (anchor − canvas centre) / scale`, travels from wherever
+it is, and holds there: until `until`, the next zoom, or the shot's end.
+
+```json
+{"id": "talk", "module": "cast-scene", "start": 0, "end": 10,
+  "params": {"set": "standing", "shot": "wide", "cast": [
+    {"id": "maya", "pose": "stand", "cues": [{"at": 7.6, "pose": "shrug", "expression": "happy"}]},
+    {"id": "sam", "pose": "stand", "cues": [{"at": 4.6, "pose": "facepalm", "expression": "frustrated"}]}
+  ]},
+  "zooms": [
+    {"at": 1, "land": "maya", "move": "reveal", "purpose": "find Maya before she breaks the news"},
+    {"at": 4.4, "land": "sam", "move": "push", "shot": "close", "purpose": "land on Sam's reaction to the broken rollback"},
+    {"at": 7.8, "land": "maya", "move": "cut", "shot": "medium", "screen": "left-third", "purpose": "cut back to Maya for her answer"}
+  ]}
+```
+
+(The golden `examples/story/camera-landing-9x16`; times may be narration
+anchors, as on any zoom.)
+
+- `land`: a character in the scene (its face: the head between crown and
+  chin, in the pose and place it has once the move ends), or, in a world the
+  scene draws itself, a world point (`far`, `window`, `horizon`, `street`,
+  `skyline`) or one of its props.
+- `move` (required): `reveal` travels across to the subject (lateral
+  travel; default 1.4 s), `push` comes in on it for a reaction (depth;
+  default 0.9 s), `cut` reframes at once (a jump between two frames, no
+  blur). `dur` 0.4–3 s overrides the travel time (not on a cut).
+- `purpose` (required, at least 12 characters): why the camera moves, kept
+  on the zoom keys and the world camera's moves (`move.purpose`) for review.
+  Move for a reason: a reveal, a reaction, a change of place; never to fill
+  a quota.
+- `screen`: `center` (default), `left-third`, `right-third` (faces at 40 %
+  of the frame's height, clear of the caption band) or `[x, y]` shares of
+  the frame (0.05–0.95).
+- `shot` (`wide`, `medium`, `close`, a character only) frames the face as a
+  single-character shot at that distance (`frameCast`; at most 3×), or
+  `scale` 1–3. With neither, the least scale that keeps the view inside the
+  plate (`landingMinScale`): at 1× only the centre can land on the centre, so
+  a reveal comes in just far enough to travel. In 9:16 a character landed
+  with neither lands at least at `medium`, so its face reads on a phone.
+- Follow: while a landing holds (from its start, so a move during the
+  travel retargets it, to `until`, the next zoom or the shot's end), the
+  camera keeps a landed character's face on its anchor through the
+  character's own moves, at the landing's scale (`followKeys`, keys
+  `{move: "follow"}` whose purpose names the cue they follow). A walk is
+  followed from `LAND.follow.lead` (28.5 %) of its time before it starts to
+  as long after it arrives; a pose change (a crouch to lift, a lunge to hit)
+  over its tween, at least 0.5 s and slow enough to average at most
+  `LAND.follow.speed` (1.5) frame heights a second. Every follow eases on
+  `sine.inOut` (zero speed at both ends, no overshoot); a move under
+  `LAND.follow.still` (4 %) of the frame's height is a gesture and the
+  camera holds; a key cut short by the next move ends where it had reached,
+  so the camera never jumps. The view stays inside the plate.
+- Feel: every travel is one key on `LAND.ease` (`power3.inOut`): zero speed
+  at both ends, fastest in the middle, never past its landing, whatever the
+  grammar's camera ease. Under the world camera it carries velocity blur at
+  `LAND.blur` (0.5 of a whip-pan's shutter, unless `camera.blur` forces it),
+  which is zero at the slow ends and shows only near peak speed. A story
+  with a landing takes no camera drift, so a landed subject stays put. In
+  world mode a landing held to the shot's end is back at rest as it ends,
+  as the default moves are.
+- A landing that cannot hold the frame's rules fails the scene (the module
+  throws, so `validate` reports it): a subject it names that is not there,
+  a view that would leave the plate at the scale asked (it says the least
+  scale that works), more than 3× needed, a landed face whose crown leaves
+  the safe zone, whose chin drops into the caption band, or whose head
+  passes the safe zone's sides, at the landing or once a move it follows
+  has settled (the message names the cue: "cannot keep sam in frame through
+  the walk-to cue at 4 s"). A scene with cue shots (`cues[].shot`) cannot
+  also land: both reframe it.
+- Timing (`validateZooms`): a landing holds at least `LAND.hold` (0.6 s)
+  after its travel, before `until`, the next zoom or the shot's end. A
+  scene's zooms replace its default character move.
+
 **A character story's default moves** (`kit/core/character-camera.mjs`). In
 a character story (`isCharacterStory`) a track-0 cast scene with no `zooms`
 of its own takes one move for as long as it is up; `shotZooms` returns its
@@ -3381,7 +3493,12 @@ export function zoomFitError(frame, size)  // → message | null
 export function shotZooms(story, entry, rects?) // → {zooms, keys: [{start, duration, ease, from, to}], warnings}
 export function zoomStateAt(keys, t, getEase, size) // plate-local {x, y, s}
 export function zoomOps(keys, size)        // cuts-mode ops on "zoom" and "pan"
-// kit/core/modules.mjs: model.zoomRects = zoomRects(scene, model) → [{rect} | {error}]
+export const LAND                          // {moves, dur, ease, blur, hold, screen, scale, cut}
+export function landingScreen(screen, size) // → {x, y} canvas px
+export function landingMinScale(point, target, size) // least scale with the view inside the plate
+export function landingState(point, target, s, size) // → {x, y, s}
+// kit/core/characters/landing.mjs: landingSubject(model, name, t), solveLanding(model, zoom, {until, cues}) → {landing, follow, rect, point}
+// kit/core/modules.mjs: model.zoomRects = zoomRects(scene, model) → [{rect} | {landing, rect, point} | {error}]
 // kit/core/camera-world.mjs: sceneObjectLookup(...).zoomRects(sceneId)
 ```
 
@@ -3603,7 +3720,10 @@ full-canvas root. `layout.rect` is the occupied box.
 | `emphasis-caption` | `text` 1–3 words ≤ 24, `color` (≥ 3:1 on the bg outline), `position` center/upper/lower, `stagger`, `at` | `pop` (impact), `word-<i>` | `hidesCaptions`; 88% of the safe width; ≥ 0.8 s |
 | `masthead` | `word` one word ≤ 12 (uppercased), `kicker` ≤ 32, `color` (paper default), `stagger` 0–0.12, `baseline` 0–0.35, `at` | `title` (whoosh) | Layer `behind`, needs the subject. Baseline `baseline` × the height of `ctx.subject.head` (or a default medium head) down the head; by default as deep as 0.35 while the head covers at most 30% of the cap height, never shrinking the letters below 150 px to get there. Letters up to 90% of the safe width, shrunk into the headroom; fails below 150 px, and fails when a measured head hides most of the word (more than half its letters under 60% visible, e.g. a short word inside the head's column on a close-up), so a re-resolve against the real framing refuses it early. `content.covered` is the share of cap height the head covers, `content.baseline` the depth used; `MODULES.masthead.glyphs(model)` gives the key glyph boxes; ≥ 1.5 s |
 | `dolly-zoom` | `direction` push/pull, `scale` 1.12–1.6 (1.3), `move` 1–2.5 s, `release` 0.3–1 s (push), `at` | `move` (riser), `release` | Layer `behind`, needs the subject. Scales the matte's room plate (`ctx.subject.plate`) about the head centre; `subjectCamera` holds the presenter at identity. Fails on a close-up; without a plate it draws nothing; ≥ 1.8 s |
-
+| `cinema-bars` | `title` ≤ 32 (uppercased), `counter` timecode/frame/none, `size` 0.06–0.16 of the height per bar (0.12), `slide` both/in/out/none, `variant` solid/rule/feather (default: the style's `variants["cinema-bars"]`, else solid), `at` | `bars` (whoosh-soft when the bars slide in) | Layout role `decor`: the bars sit on the frame edges, outside the safe zone by design. The label row (title left, counter right, meta size) is centred in the top bar where the bar holds it inside the safe zone (16:9), else on the picture at the top of the safe zone (9:16). The counter is one `text` set per frame from `counterText(kind, frame, fps)` on the story timeline (`HH:MM:SS:FF` or `F 00000`). `rule` draws a primary hairline along each bar's inner edge; `feather` fades each bar into the picture over 1.5 × its height. ≥ 2 s |
+| `corner-notes` | `notes` 1–4 strings ≤ 24 (uppercased), `color` (paper default, ≥ 3:1 on bg), `pace` 0.02–0.08 s per character (0.035), `variant` rule/bracket/tick, `at` | `notes`, `note-<i>` (keystroke-soft) | Layout role `decor`; marks and labels are placed on the corners of the safe area above the caption band (top left, top right, bottom left, bottom right; two notes take the diagonal). Each note draws its mark (0.22 s) and then types one character per `pace`, 0.12 s before the next; the scene must hold the whole run plus 0.6 s. A label wider than 47% of the safe width fails. ≥ 2 s |
+| `edge-type` | `text` ≤ 18 (uppercased), `sub` ≤ 36, `side` left/right, `color` (paper; primary for block), `stagger` 0–0.12, `variant` solid/outline/block, `at` | `title` (whoosh) | The block is laid out left to right and turned a quarter turn (a static `rotate(-90deg)` on an unanimated wrapper), so it reads bottom to top and ends at the top of the safe area; the capitals hug the frame side and `sub` sits on the inner side. Letters fit the safe height (170 px preferred in 9:16, 150 in 16:9, never under 72). `block` clips a strip of colour open before the letters. ≥ 1.5 s |
+| `bar-word` | `word` ≤ 20 (uppercased), `label` ≤ 28, `position` lower/upper, `align` left/center, `stagger` 0–0.1, `variant` slab/ink/rule, `at` | `open` (whoosh), `close` (whoosh-soft) | A line stands up (0.2 s), the bar clips open to the word's width (`clipR`, 0.45 s), the letters rise in, the tab drops under it; 0.55 s before the scene end it clips shut and the line goes. The bar takes the word's real width (a flex row places it), and `layout.rect` is the estimate. `lower` puts its bottom edge on the caption-band gap. ≥ 2 s |
 `callout` stays the editorial text card, so the anchored sticker is
 `footage-callout`.
 
@@ -3977,6 +4097,12 @@ Modules may set, all optional (`subjectModelErrors()`; `resolveModule`
 rejects bad values):
 
 - `layer`: the module's default layer (a scene's `layer` wins).
+- `subjectLight`: `{samples: [{t, filter}]}`, one per frame like a camera's
+  samples: a CSS filter on the cut-out, `"none"` or `url(#id)` of an SVG
+  filter the module's own view defines (person-aware lighting,
+  `kit/core/catalog-f-light.mjs`). `subjectFilterAt` appends it to a
+  `subjectStyle` filter; HyperFrames sets it per change
+  (`subjectFilterChanges`), Remotion per frame.
 - `parts`: `{behind, front}` for split modules. HyperFrames emitters return the
   behind half as `out.behind = {html, css?, motion?}` beside their usual
   (front) output; Remotion components are rendered twice with `model.part`
@@ -4255,6 +4381,7 @@ to a stretch of the recording, not to one scene.
 | `framed` | inset in a rounded frame with a ring; `side` left/right (16:9, default left) or top/bottom (9:16, default top) | the rest of the canvas |
 | `stacked` | 9:16 only: the bottom half (`side: "top"` for the top), or `share` (0.35–0.6) of the height | the rest |
 | `insert` | hidden; the base audio keeps playing | the full canvas |
+| `cutout-presenter` | cut out of the room (hidden) into a band at the bottom: `share` (0.3–0.6, default 0.45) of the height, with a soft drop shadow | none painted: the scenes behind fill the canvas; `panel` is the area above the band, for module placement |
 
 - The contract lives in `kit/core/story.mjs`, which stays import-free: `validateSections`, `storySections` and `layoutSpans`. `footage-layout.mjs` re-exports them. `validateSections` (called by `validateStory`) checks the following:
   - the lane is footage-led;
@@ -4330,6 +4457,30 @@ A section with `breakout: true` lifts the presenter's head over the top edge of 
   - With a panel fill, `#lc-layout-fill-under` sits under the subject and `#lc-layout-fill` is wrapped in `#lc-layout-fill-notch`, clipped by `breakoutNotch(state, canvas)` (`LayoutFill notch`).
   - Front scenes and captions stay above the head.
 - **The panel and captions.** `breakoutRise(story, section, canvas)` is how far the head stands over the edge (px; 0 without a live breakout). `layoutAt` reports it as `breakout` and ends `safe` a gutter above the head (`panelSafeArea`'s `bottom`). Captions at the `seam` sit on top of the head instead of across the face (`captionZone`'s `rise`).
+
+### Cutout presenter
+
+The presenter, cut out of their room, over scenes that change behind them (docs/FORMATS_CATALOGUE_RFC.md §4, §8 step 1).
+
+```json
+"layout": "cutout-presenter",
+"scenes": [{ "id": "talk", "module": "lower-third", "track": 1, "start": 6, "end": 9, "layout": "full", "params": {} }]
+```
+
+- **The contract.** Story-level `layout` is `"cutout-presenter"` or `{id: "cutout-presenter", share?}` (a `layout` object without `id` is still a style pack's settings). A scene's `layout` (any footage layout) overrides it for the scene's window; such scenes may not overlap. Neither may be used with `sections`, where a cutout is `{layout: "cutout-presenter", share?}` (`room` is always `replace`). `resolveStory` turns the layout into sections (`layoutSections`), and in a cutout section a scene without `layer` sits `behind`. A cutout needs the footage-led lane, a `base` and a subject that is not `"off"` (validation errors).
+- **The matte.** `cutoutNeeds(story)` lists a cutout section with no matte over it, with the `launchclip subject matte` command for its source range. `readProjectStory` refuses the story with them, and the layout check fails on them (`cutout-presenter`), so a cutout never falls back to the room.
+- **The plan.** The state's window is the whole canvas, so the frame paints nothing. The base camera scales the recording (never up) so the presenter, from `CUTOUT_HEADROOM` (0.35) head heights above the head down to the bottom edge, fills the band; the bottom edge stays on the canvas's and the head is centred. The room entry is `{room: {hide: true}, subjectStyle: {shadow: true}}`; both compilers read a layout room's `subjectStyle`. A cutout cuts in and out (no layout-shift), so the room never shows half-scaled.
+- **The layout check.** Every 0.5 s of a cutout section, the presenter from the top of the head to the bottom edge must take between half the band and the band (+3%) of the frame's height. Behind scenes in a cutout are not counted as subject effects.
+- **Example.** `examples/story/cutout-presenter` (9:16): kinetic words, a screenshot and a count-up behind the synthetic presenter; parity fixture `s-cutout-presenter.json`.
+
+### Notes presenter and Reaction
+
+Two editing styles built on the cutout (docs/FORMATS_CATALOGUE_RFC.md §8 steps 2 and 4). Each layout file (`kit/layouts/notes-presenter.json`, `kit/layouts/reaction.json`) sets `footage_layout: "cutout-presenter"` and `scene_modules`, the scene it is built on; the edit gate (`editFindings`, rule `scene-module`) fails a story in the style with none.
+
+- **`page-scroll`** (catalogue H, `kit/core/catalog-h-page.mjs`): `page {src, width, height}` drawn at the canvas width, and 1–8 `marks [{at, box (page px), style: marker|underline|circle|box, color}]`. Each mark's `at` may be a word anchor (`resolveStory`, `TIMED_LISTS`). The page and its marks move as one layer, one sample per frame (scale, x, y, blur at peak speed): 0.42 s before a mark it eases onto the passage (`zoom`, default 1.3, never wider than the frame), then the mark draws over 0.32 s; between marks it creeps on, so no frame is still. In a footage layout's panel the passage is framed in the middle of the area above the presenter, and the page may scroll past its end by the band's height. Mark events cue `pen-scribble` (marker, underline) or `pop`.
+- **`reaction-clip`** (catalogue D, `kit/core/catalog-d-reaction-clip.mjs`): `media` (a project-local video the person supplied), `rights` (own, licensed or permission; required), `pauses [{at, until}]` (word anchors allowed), `volume`, `aspect`, `focus`, `credit`, `rect`. The window is as wide as the area above the presenter allows, or as `rect` (inside the safe zone) allows when set. `reactionStretches` splits the scene into play and pause stretches: a play is a `<video>` at 1× with an `<audio>` at `volume`; a pause plays at 0.1× (the slowest rate both renderers allow) and ends on the frame it stopped at, so the clip resumes where it left off and nothing it says is skipped. A pause dims the window, punches it in 4% and pops a pause badge (cue `snap`); the play after it cues `click`. HyperFrames hoists the videos and audio to the root (`emitReactionClip`); Remotion draws each stretch in a Sequence (`ReactionClip.tsx`).
+- **The layout check** (`pageAndClipFindings`): `page-mark` (error) when a mark, once drawn, is off the frame or under the presenter's band; `reaction-share` (error) when the clip's window is bigger than the presenter's band; `reaction-rights` (warning) on every run, naming the clip, because posting someone else's clip is the person's call. LaunchClip never downloads a clip.
+- **Recipes**: `kit/recipes/notes-breakdown/` and `kit/recipes/reaction-myth/`, rendered from a synthetic stand-in presenter (PROVENANCE.md in each).
 
 ### Parity
 
@@ -4525,7 +4676,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
 
 | Module | Params | Events | Notes |
 | --- | --- | --- | --- |
-| `cast-scene` | `set` desk-laptop/phone/meeting/screen/kitchen-counter/sofa/podium/stage/car/park-bench/video-call/standing-desk, `screen` `{src, sourceStart?, fit?}` (required for screen, optional for meeting, refused elsewhere), `shot?` wide/medium/close, `cast` 1–3 `{id, position?, pose?, expression?, facing?, cues?: [{at, pose?, expression?, action?, target?, shot?}], says?: [{from, to, words?: [[start, end, text?]]}], holds?: phone}`, `light?` `{dir?, color?, intensity?}` | `<character>-cue-<i>` | Fills the frame and fades in place. Framed by `shot` (see "Shot framing"). Seated sets (desk-laptop, meeting, sofa, car, park-bench, video-call) seat the cast and refuse `walk`; standing sets refuse `sit` (except for a wheelchair user). In `podium` the first character speaks at the lectern; in `car` the first drives; `video-call` gives each character a tile (a row in landscape, a column in portrait) and masks everything outside the tiles. The screen plays the supplied capture (an assets/ image, video or demo-autopilot recording) as media between the room and the cast; there is no screen without one |
+| `cast-scene` | `set` desk-laptop/phone/meeting/screen/kitchen-counter/sofa/podium/stage/car/park-bench/video-call/standing-desk, `screen` `{src, sourceStart?, fit?}` (required for screen, optional for meeting, refused elsewhere), `shot?` wide/medium/close, `cast` 1–3 `{id, position?, pose?, expression?, facing?, cues?: [{at, pose?, expression?, action?, target?, shot?, squash?}], says?: [{from, to, words?: [[start, end, text?]]}], holds?: phone or a hand prop}`, `objects?` `[{id, prop, at?}]`, `light?` `{dir?, color?, intensity?}` | `<character>-cue-<i>` | Fills the frame and fades in place. Framed by `shot` (see "Shot framing"). Seated sets (desk-laptop, meeting, sofa, car, park-bench, video-call) seat the cast and refuse `walk`; standing sets refuse `sit` (except for a wheelchair user). In `podium` the first character speaks at the lectern; in `car` the first drives; `video-call` gives each character a tile (a row in landscape, a column in portrait) and masks everything outside the tiles. The screen plays the supplied capture (an assets/ image, video or demo-autopilot recording) as media between the room and the cast; there is no screen without one |
 | `character-cameo` | `character`, `shot?` wide/medium/close, `pose?`, `expression?`, `facing?`, `cues?`, `says?`, `side` left/right, `card?` `{kicker? ≤ 32, title ≤ 64, body? ≤ 140}`, `panel?`, `light?` | `<character>-cue-<i>` | One character beside a card (landscape: a column; portrait: under the card), or alone on a panel. At medium or close its head sits at the top of its area and its body runs off the frame's bottom edge (no floor needed). `sit` is refused. Placed in the safe zone narrowed to the brand frame's safe area (`createBase(..., {frameSafe: true})`); `rect?` (guided and bespoke tiers) places it inside that |
 | `sprite-scene` | `plate` assets/ image, `move?` push-in/pull-out/pan-left/pan-right/none, `zoom?` 0.02–0.15, `cast` 1–3 `{id, art?, pose?, cues?: [{at, pose}], says?, talk?, blink?, position?, x?, height?, aspect?, facing?, depth?}`, `props?` 0–4 `{src, box, at?, from?}`, `card?` `{name ≤ 24, role? ≤ 32, at?, for?}`, `enter?`/`exit?` fade/cut | `cast`, `<character>-cue-<i>`, `prop-<i>`, `card` | Illustrated characters (`kit/core/catalog-sprites.mjs`): a painted plate on a slow move, each character a sprite folder (`<art>/<pose>.png`, `-talk.png` mouth open, `-blink.png` eyes closed; same size and framing). One sprite shows per character at a time: pose cues swap it, its spoken words show the talk sprite (a jaw bounce without one), blinks fall between words, a slow breath and parallax against the plate. `art` defaults to the story cast entry's. Opens on a cut when it is the video's first scene. Sprite casts are drawn by `launchclip cast sprites` (`src/sprite_cast.js`) |
 
@@ -4608,8 +4759,8 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   | `lean-in` | steps forward, leaning toward the facing side |
   | `sit`, and any pose in a seated set | lies down: the legs fold under it (`geometry.seatedArms`, `sitLegs`, `sitDrop`) |
 
-- Stick figures: in `stick` and `stick-classic` every kind is a few lines.
-  Limbs are lines (ink alone in `stick-classic`, the limb's colour with an
+- Stick figures: in `stick`, `stick-classic` and `rubber-hose` every kind is a few lines.
+  Limbs are lines (ink alone in `stick-classic` and `rubber-hose`, the limb's colour with an
   ink edge in `stick`); a headed kind's trunk is its spine and its tail a
   line; a horse is a line for the body, four for the legs and one each for
   the neck and the tail; a single body keeps its outline. The head (or the
@@ -4626,7 +4777,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   the body leans and squashes on `C-torso`, and from behind the face is
   gone). Part ids are the toon's. A dark face area takes light ink. The
   cast's drawing style chooses the pen: flat fills with the chibi outline
-  for most, line art for `line` and `stick-classic`, comic ink for
+  for most, line art for `line`, `stick-classic` and `rubber-hose`, comic ink for
   `outlined`, cut paper for `paper`, soft shading for `soft-shade`,
   `avatar`, `lifelike` and `cinematic`. A size resizes shapes, pivots and
   line weights and leaves joint values alone.
@@ -4667,7 +4818,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   out every shape from the rig and hands each to a pen (`shape`, `ellipse`,
   `line`, `limb`, `strand`, `ground`, `within`, `defs?`), which decides how it
   is drawn.
-- The nine drawing styles (`DRAWING_STYLES`, in this order):
+- The drawing styles (`DRAWING_STYLES`, in this order):
   | Style | File | Look |
   |---|---|---|
   | `flat` | `style-flat.mjs` | flat fills and a dark outline (the default) |
@@ -4682,6 +4833,14 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   | `avatar` | `style-avatar.mjs` | cute avatar proportions: the toon body with a head 1.7 times the rig's (hair, face and headwear with it), bigger eyes, a short chunky torso and limbs, soft shading, a pin at each shoulder, elbow and knee; raised arms (wave, cheer, stretch) restated wide of the head (`geometry.poses`) |
   | `chibi` | `style-chibi.mjs` | the cute family: the toon body with a round head 2.1 times the rig's on a body about two heads tall (short legs, chunky limbs, half the rig's height range), the toon's cute face (`drawToon` `face: 'cute'`: large glossy eyes set low and wide, no nose, a small mouth, cheeks that always blush, glasses enlarged to the eyes), flat fills and one even heavy outline (`headPen` restates the scaled head's line weights); raised and face-touching arms restated wide of the head; a headscarf wraps close under the chin |
   | `chibi-plain` | `style-chibi.mjs` | the chibi figure with no skin tone: skin drawn paper white, hair and clothes in their own colours, for a neutral cast |
+  | `rubber-hose` | `style-rubber-hose.mjs` | early theatrical cartoon: a paper-white round head (radius 92, about a fifth of the figure) with the toon face in line art, pie eyes (tall black ovals with a cut wedge), arched tapered brows and two curved hair tufts (short hair; longer hair and headwear keep their line art), no clothes; the spine and each limb segment a `pens.mjs pressureStroke` bowed outward so a limb reads as one hose (one stroke per segment, since the renderers animate joint rotations only), four-fingered white gloves with a flared cuff and stitching (a pointing hand shows one gloved finger), short black curved shoes; standing on a line of action (a bowed spine, uneven arms, weight on one leg: `geometry.stance`, a style's own lower body by name in `rig.mjs poseJoints`); the arms are drawn behind the head (a hand at the head touches it, never strokes across the face); resting and side arms hang a little out and wave and cheer go wide of the head (`geometry.poses`); hair and a headscarf are line art over a light gray-taupe holding a trace of their colour, stubble left out; the face and ink are fixed colours, so no scene light or grade tints them |
+
+  `pens.mjs pressureStroke(points, width, colour, {seed, taper, tip, wobble})`
+  is a pressure ink stroke: one filled absolute M/L ribbon that thins to
+  `tip` over its tapered ends, with round ends and an uneven pressure taken
+  from `seed` alone, so re-renders and both renderers match (`cubicPoints`
+  samples a curve for it). `stick` and `stick-classic` ink with it when
+  drawn with `options.ink: 'pressure'`; without it they draw as before.
 
   The first five are pens over the toon body; `stick` and the realistic
   pair are their own bodies with the same joints and part ids, and they
@@ -4860,11 +5019,94 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
     read only `open`.
   - **Expressions** crossfade over 0.16 s.
   - **Profiles.** A story cast entry's `acting` (`ACTING_PROFILES`: `default`,
-    `calm`, `bouncy`, `nervous`) scales the above per character: `pace` (the
+    `calm`, `bouncy`, `nervous`, `lively`) scales the above per character: `pace` (the
     share of the change window the move takes, never more than 1, so a
     nervous character lands early and holds), `anticipation`, `settle`,
-    `lag`, the rates of `blinks`, `darts` and `shifts`, and `breath` and
-    `breathRate`. Every value of `default` is 1.
+    `lag`, the rates of `blinks`, `darts` and `shifts`, `breath` and
+    `breathRate`, and `amplitude` (the size of the idle head, arm and body
+    sway). Every value of `default` is 1. `lively` is the short-form host:
+    twice the idle sway and quicker, bigger moves; a character-led explainer's
+    cast acts `lively` unless it names a profile. Each character also sways
+    on its own period (±15 %), so a group never moves in step.
+- **Contact acting** (`contact.mjs`, `props.mjs`; cast-scene). Physical
+  comedy with cause and effect. The contact actions are `push`, `pull`,
+  `hit`, `catch`, `lift`, `drop`, `throw` and `give`; a cue's `at` is the
+  **contact** (put it on the word the hit lands on), and the action plays
+  as a timed chain around it: anticipation (a wind-up leaning against the
+  direction, `power2.out`) → contact (a fast `power2.in`/`power3.in`
+  strike arriving on `at`, then a held frame) → follow-through → recovery
+  (`sine.inOut`, back to the cue's pose, else the pose it interrupted).
+  Phase lengths are `CONTACT` (e.g. hit: 0.28 s wind-up, 0.08 s strike,
+  0.06 s hold). No other cue of that character may fall inside the chain,
+  and it must fit inside the scene. Each phase is a state with its own
+  `tween`/`ease`, `arms` (two-bone reach to a point, `aim.mjs reachArm`:
+  bones keep their lengths, the elbow bends out from the body) and `body`
+  (lean, and a crouch for something low: the legs shorten with the body
+  dropped onto them, feet on the floor). Each phase names its action
+  (`acts`), which the acting gate reads. A strike leans at most
+  `STRIKE_LEAN` (35°); a hit or push on a prop on the floor is a kick with
+  the facing leg. Out of reach, a strike steps in one stride (`STEP`)
+  before its wind-up; further than that is an error: walk-to the target
+  first (walk-to a character stops at arm's length, walk-to a scene prop
+  right beside it, where earlier pushes, pulls and throws left it) or
+  change positions; a limb is never stretched. A push slides a prop until
+  it would meet someone or the frame's edge. Walks, and props carried on
+  them, ease in and out (`WALK_EASE`, sine.inOut). A `catch` cue drives
+  its thrower's throw; a throw cue at the catcher that lands on the catch
+  is the same throw.
+  - **What it meets reacts.** A struck or pushed character staggers away
+    (pulled: toward) and tips on its gag layer (`<cid>-gag`, about its
+    feet), a hit also squashes it, and it changes face to `surprised` on
+    the contact. A prop squashes about its base on contact or landing and
+    rebounds past rest, a push slides it, a pull hauls it short of the
+    puller, a hit hops it; a `paper-stack`'s five sheets (`<id>-l0…4`) lag
+    and spring back; a `ball` bounces; a heavy `box` strains before a lift.
+  - **Props** (`HAND_PROPS`: `box`, `paper-stack` (both hands), `ball`,
+    `cup`, `sign`, `coin` (the facing hand)) are drawn on the scene, not in
+    a hand: `<scene>-obj-<id>` (x, y, rotation in px), its scale, and
+    `<scene>-obj-<id>-sq` (squash). Hands reach the prop's grips
+    (`gripPoints`), so hand and prop share one coordinate source. A prop
+    is held from the start (`holds: "box"`, id = the prop's name; `holds:
+    "phone"` keeps the in-hand phone) or stands on the floor
+    (`params.objects: [{id, prop, at?: 0–1 across the set}]` ≤ 4; targets
+    name it `{prop: id}`). One owner at a time: a holder's every state
+    keeps its hands on it (walks carry it along; gestures sit out on the
+    holding arm); `give` goes giver alone → both hands on it from `at`
+    (0.3 s) → receiver alone; a `throw` to a character is a pass it
+    catches (a `catch` cue on the receiver times the throw to land on it),
+    otherwise it arcs (one turn) to the point and lands.
+  - **Gag squash.** `squash: {amount, hold?, recover?}` on any cue
+    (cast-scene and cameo): a planned whole-body flatten (`amount` > 0,
+    up to 0.8) or stretch (< 0, down to −0.6) on the `<cid>-gag` wrapper:
+    in over 0.08 s (`power3.out`), held (default 0.25 s), then a rebound
+    past rest and a settle (`recover`, default 0.4 s). The rig's joints and
+    bone lengths are untouched; `MOVE.squash` (the small dip before an
+    ordinary move) is unchanged.
+  - **Contact events.** `contactEvents(model)` (`catalog-characters.mjs`)
+    → `[{at, actor, action, kind, target}]` in story seconds; `kind` is
+    `impact` (push, hit), `grip` (pull, lift, catch, a handover's
+    receiver), `release` (throw, drop, the giver, a pull's end) or `land`;
+    each is also a timeline event `<character>-<kind>-<n>`. Sound and VFX
+    (`hit-spark`, `impact-frame`) spot onto these.
+
+  Both renderers draw it from the one op list (x, y, rotation, scaleX,
+  scaleY on the wrappers above). A storyboard:
+
+  ```json
+  {"id": "office-gag", "module": "cast-scene", "start": 0, "end": 7,
+   "params": {"set": "standing",
+     "objects": [{"id": "reports", "prop": "paper-stack", "at": 0.5}],
+     "cast": [
+       {"id": "maya", "holds": "box", "cues": [
+         {"at": 0.3, "action": "walk-to", "target": {"character": "theo"}},
+         {"at": "word:here", "action": "give", "target": {"character": "theo"}},
+         {"at": 4.5, "action": "hit", "target": {"prop": "reports"}, "expression": "angry"}]},
+       {"id": "theo", "cues": [
+         {"at": 3.2, "expression": "surprised", "squash": {"amount": 0.45, "hold": 0.3, "recover": 0.5}},
+         {"at": 4.6, "action": "drop"}]}]}}
+  ```
+
+  Direction-map cast cues take `action`, `target` and `squash` too.
 - `cues.mjs`: story casts, direction-map cues and the consistency check.
   A character scene may name a character by place: `"@1"` is the first
   story-cast character, `"@2"` the second (`CAST_REF` in story.mjs;
@@ -4921,7 +5163,7 @@ kind may start `from` a starter of the same kind only. When the cast lists
 characters, scenes may only use those; without a cast, scenes may use any
 starter. `position` (left, centre or right) is the side the character
 takes in every cast scene it shares, unless a scene says otherwise. `acting`
-(default, calm, bouncy or nervous) is how the character moves in every scene
+(default, calm, bouncy, nervous or lively) is how the character moves in every scene
 (see "Acting"); it is not part of the character's identity. Scenes
 name characters by id and never carry params, so a
 character cannot change inside a story. `storyCastErrors(cast)` and
@@ -4933,6 +5175,43 @@ is an illustrated character: it takes no rig params, acts only in
 `sprite-scene` (a drawn-rig scene refuses it), and its `voice` may be any
 provider's voice id (a Kokoro id under Kokoro, an ElevenLabs voice id under
 ElevenLabs), so each character in a dialogue speaks in its own voice.
+
+**The per-frame rig (experimental, opt-in).** `story.cast.rig` is `"ops"`
+(the op list; the default, unchanged) or `"frame"`; a cast-scene's
+`params.rig` (same values) overrides it for that scene. With `"frame"`, the
+cast-scene directs and plans its contacts as always, then
+`compileRigScene` (`characters/rig-compile.mjs`) compiles the actors into a
+`launchclip.rig-scene.v1` plan on `content.rigScene` (rig-scene.mjs draws
+it): each state's pose becomes body keys (lean toward the facing, crouch
+from the body drop, the weight following the lean, the head tilted toward
+what it looks at) reached `tween` seconds after the state's time, and hand
+targets by forward kinematics of the pose's arm angles (shoulder-relative,
+along the facing; an arm within 5° of the stand pose is left to the rig's
+own swing); gestures loop as hand or crouch keys while the pose holds;
+walks and contact step-ins become `walks`, facing changes `facings`; a
+contact action's phases become hand keys (the contact lands on the cue's
+time) and, for a kick, foot keys (hip-relative); a hand key on a prop
+carries `grip` from the contact's grip (the hand's reach) until it takes
+the prop (for a pull, until it lets go); a prop's path has a `holder` key
+where a hand takes it and another where it lets go, so it stays in that
+hand between them (a handover passes from the giver's key at the
+receiver's grip to the receiver's at the giver's release; a lift takes it
+as its hold at the bottom ends, when the rig's body has crouched), rests on
+two equal `at` keys until just before a pick-up, and is free where the op
+list moves it, sampled at 15 Hz, leaving the first and last 0.1 s of a
+flight to the rig's curve from the release hand and into the taking hand (a
+throw caught hand to hand keeps only the flight's top); squashes (gag cues,
+impacts, landings) become `squash`, and a stagger adds lean and
+weight-shift keys on the target. A person shared with the neighbouring
+scene gets `visible` keys, hidden until the way in has passed or from the
+way out, as the op list hides them.
+Expressions and mouth visemes keep today's timing. The view draws an empty
+`S-rig` layer where the actors stand and leaves out their parts and the
+contact props; the timeline leaves out their ops. A scene that cannot play
+per frame keeps the op list and says why on `content.rigFallback` (a
+drawing style outside `RIG_FRAME_STYLES`, a seated set, an animal or
+object, a mobility aid, a held phone, or a character-cameo); `castGate`
+returns those as `warnings` and `story validate` prints them.
 
 ### Saved characters (`launchclip.character.v1`)
 
@@ -5444,11 +5723,63 @@ cost (`SPRITE_IMAGE_USD` per picture).
   local Kokoro voices. A failure stops finish before rendering;
   `launchclip story validate` reports the same findings (`cast: …`).
 
+### The per-frame rig in the renderers (`content.rigScene`)
+
+A cast scene whose resolved model carries `content.rigScene` (the plan, JSON)
+draws those characters per frame, not from the op list
+(`kit/core/characters/rig-scene-layer.mjs`, docs/rd/per-frame-rig.md):
+
+- **The layer.** The cast scene's own view (`charactersView`) draws one
+  empty full-canvas `<div id="<scene>-rig">` (`rigLayerId(model)`) where the
+  actors sit: over the set's back and an image screen, just under the
+  foreground, inside the camera wrappers (`-cam`, `-overlay-cam`,
+  `-punch`); with a video screen, in the overlay. Scene zooms and camera
+  landings wrap the whole module, so they move the layer as they move the
+  set. Without `rigScene` the view is unchanged.
+- **The frame.** `rigSceneTree(plan, t, {width, height}, prepared)` with
+  `t = min(time, model.end) − model.start` (seconds from the scene start,
+  held at the scene end) and `prepared = rigScenePrepare(plan)`, computed
+  once per scene. Pure: any frame alone equals it after every earlier one.
+- **Remotion** (`kit/remotion/catalog/CatalogCharacters.tsx`): `PartsModule`
+  takes `perFrame(view, t)`; the cast scene's is `fillRigLayer(view, model,
+  rigSceneTree(…))`, which copies only the path down to the layer, so the
+  memoised set stays shared.
+- **HyperFrames** (`kit/hyperframes/catalog-characters.mjs`): the emitter
+  writes the empty layer, the plan and `prepared` as JSON, and a linear proxy
+  tween over the scene, `tl.fromTo(clock, {t: start}, {t: end, onUpdate:
+  paint})`, whose `paint` calls `window.lcRigScene(host, plan, prepared,
+  clock.t − start, canvas)`. That sets the layer's `innerHTML` to the frame's
+  markup (catalog-b.mjs `renderNode`, the serialiser every HyperFrames tree
+  uses) and skips the DOM when the markup equals the last frame's (a hold).
+  The story compiler inlines the painter once per page, before the timeline
+  script, when any scene has `rigScene`: `RIG_RUNTIME`
+  (`kit/hyperframes/rig-runtime.mjs`, GENERATED by `node
+  scripts/rig-runtime.mjs` from `kit/hyperframes/rig-scene-paint.mjs` and the
+  kit/core rig code it imports; esbuild, minified, about 90 KB). Rerun the
+  script after changing the rig; `test/rig_scene_layer.test.js` fails while
+  it is stale.
+- **Cost.** With `prepared` (spring checkpoints every 0.5 s) a frame
+  costs about the same at any t: about 0.3 ms in Node, markup included.
+  Both renderers pass it: Remotion memoises it per scene, HyperFrames
+  inlines it as JSON.
+- **Not covered yet.** A HyperFrames held or looped clone of a rig scene
+  (the clone has no proxy tween); the parity harness's internal builder
+  (used only when the story compiler fails) does not inline the runtime.
+- **Tests.** `test/rig_scene_layer.test.js`: the layer's place, the emitter's
+  proxy tween, the runtime evaluated in Node painting exactly
+  `renderNode(rigSceneTree(…))` for sampled t, and one host seeked out of
+  order painting the same markup.
+
 ### Parity
 
 `test/fixtures/parity/characters-*.json` (every set, both orientations, a
 screen with a video and with an image, a cameo with a card) through
-`scripts/parity.mjs`.
+`scripts/parity.mjs`. The per-frame rig: `characters-rig-stick-classic-void`
+(stick-classic on the void stage: a walk to a block, a push) and
+`characters-rig-rubber-hose-world` (rubber-hose in a city street: a walk, a
+throw), both `cast.rig: "frame"`. Scene parity draws the bare module, so
+camera landings on the rig are covered by story parity (`runStoryParity`)
+on `examples/story/stickman-*-rig-9x16`.
 
 ## Screenplay: SCRIPT.json version 2 (`kit/core/screenplay.mjs`)
 
@@ -5535,8 +5866,9 @@ A full example is `test/fixtures/screenplay/two-characters.json`.
 
   Warnings: `no-duration`, `under-length` (more than 15% short),
   `no-problem-limit`, `edge-silence` (the script opens or ends on a silent
-  line). A version 1 value is validated as all-narrator, without the
-  `beat-name`, `narration-mismatch` and problem rules.
+  line), `turn-missing` (no `turn` beat, so nothing breaks the pattern). A
+  version 1 value is validated as all-narrator, without the `beat-name`,
+  `narration-mismatch`, problem and turn rules.
 - `screenplayTiming(script, {wpm, gap})` → estimated times before any take
   exists: a spoken line runs its words at `wpm`, two spoken lines in a row
   are `gap` apart (0.3 s), a silent line runs its own `seconds`. Returns
@@ -5794,11 +6126,12 @@ E's `emitParts` and `PartsModule`.
 
 | Module | Params | Events | Notes |
 | --- | --- | --- | --- |
-| `world` | `kind?` (a world kind; default `story.world.kind`), `time?` day/dusk/night (default `story.world.time`, else day), `props?` ≤ 12 (default `story.world.props`), `camera?` still/drift/pan-left/pan-right/push/pull or `{move, amount 0..1}` (default drift), `detail?` simple/standard/rich (default from `story.cast.style`), `scrim?` auto/top/bottom/left/right/centre/none or `true` (default none), `foreground?` boolean (default true; false when a cast-scene stands in this world, `castStandsIn`, so a parked car or a desk never sits under the cast's feet) | none | A plate (track 0) never fades itself: it arrives and leaves by its scene transition (`in`), or cuts, so a cut between two worlds is a cut, not a dip through the background. On a higher track it fades in place like a card. In world-camera mode a plate draws past its frame by half the gap to its neighbours (`plateBleed`: camera.spacing / 2 across and along), on a canvas that much larger, so the drift and the travel between plates never uncover the background; a cast standing in it takes the ground from the same canvas. Layout role `decor`. `params.kind` is allowed on world scenes only (story.mjs keeps it reserved elsewhere) |
+| `world` | `kind?` (a world kind; default `story.world.kind`), `time?` day/dusk/night (default `story.world.time`, else day), `props?` ≤ 12 (default `story.world.props`), `camera?` still/drift/pan-left/pan-right/push/pull or `{move, amount 0..1}` (default drift), `detail?` simple/standard/rich (default from `story.cast.style`), `scrim?` auto/top/bottom/left/right/centre/none or `true` (default none), `foreground?` boolean (default true; false when a cast-scene stands in this world, `castStandsIn`, so a parked car or a desk never sits under the cast's feet; the front layer's edge pieces stay, see "Depth and light"), `depth?` boolean (default `story.world.depth`, else false: the depth pass below) | none | A plate (track 0) never fades itself: it arrives and leaves by its scene transition (`in`), or cuts, so a cut between two worlds is a cut, not a dip through the background. On a higher track it fades in place like a card. In world-camera mode a plate draws past its frame by half the gap to its neighbours (`plateBleed`: camera.spacing / 2 across and along), on a canvas that much larger, so the drift and the travel between plates never uncover the background; a cast standing in it takes the ground from the same canvas. Layout role `decor`. `params.kind` is allowed on world scenes only (story.mjs keeps it reserved elsewhere) |
 
-**story.world** `{kind, time?, props?, detail?}` is the video-wide world:
-every world scene without its own `kind`, `time` or `props` takes them from
-it. A style pack's `world` reaches the story through `applyStyle`.
+**story.world** `{kind, time?, props?, detail?, depth?}` is the video-wide world:
+every world scene without its own `kind`, `time`, `props` or `depth` takes them from
+it, and a cast-scene that draws the world itself (no world scene beneath)
+draws it with `depth` too. A style pack's `world` reaches the story through `applyStyle`.
 `story.mjs` checks the shape (import-free); `storyWorldErrors(world)`
 (`kit/core/worlds/index.mjs`) checks kinds, times and props, and a world
 scene fails to resolve on an unknown one.
@@ -5806,16 +6139,17 @@ scene fails to resolve on an unknown one.
 ### The library (`kit/core/worlds/`)
 
 - `index.mjs`: `WORLDS`, `WORLD_KINDS`, `WORLD_GROUPS`, `WORLD_TIMES`;
-  `renderWorld({id, kind, time, colors, canvas, style?, detail?, props?})` →
-  `{layers: {back, mid, front, fx}, defs, anchors, quiet, light, palette,
+  `renderWorld({id, kind, time, colors, canvas, style?, detail?, props?, depth?})` →
+  `{layers: {back, mid, front, fx}, defs, edge, depth, anchors, quiet, light, palette,
   props, overscan, detail}`; `worldLight(kind, time)`; `drawProp(…)` for prop
   sheets; `storyWorldErrors`; `worldCatalogue()`; `worldAnchors(kind,
   {canvas})` (anchors without drawing); `worldGrade(kind, time, strength)`
-  (the time-of-day grade as hex → hex).
-- 25 worlds in three groups. Inside: office, home-desk, kitchen,
-  living-room, classroom, cafe, workshop, server-room, studio, gym. Street:
-  city-street, shopfronts, crossing, alley, rooftop, skyline. Outside: park,
-  beach, mountains, forest, space, abstract-stage, and the racing worlds
+  (the time-of-day grade as hex → hex; a world may bring its own, `def.grade`).
+- 28 worlds in three groups. Inside: office, home-desk, kitchen,
+  living-room, classroom, cafe, workshop, server-room, studio, gym, parlour.
+  Street: city-street, shopfronts, crossing, alley, rooftop, skyline,
+  cafe-terrace. Outside: park, beach, mountains, forest, space,
+  abstract-stage, void-stage, and the racing worlds
   (`RACING_WORLDS`, `racing.mjs`): racetrack (turf, the running rail, a dirt
   track and far rail, a grandstand in the distance, the winning post),
   stable-yard (a stable block with half-door stalls, a lantern, hay, a water
@@ -5846,8 +6180,13 @@ scene fails to resolve on an unknown one.
   may override it (the server room is cool, the alley neon pink at night).
   The model carries it as `content.light`; character renderers use it for
   shading and cast shadows.
-- `detail.mjs`: the drawing style picks the detail: stick and line →
-  simple (flat fills, ink outlines, pale fills, fewer small objects); flat,
+- `detail.mjs`: the drawing style picks the detail: stick, line and
+  rubber-hose → simple (flat fills, ink outlines, pale fills, fewer small
+  objects; rubber-hose instead repaints every colour early-cartoon,
+  `palette.mjs earlyCartoonColor`: a muted ramp by lightness from warm dark
+  gray through gray-taupe, dusty sage-gray and pearl gray to pale ivory,
+  saturated reds kept as faded brick, no glows or pools: `detail.palette`
+  `'early-cartoon'`, `detail.glows` false; `paint.mjs` lays painted texture over it: plaster stipple, weathering stains with drips, cracks and a patch of brick courses on walls and facades, stipple and wear on floors and fields, cobbled streets; seeded per piece); flat,
   outlined, paper and soft-shade → standard (gradients, shadows, glows, haze,
   light pools); lifelike and cinematic → rich (shading, depth of field on
   the back layer, volumetric rays, vignette; cinematic adds a colour grade).
@@ -5910,6 +6249,89 @@ scene fails to resolve on an unknown one.
   chooses from a row; the seed varies among its worlds.
 - `view.mjs`: the layer divs (`<scene>-back|mid|front|fx`).
 
+### The void stage (`void-stage.mjs`)
+
+The classic black-and-white stick-figure look with 3D-feeling elements. A
+flat figure stands on an empty floor plane between extruded slabs in one
+bold red (`VOID_RED`), drawn as flat faces in one-point perspective toward a
+vanishing point above the cast: far pillars and a doorway frame in back
+(dimmed by distance), a tall pillar and a low step in mid, monoliths cropped
+by the frame edges in front, so a pan or push shows depth. Light: a
+spotlight cone and pool, rim light on the slab edges, a glossy floor that
+mirrors the red, a red ground line under the cast. Times: `night` a black
+void, `dusk` a red-backlit void, `day` white paper with long soft shadows.
+
+- The palette is fixed (black, white, red) whatever the brand.
+- Its grade (`worldGrade('void-stage', time)`) leaves the cast's colours
+  alone and, on a dark stage, maps the character outline (`OUTLINE`) to
+  white: the `stick-classic` figure draws white limbs and a white head with
+  its face in ink, as the classic white-on-black shorts do; other styles get
+  white outlines.
+- Its front slabs are edge pieces (`def.edgeFront`): they stay when a cast
+  stands on the stage. The `standing` and `phone` sets bring no pot plant
+  there.
+- `depth` leaves it unchanged: it draws its own.
+
+```json
+{"id": "intro", "module": "world", "start": 0, "end": 5, "params": {"kind": "void-stage", "time": "night", "camera": {"move": "push", "amount": 0.6}}}
+```
+
+With `story.cast.style: "stick-classic"` and a `cast-scene` over it (`set:
+"standing"`), or `story.world: {"kind": "void-stage", "time": "night"}` for
+the whole video.
+
+### Filled worlds (`period.mjs`)
+
+Two worlds that fill the frame edge to edge and light it from inside the
+picture, for character stories:
+
+- `parlour` (inside): damask wallpaper over panelling, a gilt picture rail, a
+  tall draped window, a fireplace with a gilt mirror, candles and a clock on
+  the mantel, a wingback armchair, a fringed table lamp and a Persian rug.
+  The fire glows at dusk and night (and lights the wall and floor). The
+  mantel is a `surface` anchor.
+- `cafe-terrace` (street): stone townhouses with shutters, flower boxes and
+  iron balconies under mansard roofs, a green café front with lit paned
+  windows and a striped awning, bistro tables with cups on cobbles, a lamp
+  post, and the far side of the square in haze with a clock tower; string
+  lights under the awning at dusk and night. The terrace is seen closer than
+  a street (0.74 of the inside scale).
+
+```json
+{"id": "cafe", "module": "world", "start": 0, "end": 6, "params": {"kind": "cafe-terrace", "time": "dusk", "depth": true, "camera": "pan-right"}}
+{"id": "home", "module": "world", "start": 6, "end": 12, "params": {"kind": "parlour", "time": "night", "depth": true}}
+```
+
+### Depth and light (`depth.mjs`)
+
+`depth: true` (a world scene's `params.depth`, or `story.world.depth`) runs
+`depthPass` over any world kind; a world without it draws exactly as before.
+
+- Atmospheric perspective: outside and on streets the back layer is veiled
+  toward the horizon in the time's haze, so far reads lighter and less
+  saturated than near.
+- Light: on streets at dusk and night, warm pools on the pavement with spill
+  shafts and an amber wash (amber noir); outside at night, a pool under the
+  near lamp post; inside, the window's light on the floor (moonlight at
+  night, low sun at dusk, daylight by day) and, at dusk and night, a lamp
+  pool where the cast stands; a ceiling falloff indoors and a light falloff
+  at the frame edges.
+- Grounding: a soft contact band along the ground line, and ambient
+  occlusion where an inside wall meets the floor. (Characters draw their own
+  contact shadows.)
+- A foreground occluder at the frame edges: a tall lamp post and a bush
+  outside, a plant and a table edge with a mug inside. It is returned as
+  `world.edge` and drawn in the front layer, so the camera's parallax slides
+  it past fastest, and `withoutForeground` keeps it when a cast stands in
+  the world. It is a plate layer: it passes behind the cast, never in front.
+- Lights pass `{glow: true}` and force their gradients, so they draw at
+  every detail level; occluders go through the pen like the rest of the
+  world.
+
+```json
+{"world": {"kind": "city-street", "time": "night", "depth": true}}
+```
+
 **Camera.** `params.camera` moves the back, mid and front layers at the
 world camera's depths (`camera-world.mjs` `PARALLAX`: back 0.3 = the
 background, front 1 = the plate, mid 0.65), with `sine.inOut` over the whole
@@ -5929,6 +6351,11 @@ are seen from further back (0.62 of the inside scale).
   [--detail …] [--props …] [--scrim]` renders every world at day, dusk and
   night (one PNG per still and `sheet*.png`); `--scrim` marks the quiet area
   with its scrim and sample text.
+- `node scripts/depth-sheet.mjs [--out qa/depth] [--kinds void-stage,cafe-terrace]
+  [--depth on|off|both] [--style stick-classic] [--portrait]` renders worlds
+  with two of the cast standing in them (a cast scene drawing
+  `story.world`), one row of times per world: for the void stage, the
+  filled worlds and the depth pass.
 - `node scripts/prop-sheet.mjs [out.png]` renders every prop at simple,
   standard and rich detail, by day and night.
 - `test/fixtures/parity/world-*.json`: landscape and portrait, the three
@@ -5951,6 +6378,42 @@ packs can prefer or avoid it.
 | `scrapbook` | split | yes | `word` ≤ 8 (one word, number or claim), `sub` ≤ 20, `at` | `slap`, `letter-<i>` | Paper and scribbles behind (three jittered variants take turns every third frame); `subjectStyle` outline and shadow; `subjectCamera` slaps to 1.12 and settles at 0.82; letters on alternating chips above where the head settles, with a marker ring |
 | `doodle-outline` | front | yes | `doodles` 0–4 `{icon heart/star/crown/spark/arrow/bulb, side left/right/top, at}` (default a spark and a heart), `color` white/primary/accent, `at` | `trace`, `doodle-<i>` | One path per third frame from the outline, pushed out along the edge normal with seeded wobble, shown until the next; frames during the draw-on keep a static dash offset (stepped draw). Doodles beside the head boil on threes (three variants). `framesFace`. No outline: only the doodles |
 | `orbit-cards` | split | yes | `items` 3–6 `{image?, text? ≤ 40}` (real, supplied), `speed` 8–60 °/s, `at` | `orbit` | A tilted ring round the chest, kept above the caption band; each card is drawn in both parts and per-frame sets show it only in the part for its side of the ring (near cards larger) |
+
+### Subject light (`kit/core/catalog-f-light.mjs`)
+
+Eight person-aware lights, registered in catalogue F: `light-spot`,
+`light-rim`, `light-low-key`, `light-neon`, `light-golden-hour`,
+`light-silhouette`, `light-under`, `light-flash`. All are `layer: "split"`,
+`needs: ["subject"]`, both aspects, events `light` and `release`.
+
+Params: `amount` 0–1 (default 1), `in` and `out` seconds 0.1–3 (default 0.6,
+at most 40% of the scene each; `in + out` ≤ the scene), `side` left/right on
+`light-low-key`, `light-neon` and `light-golden-hour`, and `rate` on
+`light-flash` (`FLASH_RATE`: 0.5–3 flashes a second, default 2; 3 is the
+photosensitivity ceiling and a higher value is rejected).
+
+Each draws three layers that ease with the same `power2.inOut` curve:
+
+- **behind** (`<id>-room`): normal-blend washes over the room only.
+- **person** (`model.subjectLight`): one CSS filter per frame on the cut-out,
+  `"none"` or `url(#<id>-lf<n>)`. The filters are SVG filters the behind part
+  defines (one per distinct amount, so about 16 for a default scene). Each
+  pulls the matte edge in a few pixels, grades the presenter with a colour
+  matrix (`toneMatrix`) and adds edge lights cut from the matte: the alpha's
+  complement inside the frame, shifted (`dx`, `dy`) or dilated, is the band
+  that faces the light; it is blurred, kept inside the matte and applied as
+  `base × (1 + gain × light) + add × light`. Nothing in a filter depends on
+  position, and its region is the cut-out's own box (`x=0 y=0 width=1
+  height=1`), so both renderers hang it on their own subject element.
+- **front** (`<id>-shade`): shadows on presenter and room alike (falloff, the
+  key's pool, leaf shadows).
+
+`light-neon` and `light-flash` take their two colours from `brand.colors`
+(primary and accent, each brightened to a light); an accent within 40° of the
+primary's hue is replaced by the primary's opposite, so the two always read
+as two. Without a matte over the scene (`ctx.subject.available` false) a
+light draws nothing and sets no `subjectLight`: the scene plays unlit and the
+compiler's usual "no matte for their time" warning names it.
 
 
 
@@ -6488,6 +6951,13 @@ small tilted `polaroid`. All keep captions.
   "kicker": "Corrugations", "title": "Why slide-ons ride smoother", "body": "Weight sits low, over the axle" } }
 ```
 
+- **`accent`** (split-screen): 1–8 key phrases drawn in the brand primary
+  where they are written in the title, body or items (matched without case;
+  a phrase that is not there fails). Each is a `<span>` inside the text's own
+  node, so both renderers draw it from the shared view.
+- **`items` on a carousel slide** (split-screen, picture-in-picture): up to 72
+  characters and two lines each, since a slide is read. A video keeps one line
+  of 32.
 - **`media`** (every footage slot): an `assets/` video or still, or `{src,
   kind?, sourceStart? (video), focus?: {x, y}}`. The window is drawn
   `object-fit: cover` about `focus`. A shot request (`{kind: "shot", shows,
@@ -6609,11 +7079,43 @@ THIRD_PARTY_NOTICES.md). 1,935 names in all: 141 Lucide names match LaunchClip's
   stroke, then any solid dots), so both renderers draw icons through the
   shared view tree. Modules tint icons from brand colours; the stroke is
   in box units, so the weight scales with the size.
+- `relevantIcon(text)` returns the icon the words name outright, or null: a
+  word (or its singular) that is a key of `ICON_ALIASES` (`oil` → `droplet`,
+  `weekend` → `calendar`, `security` → `shield`; every target is an icon
+  name) or a whole one-word icon name. Icon names that are also loose
+  everyday words (`save`, `key`, `type`, `tag`, …) never match. Nothing
+  partial and nothing hashed: no match draws no icon. The capability
+  builders give `concept-card` and `icon-row` icons this way.
 - `node scripts/icon-sheet.mjs out.png` renders every icon for a check by eye
   (`--html`, `--color`, `--bg`, `--mode duotone`, `--source launchclip|lucide`,
   `--cols`, `--cell`).
 - `icon-grid` (catalogue H) shows 2–12 icons in a stroke, duotone or tiles
-  variant.
+  variant; an item may be `{graphic}` instead (below).
+
+### Planner-drawn graphics (`kit/core/graphic.mjs`)
+
+A small graphic described as data and drawn by one painter, so it renders in
+both renderers through the shared view tree ([FLUID_MOTION_RFC.md](FLUID_MOTION_RFC.md) §10).
+
+- The list is closed: `{kind: "card", icon?, label?, badge? ≤ 3}`,
+  `{kind: "chip", label, icon?}`, `{kind: "badge", icon | text ≤ 3, label?}`,
+  `{kind: "ribbon", label, icon?}`, `{kind: "prop", prop, state?, label?}`
+  (`prop` a world-kit prop id). Icons come from the icon set. Anything else
+  fails `graphicSpec(check, raw, path, {labelMax?})` with the path and what to
+  change. The list does not grow: past it is a catalogue module, and an
+  unknown kind or key fails with `beyondGraphic(word)`, the nearest module
+  that draws it (`BEYOND`, word → module id) or that none does yet.
+- `graphicWidth(spec, L)` is the width a graphic needs at label size L;
+  `fitGraphic(check, path, spec, width, {preferred, min})` is the largest
+  label size that fits, failing under `min`; `cardHeight(I, L)` is a card's
+  height for an icon of I px.
+- `graphicNodes(spec, width, height, look)` returns the nodes for a box at
+  (0, 0); `look` carries the member's colour, the ink on it, the foreground,
+  the panel, the fonts, the unit, the icon and label sizes, the brand colours
+  (props) and an id prefix. The module keeps its own layout and `-idle`
+  wrappers around them. `look.over` lays nodes on a card's face under its
+  icon (node-graph's lit rim).
+- Members that take one: `node-graph` nodes and `icon-grid` items.
 
 ## Catalogue G (`kit/core/catalog-g.mjs`)
 
@@ -6695,7 +7197,8 @@ existed.
 - The variant comes from a scene's `params.variant`, else the story's
   `variants` (`{"<module>": "<variant>"}`, which a style pack fills), else the
   default. An unknown name fails with the module's list of names:
-  `params.variant must be one of stacked, side-icon, banner, marker (the
+  `params.variant must be one of stacked, side-icon, banner, marker, free,
+  scrim, glass, sticker (the
   concept-card variants); got "sparkly"`.
 - A variant that has no room for its own shape (a short overlay, a small rect)
   falls back to the default layout rather than failing; `model.variant` still
@@ -6707,14 +7210,14 @@ existed.
 
 | Module | Variants (default first) |
 | --- | --- |
-| `concept-card` | `stacked` (icon over the word); `side-icon` (a solid icon tile, or a bar with no icon, beside the word, a rule that draws and the sub-line; the tile slides and turns in); `banner` (the word on a brand band with a notched end that wipes in, the icon on a disc over its start); `marker` (a big left-set word, a highlighter band that sweeps under each line, the icon spinning in above) |
-| `icon-row` | `tiles` (tinted tiles in a row or a list); `pills` (capsules with the icon on a solid disc, one row when every label fits a line, else a column; they slide in and the discs pop); `orbit` (nodes on a dashed ring around a hub, flying out from its centre, labels outside the ring; in 16:9 the title stands to its left); `list` (numbered rows between rules that draw, the icon at the row end) |
+| `concept-card` | `stacked` (icon over the word); `side-icon` (a solid icon tile, or a bar with no icon, beside the word, a rule that draws and the sub-line; the tile slides and turns in); `banner` (the word on a brand band with a notched end that wipes in, the icon on a disc over its start); `marker` (a big left-set word, a highlighter band that sweeps under each line, the icon spinning in above); then the looks beyond the box (`kit/core/catalog-g-looks.mjs`, no card under them even over footage): `free` (the word set left in display type straight on the footage with a soft shadow, an accent rule that draws under it as wide as its widest line, the sub-line under the rule); `scrim` (the word centred on a soft radial pool of the brand background that swells in); `glass` (a frosted translucent plate with a hairline edge that scales in, the text set left on it); `sticker` (a paper note that drops in turning and settles 3° askew, a strip of accent tape slapping on its top edge, the text in ink). Every look breathes once the word lands (`idleOps`); short of room a look drops its icon before it falls back to the original |
+| `icon-row` | `tiles` (tinted tiles in a row or a list); `pills` (capsules with the icon on a solid disc, one row when every label fits a line, else a column; they slide in and the discs pop); `orbit` (nodes on a dashed ring around a hub, flying out from its centre, labels outside the ring; in 16:9 the title stands to its left); `list` (numbered rows between rules that draw, the icon at the row end); then the looks beyond the box: `chips` (outline capsules on a blurred tint that wrap and centre, an upper-case eyebrow title in the accent, each chip popping in and breathing); `ticks` (free display type set left, a tick, or every item's icon when all have one, popping beside each label); `glass` (rows between hairlines on a frosted plate, the icon or the item's number leading each); `tags` (paper tags in the display face, stacked and centred, each dropping in turning and settling askew, then breathing). An item's `icon` is optional: with none, `tiles`, `pills`, `orbit` and `glass` show the item's number and the rest draw nothing in its place |
 | `section-card` | `centered` (head, kicker, a rule and the title, centred); `split` (a big chapter number or icon, a vertical rule that grows, the kicker and title set left); `tab` (number · kicker on a solid tab that drops in, the title rising line by line over a full-width rule); `frame` (corner brackets that close in on the kicker and title, the number or icon on a disc over the foot) |
 | `object-card` | `stage` (the illustration over its caption); `polaroid` (the illustration in a dark photo on a paper print that drops in turning and settles 3° askew, the caption on its strip in ink); `split` (a panel that wipes open, the illustration left, the label and a display-face caption right); `spotlight` (a primary glow that opens behind an illustration dropping in on a bounce, a label pill and a display-face caption) |
 | `stat-card` | `giant` (the figure big over its label); `ring` (the figure inside a ring that sweeps, with the count, to the share a percentage states or all the way round; label beside it in 16:9); `bar` (the figure over a bar that fills with the count, set left); `ticker` (a tile per digit, each rolling through its slot of the count, zero-padded, then flipping on the hit; other characters stand between the tiles) |
 | `quote-card` | `mark` (a quote mark over the words); `pull` (a primary bar that draws down the left of a larger quote, an initial on a disc in the byline); `bubble` (the quote in a speech bubble that pops from its tail, which points at the byline); `centered` (a big mark that drops in over the quote set in the display face, a rule and the name). In these, a highlight that fits on one line sweeps in on a marker behind the words; a longer one wraps with its marker shown from the start |
 | `excerpt` | `window` (a panel, lines sliding in, a marker sweep); `terminal` (a window bar with three dots and the title, line numbers in a gutter, a cursor stepping down to a prompt row as the lines show; marked lines get a primary gutter arrow while the rest dim); `document` (no panel: the lines set large beside a primary rule that draws down, marked lines underlined by a sweep, the source as a footnote under a short rule); `stack` (each line on its own chip, dropping in turned; marked chips get a primary outline and edge bar while the rest dim) |
-| `compare` | `panels` (two panels with an arrow between); `split` (two tinted halves, across in 16:9 and over each other in 9:16, sliding in from their sides; a divider draws and a disc with an arrow, or VS in columns mode, pops on the seam); `table` (the two titles over aligned rows, a cross or tick per cell, rules drawing as each pair reveals; the after column tinted); `cards` (a title pill per side over a card per item, dealt in from the sides; the before side dashed and muted, the after side edged in primary; two columns in 16:9, one after the other in 9:16) |
+| `compare` | `panels` (two panels with an arrow between); `split` (two tinted halves, across in 16:9 and over each other in 9:16, sliding in from their sides; a divider draws and a disc with an arrow, or VS in columns mode, pops on the seam); `table` (the two titles over aligned rows, a cross or tick per cell, rules drawing as each pair reveals; the after column tinted); `cards` (a title pill per side over a card per item, dealt in from the sides; the before side dashed and muted, the after side edged in primary; two columns in 16:9, one after the other in 9:16); and the free variants, which draw no panel and sit on the footage or plate under the scene (a soft text shadow over footage), leave out side icons, land the right side on the next beat at 120 bpm and then breathe: `halves` (free type on the two halves of the frame, across in 16:9 and over each other in 9:16; a divider wipes along the seam, the before half dims under a wash and the after half takes a primary tint as it lands), `versus` (both titles in capitals at poster size on opposite corners, the right one in primary, and a big outlined VS that punches in on the beat between them and shakes) and `verdict` (the left side, then a strike through its title as it steps back, then the right side's title stamps down in a primary frame with a shake, its items ticked under it) |
 | `timeline` | `rail` (numbered nodes on a line); `milestones` (diamonds that spin in on a centre line that runs on, the labels alternating above and below in 16:9, left and right in 9:16); `cards` (a card per step with a number or icon badge, chevrons between, flipping in); `stairs` (solid blocks that rise a step at a time, growing up with the labels on top in 16:9 and out to the right with the labels inside in 9:16) |
 | `hook-title`, `cta` (catalogue A, `TITLE_VARIANTS`) | `centered` (centred on the centre of mass with a soft glow); `flush` (set left beside a solid primary bar that fades in down the block's left edge); `boxed` (centred in a panel with a primary border and a shadow, no glow); `low` (set left and anchored to the bottom of the safe zone, no glow). The same nodes in every variant: only the root, glow and placement change |
 
@@ -6792,7 +7295,7 @@ components are in `kit/remotion/catalog/CatalogH.tsx` and `registry-h.ts`.
 | `heatmap` | squares, circles, rounded | `rows` 1–10, `columns` 2–14, `values`, `showValues`, `low`, `high`, `tone` | build | Cells pop in a diagonal wave, shaded panel → tone |
 | `leaderboard` | bars, rows, cards | `entries` 3–8 `{label, value, detail?, icon?}`, `sort`, `highlight` | build, highlight | Rows slide in from last place to first with rank badges and counting values |
 | `map-highlight` | fill, pins, glow, outline, dots | `highlight` 1–8 (country name, alias or ISO numeric code, or `{country, label?, value?, badge? ≤ 8, color?}`) and/or `pins` 1–4 `{lon, lat, label, sub?, card? {title, sub?, image?}, color?}` (at most two cards), `route` (true or `{head?}`), `camera`, `highlight[].arrive`, `focus` auto/world, `tone` | build, zoom, highlight-&lt;i&gt;, pin-&lt;i&gt;, route-&lt;i&gt; | The world (Natural Earth 1:110m, Equal Earth, `kit/core/world-110m.mjs` from `scripts/vendor-world.mjs`) fades in; when the countries' and pins' bounds cover little of it, it zooms (up to 8×) to fill the area with them; each country fills in turn with a label pill beside it (above, below, right or left, clear of the others) and its ×badge; then pins (projected with the same Equal Earth, `projectLonLat`) drop with a pulse and a label, cards land on the far side of the map, and a dashed route draws leg by leg. pins drop on countries, glow fills with a glow, outline traces the country's glowing outline then tints it, dots draws the land as a dot matrix (point in polygon on the vendored paths, about 13 px apart at the final zoom, at most about 9,000 dots) lighting the highlighted countries' dots, with a slow push-in. A journey (`route: {head: true}`) is one route in map units that draws leg by leg (1.2–2.4 s each, `power2.inOut`) under a white core and a soft glow (the last 3 % of its length, a dash window); each pin lands as the route reaches it and each country lights when the head passes the point nearest its centroid, its border drawing over a constant 1.6 s, its fill blooming then settling, its label rising. `camera: "follow"` (push in, follow leg by leg, pull back) or `[{at, centre, zoom?}]` moves the drawn map as one transform, slow → fast → slow with no overshoot and blur only at peak speed; pins and labels ride in anchors moved by the same ease |
-| `comparison-table` | grid, striped, cards | `columns` 2–4, `rows` 2–8 `{label, values: true/false/null/string}`, `highlight` | build, highlight | Headers pop, rows land with ticks and crosses, the pick column is outlined |
+| `comparison-table` | grid, striped, cards, scorecard, pills, verdict | `columns` 2–4, `rows` 2–8 `{label, values: true/false/null/string}`, `highlight` | build, highlight, row-<i> (the free variants) | Headers pop, rows land with ticks and crosses, the pick column is outlined. The free variants draw no panel and sit on the footage or plate under the scene (a soft text shadow over footage): scorecard (free rows over hairline rules that draw, each row's pick lit on a primary disc, the pick's header underlined), pills (a chip per row, cascading in with its right edge aligned so the discs stay in columns; each disc fills and ticks; the cascade step goes when the labels need the room) and verdict (scorecard rows, then the pick, `highlight` or the column with the most ticks, stamps down under them with a shake). Their rows land a beat apart at 120 bpm (half a beat when the scene is short) and then breathe (`fluid-motion.mjs` idle) |
 
 ### Counters (`catalog-h-numbers.mjs`)
 
@@ -7080,6 +7583,51 @@ Parity fixtures: `test/fixtures/parity/h-{glass-bars-3d,coin-stack,rack-shelf,de
 (every variant in portrait, the default in landscape, plus the staircase
 marker, token discs and price rail cases).
 
+### Catalogue I: 3D picture panels (`catalog-i-3d-panels.mjs`, `-backdrops.mjs`, `-slabs.mjs`)
+
+Six showpiece scenes of flat panels on the same CSS 3D rig, registered
+through `catalog-i-3d.mjs`. The rig's rules above hold for all of them.
+
+- **Pictures.** `params.images` is 1–12 project `assets/` paths, shown in
+  order and repeated, each an `<img>` with `object-fit: cover`. Without
+  images a panel is a plate from `plates(colors, seed)`: seven two-tone
+  fields in the palette (primary, accent and their mixes with paper and bg),
+  each with one disc of light placed by the scene id. Nothing is lit, glows
+  or casts a shadow.
+- **No ground.** No module paints behind its panels, so each sits over a
+  background, a plate or footage on a lower track. `strip-flip`,
+  `picture-hall` and `bokeh-sweep` fill the canvas (`bleed`); the others fit
+  the module rect.
+- **Beats.** `params.bpm` (60–200, default 120) sets the grid, counted from
+  the module's `at` (`beatsOf`; a loop fits whole beats to the scene). Moves
+  that land use `LAND` (`back.out(1.2)`, about 4% overshoot). The two
+  backdrops are not on the grid: the hall's dolly is one linear tween and
+  the sweep crosses a whole number of times in the scene.
+- **Scattered orders** are `scatter(n, seed)`: a sort by `hashUnit` of the
+  scene id, the same on every render.
+- **A flip** is a `rotation` on a point of the floor (the strip's vertical
+  axis) holding two faces back to back with `backface-visibility: hidden`.
+  Each face stacks its pictures; the one facing away takes its next (an
+  opacity `set`) once the flip that hid it has landed.
+- **Type** is set by the browser, one element per letter (`letterRow`), so
+  any registered face fits. `column-word` gives each letter a cell the width
+  of its glyph (an unseen copy sizes it) and cuts the cell into slabs in
+  percentages, each slab showing its column of the glyph and carrying side
+  and top faces.
+
+| Module | Variants | Params (beyond bpm, at, rect) | Events | Motion |
+| --- | --- | --- | --- | --- |
+| `strip-flip` | scatter, cascade, shutter | `word` ≤ 10, `images`, `wordAt`, `dropAt` | build, word, drop | Five strips of staggered heights and depths snap open an eighth of a beat apart, then flip a half turn on every beat (scatter: two a beat in a seeded order; cascade: one a beat, left to right; shutter: five level strips together every other beat). The word lands a letter every half beat, holds three beats and falls out letter by letter. A scene under 5 s brings the word in after one beat and sets its letters closer |
+| `picture-deck` | fan, stairs, spread | `count` 3–9 (6), `images`, `closeAt` | build, close | The slab sits a beat, the cards part in depth a quarter beat apart (stairs: each also steps up; spread: back and across), the camera, always to one side (heading −48° to −18°), turns a notch (at most 8°) on every beat, and the cards close on the last beat that leaves room. The fit holds the whole sweep |
+| `picture-ring` | ring, crown, arc | `word` ≤ 14, `images` | build, turn-&lt;k&gt; | The ring spins in 1.5 panels and lands in 0.7 s, then turns one panel every four beats; a thin frame stands where the front panel lands and the word sets under it. crown looks down on the ring; arc is a ring of eighteen with only its front three panels fitted, and a portrait frame fits the front five of any ring |
+| `picture-hall` | hall, offset, low | `speed` 0.25–3 (1), `images` | build | One linear dolly from the first frame to the last, one frame passing every 2 s ÷ speed. Each frame fades in between 6 and 2.5 perspectives ahead and out as it passes the camera (linear opacity tweens timed from its depth). offset moves the vanishing point left; low drops it and hangs the pictures above the eye line. No text |
+| `column-word` | drop, rise, stagger | `word` ≤ 8 (one word), `tone`, `dropAt` | build, lock, drop | Letters start a beat apart (half a beat from five letters) in a seeded order, their columns 0.07 s apart, each slab a ghost at 30% until its letter locks solid one step later; the word holds under a ±9° orbit and falls out. drop: tone slabs from above, letters cut out; rise: dark slabs from below, letters in the tone; stagger: uneven slab heights |
+| `bokeh-sweep` | diagonal, rise, pulse | `count` 6–40 (18) | build | Discs in primary and accent (every fifth in paper), the large ones faintest, drift out and home once a crossing; a broad band of light (pulse: a ring from the centre) crosses about every 4 s and each disc lifts (opacity × 2.6, scale 1.14) as it arrives. Screen blend on a dark ground, multiply on a light one. No text |
+
+Parity fixtures: `test/fixtures/parity/h-{strip-flip,picture-deck,picture-ring,picture-hall,column-word,bokeh-sweep}-*.json`
+(every variant in portrait, the default in landscape, and four cases with
+images in landscape).
+
 ### Catalogue I: exploded view (`catalog-i-exploded.mjs`)
 
 `exploded-view` draws one object as solid parts in a fixed 30° isometric
@@ -7253,7 +7801,8 @@ multi-state shot switches them on by those names.
 | `title-decompose` | `catalog-i-math.mjs` | chips, underline | `text` ≤ 120 (the title), `citation`, `terms` 1–5 `{text (a run of its words), gloss, sub?, icon?}`, `tone` | build, term-&lt;i&gt; | The citation rises and the words pop as chips in reading order; each term in title order lights its chips, draws a dashed connector down and raises its icon, gloss and sub; cells sit in the order their connectors leave the title, so wrapped terms never cross |
 | `feynman-diagram` | `catalog-i-math.mjs` | glow, ink | `preset` self-energy/exchange/annihilation, or `points` (`{name: [x, y]}` on a 12 × 6 grid) and `lines` 1–12 `{from, to, type: fermion/antifermion/photon/gluon/scalar/graviton, bend −1–1, label?, at?}`, `caption`, `tone` | build, line-&lt;i&gt; | Lines draw on in order (0.6 s each, about 0.55 s apart, both compressing so each label holds 1 s plus 0.3 s a word before the exit; a label with no time is dropped): fermions straight or bent with a mid-line arrow, photons and gravitons as waves, gluons as curls, scalars dashed; vertices pop as the first line reaches them; labels rise beside each line, away from the centre and clear of every line and vertex; the drawing (not the whole grid) is fitted to the frame and the caption shows with the build. Particle physics only: tooling (`src/diagram_fit.js`) turns a plain-word sketch planned here into a `line-diagram` |
 | `line-diagram` | `catalog-i-diagram.mjs` | blueprint, plain | `points` 2–16 (`{name: [x, y]}`, 0–100, y down), `lines` 1–16 `{from, to, style solid/dashed, weight normal/heavy, accent?, bend −1–1, label? ≤ 24, at?}`, `marks` 0–8 `{point, label}`, `title`, `note`, `tone`, `accent` | build, line-&lt;i&gt; | A drafting plate (a tint of the primary over bg, with a grid on the drawing's own units in blueprint) fills the rect; the sketch is scaled to fill it, keeping its proportions, with label bands only on the sides that have room. Strokes draw on in order (0.6 s, 0.5 s apart): solid in the primary, dashed and accent ones in the accent, 9 px or 18 px at 1080; dots pop where lines meet. Labels are pills with a solid backing, placed clear of every stroke, dot and label (`kit/core/diagram-layout.mjs` placeLabel; a leader line when they sit off or nearer another stroke) and pop as their stroke lands; gaps and draws compress so each holds 1 s plus 0.3 s a word before the exit, and a label with no time is dropped. The title rises with the enter and the note fades in with the build |
-| `node-graph` | `catalog-i-graph.mjs` | fan | `nodes` 3–8 (a label ≤ 14 or `{label, icon?, id?}`), `hub` (a label ≤ 16 or `{label, icon?}`), `tone`, `converge`, `bpm` 60–200 (default 120) | build, node-&lt;id&gt;, converge | Nodes flock out of the hub (the middle of the fan first, a quarter beat apart, arcing paths) onto two staggered tiers above it; each wire draws into the hub as its node lands. A glowing pulse (a dash on the wire, `strokeDashoffset`) lands in the hub on every beat, lighting the node as it leaves and flashing the hub ring as it lands; at `converge` (a bar line by default) every wire fires at once, the hub punches, the module's camera wrapper shakes (`fluid-motion.mjs` `shakeOps`) and the nodes ripple (`waveOps`). Every node and the hub breathe (`idleOps`, half-cycles over 1.6 s, amplitude from the grammar) and the camera wrapper pushes in 5% over the scene. Default times snap to the `bpm` grid. docs/FLUID_MOTION_RFC.md |
+| `node-graph` | `catalog-i-graph.mjs` | fan | `nodes` 3–8 (a label ≤ 14, `{label, icon?, id?}` or `{graphic, id?}`: a planner-drawn graphic, `kit/core/graphic.mjs`), `hub` (a label ≤ 16 or `{label, icon?}`), `tone`, `converge`, `bpm` 60–200 (default 120) | build, node-&lt;id&gt;, converge | Nodes flock out of the hub (the middle of the fan first, a quarter beat apart, arcing paths) onto two staggered tiers above it; each wire draws into the hub as its node lands. A glowing pulse (a dash on the wire, `strokeDashoffset`) lands in the hub on every beat, lighting the node as it leaves and flashing the hub ring as it lands; at `converge` (a bar line by default) every wire fires at once, the hub punches, the module's camera wrapper shakes (`fluid-motion.mjs` `shakeOps`) and the nodes ripple (`waveOps`). Every node and the hub breathe (`idleOps`, half-cycles over 1.6 s, amplitude from the grammar) and the camera wrapper pushes in 5% over the scene. Default times snap to the `bpm` grid. docs/FLUID_MOTION_RFC.md |
+| `illustration` | `illustration.mjs`, `illustration-objects.mjs` | default | `subject` `{object (drawn in detail: deck, calendar, clock; else a world-kit prop; else an icon), icon? (drawn at hero scale when object is none of those)}`, `change` wear/measure/count/compare/cause/before-after, `second` (compare), `plate` wood/stone/fabric/paper/metal/style, `text` ≤ 32, `value` 1–100 + `instrument` gauge/thermometer + `reading` ≤ 10 + `unit` (measure), `count` 2–31 + `unit` (count), `force` sun/foot/rain/heat (cause), `pick` (compare), `at` | build, change | The claim drawn when no shot shows it (docs/EXPLAINER_CLAIMS_RFC.md §3.2), flat-editorial: the object drawn with an ink outline, a thickness edge and a hard shadow, set large and low (standing on the rect's bottom, above the caption band) with its number at hero size beside it; what is seen covers 50–80% of the safe area. The change happens on the object: a deck greys and splits along its grain, a calendar's own days are crossed off, a clock's hand sweeps its face, a sun's beam sweeps it as it greys, a foot presses a dent. The plate is a material at its real scale (floorboards with butt joints and nail lines, laid flagstones, fabric, paper, brushed metal) in the style's colours, its texture travelling sideways in a seamless loop. The change is centred on `at` (slow → fast → slow, no overshoot) under a 10% kick; the opening builds in separate steps (the plate's pan, the object, its line, the change). Part ids carry the subject's name, so flow's automatic carry only pairs a scene with the same object's. The plate is a declared `media` part, counted as drawn (not footage) by the density gate. |
 
 **Typesetting.** `equation` draws plain data: `params.typeset`, made from
 `params.latex` by `src/math/typeset.js` with MathJax 3.2.2 (TeX input, SVG
@@ -7318,3 +7867,46 @@ play? `launchclip doctor --models [--json] [--model provider:model]
 clients take. A base64 `data:` URL (JPEG, PNG, GIF or WebP) or an http(s)
 URL becomes an image block, placed before the text (`anthropicContent`).
 `detail` is ignored. With no images the request is unchanged.
+
+## Generation brief (`src/generate/brief.js`, `launchclip generate brief`)
+
+The brief a generation provider is given for one footage shot
+(docs/GENERATED_FOOTAGE_RFC.md §4, §4.2). Every provider adapter reads this
+shape and nothing else:
+
+```js
+{
+  id,                               // the shot request's id
+  kind: "footage",                  // "story" shots (§4.1) come later
+  steps: ["image"] | ["image", "video"],
+  image: { prompt, negative, width, height, references: [/* absolute paths */] },
+  video: { prompt, seconds, pad_seconds, fps } | null,
+  brief_hash: "sha256:…"            // over the canonical JSON of everything else
+}
+```
+
+- `footageBrief(request, {look, fps})` builds it from an asset-provider shot
+  request (`src/asset_provider.js`). `steps` is `["image"]` when the request's
+  `type` is `"image"` or its slot shows a still, otherwise the keyframe then
+  the motion step, whose prompt is motion and camera only.
+- The image prompt is `shows` word for word, then the story's look paragraph
+  (`lookParagraph(story)`: the brand palette as hex, the look and grade, the
+  same for every shot in a video), the composition (a backdrop, `role:
+  "background"`, asks for an even frame with no strong subject and low
+  motion) and the narration line as context only.
+- `negative` is always `FOOTAGE_NEGATIVE`: no text, lettering, logos, UI or
+  real, named people.
+- `video.seconds` is the shot's own length, the request's `duration`
+  (`DEFAULT_SHOT_SECONDS` when unresolved), without padding. `pad_seconds`
+  is `EDGE_PAD_SECONDS` (0.3 s): an adapter requests `seconds + 2 *
+  pad_seconds` and `source_start` trims the pad back.
+- A request that names a real product, person, place or event gets `null`;
+  `refusalReason(request)` says why. The check is a heuristic: a capitalised
+  word that does not open a sentence, a mixed-case word (`iPhone`), or ™, ®,
+  ©, @.
+
+`launchclip generate brief <project> [--shot <id>] [--json]` prints the brief
+for every `{kind: "shot"}` request in the project's storyboard (backdrops
+included), with the narration from its `audio.words`, and calls no provider.
+`--shot` takes a request id or a scene id; `--json` prints `[{request, brief,
+reason}]`.
