@@ -39,3 +39,22 @@ export function captureFilter(cards, on) {
   const left = new Set((cards ?? []).filter(needsCapture).map((card) => card.capture.scene ? `scene:${card.capture.scene}` : card.capture.broll ? `broll:${card.capture.broll}` : `card:${card.id}`)).size;
   return { left, shows: (card) => !on || needsCapture(card) };
 }
+
+/**
+ * Screen + camera's capture, do then say: on a computer, the screens still to record first ("Record the screen"), then the
+ * voices over them ("Add your voice"); on a phone, which cannot share its screen, one take of the camera ("Record the video").
+ * cards: the storyboard's cards; computer: the browser can share a window. → {action: "screens"|"voices"|"run", cards, label} or null.
+ */
+export function screenStep(cards, { computer }) {
+  const open = (cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen);
+  if (!open.length) return null;
+  const count = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
+  if (!computer) return { action: "run", cards: open, label: `Record the video (${count(open, "scene", "scenes")})` };
+  // A voice can be added as soon as its screen is recorded: waiting voices come first, the screens left after them.
+  const voices = open.filter((card) => card.capture.voice);
+  if (voices.length) return { action: "voices", cards: voices, label: `Add your voice (${count(voices, "scene", "scenes")})` };
+  return { action: "screens", cards: open, label: `Record the screen (${count(open, "scene", "scenes")})` };
+}
+
+/** A screen + camera card's capture label: what tapping it does. */
+export const screenLabel = (card, computer) => (!computer ? "Record on a computer, or tap to add the recording" : card.capture?.voice ? "Add your voice" : "Record the screen");

@@ -377,3 +377,33 @@ test("deleting a video moves its folder to the Trash, only inside the workspace,
   assert.deepEqual((await remove("p=promo")).json, { trashed: "promo", block: false, where: trashed("promo") });
   assert.deepEqual(await readdir(root), []);
 });
+
+test("do, then say: a screen pass waits for its voice, which the card asks for, and the voice makes it the scene's take, as long as the voice runs", async (t) => {
+  const { videoCards } = await import("../src/shoot/cards.js");
+  const { chooseTakes } = await import("../src/shoot/match.js");
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  const { root, block } = await workspace(plan);
+  let length = 20;
+  const studio = await startStudio(root, { port: 0, open: false }, { takes: { convert: async (source, target) => { await writeFile(target, await readFile(source)); }, duration: async () => length } });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "video/webm" };
+  const post = (route, body = "bytes") => request("127.0.0.1", studio.port, route, { method: "POST", headers: own, body });
+  const screen = await post("/api/shoot/take?b=week&video=feed&scene=s1&pass=screen", "the screen alone");
+  assert.equal(screen.status, 201);
+  assert.equal(screen.json.pass, "screen");
+  // A screen pass is for a Screen + camera scene only.
+  assert.equal((await post("/api/shoot/take?b=week&video=gate&scene=s1&pass=screen")).status, 400);
+  let takes = (await readTakes(block)).takes;
+  assert.deepEqual(chooseTakes(plan, takes).chosen["feed/s1"], undefined);
+  const waiting = videoCards(plan, "feed", { takes }).cards.find((card) => card.capture?.scene === "s1");
+  assert.deepEqual([waiting.take, waiting.capture.voice, waiting.state], [null, screen.json.id, "voice to add"]);
+  // The voice ran 4 s past the screen: the take runs to its end (the screen is held on its last frame).
+  length = 24;
+  const voiced = await post(`/api/shoot/take/${screen.json.id}/camera?b=week&offset=-0.12`, "the voice and the face");
+  assert.equal(voiced.status, 201);
+  assert.deepEqual([voiced.json.camera, voiced.json.end], [{ file: "takes/feed-s1-1.cam.mp4", offset: -0.12 }, 23.88]);
+  takes = (await readTakes(block)).takes;
+  assert.deepEqual(chooseTakes(plan, takes).chosen["feed/s1"], [screen.json.id]);
+  assert.ok(videoCards(plan, "feed", { takes }).cards.find((card) => card.capture?.scene === "s1").take);
+});

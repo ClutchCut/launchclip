@@ -124,7 +124,8 @@ export function chooseTakes(plan, takes) {
   const chosen = {}, missing = [];
   for (const video of plan.videos) for (const scene of video.scenes ?? []) {
     const key = `${video.id}/${scene.id}`;
-    const mine = takes.filter((take) => take.status === "assigned" && take.video === video.id && take.scenes.includes(scene.id));
+    // A screen pass still waiting for its voice is not a take yet.
+    const mine = takes.filter((take) => take.status === "assigned" && take.video === video.id && take.scenes.includes(scene.id) && !(take.pass === "screen" && !take.camera));
     const full = mine.filter((take) => take.mark !== "pickup" && take.mark !== "redo");
     const main = full.findLast((take) => take.mark === "good") ?? full.at(-1) ?? null;
     if (!main) { missing.push(key); continue; }

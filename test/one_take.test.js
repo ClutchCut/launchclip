@@ -24,3 +24,22 @@ test("a run keeps each scene's last attempt, in scene order, and stops after the
   assert.deepEqual(stepRun(stepRun(startRun(["a"], 0), "redo", 3), "next", 3).attempts.length, 2);
   assert.deepEqual(runMarks(stepRun(stepRun(startRun(["a"], 0), "redo", 3), "next", 3)), []);
 });
+
+test("talking over it live reads prompts, not the script; doing it reads short steps", async () => {
+  const { bullets, steps } = await import("../src/studio/pages/one-take-logic.js");
+  assert.deepEqual(bullets("Open Claude Code in an empty folder and paste this one line. That's the whole setup."), ["Open Claude Code in an empty…", "That's the whole setup."]);
+  assert.deepEqual(steps("Claude Code in an empty folder: type the setup line; the steps scroll by; click the studio link."), ["Claude Code in an empty folder: type the setup line", "the steps scroll by", "click the studio link"]);
+  assert.deepEqual(steps(""), []);
+});
+
+test("Screen + camera on a computer: the screens first, then the voice over them; on a phone, one take of the camera", async () => {
+  const { screenLabel, screenStep } = await import("../src/studio/pages/storyboard-steps.js");
+  const card = (scene, more = {}) => ({ source: "film", take: null, capture: { scene, screen: true, ...more } });
+  const cards = [card("a"), card("b", { voice: "t4" }), { source: "film", take: { id: "t1" }, capture: { scene: "c", screen: true } }, { source: "film", take: null, capture: { scene: "d" } }];
+  // A voice waiting comes first, whatever screens are left; then the screens.
+  assert.deepEqual(screenStep(cards, { computer: true }), { action: "voices", cards: [cards[1]], label: "Add your voice (1 scene)" });
+  assert.deepEqual(screenStep([cards[0], cards[2]], { computer: true }), { action: "screens", cards: [cards[0]], label: "Record the screen (1 scene)" });
+  assert.equal(screenStep(cards, { computer: false }).label, "Record the video (2 scenes)");
+  assert.equal(screenStep([cards[2], cards[3]], { computer: true }), null);
+  assert.deepEqual([screenLabel(cards[0], true), screenLabel(cards[1], true), screenLabel(cards[0], false)], ["Record the screen", "Add your voice", "Record on a computer, or tap to add the recording"]);
+});

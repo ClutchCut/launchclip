@@ -42,11 +42,15 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
   if (video.kind === "filmed") {
     let clock = 0, brollN = 0;
     // Screen + camera: each scene is a recording of the screen and the camera together, talked through live.
-    const screen = video.style === "screen-camera";
+    const style = video.style === "screen-camera";
     for (const [sceneIndex, scene] of video.scenes.entries()) {
+      // A scene said to camera inside it (to_camera) is filmed like any line to camera.
+      const screen = style && !scene.to_camera;
       const seconds = scene.seconds ?? Math.max(1, Math.round(wordsIn(scene.lines) / ESTIMATE.WORDS_PER_SECOND));
       const take = takeOf(chosen[`${video.id}/${scene.id}`]);
       const setup = plan.setups.find((entry) => entry.id === scene.setup);
+      // Do, then say: the screen recorded and its voice still to come (the card asks for the voice, on that take).
+      const waiting = screen && !take ? takes.findLast((entry) => entry.pass === "screen" && !entry.camera && entry.status === "assigned" && entry.video === video.id && entry.scenes.includes(scene.id)) : null;
       // One card a sentence, so the storyboard shows every beat of the video; the scene is filmed once, so only its first card is a thing to film.
       // A screen + camera scene is one card: it is recorded in one go, talked through live.
       const lines = screen ? [scene.lines.replace(/\s+/g, " ").trim()] : sentences(scene.lines), total = wordsIn(scene.lines) || 1;
@@ -55,9 +59,9 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
       for (const [k, line] of lines.entries()) {
         const length = seconds * (wordsIn(line) / total);
         parts.push({
-          id: k ? `${scene.id}-${k + 1}` : scene.id, source: "film", state: take ? "filmed" : "to film", says: line,
+          id: k ? `${scene.id}-${k + 1}` : scene.id, source: "film", state: take ? "filmed" : waiting ? "voice to add" : "to film", says: line,
           shows: screen ? (scene.shows ?? "Your screen, with you in the corner") : k ? "You, or a graphic for this line" : `You, to camera: ${scene.shot}, ${scene.framing}`, how: k ? null : scene.cue,
-          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), capture: { scene: scene.id, ...(screen ? { screen: true } : {}) }, ...(lines.length > 1 ? { part: k + 1 } : {})
+          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), capture: { scene: scene.id, ...(screen ? { screen: true } : {}), ...(waiting ? { voice: waiting.id } : {}) }, ...(lines.length > 1 ? { part: k + 1 } : {})
         });
         at += length;
       }

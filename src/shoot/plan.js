@@ -114,6 +114,8 @@ export function validatePlan(input) {
       if (!SHOT_SIZES.includes(item?.shot)) bad(`${where}: shot must be one of ${SHOT_SIZES.join(", ")}`);
       if (!text(item?.framing)) bad(`${where}: framing is missing (where the person sits in the frame)`);
       if (!text(item?.cue)) bad(`${where}: cue is missing (how to say it, in a few words)`);
+      // A Screen + camera video's scene said to camera (a hook, a sign-off): the face full frame, filmed with the teleprompter.
+      if (item?.to_camera !== undefined && !(item.to_camera === true && entry?.style === "screen-camera")) bad(`${where}: to_camera is true, on a scene of a Screen + camera video (style screen-camera), for a scene said to camera with no screen`);
       if (item?.shows !== undefined && (!text(item.shows) || text(item.shows).length > 400)) bad(`${where}: shows is what is on the screen while the lines are said, in up to 400 characters`);
       const spoken = words.length / ESTIMATE.WORDS_PER_SECOND;
       const seconds = item?.seconds === undefined ? Math.max(1, Math.round(spoken)) : Number(item.seconds);
@@ -136,7 +138,7 @@ export function validatePlan(input) {
         else if (!` ${words.join(" ")} `.includes(` ${under} `)) bad(`${spot}: under "${text(request.under)}" is not said in this scene's lines`);
         broll.push({ id: brollId, what: text(request?.what), why: text(request?.why), under: text(request?.under), source: request?.source });
       }
-      scenes.push({ id: sceneId, setup: item?.setup, lines, cue: text(item?.cue), framing: text(item?.framing), shot: item?.shot, seconds, ...(text(item?.shows) ? { shows: text(item.shows) } : {}), ...(broll.length ? { broll } : {}) });
+      scenes.push({ id: sceneId, setup: item?.setup, lines, cue: text(item?.cue), framing: text(item?.framing), shot: item?.shot, seconds, ...(text(item?.shows) ? { shows: text(item.shows) } : {}), ...(item?.to_camera === true ? { to_camera: true } : {}), ...(broll.length ? { broll } : {}) });
     }
     if (entry?.kind === "filmed" && scenes.length && text(entry?.script)) {
       const gap = coverageError(entry.script, scenes);
@@ -167,7 +169,7 @@ export function shootSheet(plan) {
   const setups = plan.setups.map((setup) => {
     const items = numbered.flatMap((video) => (video.scenes ?? []).map((scene, index) => ({ scene, n: index + 1, video })).filter(({ scene }) => scene.setup === setup.id).map(({ scene, n, video }) => ({
       key: `${video.id}/${scene.id}`, video: video.n, video_id: video.id, title: video.title, scene: n, scene_id: scene.id, slate: slateLine(video.n, n),
-      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, ...(scene.shows ? { shows: scene.shows } : {}), broll: scene.broll ?? []
+      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, ...(scene.shows ? { shows: scene.shows } : {}), ...(scene.to_camera ? { to_camera: true } : {}), broll: scene.broll ?? []
     })));
     return { ...setup, items, seconds: items.reduce((sum, item) => sum + item.seconds, 0) };
   });

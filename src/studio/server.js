@@ -439,7 +439,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const found = await block(url), { dir } = found;
       const mark = url.searchParams.get("mark") || null;
       const plan = found.single ? singleTakesPlan(await videoOfItsOwn(dir)) : null;
-      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), broll: url.searchParams.get("broll"), mark, type: request.headers["content-type"], plan }, request, adapters.takes));
+      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), broll: url.searchParams.get("broll"), mark, type: request.headers["content-type"], plan, pass: url.searchParams.get("pass") || null }, request, adapters.takes));
       saving = save.catch(() => {});
       const take = await save.catch((error) => { throw fail(error.status ?? 500, error.message); });
       // The agent that made the video reads its notes: the file is named on its scene, to be put in.

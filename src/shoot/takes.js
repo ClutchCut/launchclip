@@ -213,7 +213,7 @@ export async function assignTake(blockPath, id, target, { mark } = {}) {
   const take = ledger.takes.find((entry) => entry.id === id);
   if (!take) throw new Error(`no take ${id} in ${path.join(block, TAKES_FILE)} (takes: ${ledger.takes.map((entry) => entry.id).join(", ") || "none yet"})`);
   if (mark !== undefined) {
-    if (mark !== null && !TAKE_MARKS.includes(mark)) throw new Error(`a take is marked ${TAKE_MARKS.join(", ")}, not "${mark}"`);
+  if (mark !== null && !TAKE_MARKS.includes(mark)) throw new Error(`a take is marked ${TAKE_MARKS.join(", ")}, not "${mark}"`);
     take.mark = mark;
   }
   if (target !== undefined) {
@@ -290,6 +290,11 @@ export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, 
   // Read again after the upload: other takes may have been saved meanwhile.
   const ledger = await readTakes(block), saved = ledger.takes.find((entry) => entry.id === id);
   if (!saved) { await rm(file, { force: true }); throw Object.assign(new Error(`take ${id} was removed`), { status: 404 }); }
+  // A screen pass's voice (Add your voice) may run past the screen: the take runs to the voice's end, the screen held on its last frame.
+  if (saved.pass === "screen") {
+    const length = await (adapters.duration ?? (async (media) => Number((await probeMedia(media)).format?.duration) || 0))(file);
+    if (length > 0) saved.end = round(Math.max(saved.start, at + length));
+  }
   // A one-take recording holds several scenes' takes: the camera goes with each of them.
   const camera = { file: path.relative(block, file).split(path.sep).join("/"), offset: Math.round(at * 1000) / 1000 };
   for (const entry of ledger.takes) if (entry.file === saved.file && entry.source === "studio") entry.camera = camera;
@@ -305,7 +310,7 @@ export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, 
  * adapters: {convert(source, target), duration(file)}
  * → the take as saved.
  */
-export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId, broll: brollId = null, mark = null, type, plan: given = null }, body, adapters = {}) {
+export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId, broll: brollId = null, mark = null, type, plan: given = null, pass = null }, body, adapters = {}) {
   const block = path.resolve(blockPath);
   // given: a video of its own (src/studio/single.js) has no shoot-plan.json; a screenshot or photo may stand in for one of its scenes.
   const plan = given ?? await readPlan(block);
@@ -314,6 +319,8 @@ export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId
   const request = brollId ? video?.scenes.flatMap((entry) => entry.broll ?? []).find((entry) => entry.id === brollId) : null;
   const scene = brollId ? (request ? { id: request.id, lines: request.what } : null) : video?.scenes.find((entry) => entry.id === sceneId);
   if (!scene) throw Object.assign(new Error(brollId ? `the block has no B-roll ${videoId}/broll/${brollId}` : `the block has no filmed scene ${videoId}/${sceneId}`), { status: 404 });
+  if (pass !== null && pass !== "screen") throw Object.assign(new Error('a take\'s pass is "screen" (the screen alone, its voice recorded after)'), { status: 400 });
+  if (pass === "screen" && (brollId || video.style !== "screen-camera")) throw Object.assign(new Error("a screen pass is for a scene of a Screen + camera video"), { status: 400 });
   if (mark !== null && !TAKE_MARKS.includes(mark)) throw Object.assign(new Error(`a take is marked ${TAKE_MARKS.join(", ")}`), { status: 400 });
   const media = String(type ?? "").split(";")[0].trim().toLowerCase(), still = given ? STILL_TYPES[media] : null;
   const extension = still ?? RECORDED_TYPES[media];
@@ -327,7 +334,7 @@ export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId
   await receive(body, target, { extension, still: Boolean(still), convert: adapters.convert });
   const seconds = still ? 0 : await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
   const ledger = await readTakes(block);
-  const take = { id: nextId(ledger.takes), file: path.relative(block, target).split(path.sep).join("/"), start: 0, end: round(seconds), source: "studio", slate: null, heard: brollId ? null : scene.lines.split(/\s+/).slice(0, 14).join(" "), mark, status: "assigned", by: "studio", video: video.id, scenes: brollId ? [] : [scene.id], broll: brollId ? request.id : null, score: 1, why: null, candidates: [] };
+  const take = { id: nextId(ledger.takes), file: path.relative(block, target).split(path.sep).join("/"), start: 0, end: round(seconds), source: "studio", slate: null, heard: brollId ? null : scene.lines.split(/\s+/).slice(0, 14).join(" "), mark, status: "assigned", by: "studio", video: video.id, scenes: brollId ? [] : [scene.id], broll: brollId ? request.id : null, score: 1, why: null, candidates: [], ...(pass ? { pass } : {}) };
   ledger.takes.push(take);
   await writeTakes(block, ledger);
   return take;

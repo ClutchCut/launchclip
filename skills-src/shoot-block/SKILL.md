@@ -166,16 +166,19 @@ the picture zooms into what they type or click, then back out. Not for a video
 to camera with screenshots in it (that is a talking head with inserts), nor a
 screen recording with a voice added later (Screen recording).
 
-Plan it with `"style": "screen-camera"` on the video. Each scene is then one
-recording of the screen and the camera together, talked through live, so make
-a scene a whole section (30 s to 2 min), not a sentence, and give it `shows`:
-what is on the screen while its lines are said, as steps the person can follow
-("Claude Code in an empty folder: type the setup line; the steps scroll; click
-the studio link"). `lines` stay the script word for word, as for any filmed
+Plan it with `"style": "screen-camera"` on the video. Each scene is the screen
+and the person's voice and camera over it, so make a scene a whole section (30 s to 2 min), not a sentence, and give it `shows`:
+what is on the screen while its lines are said, as short steps separated by
+semicolons, which the person follows while recording the screen ("Claude Code
+in an empty folder: type the setup line; the steps scroll; click the studio
+link"). `lines` stay the script word for word, as for any filmed
 video; they are the prompt the person reads from, not words to recite to the
 lens, and the take keeps what they actually said. `shot` and `framing`
 describe the camera in the bubble (`medium-close`, "head and shoulders,
-centred").
+centred"). A scene said straight to camera with nothing on the screen
+(a hook, why it matters, the sign-off) takes `"to_camera": true`: it is
+filmed with the teleprompter like any line to camera and shown full frame, not
+in the window.
 
 ```json
 { "id": "setup", "setup": "desk", "lines": "Open Claude Code in an empty folder and paste this one line. …",
@@ -183,18 +186,28 @@ centred").
   "cue": "Talk it through as you go; pause while it runs", "framing": "Head and shoulders, centred", "shot": "medium-close" }
 ```
 
-Record it in **one take**, the default: the storyboard's main button,
-**Record the video**, shares the screen and starts the camera and the
-microphone once, and a teleprompter floats on top with the scene's lines,
-what it shows and what comes next. **→** (or space, or **Next**) ends a scene
-and starts the next, **R** starts the scene again (its last attempt is the one
-kept), **Esc** stops; nothing stops in between, and nobody cuts anything: each
-scene's attempt becomes its take, a span of the one recording, on its card.
-A scene's own card (**Record screen + camera**) records just that scene, for
-a redo later or for someone who wants breaks. The person needs focus on the
-prompter for the keys; while they click in another app, its buttons work.
-A phone cannot share its screen: the same run records the camera alone, or
-the person records on a computer.
+Record it **do, then say**, the default, so nobody has to read a script while
+driving a demo:
+
+1. **Record the screen** (the storyboard's main button): the browser shares
+   one window or another tab, never the whole screen nor the studio (a
+   browser that ignores those options offers its usual choice: pick a
+   window). No talking. The scene's steps float beside it with **Next scene**
+   and **Stop**; each scene's screen is saved on its card.
+2. **Add your voice**: the studio plays each screen recording back full
+   width, the scene's lines in a band at the top under the camera, while the
+   camera and the microphone record. **→** or space saves the scene and goes
+   on, **R** records the voice again (the screen is kept), **Esc** saves and
+   stops. The studio has focus throughout, so the keys always work. The voice
+   is lined up with the screen by the playback clock; a voice that runs past
+   the screen holds its last frame.
+
+A scene's card does the same for one scene (**Record the screen**, then **Add
+your voice**). **Record live (talk over it)**, under More, is the second way:
+one take of the screen, the camera and the voice together, the scenes stepped
+through with → / R / Esc, the prompter showing each sentence's first words
+rather than the script. A phone cannot share its screen: its main button
+records the camera alone, in one take.
 
 Another recorder (OBS, Screen Studio, Loom, QuickTime) works too: drop the
 files in (**Add camera files**, or the block's `footage/` and `launchclip

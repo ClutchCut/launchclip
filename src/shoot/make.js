@@ -18,7 +18,7 @@ import { PACKAGE_ROOT } from "../runtime_paths.js";
 import { StorageError } from "../storage_check.js";
 import { VIDEOS_DIR, readPlan } from "./block.js";
 import { cropFit, framingNote, shownSize } from "./framing.js";
-import { composeScreenCamera } from "../screen_camera.js";
+import { composeScreenCamera, frameCamera } from "../screen_camera.js";
 import { readTakes, takeFile, takesReport } from "./takes.js";
 
 const run = promisify(execFile);
@@ -62,7 +62,9 @@ export async function blockVideos(block, plan, takes) {
       // A take that holds several scenes is used once, where its first scene falls.
       const ids = [...new Set(mine.scenes.flatMap((scene) => scene.chosen))];
       // A screen + camera take carries its camera recording: {file, offset (s into the screen recording where it starts)}.
-      entry.segments = ids.map((id) => byId.get(id)).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end, ...(take.camera?.file ? { camera: { file: path.resolve(block, take.camera.file), offset: Number(take.camera.offset) || 0 } } : {}) }));
+      // A scene said to camera in a Screen + camera video is framed full, not put in the window.
+      const toCamera = new Set(video.scenes.filter((scene) => scene.to_camera).map((scene) => scene.id));
+      entry.segments = ids.map((id) => byId.get(id)).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end, ...(take.scenes.length && take.scenes.every((scene) => toCamera.has(scene)) ? { to_camera: true } : {}), ...(take.camera?.file ? { camera: { file: path.resolve(block, take.camera.file), offset: Number(take.camera.offset) || 0 } } : {}) }));
       entry.broll = video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ ...request, takes: takes.filter((take) => take.status === "assigned" && take.video === video.id && take.broll === request.id).map((take) => ({ take: take.id, file: takeFile(block, take), start: take.start, end: take.end })) }));
     }
     // What the last make was given. A video is made again only when this changes.
@@ -191,6 +193,15 @@ async function composedTakes(entry, adapters, aspect) {
     const file = path.join(dir, `${path.basename(path.dirname(segment.file))}-${path.basename(segment.file).replace(/\.[^.]+$/, "")}.mp4`);
     const made = await stat(file).then((info) => info.mtimeMs, () => 0);
     const sources = await Promise.all([segment.file, segment.camera?.file].filter(Boolean).map((source) => stat(source).then((info) => info.mtimeMs)));
+    if (segment.to_camera) {
+      // Said to camera: the face full frame. A take recorded as screen + camera keeps its face in the camera file, offset from the screen's clock.
+      const face = segment.camera?.file ?? segment.file, shift = segment.camera ? segment.camera.offset : 0;
+      const framed = path.join(dir, `camera-${path.basename(face).replace(/\.[^.]+$/, "")}.mp4`);
+      const stale = !(await stat(framed).then((info) => info.mtimeMs, () => 0) > (await stat(face)).mtimeMs);
+      if (stale && !out.some((done) => done.file === framed)) await (adapters.frame ?? frameCamera)({ camera: face, out: framed, aspect: aspect === "9:16" ? "9:16" : "16:9" });
+      out.push({ ...segment, file: framed, start: Math.max(0, segment.start - shift), end: Math.max(0, segment.end - shift) });
+      continue;
+    }
     if (!(made > Math.max(...sources)) && !out.some((done) => done.file === file)) await (adapters.compose ?? composeScreenCamera)({ screen: segment.file, camera: segment.camera?.file ?? null, offset: segment.camera?.offset ?? 0, out: file, aspect: aspect === "9:16" ? "9:16" : "16:9" }, { head: (camera) => (adapters.subjectHead ?? subjectHead)(camera) });
     out.push({ ...segment, file });
   }
