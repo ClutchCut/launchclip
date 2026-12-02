@@ -110,7 +110,7 @@
         "text": "Not blocking. FIGHTING.",
         "highlight": "FIGHTING",
         "plate": true,
-        "at": 0.05
+        "at": 0.5
       }
     }
   ],

@@ -1131,6 +1131,7 @@ params:
 - aspect: 16:9|4:3|1:1|4:5|9:16, the window (default 16:9), as wide as the area above the presenter allows
 - focus: {x, y} 0–1, the point of the clip kept in the window when it is cropped (default the middle)
 - credit: string ≤ 40 under the window: whose clip it is (optional, recommended)
+- rect: {x, y, width, height} inside the safe zone: the area the window and credit fit in (default the area above the presenter); set it to leave a zone for graphics above the clip [guided and bespoke tiers only]
 events: enter, pause-<i>, play-<i>
 
 ### set-prop (keeps captions)
