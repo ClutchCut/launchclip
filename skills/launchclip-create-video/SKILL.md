@@ -55,12 +55,16 @@ rules in docs/CAROUSELS_RFC.md.
    music bed and SFX, the player; seconds, no render). It records the storyboard time.
 6. **Hand over, then stop.** If no studio serves this folder, start
    `launchclip studio .` in the background. Give the person the link it
-   prints (`…/review?p=<project relative to the folder>`) and "storyboard in
-   Xm Ys" from `launchclip timings <project>`. Say what to do: play it, note
-   a scene, press **Approve → render**. End your turn. Plan checks that
+   prints, as the Storyboard page (`…/shoot?b=<project relative to the
+   folder>&view=storyboard&v=video`), and "storyboard in Xm Ys" from
+   `launchclip timings <project>`. Say what to do: play the cards, note one,
+   swap a scene for their own with Capture or Add file, press **Approve →
+   render**. End your turn. Plan checks that
    failed (`plan.checks.failed` in `finish.json`) you name and fix after the
    hand-over, as a plan change the page shows.
-7. **Notes.** `launchclip notes list <project>`; change the storyboard, run
+7. **Notes.** `launchclip notes list <project>` (a note naming a file in
+   `takes/` is the person's own picture for that scene: the storyboard-first
+   reference says how to put it in); change the storyboard, run
    `--plan-only` again (the page plays the new plan), answer each with
    `launchclip notes done <id> --reply "..."`, and stop again. Before the
    approval nothing renders: look with `launchclip stills <project>` ("Iterate
