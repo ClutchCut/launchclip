@@ -27,7 +27,7 @@
     "kind": "measured",
     "tool": "launchclip profile measure",
     "measured_at": "2026-11-07T09:59:19.607Z",
-    "note": "Measured from 2 reference videos (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds. Two public faceless animated explainer reels (9:16, 62–70 s). face_time is left out because the face probe reads the drawn host as a presenter; text_hold_seconds because the designed-region estimate sees the whole illustrated frame as one graphic. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are not measured yet: the references were not at hand when they were added, so the format's pace band holds until launchclip profile measure runs on them again.",
+    "note": "Measured from 2 reference videos (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds. Two public faceless animated explainer reels (9:16, 62–70 s). face_time is left out because the face probe reads the drawn host as a presenter; text_hold_seconds because the designed-region estimate sees the whole illustrated frame as one graphic. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are not measured yet: the references were not at hand when they were added, so the format's pace band holds until launchclip profile measure runs on them again. Tightened by hand on 2026-12-02 from a third reference reel rated highly (30 fps, 72×128 grey, mean absolute change per frame; not stored): near-still frames under 2% with at most 0.3 s still, a whole-frame camera move about every 3 s and a host acting about twice as much as LaunchClip's default cast. still_share p90 is 0.03, a little room over the reel's 2%, and longest_still_seconds p90 is the reel's 0.3 s; camera_moves_per_min is 15–30 around the reel's 20; expression_changes_per_min (pose or expression changes of the cast) has a floor of 30 a minute, about one change every 2 s per scene.",
     "sources": [
       {
         "id": "ref-01",
@@ -53,14 +53,14 @@
   },
   "measures": {
     "still_share": {
-      "p10": 0.0176,
-      "p50": 0.1031,
-      "p90": 0.1886
+      "p10": 0,
+      "p50": 0.01,
+      "p90": 0.03
     },
     "longest_still_seconds": {
       "p10": 0.1,
-      "p50": 0.2665,
-      "p90": 0.433
+      "p50": 0.2,
+      "p90": 0.3
     },
     "shot_seconds": {
       "p10": 7.133,
@@ -118,9 +118,13 @@
       "p90": 4
     },
     "camera_moves_per_min": {
-      "p10": 10.256,
-      "p50": 13.7575,
-      "p90": 17.259
+      "p10": 15,
+      "p50": 20,
+      "p90": 30
+    },
+    "expression_changes_per_min": {
+      "p10": 30,
+      "p50": 60
     }
   }
 }
