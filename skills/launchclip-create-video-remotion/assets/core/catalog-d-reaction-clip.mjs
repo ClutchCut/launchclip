@@ -60,7 +60,7 @@ export function reactionStretches(start, end, pauses, sourceStart) {
 }
 
 function resolveReactionClip(params, ctx) {
-  const b = createFootageBase('reaction-clip', params, ctx, {allowed: ['media', 'rights', 'pauses', 'volume', 'aspect', 'credit', 'focus'], required: ['media', 'rights'], minDuration: T.minDuration});
+  const b = createFootageBase('reaction-clip', params, ctx, {allowed: ['media', 'rights', 'pauses', 'volume', 'aspect', 'credit', 'focus', 'rect'], required: ['media', 'rights'], minDuration: T.minDuration});
   const {check, canvas, safe, start, end, duration, u, colors} = b;
   const p = b.params;
   const media = clipSource(check, p.media, 'params.media');
@@ -89,8 +89,17 @@ function resolveReactionClip(params, ctx) {
     if (pause.until < end - 1e-6) b.events.push({id: `${b.id}-play-${i}`, name: `play-${i}`, time: pause.until, role: 'beat', cue: 'click'});
   });
 
-  // The window: as wide as the area above the presenter allows, at the clip's aspect.
-  const area = ctx.layout?.safe ?? safe;
+  // The window: as wide as its area allows, at the clip's aspect. The area is the space above
+  // the presenter, or params.rect (inside the safe zone) to leave room for graphics beside the clip.
+  let area = ctx.layout?.safe ?? safe;
+  if (p.rect !== undefined) {
+    const r = check.obj(p.rect, 'params.rect', ['x', 'y', 'width', 'height'], ['x', 'y', 'width', 'height']);
+    check.num(r.width, 'params.rect.width', u(200), safe.width);
+    check.num(r.height, 'params.rect.height', u(150), safe.height);
+    check.num(r.x, 'params.rect.x', safe.x, safe.x + safe.width - r.width);
+    check.num(r.y, 'params.rect.y', safe.y, safe.y + safe.height - r.height);
+    area = {x: r.x, y: r.y, width: r.width, height: r.height};
+  }
   const gap = u(24);
   const chip = credit ? Math.max(b.min.key, u(40)) : 0;
   const chipFit = credit ? fitText(check, 'params.credit', credit, {family: 'meta', width: area.width * 0.9, preferred: chip, min: b.min.key, maxLines: 1}) : null;
@@ -181,7 +190,8 @@ export const reactionClip = {
     volume: '0–1, the clip\'s own sound while it plays (default 0.9; silent while paused)',
     aspect: '16:9|4:3|1:1|4:5|9:16, the window (default 16:9), as wide as the area above the presenter allows',
     focus: '{x, y} 0–1, the point of the clip kept in the window when it is cropped (default the middle)',
-    credit: 'string ≤ 40 under the window: whose clip it is (optional, recommended)'
+    credit: 'string ≤ 40 under the window: whose clip it is (optional, recommended)',
+    rect: '{x, y, width, height} inside the safe zone: the area the window and credit fit in (default the area above the presenter); set it to leave a zone for graphics above the clip'
   },
   events: ['enter', 'pause-<i>', 'play-<i>'],
   timing: {minDuration: T.minDuration, leadIn: 0, leadOut: 0, gaps: [], rules: [`each pause lasts at least ${T.minPause} s; the clip plays at least ${T.minPlay} s between pauses`]},
