@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "split-a-vs-b",
+  "title": "Phone or laptop?",
+  "pitch": "You in one half, each option playing in the other, then both side by side for the verdict.",
+  "format": "a-vs-b",
+  "layout": "split-screen",
+  "hook": {
+    "visual": "unusual-image",
+    "spoken": "contrast",
+    "text": "question"
+  },
+  "profile": "split-screen-reel",
+  "aspect": "9:16",
+  "duration": 24,
+  "capture": ["you, to camera, one take", "a short screen recording or photo of each option"],
+  "example": {
+    "story": "story.json",
+    "topic": "checking your numbers on your phone or your laptop"
+  }
+}

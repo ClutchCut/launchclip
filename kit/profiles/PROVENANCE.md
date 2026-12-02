@@ -39,6 +39,14 @@ Paper diorama reel: motion, 30–75 s, 9:16.
 | --- | --- | --- | --- |
 | reel-c.mp4 | public-statistics | 33.451 s | `c02b1c914cb4` |
 
+## podcast-clip
+
+Podcast clip: footage-led, 15–90 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges: the Short talking head bands, changed where a conversation differs. Picked by name only (the Podcast clip editing style and its direction map name it); its lane is no story lane, so it never replaces Short talking head for other footage. face_time is 0.6–1: the faces are the video, and the graphics sit on them rather than cutting away. subject_effect_share reaches 0.95: the crop punches between wide and tight on most lines. longest_undressed_seconds p90 12: a guest's answer runs on the faces and captions alone between punches. Checked against one example (kit/recipes/story-podcast), not measured from references.
+
 ## product-demo
 
 Product demo: demo-led, 20–120 s.
@@ -62,6 +70,14 @@ Short talking head: footage-led, 5–60 s, 9:16.
 - Provenance: seed
 - References: 0
 - Note: Seed ranges, not measured: set conservatively wide from the RFC placeholders and the current gate floors until a reference set is measured with launchclip profile measure. Treat the bands as guard rails, not targets to tune to. face_time p90 0.85: a short that never cuts away from the presenter reads as static; lines that name something the viewer could see cut to full-frame inserts. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format.
+
+## split-screen-reel
+
+Split screen reel: footage-led, 5–60 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges, not measured: short-talking-head's bands, except coverage and face time. A split screen dresses its panel the whole time and keeps the presenter in view most of it, so coverage runs to 100% (p10 0.6) and face time to 100% (p10 0.35: full-frame inserts and two-things-compared scenes hide the presenter). Ties with short-talking-head in automatic selection and loses (file order), so only a story with the Split screen editing style gets it.
 
 ## story-characters
 

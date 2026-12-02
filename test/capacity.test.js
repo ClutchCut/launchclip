@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { containerLimits, detectGpu, diagnoseCapacity, measureMachine, formatCapacity, parseSlotOverrides, recommendSlots, renderBudget, renderShare, resolveSlots } from "../src/capacity.js";
 import { runCli } from "../src/cli.js";
 
@@ -91,4 +94,33 @@ test("with no cgroup limit the budget comes from the host's RAM and the cache st
   assert.ok(measured.tabs >= 1);
   assert.ok(measured.video_cache_bytes >= 0.5 * 1024 ** 3 && measured.video_cache_bytes <= 2 * 1024 ** 3);
   assert.equal(renderBudget({ machine: { cores: 4, ram_gb: 2 }, env: {} }).tabs, 1, "a tiny machine still renders");
+});
+
+test("a second render starts only when the machine has room for it now", async () => {
+  const { admitNow, liveHeadroom } = await import("../src/capacity.js");
+  const roomy = { available_gb: 20, load: 2, cores: 10 };
+  assert.deepEqual(admitNow("render", 0, { available_gb: 1, load: 40, cores: 10 }), { ok: true, why: null }, "the first always starts");
+  assert.equal(admitNow("render", 1, roomy).ok, true);
+  assert.match(admitNow("render", 1, { ...roomy, available_gb: 3 }).why, /3 GB free/);
+  assert.match(admitNow("render", 2, { ...roomy, load: 9.5 }).why, /CPU is busy/);
+  assert.equal(admitNow("plan", 3, { available_gb: 0, load: 99, cores: 1 }).ok, true, "network-bound slots are not held back");
+  const live = liveHeadroom();
+  assert.ok(live.available_gb > 0 && live.cores > 0);
+  assert.equal(liveHeadroom({ platform: "linux", read: () => "MemTotal: 1 kB\nMemAvailable:   8388608 kB\n" }).available_gb, 8);
+  assert.equal(liveHeadroom({ platform: "darwin", sysctl: () => "50" }).available_gb, Math.round((os.totalmem() / 2 ** 30) * 0.5 * 10) / 10);
+});
+
+test("the queue holds a free render slot while the machine is busy, and takes it when room frees", async () => {
+  const { acquireSlot } = await import("../src/queue.js");
+  const env = { ...process.env, LAUNCHCLIP_QUEUE_DIR: await mkdtemp(path.join(os.tmpdir(), "admit-")), LAUNCHCLIP_QUEUE_POLL_MS: "20" };
+  let busy = true;
+  const lines = [];
+  const first = await acquireSlot("render", { env, count: 2, log: () => {} });
+  const second = acquireSlot("render", { env, count: 2, admit: (kind, running) => (running && busy ? { ok: false, why: "2 GB free" } : { ok: true }), log: (line) => lines.push(line) });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.match(lines.join("\n"), /holding back: 2 GB free/);
+  busy = false;
+  const slot = await second;
+  assert.equal(slot.n, 2);
+  await slot.release(); await first.release();
 });
