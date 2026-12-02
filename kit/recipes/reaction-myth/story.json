@@ -3,10 +3,6 @@
  "title": "Do you only use 10% of your brain?",
  "lane": "footage-led",
  "editing_style": "reaction",
- "layout": {
-  "id": "cutout-presenter",
-  "share": 0.45
- },
  "format": {
   "width": 1080,
   "height": 1920,
@@ -30,49 +26,40 @@
  },
  "scenes": [
   {
-   "id": "clip",
+   "id": "rc0",
    "module": "reaction-clip",
    "track": 1,
    "start": 0,
-   "end": 22.2,
+   "end": 1.8,
+   "allow_text": 2,
+   "why": "the credit line names the clip reacted to",
    "params": {
-    "media": "assets/factclip.mp4",
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 0
+    },
     "rights": "own",
     "credit": "clip: a made-up fact account",
+    "rect": {
+     "x": 80,
+     "y": 688,
+     "width": 860,
+     "height": 470
+    },
     "pauses": [
      {
       "at": 0,
-      "until": 3.1
-     },
-     {
-      "at": 6.002,
-      "until": 8.433
-     },
-     {
-      "at": 11.144,
-      "until": 15.113
-     },
-     {
-      "at": 17.095,
-      "until": 22.2
+      "until": 1.8
      }
-    ],
-    "rect": {
-     "x": 80,
-     "y": 685,
-     "width": 860,
-     "height": 455
-    }
-   },
-   "allow_text": 2,
-   "why": "the credit line names the clip reacted to"
+    ]
+   }
   },
   {
    "id": "hook",
    "module": "kinetic-words",
-   "track": 2,
+   "track": 3,
    "start": 0,
-   "end": 3.1,
+   "end": 1.8,
    "layer": "front",
    "params": {
     "rect": {
@@ -83,23 +70,106 @@
     },
     "words": [
      {
-      "text": "This \"fact\"",
-      "at": 0.1
+      "text": "This",
+      "at": 0.05
      },
      {
-      "text": "is EVERYWHERE",
-      "at": 0.95,
+      "text": "\"fact\"",
+      "at": 0.4
+     },
+     {
+      "text": "EVERYWHERE",
+      "at": 0.9,
       "emphasis": true
      }
     ]
    }
   },
   {
+   "id": "cu1",
+   "module": "punch-in",
+   "track": 5,
+   "start": 1.8,
+   "end": 3.1,
+   "layout": "full",
+   "params": {
+    "focus": {
+     "x": 0.5,
+     "y": 0.3
+    },
+    "steps": [
+     {
+      "at": 0.05,
+      "scale": 1.15
+     },
+     {
+      "at": 0.39,
+      "scale": 1.22
+     },
+     {
+      "at": 0.74,
+      "scale": 1.29
+     }
+    ],
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "rc1",
+   "module": "reaction-clip",
+   "track": 1,
+   "start": 3.1,
+   "end": 7.2,
+   "allow_text": 2,
+   "why": "the credit line names the clip reacted to",
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 0
+    },
+    "rights": "own",
+    "credit": "clip: a made-up fact account",
+    "rect": {
+     "x": 80,
+     "y": 688,
+     "width": 860,
+     "height": 470
+    },
+    "pauses": [
+     {
+      "at": 2.9,
+      "until": 4.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "full1",
+   "module": "clip",
+   "track": 4,
+   "start": 3.1,
+   "end": 6.0,
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 0
+    },
+    "focus": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "title": "the clip reacted to, full screen",
+    "move": "push-in",
+    "zoom": 0.15
+   }
+  },
+  {
    "id": "myth",
    "module": "kinetic-words",
-   "track": 2,
-   "start": 6.002,
-   "end": 8.433,
+   "track": 3,
+   "start": 6.0,
+   "end": 7.2,
    "layer": "front",
    "params": {
     "rect": {
@@ -113,20 +183,95 @@
       "text": "NOPE",
       "at": 0.05,
       "emphasis": true
-     },
-     {
-      "text": "movie myth",
-      "at": 1.2
      }
     ]
    }
   },
   {
+   "id": "cu2",
+   "module": "punch-in",
+   "track": 5,
+   "start": 7.2,
+   "end": 8.43,
+   "layout": "full",
+   "params": {
+    "focus": {
+     "x": 0.5,
+     "y": 0.3
+    },
+    "steps": [
+     {
+      "at": 0.05,
+      "scale": 1.15
+     },
+     {
+      "at": 0.36,
+      "scale": 1.22
+     },
+     {
+      "at": 0.67,
+      "scale": 1.29
+     }
+    ],
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "rc2",
+   "module": "reaction-clip",
+   "track": 1,
+   "start": 8.45,
+   "end": 13.4,
+   "allow_text": 2,
+   "why": "the credit line names the clip reacted to",
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 2.9
+    },
+    "rights": "own",
+    "credit": "clip: a made-up fact account",
+    "rect": {
+     "x": 80,
+     "y": 688,
+     "width": 860,
+     "height": 470
+    },
+    "pauses": [
+     {
+      "at": 2.69,
+      "until": 4.95
+     }
+    ]
+   }
+  },
+  {
+   "id": "full2",
+   "module": "clip",
+   "track": 4,
+   "start": 8.45,
+   "end": 11.14,
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 2.9
+    },
+    "focus": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "title": "the clip reacted to, full screen",
+    "move": "push-in",
+    "zoom": 0.15
+   }
+  },
+  {
    "id": "scan",
    "module": "kinetic-words",
-   "track": 2,
-   "start": 11.144,
-   "end": 15.113,
+   "track": 3,
+   "start": 11.14,
+   "end": 13.4,
    "layer": "front",
    "params": {
     "rect": {
@@ -137,17 +282,182 @@
     },
     "words": [
      {
-      "text": "100%",
-      "at": 0.3,
+      "text": "Brain scans",
+      "at": 0.1
+     },
+     {
+      "text": "EVERY PART",
+      "at": 1.1,
       "emphasis": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "cu3",
+   "module": "punch-in",
+   "track": 5,
+   "start": 13.4,
+   "end": 15.11,
+   "layout": "full",
+   "params": {
+    "focus": {
+     "x": 0.5,
+     "y": 0.3
+    },
+    "steps": [
+     {
+      "at": 0.05,
+      "scale": 1.15
      },
      {
-      "text": "lights up",
-      "at": 1.2
+      "at": 0.42,
+      "scale": 1.22
      },
      {
-      "text": "every day",
-      "at": 2.2
+      "at": 0.78,
+      "scale": 1.29
+     },
+     {
+      "at": 1.15,
+      "scale": 1.35
+     }
+    ],
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "rc3",
+   "module": "reaction-clip",
+   "track": 1,
+   "start": 15.11,
+   "end": 18.6,
+   "allow_text": 2,
+   "why": "the credit line names the clip reacted to",
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 5.61
+    },
+    "rights": "own",
+    "credit": "clip: a made-up fact account",
+    "rect": {
+     "x": 80,
+     "y": 688,
+     "width": 860,
+     "height": 470
+    },
+    "pauses": [
+     {
+      "at": 1.99,
+      "until": 3.49
+     }
+    ]
+   }
+  },
+  {
+   "id": "full3",
+   "module": "clip",
+   "track": 4,
+   "start": 15.11,
+   "end": 17.1,
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 5.61
+    },
+    "focus": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "title": "the clip reacted to, full screen",
+    "move": "push-in",
+    "zoom": 0.15
+   }
+  },
+  {
+   "id": "asleep",
+   "module": "kinetic-words",
+   "track": 3,
+   "start": 17.1,
+   "end": 18.6,
+   "layer": "front",
+   "params": {
+    "rect": {
+     "x": 80,
+     "y": 280,
+     "width": 860,
+     "height": 380
+    },
+    "words": [
+     {
+      "text": "EVEN ASLEEP",
+      "at": 0.1,
+      "emphasis": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "cu4",
+   "module": "punch-in",
+   "track": 5,
+   "start": 18.6,
+   "end": 20.4,
+   "layout": "full",
+   "params": {
+    "focus": {
+     "x": 0.5,
+     "y": 0.3
+    },
+    "steps": [
+     {
+      "at": 0.05,
+      "scale": 1.15
+     },
+     {
+      "at": 0.45,
+      "scale": 1.22
+     },
+     {
+      "at": 0.84,
+      "scale": 1.29
+     },
+     {
+      "at": 1.24,
+      "scale": 1.35
+     }
+    ],
+    "blur": true,
+    "release": 0.3
+   }
+  },
+  {
+   "id": "rc4",
+   "module": "reaction-clip",
+   "track": 1,
+   "start": 20.4,
+   "end": 22.2,
+   "allow_text": 2,
+   "why": "the credit line names the clip reacted to",
+   "params": {
+    "media": {
+     "src": "assets/factclip.mp4",
+     "sourceStart": 7.6
+    },
+    "rights": "own",
+    "credit": "clip: a made-up fact account",
+    "rect": {
+     "x": 80,
+     "y": 688,
+     "width": 860,
+     "height": 470
+    },
+    "pauses": [
+     {
+      "at": 0,
+      "until": 1.8
      }
     ]
    }
@@ -155,8 +465,8 @@
   {
    "id": "end",
    "module": "kinetic-words",
-   "track": 2,
-   "start": 17.095,
+   "track": 3,
+   "start": 20.4,
    "end": 22.2,
    "layer": "front",
    "params": {
@@ -168,16 +478,12 @@
     },
     "words": [
      {
-      "text": "Even asleep",
+      "text": "SKIP",
       "at": 0.1
      },
      {
-      "text": "it's working",
-      "at": 1.1
-     },
-     {
-      "text": "SKIP THE PILL",
-      "at": 3.35,
+      "text": "THE PILL",
+      "at": 0.5,
       "emphasis": true
      }
     ]
@@ -201,11 +507,10 @@
   }
  },
  "background": {
-  "kind": "flow-field",
+  "kind": "plasma",
   "params": {
    "color": "accent",
-   "speed": 2,
-   "intensity": 1
+   "speed": 2
   }
  },
  "motion": {
@@ -216,7 +521,13 @@
  "camera": {
   "kicks": [
    {
+    "at": 0.4
+   },
+   {
     "at": 0.99
+   },
+   {
+    "at": 1.3
    },
    {
     "at": 2.415
@@ -234,6 +545,9 @@
     "at": 14.413
    },
    {
+    "at": 16.0
+   },
+   {
     "at": 17.37
    },
    {
@@ -241,11 +555,21 @@
    },
    {
     "at": 20.91
+   },
+   {
+    "at": 21.3
+   },
+   {
+    "at": 21.8
    }
   ]
  },
  "ambient": {
   "background": true
+ },
+ "layout": {
+  "id": "cutout-presenter",
+  "share": 0.4
  },
  "notes": "Formats tab example: Reaction. example.mp4 is this story rendered by launchclip finish with a synthetic stand-in presenter, a LaunchClip-made clip to react to, the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration, media and captions left out). No paid calls."
 }
