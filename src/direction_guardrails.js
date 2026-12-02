@@ -24,6 +24,7 @@ import { TEXT_FADE, resolveModule } from "@launchclip/core/modules.mjs";
 import { TRANSFORM_KEYS } from "@launchclip/core/physics.mjs";
 import { CUTOUT, samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
 import { layoutGeometry } from "@launchclip/core/footage-layout.mjs";
+import { isLongForm } from "@launchclip/core/long-form.mjs";
 import { sceneWindows } from "@launchclip/core/transitions.mjs";
 import { ACTION_INFO, LOOK_ACTIONS, TARGET_REQUIRED, targetError } from "@launchclip/core/characters/actions.mjs";
 import { narrationWords } from "@launchclip/core/direction.mjs";
@@ -409,6 +410,9 @@ function coverShare(rect, region) {
  *   left, centre, right in 16:9) with only the plate in it for over 4 s;
  * - lone-card: a text card over a world plate with no character or other
  *   visual for over 3 s.
+ * In a long-form footage story the recording is the picture, not a plate: a
+ * presenter talking with nothing over them is how most of a long video looks,
+ * so empty-region is not held (its pace and resets are, by the pace gate).
  * In a character story (kit/core/character-story.mjs) the captions fill the
  * third they sit in while they are up: they are moved clear of the cast
  * (kit/core/cast-captions.mjs), so the sky over a character holds the words.
@@ -434,11 +438,12 @@ export function densityGate(story, { rects = [], profile } = {}) {
   };
   const close = (key, t) => { const run = runs.get(key); if (run) { report(key, run.from, t, run.finding); runs.delete(key); } };
   // The presenter's window in a split, stacked or framed section is not the plate: it holds them.
+  const regionsHeld = !(story?.base && isLongForm(story));
   const windows = storySections(story).filter((section) => PRESENTER_WINDOWS.includes(section.layout)).map((section) => ({ start: section.start, end: section.end, rect: layoutGeometry(section.layout, section.side, canvas, { share: section.share }).window }));
   for (const t of times(0, Math.max(0, duration - 1e-3), DENSITY.step)) {
     const active = rects.filter((element) => filling.includes(element.role) && element.rect && element.id !== "base" && element.start <= t + 1e-6 && element.end > t + 1e-6 && !(element.hide ?? []).some(([from, to]) => from <= t + 1e-6 && to > t + 1e-6));
     const presenter = windows.filter((entry) => entry.start <= t + 1e-6 && entry.end > t + 1e-6);
-    for (const region of regions) {
+    for (const region of regionsHeld ? regions : []) {
       const key = `region|${region.name}`;
       const empty = ![...active, ...presenter].some((element) => coverShare(element.rect, region) >= DENSITY.cover);
       if (empty && !runs.has(key)) runs.set(key, { from: t, finding: { rule: "empty-region", limit: DENSITY.emptyRegion, ids: [], detail: (len, a, b) => `the ${region.name} third holds only the plate for ${len} s (${a}–${b} s); put a character, a prop moment or a card there` } });
