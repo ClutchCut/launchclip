@@ -285,7 +285,7 @@ function ctaTimeline(model, ops) {
   tw(ops, `${id}-pointer`, rt(c.click - 0.75), 0.65, 'power3.inOut', {...from}, {x: 0, y: 0});
   tw(ops, `${id}-pointer`, c.click, 0.08, 'power2.in', {scaleX: 1, scaleY: 1}, {scaleX: 0.84, scaleY: 0.84});
   tw(ops, `${id}-pointer`, rt(c.click + 0.08), 0.16, 'power2.out', {scaleX: 0.84, scaleY: 0.84}, {scaleX: 1, scaleY: 1});
-  tw(ops, `${id}-pointer`, rt(c.click + 0.55), 0.45, 'power2.in', {opacity: 1, x: 0, y: 0}, {opacity: 0, x: r2(90 * u), y: r2(70 * u)});
+  tw(ops, `${id}-pointer`, rt(c.click + 0.55), 0.38, 'power2.in', {opacity: 1, x: 0, y: 0}, {opacity: 0, x: r2(90 * u), y: r2(70 * u)});
   // The press, then Subscribed.
   set(ops, `${id}-button`, start, {scaleX: 1, scaleY: 1});
   tw(ops, `${id}-button`, c.click, 0.08, 'power2.in', {scaleX: 1, scaleY: 1}, {scaleX: 0.93, scaleY: 0.93});
@@ -296,7 +296,7 @@ function ctaTimeline(model, ops) {
   set(ops, `${id}-done`, start, {opacity: 0});
   tw(ops, `${id}-done`, rt(c.click + 0.14), 0.18, 'power1.out', {opacity: 0}, {opacity: 1});
   set(ops, `${id}-ripple`, start, {opacity: 0, scaleX: 1, scaleY: 1});
-  tw(ops, `${id}-ripple`, c.click, 0.5, 'power2.out', {opacity: 0.8, scaleX: 1, scaleY: 1}, {opacity: 0, scaleX: 1.18, scaleY: 1.5});
+  tw(ops, `${id}-ripple`, c.click, 0.5, 'power1.in', {opacity: 0.8, scaleX: 1, scaleY: 1}, {opacity: 0, scaleX: 1.18, scaleY: 1.5});
   if (c.bellBox) {
     // The bell swings, each swing smaller.
     set(ops, `${id}-bell`, start, {rotation: 0});
