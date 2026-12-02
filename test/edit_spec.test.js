@@ -91,7 +91,9 @@ test("every editing style's spec names only what the kit has", async () => {
     for (const key of Object.keys(edit.pace ?? {})) assert.ok(paceKeys.has(key), where(`pace.${key}`));
     const { motion = {}, sound = {}, busyness = {} } = edit;
     for (const grammar of [motion.grammar, ...(motion.grammars ?? [])].filter(Boolean)) assert.ok(GRAMMAR_NAMES.includes(grammar), where(grammar));
-    if (motion.feel) assert.ok(["kinetic", "snap", "steady"].includes(motion.feel), where(motion.feel));
+    // A feel is a preset name or the story's object form ({preset, ambient?, kicks?}).
+    const feel = typeof motion.feel === "object" ? motion.feel?.preset : motion.feel;
+    if (motion.feel) assert.ok(["kinetic", "snap", "steady"].includes(feel), where(JSON.stringify(motion.feel)));
     if (motion.camera) assert.ok(STORY_CAMERA_MODES.includes(motion.camera), where(motion.camera));
     for (const type of motion.transitions ?? []) assert.ok(TRANSITION_TYPES.includes(type), where(type));
     for (const name of motion.entrances ?? []) assert.ok(entrances.has(name), where(name));

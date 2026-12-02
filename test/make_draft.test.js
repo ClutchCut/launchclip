@@ -365,3 +365,11 @@ test("a local voice's sentence takes run one after another; a hosted voice's ove
   assert.equal(draftVoiceConcurrency("kokoro"), 1);
   assert.equal(draftVoiceConcurrency("elevenlabs"), 4);
 });
+
+test("a draft character changes pose about every second, never in the scene's last moments", async () => {
+  const { actingBeats, ACT_EVERY } = await import("../src/make/draft_plan.js");
+  const cues = actingBeats(4, [{ pose: "point", expression: "happy" }, { pose: "think", expression: "focused" }]);
+  assert.deepEqual(cues.map((cue) => cue.at), [ACT_EVERY, ACT_EVERY * 2, ACT_EVERY * 3].map((at) => Math.round(at * 100) / 100));
+  assert.deepEqual(cues.map((cue) => cue.pose), ["point", "think", "point"]);
+  assert.deepEqual(actingBeats(1.5, [{ pose: "point" }]), []);
+});
