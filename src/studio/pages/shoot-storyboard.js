@@ -259,6 +259,7 @@ function mount(root, ctx, mode) {
 
   // One card a scene, kept between updates: an iframe that leaves the page and comes back loads again, so nothing here is rebuilt
   // unless it has to be. A scene's frame is the live preview paused in that scene, drawn again only when the scene changed.
+  // Lazy: each frame is the whole video's player (megabytes at 20 minutes), and a long video has hundreds of scenes.
   function card(scene, index, format) {
     let held = frames.get(scene.id);
     if (!held) {
@@ -282,7 +283,7 @@ function mount(root, ctx, mode) {
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
       const capturing = need ? (scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
-      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
+      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
         : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })

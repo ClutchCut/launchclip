@@ -203,6 +203,8 @@ test("the storyboard page plays cards in place and asks about the agent in a dia
   for (const gone of ["Play it", "Send to your agent", "consent(", "sb-verdict"]) assert.ok(!board.includes(gone), gone);
   assert.match(board, /askAgent\(/);
   assert.match(board, /launchclip:play/);
+  // A 20-minute video has ~200 cards, each frame the whole player: only the ones near the screen load.
+  assert.match(board, /h\("iframe", \{ loading: "lazy", src: `\$\{state\.preview\}\?bare/);
   assert.match(await page("shoot-agent.js"), /showModal\(\)/);
 });
 
