@@ -42,8 +42,8 @@ rules in docs/CAROUSELS_RFC.md.
    to words (`word:<text>`, `word:<text>#2` for a repeat). Run
    `launchclip finish <project> --plan-only --music synth` (voice, captions,
    music bed and SFX, the player; seconds, no render). It records the storyboard time.
-6. **Hand over, then stop.** If no studio serves this folder, start
-   `launchclip studio .` in the background. Give the person the link it
+6. **Hand over, then stop.** Run `launchclip studio .` in the background:
+   it joins the studio already running (one per machine) or starts it. Give the person the link it
    prints, as the Storyboard page (`…/shoot?b=<project relative to the
    folder>&view=storyboard&v=video`), and "storyboard in Xm Ys" from
    `launchclip timings <project>`. Say what to do: play the cards, note one,

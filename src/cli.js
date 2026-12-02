@@ -331,15 +331,29 @@ export async function runCli(argv, io = {}) {
       const { startStudio, formatStudioSummary } = await import("./studio/server.js");
       // --agent "<command>": the person's own headless agent command, typed by them, kept for this user (src/studio/agent.js).
       if (flags.agent !== undefined) await (await import("./studio/agent.js")).saveAgent({ command: flags.agent === true ? "" : String(flags.agent) }, productionAdapters.studio?.env);
+      // One studio per machine: a studio already running takes this folder in, unless --separate asks for a second one.
+      const studioEnv = productionAdapters.studio?.env ?? process.env;
+      const { runningStudio, joinStudio, formatJoined, recordStudio, clearStudio } = await import("./studio/running.js");
+      const running = flags.separate ? null : await runningStudio(studioEnv);
+      if (running) {
+        const joined = await joinStudio(running, positionals[0] ?? ".");
+        if (!flags.json) {
+          stdout.write(formatJoined(joined));
+          return;
+        }
+        result = { joined: true, ...joined };
+      } else {
       const studio = await startStudio(positionals[0] ?? ".", { port: flags.port, open: !flags["no-open"], lan: Boolean(flags.lan), tailscale: Boolean(flags.tailscale) }, productionAdapters.studio);
+      if (!flags.separate) await recordStudio({ pid: process.pid, port: studio.port, url: studio.url, workspace: studio.workspace }, studioEnv).catch(() => {});
       // Ctrl+C removes the samples the server made.
-      for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => studio.close().finally(() => process.exit(0)));
+      for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => clearStudio(process.pid, studioEnv).then(() => studio.close()).finally(() => process.exit(0)));
       if (!flags.json) {
         stdout.write(formatStudioSummary(studio));
         return;
       }
       const { close, ...report } = studio;
       result = report;
+      }
     } else if (command === "shoot") {
       const { runShootCommand } = await import("./shoot/cli.js");
       const report = await runShootCommand(positionals, flags, { stdout, stderr, ...productionAdapters.shoot });
@@ -898,7 +912,7 @@ export function parseFlags(args) {
       index += 1;
       continue;
     }
-    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop" || name === "lan" || name === "tailscale" || name === "again" || name === "write" || name === "prepare") {
+    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop" || name === "lan" || name === "tailscale" || name === "separate" || name === "again" || name === "write" || name === "prepare") {
       flags[name] = true;
       continue;
     }

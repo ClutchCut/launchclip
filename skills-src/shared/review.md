@@ -32,8 +32,8 @@ video is not that approval. When the user has not approved yet, deliver
 one command that renders the final once they approve.
 
 **Review page.** After every render the user will look at (prototype, draft
-or final), start `launchclip studio <project> --no-open` in the background and
-give the user the review link it prints
+or final), run `launchclip studio <project> --no-open` in the background (it joins
+the studio already running, or starts one) and give the user the link it prints
 (`http://127.0.0.1:4400/review?p=...`). There they play the render, pick a
 scene or drag a time range, and leave notes, a screenshot, or an approve or
 reject mark; nothing needs retyping in the chat. Read the notes with
