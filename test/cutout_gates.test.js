@@ -30,3 +30,11 @@ test("coverage: a cutout's coverage and face time over the band are advisory", a
   const full = coverageGate({ resolved: resolveStory({ ...structuredClone(story), layout: undefined }), words: [], map: null, profile });
   assert.ok(full.errors.some((entry) => /coverage|face_time/.test(entry)), JSON.stringify(full));
 });
+
+test("density: a long-form footage story's recording is the picture, not an empty plate", async () => {
+  const rects = [{ id: "card", role: "text", rect: { x: 80, y: 300, width: 920, height: 700 }, start: 0, end: 10 }];
+  const long = await cutout();
+  long.layout = undefined;
+  long.format = { ...long.format, duration: 600 };
+  assert.equal(densityGate(resolveStory(long), { rects, profile: "shorts" }).status, "passed");
+});
