@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "faceless-footage",
+  "title": "Faceless footage",
+  "definition": "A voice over real footage, with no presenter on screen.",
+  "aliases": [
+    "faceless",
+    "b-roll",
+    "editorial",
+    "faceless editorial",
+    "voiceover and b-roll"
+  ],
+  "needs": [
+    "footage"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "ready",
+  "profiles": [
+    "product-demo"
+  ]
+}

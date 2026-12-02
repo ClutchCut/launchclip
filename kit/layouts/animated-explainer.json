@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "animated-explainer",
+  "title": "Animated explainer",
+  "definition": "Drawn scenes or characters tell the whole story.",
+  "aliases": [
+    "cartoon",
+    "animated story",
+    "fully animated explainer"
+  ],
+  "needs": [],
+  "lanes": [
+    "motion",
+    "voiceover-motion"
+  ],
+  "status": "ready",
+  "profiles": [
+    "animated-explainer-reel",
+    "story-characters"
+  ]
+}

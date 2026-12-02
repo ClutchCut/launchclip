@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "versus-motion",
+  "title": "Rent or buy?",
+  "pitch": "Two choices side by side, the costs stacked, and a clear verdict.",
+  "format": "a-vs-b",
+  "layout": "motion-graphics",
+  "hook": {
+    "visual": "unusual-image",
+    "spoken": "contrast",
+    "text": "question"
+  },
+  "profile": "short-motion",
+  "aspect": "9:16",
+  "duration": 30,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "renting vs buying a camera for one shoot"
+  }
+}

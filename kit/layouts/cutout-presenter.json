@@ -1,0 +1,22 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "cutout-presenter",
+  "title": "Cutout presenter",
+  "definition": "You, cut out of your room, over visuals that change behind you.",
+  "aliases": [
+    "greenscreen",
+    "green screen",
+    "cutout",
+    "visual greenscreen",
+    "talking head with cutout"
+  ],
+  "needs": [
+    "recording",
+    "subject-matte"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "planned",
+  "profiles": []
+}

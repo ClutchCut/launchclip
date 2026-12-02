@@ -121,8 +121,8 @@ test("the gallery lists every module and makes a sample on demand", async (t) =>
   const studio = await startStudio(workspace, { port: 0, open: false });
   t.after(() => studio.close());
   const { groups } = (await request(studio.port, "/api/catalogue")).json;
-  assert.deepEqual(groups.map((group) => group.id), ["modules", "styles", "text", "transitions", "captions", "backgrounds", "endcards", "looks", "effects", "characters", "fonts", "finish", "profiles", "sound"]);
-  const modules = groups[0].items;
+  assert.deepEqual(groups.map((group) => group.id), ["formats", "modules", "styles", "text", "transitions", "captions", "backgrounds", "endcards", "looks", "effects", "characters", "fonts", "finish", "profiles", "sound"]);
+  const modules = groups.find((group) => group.id === "modules").items;
   assert.deepEqual(modules.map((item) => item.id).sort(), [...knownModules()].sort());
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.id && typeof item.description === "string", `${group.id}/${item.id}`);
