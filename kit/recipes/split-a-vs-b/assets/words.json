@@ -1,0 +1,380 @@
+{
+  "schema_version": "launchclip.narration.v1",
+  "provider": "kokoro",
+  "voice": "af_heart",
+  "speed": 1.2,
+  "text": "Phone or laptop: where should you check your numbers? On your phone, it's two taps. Open, scroll, done. Ten seconds, anywhere. On a laptop, you see the whole month at once. Every bar, every dip, side by side. So: phone for the quick check, laptop for the big calls. Check daily on your phone. Plan weekly on your laptop. Save this for your Monday review.",
+  "sample_rate": 24000,
+  "duration_seconds": 23.025,
+  "words": [
+    {
+      "text": "Phone",
+      "start": 0.24,
+      "end": 0.583,
+      "phonemes": "f:45 ˈ:68 o:80 ʊ:78 n:50"
+    },
+    {
+      "text": "or",
+      "start": 0.645,
+      "end": 0.703,
+      "phonemes": "ɔ:24 ː:23 ɹ:28"
+    },
+    {
+      "text": "laptop:",
+      "start": 0.748,
+      "end": 1.411,
+      "phonemes": "l:44 ˈ:70 æ:45 p:69 t:99 ɑ:86 ː:62 p:188"
+    },
+    {
+      "text": "where",
+      "start": 1.55,
+      "end": 1.624,
+      "phonemes": "w:23 ˌ:23 ɛ:23 ɹ:25"
+    },
+    {
+      "text": "should",
+      "start": 1.668,
+      "end": 1.745,
+      "phonemes": "ʃ:23 ˌ:23 ʊ:23 d:23"
+    },
+    {
+      "text": "you",
+      "start": 1.745,
+      "end": 1.852,
+      "phonemes": "j:22 u:22 ː:23"
+    },
+    {
+      "text": "check",
+      "start": 1.94,
+      "end": 2.073,
+      "phonemes": "t:45 ʃ:24 ˈ:37 ɛ:42 k:29"
+    },
+    {
+      "text": "your",
+      "start": 2.096,
+      "end": 2.163,
+      "phonemes": "j:22 ʊ:23 ɹ:23"
+    },
+    {
+      "text": "numbers?",
+      "start": 2.189,
+      "end": 2.805,
+      "phonemes": "n:23 ˈ:30 ʌ:30 m:45 b:72 ɚ:104 z:313"
+    },
+    {
+      "text": "On",
+      "start": 3.3,
+      "end": 3.362,
+      "phonemes": "ˌ:47 ɔ:28 n:21"
+    },
+    {
+      "text": "your",
+      "start": 3.386,
+      "end": 3.473,
+      "phonemes": "j:21 ʊ:24 ɹ:41"
+    },
+    {
+      "text": "phone,",
+      "start": 3.533,
+      "end": 3.83,
+      "phonemes": "f:42 ˈ:60 o:61 ʊ:63 n:71"
+    },
+    {
+      "text": "it's",
+      "start": 3.91,
+      "end": 4.008,
+      "phonemes": "ɪ:35 t:39 s:38"
+    },
+    {
+      "text": "two",
+      "start": 4.09,
+      "end": 4.149,
+      "phonemes": "t:32 ˈ:24 u:21 ː:22"
+    },
+    {
+      "text": "taps.",
+      "start": 4.24,
+      "end": 4.724,
+      "phonemes": "t:57 ˈ:97 æ:55 p:60 s:263"
+    },
+    {
+      "text": "Open,",
+      "start": 5.2,
+      "end": 5.509,
+      "phonemes": "ˈ:44 o:42 ʊ:65 p:66 ə:62 n:45"
+    },
+    {
+      "text": "scroll,",
+      "start": 5.579,
+      "end": 5.889,
+      "phonemes": "s:44 k:44 ɹ:34 ˈ:44 o:44 ʊ:62 l:39"
+    },
+    {
+      "text": "done.",
+      "start": 5.975,
+      "end": 6.427,
+      "phonemes": "d:44 ˈ:75 ʌ:69 n:285"
+    },
+    {
+      "text": "Ten",
+      "start": 6.895,
+      "end": 7.079,
+      "phonemes": "t:47 ˈ:44 ɛ:43 n:44"
+    },
+    {
+      "text": "seconds,",
+      "start": 7.129,
+      "end": 7.497,
+      "phonemes": "s:43 ˈ:43 ɛ:44 k:63 ə:44 n:35 d:40 z:56"
+    },
+    {
+      "text": "anywhere.",
+      "start": 7.61,
+      "end": 8.177,
+      "phonemes": "ˈ:32 ɛ:26 n:52 ɪ:65 w:43 ˌ:53 ɛ:61 ɹ:268"
+    },
+    {
+      "text": "On",
+      "start": 8.68,
+      "end": 8.773
+    },
+    {
+      "text": "a",
+      "start": 8.793,
+      "end": 8.925
+    },
+    {
+      "text": "laptop,",
+      "start": 8.945,
+      "end": 9.329
+    },
+    {
+      "text": "you",
+      "start": 9.38,
+      "end": 9.531
+    },
+    {
+      "text": "see",
+      "start": 9.551,
+      "end": 9.733
+    },
+    {
+      "text": "the",
+      "start": 9.79,
+      "end": 9.885
+    },
+    {
+      "text": "whole",
+      "start": 9.925,
+      "end": 10.137
+    },
+    {
+      "text": "month",
+      "start": 10.157,
+      "end": 10.39
+    },
+    {
+      "text": "at",
+      "start": 10.41,
+      "end": 10.542
+    },
+    {
+      "text": "once.",
+      "start": 10.562,
+      "end": 10.814
+    },
+    {
+      "text": "Every",
+      "start": 11.3,
+      "end": 11.5,
+      "phonemes": "ˈ:44 ɛ:44 v:44 ɹ:44 i:44"
+    },
+    {
+      "text": "bar,",
+      "start": 11.544,
+      "end": 11.777,
+      "phonemes": "b:44 ˈ:67 ɑ:44 ː:45 ɹ:32"
+    },
+    {
+      "text": "every",
+      "start": 11.836,
+      "end": 12.039,
+      "phonemes": "ˈ:31 ɛ:40 v:43 ɹ:44 i:44"
+    },
+    {
+      "text": "dip,",
+      "start": 12.083,
+      "end": 12.38,
+      "phonemes": "d:29 ˈ:63 ɪ:68 p:137"
+    },
+    {
+      "text": "side",
+      "start": 12.475,
+      "end": 12.745,
+      "phonemes": "s:44 ˈ:66 a:44 ɪ:44 d:28"
+    },
+    {
+      "text": "by",
+      "start": 12.779,
+      "end": 12.912,
+      "phonemes": "b:44 a:44 ɪ:44"
+    },
+    {
+      "text": "side.",
+      "start": 12.975,
+      "end": 13.508,
+      "phonemes": "s:44 ˈ:97 a:70 ɪ:60 d:262"
+    },
+    {
+      "text": "So:",
+      "start": 13.975,
+      "end": 14.223
+    },
+    {
+      "text": "phone",
+      "start": 14.243,
+      "end": 14.51
+    },
+    {
+      "text": "for",
+      "start": 14.53,
+      "end": 14.798
+    },
+    {
+      "text": "the",
+      "start": 14.835,
+      "end": 14.97
+    },
+    {
+      "text": "quick",
+      "start": 14.99,
+      "end": 15.258
+    },
+    {
+      "text": "check,",
+      "start": 15.278,
+      "end": 15.545
+    },
+    {
+      "text": "laptop",
+      "start": 15.595,
+      "end": 16.006
+    },
+    {
+      "text": "for",
+      "start": 16.065,
+      "end": 16.293
+    },
+    {
+      "text": "the",
+      "start": 16.32,
+      "end": 16.466
+    },
+    {
+      "text": "big",
+      "start": 16.505,
+      "end": 16.696
+    },
+    {
+      "text": "calls.",
+      "start": 16.71,
+      "end": 17.061
+    },
+    {
+      "text": "Check",
+      "start": 17.5,
+      "end": 17.725,
+      "phonemes": "t:52 ʃ:36 ˈ:42 ɛ:42 k:42"
+    },
+    {
+      "text": "daily",
+      "start": 17.74,
+      "end": 17.998,
+      "phonemes": "d:26 ˈ:34 e:33 ɪ:42 l:53 i:43"
+    },
+    {
+      "text": "on",
+      "start": 18.023,
+      "end": 18.087,
+      "phonemes": "ˌ:22 ɔ:21 n:21"
+    },
+    {
+      "text": "your",
+      "start": 18.108,
+      "end": 18.183,
+      "phonemes": "j:21 ʊ:21 ɹ:32"
+    },
+    {
+      "text": "phone.",
+      "start": 18.242,
+      "end": 18.74,
+      "phonemes": "f:42 ˈ:65 o:62 ʊ:65 n:262"
+    },
+    {
+      "text": "Plan",
+      "start": 19.195,
+      "end": 19.42,
+      "phonemes": "p:44 l:34 ˈ:67 æ:43 n:43"
+    },
+    {
+      "text": "weekly",
+      "start": 19.465,
+      "end": 19.747,
+      "phonemes": "w:26 ˈ:36 i:22 ː:43 k:57 l:47 i:49"
+    },
+    {
+      "text": "on",
+      "start": 19.775,
+      "end": 19.842,
+      "phonemes": "ˌ:25 ɔ:22 n:22"
+    },
+    {
+      "text": "your",
+      "start": 19.864,
+      "end": 19.929,
+      "phonemes": "j:22 ʊ:22 ɹ:22"
+    },
+    {
+      "text": "laptop.",
+      "start": 19.967,
+      "end": 20.664,
+      "phonemes": "l:41 ˈ:65 æ:43 p:65 t:99 ɑ:81 ː:64 p:238"
+    },
+    {
+      "text": "Save",
+      "start": 21.125,
+      "end": 21.384,
+      "phonemes": "s:45 ˈ:45 e:46 ɪ:47 v:39"
+    },
+    {
+      "text": "this",
+      "start": 21.45,
+      "end": 21.616,
+      "phonemes": "ð:47 ɪ:69 s:75"
+    },
+    {
+      "text": "for",
+      "start": 21.661,
+      "end": 21.73,
+      "phonemes": "f:22 ɔ:22 ː:22 ɹ:22"
+    },
+    {
+      "text": "your",
+      "start": 21.73,
+      "end": 21.85,
+      "phonemes": "j:22 ʊ:24 ɹ:28"
+    },
+    {
+      "text": "Monday",
+      "start": 21.895,
+      "end": 22.167,
+      "phonemes": "m:27 ˈ:38 ʌ:32 n:45 d:45 e:45 ɪ:41"
+    },
+    {
+      "text": "review.",
+      "start": 22.212,
+      "end": 22.778,
+      "phonemes": "ɹ:45 ᵻ:67 v:45 j:42 ˈ:45 u:52 ː:271"
+    }
+  ]
+}

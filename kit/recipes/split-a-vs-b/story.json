@@ -1,0 +1,493 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Phone or laptop?",
+  "lane": "footage-led",
+  "layout": "split-screen",
+  "editing_style": "split-screen",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 23.6,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0f1420",
+      "primary": "#ffb020",
+      "accent": "#46d4ff",
+      "ink": "#0f1420",
+      "paper": "#f4f1ea"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 1
+  },
+  "audio": {
+    "words": "assets/words.json"
+  },
+  "overlays": [
+    {
+      "type": "captions"
+    }
+  ],
+  "camera": {
+    "kicks": [
+      {
+        "at": 0.75
+      },
+      {
+        "at": 2.19
+      },
+      {
+        "at": 3.53
+      },
+      {
+        "at": 4.7
+      },
+      {
+        "at": 5.97
+      },
+      {
+        "at": 7.13
+      },
+      {
+        "at": 8.95
+      },
+      {
+        "at": 10.16
+      },
+      {
+        "at": 11.54
+      },
+      {
+        "at": 12.78
+      },
+      {
+        "at": 13.97
+      },
+      {
+        "at": 15.28
+      },
+      {
+        "at": 16.5
+      },
+      {
+        "at": 17.74
+      },
+      {
+        "at": 18.9
+      },
+      {
+        "at": 20.1
+      },
+      {
+        "at": 21.45
+      },
+      {
+        "at": 22.6
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "module": "media-compare",
+      "track": 1,
+      "start": 0,
+      "end": 1.55,
+      "layout": "insert",
+      "params": {
+        "left": {
+          "media": "assets/demo/flow.mp4",
+          "label": "Phone"
+        },
+        "right": {
+          "media": "assets/app.png",
+          "label": "Laptop"
+        },
+        "at": 0.6
+      },
+      "hits": [
+        {
+          "at": 0.75,
+          "event": "beat",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "q",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 1.55,
+      "end": 3.3,
+      "params": {
+        "words": [
+          {
+            "text": "Where",
+            "at": 0.0
+          },
+          {
+            "text": "do you check",
+            "at": 0.36
+          },
+          {
+            "text": "your numbers?",
+            "at": 0.75,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 2.19,
+          "event": "beat",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "phone",
+      "module": "clip",
+      "track": 1,
+      "start": 3.3,
+      "end": 5.1,
+      "params": {
+        "media": "assets/demo/flow.mp4"
+      },
+      "hits": [
+        {
+          "at": 3.53,
+          "event": "beat",
+          "cue": "swipe"
+        },
+        {
+          "at": 4.7,
+          "event": "beat",
+          "cue": "tick"
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 5.1,
+      "end": 6.85,
+      "params": {
+        "words": [
+          {
+            "text": "Open.",
+            "at": 0.1
+          },
+          {
+            "text": "Scroll.",
+            "at": 0.48
+          },
+          {
+            "text": "Done.",
+            "at": 0.87,
+            "emphasis": true
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 5.97,
+          "event": "beat",
+          "cue": "snap"
+        }
+      ]
+    },
+    {
+      "id": "ten",
+      "module": "count-up",
+      "track": 1,
+      "start": 6.85,
+      "end": 8.6,
+      "params": {
+        "value": 10,
+        "suffix": " s",
+        "label": "anywhere",
+        "countAt": 0.05,
+        "countDuration": 0.4,
+        "hit": "both",
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 7.13,
+          "event": "beat",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "laptop",
+      "module": "clip",
+      "track": 1,
+      "start": 8.6,
+      "end": 9.9,
+      "params": {
+        "media": "assets/app.png",
+        "move": "push-in",
+        "zoom": 0.12
+      },
+      "hits": [
+        {
+          "at": 8.95,
+          "event": "beat",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "month",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 9.9,
+      "end": 11.25,
+      "params": {
+        "words": [
+          {
+            "text": "The whole",
+            "at": 0.03
+          },
+          {
+            "text": "month",
+            "at": 0.34,
+            "emphasis": true
+          },
+          {
+            "text": "at once",
+            "at": 0.66
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 10.16,
+          "event": "beat",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "bars",
+      "module": "glass-bars-3d",
+      "track": 1,
+      "start": 11.25,
+      "end": 13.75,
+      "params": {
+        "data": [
+          {
+            "label": "W1",
+            "value": 40
+          },
+          {
+            "label": "W2",
+            "value": 55
+          },
+          {
+            "label": "W3",
+            "value": 30
+          },
+          {
+            "label": "W4",
+            "value": 70
+          }
+        ],
+        "highlight": 2,
+        "orbit": 20,
+        "at": 0.05,
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 11.54,
+          "event": "beat",
+          "cue": "tick"
+        },
+        {
+          "at": 12.78,
+          "event": "beat",
+          "cue": "snap"
+        }
+      ]
+    },
+    {
+      "id": "quick",
+      "module": "clip",
+      "track": 1,
+      "start": 13.75,
+      "end": 15.5,
+      "params": {
+        "media": "assets/demo/flow.mp4",
+        "move": "push-in",
+        "zoom": 0.06
+      },
+      "hits": [
+        {
+          "at": 13.97,
+          "event": "beat",
+          "cue": "whoosh"
+        },
+        {
+          "at": 15.28,
+          "event": "beat",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "verdict",
+      "module": "media-compare",
+      "track": 1,
+      "start": 15.5,
+      "end": 17.4,
+      "layout": "insert",
+      "params": {
+        "left": {
+          "media": "assets/demo/flow.mp4",
+          "label": "Quick check"
+        },
+        "right": {
+          "media": "assets/app.png",
+          "label": "Big calls"
+        },
+        "at": 0.15
+      },
+      "hits": [
+        {
+          "at": 16.5,
+          "event": "beat",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "module": "checklist",
+      "track": 1,
+      "start": 17.4,
+      "end": 20.9,
+      "params": {
+        "title": "Your week",
+        "rows": [
+          {
+            "label": "Daily: phone",
+            "status": "active",
+            "at": 0.3,
+            "doneAt": 0.85
+          },
+          {
+            "label": "Weekly: laptop",
+            "status": "active",
+            "at": 1.8,
+            "doneAt": 2.6
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 17.74,
+          "event": "beat",
+          "cue": "tick"
+        },
+        {
+          "at": 18.9,
+          "event": "beat",
+          "cue": "tick"
+        },
+        {
+          "at": 20.1,
+          "event": "beat",
+          "cue": "snap"
+        }
+      ]
+    },
+    {
+      "id": "save",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 20.9,
+      "end": 23.6,
+      "params": {
+        "words": [
+          {
+            "text": "Save this",
+            "at": 0.22
+          },
+          {
+            "text": "for",
+            "at": 0.76
+          },
+          {
+            "text": "Monday",
+            "at": 1.06,
+            "emphasis": true
+          },
+          {
+            "text": "review",
+            "at": 1.36
+          }
+        ],
+        "rect": {
+          "x": 80,
+          "y": 290,
+          "width": 860,
+          "height": 610
+        }
+      },
+      "hits": [
+        {
+          "at": 21.45,
+          "event": "beat",
+          "cue": "pop"
+        },
+        {
+          "at": 22.6,
+          "event": "beat",
+          "cue": "impact"
+        }
+      ]
+    }
+  ],
+  "notes": "Formats tab example: Split screen. example.mp4 is this story rendered by launchclip finish (Remotion) with the local Kokoro voice in the stand-in recording, procedural SFX on the beats, a synth house bed ducked under the voice, and captions. No paid calls. Script: Phone or laptop: where should you check your numbers? On your phone, it's two taps. Open, scroll, done. Ten seconds, anywhere. On a laptop, you see the whole month at once. Every bar, every dip, side by side. So: phone for the quick check, laptop for the big calls. Check daily on your phone. Plan weekly on your laptop. Save this for your Monday review."
+}

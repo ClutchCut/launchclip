@@ -164,7 +164,7 @@ binding spec the tool applies and checks.
 | Talking head edit | You to camera, cut with B-roll, graphics and zooms. | hybrid, A-roll + B-roll | recording | ready (`short-talking-head` with cutaways) |
 | Cutout presenter | You, cut out, over visuals that change. | greenscreen, cutout | recording, matte | **planned**: matte exists (`src/subject`), layout does not |
 | Notes presenter | You, cut out, over a page, article or screenshot you talk through. | article greenscreen, notes greenscreen | recording, matte, a page | planned (after Cutout presenter) |
-| Split screen | Two panels: you and the subject, or two things compared. | duo, side by side | recording or two sources | planned |
+| Split screen | Two panels: you and the subject, or two things compared. | duo, side by side | recording | ready (`split-screen-reel`) |
 | Reaction | You in a corner, reacting to a clip that plays. | duet, stitch, react, PiP | recording, source clip | planned (rights rule §7) |
 | Podcast clip | An excerpt of a conversation, the crop following who speaks. | clip, interview clip | recording with 2+ speakers | planned |
 | Faceless footage | A voice over real footage, no presenter. | faceless, B-roll, editorial | footage | ready (footage lane, `product-demo`) |
@@ -411,6 +411,11 @@ agent asked for "a greenscreen A vs B about X" resolves it the same way.
    highlight marks synced to the words.
 3. **Split screen.** Two regions, top and bottom in 9:16 and left and right
    in 16:9. Either region holds the presenter, footage or a module.
+   Built: `layout: "split-screen"` resolves to `stacked` or `split-left`/
+   `split-right` sections that cut; a `clip` in the panel plays in it; two
+   things compared is a `media-compare` scene with `layout: "insert"`. The
+   layout check errors on a panel left empty over a second. Recipe
+   `kit/recipes/split-a-vs-b`.
 4. **Reaction.** Cutout or rounded-corner presenter over a supplied clip.
    The clip pauses and resumes on the presenter's lines. Includes the rights
    rule above.
