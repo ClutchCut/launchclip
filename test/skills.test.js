@@ -72,14 +72,15 @@ test("both create-video skills open with a concise quick path in gate order", as
     assert.ok(Buffer.byteLength(skill) < 12_800, `${dir}/SKILL.md stays short (${Buffer.byteLength(skill)} bytes)`);
     const quick = skill.slice(skill.indexOf("## Quick path"));
     assert.ok(skill.indexOf("## Quick path") > 0 && skill.indexOf("## Quick path") < 2500, "the quick path comes first");
-    const order = ["BRIEF.md", "CONCEPTS.json", "launchclip voice", "storyboard-modules.md", "--candidate", `launchclip finish <project> --renderer ${renderer}`, "qa/critic.json", "launchclip cinematic-check"];
+    // Storyboard first: the plan is played in the studio and the render waits for the approval; the full cinematic path follows.
+    const order = ["launchclip timings", "launchclip voice", "storyboard-modules.md", "--plan-only", "launchclip studio", "End your turn", `launchclip finish <project> --renderer ${renderer}`, "CONCEPTS.json", "--candidate", "qa/critic.json", "launchclip cinematic-check"];
     let at = -1;
     for (const step of order) {
       const next = quick.indexOf(step, at + 1);
       assert.ok(next > at, `${dir}: ${step} follows the previous step`);
       at = next;
     }
-    for (const reference of ["workflow.md", "cinematic-production.md", "storyboard-modules.md", "shorts-delivery.md"]) {
+    for (const reference of ["workflow.md", "cinematic-production.md", "storyboard-modules.md", "storyboard-first.md"]) {
       assert.ok(skill.includes(`references/${reference}`), `${dir} links ${reference}`);
       await text(`${dir}/references/${reference}`);
     }
