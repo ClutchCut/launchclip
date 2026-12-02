@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCli } from "../src/cli.js";
-import { SHEET_FILE } from "../src/shoot/block.js";
+import { SHEET_FILE, readPlan } from "../src/shoot/block.js";
 import { PLAN_FILE } from "../src/shoot/plan.js";
 import { TAKES_FILE, TAKES_SCHEMA, readTakes } from "../src/shoot/takes.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
@@ -276,4 +276,52 @@ test("the Shoot pages' old addresses land on the step that took their place", as
   for (const [old, step] of [["overview", "storyboard"], ["film", "storyboard"], ["takes", "storyboard"], ["capture", "storyboard"], ["drafts", "review"]]) assert.deepEqual(await where(`/shoot?b=week&view=${old}&v=feed`), [302, `/shoot?b=week&view=${step}&v=feed`], old);
   // The new steps and the views inside them are served as they are.
   for (const view of ["storyboard", "review", "teleprompter", "cards"]) assert.equal((await call(`/shoot?b=week&view=${view}`)).status, 200, view);
+});
+
+test("deleting a video moves its folder to the Trash, only inside the workspace, never while a job runs, and from the studio's own page only", async (t) => {
+  const { root, block } = await workspace();
+  const home = await mkdtemp(path.join(os.tmpdir(), "launchclip-trash-home-"));
+  await mkdir(path.join(block, "videos", "feed", "renders"), { recursive: true });
+  await writeFile(path.join(block, "videos", "feed", "renders", "draft.mp4"), "kept");
+  await mkdir(path.join(root, "promo"));
+  await writeFile(path.join(root, "promo", "storyboard.json"), "{}");
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const studio = await startStudio(root, { port: 0, open: false }, { trash: { platform: "linux", home, env: {} }, make: async () => { await held; return { made: [], failed: [], waiting: [] }; } });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "application/json" };
+  const remove = (query, headers = own) => request("127.0.0.1", studio.port, `/api/video?${query}`, { method: "DELETE", headers });
+  const trashed = (name) => path.join(home, ".local", "share", "Trash", "files", name);
+  const ids = async () => JSON.parse(await readFile(path.join(block, PLAN_FILE), "utf8")).videos.map((video) => video.id);
+
+  // Busy: a job on the block holds every video of it.
+  assert.equal((await request("127.0.0.1", studio.port, "/api/shoot/make?b=week", { method: "POST", headers: own, body: JSON.stringify({ with: "key" }) })).status, 202);
+  const busy = await remove("b=week&v=feed");
+  assert.deepEqual([busy.status, /a job is running/.test(busy.json.error)], [409, true]);
+  release();
+  while ((await request("127.0.0.1", studio.port, "/api/shoot/job?b=week", { headers: { host } })).json.job.running) await new Promise((resolve) => setTimeout(resolve, 10));
+
+  // Another site's page, and paths that leave the workspace, delete nothing.
+  assert.equal((await remove("b=week&v=feed", { ...own, origin: "https://evil.example" })).status, 403);
+  assert.equal((await remove("p=../outside")).status, 404);
+  assert.equal((await remove("p=week/../promo")).status, 404);
+  assert.equal((await remove("b=week&v=../promo")).status, 404);
+
+  // A video: its folder goes to the Trash with what is in it, and it leaves the plan.
+  assert.deepEqual((await remove("b=week&v=feed")).json, { trashed: "week/videos/feed", block: false, where: trashed("feed") });
+  assert.equal(await readFile(path.join(trashed("feed"), "renders", "draft.mp4"), "utf8"), "kept");
+  assert.match(await readFile(path.join(home, ".local", "share", "Trash", "info", "feed.trashinfo"), "utf8"), /^\[Trash Info\]\nPath=.*\/week\/videos\/feed\n/);
+  assert.deepEqual(await ids(), ["numbers", "gate"]);
+  // The plan left can still be filmed: the setup only that video used went with it.
+  assert.deepEqual((await readPlan(block)).setups.map((setup) => setup.id), ["yard"]);
+  // A video with no folder yet only leaves the plan.
+  assert.deepEqual((await remove("b=week&v=numbers")).json, { trashed: "week/videos/numbers", block: false, where: null });
+  // The last video takes the block with it.
+  assert.deepEqual((await remove("b=week&v=gate")).json, { trashed: "week", block: true, where: trashed("week") });
+  assert.deepEqual((await readdir(root)).sort(), ["promo"]);
+  assert.equal((await remove("b=week&v=gate")).status, 404);
+
+  // A project made outside a block.
+  assert.deepEqual((await remove("p=promo")).json, { trashed: "promo", block: false, where: trashed("promo") });
+  assert.deepEqual(await readdir(root), []);
 });
