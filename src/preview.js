@@ -379,9 +379,16 @@ function playerScript(info) {
   const stamp = (s) => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
   const post = (type, extra) => { if (parent !== window) parent.postMessage(Object.assign({ type: type, time: t, duration: D }, extra || {}), "*"); };
 
+  // Only the clips on screen or coming up within PRELOAD_AHEAD s buffer; the rest load their metadata. A 20-minute
+  // video has dozens of inserts, and a storyboard page dozens of these players.
+  const PRELOAD_AHEAD = 8;
+  function near(clip, time) { const local = time - clip.start; return local > -PRELOAD_AHEAD && local < clip.duration; }
+  function preloadNear(time) { for (const clip of clips) { const want = near(clip, time) ? "auto" : "metadata"; if (clip.el.preload !== want) clip.el.preload = want; } }
+
   function draw() {
     if (!tl) return;
     tl.time(Math.min(t, D - 0.001), false);
+    preloadNear(t);
     for (const clip of clips) {
       const local = t - clip.start, on = local >= 0 && local < clip.duration;
       const el = clip.el;
@@ -467,11 +474,16 @@ function playerScript(info) {
       el: el, start: Number(el.dataset.start) || 0, duration: Number(el.dataset.duration) || D,
       mediaStart: Number(el.dataset.mediaStart) || 0, volume: el.dataset.volume == null ? (el.tagName === "VIDEO" ? 0 : 1) : Number(el.dataset.volume)
     }));
-    for (const clip of clips) { clip.el.preload = "auto"; clip.el.playsInline = true; if (clip.el.tagName === "VIDEO" && clip.volume === 0) clip.el.muted = true; }
+    for (const clip of clips) { clip.el.playsInline = true; if (clip.el.tagName === "VIDEO" && clip.volume === 0) clip.el.muted = true; }
+    const at = Number(query.get("t")) || 0;
+    t = at;
+    preloadNear(at);
     master = doc.getElementById("lc-audio");
+    // A muted frame (a storyboard card) loads the mix only when it is played.
+    if (master && query.has("muted")) master.preload = "metadata";
     const fonts = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
     // Ready once the fonts are in and the sound and the first clips can play (or four seconds have passed).
-    const first = clips.filter((clip) => clip.start < 6).map((clip) => clip.el).concat(master ? [master] : []).filter((el, i, all) => all.indexOf(el) === i);
+    const first = clips.filter((clip) => near(clip, at)).map((clip) => clip.el).concat(master ? [master] : []).filter((el, i, all) => all.indexOf(el) === i);
     const buffered = Promise.all(first.map((el) => el.readyState >= 3 ? null : new Promise((resolve) => { el.addEventListener("canplay", resolve, { once: true }); el.addEventListener("error", resolve, { once: true }); })));
     Promise.all([fonts, Promise.race([buffered, new Promise((resolve) => setTimeout(resolve, 4000))])]).then(() => { seekTo(Number(query.get("t")) || 0); post("launchclip:ready"); if (query.has("muted")) setMuted(true); if (query.has("autoplay")) play(); });
     window.__launchclipPreview = { play: play, pause: pause, seek: seekTo, get time() { return t; }, get playing() { return playing; }, duration: D };

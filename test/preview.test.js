@@ -161,6 +161,33 @@ test("in a browser: the player runs inside a sandboxed frame with no origin of i
   }
 });
 
+test("in a browser: only the clips near the time shown buffer, and a muted frame leaves the mix to when it plays", async (t) => {
+  const chromium = await loadPlaywright();
+  let pinned = null;
+  try { pinned = chromium?.executablePath(); } catch { pinned = null; }
+  const found = chromium ? await chromiumSearch({ playwrightPath: pinned }) : { path: null };
+  if (!found.path) { t.skip("no Chromium on this machine"); return; }
+  // A long video's clips: one at the start, one at 100 s; the storyboard card shows 101 s.
+  const clips = '<video id="early" class="clip" data-start="0" data-duration="5"></video><video id="late" class="clip" data-start="100" data-duration="5"></video><audio id="lc-audio" preload="auto"></audio>';
+  const page = playerPage({ title: "T", composition: "composition.html", composition_id: "launchclip-story", format: { ...FORMAT, duration: 200 }, plan: "full" }, PAGE.replace('<p id="now">-</p>', `<p id="now">-</p>${clips}`));
+  const server = http.createServer((request, response) => { response.writeHead(200, { "content-type": "text/html" }); response.end(page); });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const browser = await chromium.launch({ executablePath: found.path });
+  try {
+    const tab = await browser.newPage();
+    await tab.goto(`http://127.0.0.1:${server.address().port}/index.html?bare&muted&t=101`);
+    const preloads = () => tab.evaluate(() => Object.fromEntries(["early", "late", "lc-audio"].map((id) => [id, document.getElementById(id).preload])));
+    await tab.waitForFunction(() => document.getElementById("late").preload === "auto", null, { timeout: 10000 });
+    assert.deepEqual(await preloads(), { early: "metadata", late: "auto", "lc-audio": "metadata" });
+    // Seeking back to the start moves the buffering with it.
+    await tab.evaluate(() => window.__launchclipPreview.seek(1));
+    assert.deepEqual(await preloads(), { early: "auto", late: "metadata", "lc-audio": "metadata" });
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("a poster is written beside the player when a browser can draw it, and named in preview.json", async (t) => {
   const project = await plannedProject();
   // The adapter's answer is what preview.json records; --no-poster (options.poster false) asks for none.
