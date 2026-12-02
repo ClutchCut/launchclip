@@ -43,6 +43,16 @@ const VIDEO = /\.(mp4|webm|mov)$/i;
 const BODY_LIMIT = NOTE_LIMITS.shotBytes + 1024;
 
 /**
+ * The studio's version, as a page sees it: when this studio started and when its pages last changed on disk. A page that
+ * polls compares it with the first it saw, and offers a reload when the studio was restarted or its code changed.
+ */
+export async function studioVersion(started, dir = PAGES) {
+  const names = await readdir(dir).catch(() => []);
+  const times = await Promise.all(names.map((name) => stat(path.join(dir, name)).then((entry) => entry.mtimeMs, () => 0)));
+  return `${started}-${Math.round(Math.max(0, ...times))}`;
+}
+
+/**
  * root + a URL path → the file it names, or null when the path leaves root,
  * names a dot file or folder, or is not a plain relative path.
  */
@@ -196,6 +206,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   if (found && !found.isDirectory()) throw new Error(`${workspace} is not a folder`);
   if (!found) await mkdir(workspace, { recursive: true });
   const env = adapters.env ?? process.env;
+  const started = Date.now();
   const samples = await createSamples({ env });
   const lan = options.lan ? lanAddresses(adapters.interfaces) : [];
   let port = 0;
@@ -341,7 +352,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // A take LaunchClip could not place is shown on the card it most likely belongs to, when that is a card of this video.
         const loose = taken.takes.filter((take) => (take.status === "ambiguous" || (take.status === "unmatched" && take.why !== "left out by hand")) && take.candidates?.[0]?.video === video.id)
           .map(({ id, file, start, end, heard, why, candidates }) => ({ id, file, start, end, heard, why, guess: candidates[0].scene ? { scene: candidates[0].scene } : { broll: candidates[0].broll } }));
-        return json(response, 200, { video: shown, ...state, single: Boolean(found.single), timings: found.single ? await readTimings(dir) : undefined, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
+        return json(response, 200, { video: shown, ...state, single: Boolean(found.single), timings: found.single ? await readTimings(dir) : undefined, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), studio: await studioVersion(started), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);

@@ -41,20 +41,59 @@ export function captureFilter(cards, on) {
 }
 
 /**
- * Screen + camera's capture, do then say: on a computer, the screens still to record first ("Record the screen"), then the
- * voices over them ("Add your voice"); on a phone, which cannot share its screen, one take of the camera ("Record the video").
- * cards: the storyboard's cards; computer: the browser can share a window. → {action: "screens"|"voices"|"run", cards, label} or null.
+ * A Screen + camera video's steps, in order, each with its progress: 1 the screens, 2 the voice over them, and the scenes said
+ * to camera. cards: the storyboard's cards. → [{id: "screens"|"voices"|"camera", n, label, done, total}] (empty for any other video)
+ */
+// One card a filmed scene: a planned scene that is part of a longer one names the same scene, and counts once.
+const byScene = (cards, keep = () => true) => { const seen = new Set(); return (cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && card.capture?.scene && keep(card) && !seen.has(card.capture.scene) && seen.add(card.capture.scene)); };
+
+export function captureSteps(cards) {
+  const first = byScene(cards);
+  const screens = first.filter((card) => card.capture.screen);
+  if (!screens.length) return [];
+  const camera = first.filter((card) => !card.capture.screen);
+  return [
+    { id: "screens", n: 1, label: "Record the screens", done: screens.filter((card) => card.steps?.screen || card.take).length, total: screens.length },
+    { id: "voices", n: 2, label: "Add your voice", done: screens.filter((card) => card.steps?.voice || card.take).length, total: screens.length },
+    ...(camera.length ? [{ id: "camera", n: 3, label: "Film to camera", done: camera.filter((card) => card.take).length, total: camera.length }] : [])
+  ];
+}
+
+/**
+ * The cards a step works on now: the screens still to record, the voices whose screen is recorded, the scenes to camera
+ * still to film. On a phone, which cannot share its screen, the screen scenes are one take of the camera ("run").
+ */
+export function stepCards(cards, id, { computer = true } = {}) {
+  const first = byScene(cards, (card) => !card.take);
+  if (id === "camera") return first.filter((card) => !card.capture.screen);
+  const screens = first.filter((card) => card.capture.screen);
+  if (!computer || id === "run") return screens;
+  return id === "screens" ? screens.filter((card) => !card.steps?.screen && !card.capture.voice) : screens.filter((card) => card.steps?.screen || card.capture.voice);
+}
+
+/**
+ * The main button on a Screen + camera storyboard: the next step, in order. → {action, cards, label} or null when every
+ * step is done (or the video is not Screen + camera). computer: the browser can share a window.
  */
 export function screenStep(cards, { computer }) {
-  const open = (cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen);
-  if (!open.length) return null;
-  const count = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
-  if (!computer) return { action: "run", cards: open, label: `Record the video (${count(open, "scene", "scenes")})` };
-  // A voice can be added as soon as its screen is recorded: waiting voices come first, the screens left after them.
-  const voices = open.filter((card) => card.capture.voice);
-  if (voices.length) return { action: "voices", cards: voices, label: `Add your voice (${count(voices, "scene", "scenes")})` };
-  return { action: "screens", cards: open, label: `Record the screen (${count(open, "scene", "scenes")})` };
+  const steps = captureSteps(cards);
+  if (!steps.length) return null;
+  const count = (list) => `${list.length} ${list.length === 1 ? "scene" : "scenes"}`;
+  if (!computer) {
+    const run = stepCards(cards, "run", { computer });
+    if (run.length) return { action: "run", cards: run, label: `Record the video (${count(run)})` };
+  } else {
+    for (const id of ["screens", "voices"]) {
+      const list = stepCards(cards, id);
+      if (list.length) return { action: id, cards: list, label: `${id === "screens" ? "1 · Record the screens" : "2 · Add your voice"} (${count(list)})` };
+    }
+  }
+  const camera = stepCards(cards, "camera");
+  return camera.length ? { action: "camera", cards: camera, label: `3 · Film to camera (${count(camera)})` } : null;
 }
+
+/** How a screen pass's length compares with the scene's aim: under, about right (within a fifth), or long. */
+export const aimState = (seconds, aim) => (!(aim > 0) ? null : seconds < aim * 0.8 ? "under" : seconds > aim * 1.2 ? "long" : "about right");
 
 /** A screen + camera card's capture label: what tapping it does. */
 export const screenLabel = (card, computer) => (!computer ? "Record on a computer, or tap to add the recording" : card.capture?.voice ? "Add your voice" : "Record the screen");

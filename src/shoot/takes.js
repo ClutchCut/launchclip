@@ -292,6 +292,8 @@ export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, 
   if (!saved) { await rm(file, { force: true }); throw Object.assign(new Error(`take ${id} was removed`), { status: 404 }); }
   // A screen pass's voice (Add your voice) may run past the screen: the take runs to the voice's end, the screen held on its last frame.
   if (saved.pass === "screen") {
+    // The screen's own length is kept: the card says how long the screen ran, whatever the voice's length.
+    saved.screen_end ??= saved.end;
     const length = await (adapters.duration ?? (async (media) => Number((await probeMedia(media)).format?.duration) || 0))(file);
     if (length > 0) saved.end = round(Math.max(saved.start, at + length));
   }

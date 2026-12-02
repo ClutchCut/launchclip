@@ -10,7 +10,9 @@
 // dropped into the block and sorted. Loaded on the computer running the
 // studio and the person's own devices on the tailnet.
 import { h } from "/static/dom.js";
-import { bullets, oneTakeKey, runMarks, startRun, steps, stepRun } from "/static/one-take-logic.js";
+import { bullets, oneTakeKey, runMarks, sendUntilSaved, startRun, steps, stepRun } from "/static/one-take-logic.js";
+import { uploadRetryDelay } from "/static/teleprompter-logic.js";
+import { aimState } from "/static/storyboard-steps.js";
 
 const PREFS = "launchclip.shoot.teleprompter";
 // A window or another tab, never the whole screen (whatever floats on top would be recorded) nor this tab. Browsers that
@@ -32,18 +34,34 @@ export const canCapture = () => typeof navigator.mediaDevices?.getDisplayMedia =
  * changed() is called when a take arrives or a recording starts or stops; busy and recording say what is under way.
  */
 export function capturer(ctx, { changed }) {
-  const state = { busy: {}, recording: null };
+  // unsaved: recordings that could not be saved, each {label, error, retry()}, kept here until they are.
+  const state = { busy: {}, recording: null, unsaved: [] };
   const key = (target) => `${target.video}/${target.scene ?? `broll/${target.broll}`}`;
+  // An error whose recording is kept with Try again is said there, not again.
+  const report = (error) => { if (!error?.kept) ctx.showError(error); };
 
-  async function upload(target, blob, extra = "") {
+  // A recording is never lost to a failed save: tried again by itself, then kept (in this tab) with Try again until it is saved.
+  // after(data): what follows a save (the camera after its screen), run again with it on Try again.
+  // shortcut: kept in memory only, so closing the tab loses it; keep it in IndexedDB if that ever bites.
+  async function save(label, url, blob, after = (data) => data, fallback = "video/webm") {
+    let data;
+    try {
+      data = await sendUntilSaved(() => fetch(url, { method: "POST", headers: { "Content-Type": (blob.type || fallback).split(";")[0] }, body: blob }), uploadRetryDelay);
+    } catch (error) {
+      const entry = { label, error: error.message, retry: () => { state.unsaved = state.unsaved.filter((other) => other !== entry); changed(); return save(label, url, blob, after, fallback).catch(report); } };
+      state.unsaved.push(entry);
+      changed();
+      throw Object.assign(error, { kept: true });
+    }
+    return after(data);
+  }
+
+  async function upload(target, blob, extra = "", after) {
     state.busy[key(target)] = "Adding…";
     changed();
     try {
       const where = target.scene ? `&scene=${encodeURIComponent(target.scene)}` : `&broll=${encodeURIComponent(target.broll)}`;
-      const response = await fetch(api("/api/shoot/take", ctx.key, `&video=${encodeURIComponent(target.video)}${where}${extra}`), { method: "POST", headers: { "Content-Type": (blob.type || "video/mp4").split(";")[0] }, body: blob });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
-      return data;
+      return await save(`recording of “${target.scene ?? target.broll}”`, api("/api/shoot/take", ctx.key, `&video=${encodeURIComponent(target.video)}${where}${extra}`), blob, after, "video/mp4");
     } finally { delete state.busy[key(target)]; changed(); }
   }
 
@@ -60,7 +78,7 @@ export function capturer(ctx, { changed }) {
       const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
       // Leaving the page stops the recording; what was recorded is still sent.
       if (!blob.size) return changed();
-      upload(target, blob).catch(ctx.showError);
+      upload(target, blob).catch(report);
     };
     stream.getVideoTracks()[0]?.addEventListener("ended", () => { if (recorder.state !== "inactive") recorder.stop(); });
     state.recording = { key: key(target), stop: () => { if (recorder.state !== "inactive") recorder.stop(); } };
@@ -100,13 +118,8 @@ export function capturer(ctx, { changed }) {
       const [shown, face] = chunks.map((list, i) => new Blob(list, { type: recorders[i].mimeType || "video/webm" }));
       if (!shown.size) return changed();
       try {
-        const take = await upload(target, shown);
-        if (face.size && take?.id) {
-          state.busy[key(target)] = "Adding the camera…";
-          changed();
-          await sendCamera(take.id, face, (started[1] - started[0]) / 1000);
-        }
-      } catch (error) { ctx.showError(error); } finally { delete state.busy[key(target)]; changed(); }
+        await upload(target, shown, "", (take) => (face.size && take?.id ? sendCamera(take.id, face, (started[1] - started[0]) / 1000) : take));
+      } catch (error) { report(error); } finally { delete state.busy[key(target)]; changed(); }
     }
     screen.getVideoTracks()[0]?.addEventListener("ended", stop);
     state.recording = { key: key(target), stop };
@@ -162,15 +175,9 @@ export function capturer(ctx, { changed }) {
       state.busy[where] = "Adding the recording…";
       changed();
       try {
-        const response = await fetch(api("/api/shoot/run", ctx.key, `&video=${encodeURIComponent(videoId)}&marks=${encodeURIComponent(JSON.stringify(marks.map((mark) => ({ scene: mark.scene, start: +mark.start.toFixed(3), end: +mark.end.toFixed(3) }))))}`), { method: "POST", headers: { "Content-Type": (shown.type || "video/webm").split(";")[0] }, body: shown });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error ?? `the server answered ${response.status}`);
-        if (face?.size && data.takes?.[0]?.id) {
-          state.busy[where] = "Adding the camera…";
-          changed();
-          await sendCamera(data.takes[0].id, face, (started[1] - started[0]) / 1000);
-        }
-      } catch (error) { ctx.showError(error); } finally { delete state.busy[where]; changed(); }
+        const url = api("/api/shoot/run", ctx.key, `&video=${encodeURIComponent(videoId)}&marks=${encodeURIComponent(JSON.stringify(marks.map((mark) => ({ scene: mark.scene, start: +mark.start.toFixed(3), end: +mark.end.toFixed(3) }))))}`);
+        await save("recording of the video", url, shown, (data) => (face?.size && data.takes?.[0]?.id ? sendCamera(data.takes[0].id, face, (started[1] - started[0]) / 1000) : data));
+      } catch (error) { report(error); } finally { delete state.busy[where]; changed(); }
     }
     shared?.getVideoTracks()[0]?.addEventListener("ended", stop);
     state.recording = { key: `${videoId}/run`, stop };
@@ -233,7 +240,7 @@ export function capturer(ctx, { changed }) {
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onstop = () => {
         const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-        if (blob.size) upload({ video: videoId, scene: scene.id }, blob, "&pass=screen").catch(ctx.showError);
+        if (blob.size) upload({ video: videoId, scene: scene.id }, blob, "&pass=screen").catch(report);
       };
       panel.show(index, scenes);
       recorder.start(1000);
@@ -268,14 +275,23 @@ export function capturer(ctx, { changed }) {
     box.setAttribute("aria-label", "Recording the screen");
     box.style.cssText = `${win ? "" : "position:fixed;right:12px;bottom:12px;z-index:1000;width:min(360px,calc(100vw - 24px));border-radius:12px;"}box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:14px;background:#0d0d10;color:#f4f4f4;font:16px/1.4 system-ui,sans-serif`;
     if (win) doc.body.style.cssText = "margin:0;background:#0d0d10";
-    const head = doc.createElement("div"), list = doc.createElement("ol"), bar = doc.createElement("div");
+    const head = doc.createElement("div"), list = doc.createElement("ol"), bar = doc.createElement("div"), clock = doc.createElement("div");
     head.style.cssText = "font-weight:600";
+    clock.setAttribute("role", "timer");
+    clock.style.cssText = "font:600 18px/1.3 ui-monospace,monospace;color:#c9c9cf";
+    // A running clock against the scene's aim (its voice at the plan's pace): a guide, never a limit.
+    let began = 0, aim = 0, ticker = 0;
+    const tick = () => {
+      const seconds = (performance.now() - began) / 1000, where = aimState(seconds, aim);
+      clock.textContent = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}${aim ? ` · aim ${aim} s` : ""}${where ? ` · ${where}` : ""}`;
+      clock.style.color = where === "about right" ? "#46a758" : where === "long" ? "#f5a524" : "#c9c9cf";
+    };
     list.style.cssText = "margin:0;padding-left:1.2em;flex:1;overflow:auto";
     bar.style.cssText = "display:flex;gap:8px";
     const button = (label, onclick, color) => { const b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.style.cssText = `flex:1;min-height:44px;font:600 16px system-ui,sans-serif;border:0;border-radius:10px;color:#fff;background:${color}`; b.onclick = onclick; return b; };
     const nextButton = button("Next scene →", onNext, "#3a5bd9");
     bar.append(nextButton, button("Stop", onStop, "#e5484d"));
-    box.append(head, list, bar);
+    box.append(head, list, clock, bar);
     doc.body.append(box);
     win?.addEventListener("pagehide", onStop);
     return {
@@ -284,8 +300,10 @@ export function capturer(ctx, { changed }) {
         head.textContent = `● Screen only · scene ${index + 1} of ${scenes.length} · no need to talk`;
         list.replaceChildren(...(steps(scene.shows).length ? steps(scene.shows) : ["Show what this scene is about"]).map((step) => Object.assign(doc.createElement("li"), { textContent: step })));
         nextButton.textContent = index + 1 < scenes.length ? "Next scene →" : "Done";
+        began = performance.now(); aim = scene.aim ?? 0;
+        clearInterval(ticker); tick(); ticker = setInterval(tick, 250);
       },
-      close() { box.remove(); win?.close(); }
+      close() { clearInterval(ticker); box.remove(); win?.close(); }
     };
   }
 
@@ -353,7 +371,7 @@ export function capturer(ctx, { changed }) {
       const mine = chunks;
       done.onstop = () => {
         const blob = new Blob(mine, { type: done.mimeType || "video/webm" });
-        if (keep && blob.size) sendCamera(item.take, blob, at).then(changed, ctx.showError);
+        if (keep && blob.size) sendCamera(item.take, blob, at).then(changed, report);
       };
       if (done.state !== "inactive") done.stop();
       screen.pause();
@@ -386,11 +404,7 @@ export function capturer(ctx, { changed }) {
     changed();
   }
 
-  async function sendCamera(id, blob, offset) {
-    const response = await fetch(api(`/api/shoot/take/${encodeURIComponent(id)}/camera`, ctx.key, `&offset=${offset.toFixed(3)}`), { method: "POST", headers: { "Content-Type": (blob.type || "video/webm").split(";")[0] }, body: blob });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(`the camera recording was not saved: ${data.error ?? `the server answered ${response.status}`}`);
-  }
+  const sendCamera = (id, blob, offset) => save("voice and camera", api(`/api/shoot/take/${encodeURIComponent(id)}/camera`, ctx.key, `&offset=${offset.toFixed(3)}`), blob);
 
   // A small window that stays on top with the lines and a Stop button, where the browser offers one; null elsewhere.
   async function linesWindow(lines, onStop) {
@@ -415,7 +429,7 @@ export function capturer(ctx, { changed }) {
   }
 
   const addFile = (target, label = "Add file", accept = "video/*") => h("label", { class: "btn quiet" }, label,
-    h("input", { type: "file", hidden: true, accept, onchange: (event) => { const file = event.target.files[0]; if (file) upload(target, file).catch(ctx.showError); } }));
+    h("input", { type: "file", hidden: true, accept, onchange: (event) => { const file = event.target.files[0]; if (file) upload(target, file).catch(report); } }));
 
   // Footage from another camera: into the block's footage folder, then sorted by its slates and words.
   async function sendFootage(files) {
