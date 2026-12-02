@@ -182,6 +182,28 @@ test("a take recorded in the teleprompter is filed under its scene, from the stu
   assert.deepEqual([(await readdir(path.join(block, "takes"))), (await readTakes(block)).takes.map((take) => take.id)], [["feed-b1-1.mp4", "feed-s2-2.mp4"], ["t1", "t3", "t4"]]);
 });
 
+test("the camera recorded with a screen take is filed beside it, with where it starts, and goes with it", async (t) => {
+  const { root, block } = await workspace();
+  const studio = await startStudio(root, { port: 0, open: false }, { takes: { convert: async (source, target) => { await writeFile(target, await readFile(source)); }, duration: async () => 30 } });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, own = { host, origin: `http://${host}`, "content-type": "video/webm" };
+  const post = (route, headers = own, body = "bytes") => request("127.0.0.1", studio.port, route, { method: "POST", headers, body });
+  const take = (await post("/api/shoot/take?b=week&video=feed&scene=s1", own, "screen and voice")).json;
+  const saved = await post(`/api/shoot/take/${take.id}/camera?b=week&offset=0.042`, own, "camera");
+  assert.equal(saved.status, 201);
+  assert.deepEqual(saved.json.camera, { file: "takes/feed-s1-1.cam.mp4", offset: 0.042 });
+  assert.equal(await readFile(path.join(block, "takes", "feed-s1-1.cam.mp4"), "utf8"), "camera");
+  assert.deepEqual((await readTakes(block)).takes.find((entry) => entry.id === take.id).camera, saved.json.camera);
+  // Only a take recorded here, a recording, an offset within a minute, and the studio's own page.
+  assert.equal((await post(`/api/shoot/take/t99/camera?b=week`)).status, 404);
+  assert.equal((await post(`/api/shoot/take/${take.id}/camera?b=week&offset=600`)).status, 400);
+  assert.equal((await post(`/api/shoot/take/${take.id}/camera?b=week`, { ...own, "content-type": "text/plain" })).status, 415);
+  assert.equal((await post(`/api/shoot/take/${take.id}/camera?b=week`, { ...own, origin: "https://evil.example" })).status, 403);
+  // Removing the take removes its camera too.
+  assert.equal((await request("127.0.0.1", studio.port, `/api/shoot/take/${take.id}?b=week`, { method: "DELETE", headers: own })).status, 200);
+  assert.deepEqual(await readdir(path.join(block, "takes")), []);
+});
+
 test("a browser's WebM recording is saved as an MP4 the edit reads, and a file that is not video is refused", { skip: mediaSkip(ffmpegMissing()) }, async (t) => {
   const { root, block } = await workspace();
   const webm = path.join(root, "recorded.webm");

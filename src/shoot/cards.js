@@ -28,7 +28,7 @@ function phraseAt(line, phrase) {
  * A card: {id, n, source, state, says, shows, how, setup, slate, start, end, seconds, take, scene, planned, under}
  *   state: "to film" | "filmed" | "to collect" | "collected" | "found for you" | "made for you" | "not in the plan yet"
  *   scene: the id of the planned scene it is, once planned; under: for B-roll, the id of the spoken card it plays under.
- *   capture: what the person captures for it, {scene} (every sentence card of a scene names the same scene: it is filmed once) or {broll}; absent when nothing is theirs to capture.
+ *   capture: what the person captures for it, {scene, screen?} (every sentence card of a scene names the same scene: it is filmed once; screen: recorded as screen + camera) or {broll}; absent when nothing is theirs to capture.
  */
 export function videoCards(plan, videoId, { takes = [], story = null, words = null } = {}) {
   const index = plan.videos.findIndex((entry) => entry.id === videoId);
@@ -41,20 +41,23 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
 
   if (video.kind === "filmed") {
     let clock = 0, brollN = 0;
+    // Screen + camera: each scene is a recording of the screen and the camera together, talked through live.
+    const screen = video.style === "screen-camera";
     for (const [sceneIndex, scene] of video.scenes.entries()) {
       const seconds = scene.seconds ?? Math.max(1, Math.round(wordsIn(scene.lines) / ESTIMATE.WORDS_PER_SECOND));
       const take = takeOf(chosen[`${video.id}/${scene.id}`]);
       const setup = plan.setups.find((entry) => entry.id === scene.setup);
       // One card a sentence, so the storyboard shows every beat of the video; the scene is filmed once, so only its first card is a thing to film.
-      const lines = sentences(scene.lines), total = wordsIn(scene.lines) || 1;
+      // A screen + camera scene is one card: it is recorded in one go, talked through live.
+      const lines = screen ? [scene.lines.replace(/\s+/g, " ").trim()] : sentences(scene.lines), total = wordsIn(scene.lines) || 1;
       const parts = [];
       let at = clock;
       for (const [k, line] of lines.entries()) {
         const length = seconds * (wordsIn(line) / total);
         parts.push({
           id: k ? `${scene.id}-${k + 1}` : scene.id, source: "film", state: take ? "filmed" : "to film", says: line,
-          shows: k ? "You, or a graphic for this line" : `You, to camera: ${scene.shot}, ${scene.framing}`, how: k ? null : scene.cue,
-          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), capture: { scene: scene.id }, ...(lines.length > 1 ? { part: k + 1 } : {})
+          shows: screen ? (scene.shows ?? "Your screen, with you in the corner") : k ? "You, or a graphic for this line" : `You, to camera: ${scene.shot}, ${scene.framing}`, how: k ? null : scene.cue,
+          setup: setup ? { id: setup.id, where: setup.where } : null, slate: k ? null : slateLine(n, sceneIndex + 1), start: at, end: at + length, seconds: length, take, scene: null, planned: false, under: null, words: wordsIn(line), capture: { scene: scene.id, ...(screen ? { screen: true } : {}) }, ...(lines.length > 1 ? { part: k + 1 } : {})
         });
         at += length;
       }
@@ -163,7 +166,7 @@ function showPlanned(cards, story) {
     for (const [start, end] of gaps.filter(([a, b]) => b - a >= ALONE_MIN_SECONDS)) {
       k += 1;
       const { part, ...rest } = line;
-      cards.push({ ...rest, id: k === 1 ? line.id : `${line.id}-${k}`, shows: "You, to camera", start, end, seconds: end - start, planned: true });
+      cards.push({ ...rest, id: k === 1 ? line.id : `${line.id}-${k}`, shows: line.capture?.screen ? line.shows : "You, to camera", start, end, seconds: end - start, planned: true });
     }
   }
 }

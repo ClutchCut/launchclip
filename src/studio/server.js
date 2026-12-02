@@ -28,7 +28,7 @@ import { makeBlock } from "../shoot/make.js";
 import { selectMakeModel } from "../make/models.js";
 import { createShootJobs } from "./shoot_jobs.js";
 import { agentAsk, agentState, agentTask, agreeAgent, forgetAgent, onPath, readAgent, runAgent } from "./agent.js";
-import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
+import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, saveTakeCamera, takeFile, takesReport, FOOTAGE_DIR, ingestFootage } from "../shoot/takes.js";
 import { readFlags, setFlag } from "./flags.js";
 import { isDraft } from "../shoot/draft.js";
 import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
@@ -448,6 +448,14 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         await addNote(dir, { note: fileNote(take), mark: "change", scene: scene.id, start: scene.start, end: scene.end, author: "page" });
       }
       return json(response, 201, take);
+    }
+    // The camera recorded with a screen take (Record screen + camera), sent once the screen take is saved.
+    const cameraOf = /^\/api\/shoot\/take\/(t\d+)\/camera$/.exec(route)?.[1];
+    if (cameraOf && request.method === "POST") {
+      const { dir } = await block(url);
+      const save = saving.then(() => saveTakeCamera(dir, cameraOf, { type: request.headers["content-type"], offset: url.searchParams.get("offset") ?? 0 }, request, adapters.takes));
+      saving = save.catch(() => {});
+      return json(response, 201, await save.catch((error) => { throw fail(error.status ?? 500, error.message); }));
     }
     const takeId = /^\/api\/shoot\/take\/(t\d+)$/.exec(route)?.[1];
     if (takeId && request.method === "DELETE") {

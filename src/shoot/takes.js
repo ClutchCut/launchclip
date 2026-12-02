@@ -227,6 +227,51 @@ async function toMp4(source, target) {
   await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", target], { maxBuffer: 8 * 1024 * 1024 });
 }
 
+// An upload streamed to a temporary file, then made the take's file: a still is kept as sent, a recording converted to MP4.
+async function receive(body, target, { extension, still = false, convert = toMp4 }) {
+  const upload = path.join(path.dirname(target), `.upload-${process.pid}-${Date.now()}${extension}`);
+  try {
+    let size = 0;
+    const out = createWriteStream(upload);
+    try {
+      for await (const chunk of body) {
+        size += chunk.length;
+        if (size > RECORDED_MAX_BYTES) throw Object.assign(new Error("the take is too large to save"), { status: 413 });
+        if (!out.write(chunk)) await new Promise((resolve) => out.once("drain", resolve));
+      }
+    } finally { await new Promise((resolve) => out.end(resolve)); }
+    if (!size) throw Object.assign(new Error("the take is empty"), { status: 400 });
+    try { await (still ? rename(upload, target) : (convert ?? toMp4)(upload, target)); } catch (error) {
+      await rm(target, { force: true });
+      throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)})`), { status: 422 });
+    }
+  } finally { await rm(upload, { force: true }); }
+}
+
+/**
+ * The camera recorded with a screen take (Record screen + camera): saved beside the take as <take>.cam.mp4 and named on it,
+ * with offset, where in the screen recording the camera starts (seconds). shoot make composes the two (src/screen_camera.js).
+ * → the take as saved.
+ */
+export async function saveTakeCamera(blockPath, id, { type, offset = 0 }, body, adapters = {}) {
+  const block = path.resolve(blockPath);
+  const extension = RECORDED_TYPES[String(type ?? "").split(";")[0].trim().toLowerCase()];
+  if (!extension) throw Object.assign(new Error(`a camera recording is ${Object.keys(RECORDED_TYPES).join(" or ")}, not "${type ?? ""}"`), { status: 415 });
+  const at = Number(offset);
+  if (!Number.isFinite(at) || Math.abs(at) > 60) throw Object.assign(new Error("offset is the seconds between the two recordings' starts, within a minute"), { status: 400 });
+  const take = (await readTakes(block)).takes.find((entry) => entry.id === id);
+  if (!take) throw Object.assign(new Error(`no take ${id}`), { status: 404 });
+  if (take.source !== "studio" || !/\.mp4$/i.test(take.file)) throw Object.assign(new Error(`${id} is not a recording made in the studio`), { status: 400 });
+  const file = takeFile(block, take).replace(/\.[^.]+$/, ".cam.mp4");
+  await receive(body, file, { extension, convert: adapters.convert });
+  // Read again after the upload: other takes may have been saved meanwhile.
+  const ledger = await readTakes(block), saved = ledger.takes.find((entry) => entry.id === id);
+  if (!saved) { await rm(file, { force: true }); throw Object.assign(new Error(`take ${id} was removed`), { status: 404 }); }
+  saved.camera = { file: path.relative(block, file).split(path.sep).join("/"), offset: Math.round(at * 1000) / 1000 };
+  await writeTakes(block, ledger);
+  return saved;
+}
+
 /**
  * Save a take recorded in the studio's teleprompter to the scene it was
  * recorded for. take: {video, scene, mark, type (the upload's Content-Type)};
@@ -253,23 +298,8 @@ export async function saveStudioTake(blockPath, { video: videoId, scene: sceneId
   let n = 1;
   const kept = still ?? ".mp4";
   while (await exists(path.join(dir, `${video.id}-${scene.id}-${n}${kept}`))) n += 1;
-  const target = path.join(dir, `${video.id}-${scene.id}-${n}${kept}`), upload = path.join(dir, `.upload-${process.pid}-${Date.now()}${extension}`);
-  try {
-    let size = 0;
-    const out = createWriteStream(upload);
-    try {
-      for await (const chunk of body) {
-        size += chunk.length;
-        if (size > RECORDED_MAX_BYTES) throw Object.assign(new Error("the take is too large to save"), { status: 413 });
-        if (!out.write(chunk)) await new Promise((resolve) => out.once("drain", resolve));
-      }
-    } finally { await new Promise((resolve) => out.end(resolve)); }
-    if (!size) throw Object.assign(new Error("the take is empty"), { status: 400 });
-    try { await (still ? rename(upload, target) : (adapters.convert ?? toMp4)(upload, target)); } catch (error) {
-      await rm(target, { force: true });
-      throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)})`), { status: 422 });
-    }
-  } finally { await rm(upload, { force: true }); }
+  const target = path.join(dir, `${video.id}-${scene.id}-${n}${kept}`);
+  await receive(body, target, { extension, still: Boolean(still), convert: adapters.convert });
   const seconds = still ? 0 : await (adapters.duration ?? (async (file) => Number((await probeMedia(file)).format?.duration) || 0))(target);
   const ledger = await readTakes(block);
   const take = { id: nextId(ledger.takes), file: path.relative(block, target).split(path.sep).join("/"), start: 0, end: round(seconds), source: "studio", slate: null, heard: brollId ? null : scene.lines.split(/\s+/).slice(0, 14).join(" "), mark, status: "assigned", by: "studio", video: video.id, scenes: brollId ? [] : [scene.id], broll: brollId ? request.id : null, score: 1, why: null, candidates: [] };
@@ -288,5 +318,6 @@ export async function removeStudioTake(blockPath, id) {
   ledger.takes = ledger.takes.filter((entry) => entry !== take);
   await writeTakes(block, ledger);
   await rm(takeFile(block, take), { force: true });
+  if (take.camera?.file) await rm(path.resolve(block, take.camera.file), { force: true });
   return take;
 }
