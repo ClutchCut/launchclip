@@ -38,11 +38,13 @@ rules in docs/CAROUSELS_RFC.md.
    tournament is for long-form or when asked). Editing style from the prompt
    (`launchclip layouts`; a faceless video with no footage is
    `motion-graphics`), format from the formats catalogue (a how-it-works
-   prompt is a breakdown). No style given: `launchclip style generate
-   --project <project> --tone <tone>` and set `"style"` to its name.
+   prompt is a breakdown). No style given: set `"style"` to the designed
+   theme that fits ("No style given" in the style reference); a seeded
+   style only when the user asks for a new look.
 3. **Script, once.** Write the narration in one pass (about 2.6 words a
    second) straight into `storyboard.json` `audio.narration.text`; never
-   invent numbers or claims.
+   invent numbers or claims. Run the self-check in the script formats
+   reference (a 16-year-old at 2 s and 10 s) before the voice.
 4. **Voice.** `launchclip voice <project>` (local Kokoro, cached); set
    `format.duration` to the take plus a short tail.
 5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a

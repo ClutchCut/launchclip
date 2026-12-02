@@ -79,9 +79,9 @@ state them:
   −14 LUFS master are on by default for portrait videos of 60 s or less
 - language: the user's language
 - output: `.launchclip/agent-<source-slug>` in the active workspace
-- style: the user's named style or brand; with neither, a seeded style
-  generated from your art direction in the brief step. "A different look"
-  later means `launchclip style reroll`
+- style: the user's named style or brand; with neither, the designed theme
+  that fits the topic and editing style ("No style given" in the style
+  reference), and a seeded style only when the user asks for a new look
 - audio: preserve supplied speech; ask once about music and SFX when the user
   has not already decided. Never silently spend provider credits.
 
@@ -157,25 +157,59 @@ polish; 0-1, moving targets inside the profile band only).
 - Check the merged result with `launchclip story validate storyboard.json`; its
   `style.applied` list shows every value the pack filled.
 
-### No style given: a seeded style
+### No style given: a designed theme that fits
 
 When the user names no style and gives no brand (no colours, logo, fonts or
-reference video), do not fall back to the default look: every bare-prompt
-video would then look alike. In the brief step, do the art direction and let
-a seed vary the look inside it (docs/SEEDED_STYLES_RFC.md):
+reference video), use one of the nine designed themes in `kit/styles`, chosen
+in the brief step to fit the topic, the tone and the editing style (or the
+format card's editing style). Never a random seed by default: a seed can land
+on a palette nobody would pick for the topic.
+
+1. Pick by topic first, then tone (`launchclip make` and `story plan` do this
+   themselves, `src/theme_pick.js`):
+
+   | Topic | Themes, best first |
+   |---|---|
+   | software, AI, tools, workflows, code | signal-ui, glass-explainer, minimal-tech |
+   | a product, an app, a launch | minimal-tech, signal-ui, bold-creator |
+   | money, saving, investing, interest | bold-creator, editorial-dark, neon-explainer |
+   | science, space, maths, the body | neon-explainer, glass-explainer, comic-print |
+   | history, biography, documentary | warm-documentary, paper-collage, editorial-dark |
+   | how-to, tutorial, setup, a fix | minimal-tech, bold-creator, signal-ui |
+   | food, travel, nature, animals, crafts | warm-documentary, comic-print, bold-creator |
+   | kids, comedy, myths, stories | comic-print, neon-explainer, bold-creator |
+   | habits, tips, careers, fitness, creators | bold-creator, signal-ui, neon-explainer |
+   | business, culture, psychology, news | editorial-dark, paper-collage, bold-creator |
+
+   With no topic match: calm → warm-documentary, serious or premium →
+   editorial-dark, technical → signal-ui, playful → comic-print, otherwise
+   bold-creator.
+2. Keep to a theme whose motion fits the editing style: its
+   `motion.grammar` is one of the editing style's `edit.motion.grammars`
+   (`kit/layouts/<id>.json`) and it shares a transition with
+   `edit.motion.transitions`. For `motion-graphics` (the faceless default)
+   that is bold-creator, comic-print, neon-explainer, paper-collage or
+   signal-ui; editorial-dark and warm-documentary fit only `talking-head`
+   or none, so skip them for a fast faceless Short.
+3. Use it as a named style: `"style": "<theme>"` in `storyboard.json`, no
+   `brand`. Record the theme and why in `BRIEF.md` under "Style", and tell the
+   user in one line, adding that "surprise me" gives a generated look.
+
+### Asked for a new look: a seeded style
+
+Only when the user asks ("surprise me", "a new look", "something
+different") or gives a seed, generate one and let a seed vary the look inside
+your art direction (docs/SEEDED_STYLES_RFC.md):
 
 1. Choose what fits the prompt and write it in `BRIEF.md` under "Style" as
    constraints: `tone` (calm, serious, warm, energetic, playful, premium,
    technical), and only where the content calls for it `theme` (dark, light,
    tinted), `world`, `drawing_style`, `character_set`, `background` and
-   `panel`. A cooking video might be warm and light; a security explainer
-   serious and dark. Leave out what does not matter, so the seed has room.
-   For `world`, prefer the fitting worlds over one: the worlds kit's
-   `suggestWorld(prompt).worlds` (`scripts/worlds/index.mjs`) lists them, and
-   the seed picks among them (`launchclip make` and `story plan` do this
-   themselves). Name `character_set` when the story is about particular
-   people (chefs, medical, kids, ...) or must not show them; otherwise the
-   seed picks one, everyday sets twice as often as themed ones.
+   `panel`. Leave out what does not matter, so the seed has room. For
+   `world`, prefer the fitting worlds over one: the worlds kit's
+   `suggestWorld(prompt).worlds` (`scripts/worlds/index.mjs`) lists them.
+   Name `character_set` when the story is about particular people (chefs,
+   medical, kids, ...) or must not show them.
 2. Generate the pack into the project from those constraints (the seed is
    random unless the user gives one):
 
