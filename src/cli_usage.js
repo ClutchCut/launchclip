@@ -315,7 +315,7 @@ export const SUMMARIES = Object.freeze({
   "story plan": "Plan DIRECTION.json and then storyboard.json from a brief with a model: the direction map first (one call), then the storyboard against it and the cadence profile; the repair loop repairs both.",
   "cinematic-check": "Check a finished project against the cinematic gates and receipts.",
   "edit-check": "Check a storyboard against its editing style (storyboard.json editing_style): the style's pace, grammar, transitions and sound. Exits 1 when it fails.",
-  measure: "Measure a storyboard's pace from a fast silent render at a fifth of the size: still frames, longest still, camera moves, big changes and the render pace check, against its editing style's targets. Iterate with this; finish makes the video once. Exits 1 when it fails.",
+  measure: "Measure a storyboard's pace from a fast silent render at a third of the size: still frames, longest still, camera moves, big changes and the render pace check, against its editing style's targets. Iterate with this; finish makes the video once. Exits 1 when it fails.",
   layouts: "List the editing styles (kit/layouts): what each puts on screen, what it needs, and the names people call it.",
   "layout-check": "Check a storyboard's declared geometry: safe zone, collisions, caption band (at rest and through camera moves), text size.",
   module: "Fit one module's params to the frame.",
