@@ -235,3 +235,10 @@ test("a presenter clip of your own replaces the drawn stand-in, except where the
   assert.match(behind, /assets\/presenter-p-[\d-]+\.mp4/);
   assert.match(behind, /assets\/presenter-p-matte-[\d-]+\.webm/);
 });
+
+test("a background's own tile keeps that background when a style is picked", async (t) => {
+  const samples = await createSamples();
+  t.after(() => samples.close());
+  const page = await samples.file("background", "stripes.html", await sampleOptions(new URLSearchParams("a=p&style=minimal-tech")));
+  assert.match(await readFile(page, "utf8"), /repeating-linear-gradient/, "stripes are drawn, not the style's own background");
+});
