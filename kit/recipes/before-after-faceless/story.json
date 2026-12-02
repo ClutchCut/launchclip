@@ -1,0 +1,416 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "The sea that disappeared",
+  "lane": "motion",
+  "editing_style": "faceless-footage",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 24.6
+  },
+  "scenes": [
+    {
+      "id": "lake",
+      "module": "clip",
+      "start": 0,
+      "end": 2.2,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 0
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "4th biggest lake on Earth",
+            "at": 0.6,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 0.669,
+          "event": "pop"
+        },
+        {
+          "at": 1.41,
+          "event": "pop"
+        },
+        {
+          "at": 1.904,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "watch",
+      "module": "clip",
+      "start": 2.2,
+      "end": 3.75,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2012-2024-noaa.mp4",
+          "kind": "video",
+          "sourceStart": 0
+        },
+        "move": "push-in",
+        "zoom": 0.08
+      },
+      "hits": [
+        {
+          "at": 2.239,
+          "event": "pop"
+        },
+        {
+          "at": 2.737,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "rivers",
+      "module": "clip",
+      "start": 3.75,
+      "end": 7.9,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2000-2011-nasa-gsfc.mp4",
+          "kind": "video",
+          "sourceStart": 0
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "2 rivers",
+            "at": 0.9
+          },
+          {
+            "text": "turned to cotton fields",
+            "at": 3.0,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 4.096,
+          "event": "pop"
+        },
+        {
+          "at": 4.876,
+          "event": "pop"
+        },
+        {
+          "at": 7.036,
+          "event": "pop"
+        },
+        {
+          "at": 7.453,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "slash-wipe",
+        "dur": 0.35,
+        "color": "accent"
+      }
+    },
+    {
+      "id": "shrank",
+      "module": "clip",
+      "start": 7.9,
+      "end": 9.8,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 5
+        },
+        "move": "push-in",
+        "zoom": 0.1
+      },
+      "hits": [
+        {
+          "at": 7.968,
+          "event": "pop"
+        },
+        {
+          "at": 8.21,
+          "event": "pop"
+        },
+        {
+          "at": 9.143,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "accent",
+        "cover": 1
+      }
+    },
+    {
+      "id": "gone",
+      "module": "before-after",
+      "start": 9.8,
+      "end": 14.4,
+      "in": {
+        "type": "glitch-wipe",
+        "dur": 0.3
+      },
+      "params": {
+        "before": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 0
+        },
+        "after": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 15
+        },
+        "labels": {
+          "before": "2000",
+          "after": "2014"
+        },
+        "stops": [
+          0.5,
+          1
+        ]
+      },
+      "hits": [
+        {
+          "at": 10.023,
+          "event": "pop"
+        },
+        {
+          "at": 11.448,
+          "event": "pop"
+        },
+        {
+          "at": 12.229,
+          "event": "pop"
+        },
+        {
+          "at": 13.433,
+          "event": "pop"
+        },
+        {
+          "at": 13.793,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "boats",
+      "module": "clip",
+      "start": 14.4,
+      "end": 17.0,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2012-2024-noaa.mp4",
+          "kind": "video",
+          "sourceStart": 6.4
+        },
+        "move": "push-in",
+        "zoom": 0.12,
+        "callouts": [
+          {
+            "text": "Boats left in the desert",
+            "at": 0.5,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 14.462,
+          "event": "pop"
+        },
+        {
+          "at": 14.822,
+          "event": "pop"
+        },
+        {
+          "at": 15.772,
+          "event": "pop"
+        },
+        {
+          "at": 16.57,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.3
+      }
+    },
+    {
+      "id": "decision",
+      "module": "clip",
+      "start": 17.0,
+      "end": 19.95,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 14.5
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "2 rivers, 1 decision",
+            "at": 0.3,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 17.054,
+          "event": "pop"
+        },
+        {
+          "at": 18.464,
+          "event": "pop"
+        },
+        {
+          "at": 18.794,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "dot-wipe",
+        "dur": 0.4,
+        "color": "#ffd166",
+        "cover": 1
+      }
+    },
+    {
+      "id": "whole",
+      "module": "clip",
+      "start": 19.95,
+      "end": 21.05,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2012-2024-noaa.mp4",
+          "kind": "video",
+          "sourceStart": 8.0
+        },
+        "move": "push-in",
+        "zoom": 0.14
+      },
+      "hits": [
+        {
+          "at": 11.093,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "zoom",
+        "dur": 0.25
+      }
+    },
+    {
+      "id": "send",
+      "module": "clip",
+      "start": 21.05,
+      "end": 24.6,
+      "params": {
+        "media": {
+          "src": "assets/footage/aral-2000-2018-nasa-eo.mp4",
+          "kind": "video",
+          "sourceStart": 0
+        },
+        "move": "push-in",
+        "zoom": 0.08,
+        "callouts": [
+          {
+            "text": "Send this to someone",
+            "at": 0.2,
+            "emphasis": true
+          }
+        ],
+        "position": "top"
+      },
+      "hits": [
+        {
+          "at": 21.118,
+          "event": "pop"
+        },
+        {
+          "at": 1.41,
+          "event": "pop"
+        },
+        {
+          "at": 23.293,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "light-leak",
+        "dur": 0.4
+      }
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#0b0d10",
+      "primary": "#ffd166",
+      "accent": "#3fd0ff",
+      "ink": "#0b0d10",
+      "paper": "#f5f1e8"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.04,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "frame": {
+    "sources": [
+      {
+        "text": "NASA Earth Observatory; NASA/GSFC; CSU/CIRA & NOAA/NESDIS (public domain)",
+        "scene": "gone"
+      }
+    ]
+  },
+  "notes": "Formats tab example: Faceless footage. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out; its word-anchored hits are written as seconds). No paid calls."
+}
