@@ -52,6 +52,16 @@ function mount(card) {
     image.src = sample.url;
     return;
   }
+  if (sample.type === "video") {
+    // A rendered example: it loops muted on the card, and a tap turns its sound on or off.
+    const video = h("video", { src: sample.url, muted: true, loop: true, playsInline: true, autoplay: true, preload: "metadata" });
+    video.muted = true;
+    video.onloadeddata = () => media.classList.remove("wait");
+    video.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: the example video could not be played.")); };
+    const sound = h("button", { class: "hint", type: "button", onclick: (event) => { event.stopPropagation(); video.muted = !video.muted; sound.textContent = video.muted ? "tap for sound" : "sound on"; } }, "tap for sound");
+    media.replaceChildren(video, sound);
+    return;
+  }
   const url = sampleUrl(sample, prefs, `bare&muted&t=${sample.t}`);
   available(url).then((error) => {
     if (!media.isConnected || media.dataset.live !== "1") return;
@@ -231,6 +241,11 @@ function open(item) {
     stage.className = "stage";
     if (!sample || sample.type === "none") { stage.replaceChildren(placeholder(sample?.why ?? "No sample story draws this variant yet.")); stage.style.aspectRatio = "16 / 9"; return; }
     if (sample.type === "strip") { const strip = h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } }); strip.style.setProperty("--ratio", `${sample.width} / ${sample.height}`); stage.classList.add("fx"); stage.style.aspectRatio = `${sample.width} / ${sample.height}`; stage.replaceChildren(strip); return; }
+    if (sample.type === "video") {
+      stage.classList.add("tall"); stage.style.aspectRatio = "";
+      stage.replaceChildren(h("video", { src: sample.url, controls: true, autoplay: true, playsInline: true, loop: true }));
+      return;
+    }
     const tall = sampleAspect(sample, prefs) === "p";
     stage.classList.add(tall ? "tall" : "wide");
     stage.style.aspectRatio = "";
