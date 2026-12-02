@@ -100,3 +100,10 @@ export const aimState = (seconds, aim) => (!(aim > 0) ? null : seconds < aim * 0
 
 /** A screen + camera card's capture label: what tapping it does. */
 export const screenLabel = (card, computer) => (!computer ? "Record on a computer, or tap to add the recording" : card.capture?.voice ? "Add your voice" : "Record the screen");
+
+/** A scene named in a few words: its first ones, cut at the end of the first sentence if that comes sooner. */
+export function shortLabel(text, words = 6) {
+  const first = String(text ?? "").replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s/)[0];
+  const list = first.split(" ").filter(Boolean);
+  return list.length > words ? `${list.slice(0, words).join(" ")}…` : first.replace(/[.!?…]$/, "");
+}

@@ -7,7 +7,7 @@ import { h, icon } from "/static/dom.js";
 import { agreedLine, askAgent, handOff, jobStatus, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
-import { LAYOUT_KEY, captureFilter, captureSteps, lastExchange, mainStep, needsCapture, newestChange, readLayout, screenLabel, screenStep, stepCards } from "/static/storyboard-steps.js";
+import { LAYOUT_KEY, captureFilter, captureSteps, lastExchange, mainStep, needsCapture, newestChange, readLayout, screenLabel, screenStep, shortLabel, stepCards } from "/static/storyboard-steps.js";
 import { steps as showSteps } from "/static/one-take-logic.js";
 
 const POLL_MS = 2000;
@@ -55,6 +55,7 @@ function mount(root, ctx, mode) {
   // Screen + camera: each step as last seen (a step that lands gets its tick drawn in), the card showing the phone's code, the progress bar.
   const stepsSeen = new Map(), progressFill = h("i");
   let phoneFor = null;
+  const scriptOpen = new Set();
   const fail = (error) => { if (error?.name !== "NotAllowedError") { problem = error.message; seen = ""; refresh(); } };
   const memory = () => { try { return JSON.parse(localStorage.getItem(drafts)) ?? {}; } catch { return {}; } };
   const remember = (patch) => { try { localStorage.setItem(drafts, JSON.stringify({ ...memory(), ...patch })); } catch { /* a private window */ } };
@@ -78,7 +79,7 @@ function mount(root, ctx, mode) {
   // The storyboard is the video's cards (src/shoot/cards.js), at every stage; the draft is the planned video's own scenes on its timeline.
   // A card that is a planned scene is known by that scene's id, so a note left on it here is the same note on the draft.
   const scenes = () => (draft ? (project?.scenes ?? []).slice().sort((a, b) => a.start - b.start || a.track - b.track)
-    : (state?.cards ?? []).map((card) => ({ id: card.scene ?? card.id, start: card.start, end: card.end, label: card.source === "film" ? card.says : card.shows, module: SOURCE[card.source], track: 0, card })));
+    : (state?.cards ?? []).map((card) => ({ id: card.scene ?? card.id, start: card.start, end: card.end, label: card.steps ? shortLabel(card.says) : card.source === "film" ? card.says : card.shows, module: SOURCE[card.source], track: 0, card })));
   const allNotes = () => state?.notes ?? project?.notes ?? [];
   const notesOf = (scene) => allNotes().filter((note) => note.scene === scene.id && note.mark === "change");
   // Where a scene's unanswered note stands: the running agent is on it (it was there when the run began), it waits for the next run, or neither.
@@ -244,34 +245,44 @@ function mount(root, ctx, mode) {
   // The teleprompter's Add your voice for one scene, from there through the rest that have a screen recorded.
   const voiceLink = (card, origin = "") => `${origin ? `${origin}&` : `/shoot?b=${encodeURIComponent(ctx.key)}&`}view=teleprompter&voice=${encodeURIComponent(`${state.video.id}/${card.capture.scene}`)}`;
 
-  // The open card's two steps, as tiles in the space beside its picture: what each is, where it stands, and its buttons.
-  // A step that lands while the page is open draws its tick in.
-  function tiles(card) {
+  // The open card's two parts: the Visual (the screen recording, under the picture) and the Voice + camera (beside it). Each says
+  // where it stands and has its buttons; a step that lands while the page is open draws its tick in. The script is folded
+  // away in the voice part: it matters while recording, and the teleprompter shows it in full.
+  // Made once a paint: the visual and the voice are drawn in two places, and a step lands only once.
+  let made = new Map();
+  function parts(card) {
+    if (!made.has(card)) made.set(card, makeParts(card));
+    return made.get(card);
+  }
+  function makeParts(card) {
     const { screen, voice } = card.steps, computer = canCapture(), busyNow = Boolean(cap.state.recording), scene = card.capture.scene;
     const landed = (name, done) => { const key = `${state.video.id}/${scene}/${name}`, before = stepsSeen.get(key); stepsSeen.set(key, done); return done && before === false; };
     const tile = (name, n, mark, title, done, status, body, actions) => h("section", { class: `sb-tile${done ? " done" : ""}${landed(name, done) ? " landed" : ""}`, "aria-label": `Step ${n}: ${title}` },
       h("header", {}, h("span", { class: "sb-tile-icon" }, icon(mark)), h("b", {}, title), h("span", { class: "sb-tile-state" }, done ? h("span", { class: "sb-tick" }, icon("check")) : null, status)),
       ...body, h("div", { class: "sb-tile-actions" }, ...actions.filter(Boolean)));
     const button = (label, onclick, { primary = false, disabled = false } = {}) => h("button", { class: `btn${primary ? " primary" : " quiet"}`, type: "button", disabled: disabled || busyNow, onclick }, label);
-    const seconds = screen?.seconds >= 1 ? ` ${Math.round(screen.seconds)} s` : "";
+    const seconds = screen?.seconds >= 1 ? `${Math.round(screen.seconds)} s` : "";
     // Again: the screen pass before is marked redo (kept, not deleted) and the card asks for the screen again; a voice again is a new file over the same screen.
     const screenAgain = () => cap.assign(screen.take, { mark: "redo" }).then(() => screenCapture("screens", [card])).catch(fail);
     const phoneReady = Boolean(state.phone && state.phone_films);
-    const shows = showSteps(card.shows);
-    return h("div", { class: "sb-tiles" },
-      tile("screen", 1, "monitor", "Record the screen", Boolean(screen), screen ? seconds.trim() || "Done" : "To do",
+    const shows = showSteps(card.shows), words = String(card.says ?? "").split(/\s+/).filter(Boolean).length;
+    const script = h("details", { class: "sb-script", open: scriptOpen.has(scene), ontoggle: (event) => { if (event.target.open) scriptOpen.add(scene); else scriptOpen.delete(scene); } },
+      h("summary", {}, `Script · ${words} ${words === 1 ? "word" : "words"} · about ${card.aim ?? Math.max(1, Math.round(words / 2.5))} s`), h("p", {}, card.says));
+    return {
+      visual: tile("screen", 1, "monitor", "Visual", Boolean(screen), screen ? seconds || "Done" : "To do",
         [h("ol", { class: "sb-shows" }, (shows.length ? shows : ["Show what this scene is about"]).map((step) => h("li", {}, step))),
           card.aim ? h("small", {}, `Aim for about ${card.aim} s`) : null,
           computer ? null : h("small", {}, "Recorded on a computer: a phone cannot share its screen.")],
         [screen ? null : button("Record the screen", () => screenCapture("screens", [card]), { primary: true, disabled: !computer }),
           screen ? button("Record again", screenAgain, { disabled: !computer }) : null]),
-      tile("voice", 2, "mic", "Add your voice", voice, voice ? "Done" : screen ? "To do" : "After the screen",
-        [h("small", {}, "The screen plays back with your lines over it; the camera and microphone record."),
-          phoneFor === scene && phoneReady && computer ? h("div", { class: "sb-phone" }, phoneCode(voiceLink(card, state.phone)), h("small", {}, "Point your phone's camera at the code: it opens this scene's voice, the lines by the front camera.")) : null,
-          !phoneReady && computer && screen && !voice ? h("small", {}, "On your phone too, once the studio is started with --tailscale.") : null],
+      voice: tile("voice", 2, "mic", "Voice + camera", voice, voice ? "Done" : screen ? "To do" : "After the screen",
+        [phoneFor === scene && phoneReady && computer ? h("div", { class: "sb-phone" }, phoneCode(voiceLink(card, state.phone)), h("small", {}, "Point your phone's camera at the code: it opens this scene's voice, the lines by the front camera.")) : null,
+          !phoneReady && computer && screen && !voice ? h("small", {}, "On your phone too, once the studio is started with --tailscale.") : null,
+          script],
         screen ? [
           button(voice ? "Record again" : computer ? "On this computer" : "Add your voice", () => screenCapture("voices", [card]), { primary: !voice }),
-          computer && phoneReady ? button(phoneFor === scene ? "Hide the code" : "On your phone", () => { phoneFor = phoneFor === scene ? null : scene; seen = ""; paint(); }) : null] : []));
+          computer && phoneReady ? button(phoneFor === scene ? "Hide the code" : "On your phone", () => { phoneFor = phoneFor === scene ? null : scene; seen = ""; paint(); }) : null] : [])
+    };
   }
 
   function checklist(card) {
@@ -294,7 +305,7 @@ function mount(root, ctx, mode) {
     const done = Boolean(card.take);
     if (busy) return [h("small", { role: "status" }, busy)];
     if (live) return [h("button", { class: "btn rec", type: "button", onclick: () => cap.stop() }, "Stop")];
-    if (card.steps) return open ? [cap.addFile(target, done ? "Replace" : "Add file")] : [checklist(card)];
+    if (card.steps) return open ? [parts(card).visual, cap.addFile(target, done ? "Replace" : "Add file")] : [checklist(card)];
     const row = !open ? [] : card.capture.optional
       // Film it with the teleprompter, record this screen, or add a clip, screenshot or photo: each replaces the scene's picture.
       ? [h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => cap.record(target) }, "Capture"),
@@ -315,10 +326,14 @@ function mount(root, ctx, mode) {
   function about(scene) {
     const card = scene.card, change = newestChange(state.changes, scene.id), last = lastExchange(allNotes(), scene.id);
     const history = changesOf(scene), notes = notesOf(scene);
+    // Screen + camera: the voice part, and only what changed or was said about the scene; its script is folded in the voice part.
+    if (card.steps && !draft) return [parts(card).voice,
+      change ? h("p", { class: "sb-changed" }, "Changed · ", h("button", { class: "link", type: "button", title: "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo")) : null,
+      last ? h("p", { class: "sb-mine" }, last.note) : null,
+      last?.reply ? h("p", { class: "sb-reply" }, last.reply) : busyLine(scene)];
     return [
       h("p", { class: "sb-line" }, `“${card.says}”`),
       h("small", { class: "sb-state" }, WHO[card.state] ?? `${card.state[0].toUpperCase()}${card.state.slice(1)}`),
-      card.steps && !draft ? tiles(card) : null,
       change ? h("p", { class: "sb-changed" }, "Changed · ", h("button", { class: "link", type: "button", title: "Puts the plan back as it was before this change", onclick: () => settle("undo", change) }, "Undo")) : null,
       last ? h("p", { class: "sb-mine" }, last.note) : null,
       last?.reply ? h("p", { class: "sb-reply" }, last.reply) : busyLine(scene),
@@ -376,7 +391,7 @@ function mount(root, ctx, mode) {
     const open = scene.id === selected, shown = open || layout === "list";
     const waiting = notesOf(scene).filter((note) => note.status === "open").length, changed = Boolean(newestChange(state.changes, scene.id));
     held.frame.style.aspectRatio = `${format.width} / ${format.height}`;
-    held.el.className = `sb-card${open ? " open" : ""}${shown ? " shown" : ""}`;
+    held.el.className = `sb-card${open ? " open" : ""}${shown ? " shown" : ""}${scene.card?.steps && !draft ? " two-part" : ""}`;
     held.btn.className = `sb-scene${changed ? " changed" : ""}${need ? " to-capture" : ""}${scene.card?.steps?.voice ? " done" : ""}`;
     held.btn.setAttribute("aria-pressed", String(open));
     held.info.replaceChildren(...(shown ? about(scene) : []).filter(Boolean));
@@ -522,6 +537,7 @@ function mount(root, ctx, mode) {
   }
 
   function paint() {
+    made = new Map();
     if (gone || !state) return;
     const video = state.video, job = state.job?.running ? state.job : null;
     // A draft is a render of a planned video; a video that is not planned has a storyboard and no draft.
