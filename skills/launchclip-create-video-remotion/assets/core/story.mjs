@@ -871,6 +871,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
     }
 
     // One idea per frame (src/text_blocks.js): a scene may hold a second text block, and says why.
+    // captions: false hides the captions for this scene's time, as a full-screen card does (a montage of clips with words of their own).
+    if (scene.captions !== undefined && scene.captions !== false) err(`${path}.captions can only be false (hide the captions while this scene plays)`);
     if (scene.allow_text !== undefined) {
       if (scene.allow_text !== 2) err(`${path}.allow_text must be 2 (this scene may share the frame with one other text block)`);
       else if (typeof scene.why !== "string" || !scene.why.trim()) err(`${path}.allow_text needs a short why (what the second text block adds that the captions do not)`);
