@@ -1,0 +1,218 @@
+{
+  "schema": "launchclip.format-names.v1",
+  "formats": [
+    {
+      "id": "breakdown",
+      "title": "Breakdown",
+      "definition": "Takes one thing apart and explains how it works.",
+      "aliases": [
+        "explainer",
+        "deep dive"
+      ],
+      "backed_by": [
+        "explainer",
+        "data-explainer"
+      ]
+    },
+    {
+      "id": "listicle",
+      "title": "Listicle",
+      "definition": "A counted set of points, in order.",
+      "aliases": [
+        "list",
+        "n things",
+        "countdown"
+      ],
+      "backed_by": [
+        "countdown",
+        "stakes-list"
+      ]
+    },
+    {
+      "id": "tutorial",
+      "title": "Tutorial",
+      "definition": "The steps to do one task, in order.",
+      "aliases": [
+        "how-to",
+        "walkthrough"
+      ],
+      "backed_by": [
+        "how-its-made"
+      ]
+    },
+    {
+      "id": "case-study",
+      "title": "Case study",
+      "definition": "One real example: what happened and why.",
+      "aliases": [
+        "teardown"
+      ],
+      "backed_by": []
+    },
+    {
+      "id": "a-vs-b",
+      "title": "A vs B",
+      "definition": "Two options compared on clear criteria.",
+      "aliases": [
+        "versus",
+        "comparison",
+        "matchup"
+      ],
+      "backed_by": [
+        "versus",
+        "fair-test"
+      ]
+    },
+    {
+      "id": "tier-list",
+      "title": "Tier list",
+      "definition": "Several items ranked against each other.",
+      "aliases": [
+        "ranking",
+        "best to worst"
+      ],
+      "backed_by": [
+        "countdown"
+      ]
+    },
+    {
+      "id": "levels",
+      "title": "Levels",
+      "definition": "The same thing at rising levels of cost or skill.",
+      "aliases": [
+        "$1 vs $100",
+        "tiers"
+      ],
+      "backed_by": []
+    },
+    {
+      "id": "scale",
+      "title": "Scale",
+      "definition": "An abstract number made concrete.",
+      "aliases": [
+        "if it were",
+        "$1 a second",
+        "how big is"
+      ],
+      "backed_by": [
+        "dollar-a-second",
+        "if-it-were"
+      ]
+    },
+    {
+      "id": "myth-vs-fact",
+      "title": "Myth vs fact",
+      "definition": "Names a common belief, then corrects it.",
+      "aliases": [
+        "mistake",
+        "mythbusting"
+      ],
+      "backed_by": [
+        "myth-check",
+        "misconception-first"
+      ]
+    },
+    {
+      "id": "hidden-cost",
+      "title": "Hidden cost",
+      "definition": "The thing nobody tells you about something.",
+      "aliases": [
+        "nobody tells you"
+      ],
+      "backed_by": [
+        "nobody-tells"
+      ]
+    },
+    {
+      "id": "problem-solution",
+      "title": "Problem and solution",
+      "definition": "A pain, then the fix.",
+      "aliases": [
+        "pain and fix"
+      ],
+      "backed_by": [
+        "call-out-pas"
+      ]
+    },
+    {
+      "id": "before-after",
+      "title": "Before and after",
+      "definition": "A change between two states.",
+      "aliases": [
+        "transformation"
+      ],
+      "backed_by": [
+        "before-after",
+        "before-after-bridge"
+      ]
+    },
+    {
+      "id": "q-and-a",
+      "title": "Q&A",
+      "definition": "Answers one real question from the audience.",
+      "aliases": [
+        "faq",
+        "reply to comment"
+      ],
+      "backed_by": []
+    },
+    {
+      "id": "personal-story",
+      "title": "Personal story",
+      "definition": "A first-person story with a turn.",
+      "aliases": [
+        "storytime",
+        "epiphany"
+      ],
+      "backed_by": [
+        "story-spine",
+        "last-time"
+      ]
+    },
+    {
+      "id": "scenario",
+      "title": "Scenario",
+      "definition": "Walks the viewer through a situation.",
+      "aliases": [
+        "pov",
+        "imagine this"
+      ],
+      "backed_by": [
+        "pov"
+      ]
+    },
+    {
+      "id": "about-us",
+      "title": "About us",
+      "definition": "Who the maker is and why it matters.",
+      "aliases": [
+        "about me",
+        "origin story"
+      ],
+      "backed_by": [
+        "launch"
+      ]
+    },
+    {
+      "id": "reaction",
+      "title": "Reaction",
+      "definition": "Responds to someone else's clip or claim.",
+      "aliases": [
+        "response",
+        "stitch",
+        "hot take"
+      ],
+      "backed_by": []
+    },
+    {
+      "id": "challenge",
+      "title": "Challenge",
+      "definition": "Sets a test with stakes, then shows the result.",
+      "aliases": [
+        "experiment",
+        "i tried"
+      ],
+      "backed_by": []
+    }
+  ]
+}

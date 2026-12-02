@@ -1,0 +1,20 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "notes-presenter",
+  "title": "Notes presenter",
+  "definition": "You, cut out, over a page, article or screenshot you talk through.",
+  "aliases": [
+    "article greenscreen",
+    "notes greenscreen"
+  ],
+  "needs": [
+    "recording",
+    "subject-matte",
+    "page"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "planned",
+  "profiles": []
+}

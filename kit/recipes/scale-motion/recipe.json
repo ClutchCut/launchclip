@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "scale-motion",
+  "title": "How big is a billion?",
+  "pitch": "A number nobody can picture, made into days and years you can.",
+  "format": "scale",
+  "layout": "motion-graphics",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "personal-stake",
+    "text": "question"
+  },
+  "profile": "short-motion",
+  "aspect": "9:16",
+  "duration": 30,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "how big a billion is"
+  }
+}

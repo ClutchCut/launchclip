@@ -1,0 +1,18 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "podcast-clip",
+  "title": "Podcast clip",
+  "definition": "An excerpt of a conversation, the crop following who speaks.",
+  "aliases": [
+    "clip",
+    "interview clip"
+  ],
+  "needs": [
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "planned",
+  "profiles": []
+}

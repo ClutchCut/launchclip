@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "reaction",
+  "title": "Reaction",
+  "definition": "You in a corner, reacting to a clip that plays.",
+  "aliases": [
+    "duet",
+    "stitch",
+    "react",
+    "picture in picture"
+  ],
+  "needs": [
+    "recording",
+    "source-clip"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "planned",
+  "profiles": []
+}

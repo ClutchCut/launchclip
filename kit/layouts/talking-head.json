@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "talking-head",
+  "title": "Talking head",
+  "definition": "You to camera, with captions and little else.",
+  "aliases": [
+    "yap",
+    "a-roll",
+    "room yap",
+    "car yap",
+    "speaker address"
+  ],
+  "needs": [
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "ready",
+  "profiles": [
+    "short-talking-head"
+  ]
+}

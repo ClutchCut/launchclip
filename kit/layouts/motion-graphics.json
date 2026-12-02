@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "motion-graphics",
+  "title": "Motion graphics",
+  "definition": "A voice over moving text, diagrams and charts.",
+  "aliases": [
+    "faceless animation",
+    "kinetic typography",
+    "motion explainer"
+  ],
+  "needs": [],
+  "lanes": [
+    "motion",
+    "voiceover-motion"
+  ],
+  "status": "ready",
+  "profiles": [
+    "short-motion",
+    "explainer-motion"
+  ]
+}
