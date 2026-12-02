@@ -8,7 +8,7 @@
 // With --tailscale it is also reached over HTTPS at the machine's name on the
 // person's tailnet (src/studio/tailscale.js), where a phone's browser gets
 // the Shoot section and can record takes; it still listens on 127.0.0.1 only.
-import { createWriteStream, existsSync } from "node:fs";
+import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { readFile, readdir, stat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -44,6 +44,26 @@ const BODY_LIMIT = NOTE_LIMITS.shotBytes + 1024;
  * root + a URL path → the file it names, or null when the path leaves root,
  * names a dot file or folder, or is not a plain relative path.
  */
+/**
+ * A project key → its folder, or null. Keys are workspace-relative paths with
+ * no hidden part, except a video an agent made in .launchclip/<name>.
+ */
+export function projectDir(workspace, key) {
+  if (key === ".") return workspace;
+  const inside = /^\.launchclip\/(.+)$/.exec(String(key));
+  return inside ? safeJoin(path.join(workspace, ".launchclip"), inside[1]) : safeJoin(workspace, key);
+}
+
+/** A video's name in the sidebar: its storyboard's title, else its folder (an agent's "agent-" prefix dropped). */
+export function projectName(key, dir) {
+  if (key === ".") return path.basename(dir);
+  try {
+    const title = JSON.parse(readFileSync(path.join(dir, "storyboard.json"), "utf8")).title;
+    if (typeof title === "string" && title.trim()) return title.trim();
+  } catch { /* no storyboard yet */ }
+  return key.startsWith(".launchclip/") ? path.basename(dir).replace(/^agent-/, "").replace(/-/g, " ") : key;
+}
+
 export function safeJoin(root, relative) {
   let decoded;
   try { decoded = decodeURIComponent(String(relative)); } catch { return null; }
@@ -184,7 +204,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   const file = (root, relative, request, response) => serveFile(root, { url: `/${relative.split(path.sep).map(encodeURIComponent).join("/")}`, method: request.method, headers: request.headers }, response);
   const project = async (url) => {
     const key = url.searchParams.get("p") ?? ".";
-    const dir = key === "." ? workspace : safeJoin(workspace, key);
+    const dir = projectDir(workspace, key);
     if (!dir || !(await stat(dir).catch(() => null))?.isDirectory() || !(await isProject(dir))) throw fail(404, "no such project");
     return { key, dir };
   };
@@ -354,7 +374,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
           const files = await renders(dir);
           // Approved: the person approved a draft on the Review step (its approval note).
           const approved = notes.notes.some((note) => note.mark === "approve" && !note.scene && String(note.note).startsWith("Draft approved"));
-          return { key, name: key === "." ? path.basename(dir) : key, latest: files[0] ?? null, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
+          return { key, name: projectName(key, dir), latest: files[0] ?? null, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
         })) });
       }
       if (route === "/api/project") {

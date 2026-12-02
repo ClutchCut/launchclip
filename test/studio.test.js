@@ -8,7 +8,7 @@ import { knownModules } from "@launchclip/core/modules.mjs";
 import { newNotesText } from "../hooks/review-notes.mjs";
 import { runCli } from "../src/cli.js";
 import { NOTES_FILE, NOTES_SCHEMA, addNote, findNoteProjects, readNotes, removeNote, reopenNote, replyNote, saveShot, unseenNotes } from "../src/studio/notes.js";
-import { findProjects, safeJoin, startStudio } from "../src/studio/server.js";
+import { findProjects, projectDir, projectName, safeJoin, startStudio } from "../src/studio/server.js";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
@@ -251,4 +251,22 @@ test("a video an agent made in .launchclip/agent-<slug> shows in the studio; oth
   }
   const keys = (await findProjects(ws)).map((entry) => entry.key).sort();
   assert.deepEqual(keys, [".launchclip/agent-compound-interest", "visible"]);
+});
+
+test("an agent's video opens in the studio by its .launchclip key and shows its storyboard's title", async (t) => {
+  const ws = await mkdtemp(path.join(os.tmpdir(), "studio-open-agent-"));
+  const dir = path.join(ws, ".launchclip", "agent-compound-interest");
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, "storyboard.json"), JSON.stringify({ title: "Compound interest in 30 seconds" }));
+  assert.equal(projectDir(ws, ".launchclip/agent-compound-interest"), dir);
+  assert.equal(projectDir(ws, ".launchclip/../etc"), null);
+  assert.equal(projectDir(ws, ".git/config"), null, "other hidden folders stay closed");
+  assert.equal(projectName(".launchclip/agent-compound-interest", dir), "Compound interest in 30 seconds");
+  assert.equal(projectName(".launchclip/agent-solar-power", path.join(ws, ".launchclip", "agent-solar-power")), "solar power");
+  const studio = await startStudio(ws, { port: 0, open: false });
+  t.after(() => studio.close());
+  const opened = await request(studio.port, "/api/project?p=.launchclip%2Fagent-compound-interest");
+  assert.equal(opened.status, 200);
+  const listed = await request(studio.port, "/api/projects");
+  assert.deepEqual(listed.json.projects.map((entry) => entry.name), ["Compound interest in 30 seconds"]);
 });
