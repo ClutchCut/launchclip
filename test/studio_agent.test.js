@@ -291,7 +291,11 @@ test("a note sent while the agent is busy is queued, and one run works it as soo
   const queued = await post({ task: "note", video: "feed" });
   assert.deepEqual([queued.status, queued.json.job.queued], [202, true]);
   assert.equal((await post({ task: "make", only: ["feed"] })).status, 409);
+  // Several notes sent while it is busy: none is lost. One run works every open note, not only the last one sent.
+  await post({ task: "note", video: "feed", note: "n2" });
+  await post({ task: "note", video: "feed", note: "n3" });
   release();
   await until(async () => tasks.length, (count) => count === 2);
-  assert.match(tasks[1], /notes on video 1 \(feed\)/);
+  assert.match(tasks[1], /Work every open one/);
+  assert.doesNotMatch(tasks[1], /Apply that one note/);
 });
