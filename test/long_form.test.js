@@ -264,6 +264,10 @@ test("attention resets: the pass makes overlay cards inserts, else changes the l
   assert.ok(section.end - section.start <= 20);
   assert.equal(checkStoryboard(layout.story, { words, direction: layout.map, tier: "guided" }).ok, true);
   assert.ok(layout.resets.longest <= 60);
+  // A style whose footage is composed whole (screen + camera) never has its layout switched: the gap is left as a warning.
+  const whole = structureLongForm(plain, { words, map: bare, profile, layoutResets: false });
+  assert.deepEqual(whole.resets.sections, []);
+  assert.ok(whole.warnings.some((entry) => /attention reset/.test(entry)));
   // Off by option, and not for a story with no presenter.
   assert.equal(structureLongForm(story, { words, map, resets: false }).resets, null);
 });
