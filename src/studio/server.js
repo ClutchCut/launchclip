@@ -32,6 +32,7 @@ import { FOOTAGE, assignTake, readTakes, removeStudioTake, saveStudioTake, takeF
 import { readFlags, setFlag } from "./flags.js";
 import { isDraft } from "../shoot/draft.js";
 import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
+import { readTimings } from "../timings.js";
 import { videoCards } from "../shoot/cards.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
@@ -156,7 +157,11 @@ async function projectDetail(key, dir) {
     .map((scene) => ({ id: scene.id, module: scene.module ?? "", start: scene.start, end: scene.end, track: Number.isInteger(scene.track) ? scene.track : 0, label: sceneLabel(scene) }));
   const files = await renders(dir);
   const notes = await readNotes(dir).catch((error) => { warning = error.message; return { notes: [] }; });
+  // A planned video (finish --plan-only wrote its player manifest) plays live before any render: the storyboard.
+  const planned = existsSync(path.join(dir, "PLAYER-MANIFEST.json"));
   return {
+    storyboard: { planned, preview: planned ? `/sb/${encodeURIComponent(key)}/index.html` : null },
+    timings: await readTimings(dir),
     key, name: key === "." ? path.basename(dir) : key, title: story?.title ?? path.basename(dir),
     format: story?.format ? { width: story.format.width, height: story.format.height, duration: Number(story.resolved?.duration ?? story.format.duration) || null } : null,
     scenes, renders: files, latest: files[0] ?? null, notes: notes.notes, notes_file: NOTES_FILE, warning
@@ -207,6 +212,20 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     const dir = projectDir(workspace, key);
     if (!dir || !(await stat(dir).catch(() => null))?.isDirectory() || !(await isProject(dir))) throw fail(404, "no such project");
     return { key, dir };
+  };
+
+  // A file of a planned video's live preview, built from the plan as it is now.
+  const servePlan = async (dir, relative, request, response) => {
+    const state = await storyboardState(dir);
+    if (!state.planned) throw fail(404, "this video is not planned yet (launchclip finish <project> --plan-only)");
+    const root = await storyboardPreview(dir, state.sha, adapters);
+    // The player page is built anew from the plan's own files, so a fix to the player reaches a video planned before it.
+    if (relative === "index.html" && existsSync(path.join(root, "preview.json")) && existsSync(path.join(root, "composition.html"))) {
+      const page = playerPage(JSON.parse(await readFile(path.join(root, "preview.json"), "utf8")), await readFile(path.join(root, "composition.html"), "utf8"));
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      return response.end(request.method === "HEAD" ? undefined : page);
+    }
+    return file(root, relative, request, response);
   };
 
   let saving = Promise.resolve();
@@ -314,16 +333,13 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const found = (await findBlocks(workspace)).find((entry) => entry.key === decodeURIComponent(frame[1]));
         if (!found) throw fail(404, "no such shoot block");
         const video = await blockVideo(found, decodeURIComponent(frame[2]));
-        const state = await storyboardState(video.dir);
-        if (!state.planned) throw fail(404, "this video is not planned yet");
-        const root = await storyboardPreview(video.dir, state.sha, adapters);
-        // The player page is built anew from the plan's own files, so a fix to the player reaches a video planned before it.
-        if (frame[3] === "index.html" && existsSync(path.join(root, "preview.json")) && existsSync(path.join(root, "composition.html"))) {
-          const page = playerPage(JSON.parse(await readFile(path.join(root, "preview.json"), "utf8")), await readFile(path.join(root, "composition.html"), "utf8"));
-          response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
-          return response.end(request.method === "HEAD" ? undefined : page);
-        }
-        return file(root, decodeURIComponent(frame[3]), request, response);
+        return servePlan(video.dir, decodeURIComponent(frame[3]), request, response);
+      }
+      // The live preview of a project's plan: its storyboard, played with its voice and music before anything renders.
+      const board = /^\/sb\/([^/]+)\/(.+)$/.exec(route);
+      if (board) {
+        url.searchParams.set("p", decodeURIComponent(board[1]));
+        return servePlan((await project(url)).dir, decodeURIComponent(board[2]), request, response);
       }
       if (route.startsWith("/shoot/take/")) {
         // A take is played from where it lies; only files the block's own takes.json names are served.
@@ -374,7 +390,9 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
           const files = await renders(dir);
           // Approved: the person approved a draft on the Review step (its approval note).
           const approved = notes.notes.some((note) => note.mark === "approve" && !note.scene && String(note.note).startsWith("Draft approved"));
-          return { key, name: projectName(key, dir), latest: files[0] ?? null, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
+          // planned: when its storyboard became playable, so a video waiting for approval is found before older renders.
+          const planned = await stat(path.join(dir, "PLAYER-MANIFEST.json")).then((info) => info.mtime.toISOString(), () => null);
+          return { key, name: projectName(key, dir), latest: files[0] ?? null, planned, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
         })) });
       }
       if (route === "/api/project") {

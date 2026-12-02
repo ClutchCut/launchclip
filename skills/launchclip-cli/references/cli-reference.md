@@ -1925,6 +1925,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip preview <project> --export <dir> [--media light|original] [--json] # write the player as a folder of static files for a host to serve or embed; its clips and soundtrack are made light for streaming unless --media original
   ```
 
+- `timings`: Show or record how long a video took, stage by stage, in .launchclip/timings.json: start (the prompt; the agent records it with --mark start), storyboard (the first finish --plan-only), approve (the first approval note) and video (the first whole render). --mark start begins a new run. The studio shows "storyboard in 1m 52s" from it.
+
+  ```text
+  launchclip timings <project> [--mark start|storyboard|approve|video] [--json] # how long the video took: start → storyboard → approve → video; finish --plan-only, an approval note and a whole render record their own stage
+  ```
+
 - `publish-manifest`: Write publish.json next to the video: the title and title options (from SCRIPT.json, else the storyboard), a description, hashtags, the CTA, aspect, duration, the video, the designed cover and any .srt/.vtt captions, and whether it fits each platform (YouTube Shorts, TikTok, Reels, YouTube, LinkedIn, X; App Store and Product Hunt on request). --link attaches a URL; --utm tags it per platform (utm_source=<platform>, utm_medium=video, utm_campaign=<campaign>). finish and make write it after every finished video.
 
   ```text

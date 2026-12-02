@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "../atomic_write.js";
+import { markStage } from "../timings.js";
 
 export const NOTES_SCHEMA = "launchclip.notes.v1";
 export const NOTES_FILE = "REVIEW-NOTES.json";
@@ -77,6 +78,8 @@ export async function addNote(project, fields = {}, { now = new Date() } = {}) {
     if (!/^review-shots\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g)$/.test(shot) || !existsSync(path.join(path.resolve(project), shot))) throw new Error(`screenshot ${shot} is not a file under ${SHOTS_DIR}/`);
   }
   const stamp = now.toISOString();
+  // An approval of the whole video is the "approve" stage of its timings (src/timings.js).
+  if (mark === "approve" && !fields.scene && start === null) await markStage(path.resolve(project), "approve", { now }).catch(() => {});
   return change(project, (notes) => {
     const next = Math.max(0, ...notes.map((entry) => Number(/^n(\d+)$/.exec(entry.id)?.[1] ?? 0))) + 1;
     const entry = {

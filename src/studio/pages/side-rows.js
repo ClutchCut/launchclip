@@ -25,7 +25,7 @@ export function sideRows(blocks, overviews, projects) {
   });
   // A project made outside a block is reviewed on the review page.
   for (const project of projects.filter((entry) => !inBlock(entry.key))) {
-    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}`, remove: project.key === "." ? null : `p=${encodeURIComponent(project.key)}` });
+    rows.push({ group: project.approved ? "Done" : "In progress", block: null, title: project.name, status: project.approved ? "Approved" : project.open ? `${project.open} open notes` : project.latest ? "Review" : project.planned ? "Storyboard" : "No draft", href: `/review?p=${encodeURIComponent(project.key)}`, key: `p:${project.key}`, remove: project.key === "." ? null : `p=${encodeURIComponent(project.key)}` });
   }
   const count = (title) => rows.filter((row) => row.title === title).length;
   return rows.map((row) => ({ ...row, note: row.block && count(row.title) > 1 ? row.block : null }));

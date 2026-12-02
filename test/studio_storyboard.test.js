@@ -8,6 +8,7 @@ import { PLAN_FILE } from "../src/shoot/plan.js";
 import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { acceptChange, changedScenes, storyboardPreview, storyboardState, undoChange } from "../src/studio/storyboard.js";
 import { samplePlan } from "./helpers/shoot.js";
+import { formatTimings, markStage, readTimings, spoken } from "../src/timings.js";
 import { lastExchange, mainStep, newestChange, readLayout } from "../src/studio/pages/storyboard-steps.js";
 
 const STORY = ".launchclip/finish/story.resolved.json";
@@ -203,4 +204,49 @@ test("the storyboard page plays cards in place and asks about the agent in a dia
   assert.match(board, /askAgent\(/);
   assert.match(board, /launchclip:play/);
   assert.match(await page("shoot-agent.js"), /showModal\(\)/);
+});
+
+test("an agent's planned video opens on its storyboard: the live plan, the time it took, and an approval that is timed", async (t) => {
+  const root = await temp();
+  const project = await planned(path.join(root, ".launchclip", "agent-compound"));
+  await markStage(project, "start", { now: new Date("2026-12-02T10:00:00Z") });
+  await markStage(project, "storyboard", { now: new Date("2026-12-02T10:01:52Z") });
+  const studio = await startStudio(root, { port: 0, open: false }, {
+    env: { ...process.env, LAUNCHCLIP_AGENT_FILE: path.join(root, "no-agent.json") },
+    buildPreview: async (dir) => { await mkdir(path.join(dir, ".launchclip/preview"), { recursive: true }); await writeFile(path.join(dir, ".launchclip/preview/preview.json"), JSON.stringify({ story_sha256: (await storyboardState(dir)).sha })); await writeFile(path.join(dir, ".launchclip/preview/index.html"), "the live plan"); }
+  });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`;
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host }, ...options });
+  const key = ".launchclip/agent-compound";
+  assert.equal(studio.review, `${studio.url}review?p=${encodeURIComponent(key)}`);
+  const listed = (await call("/api/projects")).json.projects.find((entry) => entry.key === key);
+  assert.ok(listed.planned, "the list says when it was planned");
+  const detail = (await call(`/api/project?p=${encodeURIComponent(key)}`)).json;
+  assert.deepEqual([detail.latest, detail.storyboard, detail.timings.seconds], [null, { planned: true, preview: `/sb/${encodeURIComponent(key)}/index.html` }, { storyboard: 112 }]);
+  assert.equal((await call(detail.storyboard.preview)).raw, "the live plan");
+  assert.equal((await call(`/sb/${encodeURIComponent(key)}/..%2F..%2Fstoryboard.json`)).status, 404);
+  assert.equal((await call(`/sb/${encodeURIComponent("../elsewhere")}/index.html`)).status, 404);
+  // Approve → render: an approval note on the whole video, which is the "approve" stage of the timings; a scene's approval is not.
+  const post = (fields) => call(`/api/notes?p=${encodeURIComponent(key)}`, { method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json" }, body: JSON.stringify(fields) });
+  assert.equal((await post({ note: "Keep the hook", mark: "approve", scene: "hook", start: 0, end: 2 })).status, 201);
+  assert.equal((await readTimings(project)).approve, null);
+  assert.equal((await post({ note: "Storyboard approved: render it.", mark: "approve" })).status, 201);
+  assert.ok((await readTimings(project)).approve);
+});
+
+test("timings keep each stage's first time, a new start begins again, and read as one line", async () => {
+  const dir = await temp();
+  assert.deepEqual((await readTimings(dir)).seconds, {});
+  await markStage(dir, "start", { now: new Date("2026-12-02T10:00:00Z") });
+  await markStage(dir, "storyboard", { now: new Date("2026-12-02T10:02:05Z") });
+  await markStage(dir, "storyboard", { now: new Date("2026-12-02T10:09:00Z") });
+  await markStage(dir, "video", { now: new Date("2026-12-02T10:08:00Z") });
+  const timings = await readTimings(dir);
+  assert.deepEqual(timings.seconds, { storyboard: 125, video: 480 });
+  assert.equal(formatTimings(timings), "storyboard in 2m 5s · video in 8m 0s");
+  assert.equal(spoken(59.6), "1m 0s");
+  await markStage(dir, "start", { now: new Date("2026-12-02T11:00:00Z") });
+  assert.deepEqual([(await readTimings(dir)).storyboard, (await readTimings(dir)).seconds], [null, {}]);
+  await assert.rejects(markStage(dir, "render"), /unknown stage/);
 });
