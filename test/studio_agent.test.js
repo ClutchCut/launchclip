@@ -74,6 +74,13 @@ test("the task names the block's skill, the video and the commands, and forbids 
   assert.match(agentTask("approve", { video: { id: "feed", n: 1 } }), /launchclip finish videos\/feed --quality draft/);
   assert.match(agentTask("plan", { video: { id: "feed", n: 1 } }), /--plan-only/);
   assert.throws(() => agentTask("publish"), /make, draft, plan, build, approve or note/);
+  // A video made outside a block: the agent is in its own folder and follows the create-video skill; a file the person added goes in its scene.
+  const single = agentTask("approve", { video: { id: "video", n: 1, single: true }, sha: "abc" });
+  assert.match(single, /launchclip-create-video skill/);
+  assert.match(single, /names a file the person added \(takes\/\.\.\.\) puts that file in its scene first; then `launchclip finish \. --quality draft`/);
+  assert.doesNotMatch(single, /videos\//);
+  assert.match(agentTask("note", { video: { id: "video", n: 1, single: true }, note: "n2" }), /launchclip finish \. --scene <id>/);
+  assert.throws(() => agentTask("build", { video: { id: "video", single: true } }), /approve and note tasks only/);
   // Before filming: the plan is drafted on a stand-in, checked, and nothing renders.
   const draft = agentTask("draft", { video: { id: "feed", n: 1 } });
   assert.match(draft, /before it is filmed, from its script alone/);

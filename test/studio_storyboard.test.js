@@ -223,7 +223,7 @@ test("an agent's planned video opens on its storyboard: the live plan, the time 
   const listed = (await call("/api/projects")).json.projects.find((entry) => entry.key === key);
   assert.ok(listed.planned, "the list says when it was planned");
   const detail = (await call(`/api/project?p=${encodeURIComponent(key)}`)).json;
-  assert.deepEqual([detail.latest, detail.storyboard, detail.timings.seconds], [null, { planned: true, preview: `/sb/${encodeURIComponent(key)}/index.html` }, { storyboard: 112 }]);
+  assert.deepEqual([detail.latest, detail.storyboard, detail.timings.seconds], [null, { planned: true, preview: `/sb/${encodeURIComponent(key)}/index.html`, page: `/shoot?b=${encodeURIComponent(key)}&view=storyboard&v=video` }, { storyboard: 112 }]);
   assert.equal((await call(detail.storyboard.preview)).raw, "the live plan");
   assert.equal((await call(`/sb/${encodeURIComponent(key)}/..%2F..%2Fstoryboard.json`)).status, 404);
   assert.equal((await call(`/sb/${encodeURIComponent("../elsewhere")}/index.html`)).status, 404);
@@ -233,6 +233,46 @@ test("an agent's planned video opens on its storyboard: the live plan, the time 
   assert.equal((await readTimings(project)).approve, null);
   assert.equal((await post({ note: "Storyboard approved: render it.", mark: "approve" })).status, 201);
   assert.ok((await readTimings(project)).approve);
+});
+
+test("an agent's video is a block of one on the Storyboard page: its scenes as cards, a file added to a scene, and an approval its agent renders", async (t) => {
+  const root = await temp();
+  const project = await planned(path.join(root, ".launchclip", "agent-compound"));
+  await markStage(project, "start", { now: new Date("2026-12-02T10:00:00Z") });
+  await markStage(project, "storyboard", { now: new Date("2026-12-02T10:00:57Z") });
+  const studio = await startStudio(root, { port: 0, open: false }, { env: { ...process.env, LAUNCHCLIP_AGENT_FILE: path.join(root, "no-agent.json") } });
+  t.after(() => studio.close());
+  const host = `127.0.0.1:${studio.port}`, key = ".launchclip/agent-compound", b = `b=${encodeURIComponent(key)}`;
+  const call = (target, options = {}) => request("127.0.0.1", studio.port, target, { headers: { host }, ...options });
+  const write = (target, type, body) => call(target, { method: "POST", headers: { host, origin: `http://${host}`, "content-type": type }, body });
+  // The Shoot pages see one video, faceless, with a scene a line for the teleprompter.
+  const sheet = (await call(`/api/shoot?${b}`)).json.block.sheet;
+  assert.deepEqual([sheet.single, sheet.videos.map((video) => [video.id, video.kind]), sheet.setups[0].items.map((item) => [item.key, item.lines])], [true, [["video", "faceless"]], [["video/hook", "Feed"], ["video/list", "Three things"]]]);
+  const board = (await call(`/api/shoot/storyboard?${b}&v=video`)).json;
+  assert.deepEqual([board.single, board.planned, board.to_film, board.timings.seconds], [true, true, { total: 0, done: 0 }, { storyboard: 57 }]);
+  assert.deepEqual(board.cards.map((card) => [card.id, card.state, card.capture]), [["hook", "made for you", { scene: "hook", optional: true }], ["list", "made for you", { scene: "list", optional: true }]]);
+  assert.equal(mainStep(board).label, "Approve → render", "nothing is required of the person");
+  assert.equal(board.preview, `/shoot/sb/${encodeURIComponent(key)}/video/index.html`);
+  assert.equal((await call(`/api/shoot/storyboard?${b}&v=other`)).status, 404);
+  // Add file: a screenshot is kept as it is, shown on its card, and named in a note on the scene for the agent.
+  const added = await write(`/api/shoot/take?${b}&video=video&scene=list`, "image/png", Buffer.from("png"));
+  assert.equal(added.status, 201);
+  assert.equal(added.json.file, "takes/video-list-1.png");
+  const after = (await call(`/api/shoot/storyboard?${b}&v=video`)).json;
+  assert.deepEqual(after.cards[1].take, { id: added.json.id, file: "takes/video-list-1.png", start: 0, seconds: 0, source: "studio", still: true });
+  assert.equal(after.cards[1].state, "yours");
+  assert.match(after.notes.find((note) => note.scene === "list").note, /takes\/video-list-1\.png/);
+  assert.equal((await call(`/shoot/take/${added.json.id}?${b}`)).raw, "png");
+  assert.equal((await write(`/api/shoot/take?${b}&video=video&scene=nope`, "image/png", Buffer.from("png"))).status, 404);
+  assert.equal((await write(`/api/shoot/take?${b}&video=video&scene=hook`, "text/html", Buffer.from("x"))).status, 415);
+  // Approve with no agent agreed: the approval note is the hand-over; the server starts nothing.
+  assert.equal((await write(`/api/shoot/storyboard/approve?${b}&v=video`, "application/json", "")).status, 409);
+  // A block's video is never shown as a video of its own.
+  await mkdir(path.join(root, "week"), { recursive: true });
+  await writeFile(path.join(root, "week", PLAN_FILE), JSON.stringify(samplePlan()));
+  await planned(path.join(root, "week", "videos", "inside"));
+  assert.equal((await call(`/api/shoot/storyboard?b=${encodeURIComponent("week/videos/inside")}&v=video`)).status, 404);
+  assert.equal((await call(`/api/project?p=${encodeURIComponent("week/videos/inside")}`)).json.storyboard.page, undefined);
 });
 
 test("timings keep each stage's first time, a new start begins again, and read as one line", async () => {

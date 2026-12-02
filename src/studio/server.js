@@ -34,6 +34,7 @@ import { isDraft } from "../shoot/draft.js";
 import { acceptChange, plannedStory, storyboardPreview, storyboardState, undoChange } from "./storyboard.js";
 import { readTimings } from "../timings.js";
 import { videoCards } from "../shoot/cards.js";
+import { ONE, STILL, fileNote, singleCards, singleSheet, singleTakesPlan, videoOfItsOwn } from "./single.js";
 import { NOTES_FILE, NOTE_LIMITS, SHOTS_DIR, addNote, readNotes, removeNote, reopenNote, saveShot } from "./notes.js";
 
 export const STUDIO_PORT = 4400;
@@ -246,14 +247,26 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   });
   const helpers = async () => ({ agent: await agentState({ env, installed }), make_model: makeModelReady(env) });
   const fields = async (request) => { try { const value = JSON.parse((await body(request)).toString("utf8") || "{}"); if (value && typeof value === "object" && !Array.isArray(value)) return value; } catch { /* said below */ } throw fail(400, "the request is not a JSON object"); };
+  // A project made outside a block (an agent's video) is a block of one on the Shoot pages: the same storyboard, as a video of its own.
+  const single = async (key, blocks) => {
+    const dir = key ? projectDir(workspace, key) : null;
+    if (!dir || !existsSync(path.join(dir, "storyboard.json")) || isBlock(dir)) return null;
+    if (blocks.some((entry) => key.startsWith(entry.key === "." ? "videos/" : `${entry.key}/videos/`))) return null;
+    return { key, dir, single: true };
+  };
   const block = async (url) => {
-    const found = (await findBlocks(workspace)).find((entry) => entry.key === url.searchParams.get("b"));
+    const key = url.searchParams.get("b"), blocks = await findBlocks(workspace);
+    const found = blocks.find((entry) => entry.key === key) ?? (await single(key, blocks));
     if (!found) throw fail(404, "no such shoot block");
     return found;
   };
 
   // A video of a block, by its id in the plan: the id is looked up, never joined into a path as given.
   const blockVideo = async (found, id) => {
+    if (found.single) {
+      if (id !== ONE) throw fail(404, "no such video in this project");
+      return { id: ONE, n: 1, title: (await videoOfItsOwn(found.dir)).title, kind: "faceless", single: true, dir: found.dir, key: found.key };
+    }
     const plan = await readPlan(found.dir).catch(() => null);
     const index = plan?.videos.findIndex((video) => video.id === id) ?? -1;
     if (index < 0) throw fail(404, "no such video in this block");
@@ -288,7 +301,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       if (route === "/api/shoot") {
         const blocks = await findBlocks(workspace);
         const key = url.searchParams.get("b") ?? blocks[0]?.key;
-        const block = blocks.find((entry) => entry.key === key);
+        const block = blocks.find((entry) => entry.key === key) ?? (await single(key, blocks));
         const list = blocks.map((entry) => ({ key: entry.key, name: entry.key === "." ? path.basename(entry.dir) : entry.key }));
         // What this caller may use: every page and action ("full"), or the cue cards and the shot list, read-only ("list"). The page shows what this says.
         // A device on the tailnet has the Shoot pages in full and is told it is one, so the page does not offer the gallery and review it would be refused.
@@ -297,7 +310,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const phone = tailnet?.origin ?? null;
         if (!block) return json(response, 200, { local: !remote, access, tailnet: viaTailnet, phone, blocks: list, block: null });
         // A plan that cannot be filmed is shown as its problems, not as a broken page.
-        const sheet = await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
+        const sheet = block.single ? singleSheet(await videoOfItsOwn(block.dir)) : await readPlan(block.dir).then(shootSheet, (error) => ({ error: error.message }));
         return json(response, 200, { local: !remote, access, tailnet: viaTailnet, phone, blocks: list, block: { key: block.key, name: path.basename(block.dir), ...(sheet.error ? { error: sheet.error } : { sheet }) } });
       }
       if (route === "/api/shoot/overview") {
@@ -309,7 +322,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       if (route === "/api/agent") return json(response, 200, (await helpers()).agent);
       if (route === "/api/shoot/job") return json(response, 200, { job: jobs.get((await block(url)).dir) });
       if (route === "/api/shoot/takes") {
-        const { dir } = await block(url);
+        const found = await block(url), { dir } = found;
+        if (found.single) return json(response, 200, { takes: (await readTakes(dir)).takes, report: null, videos: [] });
         const plan = await readPlan(dir).catch((error) => { throw fail(422, error.message); });
         const { takes } = await readTakes(dir);
         return json(response, 200, { takes, report: takesReport(plan, takes), videos: plan.videos.map((video, index) => ({ video, n: index + 1 })).filter(({ video }) => video.kind === "filmed").map(({ video, n }) => ({ id: video.id, n, title: video.title, scenes: video.scenes.map((scene) => ({ id: scene.id, lines: scene.lines })), broll: video.scenes.flatMap((scene) => scene.broll ?? []).map((request) => ({ id: request.id, what: request.what, source: request.source })) })) });
@@ -320,18 +334,18 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         const state = await storyboardState(video.dir);
         const { dir, ...shown } = video;
         // The storyboard is there from the plan on: cards from the plan, the takes kept so far and, once planned, the planned scenes.
-        const [plan, taken, notes, files] = [await readPlan(found.dir), await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
-        const board = videoCards(plan, video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
+        const [taken, notes, files] = [await readTakes(found.dir), await readNotes(dir).catch(() => ({ notes: [] })), await renders(dir)];
+        const board = found.single ? singleCards(await videoOfItsOwn(dir), taken.takes) : videoCards(await readPlan(found.dir), video.id, { takes: taken.takes, story: state.planned ? await plannedStory(dir) : null, words: state.words });
         // A take LaunchClip could not place is shown on the card it most likely belongs to, when that is a card of this video.
         const loose = taken.takes.filter((take) => (take.status === "ambiguous" || (take.status === "unmatched" && take.why !== "left out by hand")) && take.candidates?.[0]?.video === video.id)
           .map(({ id, file, start, end, heard, why, candidates }) => ({ id, file, start, end, heard, why, guess: candidates[0].scene ? { scene: candidates[0].scene } : { broll: candidates[0].broll } }));
-        return json(response, 200, { video: shown, ...state, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
+        return json(response, 200, { video: shown, ...state, single: Boolean(found.single), timings: found.single ? await readTimings(dir) : undefined, draft: isDraft(dir), loose, phone: phoneAddress(found.key), phone_films: Boolean(tailnet?.origin), stage: board.stage, cards: board.cards, to_film: board.to_film, notes: notes.notes, latest: files[0] ?? null, rendered: (await renders(dir)).length > 0, preview: state.planned ? `/shoot/sb/${encodeURIComponent(found.key)}/${encodeURIComponent(video.id)}/index.html` : null, ...(await helpers()), asks: { draft: agentAsk("draft", { video }), plan: agentAsk("plan", { video }), approve: agentAsk("approve", { video }), note: agentAsk("note", { video }) }, job: jobs.get(found.dir) });
       }
       // The live preview of a planned video, built from the plan as it is now: the storyboard's frames are this page, paused.
       const frame = /^\/shoot\/sb\/([^/]+)\/([^/]+)\/(.+)$/.exec(route);
       if (frame) {
-        const found = (await findBlocks(workspace)).find((entry) => entry.key === decodeURIComponent(frame[1]));
-        if (!found) throw fail(404, "no such shoot block");
+        url.searchParams.set("b", decodeURIComponent(frame[1]));
+        const found = await block(url);
         const video = await blockVideo(found, decodeURIComponent(frame[2]));
         return servePlan(video.dir, decodeURIComponent(frame[3]), request, response);
       }
@@ -345,7 +359,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         // A take is played from where it lies; only files the block's own takes.json names are served.
         const { dir } = await block(url);
         const take = (await readTakes(dir)).takes.find((entry) => entry.id === route.slice(12));
-        if (!take || !FOOTAGE.test(take.file)) throw fail(404, "no such take");
+        // A video of its own may have a screenshot or photo for a scene.
+        if (!take || !(FOOTAGE.test(take.file) || (STILL.test(take.file) && take.source === "studio"))) throw fail(404, "no such take");
         const target = takeFile(dir, take);
         return file(path.dirname(target), path.basename(target), request, response);
       }
@@ -397,7 +412,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       }
       if (route === "/api/project") {
         const { key, dir } = await project(url);
-        return json(response, 200, await projectDetail(key, dir));
+        const detail = await projectDetail(key, dir);
+        // A video of its own has its storyboard on the Storyboard page, like every other video: the review page sends it there before a render.
+        if (await single(key, await findBlocks(workspace))) detail.storyboard.page = `/shoot?b=${encodeURIComponent(key)}&view=storyboard&v=${ONE}`;
+        return json(response, 200, detail);
       }
       if (route.startsWith("/media/")) {
         const { dir } = await project(url);
@@ -413,11 +431,18 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
 
     if (request.method === "POST" && route === "/api/shoot/take") {
       // The recording is streamed to the block as it arrives; one take is saved at a time so the list of takes is never written twice at once.
-      const { dir } = await block(url);
+      const found = await block(url), { dir } = found;
       const mark = url.searchParams.get("mark") || null;
-      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), broll: url.searchParams.get("broll"), mark, type: request.headers["content-type"] }, request, adapters.takes));
+      const plan = found.single ? singleTakesPlan(await videoOfItsOwn(dir)) : null;
+      const save = saving.then(() => saveStudioTake(dir, { video: url.searchParams.get("video"), scene: url.searchParams.get("scene"), broll: url.searchParams.get("broll"), mark, type: request.headers["content-type"], plan }, request, adapters.takes));
       saving = save.catch(() => {});
-      return json(response, 201, await save.catch((error) => { throw fail(error.status ?? 500, error.message); }));
+      const take = await save.catch((error) => { throw fail(error.status ?? 500, error.message); });
+      // The agent that made the video reads its notes: the file is named on its scene, to be put in.
+      if (found.single) {
+        const scene = (await videoOfItsOwn(dir)).scenes.find((entry) => entry.id === take.scenes[0]);
+        await addNote(dir, { note: fileNote(take), mark: "change", scene: scene.id, start: scene.start, end: scene.end, author: "page" });
+      }
+      return json(response, 201, take);
     }
     const takeId = /^\/api\/shoot\/take\/(t\d+)$/.exec(route)?.[1];
     if (takeId && request.method === "DELETE") {
@@ -526,12 +551,15 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const video = await blockVideo(found, url.searchParams.get("v"));
       // With an agent agreed to, the buttons that plan and render are its work: the page needs to know nothing more.
       const agent = await readAgent(env);
+      // A video of its own is rendered by the agent that made it, from its plan: with no agent agreed to here, the approval note is the hand-over.
+      if (found.single && (!agent || route.endsWith("/plan"))) throw fail(409, "this video is rendered by your agent: tell it \"render it\" (it sees your approval)");
       if (agent) {
         // Approved as planned scenes: render that plan. Approved as the plan's cards, before any scene is planned: build the video from the plan.
         const approving = route.endsWith("/approve"), state = approving ? await storyboardState(video.dir) : null, planned = state?.planned ? state : null;
         const seen = url.searchParams.get("sha");
         if (planned && seen && seen !== planned.sha) throw fail(409, "the storyboard changed since this page showed it; look at it again, then approve");
         // A plan made before filming is approved as a plan: the agent cuts the take, re-times the plan to it and renders.
+        if (found.single && !planned) throw fail(409, "this video has no storyboard to approve yet");
         const task = !approving ? "plan" : planned && !isDraft(video.dir) ? "approve" : "build";
         return json(response, 202, { job: await startAgent(found, agent, task, { video, sha: task === "approve" ? planned.sha : undefined }) });
       }
