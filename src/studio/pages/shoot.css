@@ -302,6 +302,8 @@ main.sb > .none { max-width: 720px; margin: auto; padding: 24px; display: grid; 
 .sb-views { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .sb-view { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; } .sb-view svg { width: 16px; height: 16px; }
 .sb-view[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.sb-view.sb-todo { width: auto; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+.sb-done { margin: 0 0 12px; color: var(--dim); }
 .sb-top > .more { font-size: 14px; } .sb-top > .more summary { color: var(--dim); font-size: 14px; }
 .sb-top > .more[open] > :not(summary) { max-width: min(420px, calc(100vw - 32px)); }
 .sb-top > .more[open] { position: relative; } .sb-top > .more > :not(summary) { margin: 0 0 8px; }

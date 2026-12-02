@@ -29,3 +29,11 @@ export const LAYOUT_KEY = "launchclip.storyboard.layout";
 export function readLayout(storage) {
   try { return storage?.getItem(LAYOUT_KEY) === "list" ? "list" : "grid"; } catch { return "grid"; }
 }
+
+/** A card the person still has to film, record or add a clip for: a capture with no take yet. */
+export const needsCapture = (card) => Boolean(card?.capture && !card.capture.optional && !card.take);
+
+/** "To capture": how many cards are left, and whether a card shows with the filter on or off. */
+export function captureFilter(cards, on) {
+  return { left: (cards ?? []).filter(needsCapture).length, shows: (card) => !on || needsCapture(card) };
+}

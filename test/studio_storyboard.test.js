@@ -9,7 +9,7 @@ import { lanAddresses, startStudio } from "../src/studio/server.js";
 import { acceptChange, changedScenes, storyboardPreview, storyboardState, undoChange } from "../src/studio/storyboard.js";
 import { samplePlan } from "./helpers/shoot.js";
 import { formatTimings, markStage, readTimings, spoken } from "../src/timings.js";
-import { lastExchange, mainStep, newestChange, readLayout } from "../src/studio/pages/storyboard-steps.js";
+import { captureFilter, lastExchange, mainStep, newestChange, readLayout } from "../src/studio/pages/storyboard-steps.js";
 
 const STORY = ".launchclip/finish/story.resolved.json";
 const story = (headline, extra = []) => ({ scenes: [{ id: "hook", start: 0, end: 2, params: { headline } }, { id: "list", start: 2, end: 5, params: { title: "Three things" } }, ...extra] });
@@ -195,6 +195,15 @@ test("grid or list is remembered per browser, grid when nothing or something odd
   assert.equal(readLayout({ getItem: () => "tiles" }), "grid");
   assert.equal(readLayout({ getItem: () => { throw new Error("private"); } }), "grid");
   assert.equal(readLayout(undefined), "grid");
+});
+
+test("To capture shows only the cards still to film, record or add, and counts them", () => {
+  const film = { id: "a", capture: { scene: "a" }, take: null }, planned = { id: "b" }, taken = { id: "c", capture: { scene: "c" }, take: { id: "t" } }, optional = { id: "d", capture: { scene: "d", optional: true }, take: null };
+  const on = captureFilter([film, planned, taken, optional], true);
+  assert.equal(on.left, 1);
+  assert.deepEqual([film, planned, taken, optional].map(on.shows), [true, false, false, false]);
+  assert.equal(captureFilter([film, planned], false).shows(planned), true);
+  assert.equal(captureFilter(undefined, true).left, 0);
 });
 
 test("the storyboard page plays cards in place and asks about the agent in a dialog, not on the page", async () => {

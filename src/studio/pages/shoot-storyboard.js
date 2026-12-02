@@ -7,7 +7,7 @@ import { h, icon } from "/static/dom.js";
 import { agreedLine, askAgent, handOff, jobStatus, more, stopJob } from "/static/shoot-agent.js";
 import { phoneCode } from "/static/shoot-home.js";
 import { canCapture, capturer } from "/static/shoot-takes.js";
-import { LAYOUT_KEY, lastExchange, mainStep, newestChange, readLayout } from "/static/storyboard-steps.js";
+import { LAYOUT_KEY, captureFilter, lastExchange, mainStep, needsCapture, newestChange, readLayout } from "/static/storyboard-steps.js";
 
 const POLL_MS = 2000;
 // The agent question is asked once on Send: closed without a yes, notes are kept and wait to be asked for.
@@ -62,6 +62,9 @@ function mount(root, ctx, mode) {
     return box;
   };
   const input = noteBox(null);
+  // "To capture": only the cards still to film, record or add, remembered per video.
+  let todoOnly = memory().todo === true;
+  const filter = () => captureFilter(draft ? [] : state?.cards, todoOnly);
   const boxOf = (sceneId) => (draft ? input : frames.get(sceneId)?.input);
 
   // Whose the card is, said plainly: what the person still films, and what is made for them.
@@ -211,7 +214,7 @@ function mount(root, ctx, mode) {
     frames.get(card.scene ?? card.id)?.el.querySelector(".sb-cap input[type=file]")?.click();
   }
   // A video of its own needs nothing from the person: its cards offer Capture and Add file without asking for them.
-  const needs = (card) => !draft && card?.capture && !card.capture.optional && !card.take;
+  const needs = (card) => !draft && needsCapture(card);
 
   // Under an open card that needs something from the person: what is under way, Retake, and Add file as the fallback.
   function captureRow(card, open) {
@@ -339,7 +342,7 @@ function mount(root, ctx, mode) {
       h("div", { class: "sb-say" }, input, h("button", { class: "btn", type: "button", disabled: sending, onclick: () => send() }, sending ? "Sending…" : "Send", h("kbd", {}, "⌘↵"))));
   }
 
-  const shell = { top: h("header", { class: "sb-top" }), status: h("p", { class: "sb-status", role: "status" }), strip: h("div", { class: "sb-strip" }), side: h("div", { class: "sb-side" }), main: null, order: "" };
+  const shell = { top: h("header", { class: "sb-top" }), status: h("p", { class: "sb-status", role: "status" }), done: h("p", { class: "sb-done", role: "status", hidden: true }, "Everything is captured."), strip: h("div", { class: "sb-strip" }), side: h("div", { class: "sb-side" }), main: null, order: "" };
   // The whole planned video beside the cards (on a phone, above them behind a bar): the live player, reloaded when the plan changes.
   shell.whole = h("aside", { class: "sb-whole" });
   shell.wholeBar = h("button", { class: "sb-whole-bar", type: "button", "aria-expanded": "false", onclick: () => { wholeOpen = !wholeOpen; paint(); } });
@@ -354,7 +357,7 @@ function mount(root, ctx, mode) {
   shell.lanes = h("div", { class: "dr-lanes" });
   shell.screen = h("div", { class: "dr-screen" }, player);
   shell.stage = h("div", { class: "dr-stage" }, h("div", { class: "dr-watch" }, shell.screen, shell.contents), shell.lanes);
-  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, shell.status, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, draft ? shell.stage : shell.strip), draft ? shell.side : shell.whole));
+  shell.main = h("main", { class: `sb${draft ? " dr" : ""}` }, shell.top, shell.status, h("div", { class: "sb-body" }, h("section", { class: "sb-scenes" }, draft ? shell.stage : [shell.done, shell.strip]), draft ? shell.side : shell.whole));
   let length = 1, arrived = null;
   const moveHead = () => { shell.head.style.left = `${Math.min(100, (player.currentTime / length) * 100)}%`; };
   player.addEventListener("timeupdate", moveHead);
@@ -474,12 +477,16 @@ function mount(root, ctx, mode) {
       : step.step === "approve" ? () => approve("draft") : () => approve("storyboard");
     const stage = (label, on, onclick, enabled = true) => h("button", { class: "sb-stage", type: "button", "aria-current": on ? "step" : null, disabled: !enabled, onclick }, label);
     const view = (name, label) => h("button", { class: "sb-view", type: "button", title: label, "aria-label": label, "aria-pressed": String(layout === name), onclick: () => { layout = name; try { localStorage.setItem(LAYOUT_KEY, name); } catch { /* not remembered */ } paint(); } }, icon(name));
+    const todo = filter();
+    // Shown while there is something to capture, and while it is on, so it can always be turned off.
+    const todoButton = !draft && (todo.left || todoOnly) ? h("div", { class: "sb-views" }, h("button", { class: "sb-view sb-todo", type: "button", "aria-pressed": String(todoOnly), onclick: () => { todoOnly = !todoOnly; remember({ todo: todoOnly }); paint(); } }, `To capture (${todo.left})`)) : null;
     shell.top.replaceChildren(...[
       h("h1", { class: "sb-title" }, video.title),
       h("nav", { class: "sb-stages", "aria-label": "Stage" }, stage("Storyboard", !draft, () => ctx.setView("storyboard", { video: video.id })), h("span", { "aria-hidden": "true" }, "·"),
         stage("Review", draft, () => (state.single ? location.assign(`/review?p=${encodeURIComponent(ctx.key)}`) : ctx.setView("draft", { video: video.id })), Boolean(state.latest))),
       timesLine(state.timings),
       draft ? null : h("div", { class: "sb-views" }, view("grid", "Grid"), view("list", "List")),
+      todoButton,
       draft ? null : extras(agent, film),
       h("button", { class: "btn primary", type: "button", disabled: step.disabled, onclick: go }, step.label, step.disabled ? null : h("kbd", {}, "⇧↵"))].filter(Boolean));
     if (draft) {
@@ -491,6 +498,8 @@ function mount(root, ctx, mode) {
       const cards = list.map((scene, index) => card(scene, index, format)), order = list.map((scene) => scene.id).join("|");
       for (const sceneId of [...frames.keys()]) if (!list.some((scene) => scene.id === sceneId)) frames.delete(sceneId);
       if (order !== shell.order) { shell.strip.replaceChildren(...cards); shell.order = order; }
+      list.forEach((scene, index) => { cards[index].hidden = !todo.shows(scene.card); });
+      shell.done.hidden = !(todoOnly && !todo.left);
       paintWhole();
     }
     if (typing && root.contains(typing)) { typing.focus(); typing.setSelectionRange(...caret); }
@@ -516,7 +525,7 @@ function mount(root, ctx, mode) {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); root.querySelector(".sb-top .btn.primary:not(:disabled)")?.click(); return; }
     if (draft && event.key === " " && event.target.tagName !== "BUTTON") { event.preventDefault(); if (player.paused) player.play().catch(() => {}); else player.pause(); return; }
-    const list = scenes(), at = list.findIndex((scene) => scene.id === selected);
+    const list = scenes().filter((scene) => draft || filter().shows(scene.card)), at = list.findIndex((scene) => scene.id === selected);
     if (event.key === "c" || event.key === "C") { event.preventDefault(); return void boxOf(selected)?.focus(); }
     if (event.key === "Escape" && !draft && selected) { stopAll(); selected = null; remember({ selected: null }); paint(); return; }
     if (event.key === "ArrowRight" && at < list.length - 1) select(list[at + 1].id);
