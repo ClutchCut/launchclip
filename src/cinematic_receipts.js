@@ -1,3 +1,5 @@
+import { hookErrors } from "@launchclip/core/hook.mjs";
+
 // Minimal schemas for the two creative receipts a subscription-authored
 // cinematic project keeps beside its storyboard, checked by
 // `launchclip cinematic-check`:
@@ -16,11 +18,13 @@ export const CONCEPT_COUNT = 5;
 // The tournament criteria (0-10 each) and their weights.
 // Weights sum to 100. angle_freshness (how far the angle is from the crowded
 // version, ANGLE.json) and share_strength (whether the share line gives a
-// viewer a reason to send it) came with the skeleton library.
+// viewer a reason to send it) came with the skeleton library; agreement (the
+// picked three-part hook's visual, line and words point at one thing,
+// kit/core/hook.mjs) with the formats catalogue.
 export const CONCEPT_CRITERIA = Object.freeze({
-  scroll_stop: 14, promise_clarity: 7, audience_fit: 6, causality: 8, grounded_proof: 10,
-  visual_originality: 14, motion_potential: 8, sound_potential: 4, feasibility: 7,
-  angle_freshness: 12, share_strength: 10
+  scroll_stop: 12, promise_clarity: 7, audience_fit: 6, causality: 8, grounded_proof: 10,
+  visual_originality: 12, motion_potential: 8, sound_potential: 3, feasibility: 7,
+  angle_freshness: 12, share_strength: 10, agreement: 5
 });
 export const CONCEPT_PENALTIES = Object.freeze({ genericism: 0.8, slideshow_risk: 1.0, unsupported_clickbait: 1.5 });
 
@@ -75,6 +79,8 @@ export function validateConceptsReceipt(value) {
     if (concept.penalties === undefined) warnings.push(`${where}.penalties is missing ({genericism, slideshow_risk, unsupported_clickbait})`);
     if (concept.total === undefined) warnings.push(`${where}.total is missing (the weighted score minus penalties)`);
     if (typeof concept.chosen !== "boolean") warnings.push(`${where}.chosen should be true or false`);
+    if (concept.hook_parts === undefined) { if (concept.chosen === true) warnings.push(`${where}.hook_parts is missing: the picked three-part hook {visual, spoken, text, agree}`); }
+    else for (const message of hookErrors(concept.hook_parts)) warnings.push(`${where}.${message.replace(/^hook/, "hook_parts")}`);
     if (nonEmpty(concept.hook) && wordCount(concept.hook) > 18) warnings.push(`${where}.hook is ${wordCount(concept.hook)} words; keep the spoken hook to 18 or fewer`);
   }
   const chosen = concepts.filter((concept) => isObject(concept) && concept.chosen === true);

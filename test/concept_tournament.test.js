@@ -1,3 +1,4 @@
+import { fakeHookOptions } from "./helpers/concept_fakes.js";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -101,6 +102,7 @@ function sampleConcepts() {
       id: `concept-${index + 1}`,
       title: `Concept ${index + 1}`,
       hook: { spoken_line: `This workflow hides result ${index + 1}.`, open_loop: "What changes?", proof_tease: "Watch the proof move.", promised_payoff: "A memorable causal explanation." },
+      hook_options: fakeHookOptions(index + 1),
       audience_tension: "Launch videos become slides.",
       thesis: "One evolving world carries the idea.",
       narrative_engine: engine,
@@ -117,7 +119,8 @@ function sampleJudgment() {
     schema_version: CINEMATIC_CONCEPT_JUDGMENT_VERSION,
     evaluations: [9, 8, 7, 6, 5].map((value, index) => ({
       candidate_id: `concept-${index + 1}`,
-      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value },
+      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value, agreement: value },
+      hook_pick: 0,
       penalties: { genericism: 0, slideshow_risk: 0, clickbait_or_unsupported: 0 },
       rationale: `Concept ${index + 1} score rationale.`,
       required_improvements: ["Make proof immediate."]

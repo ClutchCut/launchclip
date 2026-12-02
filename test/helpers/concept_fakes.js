@@ -14,6 +14,7 @@ export function fakeConcepts() {
       id: `concept-${index + 1}`,
       title: `The ledger that closes itself ${index + 1}`,
       hook: { spoken_line: `Payouts hide mismatch number ${index + 1}.`, open_loop: "Where does the money go?", proof_tease: "Watch one payout find its invoice.", promised_payoff: "Books that close themselves." },
+      hook_options: fakeHookOptions(index + 1),
       audience_tension: "Month end is a hunt for missing money.",
       thesis: "Every payout has one invoice, and the product finds it.",
       narrative_engine: engine,
@@ -25,12 +26,22 @@ export function fakeConcepts() {
   };
 }
 
+/** Three three-part hooks (kit/core/hook.mjs) that agree: the words, the line and the image all name the payout. */
+export function fakeHookOptions(n = 1) {
+  return [
+    { visual: { kind: "subject-motion", describe: `Crash zoom onto payout ${n} sliding off the ledger` }, spoken: { kind: "curiosity-gap", line: `One payout ${n} never reaches your books.` }, text: { kind: "claim", words: "The payout that vanishes" }, agree: "the missing payout" },
+    { visual: { kind: "the-thing-itself", describe: `Payout ${n} pinned beside its invoice` }, spoken: { kind: "personal-stake", line: `Your payouts ${n} hide a mismatch you pay for.` }, text: { kind: "question", words: "Where did this payout go?" }, agree: "the payout that does not match" },
+    { visual: { kind: "unusual-image", describe: `A ledger page eating payout ${n}` }, spoken: { kind: "bold-claim", line: `Month end payouts ${n} are lost in plain sight.` }, text: { kind: "label", words: "Lost payouts" }, agree: "payouts lost at month end" }
+  ];
+}
+
 export function fakeJudgment() {
   return {
     schema_version: CINEMATIC_CONCEPT_JUDGMENT_VERSION,
     evaluations: [6, 9, 7, 5, 4].map((value, index) => ({
       candidate_id: `concept-${index + 1}`,
-      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value },
+      scores: { scroll_stop: value, promise_clarity: value, audience_fit: value, causality: value, proof: value, visual_originality: value, motion: value, sound: value, feasibility: value, agreement: value },
+      hook_pick: 1,
       penalties: { genericism: 0, slideshow_risk: 0, clickbait_or_unsupported: 0 },
       rationale: `Concept ${index + 1} rationale.`,
       required_improvements: ["Show the proof sooner."]
