@@ -129,7 +129,9 @@ async function findFolders(workspace, wanted) {
     if (!left) return;
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       // Hidden folders are skipped, except .launchclip, where an agent makes a video (.launchclip/agent-<slug>).
-      if (!entry.isDirectory() || (entry.name.startsWith(".") && entry.name !== ".launchclip") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
+      // A folder linked into .launchclip (another agent's video joining this studio, src/studio/running.js) is followed too.
+      const linkedIn = entry.isSymbolicLink() && path.basename(dir) === ".launchclip" && (await stat(path.join(dir, entry.name)).catch(() => null))?.isDirectory();
+      if (!(entry.isDirectory() || linkedIn) || (entry.name.startsWith(".") && entry.name !== ".launchclip") || ["node_modules", "renders", "assets", SHOTS_DIR].includes(entry.name) || (budget -= 1) < 0) continue;
       await walk(path.join(dir, entry.name), left - 1);
     }
   };

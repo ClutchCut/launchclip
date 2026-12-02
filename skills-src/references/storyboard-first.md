@@ -106,11 +106,11 @@ render, a repair re-renders only the scene it touches:
 
 ## The studio
 
-- `launchclip studio .` serves the folder the person makes videos in. A
-  studio may already run on 4400 for another folder: check
-  `curl -s http://127.0.0.1:4400/api/projects` (its `workspace`), and start a
-  new one when it is not this folder; it takes the next free port and prints
-  its address.
+- One studio per machine. `launchclip studio <project>` (in the background)
+  joins the studio already running, whatever folder it serves: a project
+  outside that folder is linked into it, and the command prints the links to
+  open. Only when none is running does it start one. Never pass `--port` or
+  `--separate` to get a studio of your own: the person keeps one tab.
 - The link: `<studio address>shoot?b=<project path relative to the folder,
   URL-encoded>&view=storyboard&v=video`, for example
   `…/shoot?b=.launchclip%2Fagent-compound-interest&view=storyboard&v=video`
