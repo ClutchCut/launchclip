@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { remotionBundleDir, remotionMemoryOptions, renderRemotionSegments, renderRemotionStills } from "../src/renderers/remotion_segments.js";
+import { remotionBundleDir, remotionMemoryOptions, renderRemotionSegments, renderRemotionStills, segmentLanes } from "../src/renderers/remotion_segments.js";
 
 // A stubbed @remotion/renderer that records what each call receives, and a
 // bundle already in place so nothing is bundled.
@@ -54,4 +54,35 @@ test("stills take the same cache budget, measured from the machine by default", 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("segments render two at a time, splitting the tabs and the cache, with results in segment order", async () => {
+  const { root, args, calls, renderer } = await fixture();
+  let running = 0, most = 0;
+  renderer.renderMedia = async (options) => {
+    calls.push(["renderMedia", options]);
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, options.frameRange[0] === 0 ? 20 : 1));
+    running -= 1;
+  };
+  try {
+    const memory = { offthreadVideoCacheSizeInBytes: 1000 };
+    const segments = [0, 30, 60].map((start) => ({ startFrame: start, endFrame: start + 30, output: path.join(root, "out", `${start}.mov`) }));
+    const { segments: results } = await renderRemotionSegments({ ...args, props: {}, segments, concurrency: 5, memory, renderer });
+    assert.equal(most, 2);
+    const media = calls.filter(([name]) => name === "renderMedia").map(([, options]) => options);
+    assert.deepEqual(media.map((options) => options.concurrency), [3, 3, 3]);
+    assert.deepEqual(media.map((options) => options.offthreadVideoCacheSizeInBytes), [500, 500, 500]);
+    assert.deepEqual(results.map((result) => result.output), segments.map((segment) => segment.output));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("segment lanes: two with four or more tabs, one below or when Remotion picks", () => {
+  assert.deepEqual(segmentLanes(18, 5), { lanes: 2, tabs: 3 });
+  assert.deepEqual(segmentLanes(18, 3), { lanes: 1, tabs: 3 });
+  assert.deepEqual(segmentLanes(1, 8), { lanes: 1, tabs: 8 });
+  assert.deepEqual(segmentLanes(18, "auto"), { lanes: 1, tabs: "auto" });
+  assert.deepEqual(segmentLanes(18, null), { lanes: 1, tabs: null });
 });
