@@ -41,6 +41,46 @@ async function currentPreview(project, adapters) {
   return { dir, format: manifest.format };
 }
 
+/**
+ * Runs in the page: each <video> clip is put at the media time the composition shows at t (as the renderer's
+ * runtime and the preview player do: data-media-start + (t - data-start) × data-playback-rate, held at the file's
+ * end) and hidden outside its own stretch; resolves once every clip on screen has decoded that frame.
+ */
+export function seekVideos(t) {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const seek = (el, target) => {
+    // The frame callback is asked for before the seek: once the seek is done its frame may already be presented.
+    const presented = el.requestVideoFrameCallback ? new Promise((resolve) => el.requestVideoFrameCallback(resolve)) : null;
+    const seeked = new Promise((resolve) => { el.addEventListener("seeked", resolve, { once: true }); el.addEventListener("error", resolve, { once: true }); });
+    el.pause();
+    el.currentTime = target;
+    // A clip the page does not draw (transparent at t) presents no frame, so that wait is short.
+    return Promise.race([seeked, wait(5000)]).then(() => presented && el.readyState >= 2 ? Promise.race([presented, wait(300)]) : null);
+  };
+  const loaded = (el) => (el.readyState >= 1 ? null : new Promise((resolve) => {
+    el.preload = "auto";
+    el.addEventListener("loadedmetadata", resolve, { once: true });
+    el.addEventListener("error", resolve, { once: true });
+    setTimeout(resolve, 5000);
+  }));
+  const clips = [...document.querySelectorAll("video[data-start]")].map((el) => {
+    const start = Number(el.dataset.start) || 0;
+    const duration = Number(el.dataset.duration) || Infinity;
+    const local = t - start;
+    return { el, local, on: local >= 0 && local < duration };
+  });
+  for (const { el, on } of clips) el.style.visibility = on ? "" : "hidden";
+  const shown = clips.filter((clip) => clip.on);
+  return Promise.all(shown.map(({ el }) => loaded(el))).then(() => Promise.all(shown.map(({ el, local }) => {
+    const rate = Number(el.dataset.playbackRate) > 0 ? Number(el.dataset.playbackRate) : 1;
+    const want = (Number(el.dataset.playbackStart ?? el.dataset.mediaStart) || 0) + local * rate;
+    const end = el.duration > 0.1 ? el.duration - 0.05 : Infinity;
+    const target = Math.min(want, end);
+    // A clip already at that frame (the same scene in two stills) needs no seek.
+    return Math.abs(el.currentTime - target) > 0.001 || el.seeking ? seek(el, target) : null;
+  })));
+}
+
 /** The real capture: Chromium on the compiled page. → [{t, png: Buffer}] and, for a sheet, the sheet's bytes. */
 async function captureFrames({ dir, format, times, width, sheet }) {
   const { chromiumSearch, loadPlaywright } = await import("./demo/record.js");
@@ -60,6 +100,7 @@ async function captureFrames({ dir, format, times, width, sheet }) {
     for (const t of times) {
       // The timeline is set, not returned: a returned timeline would be copied out of the page.
       await page.evaluate((at) => { Object.values(window.__timelines)[0].time(at); }, t);
+      await page.evaluate(seekVideos, t);
       frames.push({ t, png: await page.screenshot({ type: "png", timeout: 15000 }) });
     }
     if (!sheet) return { frames };
