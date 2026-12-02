@@ -1743,6 +1743,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip layouts [--json]
   ```
 
+- `measure`: Measure a storyboard's pace from a fast silent render at a fifth of the size: still frames, longest still, camera moves, big changes and the render pace check, against its editing style's targets. Iterate with this; finish makes the video once. Exits 1 when it fails.
+
+  ```text
+  launchclip measure <project> [--renderer remotion|hyperframes] [--json]
+  ```
+
 - `module fit`: Measure one module's params against the frame and report what fits.
 
   ```text
