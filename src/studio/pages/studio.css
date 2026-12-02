@@ -30,7 +30,8 @@ body.full { --side: 0px; } body.full .sidebar, body.full .side-top { display: no
 .sidebar small { display: block; margin: 8px 8px 2px; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar nav a, .sidebar .foot > a, .sidebar .foot summary { display: grid; width: 100%; padding: 6px 8px; border: 0; border-radius: 7px; background: none; color: var(--dim); text-align: left; text-decoration: none; }
 .sidebar nav a span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar nav a em { font-style: normal; font-size: 12.5px; } .sidebar nav a em.good { color: var(--good); }
+.sidebar nav a em { font-style: normal; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sidebar nav a em .side-facts { color: inherit; white-space: nowrap; } .sidebar nav a em .shape { display: inline-flex; vertical-align: -2px; margin-right: 4px; } .sidebar nav a em svg { width: 13px; height: 13px; } .sidebar nav a em.good { color: var(--good); }
 .sidebar nav a:hover, .sidebar .foot > a:hover, .sidebar .foot summary:hover, .sidebar a[aria-current] { background: var(--raised); }
 .sidebar a[aria-current] { box-shadow: inset 2px 0 var(--accent); }
 .sidebar .foot { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); }

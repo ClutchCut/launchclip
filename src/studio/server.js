@@ -409,7 +409,10 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
           const approved = notes.notes.some((note) => note.mark === "approve" && !note.scene && String(note.note).startsWith("Draft approved"));
           // planned: when its storyboard became playable, so a video waiting for approval is found before older renders.
           const planned = await stat(path.join(dir, "PLAYER-MANIFEST.json")).then((info) => info.mtime.toISOString(), () => null);
-          return { key, name: projectName(key, dir), latest: files[0] ?? null, planned, drafts: files.length, approved, open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
+          // Its size and length for the sidebar, as the storyboard says them; null when it does not.
+          const format = await readFile(path.join(dir, "storyboard.json"), "utf8").then((text) => JSON.parse(text)?.format ?? {}, () => ({}));
+          const given = (value) => (Number.isFinite(value) && value > 0 ? value : null);
+          return { key, name: projectName(key, dir), latest: files[0] ?? null, planned, drafts: files.length, approved, width: given(format.width), height: given(format.height), seconds: given(format.duration), open: notes.notes.filter((note) => note.status === "open").length, notes: notes.notes.length };
         })) });
       }
       if (route === "/api/project") {

@@ -82,7 +82,7 @@ export async function blockOverview(block, options = {}) {
   // The next thing to do: the first step that is not done and has something to press.
   const next = steps.find((step) => !step.done && step.action && !step.action.quiet)?.id ?? null;
   return {
-    key: options.key ?? ".", title: plan.title, error: null,
+    key: options.key ?? ".", title: plan.title, aspect: sheet.aspect ?? null, error: null,
     summary: `${plural(sheet.videos.length, "video")}${filmedVideos.length ? ` · ${filmedVideos.length} to film` : ""}${sheet.videos.length - filmedVideos.length ? ` · ${sheet.videos.length - filmedVideos.length} faceless` : ""}`,
     steps, next, videos,
     make: need ? { ready: ready.map((video) => video.id), bytes: need.bytes, free_bytes: free, fits: free === null || free >= need.bytes, line: `Needs about ${gb(need.bytes)} GB free.${free === null ? "" : ` You have ${gb(free)} GB.`}` } : null,
