@@ -21,7 +21,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "module", "subject", "story", "finish", "preview", "publish-manifest", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
+const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "cast", "bible", "handin", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "layouts", "module", "subject", "story", "finish", "preview", "publish-manifest", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -293,6 +293,23 @@ export async function runCli(argv, io = {}) {
         return;
       }
       result = report;
+    } else if (command === "edit-check") {
+      const { checkEditProject, formatEditReport } = await import("./edit_check.js");
+      const report = await checkEditProject(required(firstArg, "story project path"));
+      if (report.status === "failed") process.exitCode = 1;
+      if (!flags.json) {
+        stdout.write(formatEditReport(report));
+        return;
+      }
+      result = report;
+    } else if (command === "layouts") {
+      const { listEditingStyles } = await import("./editing_style.js");
+      const styles = await listEditingStyles();
+      if (!flags.json) {
+        stdout.write(styles.map((style) => `${style.id.padEnd(20)} ${(style.status ?? "").padEnd(8)} ${style.title}: ${style.definition}${style.aliases?.length ? ` (also: ${style.aliases.join(", ")})` : ""}`).join("\n") + "\n");
+        return;
+      }
+      result = styles;
     } else if (command === "layout-check") {
       const { checkLayoutProject, formatLayoutReport } = await import("./layout_check.js");
       const report = await checkLayoutProject(required(firstArg, "story project path"), { profile: flags.profile }, productionAdapters.layoutCheck);

@@ -66,8 +66,13 @@ into `storyboard.json`, then renders, checks and exports per destination
    [references/storyboard-modules.md](references/storyboard-modules.md):
    one catalogue module per scene, typed `in` transitions (the boundaries
    `cinematic-check` reads), and scene starts and hits anchored to narration
-   words (`word:<text>`). Pick one `motion.grammar` and, for travel, the world
-   camera. Check with `launchclip story validate` (it checks the map too),
+   words (`word:<text>`). Set `editing_style` first (`launchclip layouts`:
+   the one the person named, by title or alias, else the one that fits what
+   they have). It sets the pace, grammar, camera, background and sound, so
+   leave those to it; set `energy` only when asked for calmer. Pick one
+   `motion.grammar` it allows and, for travel, the world camera. Check with
+   `launchclip edit-check <project>` (the editing style's pace and spec; it
+   must pass), `launchclip story validate` (it checks the map too),
    `launchclip layout-check` and `launchclip finish <project> --plan-only`,
    which runs the direction and motion checks without rendering (they are in
    `plan.checks.gates` in `finish.json`). Also write `STORYBOARD.md`, `DESIGN.md` and

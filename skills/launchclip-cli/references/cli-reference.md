@@ -1731,6 +1731,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip layout-check <project> [--profile shorts|landscape] [--json]
   ```
 
+- `edit-check`: Check a storyboard against its editing style (storyboard.json editing_style): the style's pace, grammar, transitions and sound. Exits 1 when it fails.
+
+  ```text
+  launchclip edit-check <project> [--json]
+  ```
+
+- `layouts`: List the editing styles (kit/layouts): what each puts on screen, what it needs, and the names people call it.
+
+  ```text
+  launchclip layouts [--json]
+  ```
+
 - `module fit`: Measure one module's params against the frame and report what fits.
 
   ```text
