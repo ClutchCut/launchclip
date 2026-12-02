@@ -29,7 +29,7 @@ import { hookEventSeconds } from "./render_motion_analysis.js";
 import { bannedHold } from "@launchclip/core/treatment.mjs";
 import { frozenSpans, planEvents } from "./movement_guardrails.js";
 import { compareMeasures } from "@launchclip/core/profiles.mjs";
-import { SPEAKING_MODULES, storyBase } from "@launchclip/core/story.mjs";
+import { CUTOUT, SPEAKING_MODULES, storyBase, storySections } from "@launchclip/core/story.mjs";
 import { resolveModule } from "@launchclip/core/modules.mjs";
 import { wordVisemes } from "@launchclip/core/characters/acting.mjs";
 import { faceIntervalsFromProbe } from "./cadence_measures.js";
@@ -47,9 +47,6 @@ const PROTOTYPE_OVERRUN = 2;
 // bands are reported (advisory) but do not fail a gate. Run lengths and the
 // face rule are local and still do.
 export const PROTOTYPE_ADVISORY_MEASURES = Object.freeze(["coverage", "face_time"]);
-// A cutout presenter is on screen, dressed by the scenes behind, the whole way by design: above-band coverage and face time are advisory.
-const CUTOUT_ADVISORY = Object.freeze(["coverage", "face_time"]);
-const cutoutStory = (story) => (story?.layout?.id ?? story?.layout) === "cutout-presenter";
 
 /** The direction map beside the project's storyboard, or null. */
 export async function readProjectDirection(project) {
@@ -180,8 +177,9 @@ export function coverageGate({ resolved, words, map, profile, face = null, proto
   const outside = bands.filter((band) => band.status !== "inside" && COVERAGE_GATE_MEASURES.includes(band.measure));
   // hidden: the app's constraints hide the picture for ranges (src/constraints.js),
   // so coverage above the band and face time below it are forced, not chosen.
-  const cutout = cutoutStory(resolved);
-  const advisory = outside.filter((band) => (prototype && PROTOTYPE_ADVISORY_MEASURES.includes(band.measure)) || (hidden && ((band.measure === "coverage" && band.status === "above") || (band.measure === "face_time" && band.status === "below"))) || (cutout && CUTOUT_ADVISORY.includes(band.measure) && band.status === "above"));
+  // A cutout presenter is on screen with a scene behind them all the time, by design: coverage and face time above the band are its layout.
+  const cutout = isCutout(resolved);
+  const advisory = outside.filter((band) => (prototype && PROTOTYPE_ADVISORY_MEASURES.includes(band.measure)) || (hidden && ((band.measure === "coverage" && band.status === "above") || (band.measure === "face_time" && band.status === "below"))) || (cutout && ["coverage", "face_time"].includes(band.measure) && band.status === "above"));
   const failing = outside.filter((band) => !advisory.includes(band));
   const findings = qualityFindings(measures, profile);
   return {
@@ -347,6 +345,13 @@ function spokenLines(list, gap) {
   return out;
 }
 
+// A story whose presenter is cut out over the scenes for at least half its length.
+function isCutout(resolved) {
+  const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration);
+  const cut = storySections(resolved).filter((section) => section.layout === CUTOUT).reduce((sum, section) => sum + (section.end - section.start), 0);
+  return duration > 0 && cut / duration >= 0.5;
+}
+
 /**
  * Face: the face rule (no front scene over the face for more than 0.3 s,
  * from layout-check) and face time against the profile, over whatever face
@@ -361,9 +366,8 @@ export async function faceGate({ project, resolved, layout, profile, prototype =
   const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration);
   const findings = (layout?.findings ?? []).filter((finding) => finding.rule === "subject-face" && !(prototype && Number(finding.at) >= duration));
   const band = profile?.measures?.face_time ? compareMeasures({ face_time: measures.face_time }, profile)[0] : null;
-  const outside = band && band.status !== "inside" ? [band.detail] : [];
-  const advisoryOnly = prototype || (cutoutStory(resolved) && band?.status === "above");
-  const errors = [...findings.map((finding) => `${finding.ids.join(", ")} @${finding.at}s: ${finding.detail}`), ...(advisoryOnly ? [] : outside)];
+  const outside = band && band.status !== "inside" && !(band.status === "above" && isCutout(resolved)) ? [band.detail] : [];
+  const errors = [...findings.map((finding) => `${finding.ids.join(", ")} @${finding.at}s: ${finding.detail}`), ...(prototype ? [] : outside)];
   // With no head track, probe or matte the face rule had nothing to check:
   // say so instead of passing.
   const base = storyBase(resolved);
@@ -376,7 +380,7 @@ export async function faceGate({ project, resolved, layout, profile, prototype =
     ...(band ? { band: band.band, target: band.target } : {}),
     findings: findings.slice(0, 12),
     errors: errors.slice(0, 12),
-    ...(advisoryOnly && outside.length ? { advisory: outside } : {}),
+    ...(prototype && outside.length ? { advisory: outside } : {}),
     ...(data.note ? { note: data.note } : {})
   };
 }

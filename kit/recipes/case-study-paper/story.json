@@ -1,0 +1,1373 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "One text tripled a bike shop's repeat customers",
+  "editing_style": "paper-diorama",
+  "lane": "motion",
+  "skeleton": {
+    "id": "case-study",
+    "version": "2026-12"
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 26.9,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#e9e2d3",
+      "primary": "#1f6feb",
+      "accent": "#e8553d",
+      "ink": "#1d1b17",
+      "paper": "#fbf8f1"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 1.83
+      },
+      {
+        "at": 3.89
+      },
+      {
+        "at": 6.24
+      },
+      {
+        "at": 8.33
+      },
+      {
+        "at": 10.05
+      },
+      {
+        "at": 11.93
+      },
+      {
+        "at": 13.78
+      },
+      {
+        "at": 15.09
+      },
+      {
+        "at": 17.03
+      },
+      {
+        "at": 18.4
+      },
+      {
+        "at": 20.0
+      },
+      {
+        "at": 20.96
+      },
+      {
+        "at": 22.63
+      },
+      {
+        "at": 24.36
+      }
+    ],
+    "mode": "cuts"
+  },
+  "frame": {
+    "sources": [
+      {
+        "text": "An example shop; the figures are illustrative",
+        "scene": "p4"
+      }
+    ]
+  },
+  "cover": {
+    "text": "One text, 3× repeat customers",
+    "frame": 17.149
+  },
+  "scenes": [
+    {
+      "id": "p1",
+      "module": "ui-scene",
+      "start": 0,
+      "end": 3.838,
+      "energy": 3,
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "sheet",
+            "kind": "paper-sheet",
+            "rect": {
+              "x": 140,
+              "y": 420,
+              "width": 800,
+              "height": 880
+            },
+            "at": 0,
+            "enter": "cut",
+            "props": {
+              "title": "CASE STUDY",
+              "meta": [
+                "a corner bike shop",
+                "repeat customers"
+              ],
+              "flaps": 0,
+              "rules": 10
+            }
+          },
+          {
+            "id": "bike",
+            "kind": "cutout",
+            "rect": {
+              "x": 200,
+              "y": 800,
+              "width": 680,
+              "height": 420
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 160,
+            "props": {
+              "view": [
+                300,
+                180
+              ],
+              "parts": [
+                {
+                  "shape": "circle",
+                  "x": 70,
+                  "y": 120,
+                  "r": 48,
+                  "fill": "none",
+                  "weight": 10
+                },
+                {
+                  "shape": "circle",
+                  "x": 230,
+                  "y": 120,
+                  "r": 48,
+                  "fill": "none",
+                  "weight": 10
+                },
+                {
+                  "shape": "path",
+                  "d": "M70 120 L130 60 L200 60 L230 120 M130 60 L150 120 L200 60 M150 120 L70 120",
+                  "fill": "none",
+                  "weight": 10
+                },
+                {
+                  "shape": "rect",
+                  "x": 185,
+                  "y": 40,
+                  "width": 36,
+                  "height": 10,
+                  "fill": "accent"
+                },
+                {
+                  "shape": "rect",
+                  "x": 115,
+                  "y": 44,
+                  "width": 40,
+                  "height": 10,
+                  "fill": "ink"
+                }
+              ]
+            }
+          },
+          {
+            "id": "tag",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 290,
+              "width": 860,
+              "height": 120
+            },
+            "at": 0,
+            "enter": "cut",
+            "props": {
+              "text": "*3×* REPEAT CUSTOMERS",
+              "size": 60
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 0.975,
+          "event": "tripled",
+          "cue": "impact"
+        },
+        {
+          "at": 2.733,
+          "event": "text",
+          "cue": "notification"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "module": "ui-scene",
+      "start": 3.838,
+      "end": 6.188,
+      "energy": 2,
+      "in": {
+        "type": "pan",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "fold",
+            "kind": "paper-fold",
+            "rect": {
+              "x": 120,
+              "y": 640,
+              "width": 840,
+              "height": 520
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 80,
+            "props": {
+              "panels": [
+                {
+                  "title": "SALE",
+                  "value": "10",
+                  "bar": 1
+                },
+                {
+                  "title": "6 WEEKS",
+                  "value": "1",
+                  "bar": 0.1
+                },
+                {
+                  "title": "6 MONTHS",
+                  "value": "1",
+                  "bar": 0.1
+                }
+              ],
+              "openAt": 0.2
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 5.218,
+          "event": "vanished",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "p2b",
+      "module": "count-up",
+      "start": 6.188,
+      "end": 8.278,
+      "energy": 3,
+      "in": {
+        "type": "pull",
+        "dur": 0.5
+      },
+      "params": {
+        "value": 9,
+        "from": 0,
+        "suffix": " in 10",
+        "label": "never came back for a service",
+        "hit": "both",
+        "countAt": 0.1,
+        "countDuration": 0.5
+      },
+      "hits": [
+        {
+          "at": 6.52,
+          "event": "hit",
+          "cue": "thud"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "module": "ui-scene",
+      "start": 8.278,
+      "end": 11.882,
+      "energy": 3,
+      "in": {
+        "type": "pull",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "sheet3",
+            "kind": "paper-sheet",
+            "rect": {
+              "x": 160,
+              "y": 460,
+              "width": 760,
+              "height": 900
+            },
+            "at": 0,
+            "enter": "cut",
+            "props": {
+              "title": "THE MOVE",
+              "meta": [
+                "one text",
+                "6 weeks after the sale"
+              ],
+              "rules": 8
+            }
+          },
+          {
+            "id": "phone",
+            "kind": "cutout",
+            "rect": {
+              "x": 330,
+              "y": 700,
+              "width": 420,
+              "height": 620
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 180,
+            "props": {
+              "view": [
+                160,
+                280
+              ],
+              "parts": [
+                {
+                  "shape": "rect",
+                  "x": 10,
+                  "y": 10,
+                  "width": 140,
+                  "height": 260,
+                  "r": 22,
+                  "fill": "ink",
+                  "shade": {
+                    "kind": "lines",
+                    "from": 0.1,
+                    "to": 0.6,
+                    "dir": "x",
+                    "step": 10
+                  }
+                },
+                {
+                  "shape": "rect",
+                  "x": 22,
+                  "y": 40,
+                  "width": 116,
+                  "height": 200,
+                  "r": 8,
+                  "fill": "paper",
+                  "stroke": "none"
+                },
+                {
+                  "shape": "rect",
+                  "x": 32,
+                  "y": 70,
+                  "width": 96,
+                  "height": 56,
+                  "r": 14,
+                  "fill": "accent",
+                  "at": 0.9
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 9.103,
+          "event": "text",
+          "cue": "notification"
+        }
+      ]
+    },
+    {
+      "id": "p3b",
+      "module": "ui-scene",
+      "start": 11.882,
+      "end": 15.042,
+      "energy": 3,
+      "in": {
+        "type": "card-flip",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "phone3b",
+            "kind": "cutout",
+            "rect": {
+              "x": 300,
+              "y": 620,
+              "width": 480,
+              "height": 700
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 200,
+            "props": {
+              "view": [
+                160,
+                280
+              ],
+              "parts": [
+                {
+                  "shape": "rect",
+                  "x": 10,
+                  "y": 10,
+                  "width": 140,
+                  "height": 260,
+                  "r": 22,
+                  "fill": "ink",
+                  "shade": {
+                    "kind": "lines",
+                    "from": 0.1,
+                    "to": 0.6,
+                    "dir": "x",
+                    "step": 10
+                  }
+                },
+                {
+                  "shape": "rect",
+                  "x": 22,
+                  "y": 40,
+                  "width": 116,
+                  "height": 200,
+                  "r": 8,
+                  "fill": "paper",
+                  "stroke": "none"
+                },
+                {
+                  "shape": "rect",
+                  "x": 32,
+                  "y": 70,
+                  "width": 96,
+                  "height": 56,
+                  "r": 14,
+                  "fill": "accent",
+                  "at": 0.9
+                }
+              ]
+            }
+          },
+          {
+            "id": "msg",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 300,
+              "width": 860,
+              "height": 120
+            },
+            "at": 0.05,
+            "enter": "pop",
+            "props": {
+              "text": "BRAKE CHECK? *FREE* THIS WEEK",
+              "size": 46
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 11.882,
+          "event": "msg",
+          "cue": "pop"
+        },
+        {
+          "at": 13.983,
+          "event": "free",
+          "cue": "chime"
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "module": "count-up",
+      "start": 15.042,
+      "end": 18.352,
+      "energy": 3,
+      "in": {
+        "type": "card-flip",
+        "dur": 0.5
+      },
+      "params": {
+        "value": 3,
+        "from": 1,
+        "suffix": " in 10",
+        "label": "customers who came back",
+        "note": "example shop · illustrative",
+        "hit": "both",
+        "countAt": 1.69,
+        "countDuration": 0.6
+      },
+      "hits": [
+        {
+          "at": 17.032,
+          "event": "hit",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "module": "ui-scene",
+      "start": 18.352,
+      "end": 20.914,
+      "energy": 2,
+      "in": {
+        "type": "orbit",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "fold5",
+            "kind": "paper-fold",
+            "rect": {
+              "x": 160,
+              "y": 640,
+              "width": 760,
+              "height": 520
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 60,
+            "props": {
+              "panels": [
+                {
+                  "title": "CAME BACK",
+                  "value": "30",
+                  "bar": 0.6
+                },
+                {
+                  "title": "BOUGHT TOO",
+                  "value": "15",
+                  "bar": 0.3
+                }
+              ],
+              "openAt": 0.15
+            }
+          },
+          {
+            "id": "t5",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 300,
+              "width": 860,
+              "height": 120
+            },
+            "at": 0.465,
+            "enter": "pop",
+            "props": {
+              "text": "*HALF* BOUGHT WHILE WAITING",
+              "size": 50
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 18.485,
+          "event": "half",
+          "cue": "pop"
+        },
+        {
+          "at": 19.047,
+          "event": "bought",
+          "cue": "cash"
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "module": "ui-scene",
+      "start": 20.914,
+      "end": 22.577,
+      "energy": 3,
+      "in": {
+        "type": "pan",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "sheet6",
+            "kind": "paper-sheet",
+            "rect": {
+              "x": 140,
+              "y": 460,
+              "width": 800,
+              "height": 900
+            },
+            "at": 0,
+            "enter": "cut",
+            "props": {
+              "title": "THE LESSON",
+              "meta": [
+                "follow up on their clock"
+              ],
+              "rules": 10
+            }
+          },
+          {
+            "id": "l1",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 300,
+              "width": 860,
+              "height": 120
+            },
+            "at": 1.237,
+            "enter": "pop",
+            "props": {
+              "text": "WHEN *THEY* NEED YOU",
+              "size": 56
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 22.151,
+          "event": "they",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "p6b",
+      "module": "ui-scene",
+      "start": 22.577,
+      "end": 24.309,
+      "energy": 3,
+      "in": {
+        "type": "card-flip",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "sheet6b",
+            "kind": "paper-sheet",
+            "rect": {
+              "x": 140,
+              "y": 460,
+              "width": 800,
+              "height": 900
+            },
+            "at": 0,
+            "enter": "cut",
+            "props": {
+              "title": "NOT ON YOUR CLOCK",
+              "meta": [
+                "no sale-day blast",
+                "no monthly newsletter"
+              ],
+              "rules": 10
+            }
+          },
+          {
+            "id": "l3",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 300,
+              "width": 860,
+              "height": 120
+            },
+            "at": 0.05,
+            "enter": "pop",
+            "props": {
+              "text": "NOT WHEN *YOU* DO",
+              "size": 58
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 23.046,
+          "event": "not",
+          "cue": "tape-stop"
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "module": "ui-scene",
+      "start": 24.309,
+      "end": 26.9,
+      "energy": 3,
+      "in": {
+        "type": "pull",
+        "dur": 0.5
+      },
+      "params": {
+        "stage": {
+          "rig": {
+            "keys": [
+              {
+                "at": 0,
+                "rx": 58,
+                "ry": -16,
+                "scale": 0.9
+              },
+              {
+                "at": 0.55,
+                "rx": 6,
+                "ry": -10,
+                "scale": 1,
+                "ease": "back"
+              },
+              {
+                "at": 1.2,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 1.9,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 2.6,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 3.3,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 4.0,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              },
+              {
+                "at": 4.7,
+                "rx": 2,
+                "ry": -18,
+                "rz": -4,
+                "scale": 1.0
+              },
+              {
+                "at": 5.4,
+                "rx": 18,
+                "ry": 18,
+                "rz": 4,
+                "scale": 1.14
+              }
+            ]
+          }
+        },
+        "elements": [
+          {
+            "id": "phone7",
+            "kind": "cutout",
+            "rect": {
+              "x": 330,
+              "y": 620,
+              "width": 420,
+              "height": 620
+            },
+            "at": 0,
+            "enter": "cut",
+            "lift": 140,
+            "props": {
+              "view": [
+                160,
+                280
+              ],
+              "parts": [
+                {
+                  "shape": "rect",
+                  "x": 10,
+                  "y": 10,
+                  "width": 140,
+                  "height": 260,
+                  "r": 22,
+                  "fill": "ink",
+                  "shade": {
+                    "kind": "lines",
+                    "from": 0.1,
+                    "to": 0.6,
+                    "dir": "x",
+                    "step": 10
+                  }
+                },
+                {
+                  "shape": "rect",
+                  "x": 22,
+                  "y": 40,
+                  "width": 116,
+                  "height": 200,
+                  "r": 8,
+                  "fill": "paper",
+                  "stroke": "none"
+                },
+                {
+                  "shape": "rect",
+                  "x": 32,
+                  "y": 70,
+                  "width": 96,
+                  "height": 56,
+                  "r": 14,
+                  "fill": "accent",
+                  "at": 0.9
+                }
+              ]
+            }
+          },
+          {
+            "id": "q",
+            "kind": "torn-strip",
+            "screen": true,
+            "rect": {
+              "x": 110,
+              "y": 300,
+              "width": 860,
+              "height": 120
+            },
+            "at": 0.372,
+            "enter": "pop",
+            "props": {
+              "text": "YOUR *6-WEEK* TEXT?",
+              "size": 58
+            }
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 24.681,
+          "event": "six",
+          "cue": "pop"
+        }
+      ]
+    }
+  ],
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.0,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          2.4
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "notes": "Formats tab example: Case study × Paper diorama. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed ducked under the voice and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+}

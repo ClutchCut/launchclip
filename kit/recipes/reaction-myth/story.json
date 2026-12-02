@@ -1,0 +1,195 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Do you only use 10% of your brain?",
+  "lane": "footage-led",
+  "editing_style": "reaction",
+  "layout": {
+    "id": "cutout-presenter",
+    "share": 0.5
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 22.2,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0d1117",
+      "primary": "#ffd23f",
+      "accent": "#ff4d6d",
+      "ink": "#0d1117",
+      "paper": "#f5f5f0"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "scenes": [
+    {
+      "id": "clip",
+      "module": "reaction-clip",
+      "track": 1,
+      "start": 0,
+      "end": 22.2,
+      "params": {
+        "media": "assets/factclip.mp4",
+        "rights": "own",
+        "credit": "clip: a made-up fact account",
+        "pauses": [
+          {
+            "at": 0,
+            "until": 3.1
+          },
+          {
+            "at": 6.002,
+            "until": 8.433
+          },
+          {
+            "at": 11.144,
+            "until": 15.113
+          },
+          {
+            "at": 17.095,
+            "until": 22.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "hook",
+      "module": "kinetic-words",
+      "track": 2,
+      "start": 0,
+      "end": 3.1,
+      "layer": "front",
+      "params": {
+        "rect": {
+          "x": 80,
+          "y": 330,
+          "width": 860,
+          "height": 560
+        },
+        "words": [
+          {
+            "text": "This \"fact\"",
+            "at": 0.1
+          },
+          {
+            "text": "is EVERYWHERE",
+            "at": 0.95,
+            "emphasis": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "myth",
+      "module": "kinetic-words",
+      "track": 2,
+      "start": 6.002,
+      "end": 8.433,
+      "layer": "front",
+      "params": {
+        "rect": {
+          "x": 80,
+          "y": 330,
+          "width": 860,
+          "height": 560
+        },
+        "words": [
+          {
+            "text": "NOPE",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "movie myth",
+            "at": 1.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "scan",
+      "module": "count-up",
+      "track": 2,
+      "start": 11.144,
+      "end": 15.113,
+      "layer": "front",
+      "params": {
+        "rect": {
+          "x": 80,
+          "y": 330,
+          "width": 860,
+          "height": 560
+        },
+        "value": 100,
+        "suffix": "%",
+        "label": "lights up in a day",
+        "hit": "both",
+        "countAt": 0.3,
+        "countDuration": 1.4
+      }
+    },
+    {
+      "id": "end",
+      "module": "kinetic-words",
+      "track": 2,
+      "start": 17.095,
+      "end": 22.2,
+      "layer": "front",
+      "params": {
+        "rect": {
+          "x": 80,
+          "y": 330,
+          "width": 860,
+          "height": 560
+        },
+        "words": [
+          {
+            "text": "Even asleep",
+            "at": 0.1
+          },
+          {
+            "text": "it's working",
+            "at": 1.1
+          },
+          {
+            "text": "SKIP THE PILL",
+            "at": 3.35,
+            "emphasis": true
+          }
+        ]
+      }
+    }
+  ],
+  "base": {
+    "src": "assets/recording.mp4",
+    "fit": "cover",
+    "volume": 1,
+    "subject": {
+      "mattes": [
+        {
+          "src": "assets/subject/0.000-30.000.webm",
+          "in": 0,
+          "out": 30,
+          "info": "assets/subject/0.000-30.000.json",
+          "plate": "assets/subject/0.000-30.000.plate.jpg"
+        }
+      ]
+    }
+  },
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "color": "accent",
+      "speed": 2,
+      "intensity": 1
+    }
+  },
+  "notes": "Formats tab example: Reaction. example.mp4 is this story rendered by launchclip finish with a synthetic stand-in presenter, a LaunchClip-made clip to react to, the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration, media and captions left out). No paid calls."
+}
