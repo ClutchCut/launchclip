@@ -167,7 +167,7 @@ export function shootSheet(plan) {
   const setups = plan.setups.map((setup) => {
     const items = numbered.flatMap((video) => (video.scenes ?? []).map((scene, index) => ({ scene, n: index + 1, video })).filter(({ scene }) => scene.setup === setup.id).map(({ scene, n, video }) => ({
       key: `${video.id}/${scene.id}`, video: video.n, video_id: video.id, title: video.title, scene: n, scene_id: scene.id, slate: slateLine(video.n, n),
-      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, broll: scene.broll ?? []
+      lines: scene.lines, cue: scene.cue, framing: scene.framing, shot: scene.shot, seconds: scene.seconds, ...(scene.shows ? { shows: scene.shows } : {}), broll: scene.broll ?? []
     })));
     return { ...setup, items, seconds: items.reduce((sum, item) => sum + item.seconds, 0) };
   });
@@ -201,7 +201,7 @@ export function sheetMarkdown(sheet) {
   for (const [index, setup] of sheet.setups.entries()) {
     lines.push("", `## Setup ${index + 1}: ${setup.where}`, "", `- Light: ${setup.lighting}`, `- Camera: ${setup.camera}`, `- Sound: ${setup.audio}`, ...(setup.notes ? [`- Note: ${setup.notes}`] : []));
     for (const item of setup.items) {
-      lines.push("", `### "${item.slate}" · ${item.title}`, "", `${item.shot}, ${item.framing} · ${item.cue} · ${span(item.seconds)}`, "", ...item.lines.split(/\n+/).map((line) => `> ${line}`));
+      lines.push("", `### "${item.slate}" · ${item.title}`, "", `${item.shot}, ${item.framing} · ${item.cue} · ${span(item.seconds)}`, ...(item.shows ? ["", `On screen: ${item.shows}`] : []), "", ...item.lines.split(/\n+/).map((line) => `> ${line}`));
       for (const request of item.broll) lines.push("", `B-roll (${request.source}): ${request.what}, under "${request.under}"`);
     }
   }
