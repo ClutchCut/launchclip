@@ -46,7 +46,26 @@
         "playful",
         "editorial"
       ],
-      "feel": "snap",
+      "feel": {
+        "preset": "kinetic",
+        "ambient": {
+          "scale": [
+            1.02,
+            1.04
+          ],
+          "shift": 0.015,
+          "period": [
+            2,
+            3
+          ]
+        },
+        "kicks": {
+          "auto": true,
+          "scale": 1.12,
+          "gap": 1.6
+        },
+        "footage": true
+      },
       "camera": "cuts",
       "transitions": [
         "cut",
@@ -61,6 +80,17 @@
     "sound": {
       "sfx": "accents",
       "music": "house"
+    },
+    "render": {
+      "still_share": {
+        "max": 0.15
+      },
+      "longest_still": {
+        "max": 0.6
+      },
+      "camera_moves_per_min": {
+        "min": 8
+      }
     }
   }
 }

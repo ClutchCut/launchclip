@@ -211,6 +211,13 @@ and projected by `scripts/vendor-world.mjs`. The world-atlas licence text is
 kept at the top of that file. Natural Earth asks for no attribution; we credit
 it anyway.
 
+## Satellite footage (Formats example)
+
+`kit/recipes/before-after-faceless/assets/footage/` holds three short public
+domain clips of the Aral Sea from Wikimedia Commons: NASA Earth Observatory,
+NASA/Goddard Space Flight Center, and JPSS imagery by CSU/CIRA and
+NOAA/NESDIS, re-encoded. Sources are listed in that recipe's `PROVENANCE.md`.
+
 ## MathJax
 
 `src/math/mathjax-tex-svg.js` is MathJax 3.2.2 (<https://www.mathjax.org>),

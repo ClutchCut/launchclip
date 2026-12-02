@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "hidden-cost-talking",
+  "title": "What free apps really cost",
+  "pitch": "The price nobody mentions, said to camera, and the one fix.",
+  "format": "hidden-cost",
+  "layout": "talking-head",
+  "hook": {
+    "visual": "subject-motion",
+    "spoken": "curiosity-gap",
+    "text": "question"
+  },
+  "profile": "short-talking-head",
+  "aspect": "9:16",
+  "duration": 24,
+  "capture": [
+    "you, to camera, one take"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "what free apps really cost you"
+  }
+}

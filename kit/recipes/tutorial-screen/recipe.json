@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "tutorial-screen",
+  "title": "Find any video style in 3 steps",
+  "pitch": "A screen capture cut into numbered steps, each zoomed to the tap that matters.",
+  "format": "tutorial",
+  "layout": "screen-recording",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "personal-stake",
+    "text": "label"
+  },
+  "profile": "ui-explainer-reel",
+  "aspect": "9:16",
+  "duration": 26,
+  "capture": [
+    "a screen recording of the steps, one take"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "finding a video style in the LaunchClip studio"
+  }
+}
