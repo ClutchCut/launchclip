@@ -361,9 +361,8 @@ export function capturer(ctx, { changed }) {
       screen.src = api(`/shoot/take/${encodeURIComponent(item.take)}`, ctx.key);
       screen.onplaying = () => { if (!playing) playing = performance.now(); };
       recorder = new MediaRecorder(camera, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 3_000_000 });
-      // Each recorder keeps its own pieces: a stopped one still hands over its last piece after the next has begun (Next,
-      // Redo), and that piece at the head of the next recording made a file with no header, which could not be read.
-      const mine = (recorder.chunks = []);
+      // Each recording keeps its own pieces: a stopped one's last piece arrives after the next has begun, and must not open it.
+      const mine = recorder.chunks = [];
       recorder.ondataavailable = (event) => { if (event.data.size) mine.push(event.data); };
       recorder.onstart = () => { started = performance.now(); screen.currentTime = 0; screen.play().catch(() => {}); };
       recorder.start(1000);
@@ -371,9 +370,8 @@ export function capturer(ctx, { changed }) {
     // Stops this scene's voice; keep: send it with where in the screen it starts (negative: the camera started first).
     function finish(keep) {
       const done = recorder, item = items[index], at = started && playing ? (started - playing) / 1000 : 0;
-      const mine = done.chunks;
       done.onstop = () => {
-        const blob = new Blob(mine, { type: done.mimeType || "video/webm" });
+        const blob = new Blob(done.chunks, { type: done.mimeType || "video/webm" });
         if (keep && blob.size) sendCamera(item.take, blob, at).then(changed, report);
       };
       if (done.state !== "inactive") done.stop();
