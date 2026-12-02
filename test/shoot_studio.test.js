@@ -250,8 +250,13 @@ test("a browser's WebM recording is saved as an MP4 the edit reads, and a file t
   assert.deepEqual([video.codec_name, video.width, video.height, video.r_frame_rate, probe.streams.find((stream) => stream.codec_type === "audio").codec_name], ["h264", 320, 240, "30/1", "aac"]);
   const bad = await post("this is not a recording");
   assert.equal(bad.status, 422);
-  assert.match(bad.json.error, /the recording could not be read as video/);
-  assert.deepEqual(await readdir(path.join(block, "takes")), ["gate-s1-1.mp4"]);
+  assert.match(bad.json.error, /the recording could not be read as video.*kept as gate-s1-2\.unreadable-\d+\.webm/);
+  // The recording that could not be converted is kept as sent, never lost; no take is made from it.
+  const files = (await readdir(path.join(block, "takes"))).sort();
+  assert.equal(files.length, 2);
+  assert.equal(files[0], "gate-s1-1.mp4");
+  assert.match(files[1], /^gate-s1-2\.unreadable-\d+\.webm$/);
+  assert.equal(await readFile(path.join(block, "takes", files[1]), "utf8"), "this is not a recording");
 });
 
 test("the block home's routes: the overview, footage dropped on the page, and sorting and making as jobs, from the studio's own page only", async (t) => {

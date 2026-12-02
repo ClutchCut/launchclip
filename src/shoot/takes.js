@@ -266,7 +266,10 @@ async function receive(body, target, { extension, still = false, convert = toMp4
     if (!size) throw Object.assign(new Error("the take is empty"), { status: 400 });
     try { await (still ? rename(upload, target) : (convert ?? toMp4)(upload, target)); } catch (error) {
       await rm(target, { force: true });
-      throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)})`), { status: 422 });
+      // A recording that could not be converted is kept as sent, beside where it was going, so it can be looked at or saved by hand.
+      const kept = error.code === "ENOENT" ? null : target.replace(/\.[^.]+$/, `.unreadable-${Date.now()}${extension}`);
+      if (kept) await rename(upload, kept).catch(() => {});
+      throw Object.assign(new Error(error.code === "ENOENT" ? "FFmpeg is not installed, so the take could not be saved in a form the edit reads (launchclip doctor)" : `the recording could not be read as video (${String(error.stderr ?? error.message).trim().split("\n").at(-1).slice(0, 160)}); it is kept as ${path.basename(kept)}`), { status: 422 });
     }
   } finally { await rm(upload, { force: true }); }
 }
