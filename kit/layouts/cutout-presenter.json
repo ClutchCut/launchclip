@@ -40,7 +40,8 @@
     },
     "busyness": {
       "min_elements": 4,
-      "type_sizes": 3
+      "type_sizes": 3,
+      "background": "flow-field"
     },
     "motion": {
       "grammar": "snappy",
@@ -49,16 +50,32 @@
         "playful",
         "smooth"
       ],
-      "feel": "kinetic",
+      "feel": {
+        "preset": "kinetic",
+        "ambient": {
+          "scale": [
+            1.02,
+            1.04
+          ],
+          "shift": 0.015,
+          "period": [
+            2,
+            3
+          ]
+        },
+        "kicks": {
+          "auto": true,
+          "scale": 1.12,
+          "gap": 1.6
+        },
+        "footage": true
+      },
       "camera": "cuts",
       "transitions": [
         "whip",
         "push-blur",
         "zoom",
-        "slash-wipe",
-        "glitch-wipe",
-        "dot-wipe",
-        "light-leak"
+        "cut"
       ],
       "entrances": [
         "spring-scale-in",
@@ -71,6 +88,17 @@
     "sound": {
       "sfx": "every-hit",
       "music": "house"
+    },
+    "render": {
+      "still_share": {
+        "max": 0.15
+      },
+      "longest_still": {
+        "max": 0.7
+      },
+      "big_changes_per_second": {
+        "min": 0.3
+      }
     }
   }
 }

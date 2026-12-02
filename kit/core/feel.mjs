@@ -37,7 +37,9 @@
 // carry and pin elements across still cuts by default; snap is about hard
 // jumps and leaves it off. An explicit story.motion.flow wins.
 // Footage-led stories (a base recording) keep their own camera: the feel's
-// ambient camera and kicks are off there; its grammar still applies.
+// ambient camera and kicks are off there; its grammar still applies. With
+// motion.feel.footage: true the feel's camera moves the recording, the
+// cut-out and the scenes together (the captions stay put), as in motion lanes.
 
 import { springEase } from './motion.mjs';
 
@@ -117,7 +119,8 @@ export function feelErrors(value, path = 'motion.feel') {
   if (typeof value === 'string') return FEEL_NAMES.includes(value) ? [] : [`${path} must be one of ${FEEL_NAMES.join(', ')} or {preset, ...overrides}`];
   if (!isObject(value)) return [`${path} must be a feel name or {preset, ...overrides}`];
   const errors = [];
-  for (const key of Object.keys(value)) if (!['preset', 'ambient', 'kicks', 'spring'].includes(key)) errors.push(`${path}.${key} is not supported (allowed: preset, ambient, kicks, spring)`);
+  for (const key of Object.keys(value)) if (!['preset', 'ambient', 'kicks', 'spring', 'footage'].includes(key)) errors.push(`${path}.${key} is not supported (allowed: preset, ambient, kicks, spring, footage)`);
+  if (value.footage !== undefined && typeof value.footage !== 'boolean') errors.push(`${path}.footage must be true or false`);
   if (value.preset !== undefined && !FEEL_NAMES.includes(value.preset)) errors.push(`${path}.preset must be one of ${FEEL_NAMES.join(', ')}`);
   const ambient = value.ambient;
   if (ambient !== undefined && ambient !== false) {
@@ -168,7 +171,8 @@ export function kickErrors(value, path = 'camera.kicks') {
  * → {id, describe, base, ambient: {mode, scale, shift, period, hold?, move?} | null,
  *    kicks: {auto, scale, gap}, kick: {punch, settle, relax, relaxEase} | null
  *    (the preset's own kick timing), explicit: [{at, scale?, origin?}],
- *    spring, whip, dotWipe, camera: false when a base recording owns the camera}
+ *    spring, whip, dotWipe, camera: false when a base recording owns the camera
+ *    and the feel does not set footage: true}
  * Explicit camera.kicks alone turn on kicks with the kinetic defaults and no
  * ambient camera or grammar change.
  */
@@ -187,7 +191,7 @@ export function resolveFeel(story) {
   if (!named) kicks.auto = false;
   // A split screen moves as one frame (presenter, panel and seam), so its feel camera stays on over the recording.
   const split = story?.layout === 'split-screen' || story?.layout?.id === 'split-screen';
-  const camera = split || !(story?.lane === 'footage-led' || isObject(story?.base) || typeof story?.base === 'string');
+  const camera = own.footage === true || split || !(story?.lane === 'footage-led' || isObject(story?.base) || typeof story?.base === 'string');
   return {
     id: preset.id, describe: preset.describe, named, base: preset.base,
     ambient: ambient ? { mode: ambient.mode ?? 'drift', scale: [...ambient.scale], shift: ambient.shift, period: [...ambient.period], ...(ambient.mode === 'step' ? { hold: [...(ambient.hold ?? FEELS.snap.ambient.hold)], move: ambient.move ?? FEELS.snap.ambient.move, creep: ambient.creep ?? (preset.ambient.mode === 'step' ? preset.ambient.creep ?? 0 : 0) } : {}) } : null,

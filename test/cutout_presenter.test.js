@@ -127,6 +127,31 @@ test('HyperFrames: the cut-out mounts over the behind scenes with the room hidde
   assert.match(html, /tl\.set\('\.lc-subject-media', \{"filter":"drop-shadow\(/);
 });
 
+test('a cutout with ambient.background draws the story background under everything, and only then', async () => {
+  const {resolved} = await readProjectStory(EXAMPLE);
+  const plain = (await compileStoryToHyperFrames(resolved, {write: false, sourceDir: EXAMPLE})).html;
+  assert.doesNotMatch(plain, /lc-bg-cutout/);
+  const moving = {...resolved, ambient: {background: true}, background: {kind: 'flow-field'}};
+  const {html} = await compileStoryToHyperFrames(moving, {write: false, sourceDir: EXAMPLE});
+  assert.match(html, /<div id="lc-bg"[^>]*><div id="lc-bg-field-cutout"/);
+});
+
+test('motion.feel.footage moves the recording and the cut-out with the scenes; without it the recording keeps its camera', async () => {
+  const {resolved} = await readProjectStory(EXAMPLE);
+  const feel = {preset: 'kinetic', ambient: {scale: [1.04, 1.08], shift: 0.02, period: [2, 3]}};
+  const off = (await compileStoryToHyperFrames({...resolved, motion: {...resolved.motion, feel}}, {write: false, sourceDir: EXAMPLE})).html;
+  assert.doesNotMatch(off, /id="lc-feel"/);
+  const {html} = await compileStoryToHyperFrames({...resolved, motion: {...resolved.motion, feel: {...feel, footage: true}}}, {write: false, sourceDir: EXAMPLE});
+  assert.match(html, /<div id="lc-feel" class="lc-feel"><video id="lc-base-0"/);
+  assert.ok(html.indexOf('lc-subject-media') > html.indexOf('id="lc-feel"'));
+});
+
+test('camera.kicks on a footage story need motion.feel.footage', () => {
+  const kicks = {camera: {kicks: [{at: 1}]}};
+  assert.match(errors(story(kicks)), /footage-led stories keep their base camera/);
+  assert.doesNotMatch(errors(story({...kicks, motion: {feel: {preset: 'kinetic', footage: true}}})), /camera\.kicks/);
+});
+
 test('layout check: the example passes; a missing matte fails the cutout rule', async () => {
   const report = await checkLayoutProject(EXAMPLE);
   assert.equal(report.status, 'passed', JSON.stringify(report.findings));

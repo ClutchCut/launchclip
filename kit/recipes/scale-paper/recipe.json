@@ -1,0 +1,21 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "scale-paper",
+  "title": "How tall is a million sheets of paper?",
+  "pitch": "A stack of paper that grows from a desk to the edge of space.",
+  "format": "scale",
+  "layout": "paper-diorama",
+  "hook": {
+    "visual": "unusual-image",
+    "spoken": "curiosity-gap",
+    "text": "question"
+  },
+  "profile": "paper-diorama",
+  "aspect": "9:16",
+  "duration": 26,
+  "capture": [],
+  "example": {
+    "story": "story.json",
+    "topic": "how tall a million sheets of paper would stack"
+  }
+}

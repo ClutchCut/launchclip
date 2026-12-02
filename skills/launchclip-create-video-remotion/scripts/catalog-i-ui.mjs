@@ -492,6 +492,7 @@ function paperProps(check, kind, props, rect, path) {
         if (part.shade && !(Array.isArray(part.box) && part.box.length === 4)) check.fail(`${at}.box`, 'must be [x, y, width, height]: a shaded path needs the box its shading fills');
       }
       if (part.shape === 'text' && typeof part.text !== 'string') check.fail(`${at}.text`, 'must be text');
+      if (part.shape === 'rect' && !(Number.isFinite(part.width) && part.width > 0 && Number.isFinite(part.height) && part.height > 0)) check.fail(`${at}`, 'a rect needs width and height (view units)');
       if (part.shade && !['dots', 'lines'].includes(part.shade.kind)) check.fail(`${at}.shade.kind`, 'must be dots or lines');
     });
   }
@@ -505,6 +506,7 @@ function paperProps(check, kind, props, rect, path) {
     if (!Array.isArray(props.panels) || props.panels.length < 2 || props.panels.length > 12) check.fail(`${path}.props.panels`, 'must be 2–12 panels');
     if (rect.width / props.panels.length < 70) check.fail(`${path}.rect`, `gives each of its ${props.panels.length} panels ${Math.round(rect.width / props.panels.length)} px; a panel needs at least 70`);
   }
+  if (kind === 'paper-sheet' && props.meta !== undefined && !(Array.isArray(props.meta) && props.meta.every((line) => typeof line === 'string'))) check.fail(`${path}.props.meta`, 'must be a list of lines (strings)');
   if (kind === 'torn-strip') {
     const text = String(props.text ?? '').replace(/\*/g, '');
     const width = text.length * (props.size ?? 56) * 0.62;

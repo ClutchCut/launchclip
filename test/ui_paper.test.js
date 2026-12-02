@@ -71,11 +71,13 @@ test("the paper kinds refuse what they cannot draw", () => {
   const rect = { x: 100, y: 400, width: 400, height: 300 };
   bad({ kind: "cutout", rect, at: 0, props: { parts: [] } }, /non-empty array of shapes/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "star" }] } }, /shape must be one of|must be one of/);
+  bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "rect", x: 0, y: 0, w: 10, h: 10 }] } }, /needs width and height/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "path", d: "M0 0<script>" }] } }, /path commands/);
   bad({ kind: "cutout", rect, at: 0, props: { parts: [{ shape: "path", d: "M0 0 L9 9", shade: { kind: "dots" } }] } }, /needs the box/);
   bad({ kind: "limb", rect, at: 0, props: { path: [[0, 0]] } }, /at least two/);
   bad({ kind: "limb", rect, at: 0, props: { path: [[0, 0], [900, 10]] } }, /outside its rect/);
   bad({ kind: "paper-fold", rect, at: 0, props: { panels: [{ title: "A" }] } }, /2–12 panels/);
+  bad({ kind: "paper-sheet", rect: { x: 100, y: 400, width: 400, height: 400 }, at: 0, props: { title: "A", meta: "one line" } }, /list of lines/);
   bad({ kind: "torn-strip", rect: { x: 100, y: 400, width: 200, height: 60 }, at: 0, props: { text: "MUCH TOO LONG FOR THIS STRIP", size: 54 } }, /needs about/);
   assert.throws(() => resolve([cutout()], { rig: { keys: [] } }), /non-empty array/);
   assert.throws(() => resolve([cutout()], { rig: { keys: [{ at: 2 }, { at: 1 }] } }), /must not be before/);
