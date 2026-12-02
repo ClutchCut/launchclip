@@ -82,7 +82,7 @@ import { applyScoreSounds } from "./sfx/score_sounds.js";
 import { structureGate } from "./skeletons.js";
 import { hookGate } from "./short_form_checks.js";
 import { applyDensity, densityAmount, densityTyping, eventKey, familySource, kitLibrary, libraryFallbacks, resolveCueFile, resolveLibraries, unitHash, userLibraryDir } from "./sfx/library.js";
-import { AMBIENCE_BEDS, GENRE_SPECS, HISTORIC_SFX_FAMILIES, MUSIC_GENRES, SFX_FAMILY_NAMES, SOUND_PALETTES, TALLY_LANDS_AT, ambienceForWorld } from "@launchclip/core/sound/options.mjs";
+import { AMBIENCE_BEDS, HISTORIC_SFX_FAMILIES, MUSIC_GENRES, SFX_FAMILY_NAMES, SOUND_PALETTES, TALLY_LANDS_AT, ambienceForWorld } from "@launchclip/core/sound/options.mjs";
 import { musicChoice } from "@launchclip/core/sound/music.mjs";
 import { SONIFY_MODULES, chartNotes, renderSonification } from "@launchclip/core/sound/sonify.mjs";
 import { writeWavFile } from "./sfx/process.js";
@@ -1407,13 +1407,13 @@ const STAGES = [
       if (music.kind === "file" && !existsSync(path.join(ctx.project, music.file))) throw new Error(`audio.music file not found: ${music.file}`);
       const bed = music.kind === "none" ? null : { ...chooseBed(ctx.resolved, { ...music, bpm_range: audio.music_hints?.bpm_range }), ...(music.kind === "file" ? { file: music.file } : {}), ...(Number(music.volume) >= 0 && music.volume !== undefined ? { volume: Number(music.volume) } : {}) };
       // A genre (sound.music.genre) shapes the synth bed: the story's own
-      // bpm and key win, then the style's, then the energy tempo held inside
-      // the genre's range and a key the seed picks.
+      // bpm and key win, then the style's, then a tempo, key and progression
+      // the seed picks inside the genre's range. The seed joins the style's
+      // with this video's id, so two videos of one style get different beds.
       if (bed && music.kind === "synth" && sound.genre) {
-        const [low, high] = GENRE_SPECS[sound.genre].bpm;
-        const bpm = Number(music.bpm) > 0 ? Number(music.bpm) : sound.bpm ?? Math.round(Math.min(high, Math.max(low, bed.bpm)));
+        const bpm = Number(music.bpm) > 0 ? Number(music.bpm) : sound.bpm ?? undefined;
         const key = typeof music.key === "string" && music.key ? music.key : sound.key ?? undefined;
-        const picked = musicChoice({ genre: sound.genre, bpm, key, progression: sound.progression ?? undefined }, sound.seed);
+        const picked = musicChoice({ genre: sound.genre, bpm, key, progression: sound.progression ?? undefined }, `${sound.seed}|${storyId}`);
         Object.assign(bed, { bpm: picked.bpm, key: picked.key, genre: picked.genre, progression: picked.progression });
       }
       // The kit request: with a palette every used family renders in it from
