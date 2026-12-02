@@ -1,0 +1,23 @@
+{
+  "schema": "launchclip.recipe.v1",
+  "id": "saas-screen",
+  "title": "How LaunchClip works in 20 seconds",
+  "pitch": "A software tour: the app on screen, each step zoomed in with a callout and the cursor.",
+  "format": "breakdown",
+  "layout": "screen-recording",
+  "hook": {
+    "visual": "the-thing-itself",
+    "spoken": "bold-claim",
+    "text": "label"
+  },
+  "profile": "ui-explainer-reel",
+  "aspect": "9:16",
+  "duration": 24,
+  "capture": [
+    "a screen recording of the app, one take through the main flow"
+  ],
+  "example": {
+    "story": "story.json",
+    "topic": "how the LaunchClip studio works"
+  }
+}

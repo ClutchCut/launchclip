@@ -12,7 +12,7 @@ const JOB = path.join(import.meta.dirname, "fixtures", "queue", "job.mjs");
 
 async function queueEnv(slots = "render:2") {
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-queue-"));
-  return { ...process.env, LAUNCHCLIP_QUEUE: "on", LAUNCHCLIP_QUEUE_DIR: dir, LAUNCHCLIP_SLOTS: slots, LAUNCHCLIP_QUEUE_POLL_MS: "50" };
+  return { ...process.env, LAUNCHCLIP_QUEUE: "on", LAUNCHCLIP_QUEUE_DIR: dir, LAUNCHCLIP_SLOTS: slots, LAUNCHCLIP_QUEUE_POLL_MS: "50", LAUNCHCLIP_QUEUE_ADMIT: "off" };
 }
 
 // A real launchclip-like process holding a slot; resolves once it has it

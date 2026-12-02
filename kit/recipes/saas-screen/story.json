@@ -1,0 +1,548 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "How LaunchClip works in 20 seconds",
+  "lane": "motion",
+  "editing_style": "screen-recording",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 26
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0e0f12",
+      "primary": "#ffb020",
+      "accent": "#7cf29a",
+      "ink": "#0e0f12",
+      "paper": "#f4f2ee"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "motion": {
+    "grammar": "snappy",
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.04,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          3
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    },
+    "blur": {
+      "samples": 6,
+      "shutter": 1.5
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "module": "clip",
+      "start": 0,
+      "end": 1.9,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 29.5
+        },
+        "move": "push-in",
+        "zoom": 0.15,
+        "callouts": [
+          {
+            "text": "How LaunchClip works",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.5,
+          "y": 0.25
+        }
+      },
+      "hits": [
+        {
+          "at": 1.37,
+          "event": "pop"
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "module": "clip",
+      "start": 1.9,
+      "end": 3.7,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 31.6
+        },
+        "move": "push-in",
+        "zoom": 0.12,
+        "callouts": [
+          {
+            "text": "All on your machine",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.5,
+          "y": 0.4
+        }
+      },
+      "hits": [
+        {
+          "at": 2.83,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "modules",
+      "module": "clip",
+      "start": 3.7,
+      "end": 5.7,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 12.4
+        },
+        "move": "push-in",
+        "zoom": 0.14,
+        "callouts": [
+          {
+            "text": "Modules",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.35,
+          "y": 0.15
+        }
+      },
+      "hits": [
+        {
+          "at": 4.931,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "blocks",
+      "module": "clip",
+      "start": 5.7,
+      "end": 7.7,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 15.2
+        },
+        "move": "push-in",
+        "zoom": 0.15,
+        "callouts": [
+          {
+            "text": "Titles · charts · captions",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 5.881,
+          "event": "pop"
+        },
+        {
+          "at": 6.416,
+          "event": "pop"
+        },
+        {
+          "at": 6.841,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "cast",
+      "module": "clip",
+      "start": 7.7,
+      "end": 9.8,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 20.6
+        },
+        "move": "push-in",
+        "zoom": 0.15,
+        "callouts": [
+          {
+            "text": "Pick a cast",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.45,
+          "y": 0.45
+        }
+      },
+      "hits": [
+        {
+          "at": 8.193,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "review",
+      "module": "clip",
+      "start": 9.8,
+      "end": 11.9,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 30.2
+        },
+        "move": "push-in",
+        "zoom": 0.1,
+        "callouts": [
+          {
+            "text": "Review",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.5,
+          "y": 0.35
+        }
+      },
+      "hits": [
+        {
+          "at": 11.116,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "timeline",
+      "module": "clip",
+      "start": 11.9,
+      "end": 13.8,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-120.mp4",
+          "kind": "video",
+          "sourceStart": 31.2
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Scenes on a timeline",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 12.978,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "tap",
+      "module": "clip",
+      "start": 13.8,
+      "end": 15.1,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-120.mp4",
+          "kind": "video",
+          "sourceStart": 32.5
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Tap one",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 14.578,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "note",
+      "module": "clip",
+      "start": 15.1,
+      "end": 16.6,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-120.mp4",
+          "kind": "video",
+          "sourceStart": 38
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Say what to change",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 15.951,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "fix",
+      "module": "clip",
+      "start": 16.6,
+      "end": 18.4,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-560.mp4",
+          "kind": "video",
+          "sourceStart": 39
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Your agent fixes it",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 17.761,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "approve",
+      "module": "clip",
+      "start": 18.4,
+      "end": 20.2,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-560.mp4",
+          "kind": "video",
+          "sourceStart": 42.2
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Approve",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 20.155,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "done",
+      "module": "clip",
+      "start": 20.2,
+      "end": 22,
+      "params": {
+        "media": {
+          "src": "assets/screen/review-560.mp4",
+          "kind": "video",
+          "sourceStart": 43
+        },
+        "move": "push-in",
+        "zoom": 0.06,
+        "callouts": [
+          {
+            "text": "Done",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "top",
+        "focus": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "hits": [
+        {
+          "at": 21.445,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "push-blur",
+        "dur": 0.4
+      }
+    },
+    {
+      "id": "free",
+      "module": "clip",
+      "start": 22,
+      "end": 26,
+      "params": {
+        "media": {
+          "src": "assets/screen/studio-tour.mp4",
+          "kind": "video",
+          "sourceStart": 33.5
+        },
+        "move": "push-in",
+        "zoom": 0.1,
+        "callouts": [
+          {
+            "text": "Free · open source · local",
+            "at": 0.05,
+            "emphasis": true
+          }
+        ],
+        "position": "bottom",
+        "focus": {
+          "x": 0.5,
+          "y": 0.3
+        }
+      },
+      "hits": [
+        {
+          "at": 22.282,
+          "event": "pop"
+        },
+        {
+          "at": 23.032,
+          "event": "pop"
+        }
+      ],
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.4
+      }
+    }
+  ],
+  "cover": {
+    "text": "How LaunchClip works",
+    "frame": 1
+  },
+  "notes": "Formats tab example: Breakdown × Screen recording, a tour of LaunchClip's own studio. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+}

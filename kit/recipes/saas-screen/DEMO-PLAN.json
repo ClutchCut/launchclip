@@ -1,0 +1,111 @@
+{
+  "schema": "launchclip.demo-plan.v1",
+  "app": {
+    "url": "http://localhost:4466"
+  },
+  "viewport": {
+    "width": 640,
+    "height": 1138,
+    "deviceScaleFactor": 2
+  },
+  "flows": [
+    {
+      "id": "how-it-works",
+      "title": "How the studio works",
+      "goal": "Browse the pieces a video is made from, then review a finished video: play it, note on a scene, approve it",
+      "steps": [
+        {
+          "type": "goto",
+          "path": "/#formats"
+        },
+        {
+          "type": "wait-for",
+          "text": "Whole videos"
+        },
+        {
+          "type": "pause",
+          "ms": 8000
+        },
+        {
+          "type": "click",
+          "selector": "a[href=\"#modules\"]",
+          "label": "Modules tab",
+          "callout": "Every building block"
+        },
+        {
+          "type": "pause",
+          "ms": 7000
+        },
+        {
+          "type": "click",
+          "selector": "a[href=\"#characters\"]",
+          "label": "Characters tab",
+          "callout": "Pick a cast"
+        },
+        {
+          "type": "pause",
+          "ms": 7000
+        },
+        {
+          "type": "goto",
+          "path": "/review?p=stick-explainer"
+        },
+        {
+          "type": "wait-for",
+          "text": "Approve"
+        },
+        {
+          "type": "click",
+          "selector": "video",
+          "label": "Play",
+          "callout": "Watch your video"
+        },
+        {
+          "type": "pause",
+          "ms": 3500
+        },
+        {
+          "type": "click",
+          "selector": "div.scene:has(b:text-is(\"d\"))",
+          "label": "Scene d",
+          "callout": "Tap a scene"
+        },
+        {
+          "type": "pause",
+          "ms": 1200
+        },
+        {
+          "type": "click",
+          "selector": "textarea",
+          "label": "Note"
+        },
+        {
+          "type": "type",
+          "selector": "textarea",
+          "value": "Make SLOW bigger",
+          "label": "Note"
+        },
+        {
+          "type": "click",
+          "text": "Add note",
+          "label": "Add note",
+          "callout": "Leave a note"
+        },
+        {
+          "type": "pause",
+          "ms": 2000
+        },
+        {
+          "type": "click",
+          "text": "Approve",
+          "label": "Approve",
+          "callout": "Approve it"
+        },
+        {
+          "type": "pause",
+          "ms": 2500
+        }
+      ]
+    }
+  ]
+}
