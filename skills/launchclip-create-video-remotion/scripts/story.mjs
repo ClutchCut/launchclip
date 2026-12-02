@@ -1638,7 +1638,8 @@ function validateFeel(feel, err) {
   if (feel === undefined || feel === null || feel === false) return;
   if (typeof feel === "string") { if (!STORY_FEELS.includes(feel)) err(`motion.feel must be one of ${STORY_FEELS.join(", ")} or {preset, ...overrides}`); return; }
   if (!isObject(feel)) { err("motion.feel must be a feel name or {preset, ...overrides}"); return; }
-  for (const key of Object.keys(feel)) if (!["preset", "ambient", "kicks", "spring"].includes(key)) err(`motion.feel.${key} is not supported (allowed: preset, ambient, kicks, spring)`);
+  for (const key of Object.keys(feel)) if (!["preset", "ambient", "kicks", "spring", "footage"].includes(key)) err(`motion.feel.${key} is not supported (allowed: preset, ambient, kicks, spring, footage)`);
+  if (feel.footage !== undefined && typeof feel.footage !== "boolean") err("motion.feel.footage must be true or false (true: the feel's camera moves a footage story's recording too)");
   if (feel.preset !== undefined && !STORY_FEELS.includes(feel.preset)) err(`motion.feel.preset must be one of ${STORY_FEELS.join(", ")}`);
   const ambient = feel.ambient;
   if (ambient !== undefined && ambient !== false) {

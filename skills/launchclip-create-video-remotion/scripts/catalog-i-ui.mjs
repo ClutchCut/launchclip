@@ -505,6 +505,7 @@ function paperProps(check, kind, props, rect, path) {
     if (!Array.isArray(props.panels) || props.panels.length < 2 || props.panels.length > 12) check.fail(`${path}.props.panels`, 'must be 2–12 panels');
     if (rect.width / props.panels.length < 70) check.fail(`${path}.rect`, `gives each of its ${props.panels.length} panels ${Math.round(rect.width / props.panels.length)} px; a panel needs at least 70`);
   }
+  if (kind === 'paper-sheet' && props.meta !== undefined && !(Array.isArray(props.meta) && props.meta.every((line) => typeof line === 'string'))) check.fail(`${path}.props.meta`, 'must be a list of lines (strings)');
   if (kind === 'torn-strip') {
     const text = String(props.text ?? '').replace(/\*/g, '');
     const width = text.length * (props.size ?? 56) * 0.62;

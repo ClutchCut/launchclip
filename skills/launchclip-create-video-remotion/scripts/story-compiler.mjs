@@ -29,7 +29,7 @@ import { CAMERA_STACK, resolveCamera, rideWorldPlates, backgroundFieldTiles, bac
 import { getEase } from './motion.mjs';
 import { sceneBehaviour } from './behaviours.mjs';
 import { ambientField, blobBackground, fieldTileTransform, blobStateAt, blobTweens, driftGsap, sceneDrift } from './ambient.mjs';
-import { backgroundPlan, fieldStyle, layerCss, layerSvg, layerTweens, layoutFillClip, panelFillPlan, sceneBackground } from './backgrounds.mjs';
+import { backgroundPlan, fieldStyle, layerCss, layerSvg, layerTweens, layoutFillClip, panelFillPlan, sceneBackground, cutoutBackground } from './backgrounds.mjs';
 import { scenePlatePlan, scenePlateSpec, storyPlatePlan } from './plates.mjs';
 import { LIGHT_OVER_ID, LIGHT_Z, lightLayerActive, lightLayerCss, lightPlan, lightTweens } from './lighting.mjs';
 import { VFX_Z, vfxPlan } from './vfx/plan.mjs';
@@ -272,7 +272,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   const covered = Boolean(backdrops?.segments.every((segment) => segment.plan));
   const stack = backdrops ? worldBackdropStack(backdrops, bg, allocate) : null;
   if (stack) cameraMotion.push(...stack.motion);
-  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, backdrop) : null;
+  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, backdrop) : !plan && backdrop && cutoutBackground(story) ? backdropLayer('cutout', 0, D, backdrop) : null;
   if (worldBackdrop) cameraMotion.push(...worldBackdrop.motion);
   // World mode: the light's under group sits fixed under the camera, in #lc-bg.
   const worldLight = plan?.mode === 'world' && light?.under.length ? lightLayers(light.under, 'world', 0, D) : null;
@@ -493,6 +493,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
     }
   }
 
+  if (!plan && cameraMotion.length) motion.push('// cutout backdrop', ...cameraMotion);
   if (plan) {
     motion.push(`// world camera (${plan.mode}, ${plan.grammar}): ${plan.moves.length} move(s)${plan.drift ? ', drift' : ''}${plan.parallax ? ', parallax' : ''}${plan.blurSamples.length ? ', motion blur' : ''}`);
     motion.push(...cameraMotion);
@@ -630,7 +631,8 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   }
 
   // Story feel (kit/core/kinetic.mjs): with motion.feel or camera.kicks, one
-  // wrapper (#lc-feel) around every scene and the world camera, under the
+  // wrapper (#lc-feel) around every scene and the world camera (and, with
+  // motion.feel.footage, the recording and the cut-out, as in Remotion), under the
   // dot wipes, the medium, the brand frame and the captions, drifts,
   // breathes and kicks, one tl.set per frame. Without, nothing changes.
   const feel = isolate ? null : feelPlan(story, { windows, camera: plan, words: captionWords });
@@ -732,9 +734,9 @@ ${fontCss.css.split('\n').map((line) => `    ${line}`).join('\n')}
 <body>
   <div id="launchclip-root" data-composition-id="${COMPOSITION_ID}" data-start="0" data-duration="${num(D)}" data-width="${W}" data-height="${H}" data-fps="${format.fps}" data-launchclip-cinematic-contract="phase-2" data-launchclip-story="${attr(story.schema)}">
     <div id="lc-bg" class="clip" data-start="0" data-duration="${num(D)}" data-track-index="1">${worldBackdrop?.html ?? ''}${worldLight ? `<div id="lc-light-under-world" class="lc-ambient-field" data-launchclip-light="under" aria-hidden="true">${worldLight.html}</div>` : ''}</div>
-    ${staged ? `${lookUnderMarkup(staged)}\n    ` : ''}${baseMarkup.join('\n    ')}
+    ${staged ? `${lookUnderMarkup(staged)}\n    ` : ''}${feelLines.length && baseMarkup.length ? '<div id="lc-feel" class="lc-feel">' : ''}${baseMarkup.join('\n    ')}
     ${audio}
-    ${feelLines.length ? '<div id="lc-feel" class="lc-feel">' : ''}${plan ? cameraMarkup(plan, story.brand, world, worldField.html, !worldBackdrop && !covered, stack?.html ?? '') : ''}
+    ${feelLines.length && !baseMarkup.length ? '<div id="lc-feel" class="lc-feel">' : ''}${plan ? cameraMarkup(plan, story.brand, world, worldField.html, !worldBackdrop && !covered, stack?.html ?? '') : ''}
     ${hoisted.join('\n    ')}
     ${markup.join('\n    ')}${feelLines.length ? '\n    </div>' : ''}${lightOver ? `\n    <div id="${LIGHT_OVER_ID}" data-launchclip-light="over" aria-hidden="true" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;pointer-events:none;z-index:${LIGHT_Z.hyperframes}">${lightOver.html}</div>` : ''}${audioReactHtml ? `\n    ${audioReactHtml}` : ''}${vfx ? `\n    ${vfxCanvas('color')}${vfxCanvas('light')}${vfxWords}` : ''}${vfx || backdrop?.layers.some((layer) => layer.vfx) ? `\n    <script>\n${VFX_RUNTIME}\n    </script>` : ''}${glUsed ? `\n    <script>\n(${installGl.toString()})(window);\n    </script>` : ''}${models.some((model) => model.content?.rigScene) ? `\n    <script>\n${RIG_RUNTIME}\n    </script>` : ''}${wipeMarkup.length ? `\n    ${wipeMarkup.join('\n    ')}` : ''}
     ${look?.under ? `${lookGradeMarkup(look)}\n    ` : ''}${medium ? `${mediumDefs(medium)}<div id="${MEDIUM_LAYER_ID}" data-launchclip-medium="${medium.kind}" aria-hidden="true"></div>\n    ` : ''}${look && (look.furniture || (look.grade && !look.under)) ? `${look.under ? '' : lookGradeMarkup(look)}${lookFurnitureMarkup(look)}\n    ` : ''}${frame ? `<div id="lc-frame-root" aria-hidden="true"></div>\n    <script>\n${brandFrameRuntime(frame)}</script>\n    ` : ''}${captions ? '<div id="lc-captions" class="lc-captions"></div>' : ''}
