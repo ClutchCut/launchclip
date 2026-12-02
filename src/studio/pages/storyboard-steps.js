@@ -50,9 +50,10 @@ export function screenStep(cards, { computer }) {
   if (!open.length) return null;
   const count = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
   if (!computer) return { action: "run", cards: open, label: `Record the video (${count(open, "scene", "scenes")})` };
-  const screens = open.filter((card) => !card.capture.voice);
-  if (screens.length) return { action: "screens", cards: screens, label: `Record the screen (${count(screens, "scene", "scenes")})` };
-  return { action: "voices", cards: open, label: `Add your voice (${count(open, "scene", "scenes")})` };
+  // A voice can be added as soon as its screen is recorded: waiting voices come first, the screens left after them.
+  const voices = open.filter((card) => card.capture.voice);
+  if (voices.length) return { action: "voices", cards: voices, label: `Add your voice (${count(voices, "scene", "scenes")})` };
+  return { action: "screens", cards: open, label: `Record the screen (${count(open, "scene", "scenes")})` };
 }
 
 /** A screen + camera card's capture label: what tapping it does. */

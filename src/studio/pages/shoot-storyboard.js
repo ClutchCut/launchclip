@@ -298,7 +298,7 @@ function mount(root, ctx, mode) {
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
     // Planned, every card is that moment of the video itself (the cut, the level, the stand-in where a recording is still to come), so the card and the video agree.
-    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? "need" : ""}` : need ? `need|${scene.card.capture.screen ? "screen-camera" : scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
+    const key = live ? `${scene.start}|${scene.end}|${version}|${need ? `need${scene.card.capture.voice ?? ""}` : ""}` : need ? `need|${scene.card.capture.screen ? `screen-camera${scene.card.capture.voice ?? ""}` : scene.card.capture.broll ? "screen" : "film"}` : take ? `take|${take.id}` : `words|${scene.card.source}|${scene.card.state}|${scene.card.says}|${scene.card.shows}`;
     if (held.key !== key) {
       stopIn(held);
       held.iframe = null; held.ready = false;
@@ -446,11 +446,14 @@ function mount(root, ctx, mode) {
   function extras(agent, film) {
     const again = { changed: () => { seen = ""; refresh(); }, showError: ctx.showError };
     const live = (state.cards ?? []).filter((card) => card.source === "film" && (card.part ?? 1) === 1 && !card.take && card.capture?.screen);
+    const screensLeft = live.filter((card) => !card.capture.voice);
     const left = (state.cards ?? []).some((card) => card.source === "film" && !card.take), extra = (state.cards ?? []).filter((card) => card.source === "collect" && !card.take).length;
     return more(
       agreedLine(agent, again),
       !state.planned && state.video.kind === "filmed" && left ? h("p", {}, h("button", { class: "btn", type: "button", disabled: Boolean(state.job?.running), onclick: planFirst }, "Plan it first"), " on a stand-in, before you film") : null,
       extra ? h("p", {}, `${extra} B-roll ${extra === 1 ? "shot" : "shots"} still to collect (optional)`) : null,
+      // Voices come first once any are waiting; the screens still to record stay one press away.
+      screensLeft.length && canCapture() && live.some((card) => card.capture.voice) ? h("p", {}, h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => screenCapture("screens", screensLeft) }, `Record the screen (${screensLeft.length} ${screensLeft.length === 1 ? "scene" : "scenes"})`), " still to record") : null,
       // The second way for Screen + camera: everything in one take, talking over the screen live from prompts.
       live.length && canCapture() ? h("p", {}, h("button", { class: "btn quiet", type: "button", disabled: Boolean(cap.state.recording), onclick: () => screenCapture("run", live) }, "Record live (talk over it)"), " one take, the screen and you together, from prompts") : null,
       film.total ? h("p", {}, h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("sheet") }, "Shot list"), " ", h("button", { class: "btn quiet", type: "button", onclick: () => ctx.setView("cards") }, "Cue cards"),

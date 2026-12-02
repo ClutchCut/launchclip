@@ -303,19 +303,42 @@ export function capturer(ctx, { changed }) {
     const box = h("div", { class: "say", role: "dialog", "aria-label": "Add your voice" });
     box.style.cssText = "position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#0d0d10;color:#f4f4f4;font:18px/1.4 system-ui,sans-serif";
     const band = h("div", {}), head = h("div", {}), screen = h("video", { playsinline: true, muted: true, preload: "auto" });
-    band.style.cssText = "max-width:min(1100px,94vw);margin:0 auto;padding:14px 16px 8px;text-align:center;font-size:clamp(20px,3.4vw,34px);line-height:1.3;max-height:34vh;overflow:auto";
+    band.style.cssText = "box-sizing:border-box;width:min(1100px,94vw);margin:0 auto;padding:14px 16px 8px;text-align:center;line-height:1.3;height:34vh;overflow:auto";
     head.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:6px 12px;color:#9a9aa6;font-size:15px";
     screen.style.cssText = "flex:1;min-height:0;width:100%;object-fit:contain;background:#000";
     const button = (label, action, color) => h("button", { type: "button", style: `min-height:44px;padding:0 16px;font:600 16px system-ui,sans-serif;border:0;border-radius:10px;color:#fff;background:${color}`, onclick: () => act(action) }, label);
     const where = h("strong", { style: "color:#f4f4f4" });
-    head.append(where, "→ next · R redo · Esc stop", button("Next →", "next", "#3a5bd9"), button("Redo", "redo", "#55555f"), button("Stop", "stop", "#e5484d"));
+    head.append(where, "→ next · R redo · ↑↓ script · Esc stop", button("Next →", "next", "#3a5bd9"), button("Redo", "redo", "#55555f"), button("Stop", "stop", "#e5484d"));
     box.append(band, head, screen);
     document.body.append(box);
     let index = 0, recorder = null, chunks = [], started = 0, playing = 0, closed = false;
+    // The script fits the band where it can (down to a size still read at arm's length); past that it scrolls with the
+    // playback, so the line being said stays in view, and ↑/↓ move it by a line when the person runs ahead or behind.
+    const FONT = { max: 34, min: 20 };
+    let nudge = 0;
+    function fitBand() {
+      nudge = 0;
+      let size = Math.max(FONT.min, Math.min(FONT.max, Math.round(innerWidth * 0.034)));
+      band.style.fontSize = `${size}px`;
+      while (band.scrollHeight > band.clientHeight && size > FONT.min) { size -= 2; band.style.fontSize = `${size}px`; }
+      band.scrollTop = 0;
+    }
+    function place() {
+      const room = band.scrollHeight - band.clientHeight, length = screen.duration;
+      if (room > 0 && Number.isFinite(length) && length > 0) band.scrollTop = Math.max(0, Math.min(room, room * Math.min(1, screen.currentTime / length) + nudge));
+    }
+    // Smooth while the page is shown; the video's own events keep it placed when frames are not drawn.
+    const follow = () => { if (closed) return; place(); requestAnimationFrame(follow); };
+    requestAnimationFrame(follow);
+    screen.addEventListener("timeupdate", place);
+    screen.addEventListener("seeked", place);
+    const line = () => parseFloat(band.style.fontSize) * 1.3;
+    addEventListener("resize", fitBand);
     function begin() {
       const item = items[index];
       where.textContent = `● Scene ${index + 1} of ${items.length}`;
       band.replaceChildren(...String(item.lines ?? "").split(/\n+/).map((line) => h("p", { style: "margin:0 0 .3em" }, line)));
+      fitBand();
       chunks = []; started = 0; playing = 0;
       screen.src = api(`/shoot/take/${encodeURIComponent(item.take)}`, ctx.key);
       screen.onplaying = () => { if (!playing) playing = performance.now(); };
@@ -345,12 +368,18 @@ export function capturer(ctx, { changed }) {
     function close() {
       closed = true;
       document.removeEventListener("keydown", keys);
+      removeEventListener("resize", fitBand);
       camera.getTracks().forEach((track) => track.stop());
       box.remove();
       state.recording = null;
       changed();
     }
-    const keys = (event) => { if (event.repeat) return; const action = oneTakeKey(event); if (action) { event.preventDefault(); act(action); } };
+    const keys = (event) => {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); nudge += (event.key === "ArrowDown" ? 1 : -1) * line(); place(); return; }
+      if (event.repeat) return;
+      const action = oneTakeKey(event);
+      if (action) { event.preventDefault(); act(action); }
+    };
     document.addEventListener("keydown", keys);
     state.recording = { key: "voices", stop: () => act("stop") };
     begin();

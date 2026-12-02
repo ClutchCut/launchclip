@@ -36,8 +36,9 @@ test("Screen + camera on a computer: the screens first, then the voice over them
   const { screenLabel, screenStep } = await import("../src/studio/pages/storyboard-steps.js");
   const card = (scene, more = {}) => ({ source: "film", take: null, capture: { scene, screen: true, ...more } });
   const cards = [card("a"), card("b", { voice: "t4" }), { source: "film", take: { id: "t1" }, capture: { scene: "c", screen: true } }, { source: "film", take: null, capture: { scene: "d" } }];
-  assert.deepEqual(screenStep(cards, { computer: true }), { action: "screens", cards: [cards[0]], label: "Record the screen (1 scene)" });
-  assert.deepEqual(screenStep([cards[1]], { computer: true }), { action: "voices", cards: [cards[1]], label: "Add your voice (1 scene)" });
+  // A voice waiting comes first, whatever screens are left; then the screens.
+  assert.deepEqual(screenStep(cards, { computer: true }), { action: "voices", cards: [cards[1]], label: "Add your voice (1 scene)" });
+  assert.deepEqual(screenStep([cards[0], cards[2]], { computer: true }), { action: "screens", cards: [cards[0]], label: "Record the screen (1 scene)" });
   assert.equal(screenStep(cards, { computer: false }).label, "Record the video (2 scenes)");
   assert.equal(screenStep([cards[2], cards[3]], { computer: true }), null);
   assert.deepEqual([screenLabel(cards[0], true), screenLabel(cards[1], true), screenLabel(cards[0], false)], ["Record the screen", "Add your voice", "Record on a computer, or tap to add the recording"]);
