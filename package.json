@@ -80,7 +80,8 @@
     "THIRD_PARTY_NOTICES.md",
     "SECURITY.md",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "!kit/recipes/*/example.mp4"
   ],
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",

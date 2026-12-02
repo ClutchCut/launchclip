@@ -1,0 +1,92 @@
+{
+  "schema": "launchclip.examples.v1",
+  "release": "examples-v1",
+  "base": "https://github.com/ClutchCut/launchclip/releases/download/examples-v1/",
+  "videos": {
+    "before-after-faceless": {
+      "file": "before-after-faceless.mp4",
+      "bytes": 3742368,
+      "sha256": "aa2e103981a4f1c58fa44f8be76ced235e72544d9eabc9cda22db5631ba68fdf"
+    },
+    "case-study-paper": {
+      "file": "case-study-paper.mp4",
+      "bytes": 3705837,
+      "sha256": "a0255b595dd897aa0f210dea462ee8a26e2c3ce5e2dab97670dafcb38ef682b8"
+    },
+    "challenge-animated": {
+      "file": "challenge-animated.mp4",
+      "bytes": 3746874,
+      "sha256": "60343ca014a3311ed5c0e6c782fd04be53f86342ee8ed299135e4cf838b5b54e"
+    },
+    "hidden-cost-talking": {
+      "file": "hidden-cost-talking.mp4",
+      "bytes": 3716824,
+      "sha256": "aefcc11e364d936f4d8cf162c6e25b2ec0670752963f7f1c3bfa06cec569b766"
+    },
+    "levels-motion": {
+      "file": "levels-motion.mp4",
+      "bytes": 3736812,
+      "sha256": "694c9c0ff38779230df457e637418d9e58d3806d576c733fd11010f874581b9f"
+    },
+    "listicle-edit": {
+      "file": "listicle-edit.mp4",
+      "bytes": 3786551,
+      "sha256": "b5f164ddefbb372fdf47f9278da3a6f41a4cd76f13df53edc566ac1ef26e89a3"
+    },
+    "myth-cutout": {
+      "file": "myth-cutout.mp4",
+      "bytes": 3736896,
+      "sha256": "5e0768b331f88be81b366323b9d2cc791e4a648c80057a1df0c4ec6292cf5bcc"
+    },
+    "notes-breakdown": {
+      "file": "notes-breakdown.mp4",
+      "bytes": 2135208,
+      "sha256": "0a6a1043506cef9266ac89ebcbc0a7c16451e9c27795d4e30b50cbd400cdc501"
+    },
+    "qa-animated": {
+      "file": "qa-animated.mp4",
+      "bytes": 3481216,
+      "sha256": "b4d21b7b1782c13a456e9c24dec0ad93a9787b0dbbcc8b3738ac385176e4b309"
+    },
+    "reaction-myth": {
+      "file": "reaction-myth.mp4",
+      "bytes": 2267155,
+      "sha256": "c87b5f1eb4d6aaeeb0cbb72218ee47ddb402893ade646146209927640b0e8e37"
+    },
+    "saas-screen": {
+      "file": "saas-screen.mp4",
+      "bytes": 2668190,
+      "sha256": "2b1ee9cc20ebea10a4b1a2d39a67e532fa0cb20e62d7bacde65a6f434c69bc5b"
+    },
+    "scale-motion": {
+      "file": "scale-motion.mp4",
+      "bytes": 3747570,
+      "sha256": "197d6d8574473200c2a0ff4c3dd42a019957c225a50aa18d1663f2a5e6b84487"
+    },
+    "split-a-vs-b": {
+      "file": "split-a-vs-b.mp4",
+      "bytes": 2065289,
+      "sha256": "2dec0703285d1b087c21eacfff2f105e9887750fdb22b4816ff71652c2f03ba6"
+    },
+    "story-animated": {
+      "file": "story-animated.mp4",
+      "bytes": 3490112,
+      "sha256": "2ffa77ae0c4ee3a1b3b1c2304ecfa454c3ee380e057c85675bcf9d6245867e93"
+    },
+    "story-podcast": {
+      "file": "story-podcast.mp4",
+      "bytes": 3892265,
+      "sha256": "a820a2e2d0d11093fcfc75529f959f0917cefa499d27ff769e2637d61ab86875"
+    },
+    "tutorial-screen": {
+      "file": "tutorial-screen.mp4",
+      "bytes": 3709647,
+      "sha256": "4758e689152247bf62d5aa72cac2ec41ca43dd65f4a1dff58476e4de4d154230"
+    },
+    "versus-motion": {
+      "file": "versus-motion.mp4",
+      "bytes": 3752319,
+      "sha256": "e4086f834b43ece351183c6feb0239e6a9f2a581123fd8f7226be0120a7d554e"
+    }
+  }
+}
