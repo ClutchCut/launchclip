@@ -42,12 +42,38 @@ export function editSpec(layout, energy) {
   return { id: layout.id, energy: level, pace, busyness: { ...(edit.busyness ?? {}) }, motion: { ...(edit.motion ?? {}) }, sound: { ...(edit.sound ?? {}) }, render: { ...(edit.render ?? {}) }, ...(typeof edit.profile === 'string' ? { profile: edit.profile } : {}), ...modules };
 }
 
+// Looks: busyness.background may list several moving backgrounds,
+// motion.treatments several camera treatments ({name, feel, camera?}) and
+// sound.music several genres, so a style's videos do not all look and sound alike. One of each is picked per video from
+// the story's seed or title; a batch passes the looks its last few videos
+// used (recent) and gets another. story.meta.look pins a pick by name.
+const hash = (text) => { let h = 2166136261; for (const ch of String(text)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0; return h; };
+const pick = (list, key, recent = [], pinned) => {
+  if (!Array.isArray(list)) return list ?? undefined;
+  const named = list.find((item) => (item?.name ?? item) === pinned);
+  if (named !== undefined) return named;
+  const fresh = list.filter((item) => !recent.includes(item?.name ?? item));
+  const pool = fresh.length ? fresh : list;
+  return pool[hash(key) % pool.length];
+};
+
+/** {background?, treatment?, music?}: the editing style's look for this story. recent = {background: [kinds], treatment: [names], music: [genres]} to skip. */
+export function chooseLook(layout, story, recent = {}) {
+  const edit = isObject(layout?.edit) ? layout.edit : {};
+  const key = `${story?.seed ?? ''}|${story?.title ?? ''}`;
+  const pinned = isObject(story?.meta?.look) ? story.meta.look : {};
+  const background = pick(edit.busyness?.background, `${key}|background`, recent.background, pinned.background);
+  const treatment = pick(edit.motion?.treatments, `${key}|treatment`, recent.treatment, pinned.treatment);
+  const music = pick(edit.sound?.music, `${key}|music`, recent.music, pinned.music);
+  return { ...(background ? { background } : {}), ...(isObject(treatment) ? { treatment } : {}), ...(music ? { music } : {}) };
+}
+
 /**
  * The story with its editing style applied: {story, applied: [what was filled
  * or replaced]}. Never overrides what the story sets, except a grammar the
  * style does not allow.
  */
-export function applyEditingStyle(story, layout) {
+export function applyEditingStyle(story, layout, { recent } = {}) {
   const spec = editSpec(layout, story?.energy);
   if (!spec) return { story, applied: [] };
   const out = structuredClone(story);
@@ -57,6 +83,7 @@ export function applyEditingStyle(story, layout) {
     owner[key] = value; applied.push(label);
   };
   const { motion, busyness, sound } = spec;
+  const look = chooseLook(layout, story, recent);
 
   out.motion = isObject(out.motion) ? out.motion : {};
   const allowed = Array.isArray(motion.grammars) && motion.grammars.length ? motion.grammars : null;
@@ -64,24 +91,28 @@ export function applyEditingStyle(story, layout) {
   if (grammar && allowed && !allowed.includes(grammar) && motion.grammar) {
     out.motion.grammar = motion.grammar; applied.push(`motion.grammar (${grammar} is not one this editing style uses)`);
   } else fill(out.motion, 'grammar', motion.grammar, 'motion.grammar');
-  fill(out.motion, 'feel', motion.feel, 'motion.feel');
-  if (motion.camera) {
+  fill(out.motion, 'feel', look.treatment?.feel ?? motion.feel, 'motion.feel');
+  const camera = look.treatment?.camera ?? motion.camera;
+  if (camera) {
     out.camera = isObject(out.camera) ? out.camera : {};
-    fill(out.camera, 'mode', motion.camera, 'camera.mode');
+    fill(out.camera, 'mode', camera, 'camera.mode');
   }
-  if (busyness.background && out.background === undefined && out.lane !== 'footage') { out.background = { kind: busyness.background }; applied.push('background'); }
+  if (look.background && out.background === undefined && out.lane !== 'footage') { out.background = { kind: look.background }; applied.push('background'); }
   if (layout.footage_layout && out.layout === undefined && out.base) { out.layout = layout.footage_layout; applied.push('layout'); }
 
   const density = sound.sfx in SFX_DENSITY ? SFX_DENSITY[sound.sfx] : sound.sfx_density;
-  if (density !== undefined || sound.music || sound.palette) {
+  if (density !== undefined || look.music || sound.palette) {
     out.audio = isObject(out.audio) ? out.audio : {};
     out.audio.sound = isObject(out.audio.sound) ? out.audio.sound : {};
     fill(out.audio.sound, 'sfx_density', density, 'audio.sound.sfx_density');
     fill(out.audio.sound, 'palette', sound.palette, 'audio.sound.palette');
-    if (sound.music && out.audio.sound.music === undefined) { out.audio.sound.music = { genre: sound.music }; applied.push('audio.sound.music'); }
+    if (look.music && out.audio.sound.music === undefined) { out.audio.sound.music = { genre: look.music }; applied.push('audio.sound.music'); }
   }
 
-  out.meta = { ...(isObject(out.meta) ? out.meta : {}), edit: spec };
+  // What this video ended up with, so a batch can skip it next time.
+  const genre = out.audio?.sound?.music?.genre;
+  const names = { ...(out.background?.kind ? { background: out.background.kind } : {}), ...(look.treatment && out.motion.feel === look.treatment.feel ? { treatment: look.treatment.name } : {}), ...(typeof genre === 'string' ? { music: genre } : {}) };
+  out.meta = { ...(isObject(out.meta) ? out.meta : {}), ...(Object.keys(names).length ? { look: names } : {}), edit: spec };
   return { story: out, applied };
 }
 

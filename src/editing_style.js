@@ -11,9 +11,9 @@
 //   chooseEditingStyle(prompt, {lane, animation})  → {layout, pinned, reason, warning?}
 //   editingStyleProfile(layout, story)             → profile id | null
 import { readdirSync, readFileSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { applyEditingStyle } from "@launchclip/core/edit-spec.mjs";
+import { applyEditingStyle, chooseLook } from "@launchclip/core/edit-spec.mjs";
 import { aspectOf, selectProfile } from "@launchclip/core/profiles.mjs";
 import { shippedProfiles } from "./profile_store.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
@@ -43,6 +43,27 @@ export async function applyProjectEditingStyle(story, { projectDir = null } = {}
 export async function listEditingStyles() {
   const names = (await readdir(LAYOUTS_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort();
   return (await Promise.all(names.map((name) => loadEditingStyle(name.slice(0, -5))))).filter(Boolean);
+}
+
+/** The looks the last `count` videos beside this project used (sibling folders' storyboard.json meta.look, newest first), as chooseLook's recent. */
+export async function recentLooks(projectDir, count = 3) {
+  const own = path.resolve(projectDir);
+  const parent = path.dirname(own);
+  const dirs = (await readdir(parent, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isDirectory() && path.join(parent, entry.name) !== own);
+  const looks = (await Promise.all(dirs.map(async (entry) => {
+    const file = path.join(parent, entry.name, "storyboard.json");
+    try { return { at: (await stat(file)).mtimeMs, look: JSON.parse(await readFile(file, "utf8")).meta?.look ?? {} }; } catch { return null; }
+  }))).filter(Boolean).sort((a, b) => b.at - a.at).slice(0, count).map((entry) => entry.look);
+  const names = (key) => looks.map((look) => look[key]).filter(Boolean);
+  return { background: names("background"), treatment: names("treatment"), music: names("music") };
+}
+
+/** story.meta.look for a new video of this editing style: {background?, treatment?, music?} names, skipping the recent ones. */
+export function lookNames(layout, story, recent) {
+  const look = chooseLook(layout, story, recent);
+  const background = story.background?.kind ?? look.background;
+  const music = story.audio?.sound?.music?.genre ?? look.music;
+  return { ...(background ? { background } : {}), ...(look.treatment ? { treatment: look.treatment.name } : {}), ...(music ? { music } : {}) };
 }
 
 let cache = null;
