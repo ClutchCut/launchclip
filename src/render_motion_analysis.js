@@ -95,6 +95,7 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
       still_share: stillness.still_share,
       longest_still_seconds: stillness.longest_still_seconds,
       closing_hold_seconds: stillness.closing_hold_seconds,
+      big_changes_per_second: stillness.big_changes_per_second,
       still_spans: stillness.still_spans,
       camera_moves: camera.count,
       camera_moves_per_minute: camera.count == null ? null : rate(camera.count, duration),
@@ -296,7 +297,9 @@ function blockSad(buffer, previousOffset, currentOffset, width, x, y, dx, dy, bl
 //   longest_still_seconds: the longest run, not counting the closing hold
 //   closing_hold_seconds: the longest run ending within closingTailSeconds of
 //     the last frame (an end card may hold)
-export const STILLNESS = Object.freeze({ fps: 30, shortSide: 72, longSide: 128, threshold: 0.4, minSpanSeconds: 0.3, closingTailSeconds: 0.5, shiftEnergy: 3, shiftPixels: 2, shiftResidual: 1 });
+// bigChange: a pair whose mean change is over 12 grey levels is a hard change
+// (a cut, a whip, a slam); the short reels we rate highly land about 3 a second.
+export const STILLNESS = Object.freeze({ fps: 30, shortSide: 72, longSide: 128, threshold: 0.4, bigChange: 12, minSpanSeconds: 0.3, closingTailSeconds: 0.5, shiftEnergy: 3, shiftPixels: 2, shiftResidual: 1 });
 
 /** The stillness grid for a width × height video: 72×128 portrait, 128×72 landscape, 72×72 square. */
 export function stillnessGrid(width, height) {
@@ -318,7 +321,7 @@ export function analyzeStillness(rawFrames, width, height, fps = STILLNESS.fps, 
   const frameSize = width * height;
   const count = frameSize > 0 ? Math.floor((rawFrames?.length ?? 0) / frameSize) : 0;
   const method = { method: "mean-abs-diff", sample_fps: fps, grid: { width, height }, threshold, min_span_seconds: minSpan, camera: "phase-correlation" };
-  if (count < 2) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, still_spans: [], energy_per_second: [], shift_times: [], method };
+  if (count < 2) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, big_changes_per_second: null, still_spans: [], energy_per_second: [], shift_times: [], method };
   const energy = new Float64Array(count - 1);
   for (let pair = 0; pair < count - 1; pair += 1) {
     const a = pair * frameSize, b = a + frameSize;
@@ -346,10 +349,10 @@ export function analyzeStillness(rawFrames, width, height, fps = STILLNESS.fps, 
  * Stillness from a per-pair energy series (mean |Δ| grey levels per pixel)
  * sampled at fps. Pair i spans frames i and i + 1.
  */
-export function stillnessFromEnergy(values, fps, { threshold = STILLNESS.threshold, minSpan = STILLNESS.minSpanSeconds, closingTail = STILLNESS.closingTailSeconds } = {}) {
+export function stillnessFromEnergy(values, fps, { threshold = STILLNESS.threshold, minSpan = STILLNESS.minSpanSeconds, closingTail = STILLNESS.closingTailSeconds, bigChange = STILLNESS.bigChange } = {}) {
   const energy = Array.from(values, Number);
   const n = energy.length;
-  if (!n) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, still_spans: [], energy_per_second: [] };
+  if (!n) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, big_changes_per_second: null, still_spans: [], energy_per_second: [] };
   const runs = [];
   let start = -1;
   for (let i = 0; i <= n; i += 1) {
@@ -377,6 +380,7 @@ export function stillnessFromEnergy(values, fps, { threshold = STILLNESS.thresho
     still_share: round(energy.filter((value) => value < threshold).length / n, 4),
     longest_still_seconds: round(longest / fps, 3),
     closing_hold_seconds: closing ? round(closing.length / fps, 3) : 0,
+    big_changes_per_second: round(energy.filter((value) => value > bigChange).length / (n / fps), 2),
     still_spans: spans,
     energy_per_second: perSecond
   };
@@ -815,6 +819,10 @@ export function evaluateMotionQuality(metrics, expected = {}) {
   }
   if (expected.maximum_camera_moves_per_minute != null && cameraRate != null && cameraRate > Number(expected.maximum_camera_moves_per_minute)) {
     findings.push({ ...finding("motion", "major", `${Number(cameraRate).toFixed(1)} whole-frame camera moves per minute were detected; expected at most ${Number(expected.maximum_camera_moves_per_minute).toFixed(1)}. A camera that reframes this often pumps and disorients: use the steady feel (motion.feel "steady") and keep camera.kicks to the few words that earn one.`), source: "camera" });
+  }
+  const big = metrics.motion?.big_changes_per_second;
+  if (expected.minimum_big_changes_per_second != null && big != null && below(big, expected.minimum_big_changes_per_second)) {
+    findings.push({ ...finding("motion", "major", `Only ${Number(big).toFixed(2)} hard changes a second (frames changing over ${STILLNESS.bigChange} grey levels); expected at least ${Number(expected.minimum_big_changes_per_second).toFixed(2)}. Cut or whip more often, slam the key words in, and give each scene several entrances.`), measure: "big_changes_per_second", value: Number(big), floor: Number(expected.minimum_big_changes_per_second) });
   }
   findings.push(...lookFindings(metrics, expected));
   const firstMotion = firstMeaningfulMotionSeconds(metrics);
