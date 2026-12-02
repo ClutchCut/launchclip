@@ -401,7 +401,7 @@
       },
       "kicks": {
         "auto": true,
-        "scale": 1.12,
+        "scale": 1.2,
         "gap": 1.1
       }
     }
@@ -489,15 +489,20 @@
     ]
   },
   "background": {
-    "kind": "flow-field",
+    "kind": "cells",
     "params": {
       "intensity": 1,
       "speed": 2,
-      "lines": 400,
-      "scale": 0.8,
       "color": "accent"
     }
   },
   "editing_style": "motion-graphics",
-  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+  "notes": "Formats tab example: Motion graphics. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed and captions; this file is its silent live preview (narration and captions left out). No paid calls.",
+  "meta": {
+    "look": {
+      "background": "cells",
+      "treatment": "kinetic-drift",
+      "music": "house"
+    }
+  }
 }
