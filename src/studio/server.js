@@ -9,13 +9,14 @@
 // person's tailnet (src/studio/tailscale.js), where a phone's browser gets
 // the Shoot section and can record takes; it still listens on 127.0.0.1 only.
 import { createWriteStream, existsSync } from "node:fs";
-import { readFile, readdir, stat, mkdir, rename, rm } from "node:fs/promises";
+import { readFile, readdir, stat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gsapFile, listen, openBrowser, playerPage, serveFile } from "../preview.js";
-import { RECIPES_DIR, catalogue, createSamples, presenterStatus, sampleOptions } from "./catalogue.js";
+import { RECIPES_DIR, catalogue, createSamples, presenterStatus, sampleOptions, withPresenter } from "./catalogue.js";
+import { CLIP, PHOTO, makePresenter, resetPresenter } from "./presenter.js";
 import { isBlock, readPlan } from "../shoot/block.js";
 import { shootSheet } from "../shoot/plan.js";
 import { runTailscale, serveStudio } from "./tailscale.js";
@@ -69,6 +70,7 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
 // What another device may ask for: the shot list page, what it loads, and its data. Reads only.
 // A dropped file may be a long recording; anything larger is copied into the folder by hand.
 const FOOTAGE_MAX_BYTES = 20e9;
+const PRESENTER_MAX_BYTES = 500e6;
 // Whether launchclip make has a model to plan with: the Make button says so before it is pressed.
 const makeModelReady = (env) => { try { selectMakeModel(undefined, env); return true; } catch { return false; } };
 /** The Shoot pages' old views, and the step each became. */
@@ -158,7 +160,8 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 export async function startStudio(workspacePath = ".", options = {}, adapters = {}) {
   const workspace = path.resolve(String(workspacePath));
   if (!(await stat(workspace).catch(() => null))?.isDirectory()) throw new Error(`${workspace} is not a folder`);
-  const samples = await createSamples();
+  const env = adapters.env ?? process.env;
+  const samples = await createSamples({ env });
   const lan = options.lan ? lanAddresses(adapters.interfaces) : [];
   let port = 0;
   // Set once the port is known: {host, origin, stop} when Tailscale serves the studio, {problem} when it was asked to and cannot.
@@ -183,7 +186,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
   const jobs = createShootJobs();
   // Notes sent while the agent is busy wait their turn: once the job ends, one run works every open note of the video.
   const queuedNotes = new Map();
-  const env = adapters.env ?? process.env;
+  // One presenter is made at a time.
+  let presenting = Promise.resolve();
   // Who can do the making: the agent the person agreed to, an agent they could agree to, and whether launchclip make has a key.
   // The pages ask every few seconds: which programs are installed is looked up once in a while, not on every poll.
   const seen = new Map();
@@ -312,7 +316,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         if (!library) throw fail(404, "not found");
         return file(path.dirname(library), path.basename(library), request, kept(response));
       }
-      if (route === "/api/catalogue") { const all = await catalogue(); return json(response, 200, { ...all, controls: { ...all.controls, presenter: presenterStatus() } }); }
+      if (route === "/api/presenter") return json(response, 200, presenterStatus(env));
+      if (route === "/api/catalogue") { const all = await catalogue(), status = presenterStatus(env); return json(response, 200, { ...withPresenter(all, status), controls: { ...all.controls, presenter: status } }); }
       // A starter recipe's rendered example, with its sound.
       const example = /^\/recipe\/([a-z0-9][a-z0-9-]*)\/example\.mp4$/.exec(route);
       if (example) return file(path.join(RECIPES_DIR, example[1]), "example.mp4", request, kept(response));
@@ -324,7 +329,7 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
         if (!deeper.length) {
           const made = await samples.file(kind, decodeURIComponent(name), await sampleOptions(url.searchParams));
           // A sample is the same for the life of the server, so a card scrolled back to costs nothing; a footage page follows the presenter clip.
-          return file(samples.root, path.relative(samples.root, made), request, kind === "footage" ? response : kept(response));
+          return file(samples.root, path.relative(samples.root, made), request, kind === "footage" || kind === "recipe" ? response : kept(response));
         }
         return file(samples.root, path.relative(samples.root, target), request, kept(response));
       }
@@ -369,6 +374,26 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       const { dir } = await block(url);
       return json(response, 200, await removeStudioTake(dir, takeId).catch((error) => { throw fail(error.status ?? 500, error.message); }));
     }
+    if (route === "/api/presenter" && request.method === "POST") {
+      // A photo or short clip of the person: framed 9:16 and cut out here, then the gallery plays it in place of the stand-in.
+      const name = path.basename(String(url.searchParams.get("name") ?? ""));
+      if (!PHOTO.test(name) && !CLIP.test(name)) throw fail(415, "a presenter is a photo (jpg, png, webp, heic) or a short clip (mp4, mov, webm)");
+      const work = await mkdtemp(path.join(os.tmpdir(), "launchclip-upload-"));
+      try {
+        const input = path.join(work, `upload${path.extname(name).toLowerCase()}`);
+        let size = 0;
+        const out = createWriteStream(input);
+        try {
+          for await (const chunk of request) { size += chunk.length; if (size > PRESENTER_MAX_BYTES) throw fail(413, "the file is too large: a photo, or a clip of a few seconds, is enough"); if (!out.write(chunk)) await new Promise((resolve) => out.once("drain", resolve)); }
+        } finally { await new Promise((resolve) => out.end(resolve)); }
+        if (!size) throw fail(400, "the file is empty");
+        const made = presenting.then(() => (adapters.makePresenter ?? makePresenter)(input, name, { env }));
+        presenting = made.catch(() => {});
+        const result = await made.catch((error) => { throw fail(error.status ?? 500, error.message); });
+        return json(response, 201, { kind: result.kind, seconds: result.seconds, presenter: presenterStatus(env) });
+      } finally { await rm(work, { recursive: true, force: true }); }
+    }
+    if (route === "/api/presenter" && request.method === "DELETE") { await resetPresenter({ env }); return json(response, 200, { presenter: presenterStatus(env) }); }
     if (request.method === "POST" && route === "/api/shoot/footage") {
       // A file dropped on the Film page goes into the block's footage folder, under its own name made safe.
       const { dir } = await block(url);

@@ -52,8 +52,21 @@ export const COLOR_ROLES = Object.freeze(["bg", "primary", "accent", "ink", "pap
 // Where a presenter clip of your own goes: <LAUNCHCLIP_HOME>/studio/presenter-9x16.mp4 (and -16x9).
 export const presenterDir = (env = process.env) => path.join(path.resolve(env.LAUNCHCLIP_HOME ?? path.join(os.homedir(), ".launchclip")), "studio");
 export const presenterFile = (aspect, env = process.env) => path.join(presenterDir(env), `presenter-${aspect === "l" ? "16x9" : "9x16"}.mp4`);
+// The person cut out of it (VP9 with alpha), when the studio made it (src/studio/presenter.js).
+export const presenterMatte = (aspect, env = process.env) => presenterFile(aspect, env).replace(/\.mp4$/, ".matte.webm");
+// VP9 with alpha at realtime speed: a few seconds, not twenty.
+export const MATTE_CODEC = Object.freeze(["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "34", "-row-mt", "1", "-deadline", "realtime", "-cpu-used", "8", "-auto-alt-ref", "0"]);
 /** Whether the user has put a presenter clip in place, for the page to say so. */
-export const presenterStatus = (env = process.env) => ({ dir: presenterDir(env), portrait: existsSync(presenterFile("p", env)), landscape: existsSync(presenterFile("l", env)) });
+export const presenterStatus = (env = process.env) => ({ dir: presenterDir(env), portrait: existsSync(presenterFile("p", env)), landscape: existsSync(presenterFile("l", env)), cutout: existsSync(presenterMatte("p", env)) });
+
+/**
+ * The catalogue as a page gets it: with a presenter of your own, the Formats
+ * cards that need a recording play their story live with you in it.
+ */
+export function withPresenter(all, status) {
+  if (!status.portrait) return all;
+  return { ...all, groups: all.groups.map((group) => group.id !== "formats" ? group : { ...group, items: group.items.map((item) => (item.presenterSample ? { ...item, sample: item.presenterSample } : item)) }) };
+}
 
 const settle = (start, end) => Math.round((start + Math.min((end - start) * 0.62, Math.max(0, end - start - 1))) * 100) / 100;
 
@@ -138,6 +151,8 @@ async function formatItems() {
     const hook = recipe.hook ?? {};
     // A card is named the way you would ask for it: the editing style, then the format. The example is one topic in it.
     const video = existsSync(path.join(RECIPES_DIR, id, "example.mp4"));
+    // An editing style filmed on a person: with a presenter of your own it plays live with you in it, and the example's sound.
+    const presenter = layout?.needs?.includes("recording") ? frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, presenter: true, sound: video }) : null;
     items.push({
       id, title: [layout?.title, format?.title].filter(Boolean).join(" · ") || recipe.title,
       description: `Example: ${recipe.title} ${recipe.pitch ?? ""}`.trim(),
@@ -146,7 +161,8 @@ async function formatItems() {
       aliases: [recipe.title, ...(format?.aliases ?? []), ...(layout?.aliases ?? [])],
       prompt: `Make a ${recipe.duration ?? 30}-second ${layout?.title.toLowerCase() ?? ""} video about ${recipe.example?.topic ?? "my topic"}, as a${/^[aeiou]/i.test(format?.title ?? "") ? "n" : ""} ${format?.title ?? recipe.format}.`.replace(/ {2,}/g, " "),
       // A rendered example has its sound; without one the example story plays live and silent, in the page's style.
-      sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20 } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true })
+      sample: video ? { type: "video", url: `/recipe/${id}/example.mp4`, native: "p", duration: story.format?.duration ?? 20 } : frame("recipe", { key: id, t: 1.2, duration: story.format?.duration ?? 20, native: "p" }, { fixed: true, tune: true }),
+      ...(presenter ? { presenterSample: presenter } : {})
     });
   }
   for (const layout of layouts.filter((entry) => entry.status === "planned")) {
@@ -424,7 +440,9 @@ async function sampleStory(kind, key, options) {
     if (!plain || !(await recipeIds()).includes(key)) throw gone("no such recipe");
     const dir = path.join(RECIPES_DIR, key);
     const recipe = await readJson(path.join(dir, "recipe.json"));
-    return { story: await finish(await readJson(path.join(dir, recipe.example?.story ?? "story.json")), { fixed: true }), sourceDir: dir };
+    const needs = (await readJson(path.join(LAYOUTS_DIR, `${recipe.layout}.json`)).catch(() => ({}))).needs ?? [];
+    const sound = existsSync(path.join(dir, "example.mp4")) ? path.join(dir, "example.mp4") : null;
+    return { story: await finish(await readJson(path.join(dir, recipe.example?.story ?? "story.json")), { fixed: true }), sourceDir: dir, presenter: needs.includes("recording"), sound };
   }
   if (Object.hasOwn(TEMPLATES, kind)) {
     if (!(await TEMPLATE_KEYS[kind]()).includes(key)) throw gone(`no such ${kind}`);
@@ -474,14 +492,30 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
   const inTurn = (fn) => (line = line.then(fn, fn));
 
   // A presenter clip of the user's own, cut to the sample's length, in place of the drawn stand-in.
-  async function presenterClip(shared, aspect, duration) {
-    const source = presenterFile(aspect, env);
+  // matte: its cut-out instead, from `start` (a matte's in-point), so it lines up with the looped recording.
+  async function presenterClip(shared, aspect, duration, { matte = false, start = 0 } = {}) {
+    const source = matte ? presenterMatte(aspect, env) : presenterFile(aspect, env);
     if (!existsSync(source)) return null;
-    const name = `assets/presenter-${aspect}-${Math.round(duration * 10)}.mp4`;
+    const stamp = Math.round((await stat(source)).mtimeMs);
+    const name = `assets/presenter-${aspect}${matte ? "-matte" : ""}-${Math.round(start * 10)}-${Math.round(duration * 10)}-${stamp}.${matte ? "webm" : "mp4"}`;
     if (!existsSync(path.join(shared, name))) {
       await mkdir(path.join(shared, "assets"), { recursive: true });
       const side = aspect === "p" ? "scale=-2:'min(1280,ih)'" : "scale='min(1280,iw)':-2";
-      await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1", "-i", source, "-t", String(duration), "-an", "-vf", `${side},fps=30`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-g", "15", "-movflags", "+faststart", path.join(shared, name)], { maxBuffer: 1 << 24 });
+      // A presenter the studio made is already the right size: looped as it is, in a moment. A matte from part-way in is cut anew.
+      const copy = existsSync(presenterMatte(aspect, env)) && !start;
+      // ffmpeg's own VP9 decoder drops the alpha; libvpx keeps it.
+      const codec = copy ? ["-c", "copy"] : [...(matte ? MATTE_CODEC : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"]), "-vf", `${side},fps=30`, "-g", "15"];
+      await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1", ...(matte && !copy ? ["-c:v", "libvpx-vp9"] : []), "-i", source, ...(start ? ["-ss", String(start)] : []), "-t", String(duration), "-an", ...codec, ...(matte ? [] : ["-movflags", "+faststart"]), path.join(shared, name)], { maxBuffer: 1 << 24 });
+    }
+    return name;
+  }
+
+  // A rendered example's sound, for the live page to play under you.
+  async function soundtrack(shared, key, source) {
+    const name = `assets/${key}-sound.m4a`;
+    if (!existsSync(path.join(shared, name))) {
+      await mkdir(path.join(shared, "assets"), { recursive: true });
+      await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-vn", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", path.join(shared, name)], { maxBuffer: 1 << 24 });
     }
     return name;
   }
@@ -501,11 +535,28 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
       if (cdn && gsapFile()) html = html.replace(cdn[0], '<script src="/vendor/gsap.min.js"></script>');
       const { width, height } = story.format;
       const duration = Number(story.resolved?.duration ?? story.format.duration);
-      // The stand-in recording gives way to the user's presenter clip, unless the scene uses the stand-in's cut-out (a matte of the drawn figure would sit over the real one).
-      const recording = sample.footage && typeof story.base?.src === "string" && !story.base.subject ? story.base.src : null;
+      // The stand-in recording gives way to the user's presenter clip. A scene that uses the stand-in's cut-out
+      // takes the user's cut-out too; without one the stand-in stays (a matte of the drawn figure would sit over the real one).
+      const aspect = height > width ? "p" : "l";
+      const mattes = story.base?.subject?.mattes ?? [];
+      const cutout = existsSync(presenterMatte(aspect, env));
+      const recording = (sample.footage || sample.presenter) && typeof story.base?.src === "string" && (!story.base.subject || cutout || sample.presenter) ? story.base.src : null;
       if (recording && html.includes(recording)) {
-        const clip = await presenterClip(shared, height > width ? "p" : "l", duration).catch(() => null);
-        if (clip) html = html.replaceAll(recording, clip);
+        const length = Math.max(duration, ...mattes.map((entry) => Number(entry.out) || 0));
+        const clip = await presenterClip(shared, aspect, length).catch(() => null);
+        if (clip) {
+          html = html.replaceAll(recording, clip);
+          for (const entry of cutout ? mattes : []) {
+            const own = await presenterClip(shared, aspect, Math.max(0.1, Number(entry.out) - Number(entry.in)), { matte: true, start: Number(entry.in) || 0 }).catch(() => null);
+            if (own) html = html.replaceAll(entry.src, own);
+          }
+          // The example's own sound (voice, music, effects) under the live page, in place of the recording's.
+          const sound = sample.sound ? await soundtrack(shared, key, sample.sound).catch(() => null) : null;
+          if (sound) {
+            let first = null;
+            html = html.replace(/<audio\b[^>]*><\/audio>/g, (tag) => { if (first) return ""; first = tag; return `<audio id="lc-example-sound" class="clip" src="${sound}" data-start="0" data-duration="${duration}" data-media-start="0" data-volume="1" data-track-index="${tag.match(/data-track-index="(\d+)"/)?.[1] ?? 2}"></audio>`; });
+          }
+        }
       }
       // What the page loads goes beside the kind's pages, once; of the copied assets only the ones this page names.
       const walk = async (folder) => {
@@ -596,7 +647,7 @@ export async function createSamples({ pageLimit = SAMPLE_PAGE_LIMIT, env = proce
       if (!maker || !name.endsWith(maker[0]) || !/^[a-z0-9][a-z0-9-]*\.[a-z]+$/.test(name)) throw gone("no such sample");
       const key = name.slice(0, -maker[0].length);
       // A page is kept per way of drawing it; a footage page also per presenter clip, so a new clip shows at once.
-      const clip = kind === "footage" ? (await Promise.all(["p", "l"].map((aspect) => stat(presenterFile(aspect, env)).then((info) => info.mtimeMs, () => 0)))).reduce((sum, value) => sum + value, 0) : 0;
+      const clip = kind === "footage" || kind === "recipe" ? (await Promise.all(["p", "l"].flatMap((aspect) => [presenterFile(aspect, env), presenterMatte(aspect, env)]).map((source) => stat(source).then((info) => info.mtimeMs, () => 0)))).reduce((sum, value) => sum + value, 0) : 0;
       const file = maker === page ? path.join(root, kind, `${key}~${optionsKey(options)}${clip ? `-${Math.round(clip)}` : ""}.html`) : path.join(root, kind, name);
       if (existsSync(file)) return file;
       if (!making.has(file)) {
