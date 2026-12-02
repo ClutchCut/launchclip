@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chooseEditingStyle, editingStyleProfile, editingStyles, namedEditingStyle } from "../src/editing_style.js";
+import { chooseEditingStyle, editingStyleProfile, editingStyles, loadEditingStyle, namedEditingStyle } from "../src/editing_style.js";
 
 const byId = (id) => editingStyles().find((layout) => layout.id === id);
 
@@ -60,4 +60,10 @@ test("every shipped editing style is well formed, and motion graphics carries it
   assert.equal(motion.edit.energy, "high");
   assert.equal(motion.edit.motion.feel.preset, "kinetic");
   assert.equal(motion.edit.sound.sfx, "every-hit");
+});
+
+test("a long video takes the long-form profile, not the style's short one", async () => {
+  const layout = await loadEditingStyle("talking-head-edit");
+  assert.equal(editingStyleProfile(layout, { lane: "footage-led", format: { width: 1920, height: 1080, duration: 1200 } }), null);
+  assert.equal(editingStyleProfile(layout, { lane: "footage-led", format: { width: 1080, height: 1920, duration: 30 } }), "short-talking-head");
 });

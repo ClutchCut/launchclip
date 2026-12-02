@@ -166,3 +166,21 @@ test("every editing style's spec names only what the kit has", async () => {
     if (sound.sfx) assert.ok(["every-hit", "accents", "none"].includes(sound.sfx), where(sound.sfx));
   }
 });
+
+test("a long-form story keeps the style's look but takes the long-form cadence", async () => {
+  const layout = await loadEditingStyle("talking-head-edit");
+  const long = story({ lane: "footage-led", format: { width: 1920, height: 1080, fps: 30, duration: 1200 } });
+  const { story: out } = applyEditingStyle(long, layout);
+  const spec = out.meta.edit;
+  assert.equal(spec.long_form, true);
+  assert.deepEqual(spec.pace, {}, "no short-form pace: the gates fall back to CADENCE_TARGETS['long-form']");
+  assert.deepEqual(spec.render, {}, "no short-form render bands: the long-form profile holds the render");
+  assert.equal(spec.motion.grammar, "snappy");
+  assert.equal(out.motion.feel.kicks, false, "no automatic zoom kicks over minutes");
+  assert.ok(spec.motion.treatments.every((treatment) => treatment.feel.kicks === false));
+  assert.equal(out.audio.sound.sfx_density, "normal", "sound on accents, not every hit");
+  // A short of the same style keeps its numbers.
+  assert.equal(applyEditingStyle(story({ lane: "footage-led" }), layout).story.meta.edit.render.camera_moves_per_min.min, 10);
+  assert.equal(editSpec(layout, null, { longForm: true }).pace.gap_fail, undefined);
+  assert.equal(CADENCE_TARGETS["long-form"].pace.gap_fail, 14);
+});
