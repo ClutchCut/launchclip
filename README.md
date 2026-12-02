@@ -43,21 +43,31 @@ Open your agent in `~/launchclip-videos` and ask. Drag a file into the chat when
 
 ## What's included
 
-### Themes
+### Formats
 
-Pick one and every scene matches: colours, type, captions, transitions, texture and sound. Say `use <theme>`, or let your agent choose.
+A format is two things: the **editing style** (what is on screen: motion graphics, you cut out over visuals, a podcast clip…) and the **story format** (how it runs: A vs B, myth vs fact, levels…). Name the editing style and your agent does the rest: `make a cutout presenter video about solar panels`. Add the story format if you want one (`…as a myth vs fact`), or copy one from the **Formats** tab in the studio and add your topic. Each preview opens its example video.
 
-| Preview | Theme | Look |
+| Preview | Format | What you get |
 |:-:|---|---|
-| <img src="docs/images/themes/comic-print.jpg" width="110" alt="comic-print"> | `comic-print` | Printed comic: flat primary panels in ink boxes on cream paper, Ben-Day dots, shouted lettering. |
-| <img src="docs/images/themes/bold-creator.jpg" width="110" alt="bold-creator"> | `bold-creator` | Creator-channel energy: black and white with hot yellow and pink, condensed caps, thick outlined captions. |
-| <img src="docs/images/themes/editorial-dark.jpg" width="110" alt="editorial-dark"> | `editorial-dark` | Magazine explainer: near-black paper, warm gold, a literary serif, quiet captions. |
-| <img src="docs/images/themes/glass-explainer.jpg" width="110" alt="glass-explainer"> | `glass-explainer` | Long-form tech: glass panels with a cyan rim over a dark, out-of-focus plate. |
-| <img src="docs/images/themes/minimal-tech.jpg" width="110" alt="minimal-tech"> | `minimal-tech` | Light product explainer: off-white, electric blue, grotesk type, one hero object. |
-| <img src="docs/images/themes/neon-explainer.jpg" width="110" alt="neon-explainer"> | `neon-explainer` | Playful science: deep violet night, cyan and magenta neon, glowing captions. |
-| <img src="docs/images/themes/paper-collage.jpg" width="110" alt="paper-collage"> | `paper-collage` | A paper diorama in real 3D: die-cut cut-outs, torn strips and tape on a dark table. |
-| <img src="docs/images/themes/signal-ui.jpg" width="110" alt="signal-ui"> | `signal-ui` | Tools and workflows: dark animated interface panels with one signal-lime accent. |
-| <img src="docs/images/themes/warm-documentary.jpg" width="110" alt="warm-documentary"> | `warm-documentary` | Archival documentary: warm umber, cream serif type, a broadcast lower band. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/levels-motion.mp4"><img src="docs/images/formats/levels-motion.jpg" width="110" alt="Motion graphics · Levels"></a> | **Motion graphics · Levels** | A voice over moving text, diagrams and charts. The same thing at rising levels of cost or skill. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/scale-motion.mp4"><img src="docs/images/formats/scale-motion.jpg" width="110" alt="Motion graphics · Scale"></a> | **Motion graphics · Scale** | A voice over moving text, diagrams and charts. An abstract number made concrete. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/versus-motion.mp4"><img src="docs/images/formats/versus-motion.jpg" width="110" alt="Motion graphics · A vs B"></a> | **Motion graphics · A vs B** | A voice over moving text, diagrams and charts. Two options compared on clear criteria. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/challenge-animated.mp4"><img src="docs/images/formats/challenge-animated.jpg" width="110" alt="Animated explainer · Challenge"></a> | **Animated explainer · Challenge** | Drawn scenes or characters tell the whole story. Sets a test with stakes, then shows the result. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/qa-animated.mp4"><img src="docs/images/formats/qa-animated.jpg" width="110" alt="Animated explainer · Q&A"></a> | **Animated explainer · Q&A** | Drawn scenes or characters tell the whole story. Answers one real question from the audience. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/story-animated.mp4"><img src="docs/images/formats/story-animated.jpg" width="110" alt="Animated explainer · Personal story"></a> | **Animated explainer · Personal story** | Drawn scenes or characters tell the whole story. A first-person story with a turn. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/case-study-paper.mp4"><img src="docs/images/formats/case-study-paper.jpg" width="110" alt="Paper diorama · Case study"></a> | **Paper diorama · Case study** | Printed paper cut-outs on a moving camera. One real example: what happened and why. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/before-after-faceless.mp4"><img src="docs/images/formats/before-after-faceless.jpg" width="110" alt="Faceless footage · Before and after"></a> | **Faceless footage · Before and after** | A voice over real footage, with no presenter on screen. A change between two states. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/saas-screen.mp4"><img src="docs/images/formats/saas-screen.jpg" width="110" alt="Screen recording · Breakdown"></a> | **Screen recording · Breakdown** | A screen capture, with a voice or captions. Takes one thing apart and explains how it works. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/tutorial-screen.mp4"><img src="docs/images/formats/tutorial-screen.jpg" width="110" alt="Screen recording · Tutorial"></a> | **Screen recording · Tutorial** | A screen capture, with a voice or captions. The steps to do one task, in order. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/hidden-cost-talking.mp4"><img src="docs/images/formats/hidden-cost-talking.jpg" width="110" alt="Talking head · Hidden cost"></a> | **Talking head · Hidden cost** | You to camera, with captions and little else. The thing nobody tells you about something. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/listicle-edit.mp4"><img src="docs/images/formats/listicle-edit.jpg" width="110" alt="Talking head edit · Listicle"></a> | **Talking head edit · Listicle** | You to camera, cut with footage, graphics and zooms. A counted set of points, in order. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/myth-cutout.mp4"><img src="docs/images/formats/myth-cutout.jpg" width="110" alt="Cutout presenter · Myth vs fact"></a> | **Cutout presenter · Myth vs fact** | You, cut out of your room, over visuals that change behind you. Names a common belief, then corrects it. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/notes-breakdown.mp4"><img src="docs/images/formats/notes-breakdown.jpg" width="110" alt="Notes presenter · Breakdown"></a> | **Notes presenter · Breakdown** | You, cut out, over a page, article or screenshot you talk through. Takes one thing apart and explains how it works. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/split-a-vs-b.mp4"><img src="docs/images/formats/split-a-vs-b.jpg" width="110" alt="Split screen · A vs B"></a> | **Split screen · A vs B** | Two panels: you and the subject, or two things side by side. Two options compared on clear criteria. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/reaction-myth.mp4"><img src="docs/images/formats/reaction-myth.jpg" width="110" alt="Reaction · Myth vs fact"></a> | **Reaction · Myth vs fact** | You, cut out, reacting to a clip that plays above you and pauses on your lines. Names a common belief, then corrects it. |
+| <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/story-podcast.mp4"><img src="docs/images/formats/story-podcast.jpg" width="110" alt="Podcast clip · Personal story"></a> | **Podcast clip · Personal story** | An excerpt of a conversation, the crop following who speaks. A first-person story with a turn. |
+
+The pace, motion and sound of each editing style are set and checked by LaunchClip, so the result does not depend on how you word the prompt. Draw any of them in one of nine themes (`comic-print`, `bold-creator`, `editorial-dark`, `glass-explainer`, `minimal-tech`, `neon-explainer`, `paper-collage`, `signal-ui`, `warm-documentary`): say `use <theme>`.
 
 ### Effects around you
 
