@@ -329,7 +329,7 @@ export function capturer(ctx, { changed }) {
     head.append(where, "→ next · R redo · ↑↓ script · Esc stop", button("Next →", "next", "#3a5bd9"), button("Redo", "redo", "#55555f"), button("Stop", "stop", "#e5484d"));
     box.append(band, head, screen);
     document.body.append(box);
-    let index = 0, recorder = null, chunks = [], started = 0, playing = 0, closed = false;
+    let index = 0, recorder = null, started = 0, playing = 0, closed = false;
     // The script fits the band where it can (down to a size still read at arm's length); past that it scrolls with the
     // playback, so the line being said stays in view, and ↑/↓ move it by a line when the person runs ahead or behind.
     const FONT = { max: 34, min: 20 };
@@ -357,20 +357,21 @@ export function capturer(ctx, { changed }) {
       where.textContent = `● Scene ${index + 1} of ${items.length}`;
       band.replaceChildren(...String(item.lines ?? "").split(/\n+/).map((line) => h("p", { style: "margin:0 0 .3em" }, line)));
       fitBand();
-      chunks = []; started = 0; playing = 0;
+      started = 0; playing = 0;
       screen.src = api(`/shoot/take/${encodeURIComponent(item.take)}`, ctx.key);
       screen.onplaying = () => { if (!playing) playing = performance.now(); };
       recorder = new MediaRecorder(camera, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 3_000_000 });
-      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      // Each recording keeps its own pieces: a stopped one's last piece arrives after the next has begun, and must not open it.
+      const mine = recorder.chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) mine.push(event.data); };
       recorder.onstart = () => { started = performance.now(); screen.currentTime = 0; screen.play().catch(() => {}); };
       recorder.start(1000);
     }
     // Stops this scene's voice; keep: send it with where in the screen it starts (negative: the camera started first).
     function finish(keep) {
       const done = recorder, item = items[index], at = started && playing ? (started - playing) / 1000 : 0;
-      const mine = chunks;
       done.onstop = () => {
-        const blob = new Blob(mine, { type: done.mimeType || "video/webm" });
+        const blob = new Blob(done.chunks, { type: done.mimeType || "video/webm" });
         if (keep && blob.size) sendCamera(item.take, blob, at).then(changed, report);
       };
       if (done.state !== "inactive") done.stop();

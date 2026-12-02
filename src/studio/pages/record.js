@@ -32,7 +32,7 @@ export function mountRecorder(root, ctx) {
 
   let at = Math.min(Number(prefs.at?.[blockKey]) || 0, Math.max(0, scenes.length - 1));
   let state = "off"; // off | idle | count | rec | done (after the last scene)
-  let stream = null, recorder = null, chunks = [], takes = [], devices = { video: [], audio: [] };
+  let stream = null, recorder = null, takes = [], devices = { video: [], audio: [] };
   let recAt = 0, playAt = 0;
   let line = 0, lineStarted = 0, started = 0, counting = 0, countTimer = null, frame = 0, meter = null, gone = false, message = null, afterStop = null;
   const saves = []; // takes on their way to the block: {label, state: "saving" | "saved" | "failed", blob, target, mark, error}
@@ -151,9 +151,10 @@ export function mountRecorder(root, ctx) {
       if (counting > 1) { counting -= 1; ui.count.textContent = String(counting); countTimer = setTimeout(step, 750); return; }
       const type = TYPES.find((candidate) => window.MediaRecorder?.isTypeSupported(candidate));
       try { recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 }); } catch (error) { message = `This browser cannot record here (${error.message}).`; state = "idle"; return paint(); }
-      chunks = [];
-      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      recorder.onstop = () => { const blob = new Blob(chunks, { type: recorder.mimeType || type || "video/webm" }); chunks = []; const then = afterStop; afterStop = null; then?.(blob); };
+      // This recording's own pieces and recorder: a later one never mixes into them.
+      const mine = [], own = recorder;
+      own.ondataavailable = (event) => { if (event.data.size) mine.push(event.data); };
+      own.onstop = () => { const blob = new Blob(mine, { type: own.mimeType || type || "video/webm" }); const then = afterStop; afterStop = null; then?.(blob); };
       recAt = playAt = 0;
       recorder.onstart = () => { recAt = performance.now(); if (voiceAt) { screenEl.currentTime = 0; screenEl.play().catch(() => {}); } };
       recorder.start(1000);
