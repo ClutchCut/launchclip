@@ -1767,6 +1767,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip subject track <video> [--project <story-project>] [--model mediapipe-selfie] [--cache .launchclip/subject] [--force] [--no-download] [--json] # head and body boxes at 10 fps over the whole recording
   ```
 
+- `subject speakers`: Find who says each word of a conversation: the transcript is split at pauses and sentence ends, and the stretches are grouped by voice. Writes the words with a speaker (S1, S2, …) and the turns. Runs locally with no model; check the turns before relying on them.
+
+  ```text
+  launchclip subject speakers <video> --words <words.json> [--speakers 2] [--out turns.json] [--json] # who says each word, from the transcript and the voices (local, no model)
+  ```
+
+- `subject follow`: Reframe a wide conversation recording to a tall one that cuts to whoever is speaking, using the speaker turns and the face track. --seats says which person each speaker is when several are in view (left, right or centre). Writes the video and its crop plan.
+
+  ```text
+  launchclip subject follow <video> --turns <turns.json> [--seats S1=left,S2=right] [--size 1080x1920] [--out follow.mp4] [--project <story-project>] [--json] # a tall crop that cuts to whoever speaks (Podcast clip)
+  ```
+
 - `subject matte`: Cut the person out of one source range: a cached alpha WebM and per-frame head and body boxes.
 
   ```text

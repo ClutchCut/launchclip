@@ -1186,6 +1186,9 @@ function validateCaptionOptions(overlay, path, err) {
   if (overlay.emphasis !== undefined && !(overlay.emphasis === "auto" || overlay.emphasis === "none" || overlay.emphasis === false || (Array.isArray(overlay.emphasis) && overlay.emphasis.every(nonEmpty)))) err(`${path}.emphasis must be "auto", "none", false or a list of words`);
   if (overlay.hide_during_moves !== undefined && !(overlay.hide_during_moves === "auto" || typeof overlay.hide_during_moves === "boolean")) err(`${path}.hide_during_moves must be "auto" (dip out for vertical pans, push, pull and orbit), true (every camera move) or false`);
   if (overlay.keywords !== undefined && !(Array.isArray(overlay.keywords) && overlay.keywords.every(nonEmpty))) err(`${path}.keywords must be a list of words`);
+  if (overlay.speakers !== undefined) {
+    if (!isObject(overlay.speakers) || !Object.values(overlay.speakers).every((value) => nonEmpty(value) && (!value.startsWith("#") || /^#[0-9a-fA-F]{6}$/.test(value)))) err(`${path}.speakers must map each speaker id (the words' speaker, e.g. S1) to a brand colour role or a #rrggbb colour`);
+  }
   if (overlay.colors !== undefined) {
     if (!isObject(overlay.colors)) err(`${path}.colors must be an object of brand roles or hex colours`);
     else for (const [key, value] of Object.entries(overlay.colors)) {
