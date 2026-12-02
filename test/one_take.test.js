@@ -49,7 +49,9 @@ test("Screen + camera on a computer: step 1 the screens, step 2 the voice over t
   assert.deepEqual(screenStep(cards.slice(1), { computer: true }), { action: "voices", cards: [cards[1]], label: "2 · Add your voice (1 scene)" });
   assert.deepEqual(screenStep(cards.slice(2), { computer: true }), { action: "camera", cards: [cards[3]], label: "3 · Film to camera (1 scene)" });
   assert.equal(screenStep(cards.slice(2, 3), { computer: true }), null);
-  assert.equal(screenStep(cards, { computer: false }).label, "Record the video (2 scenes)");
+  // A phone adds the voices over screens recorded on the computer first, then records the rest in one take of the camera.
+  assert.deepEqual(screenStep(cards, { computer: false }), { action: "voices", cards: [cards[1]], label: "2 · Add your voice (1 scene)" });
+  assert.equal(screenStep([cards[0], cards[2], cards[3]], { computer: false }).label, "Record the video (1 scene)");
   assert.deepEqual(stepCards(cards, "voices"), [cards[1]]);
   assert.deepEqual([screenLabel(cards[0], true), screenLabel(cards[1], true), screenLabel(cards[0], false)], ["Record the screen", "Add your voice", "Record on a computer, or tap to add the recording"]);
   // The clock against the aim: a fifth either way is about right.
@@ -69,4 +71,13 @@ test("a recording is sent again when the studio cannot be reached or is busy, an
   waits.length = 0;
   await assert.rejects(sendUntilSaved(async () => reply(400, { error: "no such scene" }), uploadRetryDelay, wait), /no such scene/);
   assert.deepEqual(waits, []);
+});
+
+test("Add your voice on the teleprompter talks over the scene's last screen recording not marked redo, voiced already or not", async () => {
+  const { screenPassFor } = await import("../src/studio/pages/teleprompter-logic.js");
+  const pass = (id, more = {}) => ({ id, pass: "screen", status: "assigned", video: "v", scenes: ["s"], ...more });
+  const takes = [pass("t1"), pass("t2", { camera: { file: "x.cam.mp4", offset: 0 } }), pass("t3", { mark: "redo" }), pass("t4", { scenes: ["other"] }), { id: "t5", status: "assigned", video: "v", scenes: ["s"] }];
+  assert.equal(screenPassFor(takes, "v", "s").id, "t2");
+  assert.equal(screenPassFor(takes, "v", "nothing"), null);
+  assert.equal(screenPassFor([pass("t9", { status: "unmatched" })], "v", "s"), null);
 });

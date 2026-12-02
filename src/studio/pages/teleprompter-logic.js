@@ -101,3 +101,9 @@ export function uploadRetryDelay(attempt, status) {
   const worthIt = status === null || status === 408 || status === 429 || status >= 500;
   return worthIt ? [2000, 5000, 15000][attempt] ?? null : null;
 }
+
+/**
+ * Add your voice: the screen pass a scene's voice is recorded over, or null. takes: the block's takes; the last screen pass
+ * placed on the scene and not marked redo (with a voice already or not: a voice can be recorded again).
+ */
+export const screenPassFor = (takes, video, scene) => (takes ?? []).findLast((take) => take.pass === "screen" && take.status === "assigned" && take.mark !== "redo" && take.video === video && take.scenes?.includes(scene)) ?? null;

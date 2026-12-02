@@ -7,7 +7,7 @@
 // pace or by hand: they do not follow the voice, because browsers recognise
 // speech by sending the sound to a service.
 import { h, icon } from "/static/dom.js";
-import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, sizePercent, uploadRetryDelay } from "/static/teleprompter-logic.js";
+import { DEFAULT_PREFS, PACE, SIZE, keyAction, pictureRects, readPrefs, screenPassFor, sizePercent, uploadRetryDelay } from "/static/teleprompter-logic.js";
 
 const PREFS = "launchclip.shoot.teleprompter";
 const TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
@@ -18,7 +18,12 @@ export const sentencesOf = (lines) => String(lines).split(/\n+/).flatMap((line) 
 
 export function mountRecorder(root, ctx) {
   const { sheet } = ctx, blockKey = ctx.key;
-  const scenes = sheet.setups.flatMap((setup, setupIndex) => setup.items.map((item) => ({ item, setup, setupIndex, sentences: sentencesOf(item.lines) })));
+  const every = sheet.setups.flatMap((setup, setupIndex) => setup.items.map((item) => ({ item, setup, setupIndex, sentences: sentencesOf(item.lines) })));
+  // Add your voice (?voice=<video>/<scene>, or ?voice=all): the teleprompter with the scene's screen recording playing under the
+  // lines, muted, as the guide. Its scenes are those with a screen recorded; the voice is that recording's camera, lined up by
+  // the playback clock, as on the computer.
+  const voiceAt = new URLSearchParams(location.search).get("voice");
+  let scenes = voiceAt ? [] : every;
   const b = `b=${encodeURIComponent(blockKey)}`;
   let stored = null;
   try { stored = localStorage.getItem(PREFS); } catch { /* a private window */ }
@@ -28,13 +33,25 @@ export function mountRecorder(root, ctx) {
   let at = Math.min(Number(prefs.at?.[blockKey]) || 0, Math.max(0, scenes.length - 1));
   let state = "off"; // off | idle | count | rec | done (after the last scene)
   let stream = null, recorder = null, chunks = [], takes = [], devices = { video: [], audio: [] };
+  let recAt = 0, playAt = 0;
   let line = 0, lineStarted = 0, started = 0, counting = 0, countTimer = null, frame = 0, meter = null, gone = false, message = null, afterStop = null;
   const saves = []; // takes on their way to the block: {label, state: "saving" | "saved" | "failed", blob, target, mark, error}
   const ui = {};
 
   const scene = () => scenes[at];
   const kept = () => takes.filter((take) => take.status === "assigned" && take.video === scene().item.video_id && take.scenes.includes(scene().item.scene_id));
-  const loadTakes = () => fetch(`/api/shoot/takes?${b}`).then((response) => (response.ok ? response.json() : null)).then((data) => { if (data) takes = data.takes; }, () => {});
+  const loadTakes = () => fetch(`/api/shoot/takes?${b}`).then((response) => (response.ok ? response.json() : null)).then((data) => { if (data) { takes = data.takes; voiceScenes(); } }, () => {});
+  const passOf = (entry) => (entry ? screenPassFor(takes, entry.item.video_id, entry.item.scene_id) : null);
+  // The scenes with a screen to talk over, once the takes are known; the one asked for first.
+  let placed = false;
+  function voiceScenes() {
+    if (!voiceAt || state === "rec" || state === "count") return;
+    const current = scenes[at];
+    scenes = every.filter((entry) => passOf(entry));
+    const wanted = placed ? scenes.indexOf(current) : scenes.findIndex((entry) => `${entry.item.video_id}/${entry.item.scene_id}` === voiceAt);
+    at = Math.max(0, wanted);
+    placed = true;
+  }
   const broke = (error) => { message = `Something went wrong: ${error.message}`; paint(); };
 
   let awake = null, hiddenInTake = false;
@@ -137,6 +154,8 @@ export function mountRecorder(root, ctx) {
       chunks = [];
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onstop = () => { const blob = new Blob(chunks, { type: recorder.mimeType || type || "video/webm" }); chunks = []; const then = afterStop; afterStop = null; then?.(blob); };
+      recAt = playAt = 0;
+      recorder.onstart = () => { recAt = performance.now(); if (voiceAt) { screenEl.currentTime = 0; screenEl.play().catch(() => {}); } };
       recorder.start(1000);
       started = lineStarted = performance.now();
       state = "rec";
@@ -146,6 +165,7 @@ export function mountRecorder(root, ctx) {
   }
   // Stop the recorder and hand the take to `then`; while counting down there is no take yet.
   function stop(then) {
+    screenEl.pause();
     if (state === "count") { clearTimeout(countTimer); state = "idle"; then(null); return; }
     if (state !== "rec") return;
     afterStop = then;
@@ -156,13 +176,16 @@ export function mountRecorder(root, ctx) {
   function save(blob, mark) {
     const { item } = scene();
     const entry = { label: `Video ${item.video} · scene ${item.scene}${mark === "pickup" ? " · pickup" : ""}`, state: "saving", blob, mark, target: `video=${encodeURIComponent(item.video_id)}&scene=${encodeURIComponent(item.scene_id)}` };
+    // A voice is the screen recording's camera: where in the screen it starts (negative: the camera started first).
+    const pass = voiceAt ? passOf(scene()) : null;
+    if (pass) Object.assign(entry, { label: `${entry.label} · voice`, url: `/api/shoot/take/${encodeURIComponent(pass.id)}/camera?${b}&offset=${(recAt && playAt ? (recAt - playAt) / 1000 : 0).toFixed(3)}` });
     saves.unshift(entry);
     send(entry);
   }
   // The take goes to the studio in the background, with how far it has got; one that does not arrive is tried again by itself, then offered by hand.
   const upload = (entry) => new Promise((resolve, reject) => {
     const call = new XMLHttpRequest();
-    call.open("POST", `/api/shoot/take?${b}&${entry.target}${entry.mark ? `&mark=${entry.mark}` : ""}`);
+    call.open("POST", entry.url ?? `/api/shoot/take?${b}&${entry.target}${entry.mark ? `&mark=${entry.mark}` : ""}`);
     call.setRequestHeader("Content-Type", entry.blob.type.split(";")[0]);
     call.upload.onprogress = (event) => { if (event.lengthComputable) { entry.sent = event.loaded / event.total; paintSaving(); } };
     call.onload = () => { let answer = {}; try { answer = JSON.parse(call.responseText); } catch { /* not ours */ } resolve({ status: call.status, answer }); };
@@ -213,14 +236,14 @@ export function mountRecorder(root, ctx) {
     if (state === "rec" || state === "count") stop(() => { paint(); record(); });
   }
   function pickup() {
-    if (state === "rec") stop((blob) => { if (blob) save(blob, "pickup"); paint(); });
+    if (state === "rec" && !voiceAt) stop((blob) => { if (blob) save(blob, "pickup"); paint(); });
   }
   function go(next, { then = null } = {}) {
     if (state === "rec" || state === "count") return;
     if (state === "done") state = stream ? "idle" : "off";
     at = Math.max(0, Math.min(scenes.length - 1, next));
-    prefs.at = { ...prefs.at, [blockKey]: at };
-    remember();
+    // The voice's scenes are a few of the block's: where the teleprompter was is kept apart from them.
+    if (!voiceAt) { prefs.at = { ...prefs.at, [blockKey]: at }; remember(); }
     line = 0;
     paint();
     then?.();
@@ -267,6 +290,9 @@ export function mountRecorder(root, ctx) {
 
   // The view is built once and kept: the camera's picture is its background, and a video element that leaves the page stops.
   const cam = h("video", { class: "tp-cam", autoplay: true, muted: true, playsInline: true });
+  // Add your voice: the screen recording, small under the lines; it holds its last frame if the voice runs on.
+  const screenEl = h("video", { class: "tp-screen", muted: true, playsInline: true, preload: "auto" });
+  screenEl.addEventListener("playing", () => { if (!playAt) playAt = performance.now(); });
   const guideEl = h("i", { class: "tp-guide", hidden: true }, h("small", {}));
   const over = h("div", { class: "tp-over" });
   const view = h("main", { class: "tp" }, cam, h("i", { class: "tp-scrim" }), guideEl, over);
@@ -299,7 +325,8 @@ export function mountRecorder(root, ctx) {
     if (action === "main") return main();
     if (action === "redo") return redo();
     if (action === "pickup") return pickup();
-    if (action === "stop") return stop(() => paint());
+    // A voice is kept on Stop, as on the computer: Esc saves and stops.
+    if (action === "stop") return stop((blob) => { if (blob && voiceAt) save(blob, "good"); paint(); });
     if (action === "clean") { view.classList.remove("peek"); return set("clean", !prefs.clean); }
     if (action === "fullscreen") return document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen?.().catch(() => { message = "This browser did not allow full screen for this window."; paint(); });
     if (action === "panel") return set("panel", !prefs.panel);
@@ -319,6 +346,7 @@ export function mountRecorder(root, ctx) {
 
   function paint() {
     if (gone) return;
+    if (!scenes.length && voiceAt) { root.replaceChildren(h("main", { class: "tp" }, h("div", { class: "tp-none" }, h("h1", {}, "No screen to add a voice to"), h("p", {}, "Record the scene's screen first, on the computer: its card's step ① Record the screen."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("storyboard") }, "Back to the storyboard")))); return; }
     if (!scenes.length) { root.replaceChildren(h("main", { class: "tp" }, h("div", { class: "tp-none" }, h("h1", {}, "Nothing to film"), h("p", {}, "Every video of this block is faceless."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("overview") }, "Back to the block")))); return; }
     const { item, setup, sentences } = scene();
     const live = state === "rec", busy = live || state === "count";
@@ -329,7 +357,10 @@ export function mountRecorder(root, ctx) {
     placeGuide();
 
     const back = h("a", { class: "tp-back", href: "?view=storyboard", onclick: (event) => { event.preventDefault(); if (!busy) ctx.setView("storyboard"); } }, `← ${sheet.title}`);
-    const top = h("header", { class: "tp-top" }, back, h("b", {}, "Teleprompter"),
+    const pass = voiceAt ? passOf(scene()) : null;
+    if (pass && screenEl.dataset.take !== pass.id) { screenEl.dataset.take = pass.id; screenEl.src = `/shoot/take/${encodeURIComponent(pass.id)}?${b}#t=0.1`; }
+    view.classList.toggle("voice", Boolean(pass));
+    const top = h("header", { class: "tp-top" }, back, h("b", {}, pass ? "Add your voice" : "Teleprompter"),
       h("span", { class: "tp-tools" },
         h("button", { class: "btn quiet", type: "button", title: "Only the picture, the lines and the recording state; move the mouse to bring the controls back", onclick: () => act("clean") }, "Clean view ", h("kbd", {}, "F")),
         document.fullscreenEnabled ? h("button", { class: "btn quiet", type: "button", onclick: () => act("fullscreen") }, document.fullscreenElement ? "Leave full screen " : "Full screen ", h("kbd", {}, "⇧F")) : null,
@@ -349,15 +380,16 @@ export function mountRecorder(root, ctx) {
     ui.count = h("div", { class: "tp-count", hidden: state !== "count" }, String(counting));
     // With no keyboard (a phone), a tap on the lines moves them on when they move by hand.
     ui.stage = h("div", { class: `tp-stage ${state}`, onclick: () => { if (prefs.mode === "manual" && state === "rec") setLine(line + 1); } },
-      state === "done" ? h("div", { class: "tp-done" }, h("h1", {}, "That was the last scene"), h("p", {}, "Every take you kept is in the block. Check them, or go back over a scene."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView("takes") }, "See the takes")) : ui.lines,
+      state === "done" ? h("div", { class: "tp-done" }, h("h1", {}, "That was the last scene"), h("p", {}, "Every take you kept is in the block. Check them, or go back over a scene."), h("button", { class: "btn primary", type: "button", onclick: () => ctx.setView(voiceAt ? "storyboard" : "takes") }, voiceAt ? "Back to the storyboard" : "See the takes")) : ui.lines,
       message ? h("p", { class: "tp-message", role: "alert" }, message) : null);
 
-    const mainLabel = state === "off" ? "Turn on the camera" : state === "idle" ? (kept().length ? "Record another take" : "Record") : state === "count" ? "Cancel" : at < scenes.length - 1 ? "Keep take, next scene" : "Keep take, finish";
+    const mainLabel = state === "off" ? "Turn on the camera" : state === "idle" ? (pass ? (pass.camera ? "Record the voice again" : "Record your voice") : kept().length ? "Record another take" : "Record") : state === "count" ? "Cancel" : at < scenes.length - 1 ? "Keep take, next scene" : "Keep take, finish";
     const controls = h("div", { class: "tp-controls" },
       h("div", { class: "tp-buttons" },
         h("button", { class: "btn", type: "button", disabled: !busy, onclick: () => act("redo") }, "Redo ", h("kbd", {}, "R")),
         h("button", { class: `btn primary${live ? " live" : ""}`, type: "button", disabled: state === "done", onclick: () => act("main") }, state === "off" ? icon("camera") : null, ` ${mainLabel} `, h("kbd", {}, "Space")),
-        h("button", { class: "btn", type: "button", disabled: !live, title: "Keep this as a part said again, and stay on the scene", onclick: () => act("pickup") }, "Pickup ", h("kbd", {}, "P"))),
+        pass ? h("button", { class: "btn", type: "button", disabled: !busy, onclick: () => act("stop") }, "Stop ", h("kbd", {}, "Esc"))
+          : h("button", { class: "btn", type: "button", disabled: !live, title: "Keep this as a part said again, and stay on the scene", onclick: () => act("pickup") }, "Pickup ", h("kbd", {}, "P"))),
       h("div", { class: "tp-nav" }, h("button", { class: "btn quiet", type: "button", disabled: busy || at === 0, onclick: () => act("previousScene") }, h("kbd", {}, "←"), " Previous scene"), h("button", { class: "btn quiet", type: "button", disabled: busy || at === scenes.length - 1, onclick: () => act("nextScene") }, "Next scene ", h("kbd", {}, "→"))));
 
     ui.level = h("i", {});
@@ -372,7 +404,7 @@ export function mountRecorder(root, ctx) {
       ui.settings, ui.kept, ui.saves,
       h("p", { class: "tp-foot" }, touch ? "Takes are saved in this block's folder on the computer running the studio. Keep this page open and the screen on while you record: a locked screen, a call or another app can end a take." : "Takes are saved in this block's folder on this computer. Nothing is uploaded."));
 
-    over.replaceChildren(top, status, h("div", { class: "tp-body" }, ui.stage, side), controls, ui.count);
+    over.replaceChildren(top, status, h("div", { class: "tp-body" }, ui.stage, side), pass && state !== "done" ? screenEl : null, controls, ui.count);
     paintSettings();
     paintKept();
     paintSaves();
