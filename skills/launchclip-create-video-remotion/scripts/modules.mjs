@@ -774,7 +774,7 @@ function panelChecklistRect(model, safe, format) {
 
 // The opening image (docs/VIRAL_FORMATS_RFC.md, the short-video rules): the
 // plate that opens a story with no transition is drawn on frame 0, so its
-// root enters fully visible and sharp, as hook-title and an opening cast
+// root and whatever enters with it are fully visible and sharp, as hook-title and an opening cast
 // already are. Its moves (a slide, a scale settle) and what happens inside it
 // (a count, a flip, a bar growing) still play. A story over a recording opens
 // on the recording.
@@ -787,7 +787,8 @@ function openingSettled(model, story, scene) {
   const m = model.motion;
   if (m?.enterFrom && typeof m.enterFrom === 'object') m.enterFrom = rest(m.enterFrom);
   if (Array.isArray(model.animations)) {
-    for (const anim of model.animations) if (anim.node === 'root' && Number(anim.start) <= Number(model.start ?? start) + 1 / fps + 1e-6 && anim.from) anim.from = rest(anim.from);
+    // Every element that enters on the first frame (the root and its figure, label, title), not only the root.
+    for (const anim of model.animations) if (Number(anim.start) <= Number(model.start ?? start) + 1 / fps + 1e-6 && anim.from) anim.from = rest(anim.from);
   }
   model.openingSettled = true;
   return model;

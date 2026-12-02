@@ -25,19 +25,19 @@
   "references": 0,
   "provenance": {
     "kind": "seed",
-    "note": "Seed ranges, tightened on 2026-12-02 to a fast short-form reel we rate highly (30 fps, 72×128 grey: 1.8% near-still frame pairs, longest still 0.1 s, about 3 hard changes a second, a whole-frame camera move about every 3 s). Its measurements are not stored as a reference yet, so this stays a seed: launchclip profile measure <folder> --replace short-motion --rights … replaces it with a measured one. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format.",
+    "note": "Seed ranges; the render bands (still share, longest still, camera moves, hard changes) were tightened on 2026-12-02 to a fast short-form reel we rate highly (30 fps, 72×128 grey: 1.8% near-still frame pairs, longest still 0.1 s, about 3 hard changes a second, a whole-frame camera move about every 3 s). Its measurements are not stored as a reference yet, so this stays a seed: launchclip profile measure <folder> --replace short-motion --rights … replaces it with a measured one. The pace fields (hook_rate_ratio, max_event_gap_seconds, cuts_on_beat_ratio) are the pace table of docs/PLAN_AND_PACE_RFC.md §2 for this format. Motion graphics' own pace is its edit spec (kit/layouts/motion-graphics.json).",
     "sources": []
   },
   "measures": {
     "shot_seconds": {
-      "p10": 0.6,
-      "p50": 1.6,
-      "p90": 3.5
+      "p10": 0.8,
+      "p50": 2,
+      "p90": 8
     },
     "visual_changes_per_min": {
-      "p10": 24,
-      "p50": 40,
-      "p90": 90
+      "p10": 6,
+      "p50": 28,
+      "p90": 60
     },
     "coverage": {
       "p10": 0.9,
@@ -53,9 +53,9 @@
       "p90": 0.5
     },
     "text_hold_seconds": {
-      "p10": 0.6,
-      "p50": 1.6,
-      "p90": 3.5
+      "p10": 0.8,
+      "p50": 2.2,
+      "p90": 6
     },
     "caption_words_on_screen": {
       "p50": 3,
