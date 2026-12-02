@@ -449,7 +449,8 @@ async function sampleStory(kind, key, options) {
     if (!(await TEMPLATE_KEYS[kind]()).includes(key)) throw gone(`no such ${kind}`);
     const source = TEMPLATES[kind](key, options.aspect, ...(kind === "character" && options.drawing ? [options.drawing] : []));
     const own = kind === "background" ? { ...options, background: undefined } : options;
-    const shaped = async (opts) => resolveStory(await tune(source, opts));
+    // A style replaces the story's background; on a background's own tile that background stays, in the style's colours.
+    const shaped = async (opts) => { const out = await tune(source, opts); if (kind === "background") out.background = { ...(out.background ?? {}), ...source.background }; return resolveStory(out); };
     try { return { story: await shaped(own), sourceDir: kind === "endcard" ? PARITY_DIR : null, retry: () => resolveStory(source) }; } catch { return { story: resolveStory(source), sourceDir: kind === "endcard" ? PARITY_DIR : null }; }
   }
   throw gone("no such sample");
