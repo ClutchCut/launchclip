@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { currentKey, sideRows, videoStatus } from "../src/studio/pages/side-rows.js";
+import { currentKey, deleteWording, sideRows, videoStatus } from "../src/studio/pages/side-rows.js";
 
 test("a video's place in the sidebar: the step it is on, and a click that opens that step", () => {
   const filmed = { id: "a", kind: "filmed", scenes: 3, filmed: 0, state: "waiting", render: null };
@@ -52,4 +52,18 @@ test("the sidebar's Library and Film on phone carry icons, and New video is not 
   assert.match(side, /icon\("grid"\), "Library"/);
   assert.match(side, /icon\("phone"\), "Film on phone"/);
   assert.doesNotMatch(side, /"New video", "btn primary"/);
+});
+
+test("each row says what Delete removes, and the dialog says so in plain words", () => {
+  const blocks = [{ key: "week", name: "week" }, { key: "solo", name: "solo" }, { key: "next", name: "next" }];
+  const overviews = [{ videos: [{ id: "a", title: "First", kind: "faceless", scenes: 0 }, { id: "b", title: "Second", kind: "faceless", scenes: 0 }] }, { videos: [{ id: "c", title: "Only one", kind: "faceless", scenes: 0 }] }, { title: "Next theme", videos: [] }];
+  const rows = sideRows(blocks, overviews, [{ key: "my promo", name: "my promo" }, { key: ".", name: "here" }]);
+  assert.deepEqual(rows.map((row) => [row.title, row.remove, row.last ?? false]), [
+    ["First", "b=week&v=a", false], ["Second", "b=week&v=b", false], ["Only one", "b=solo&v=c", true], ["Next theme", "b=next", true], ["my promo", "p=my%20promo", false], ["here", null, false]
+  ]);
+  const say = (title) => deleteWording(rows.find((row) => row.title === title));
+  assert.equal(say("First"), "Delete First? The project folder moves to the Trash, so you can restore it from there.");
+  assert.equal(say("Only one"), "Delete Only one? The project folder moves to the Trash, so you can restore it from there. It is the last video of solo, so the shoot block folder goes with it.");
+  assert.equal(say("Next theme"), "Delete Next theme? The shoot block folder moves to the Trash, so you can restore it from there.");
+  assert.equal(say("my promo"), "Delete my promo? The project folder moves to the Trash, so you can restore it from there.");
 });

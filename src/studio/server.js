@@ -9,7 +9,7 @@
 // person's tailnet (src/studio/tailscale.js), where a phone's browser gets
 // the Shoot section and can record takes; it still listens on 127.0.0.1 only.
 import { createWriteStream, existsSync } from "node:fs";
-import { readFile, readdir, stat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { readFile, readdir, stat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +18,8 @@ import { gsapFile, listen, openBrowser, playerPage, serveFile } from "../preview
 import { RECIPES_DIR, catalogue, createSamples, presenterStatus, sampleOptions, withPresenter } from "./catalogue.js";
 import { CLIP, PHOTO, makePresenter, resetPresenter } from "./presenter.js";
 import { isBlock, readPlan } from "../shoot/block.js";
+import { PLAN_FILE } from "../shoot/plan.js";
+import { moveToTrash } from "./trash.js";
 import { shootSheet } from "../shoot/plan.js";
 import { runTailscale, serveStudio } from "./tailscale.js";
 import { blockOverview } from "../shoot/overview.js";
@@ -519,6 +521,36 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
       if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw fail(400, "the flag is not an object");
       const { piece, verdict, note, measured } = fields;
       return json(response, 200, { flag: await setFlag(workspace, { piece, verdict: verdict ?? null, note, measured }).catch((error) => { throw fail(400, error.message); }) });
+    }
+    if (request.method === "DELETE" && route === "/api/video") {
+      // A video, a block with no videos yet, or a project goes to the Trash (src/studio/trash.js), never rm.
+      const toTrash = (dir) => moveToTrash(dir, { workspace, ...adapters.trash });
+      // A job on a block works in its folder: nothing inside it, or holding it, is deleted while it runs.
+      const within = (inner, outer) => inner === outer || inner.startsWith(`${outer}${path.sep}`);
+      const refuseBusy = async (dir) => { if ((await findBlocks(workspace)).some((entry) => jobs.busy(entry.dir) && (within(dir, entry.dir) || within(entry.dir, dir)))) throw fail(409, "a job is running on this video's block; stop it or wait for it to end, then delete"); };
+      if (url.searchParams.has("b")) {
+        const found = await block(url);
+        const id = url.searchParams.get("v");
+        await refuseBusy(found.dir);
+        const file = path.join(found.dir, PLAN_FILE);
+        const plan = await readFile(file, "utf8").then(JSON.parse, () => null);
+        const videos = Array.isArray(plan?.videos) ? plan.videos : [];
+        const video = id ? await blockVideo(found, id) : null;
+        // A block left with no video goes as a whole.
+        if (!video || videos.every((entry) => entry.id === video.id)) {
+          if (found.dir === workspace) throw fail(409, "this shoot block is the studio's folder itself; it is not deleted from here");
+          return json(response, 200, { trashed: found.key, block: true, where: await toTrash(found.dir) });
+        }
+        const where = existsSync(video.dir) ? await toTrash(video.dir) : null;
+        // A setup only the deleted video used goes with it: the plan says every setup is filmed.
+        const left = videos.filter((entry) => entry.id !== video.id), used = (setup) => left.some((entry) => entry.scenes?.some((scene) => scene.setup === setup.id));
+        await writeFile(file, `${JSON.stringify({ ...plan, videos: left, ...(Array.isArray(plan.setups) ? { setups: plan.setups.filter(used) } : {}) }, null, 2)}\n`);
+        return json(response, 200, { trashed: video.key, block: false, where });
+      }
+      const { key, dir } = await project(url);
+      if (dir === workspace) throw fail(409, "this project is the studio's folder itself; it is not deleted from here");
+      await refuseBusy(dir);
+      return json(response, 200, { trashed: key, block: false, where: await toTrash(dir) });
     }
     const { dir } = await project(url);
     if (request.method === "POST" && route === "/api/shots") return json(response, 201, { path: await saveShot(dir, await body(request)).catch((error) => { throw fail(error.status ?? 400, error.message); }) });
