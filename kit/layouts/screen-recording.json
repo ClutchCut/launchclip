@@ -19,5 +19,52 @@
   "profiles": [
     "ui-explainer-reel",
     "ui-steady-reel"
-  ]
+  ],
+  "edit": {
+    "energy": "high",
+    "pace": {
+      "per_min": {
+        "min": 24,
+        "target": 36,
+        "max": 70
+      },
+      "hook_window": 3,
+      "hook_events": 3,
+      "hook_ratio": 1.3,
+      "gap_warn": 2,
+      "gap_fail": 3.5,
+      "max_still": 0.6,
+      "cuts_on_beat": 0.6
+    },
+    "busyness": {
+      "min_elements": 3,
+      "type_sizes": 3
+    },
+    "motion": {
+      "grammar": "snappy",
+      "grammars": [
+        "snappy",
+        "smooth"
+      ],
+      "feel": "kinetic",
+      "camera": "cuts",
+      "transitions": [
+        "zoom",
+        "push-blur",
+        "whip",
+        "card-to-card"
+      ],
+      "entrances": [
+        "spring-scale-in",
+        "kinetic-center-build",
+        "per-character-rise",
+        "mask-reveal-up",
+        "short-slide-right"
+      ]
+    },
+    "sound": {
+      "sfx": "every-hit",
+      "music": "synthwave"
+    }
+  }
 }

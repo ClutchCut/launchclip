@@ -1,3 +1,4 @@
+import { applyProjectEditingStyle } from "./editing_style.js";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -59,7 +60,8 @@ export async function readProjectStory(projectDir, { storyModule, cutout = true 
   const { story: current, applied: migrations } = migrateStory(JSON.parse(await readFile(storyFile, "utf8")));
   // A "style" pack is merged first (src/story_style.js), so every reader sees the same story.
   const styled = await applyProjectStyle(current, { projectDir: project });
-  const story = styled.story;
+  // Then its editing style (src/editing_style.js): pace, motion and sound the story leaves open, and the spec the gates hold it to.
+  const story = (await applyProjectEditingStyle(styled.story, { projectDir: project })).story;
   // Equation scenes carry LaTeX; their glyphs are typeset here, in memory.
   await typesetProjectStory(story);
   if (typeof module.validateStory === "function") {

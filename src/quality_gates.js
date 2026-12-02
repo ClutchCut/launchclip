@@ -18,6 +18,7 @@
 //
 // ctx: {project, resolved, words, layout, style}. Every gate reads only the
 // project; none renders or calls a model.
+import { editFindings } from "@launchclip/core/edit-spec.mjs";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -112,7 +113,8 @@ export function paceGate({ resolved, profile = null, map = null, media = {}, sty
   const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration) || 0;
   if (!(duration > 0)) return { status: "skipped", reason: "no runtime" };
   const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
-  const { pace } = cadenceTarget(format, style);
+  // An editing style's spec is binding: its pace replaces the format's band.
+  const pace = { ...cadenceTarget(format, style).pace, ...(resolved?.meta?.edit?.pace ?? {}) };
   const maxStill = bannedHold(map?.treatment);
   const still = maxStill ?? pace.max_still;
   const { events, opaque } = planEvents(resolved);
@@ -122,7 +124,7 @@ export function paceGate({ resolved, profile = null, map = null, media = {}, sty
   const findings = paceFindings({ events, opaque, duration, pace, maxStill, frozen: still === null ? [] : frozenSpans(resolved, still, { media }) });
   const errors = findings.filter((entry) => entry.severity === "error").length;
   findings.sort((a, b) => (a.severity === "error" ? 0 : 1) - (b.severity === "error" ? 0 : 1));
-  return { status: errors ? "failed" : "passed", format, style, events: events.length, errors, warnings: findings.length - errors, findings: findings.slice(0, 20) };
+  return { status: errors ? "failed" : "passed", format, style, ...(resolved?.meta?.edit ? { editing_style: resolved.meta.edit.id, energy: resolved.meta.edit.energy } : {}), events: events.length, errors, warnings: findings.length - errors, findings: findings.slice(0, 20) };
 }
 
 /**
@@ -138,7 +140,7 @@ export function renderPaceGate({ resolved, motion, curve = null, beats = null, p
   const duration = Number(motion?.duration_seconds ?? resolved?.resolved?.duration) || 0;
   if (!(duration > 0) || !motion) return { status: "skipped", reason: "no render motion report" };
   const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
-  const pace = profilePace(cadenceTarget(format, style).pace, profile);
+  const pace = { ...profilePace(cadenceTarget(format, style).pace, profile), ...(resolved?.meta?.edit?.pace ?? {}) };
   const maxStill = bannedHold(map?.treatment);
   const measured = hookEventSeconds(motion, duration);
   const frozen = (motion.motion?.still_spans ?? []).filter((span) => !span.closing).map((span) => [Number(span.start), Number(span.end)]);
@@ -151,7 +153,15 @@ export function renderPaceGate({ resolved, motion, curve = null, beats = null, p
   ];
   const errors = findings.filter((entry) => entry.severity === "error").length;
   findings.sort((a, b) => (a.severity === "error" ? 0 : 1) - (b.severity === "error" ? 0 : 1));
-  return { status: errors ? "failed" : "passed", source: "render", format, style, events: measured.length, errors, warnings: findings.length - errors, findings: findings.slice(0, 20) };
+  return { status: errors ? "failed" : "passed", source: "render", format, style, ...(resolved?.meta?.edit ? { editing_style: resolved.meta.edit.id, energy: resolved.meta.edit.energy } : {}), events: measured.length, errors, warnings: findings.length - errors, findings: findings.slice(0, 20) };
+}
+
+/** Editing style (kit/core/edit-spec.mjs): the story keeps to its editing style's grammar, transitions and sound. */
+export function editGate({ resolved }) {
+  if (!resolved?.meta?.edit) return { status: "skipped", reason: "no editing_style" };
+  const findings = editFindings(resolved);
+  const errors = findings.filter((entry) => entry.severity === "error").length;
+  return { status: errors ? "failed" : "passed", editing_style: resolved.meta.edit.id, energy: resolved.meta.edit.energy, errors, warnings: findings.length - errors, findings };
 }
 
 /**
