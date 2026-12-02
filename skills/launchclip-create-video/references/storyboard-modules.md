@@ -312,10 +312,12 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | `framed` | inset in a rounded frame (`side` left/right in 16:9, top/bottom in 9:16) | proof, numbers or a quote that needs most of the canvas while they keep talking |
 | `stacked` | the bottom (or top, `side`) half, 9:16 only | a Short's explainer stretch: graphics on top, the presenter under them |
 | `insert` | hidden; the voice continues | a full-canvas visual over the voice (a demo, a chart), as an insert without cutting away from the section |
+| `cutout-presenter` | cut out of the room, in a band at the bottom (`share` of the height, 0.45 by default), with a soft shadow | the scene behind changes every beat (a module, footage or a screenshot) while they keep talking: the greenscreen look |
 
 - The panel is a brand colour (`panel`: bg (default), primary, accent, paper, ink or #rrggbb). `room`: "dim" or "replace" darkens or removes the recording behind the cut-out presenter (needs a matte over the section; `make` mattes it).
 - `breakout: true` on a `stacked` section, or a `framed` one with `side: "bottom"`, lifts the presenter's head over the top edge of their window, in front of the panel (needs a matte over the section; `make` mattes it). Keep panel content clear of the bottom of the panel there. Use it for a whole section, not for one line.
 - Changing layout is a `layout-shift` transition (0.5 s; `transition: {type: "layout-shift" | "cut", dur?}`). Hold a layout for a whole section (about 4 s or more); do not flip layouts line by line.
+- Cutout presenter: `"layout": "cutout-presenter"` at the top of the story (or `{"id": "cutout-presenter", "share": 0.4}`) for the whole video, and a scene's `layout` (`"full"` or another layout) for its window; or a section. Its scenes sit behind the presenter unless they set `layer`, so keep text in the top part of the frame, clear of the band. It cuts in and out and needs a matte over its time (`make` mattes it); without one the story is refused.
 - In a section with a panel, a checklist without `rect` fits the panel's safe area; give other modules a `rect` inside the panel, clear of the presenter's side.
 
 ## Phrase → module

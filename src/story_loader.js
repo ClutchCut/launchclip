@@ -1,9 +1,11 @@
+import { applyProjectEditingStyle } from "./editing_style.js";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { cutoutNeeds } from "@launchclip/core/footage-layout.mjs";
 import { migrateStory } from "@launchclip/core/story-migrations.mjs";
 import { typesetProjectStory } from "./math/index.js";
 import { applyProjectStyle } from "./story_style.js";
@@ -47,7 +49,8 @@ export function projectHasStory(projectDir) {
 
 // Reads <project>/storyboard.json and resolves its anchors against NARRATION.json
 // words and BEATS.json when present. Returns null when the project has no story.
-export async function readProjectStory(projectDir, { storyModule } = {}) {
+// cutout: false skips the cutout refusal, for the callers that make its mattes.
+export async function readProjectStory(projectDir, { storyModule, cutout = true } = {}) {
   const project = path.resolve(projectDir);
   const storyFile = path.join(project, "storyboard.json");
   if (!projectHasStory(project)) return null;
@@ -57,7 +60,8 @@ export async function readProjectStory(projectDir, { storyModule } = {}) {
   const { story: current, applied: migrations } = migrateStory(JSON.parse(await readFile(storyFile, "utf8")));
   // A "style" pack is merged first (src/story_style.js), so every reader sees the same story.
   const styled = await applyProjectStyle(current, { projectDir: project });
-  const story = styled.story;
+  // Then its editing style (src/editing_style.js): pace, motion and sound the story leaves open, and the spec the gates hold it to.
+  const story = (await applyProjectEditingStyle(styled.story, { projectDir: project })).story;
   // Equation scenes carry LaTeX; their glyphs are typeset here, in memory.
   await typesetProjectStory(story);
   if (typeof module.validateStory === "function") {
@@ -80,6 +84,9 @@ export async function readProjectStory(projectDir, { storyModule } = {}) {
     if (size) story.base.size = size;
   }
   const resolved = module.resolveStory(story, { words, beats: beats ?? null, edl, subject, track });
+  // A cutout presenter without its recording or matte is refused, never drawn over the room.
+  const needs = cutout ? cutoutNeeds(resolved) : [];
+  if (needs.length) throw new Error(`storyboard.json cannot render: ${needs.join("; ")}`);
   return { file: storyFile, story, resolved, words, format: module.storyFormat(resolved), module, style: styled.style, migrations };
 }
 

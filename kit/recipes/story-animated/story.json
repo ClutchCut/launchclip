@@ -18,7 +18,7 @@
     { "id": "ask", "module": "cast-scene", "start": 7.2, "end": 11.6,
       "params": { "set": "desk-laptop", "cast": [{ "id": "maya", "pose": "type", "expression": "focused", "cues": [{ "at": 2.4, "pose": "cheer", "expression": "delighted" }] }, { "id": "theo", "expression": "neutral", "cues": [{ "at": 1.6, "pose": "point", "expression": "happy" }] }] } },
     { "id": "result", "module": "stat-card", "start": 11.6, "end": 15.4,
-      "params": { "value": "+40%", "label": "orders, after one question to regulars", "icon": "chart" } },
+      "params": { "value": "+40%", "label": "orders, after one question to regulars", "source": "Illustrative", "icon": "chart" } },
     { "id": "lesson", "module": "quote-card", "start": 15.4, "end": 20,
       "params": { "quote": "Ask the people who still come in what they come for.", "author": "Maya", "role": "Baker", "highlight": "what they come for", "variant": "pull" } }
   ]

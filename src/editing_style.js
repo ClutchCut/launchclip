@@ -1,23 +1,53 @@
-// Editing styles (kit/layouts/*.json, docs/FORMATS_CATALOGUE_RFC.md §4, §6):
-// what is on screen. A prompt that names one by title or alias ("motion
-// graphics", "faceless animation", "greenscreen") pins it; otherwise the
-// rules of RFC §6 step 4 choose from what the person has. The story records
-// it as story.editing_style; the style's `edit` block is merged from there.
+// Editing styles (docs/FORMATS_CATALOGUE_RFC.md §4.2): read kit/layouts/<id>.json
+// and apply its edit spec to a story (kit/core/edit-spec.mjs). A project may
+// carry its own at .launchclip/layouts/<id>.json, which wins.
 //
-//   editingStyles()                         → [layout]
-//   namedEditingStyle(prompt)               → layout | null (longest title or alias in the prompt)
-//   chooseEditingStyle(prompt, {lane, animation}) → {layout, pinned, reason, warning?}
-//   editingStyleProfile(layout, story)      → profile id | null (the style's profile that fits the story)
+// A prompt that names an editing style by title or alias ("motion graphics",
+// "faceless animation", "greenscreen") pins it; otherwise the rules of RFC §6
+// step 4 choose from what the person has. make records it as story.editing_style.
+//
+//   editingStyles()                                → [layout] (the built-in ones, sync)
+//   namedEditingStyle(prompt)                      → layout | null (longest title or alias in the prompt)
+//   chooseEditingStyle(prompt, {lane, animation})  → {layout, pinned, reason, warning?}
+//   editingStyleProfile(layout, story)             → profile id | null
 import { readdirSync, readFileSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { applyEditingStyle } from "@launchclip/core/edit-spec.mjs";
 import { aspectOf, selectProfile } from "@launchclip/core/profiles.mjs";
 import { shippedProfiles } from "./profile_store.js";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { PACKAGE_ROOT } from "./runtime_paths.js";
 
-export const LAYOUTS_DIR = fileURLToPath(new URL("../kit/layouts/", import.meta.url));
+export const LAYOUTS_DIR = path.join(PACKAGE_ROOT, "kit", "layouts");
+const ID = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The editing style's file, or null when there is none by that id. */
+export async function loadEditingStyle(id, { projectDir = null } = {}) {
+  if (typeof id !== "string" || !ID.test(id)) return null;
+  for (const dir of [projectDir && path.join(projectDir, ".launchclip", "layouts"), LAYOUTS_DIR].filter(Boolean)) {
+    try { return JSON.parse(await readFile(path.join(dir, `${id}.json`), "utf8")); } catch { /* next */ }
+  }
+  return null;
+}
+
+/** {story, applied, style}: the story with its editing style merged in. An unknown id is an error, never a silent default. */
+export async function applyProjectEditingStyle(story, { projectDir = null } = {}) {
+  const id = story?.editing_style;
+  if (id === undefined || id === null) return { story, applied: [], style: null };
+  const style = await loadEditingStyle(id, { projectDir });
+  if (!style) throw new Error(`storyboard.json names editing_style "${id}", which is not in kit/layouts. Run: launchclip layouts`);
+  return { ...applyEditingStyle(story, style), style };
+}
+
+/** Every built-in editing style, by id. */
+export async function listEditingStyles() {
+  const names = (await readdir(LAYOUTS_DIR).catch(() => [])).filter((name) => name.endsWith(".json")).sort();
+  return (await Promise.all(names.map((name) => loadEditingStyle(name.slice(0, -5))))).filter(Boolean);
+}
 
 let cache = null;
 
+/** The built-in editing styles, read once (prompt resolution runs inside make's sync stages). */
 export function editingStyles() {
   cache ??= readdirSync(LAYOUTS_DIR).filter((file) => file.endsWith(".json")).sort().map((file) => JSON.parse(readFileSync(path.join(LAYOUTS_DIR, file), "utf8")));
   return cache;

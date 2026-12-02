@@ -230,7 +230,7 @@ const EPS = 1e-6;
 // light: the story's lighting (a style pack's light; kit/core/lighting.mjs).
 // grade: the colour grade applied to the finished render (a style pack's grade; kit/core/grade.mjs).
 // finish: whole-frame shader passes over the finished render (kit/core/finish.mjs, src/finish_pass.js).
-const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook"]);
+const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook", "editing_style", "energy"]);
 
 // ---------------------------------------------------------------------------
 // Anchors
@@ -588,6 +588,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   if (story.phase !== undefined && story.phase !== 2) err("phase must be 2 when set (the phase-2 cinematic contract)");
   if (story.cinematic_contract !== undefined && story.cinematic_contract !== "phase-2") err('cinematic_contract must be "phase-2" when set');
   for (const key of Object.keys(story)) if (!TOP_LEVEL.has(key)) warn(`${key} is not a story.json v1 field and is ignored`);
+  if (story.editing_style !== undefined && !(typeof story.editing_style === "string" && /^[a-z0-9][a-z0-9-]*$/.test(story.editing_style))) err("editing_style must be an editing style id (launchclip layouts)");
+  if (story.energy !== undefined && !["calm", "balanced", "high"].includes(story.energy)) err("energy must be calm, balanced or high");
 
   if (story.style !== undefined && story.style !== null) {
     const style = story.style;
@@ -1127,6 +1129,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   if (usesWords && !(isObject(audio) && audio.words) && !narrated) warn("word anchors are used but audio.words is not set; pass narration timings when resolving");
   // Footage layouts (kit/core/footage-layout.mjs).
   validateSections(story, { err, warn });
+  validateStoryLayout(story, { err });
   validateChapters(story, { err, warn });
   validateCover(story, { err, warn, duration });
   // World physics (docs/DIRECTION_GUARDRAILS.md §1): a cut between two plates
@@ -1284,6 +1287,16 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
   if (isObject(copy.brand)) copy.brand = workingBrand(copy.brand);
   const format = storyFormat(copy);
   copy.resolved = { duration: format.duration, fps: format.fps, frames: Math.round(format.duration * format.fps) };
+  // The editing style (storyLayout, a scene's layout) as sections; in a
+  // cutout section a scene draws behind the presenter unless it sets a layer.
+  if (!(Array.isArray(copy.sections) && copy.sections.length)) {
+    const derived = layoutSections(copy, format.duration);
+    if (derived) copy.sections = derived;
+  }
+  const cutouts = storySections(copy).filter((section) => section.layout === CUTOUT);
+  if (cutouts.length) for (const scene of copy.scenes) {
+    if (isObject(scene) && scene.layer === undefined && scene.insert !== true && cutouts.includes(sceneSection(cutouts, Number(scene.start), Number(scene.end)))) scene.layer = "behind";
+  }
   // The whole-video head track (the loader's readStoryTrack): {source, fps,
   // frames: [{t, head, body}]}, which subjectContext and the face rule read
   // where no matte covers the time.
@@ -2455,7 +2468,12 @@ function assetPath(value, path, err) {
 // Footage layouts (story.sections; geometry and rendering live in
 // kit/core/footage-layout.mjs)
 
-export const FOOTAGE_LAYOUTS = Object.freeze(["full", "split-left", "split-right", "framed", "stacked", "insert"]);
+export const FOOTAGE_LAYOUTS = Object.freeze(["full", "split-left", "split-right", "framed", "stacked", "insert", "cutout-presenter"]);
+// Cutout presenter (docs/FORMATS_CATALOGUE_RFC.md §8): the presenter, cut out
+// of their room, in a band at the bottom of the canvas over the scenes behind.
+export const CUTOUT = "cutout-presenter";
+// The band's share of the canvas height (`share`).
+export const CUTOUT_SHARE = Object.freeze({ default: 0.45, min: 0.3, max: 0.6 });
 export const SECTION_TRANSITIONS = Object.freeze(["layout-shift", "cut"]);
 export const PANEL_ROLES = Object.freeze(["bg", "primary", "accent", "paper", "ink"]);
 export const ROOM_MODES = Object.freeze(["keep", "dim", "replace"]);
@@ -2505,9 +2523,11 @@ export function validateSections(story, { err, warn = () => {} } = {}) {
     if (section.room !== undefined && !ROOM_MODES.includes(section.room)) err(`${path}.room must be one of ${ROOM_MODES.join(", ")}`);
     if (section.zoom !== undefined && !(typeof section.zoom === "number" && section.zoom >= 1 && section.zoom <= 1.6)) err(`${path}.zoom must be 1–1.6`);
     if (section.share !== undefined) {
-      if (section.layout !== "stacked") err(`${path}.share applies only to stacked`);
-      else if (!(typeof section.share === "number" && section.share >= STACKED_SHARE.min && section.share <= STACKED_SHARE.max)) err(`${path}.share must be ${STACKED_SHARE.min}–${STACKED_SHARE.max} (the presenter's share of the height)`);
+      const range = section.layout === CUTOUT ? CUTOUT_SHARE : STACKED_SHARE;
+      if (section.layout !== "stacked" && section.layout !== CUTOUT) err(`${path}.share applies only to stacked and ${CUTOUT}`);
+      else if (!(typeof section.share === "number" && section.share >= range.min && section.share <= range.max)) err(`${path}.share must be ${range.min}–${range.max} (the presenter's share of the height)`);
     }
+    if (section.layout === CUTOUT && section.room !== undefined && section.room !== "replace") err(`${path}.room: ${CUTOUT} always hides the room behind the cut-out presenter; remove room`);
     if (section.breakout !== undefined) {
       if (typeof section.breakout !== "boolean") err(`${path}.breakout must be true or false`);
       else if (section.breakout && !(BREAKOUT_LAYOUTS.includes(section.layout) && (section.side ?? defaultSide(section.layout, story)) === "bottom")) err(`${path}.breakout needs the presenter under the panel: framed with side "bottom", or stacked (bottom)`);
@@ -2522,8 +2542,9 @@ export function validateSections(story, { err, warn = () => {} } = {}) {
       else if (previous && section.start < previous.end - EPS) err(`${path} starts before ${previous.id ?? "the section before it"} ends; sections may not overlap`);
       previous = section;
     } else if (section.start === undefined || section.end === undefined) err(`${path} needs start and end (seconds or anchors)`);
-    if (section.layout === "full" && (section.panel !== undefined || section.ring !== undefined)) warn(`${path}: a full section has no panel; panel and ring do nothing`);
+    if ((section.layout === "full" || section.layout === CUTOUT) && (section.panel !== undefined || section.ring !== undefined)) warn(`${path}: a ${section.layout} section has no panel; panel and ring do nothing`);
   });
+  if (sections.some((section) => section?.layout === CUTOUT)) for (const need of cutoutRecordingNeeds(story)) err(need);
   // Scenes that spill over a section's edge: a scene mostly inside a section
   // takes its layout (sceneSection); one mostly outside is placed as full.
   const timed = sections.filter((section) => isObject(section) && typeof section.start === "number" && typeof section.end === "number" && section.end > section.start && section.layout !== "full");
@@ -2576,9 +2597,9 @@ export function storySections(story) {
       panel: SECTION_HEX6.test(String(section.panel)) ? section.panel : colors[section.panel ?? "bg"] ?? colors.bg ?? "#000000",
       ring: typeof section.ring === "number" ? section.ring : section.layout === "framed" ? 6 : 0,
       ringColor: colors.primary ?? "#ffffff",
-      room: section.room ?? "keep",
+      room: section.layout === CUTOUT ? "replace" : section.room ?? "keep",
       zoom: typeof section.zoom === "number" ? section.zoom : 1,
-      share: section.layout === "stacked" && typeof section.share === "number" ? section.share : STACKED_SHARE.default,
+      share: (section.layout === "stacked" || section.layout === CUTOUT) && typeof section.share === "number" ? section.share : section.layout === CUTOUT ? CUTOUT_SHARE.default : STACKED_SHARE.default,
       ...(section.breakout === true && BREAKOUT_LAYOUTS.includes(section.layout) && (section.side ?? defaultSide(section.layout, story)) === "bottom" ? { breakout: true } : {}),
       transition: { type: section.transition?.type ?? "layout-shift", dur: Number(section.transition?.dur ?? LAYOUT_SHIFT) }
     }))
@@ -2621,13 +2642,85 @@ export function layoutSpans(story) {
   spans.forEach((span, index) => {
     span.shift = null;
     if (index === 0 || key(span) === key(spans[index - 1])) return;
-    const frames = span.transition.type === "cut" ? 0 : Math.round(Math.min(span.transition.dur, span.end - span.start, 2) * fps);
+    // The room hides and shows on one frame, so a cutout section cuts in and out.
+    const frames = span.transition.type === "cut" || span.layout === CUTOUT || spans[index - 1].layout === CUTOUT ? 0 : Math.round(Math.min(span.transition.dur, span.end - span.start, 2) * fps);
     span.shift = { start: span.start, frames };
     if (frames < 1) return;
     const from = spans[index - 1];
     boundaries.push({ boundary_id: span.id ? `${span.id}-layout` : `${from.id}-layout-out`, sequence_id: null, kind: "ordinary", type: "layout-shift", start_seconds: round6(span.start), duration_seconds: round6(frames / fps), from_id: from.id ?? null, to_id: span.id ?? null });
   });
   return { sections, spans, boundaries };
+}
+
+// ---------------------------------------------------------------------------
+// The story's editing style (docs/FORMATS_CATALOGUE_RFC.md §4): `layout:
+// "cutout-presenter"` (or {id: "cutout-presenter", share}) puts the whole
+// video in that layout, and a scene's `layout` (a footage layout) overrides
+// it for the scene's window. resolveStory turns both into sections, so
+// `sections` stays the one thing the compilers read. A story that writes
+// its own sections sets the layout there instead.
+
+/** The story-level editing style: {id, share?}, or null (none, or a style pack's layout settings object). */
+export function storyLayout(story) {
+  const layout = story?.layout;
+  if (layout === CUTOUT) return { id: CUTOUT };
+  if (isObject(layout) && layout.id === CUTOUT) return { id: CUTOUT, ...(typeof layout.share === "number" ? { share: layout.share } : {}) };
+  return null;
+}
+
+// Messages when a cutout needs what the story lacks: a recording, and a subject.
+function cutoutRecordingNeeds(story) {
+  if (story?.lane !== "footage-led") return [`${CUTOUT} needs the footage-led lane and a recording of you, to camera, plain wall behind`];
+  if (story.base == null) return [`${CUTOUT} needs a recording: set base to a video of you, to camera, plain wall behind`];
+  if (subjectMode(story.base) === "off") return [`${CUTOUT} needs the cut-out presenter, but base.subject is "off"`];
+  return [];
+}
+
+function validateStoryLayout(story, { err }) {
+  const layout = story?.layout;
+  if (typeof layout === "string" && layout !== CUTOUT) err(`layout must be "${CUTOUT}" (an editing style) or the style pack's layout settings`);
+  if (isObject(layout) && layout.id !== undefined) {
+    if (layout.id !== CUTOUT) err(`layout.id must be "${CUTOUT}"`);
+    if (layout.share !== undefined && !(typeof layout.share === "number" && layout.share >= CUTOUT_SHARE.min && layout.share <= CUTOUT_SHARE.max)) err(`layout.share must be ${CUTOUT_SHARE.min}–${CUTOUT_SHARE.max} (the presenter's band, a share of the height)`);
+  }
+  const scenes = (Array.isArray(story?.scenes) ? story.scenes : []).filter((scene) => isObject(scene) && scene.layout !== undefined);
+  for (const scene of scenes) if (!FOOTAGE_LAYOUTS.includes(scene.layout)) err(`scene ${scene.id}: layout must be one of ${FOOTAGE_LAYOUTS.join(", ")}`);
+  const main = storyLayout(story);
+  if (!main && !scenes.length) return;
+  // A resolved story carries the sections resolveStory made from the layout.
+  if (Array.isArray(story.sections) && story.sections.length && !story.resolved) { err(`${main ? "layout" : `scene ${scenes[0].id}: layout`} and sections both set the layout; use one (put a cutout in sections as {layout: "${CUTOUT}"})`); return; }
+  if (main?.id === CUTOUT || scenes.some((scene) => scene.layout === CUTOUT)) for (const need of cutoutRecordingNeeds(story)) err(need);
+  else if (story.lane !== "footage-led") err("a scene layout is a footage layout, which needs the footage-led lane");
+  const timed = scenes.filter((scene) => typeof scene.start === "number" && typeof scene.end === "number").sort((a, b) => a.start - b.start);
+  timed.forEach((scene, index) => { if (index && scene.start < timed[index - 1].end - EPS) err(`scene ${scene.id}: its layout overlaps scene ${timed[index - 1].id}'s; scenes that set a layout may not overlap`); });
+}
+
+/**
+ * Sections from the story's layout and its scenes' layouts, over [0,
+ * duration] (resolved times): the story layout fills the time no scene
+ * overrides. Null when neither sets one. Full stretches are left out (they
+ * are the frame between sections).
+ */
+export function layoutSections(story, duration) {
+  const main = storyLayout(story);
+  const overrides = (Array.isArray(story?.scenes) ? story.scenes : [])
+    .filter((scene) => isObject(scene) && FOOTAGE_LAYOUTS.includes(scene.layout) && typeof scene.start === "number" && typeof scene.end === "number")
+    .sort((a, b) => a.start - b.start);
+  if (!main && !overrides.length) return null;
+  const out = [];
+  const add = (id, start, end, layout) => {
+    if (end - start > EPS && layout !== "full") out.push({ id, start, end, layout, ...(layout === CUTOUT && main?.share !== undefined ? { share: main.share } : {}) });
+  };
+  let clock = 0;
+  for (const scene of overrides) {
+    const start = Math.max(clock, scene.start), end = Math.min(duration, scene.end);
+    if (!(end > start)) continue;
+    add(`layout-${out.length + 1}`, clock, start, main?.id ?? "full");
+    add(`${String(scene.id).replace(/[^a-z0-9-]/gi, "-").slice(0, 40)}-layout`, start, end, scene.layout);
+    clock = end;
+  }
+  add(`layout-${out.length + 1}`, clock, duration, main?.id ?? "full");
+  return out;
 }
 
 // ---------------------------------------------------------------------------
