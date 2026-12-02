@@ -439,7 +439,7 @@ export const LIBRARY_SKELETONS = Object.freeze([
       beat('share', 'share', 'The rule', 0.12, 'The rule the viewer will repeat before they buy.'),
       beat('loop', 'cta_or_loop', 'Loop', 0.08, LOOP)
     ]),
-    key_shot: Object.freeze({ describe: 'the tiers side by side, a bar or price rising with each level', beats: Object.freeze(['mid', 'high', 'verdict']), modules: Object.freeze(['bar-chart', 'comparison-table', 'leaderboard', 'gauge-compare', 'count-up', 'object-card']) }),
+    key_shot: Object.freeze({ describe: 'the tiers side by side, a bar or price rising with each level', beats: Object.freeze(['mid', 'high', 'verdict']), modules: Object.freeze(['glass-bars-3d', 'coin-stack', 'bar-chart', 'comparison-table', 'leaderboard', 'gauge-compare']) }),
     first_frame: Object.freeze({ describe: 'the cheapest and the dearest on screen at once, never a title card', modules: Object.freeze(['object-card', 'compare', 'comparison-table', 'count-up', 'photo-scene']) }),
     avoid: Object.freeze(['a title card as the hook', 'more than four levels', 'a verdict that is just "the expensive one"']),
     share: Object.freeze({ kind: 'useful', rule: 'A buying rule the viewer will repeat ("past $20 you are paying for the label").' }),
