@@ -50,6 +50,6 @@ test("every shipped editing style is well formed, and motion graphics carries it
   }
   const motion = byId("motion-graphics");
   assert.equal(motion.edit.energy, "high");
-  assert.equal(motion.edit.motion.feel, "kinetic");
+  assert.equal(motion.edit.motion.feel.preset, "kinetic");
   assert.equal(motion.edit.sound.sfx, "every-hit");
 });

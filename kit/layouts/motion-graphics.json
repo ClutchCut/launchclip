@@ -46,7 +46,25 @@
         "snappy",
         "playful"
       ],
-      "feel": "kinetic",
+      "feel": {
+        "preset": "kinetic",
+        "ambient": {
+          "scale": [
+            1.04,
+            1.08
+          ],
+          "shift": 0.02,
+          "period": [
+            2,
+            3
+          ]
+        },
+        "kicks": {
+          "auto": true,
+          "scale": 1.12,
+          "gap": 1.1
+        }
+      },
       "camera": "cuts",
       "transitions": [
         "whip-pan",
