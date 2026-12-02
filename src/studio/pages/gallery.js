@@ -52,6 +52,16 @@ function mount(card) {
     image.src = sample.url;
     return;
   }
+  if (sample.type === "image") {
+    // A grade or pass on one still: before on the left, after on the right; hover or tap shows all of the after.
+    const after = h("img", { src: sample.url, alt: "", class: "after" });
+    const before = h("img", { src: sample.before, alt: "", class: "before" });
+    after.onload = () => media.classList.remove("wait");
+    after.onerror = () => { media.classList.remove("wait"); media.replaceChildren(placeholder("No preview: it could not be drawn. The studio's terminal says why.")); };
+    media.classList.add("compare");
+    media.replaceChildren(before, after, h("span", { class: "split" }), h("span", { class: "hint" }, "before · after"));
+    return;
+  }
   if (sample.type === "video") {
     // A rendered example: it loops muted on the card, and a tap turns its sound on or off.
     const video = h("video", { src: sample.url, muted: true, loop: true, playsInline: true, autoplay: true, preload: "metadata" });
@@ -209,7 +219,7 @@ function copyButton(text, label) {
 function card(item) {
   const sample = item.sample;
   const media = h("div", { class: "media", "data-id": item.id });
-  if (sample.type === "video") media.style.aspectRatio = sample.native === "l" ? "16 / 9" : "9 / 16";
+  if (sample.type === "video" || sample.type === "image") media.style.aspectRatio = sample.native === "l" ? "16 / 9" : "9 / 16";
   else if (sample.type === "frame") media.style.aspectRatio = prefs.aspect === "l" ? "16 / 9" : "9 / 16";
   else if (sample.type === "strip") media.style.aspectRatio = `${sample.width} / ${sample.height}`;
   else media.style.aspectRatio = group.items.some((other) => other.sample.type === "video") ? "9 / 16" : group.items.some((other) => other.sample.type === "frame") ? (prefs.aspect === "l" ? "16 / 9" : "9 / 16") : "16 / 9";
@@ -256,6 +266,11 @@ function open(item) {
     stage.className = "stage";
     if (!sample || sample.type === "none") { stage.replaceChildren(placeholder(sample?.why ?? "No sample story draws this variant yet.")); stage.style.aspectRatio = "16 / 9"; return; }
     if (sample.type === "strip") { const strip = h("div", { class: "strip", style: { backgroundImage: `url("${sample.url}")` } }); strip.style.setProperty("--ratio", `${sample.width} / ${sample.height}`); stage.classList.add("fx"); stage.style.aspectRatio = `${sample.width} / ${sample.height}`; stage.replaceChildren(strip); return; }
+    if (sample.type === "image") {
+      stage.classList.add("tall"); stage.style.aspectRatio = "";
+      stage.replaceChildren(h("div", { class: "pair" }, h("figure", {}, h("img", { src: sample.before, alt: "before" }), h("figcaption", {}, "Before")), h("figure", {}, h("img", { src: sample.url, alt: "after" }), h("figcaption", {}, "After"))));
+      return;
+    }
     if (sample.type === "video") {
       stage.classList.add("tall"); stage.style.aspectRatio = "";
       stage.replaceChildren(h("video", { src: sample.url, controls: true, autoplay: true, playsInline: true, loop: true }));
@@ -295,6 +310,7 @@ function open(item) {
       h("div", { class: "tags", style: { marginBottom: "10px" } }, h("span", { class: "tag" }, group.title), item.tags.map((tag) => h("span", { class: "tag" }, tag))),
       item.description ? h("p", { class: "lead" }, item.description) : null,
       item.detail ? h("p", { class: "more" }, item.detail) : null,
+      item.targets ? h("p", { class: "more" }, item.targets) : null,
       item.prompt ? h("p", { class: "more" }, h("code", {}, item.prompt)) : null,
       h("div", { class: "actions" }, item.sample.type === "frame" ? restart : null, copy),
       item.sample.type === "frame" ? h("p", { class: "more" }, `${clock(item.sample.duration)} long. Play, pause and scrub under the picture.`) : null,
@@ -324,7 +340,7 @@ function render() {
   const shown = group.items.filter((item) => visible(group, item, query)).sort((a, b) => Number(Boolean(b.theme) && b.theme === prefs.style) - Number(Boolean(a.theme) && a.theme === prefs.style));
   const themed = group.id === "transitions" && themeTransitions();
   // A tab of pictures (live pages, strips or rendered videos) is a grid; sounds and profiles are rows.
-  const rows = !group.items.some((item) => ["frame", "strip", "video"].includes(item.sample.type));
+  const rows = !group.items.some((item) => ["frame", "strip", "video", "image"].includes(item.sample.type));
   // Whole videos get bigger tiles than the pieces they are made of.
   const grid = h("div", { class: rows ? "grid rows" : `grid${group.id === "formats" ? " big" : ""} ${group.items.some((item) => item.sample.type === "video") ? "tall" : group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
   for (const item of shown) {
