@@ -23,10 +23,14 @@ test("a named ready style the lane can carry is pinned; otherwise the default is
   assert.equal(pinned.pinned, true);
   assert.match(pinned.reason, /faceless animation/);
 
-  const planned = chooseEditingStyle("a split screen explainer", { lane: "footage-led" });
+  const split = chooseEditingStyle("a split screen explainer", { lane: "footage-led" });
+  assert.equal(split.layout.id, "split-screen");
+  assert.equal(split.pinned, true);
+
+  const planned = chooseEditingStyle("a podcast clip about bees", { lane: "footage-led" });
   assert.equal(planned.layout.id, "talking-head-edit");
   assert.equal(planned.pinned, false);
-  assert.match(planned.warning, /Split screen .* not built yet/);
+  assert.match(planned.warning, /Podcast clip .* not built yet/);
 
   const noFootage = chooseEditingStyle("a talking head edit about bees", { lane: "motion" });
   assert.equal(noFootage.pinned, false);

@@ -93,9 +93,11 @@ export function storyboardMeasures(story, { sections = null, face = null } = {})
   const graphic = unionIntervals(scenes.filter(isGraphicScene).map((scene) => clip([scene.start, scene.end], duration)));
   const undressed = gapsOf(graphic, duration);
   const inserts = unionIntervals(scenes.filter((scene) => scene.insert === true).map((scene) => clip([scene.start, scene.end], duration)));
+  // An insert section (a scene's layout: "insert") hides the presenter too.
+  const hidden = unionIntervals([...inserts, ...storySections(story).filter((section) => section.layout === 'insert').map((section) => clip([section.start, section.end], duration))]);
   let faceIntervals = [];
   if (footage) {
-    const shown = gapsOf(inserts, duration);
+    const shown = gapsOf(hidden, duration);
     faceIntervals = face ? intersect(shown, faceVisible(face, duration)) : shown;
   }
   const changes = visualChanges(scenes, duration, story?.format);
