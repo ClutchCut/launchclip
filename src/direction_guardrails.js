@@ -22,7 +22,8 @@ import { profileGeometry } from "@launchclip/core/layout-check.mjs";
 import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { TEXT_FADE, resolveModule } from "@launchclip/core/modules.mjs";
 import { TRANSFORM_KEYS } from "@launchclip/core/physics.mjs";
-import { samePlaceCuts, twoCopies } from "@launchclip/core/story.mjs";
+import { CUTOUT, samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
+import { layoutGeometry } from "@launchclip/core/footage-layout.mjs";
 import { sceneWindows } from "@launchclip/core/transitions.mjs";
 import { ACTION_INFO, LOOK_ACTIONS, TARGET_REQUIRED, targetError } from "@launchclip/core/characters/actions.mjs";
 import { narrationWords } from "@launchclip/core/direction.mjs";
@@ -424,6 +425,9 @@ export function densityGate(story, { rects = [], profile } = {}) {
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration) || 0;
   const worlds = scenesOf(story).filter((scene) => scene?.module === "world" && (scene.track ?? 0) === 0);
   const filling = isCharacterStory(story) ? [...FILLING, "caption"] : FILLING;
+  // A cut-out presenter fills their band: it is footage on screen, not an empty plate.
+  const presenter = storySections(story).filter((section) => section.layout === CUTOUT).map((section) => ({ id: `presenter-${section.id}`, role: "media", rect: layoutGeometry(CUTOUT, null, canvas, { share: section.share }).window, start: section.start, end: section.end }));
+  rects = [...rects, ...presenter];
   const findings = [];
   const runs = new Map();
   const report = (key, from, to, finding) => {
