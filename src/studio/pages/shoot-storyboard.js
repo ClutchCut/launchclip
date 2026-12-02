@@ -259,6 +259,9 @@ function mount(root, ctx, mode) {
 
   // One card a scene, kept between updates: an iframe that leaves the page and comes back loads again, so nothing here is rebuilt
   // unless it has to be. A scene's frame is the live preview paused in that scene, drawn again only when the scene changed.
+  // Lazy: each frame is the whole video's player (megabytes at 20 minutes), and a long video has hundreds of scenes.
+  // From five minutes (long form) a closed card is its words, not a player: one 20-minute player takes ~4 s to load and ~8 s to first seek.
+  const LIVE_CARDS_BELOW_SECONDS = 300;
   function card(scene, index, format) {
     let held = frames.get(scene.id);
     if (!held) {
@@ -270,7 +273,9 @@ function mount(root, ctx, mode) {
     }
     const take = scene.card?.capture ? scene.card.take : null, need = needs(scene.card);
     // A scene of a video of its own with the person's file shows that file until the agent puts it in.
-    const live = state.planned && scene.card?.planned !== false && !(scene.card?.capture?.optional && take);
+    // A long plan's player takes seconds to load and seek, and the cards share one page: only the open card is live, the rest show their words.
+    const light = (state.duration ?? 0) >= LIVE_CARDS_BELOW_SECONDS && scene.id !== selected;
+    const live = state.planned && !light && scene.card?.planned !== false && !(scene.card?.capture?.optional && take);
     held.scene = scene; held.take = take;
     held.at = Math.round((scene.start + Math.max(Math.min(0.4, scene.end - scene.start), (scene.end - scene.start) * 0.6)) * 100) / 100;
     const version = changesOf(scene).map((change) => `${change.id}${change.status}`).join(",");
@@ -282,11 +287,11 @@ function mount(root, ctx, mode) {
       // Still to capture: a dashed space to tap. Captured: the person's own take. Planned: the live preview, paused in the scene.
       // Not planned yet: the plan in words, which is all there is to show, and nothing is rendered either way.
       const capturing = need ? (scene.card.capture.broll ? (canCapture() ? "Record your screen" : "Add a clip") : "Film this") : null;
-      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
+      held.frame.replaceChildren(...(live ? [(held.iframe = h("iframe", { loading: "lazy", src: `${state.preview}?bare&muted&t=${held.at}&v=${encodeURIComponent(version)}`, title: `Scene ${index + 1}`, tabIndex: -1, allow: "autoplay" })), capturing ? h("span", { class: "sb-standin" }, icon("camera"), `Stand-in · ${capturing}`) : null].filter(Boolean)
         : [need ? h("span", { class: "sb-need" }, icon("camera"), scene.card.capture.broll ? (canCapture() ? "Tap to record your screen" : "Tap to add a clip") : "Tap to film")
         : take?.still ? h("img", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}`, alt: "Your picture for this scene" })
         : take ? h("video", { src: `/shoot/take/${encodeURIComponent(take.id)}?b=${encodeURIComponent(ctx.key)}#t=${take.start ?? 0}`, muted: true, playsInline: true, preload: "metadata" })
-            : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" ? `“${scene.card.says}”` : scene.card.shows))]));
+            : h("span", { class: `sb-words ${scene.card.source}` }, h("span", { class: "sb-says" }, scene.card.source === "film" || scene.card.source === "voice" || light ? `“${scene.card.says}”` : scene.card.shows), light && scene.card.source !== "film" && scene.card.source !== "voice" ? h("small", {}, scene.card.shows) : null)]));
       held.key = key;
     }
     const open = scene.id === selected, shown = open || layout === "list";
