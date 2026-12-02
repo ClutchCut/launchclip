@@ -175,7 +175,10 @@ link"). `lines` stay the script word for word, as for any filmed
 video; they are the prompt the person reads from, not words to recite to the
 lens, and the take keeps what they actually said. `shot` and `framing`
 describe the camera in the bubble (`medium-close`, "head and shoulders,
-centred").
+centred"). A scene said straight to camera with nothing on the screen
+(a hook, why it matters, the sign-off) takes `"to_camera": true`: it is
+filmed with the teleprompter like any line to camera and shown full frame, not
+in the window.
 
 ```json
 { "id": "setup", "setup": "desk", "lines": "Open Claude Code in an empty folder and paste this one line. …",

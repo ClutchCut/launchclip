@@ -87,3 +87,18 @@ test("a filmed video may be captured as screen + camera, its scenes saying what 
   assert.match(errors, /video numbers: style must be screen-camera, on a filmed video/);
   assert.match(errors, /video feed scene s2: shows is what is on the screen/);
 });
+
+test("a scene of a Screen + camera video may be said to camera, and only there", () => {
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  plan.videos[0].scenes[0].to_camera = true;
+  const checked = validatePlan(plan);
+  assert.deepEqual(checked.errors, []);
+  assert.equal(checked.plan.videos[0].scenes[0].to_camera, true);
+  assert.equal(checked.plan.videos[0].scenes[1].to_camera, undefined);
+  plan.videos.find((video) => video.id === "gate").scenes[0].to_camera = true;
+  plan.videos[0].scenes[1].to_camera = "yes";
+  const errors = validatePlan(plan).errors.join("\n");
+  assert.match(errors, /video gate scene s1: to_camera is true, on a scene of a Screen \+ camera video/);
+  assert.match(errors, /video feed scene s2: to_camera is true/);
+});

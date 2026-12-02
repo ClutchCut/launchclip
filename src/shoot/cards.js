@@ -42,8 +42,10 @@ export function videoCards(plan, videoId, { takes = [], story = null, words = nu
   if (video.kind === "filmed") {
     let clock = 0, brollN = 0;
     // Screen + camera: each scene is a recording of the screen and the camera together, talked through live.
-    const screen = video.style === "screen-camera";
+    const style = video.style === "screen-camera";
     for (const [sceneIndex, scene] of video.scenes.entries()) {
+      // A scene said to camera inside it (to_camera) is filmed like any line to camera.
+      const screen = style && !scene.to_camera;
       const seconds = scene.seconds ?? Math.max(1, Math.round(wordsIn(scene.lines) / ESTIMATE.WORDS_PER_SECOND));
       const take = takeOf(chosen[`${video.id}/${scene.id}`]);
       const setup = plan.setups.find((entry) => entry.id === scene.setup);

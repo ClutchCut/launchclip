@@ -358,3 +358,21 @@ async function subjectHead(file) {
   const report = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
   return report.usable && report.head ? { x: report.head.x, y: report.head.y } : null;
 }
+
+/**
+ * A scene said to camera inside a Screen + camera video: the camera full frame on the canvas (cropped to fill it,
+ * the face kept in), with its sound, so it joins the composed scenes at the same size. → {file, duration}
+ */
+export async function frameCamera({ camera, out, aspect = "16:9", draft = false }, adapters = {}) {
+  const exec = adapters.exec ?? run, canvas = S.canvas[aspect];
+  if (!canvas) throw new Error(`aspect must be ${Object.keys(S.canvas).join(" or ")}`);
+  const probed = await (adapters.probe ?? probeMedia)(camera);
+  if (!shownSize(probed)) throw new Error(`${camera} has no video`);
+  const partial = `${out}.part.mp4`;
+  try {
+    await exec("ffmpeg", ["-v", "error", "-y", "-i", camera, "-map", "0:v:0", "-map", "0:a:0?", "-vf", `scale=${canvas.width}:${canvas.height}:force_original_aspect_ratio=increase,crop=${canvas.width}:${canvas.height},fps=${S.fps},setsar=1,format=yuv420p`,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", draft ? "26" : "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial], { maxBuffer: 1 << 24 });
+    await rename(partial, out);
+  } finally { await rm(partial, { force: true }); }
+  return { file: out, duration: r3(Number(probed.format?.duration) || 0) };
+}

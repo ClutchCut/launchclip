@@ -215,3 +215,30 @@ test("a one-take recording is composed once, and each scene is its own span of i
   assert.deepEqual(composed, ["feed-run-1.mp4"]);
   assert.deepEqual(spans, [["takes-feed-run-1.mp4", 0, 9], ["takes-feed-run-1.mp4", 9, 20], ["takes-feed-run-1.mp4", 20, 31]]);
 });
+
+test("a scene said to camera in a Screen + camera video is framed full, not put in the window", async () => {
+  const takes = [take("t1", "feed", ["s1"]), take("t2", "feed", ["s2", "s3"], { camera: { file: "footage/t2.cam.mp4", offset: 0 } })];
+  const dir = await block(takes);
+  await writeFile(path.join(dir, "footage", "t2.cam.mp4"), "camera t2");
+  const plan = samplePlan();
+  plan.videos[0].style = "screen-camera";
+  plan.videos[0].scenes[0].to_camera = true;
+  await writeFile(path.join(dir, PLAN_FILE), JSON.stringify(plan));
+  const { adapters } = fakes();
+  const framed = [], composed = [];
+  adapters.frame = async (options) => { framed.push(path.basename(options.camera)); await writeFile(options.out, "framed"); };
+  adapters.compose = async (options) => { composed.push(path.basename(options.screen)); await writeFile(options.out, "composed"); };
+  adapters.subjectHead = async () => null;
+  await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
+  assert.deepEqual([framed, composed], [["t1.mov"], ["t2.mov"]]);
+  // A take recorded as screen + camera before the scene was said to camera: its face is the camera file, on the camera's clock.
+  const ledger = JSON.parse(await readFile(path.join(dir, "takes.json"), "utf8"));
+  ledger.takes[0].camera = { file: "footage/t1.cam.mp4", offset: 0.5 };
+  await writeFile(path.join(dir, "footage", "t1.cam.mp4"), "camera t1");
+  await writeFile(path.join(dir, "takes.json"), JSON.stringify(ledger));
+  const spans = [];
+  adapters.join = async (segments, out) => { spans.push(...segments.map((segment) => [path.basename(segment.file), segment.start, segment.end])); await writeFile(out, "joined"); return { file: out, video: true }; };
+  await makeBlock(dir, { prepare: true, only: ["feed"] }, adapters);
+  assert.deepEqual(framed.at(-1), "t1.cam.mp4");
+  assert.deepEqual(spans[0], ["camera-t1.cam.mp4", 0, 3.5]);
+});

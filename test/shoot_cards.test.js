@@ -119,3 +119,14 @@ test("a screen + camera video is one card a scene, recorded as screen + camera, 
   assert.equal(filmed[0].says, feed.scenes[0].lines.replace(/\s+/g, " ").trim());
   assert.equal(to_film.total, cardsToFilm(cards).length);
 });
+
+test("a scene said to camera in a Screen + camera video is filmed like any line to camera", () => {
+  const input = samplePlan();
+  const feed = input.videos.find((video) => video.id === "feed");
+  feed.style = "screen-camera";
+  feed.scenes[0].to_camera = true;
+  const { plan } = validatePlan(input);
+  const filmed = videoCards(plan, "feed").cards.filter((card) => card.source === "film");
+  assert.ok(filmed.filter((card) => card.capture.scene === "s1").every((card) => !card.capture.screen));
+  assert.ok(filmed.filter((card) => card.capture.scene !== "s1").every((card) => card.capture.screen));
+});
