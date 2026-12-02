@@ -1,0 +1,601 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "No phone before 9am for 30 days",
+  "editing_style": "animated-explainer",
+  "lane": "motion",
+  "skeleton": {
+    "id": "challenge",
+    "version": "2026-12"
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 25.7,
+    "platform": "youtube-shorts"
+  },
+  "brand": {
+    "colors": {
+      "bg": "#1d1430",
+      "primary": "#ff7ab6",
+      "accent": "#ffe066",
+      "ink": "#1d1430",
+      "paper": "#fff4fb"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "outfit",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "world": {
+    "kind": "home-desk",
+    "time": "day",
+    "depth": true
+  },
+  "cast": {
+    "style": "soft-shade",
+    "characters": [
+      {
+        "id": "priya",
+        "acting": "lively"
+      }
+    ]
+  },
+  "motion": {
+    "feel": {
+      "preset": "kinetic",
+      "ambient": {
+        "scale": [
+          1.0,
+          1.08
+        ],
+        "shift": 0.02,
+        "period": [
+          2,
+          2.4
+        ]
+      },
+      "kicks": {
+        "auto": true,
+        "scale": 1.12,
+        "gap": 1.1
+      }
+    }
+  },
+  "camera": {
+    "kicks": [
+      {
+        "at": 1.02
+      },
+      {
+        "at": 3.05
+      },
+      {
+        "at": 4.85
+      },
+      {
+        "at": 6.3
+      },
+      {
+        "at": 7.96
+      },
+      {
+        "at": 9.62
+      },
+      {
+        "at": 11.56
+      },
+      {
+        "at": 13.83
+      },
+      {
+        "at": 15.88
+      },
+      {
+        "at": 17.57
+      },
+      {
+        "at": 19.1
+      },
+      {
+        "at": 20.88
+      },
+      {
+        "at": 23.0
+      }
+    ]
+  },
+  "frame": {
+    "sources": [
+      {
+        "text": "A character's story; the figures are illustrative",
+        "scene": "f"
+      }
+    ]
+  },
+  "cover": {
+    "text": "30 days, no phone before 9",
+    "frame": 14.102
+  },
+  "scenes": [
+    {
+      "id": "a",
+      "module": "cast-scene",
+      "start": 0,
+      "end": 3.002,
+      "energy": 3,
+      "params": {
+        "set": "phone",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "priya",
+            "pose": "stand",
+            "expression": "focused",
+            "cues": [
+              {
+                "at": 0.147,
+                "pose": "arms-crossed",
+                "expression": "smirk",
+                "shot": "close"
+              },
+              {
+                "at": 1.02,
+                "pose": "point",
+                "expression": "excited"
+              },
+              {
+                "at": 1.918,
+                "pose": "hands-on-hips",
+                "expression": "smirk",
+                "shot": "close"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 0.147,
+          "event": "banned",
+          "cue": "impact"
+        },
+        {
+          "at": 1.918,
+          "event": "thirty",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 0,
+      "end": 3.002,
+      "params": {
+        "words": [
+          {
+            "text": "NO PHONE",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "BEFORE 9AM",
+            "at": 1.02,
+            "emphasis": true,
+            "color": "accent"
+          },
+          {
+            "text": "30 DAYS",
+            "at": 1.918,
+            "emphasis": true
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "b",
+      "module": "count-up",
+      "start": 3.002,
+      "end": 6.248,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "value": 50,
+        "from": 0,
+        "prefix": "$",
+        "label": "every slip, paid to my sister",
+        "hit": "both",
+        "countAt": 0.542,
+        "countDuration": 0.4,
+        "color": "accent"
+      },
+      "hits": [
+        {
+          "at": 3.894,
+          "event": "hit",
+          "cue": "cash"
+        },
+        {
+          "at": 5.162,
+          "event": "sister",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "module": "cast-scene",
+      "start": 6.248,
+      "end": 9.566,
+      "energy": 3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "set": "kitchen-counter",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "priya",
+            "pose": "stand",
+            "expression": "neutral",
+            "cues": [
+              {
+                "at": 0.79,
+                "pose": "point",
+                "expression": "worried"
+              },
+              {
+                "at": 1.3,
+                "pose": "facepalm",
+                "expression": "frustrated",
+                "shot": "close"
+              },
+              {
+                "at": 2.071,
+                "pose": "slump",
+                "expression": "sheepish"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 7.038,
+          "event": "reach",
+          "cue": "whoosh"
+        },
+        {
+          "at": 7.548,
+          "event": "eleven",
+          "cue": "tally"
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 6.248,
+      "end": 9.566,
+      "params": {
+        "words": [
+          {
+            "text": "DAY 1",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "11 REACHES",
+            "at": 1.3,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "d",
+      "module": "progress-ring",
+      "start": 9.566,
+      "end": 13.782,
+      "energy": 3,
+      "in": {
+        "type": "whip-pan",
+        "dur": 0.3
+      },
+      "params": {
+        "variant": "segmented",
+        "value": 9,
+        "max": 30,
+        "label": "day 9 of 30",
+        "sub": "she texted at 7am",
+        "tone": "#ff5a5a",
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 10.264,
+          "event": "lost",
+          "cue": "error-buzz"
+        },
+        {
+          "at": 12.035,
+          "event": "seven",
+          "cue": "tick"
+        }
+      ]
+    },
+    {
+      "id": "e",
+      "module": "live-counter",
+      "start": 13.782,
+      "end": 15.828,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "from": 9,
+        "to": 20,
+        "label": "day",
+        "pace": "accelerate",
+        "milestones": [
+          15
+        ],
+        "delta": {
+          "text": "itch gone",
+          "at": 1.14
+        },
+        "at": 0.05
+      },
+      "hits": [
+        {
+          "at": 14.922,
+          "event": "gone",
+          "cue": "chime"
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "module": "count-up",
+      "start": 15.828,
+      "end": 19.051,
+      "energy": 3,
+      "in": {
+        "type": "zoom",
+        "dur": 0.3
+      },
+      "params": {
+        "value": 3,
+        "from": 5,
+        "suffix": " h",
+        "label": "daily screen time, day 30",
+        "hit": "both",
+        "countAt": 1.542,
+        "countDuration": 0.7,
+        "color": "accent"
+      },
+      "hits": [
+        {
+          "at": 17.57,
+          "event": "five",
+          "cue": "tick"
+        },
+        {
+          "at": 18.139,
+          "event": "three",
+          "cue": "impact"
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "module": "cast-scene",
+      "start": 19.051,
+      "end": 22.945,
+      "energy": 3,
+      "in": {
+        "type": "push-blur",
+        "dur": 0.45
+      },
+      "params": {
+        "set": "standing",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "priya",
+            "pose": "cheer",
+            "expression": "delighted",
+            "cues": [
+              {
+                "at": 0.475,
+                "pose": "point-self",
+                "expression": "laughing",
+                "shot": "close"
+              },
+              {
+                "at": 1.424,
+                "pose": "point",
+                "expression": "happy"
+              },
+              {
+                "at": 2.899,
+                "pose": "wave",
+                "expression": "excited",
+                "shot": "close"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 19.609,
+          "event": "nothing",
+          "cue": "cash"
+        },
+        {
+          "at": 21.95,
+          "event": "one",
+          "cue": "pop"
+        }
+      ]
+    },
+    {
+      "id": "g1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 19.051,
+      "end": 20.475,
+      "params": {
+        "words": [
+          {
+            "text": "PAID HER",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "$0",
+            "at": 0.558,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "h",
+      "module": "cast-scene",
+      "start": 22.945,
+      "end": 25.7,
+      "energy": 2,
+      "params": {
+        "set": "standing",
+        "shot": "medium",
+        "cast": [
+          {
+            "id": "priya",
+            "pose": "think",
+            "expression": "thinking",
+            "cues": [
+              {
+                "at": 0.517,
+                "pose": "point",
+                "expression": "wink",
+                "shot": "close"
+              }
+            ]
+          }
+        ]
+      },
+      "hits": [
+        {
+          "at": 23.72,
+          "event": "reached",
+          "cue": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "h1",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 20.475,
+      "end": 22.945,
+      "params": {
+        "words": [
+          {
+            "text": "ONE",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "MORNING",
+            "at": 1.475,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "h2",
+      "module": "kinetic-words",
+      "track": 1,
+      "start": 22.945,
+      "end": 25.7,
+      "params": {
+        "words": [
+          {
+            "text": "WHAT DID",
+            "at": 0.05,
+            "emphasis": true
+          },
+          {
+            "text": "REACH FOR?",
+            "at": 0.775,
+            "emphasis": true,
+            "color": "accent"
+          }
+        ],
+        "layout": "replace",
+        "rect": {
+          "x": 120,
+          "y": 280,
+          "width": 820,
+          "height": 420
+        }
+      }
+    }
+  ],
+  "background": {
+    "kind": "flow-field",
+    "params": {
+      "intensity": 1,
+      "speed": 2,
+      "lines": 400,
+      "scale": 0.8,
+      "color": "primary"
+    }
+  },
+  "notes": "Formats tab example: Challenge × Animated explainer. example.mp4 is this story rendered by launchclip finish with the local Kokoro voice, procedural SFX, a synth bed ducked under the voice and captions; this file is its silent live preview (narration and captions left out). No paid calls."
+}
