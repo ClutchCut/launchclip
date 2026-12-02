@@ -5010,11 +5010,15 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
     read only `open`.
   - **Expressions** crossfade over 0.16 s.
   - **Profiles.** A story cast entry's `acting` (`ACTING_PROFILES`: `default`,
-    `calm`, `bouncy`, `nervous`) scales the above per character: `pace` (the
+    `calm`, `bouncy`, `nervous`, `lively`) scales the above per character: `pace` (the
     share of the change window the move takes, never more than 1, so a
     nervous character lands early and holds), `anticipation`, `settle`,
-    `lag`, the rates of `blinks`, `darts` and `shifts`, and `breath` and
-    `breathRate`. Every value of `default` is 1.
+    `lag`, the rates of `blinks`, `darts` and `shifts`, `breath` and
+    `breathRate`, and `amplitude` (the size of the idle head, arm and body
+    sway). Every value of `default` is 1. `lively` is the short-form host:
+    twice the idle sway and quicker, bigger moves; a character-led explainer's
+    cast acts `lively` unless it names a profile. Each character also sways
+    on its own period (±15 %), so a group never moves in step.
 - **Contact acting** (`contact.mjs`, `props.mjs`; cast-scene). Physical
   comedy with cause and effect. The contact actions are `push`, `pull`,
   `hit`, `catch`, `lift`, `drop`, `throw` and `give`; a cue's `at` is the
@@ -5150,7 +5154,7 @@ kind may start `from` a starter of the same kind only. When the cast lists
 characters, scenes may only use those; without a cast, scenes may use any
 starter. `position` (left, centre or right) is the side the character
 takes in every cast scene it shares, unless a scene says otherwise. `acting`
-(default, calm, bouncy or nervous) is how the character moves in every scene
+(default, calm, bouncy, nervous or lively) is how the character moves in every scene
 (see "Acting"); it is not part of the character's identity. Scenes
 name characters by id and never carry params, so a
 character cannot change inside a story. `storyCastErrors(cast)` and
