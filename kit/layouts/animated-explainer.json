@@ -36,9 +36,20 @@
     },
     "busyness": {
       "min_elements": 4,
-      "type_sizes": 3
+      "type_sizes": 3,
+      "character": {
+        "acting": "lively",
+        "cue_every": 1.1,
+        "cut_ins": true
+      }
     },
     "motion": {
+      "grammar": "snappy",
+      "grammars": [
+        "snappy",
+        "playful",
+        "smooth"
+      ],
       "feel": {
         "preset": "kinetic",
         "ambient": {
@@ -66,7 +77,9 @@
       ]
     },
     "sound": {
-      "sfx": "every-hit"
+      "sfx": "every-hit",
+      "music": "house",
+      "duck": true
     }
   }
 }
