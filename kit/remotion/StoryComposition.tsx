@@ -520,9 +520,10 @@ function subjectPlan(story: any, base: any, layers: any[], layout: any = null) {
     needed,
     depth: (layer: any) => sceneLayerOf(layer.entry.scene, layer.model).layer as string,
     clips,
-    ops: clips.length ? subjectCameraOps(cameraModels, { subjectFilterAt: (t: number) => subjectFilterAt(models, t) }) : [],
+    ops: clips.length ? subjectCameraOps(cameraModels, { subjectFilterAt: (t: number) => subjectFilterAt([...models, ...rooms], t) }) : [],
     rooms: [...models.filter((model: any) => model?.room), ...rooms],
-    styles: models.filter((model: any) => model?.subjectStyle || model?.subjectLight)
+    // Scene styles and a layout's (a cutout's shadow).
+    styles: [...models, ...rooms].filter((model: any) => model?.subjectStyle || model?.subjectLight)
   };
 }
 

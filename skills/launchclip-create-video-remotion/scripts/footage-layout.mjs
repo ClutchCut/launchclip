@@ -10,6 +10,9 @@
 //   stacked       bottom (or top) `share` of the      the rest (above or below)
 //                 height (half by default), 9:16 only
 //   insert        hidden; the voice continues         the full canvas
+//   cutout-       cut out of the room, in a band at   none: the scenes behind
+//   presenter     the bottom `share` of the height    fill the canvas; modules
+//                 (0.45 by default), soft shadow      place text above the band
 //
 // A full section with a `zoom` above 1 is a close-up: the head is framed in
 // the middle of the canvas at that scale (a punch-in held for the section).
@@ -50,9 +53,9 @@
 import { captionsOverlayOf } from "./captions.mjs";
 import { captionBandAt, profileGeometry } from "./layout-check.mjs";
 import { sourceTimeAt, subjectContext } from "./subject-layer.mjs";
-import { SECTION_ROOMS, STACKED_SHARE, layoutSpans, sceneSection, storyBase, storySections } from "./story.mjs";
+import { CUTOUT, CUTOUT_SHARE, SECTION_ROOMS, STACKED_SHARE, layoutSpans, sceneSection, storyBase, storySections } from "./story.mjs";
 
-export { BREAKOUT_LAYOUTS, FOOTAGE_LAYOUTS, LAYOUT_SHIFT, LAYOUT_SIDES, PANEL_ROLES, ROOM_MODES, SECTION_ROOMS, SECTION_TRANSITIONS, STACKED_SHARE, layoutSpans, sceneSection, storySections, validateSections } from "./story.mjs";
+export { CUTOUT, CUTOUT_SHARE, BREAKOUT_LAYOUTS, FOOTAGE_LAYOUTS, LAYOUT_SHIFT, LAYOUT_SIDES, PANEL_ROLES, ROOM_MODES, SECTION_ROOMS, SECTION_TRANSITIONS, STACKED_SHARE, layoutSpans, sceneSection, storySections, validateSections } from "./story.mjs";
 
 export const LAYOUT_FRAME = "lc-layout-frame";
 // The frame's copy under the subject, in a story with a breakout section.
@@ -94,6 +97,11 @@ export function layoutGeometry(layout, side, canvas, { share = STACKED_SHARE.def
       const h = Math.round(H * 0.46);
       const y = s === "top" ? gutter : H - gutter - h;
       return { window: rect(gutter, y, W - 2 * gutter, h), radius, panel: s === "top" ? rect(0, y + h, W, H - y - h) : rect(0, 0, W, y) };
+    }
+    case CUTOUT: {
+      // window: the presenter's band; panel: the graphics area above it.
+      const h = Math.round(H * Math.min(CUTOUT_SHARE.max, Math.max(CUTOUT_SHARE.min, Number(share) || CUTOUT_SHARE.default)));
+      return { window: rect(0, H - h, W, h), radius: 0, panel: rect(0, 0, W, H - h) };
     }
     case "insert": return { window: rect(W / 2, H / 2, 0, 0), radius: 0, panel: rect(0, 0, W, H) };
     default: return { window: rect(0, 0, W, H), radius: 0, panel: null };
@@ -266,8 +274,11 @@ export function layoutPlan(story) {
   // dim or hide the presenter too.
   const rooms = [];
   for (const section of sections.filter((entry) => SECTION_ROOMS[entry.room])) {
+    // A cutout hides the room and casts a soft shadow off the cut-out;
+    // without a matte it is refused (cutoutNeeds), never kept as the room.
+    const shadow = section.layout === CUTOUT ? { subjectStyle: { shadow: true } } : {};
     if (!matteCovers(story, section.start, section.end, fps)) { warnings.push(`section ${section.id}: room "${section.room}" needs a matte over ${section.start}–${section.end} s (run: launchclip subject matte <recording> --range <in>-<out> --project <dir>); the room is kept`); continue; }
-    rooms.push({ sceneId: `layout:${section.id}`, start: section.start, end: section.end, room: { ...SECTION_ROOMS[section.room] } });
+    rooms.push({ sceneId: `layout:${section.id}`, start: section.start, end: section.end, room: { ...SECTION_ROOMS[section.room] }, ...shadow });
   }
   // A breakout mounts the cut-out over its window: a room entry that leaves
   // the room as it is ({}), under any treatment the section has.
@@ -415,6 +426,9 @@ function spanState(story, span, canvas, { breakout = false } = {}) {
   const geometry = layoutGeometry(span.layout, span.side, canvas, { share: span.share });
   if (breakout) return { window: geometry.window, radius: geometry.radius, panel: span.panel ?? story.brand?.colors?.bg ?? "#000000", ring: span.ring ?? 0, ringColor: span.ringColor ?? "#ffffff", camera: reframe(story, span, geometry.window, canvas, { breakout: true }), hidden: false, breakout: true };
   const state = { window: geometry.window, radius: geometry.radius, panel: span.panel ?? story.brand?.colors?.bg ?? "#000000", ring: span.ring ?? 0, ringColor: span.ringColor ?? "#ffffff", camera: { scale: 1, x: 0, y: 0 }, hidden: span.layout === "insert" };
+  // A cutout paints no panel (the frame's window is the whole canvas); the
+  // camera puts the cut-out in its band.
+  if (span.layout === CUTOUT) return { ...state, window: { x: 0, y: 0, width: canvas.width, height: canvas.height }, ring: 0, camera: cutoutCamera(story, span, geometry.window, canvas) };
   // A full section with a zoom is a close-up on the head.
   if (span.layout === "full" && span.zoom > 1) { state.camera = reframe(story, span, geometry.window, canvas); return state; }
   if (span.layout === "full" || span.layout === "insert") return state;
@@ -445,6 +459,40 @@ function reframe(story, span, window, canvas, { breakout = false } = {}) {
   x = clamp(x, window.x + window.width - cx - (scale * W) / 2, window.x - cx + (scale * W) / 2);
   y = clamp(y, window.y + window.height - cy - (scale * H) / 2, window.y - cy + (scale * H) / 2);
   return { scale: round6(scale), x: round6(x), y: round6(y) };
+}
+
+/** How far above the head the band's top sits, in head heights. */
+export const CUTOUT_HEADROOM = 0.35;
+
+// The base camera for a cutout: scaled (never up) so the presenter, from a
+// little above the head down to the bottom of the recording, fills the band;
+// the recording's bottom edge stays on the canvas's, and the head is centred.
+function cutoutCamera(story, span, band, canvas) {
+  const W = canvas.width, H = canvas.height;
+  const head = subjectContext(story, span.start, { end: span.end })?.head ?? DEFAULT_HEAD(canvas);
+  const top = head.y - CUTOUT_HEADROOM * head.height;
+  const scale = Math.min(1, band.height / Math.max(1, H - top));
+  return { scale: round6(scale), x: round6(-scale * (head.x + head.width / 2 - W / 2)), y: round6((H / 2) * (1 - scale)) };
+}
+
+/**
+ * What a cutout-presenter story lacks, as messages (empty when it can
+ * render): a recording, a subject, and a matte over every cutout section.
+ * The loader refuses a story with any (src/story_loader.js) and finish's
+ * layout check fails on them, so a cutout never falls back to the room.
+ */
+export function cutoutNeeds(story) {
+  const cutouts = storySections(story).filter((section) => section.layout === CUTOUT);
+  if (!cutouts.length) return [];
+  const base = storyBase(story);
+  if (!base) return [`${CUTOUT} needs a recording: set base to a video of you, to camera, plain wall behind`];
+  if (base.subject.mode === "off") return [`${CUTOUT} needs the cut-out presenter, but base.subject is "off"`];
+  const fps = Number(story?.resolved?.fps ?? story?.format?.fps ?? 30);
+  return cutouts.filter((section) => !matteCovers(story, section.start, section.end, fps)).map((section) => {
+    const from = sourceTimeAt(base, section.start), to = sourceTimeAt(base, section.end - 1 / fps);
+    const range = from !== null && to !== null ? `${round6(from)}-${round6(to)}` : "<in>-<out>";
+    return `${CUTOUT} (${section.id}, ${round6(section.start)}–${round6(section.end)} s) needs a matte of the recording over that time; run: launchclip subject matte ${base.src} --range ${range} --project <dir>`;
+  });
 }
 
 // True when a matte covers every frame of timeline [start, end).
