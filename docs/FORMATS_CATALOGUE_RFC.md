@@ -166,7 +166,7 @@ binding spec the tool applies and checks.
 | Notes presenter | You, cut out, over a page, article or screenshot you talk through. | article greenscreen, notes greenscreen | recording, matte, a page | planned (after Cutout presenter) |
 | Split screen | Two panels: you and the subject, or two things compared. | duo, side by side | recording | ready (`split-screen-reel`) |
 | Reaction | You in a corner, reacting to a clip that plays. | duet, stitch, react, PiP | recording, source clip | planned (rights rule §7) |
-| Podcast clip | An excerpt of a conversation, the crop following who speaks. | clip, interview clip | recording with 2+ speakers | planned |
+| Podcast clip | An excerpt of a conversation, the crop following who speaks. | clip, interview clip, podcast | recording with 2+ speakers | ready (`short-talking-head`; `subject speakers` + `subject follow`) |
 | Faceless footage | A voice over real footage, no presenter. | faceless, B-roll, editorial | footage | ready (footage lane, `product-demo`) |
 | Motion graphics | A voice over kinetic text, diagrams and charts. | faceless animation, kinetic type | nothing | ready (`short-motion`, `explainer-motion`) |
 | Animated explainer | Drawn scenes or characters tell the whole story. | cartoon, animated story | nothing | ready (`animated-explainer-reel`, `story-characters`) |
@@ -465,7 +465,25 @@ example passes.
 - **Stand-in presenter for examples.** Use the storyboard silhouette (honest,
   but it looks unfinished), or a CC0 clip (looks real, needs provenance)?
 - **Local diarisation** for Podcast clip: which model fits the "no paid API,
-  runs on a laptop" rule?
+  runs on a laptop" rule? **Decided (2026-12-02): no model yet; turns from
+  the transcript plus voice features** (`launchclip subject speakers`,
+  `src/subject/speakers.js`). The transcript the clip already needs is split
+  at pauses and sentence ends; each stretch is described by its voice (the
+  mean and spread of 12 MFCCs over its louder frames, so loudness does not
+  count) and the stretches are grouped into the given number of voices
+  (k-means). Why: it adds no dependency and no download, runs in about a
+  second for a minute of talk, and the units it labels are the caption
+  words, so a turn never splits a word. Podcasts put each person on their own
+  microphone, which this separates well. Where two similar voices share a
+  microphone it does not, so the agent checks the turns (they are a plain
+  file) before the follow pass. The upgrade, when that matters: a
+  speaker-embedding ONNX model (pyannote segmentation with a WeSpeaker or
+  3D-Speaker embedding, both MIT/Apache and laptop-sized) on the
+  onnxruntime the matte already uses, in place of the MFCC description;
+  pyannote's own pipeline is ruled out because its models are gated behind
+  an account token. Where the face is comes from the face track, which now
+  keeps each person's head, left to right, when several are in view; a seat
+  (left, right, centre) says which person a speaker is in a group shot.
 - **Format names in the UI vs ids.** Show "A vs B" and keep `versus` as the
   id, or rename ids now while there are few users?
 - **Long form.** Same three axes with chapters as a format, or a separate
