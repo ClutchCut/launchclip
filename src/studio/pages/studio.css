@@ -113,6 +113,8 @@ main.gallery { padding: 8px 20px 80px; max-width: 1760px; margin: 0 auto; }
 
 .tile { display: flex; flex-direction: column; min-width: 0; padding: 0; text-align: left; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; transition: border-color 0.15s, translate 0.15s; }
 .tile:hover { border-color: #3d4353; translate: 0 -1px; }
+.cell { position: relative; display: grid; min-width: 0; }
+.cell > .copy { position: absolute; top: 8px; right: 8px; min-height: 36px; background: #000000b0; color: #fff; border-color: #ffffff30; }
 .media { position: relative; width: 100%; background: #08090c; overflow: hidden; }
 .media iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
 .media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -336,6 +338,7 @@ main.review { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 2
   .grid, .grid.tall, .grid.fx { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .grid.wide, .grid.rows { grid-template-columns: minmax(0, 1fr); }
   .tile .body { padding: 9px 10px 11px; }
+  .cell > .copy { min-height: 44px; }
   .tile .desc { font-size: 13px; }
   .tile .tags .tag:nth-child(n + 3) { display: none; }
   .row.sound { flex-wrap: wrap; }
