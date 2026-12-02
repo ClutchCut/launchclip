@@ -368,6 +368,8 @@ A footage-led story may hold top-level `sections: [{id, start, end, layout, side
 | reports progress toward a goal | progress |
 | reports the state of several systems | status-rack |
 | quotes a passage from a doc, README or article | excerpt-window |
+| talks through a page, article or screenshot they supply (assets/… image and its size): the page scrolls to each passage and marks it on the word; the Notes presenter backdrop [footage-led] | page-scroll |
+| reacts to a clip the person supplied and may use (assets/… video, rights own|licensed|permission): it plays above them and freezes on each of their lines; never a downloaded clip [footage-led] | reaction-clip |
 | speaks to several audiences or groups | audience-grid |
 | picks one option from several | focus-flow |
 | sets a scene or mood with a real photo or clip (assets/… image or video, full bleed) [motion, voiceover-motion] | photo-scene |
@@ -1118,6 +1120,18 @@ params:
 - position: bottom|top (default bottom): the callout slot, inside the safe zone and above the caption band
 - title: string ≤ 60, what the shot shows (alt text, optional)
 events: enter, callout-<i>
+
+### reaction-clip (keeps captions)
+The clip being reacted to, in a rounded window above the cut-out presenter (the Reaction editing style): it plays with its own sound and freezes, dims and goes quiet on each of the presenter's lines (pauses), then plays on. Only a clip the person supplies and says they may use; LaunchClip never downloads one.
+params:
+- media: "assets/…" video (.mp4|.webm|.mov|.m4v) the person supplied, or {src, sourceStart? (s into the file, default 0)}
+- rights: own|licensed|permission (required): the person's word that they may use the clip
+- pauses: [{at, until}] 1–12: seconds from scene start or word anchors ("word:<text>"); the clip freezes for each of the presenter's lines (at least 0.5 s) and plays at least 0.4 s between them
+- volume: 0–1, the clip's own sound while it plays (default 0.9; silent while paused)
+- aspect: 16:9|4:3|1:1|4:5|9:16, the window (default 16:9), as wide as the area above the presenter allows
+- focus: {x, y} 0–1, the point of the clip kept in the window when it is cropped (default the middle)
+- credit: string ≤ 40 under the window: whose clip it is (optional, recommended)
+events: enter, pause-<i>, play-<i>
 
 ### set-prop (keeps captions)
 One story object placed in the world a cast stands in: a drawn prop (fridge, bookshelf, washing machine…) or a project image or video from assets/, on the floor, against the back wall, on the counter or on the wall, sized in metres to match the cast. Its track sets its depth (below the cast-scene: behind the characters; above: in front). Moves with the world camera; pops, slides or drops in. Keeps captions.
@@ -2902,6 +2916,16 @@ params:
 events: build
 variants: bars (default), line, ring
 
+### page-scroll (keeps captions)
+A page, article or screenshot (one tall image) filling the frame, scrolled and zoomed to each marked passage as it is said, with a highlighter, underline, circle or box drawn on it. Behind a cut-out presenter (Notes presenter) the passage is framed above them.
+params:
+- page: {src: "assets/… .png|.jpg|.webp|.svg", width, height}: the image and its size in px (a tall page scrolls)
+- marks: [{at: seconds from scene start or a word anchor ("word:<text>"), box: {x, y, width, height} page px, style?: marker|underline|circle|box (default marker), color?: primary|accent}] 1–8, in order, each at least 0.82 s after the one before
+- zoom: 1–2: how close the camera comes to a marked passage (default 1.3; never wider than the frame)
+- from: page px from the top where the opening view is (default 0)
+- variant: the module's designed look, one of its VARIANTS (optional; default: the style's variants[module], else the first)
+events: enter, mark-<i>
+
 ### cast-scene (keeps captions)
 One to three animated characters in a set (desk-laptop, phone, meeting, screen, kitchen-counter, sofa, podium, stage, car, park-bench, video-call, standing-desk, standing), framed wide, medium or close, acting on cues: named poses and expressions at times or narration words, mouths moving on their lines, cuts in on a character. The screen set plays a real capture.
 params:
@@ -3017,6 +3041,7 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | photo-scene | 2 s | 0 s | scene − 0.8 s | lines[].at in order (default 0.35 s, then 0.45 s apart, scaled by the grammar); the last at least 0.8 s before the scene ends |
 | evidence-clip | 2 s | 0 s | scene − 0.3 s | focus[].at in order; each zooms in over 0.8 s, holds to until (default 2 s after landing) and eases out over 0.7 s unless the next starts first; cursor[].at at least 0.2 s apart; each glide takes up to 0.7 s and lands on the point's time |
 | clip | 1 s | 0 s | scene − 1.55 s | callouts[].at in order, each at least 0.15 s after the previous one leaves; every callout ends at least 0.35 s before the scene ends and stays 0.22 s a word (at least 1.2 s); a video scene fits its source window: media.sourceEnd − media.sourceStart ≥ the scene length |
+| reaction-clip | 1.5 s | 0 s | scene − 0 s | each pause lasts at least 0.5 s; the clip plays at least 0.4 s between pauses |
 | set-prop | 0.5 s | 0 s | scene − 0 s | put it on a lower track than the cast-scene to stand behind the characters, a higher track to stand in front of them; give it the plate's window to have it there all shot (in world mode it then rides the plate); start it later to pop it in on a beat |
 | split-screen | 1.5 s | 0 s | scene − 0.6 s | the first window shows at the scene start (footage from the first visible frame); the last reveal at least 0.6 s before the scene ends |
 | landscape-card | 1.5 s | 0 s | scene − 0.6 s | the first window shows at the scene start (footage from the first visible frame); the last reveal at least 0.6 s before the scene ends |
@@ -3144,6 +3169,7 @@ Generated from the modules' own timing constants (`moduleTiming(id)` in kit/core
 | ui-scene | 2 s | 0 s | scene − 0.65 s | the first element enters by 0.6 s; a scene that opens on a whip-pan or opens the video enters its hero panel with enter "cut" at 0, so it is built when the move lands; every time is seconds from the scene start, inside the scene; a child enters no earlier than its parent |
 | item-list | 2 s | 0.5 s | scene − 0.65 s | items enter in order from at, stagger apart; a tick lands after its item enters |
 | audio-visualizer | 2 s | 0.5 s | scene − 0.65 s | the bars grow in over 0.5 s from at, then follow the sound every frame |
+| page-scroll | 1.6 s | 0 s | scene − 0.65 s | the page moves to each mark 0.42 s before its at (over 0.5 s), then the mark draws over 0.32 s |
 | cast-scene | 2 s | 0 s | scene − 0.45 s | a pose change tweens over 0.45 s; cues may sit anywhere from the scene start to 0.45 s before its end; an action cue (look-far, turn-to-look, gaze-at, point-at, walk-to, stand-up, stretch) acts out an idea; a character with a target faces it and turns its head to it; a contact action (push, pull, hit, catch, lift, drop, throw, give) lands on its cue's at: the wind-up plays before it and the recovery after, with no other cue of that character inside; a hand that cannot reach is an error (walk-to the target first); a squash cue ({amount, hold?, recover?}) flattens (amount > 0) or stretches (< 0) the whole character on its own layer: 0.08 s in, hold (default 0.25 s), recover (default 0.4 s); gestures (wave, type, walk, cheer, think) loop while the pose holds |
 | character-cameo | 2 s | 0 s | scene − 0.45 s | a pose change tweens over 0.45 s; cues may sit anywhere from the scene start to 0.45 s before its end; an action cue (look-far, turn-to-look, gaze-at, point-at, walk-to, stand-up, stretch) acts out an idea; a character with a target faces it and turns its head to it; a contact action (push, pull, hit, catch, lift, drop, throw, give) lands on its cue's at: the wind-up plays before it and the recovery after, with no other cue of that character inside; a hand that cannot reach is an error (walk-to the target first); a squash cue ({amount, hold?, recover?}) flattens (amount > 0) or stretches (< 0) the whole character on its own layer: 0.08 s in, hold (default 0.25 s), recover (default 0.4 s); gestures (wave, type, walk, cheer, think) loop while the pose holds |
 | sprite-scene | 2 s | 0 s | scene − 0.4 s | cue, prop and card times sit at least 0.4 s before the scene ends; a pose cue swaps the sprite; a character speaking its says ranges shows its talk sprite (or a jaw bounce) on each word |
