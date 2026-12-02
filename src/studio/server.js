@@ -498,7 +498,8 @@ export async function startStudio(workspacePath = ".", options = {}, adapters = 
     const startAgent = async (found, agent, task, options) => {
       if (jobs.busy(found.dir)) {
         if (task !== "note") throw fail(409, `this block is busy (${jobs.get(found.dir).kind}); one job runs on a block at a time. Stop it, or ask again when it ends`);
-        queuedNotes.set(found.dir, { found, agent, options });
+        // Notes sent while the agent is busy wait as one run that works every open note: queueing one note per run kept only the last.
+        queuedNotes.set(found.dir, { found, agent, options: { ...options, note: undefined } });
         return { ...jobs.get(found.dir), queued: true };
       }
       const text = agentTask(task, options);
