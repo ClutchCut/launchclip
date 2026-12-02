@@ -29,8 +29,9 @@ const SEAT_X = Object.freeze({ left: 0.25, centre: 0.5, right: 0.75 });
 const FACE_Y = 0.35; // where a face sits (of the height) when none was found
 const TIGHT = 1.3; // the tight crop's zoom
 const MIN_SHOT = 1; // the least time (s) between punches
-const MAX_SHOT = 2.5; // the most (s) without one
+const MAX_SHOT = 1.8; // the most (s) without one
 const HEAD_AT = 0.36; // the tight crop puts the head this far down
+const DRIFT_SHARE = 0.06; // how far a crop drifts over its length, of its width
 
 /** "S1=left,S2=right" → {S1: "left", S2: "right"}. */
 export function parseSeats(value) {
@@ -144,7 +145,16 @@ export async function renderFollow(src, plan, out, { source, size = { width: 108
   };
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-follow-"));
   try {
-    await writeFile(path.join(dir, "crop.cmd"), plan.map((segment) => { const b = box(segment); return `${segment.start.toFixed(3)} crop w ${b.w}, crop h ${b.h}, crop x ${b.x}, crop y ${b.y};`; }).join("\n") + "\n");
+    // Each crop drifts sideways by DRIFT_SHARE of its width over its length, toward the side with room: never a held frame.
+    const commands = plan.map((segment, index) => {
+      const b = box(segment);
+      const room = { right: source.width - b.w - b.x, left: b.x };
+      const side = room[index % 2 ? "left" : "right"] >= DRIFT_SHARE * b.w ? (index % 2 ? -1 : 1) : room.right >= room.left ? 1 : -1;
+      const reach = Math.min(DRIFT_SHARE * b.w, side > 0 ? room.right : room.left);
+      const speed = (side * reach) / Math.max(0.1, segment.end - segment.start);
+      return `${segment.start.toFixed(3)} crop w ${b.w}, crop h ${b.h}, crop x '${b.x}+${speed.toFixed(3)}*(t-${segment.start.toFixed(3)})', crop y ${b.y};`;
+    });
+    await writeFile(path.join(dir, "crop.cmd"), commands.join("\n") + "\n");
     const first = box(plan[0] ?? { x: 0.5 });
     const filter = `[0:v]sendcmd=f=crop.cmd,crop=w=${first.w}:h=${first.h}:x=${first.x}:y=${first.y}:keep_aspect=0:exact=1,scale=${size.width}:${size.height}:flags=lanczos,setsar=1[v]`;
     await run(ffmpeg, ["-v", "error", "-y", "-i", path.resolve(src), "-filter_complex", filter, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.resolve(out)], dir);
