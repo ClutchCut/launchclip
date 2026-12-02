@@ -2397,7 +2397,8 @@ async function stageSubject(ctx) {
   const { project, report, adapters } = ctx;
   if (ctx.routing.lane !== "footage-led") return { status: "skipped", reason: "not footage-led" };
   if (!ctx.subject?.probe?.usable) return { status: "skipped", reason: report.subject?.reason ?? report.subject?.reasons?.join("; ") ?? "no usable presenter cut-out" };
-  const loaded = await readProjectStory(project);
+  // The mattes made here are what a cutout presenter needs, so it is not refused yet.
+  const loaded = await readProjectStory(project, { cutout: false });
   const src = path.join(project, ctx.subject.src);
   const source = await (adapters.subject?.describe ?? describeSource)(src);
   const ranges = plannedSubjectRanges(loaded.resolved, { sourceDuration: source.duration });

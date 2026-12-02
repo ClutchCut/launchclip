@@ -66,11 +66,11 @@ into `storyboard.json`, then renders, checks and exports per destination
    [references/storyboard-modules.md](references/storyboard-modules.md):
    one catalogue module per scene, typed `in` transitions (the boundaries
    `cinematic-check` reads), and scene starts and hits anchored to narration
-   words (`word:<text>`). Pick one `motion.grammar` and, for travel, the world
-   camera. Check with `launchclip story validate` (it checks the map too),
+   words (`word:<text>`). Set `editing_style` (`launchclip layouts`)
+   for the pace. Check with `launchclip edit-check`, `launchclip story validate` (it checks the map too),
    `launchclip layout-check` and `launchclip finish <project> --plan-only`,
-   which runs the direction and motion checks without rendering (they are in
-   `plan.checks.gates` in `finish.json`). Also write `STORYBOARD.md`, `DESIGN.md` and
+   which runs the direction and motion checks without rendering (`plan.checks.gates` in
+   `finish.json`). Also write `STORYBOARD.md`, `DESIGN.md` and
    `QUALITY.md`. A story with characters follows the direction guardrails
    ("Direction guardrails" in [references/workflow.md](references/workflow.md)):
    - every map line with cast cues names its key `action`, and a cast scene

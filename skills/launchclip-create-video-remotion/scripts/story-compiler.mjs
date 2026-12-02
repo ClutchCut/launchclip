@@ -532,12 +532,13 @@ export async function compileStoryToHyperFrames(story, options = {}) {
         baseMarkup.push(`<video id="lc-subject-${clip.index}" class="clip lc-subject-media" src="${attr(clip.src)}" data-start="${num(clip.start)}" data-duration="${num(clip.duration)}" data-media-start="${num(clip.mediaStart)}" data-track-index="${SUBJECT_TRACK}" data-launchclip-subject-segment="${clip.index}" muted playsinline style="position:absolute;${fit};z-index:${subjectZ}"></video>`);
         if (sourceDir && !existsSync(path.join(sourceDir, clip.src))) warnings.push(`subject matte ${clip.src} was not found in ${sourceDir}`);
       }
-      const subjectOps = subjectCameraOps(cameraModels, { subjectFilterAt: (t) => subjectFilterAt(models, t) });
+      const subjectOps = subjectCameraOps(cameraModels, { subjectFilterAt: (t) => subjectFilterAt(roomModels, t) });
       if (clips.length && subjectOps.length) {
         motion.push('// subject camera (follows the base cameras; subjectCamera takes over while it runs)');
         motion.push(...opsToGsap(subjectOps).map((line) => line.replace(JSON.stringify(`#${SUBJECT_CAMERA}`), JSON.stringify('.lc-subject-media'))));
       }
-      const styles = subjectFilterChanges(models);
+      // Scene styles and a layout's (a cutout's shadow).
+      const styles = subjectFilterChanges(roomModels);
       if (clips.length && styles.length) {
         motion.push('// subject style (sticker outline, shadow)');
         motion.push(...styles.map((change) => `tl.set('.lc-subject-media', ${js({ filter: change.filter })}, ${num(change.time)});`));

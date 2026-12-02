@@ -42,7 +42,7 @@ import { visualDensityGate } from "./visual_density.js";
 import { choreographyGate, holdGate, stateGate } from "./movement_guardrails.js";
 import { explainGates } from "./gate_summary.js";
 import { rigGate } from "./rig_gate.js";
-import { constraintsGate, coverageGate, directionGate, faceGate, gateProfile, lipSyncGate, paceGate, prototypeCut, renderPaceGate, prototypeScope, readFaceData, readProjectDirection } from "./quality_gates.js";
+import { constraintsGate, coverageGate, directionGate, editGate, faceGate, gateProfile, lipSyncGate, paceGate, prototypeCut, renderPaceGate, prototypeScope, readFaceData, readProjectDirection } from "./quality_gates.js";
 import { VERSION } from "./doctor.js";
 import { analyzeProductionAudio } from "./render_audio_analysis.js";
 import { worstStillSpans, writeMotionReport } from "./render_motion_analysis.js";
@@ -2343,6 +2343,9 @@ async function runGates(ctx, { pixels = true } = {}) {
     // Pace (docs/PLAN_AND_PACE_RFC.md §2): a dense hook, no long gap, no frozen frame.
     const pace = paceGate({ resolved: ctx.resolved, profile, map: direction.map, media: ctx.layout?.media ?? {} });
     if (pace.status !== "skipped") gates.pace = pace;
+    // Editing style (docs/FORMATS_CATALOGUE_RFC.md §4.2): the story keeps to its editing style's spec.
+    const edit = editGate({ resolved: ctx.resolved });
+    if (edit.status !== "skipped") gates.edit = edit;
     // On a render the pace is read from the pixels and checked against the plan (phase 7).
     if (pixels && renderMotion && !prototype) {
       const curve = await (ctx.adapters.motionCurve ?? readMotionCurve)(ctx.out).catch(() => null);

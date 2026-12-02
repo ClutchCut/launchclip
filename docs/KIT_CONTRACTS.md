@@ -4381,6 +4381,7 @@ to a stretch of the recording, not to one scene.
 | `framed` | inset in a rounded frame with a ring; `side` left/right (16:9, default left) or top/bottom (9:16, default top) | the rest of the canvas |
 | `stacked` | 9:16 only: the bottom half (`side: "top"` for the top), or `share` (0.35–0.6) of the height | the rest |
 | `insert` | hidden; the base audio keeps playing | the full canvas |
+| `cutout-presenter` | cut out of the room (hidden) into a band at the bottom: `share` (0.3–0.6, default 0.45) of the height, with a soft drop shadow | none painted: the scenes behind fill the canvas; `panel` is the area above the band, for module placement |
 
 - The contract lives in `kit/core/story.mjs`, which stays import-free: `validateSections`, `storySections` and `layoutSpans`. `footage-layout.mjs` re-exports them. `validateSections` (called by `validateStory`) checks the following:
   - the lane is footage-led;
@@ -4456,6 +4457,21 @@ A section with `breakout: true` lifts the presenter's head over the top edge of 
   - With a panel fill, `#lc-layout-fill-under` sits under the subject and `#lc-layout-fill` is wrapped in `#lc-layout-fill-notch`, clipped by `breakoutNotch(state, canvas)` (`LayoutFill notch`).
   - Front scenes and captions stay above the head.
 - **The panel and captions.** `breakoutRise(story, section, canvas)` is how far the head stands over the edge (px; 0 without a live breakout). `layoutAt` reports it as `breakout` and ends `safe` a gutter above the head (`panelSafeArea`'s `bottom`). Captions at the `seam` sit on top of the head instead of across the face (`captionZone`'s `rise`).
+
+### Cutout presenter
+
+The presenter, cut out of their room, over scenes that change behind them (docs/FORMATS_CATALOGUE_RFC.md §4, §8 step 1).
+
+```json
+"layout": "cutout-presenter",
+"scenes": [{ "id": "talk", "module": "lower-third", "track": 1, "start": 6, "end": 9, "layout": "full", "params": {} }]
+```
+
+- **The contract.** Story-level `layout` is `"cutout-presenter"` or `{id: "cutout-presenter", share?}` (a `layout` object without `id` is still a style pack's settings). A scene's `layout` (any footage layout) overrides it for the scene's window; such scenes may not overlap. Neither may be used with `sections`, where a cutout is `{layout: "cutout-presenter", share?}` (`room` is always `replace`). `resolveStory` turns the layout into sections (`layoutSections`), and in a cutout section a scene without `layer` sits `behind`. A cutout needs the footage-led lane, a `base` and a subject that is not `"off"` (validation errors).
+- **The matte.** `cutoutNeeds(story)` lists a cutout section with no matte over it, with the `launchclip subject matte` command for its source range. `readProjectStory` refuses the story with them, and the layout check fails on them (`cutout-presenter`), so a cutout never falls back to the room.
+- **The plan.** The state's window is the whole canvas, so the frame paints nothing. The base camera scales the recording (never up) so the presenter, from `CUTOUT_HEADROOM` (0.35) head heights above the head down to the bottom edge, fills the band; the bottom edge stays on the canvas's and the head is centred. The room entry is `{room: {hide: true}, subjectStyle: {shadow: true}}`; both compilers read a layout room's `subjectStyle`. A cutout cuts in and out (no layout-shift), so the room never shows half-scaled.
+- **The layout check.** Every 0.5 s of a cutout section, the presenter from the top of the head to the bottom edge must take between half the band and the band (+3%) of the frame's height. Behind scenes in a cutout are not counted as subject effects.
+- **Example.** `examples/story/cutout-presenter` (9:16): kinetic words, a screenshot and a count-up behind the synthetic presenter; parity fixture `s-cutout-presenter.json`.
 
 ### Parity
 
