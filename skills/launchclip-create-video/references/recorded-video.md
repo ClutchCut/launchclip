@@ -542,8 +542,10 @@ or more people, cropped tall to whoever speaks. Before the storyboard:
 `kit/recipes/story-podcast/` is a complete example.
 
 **Screen + camera** (editing style `screen-camera`): the person's screen
-recording and their camera, recorded together while they talk it through
-live (a demo, a walkthrough). Before the storyboard, compose them:
+recording and their camera (a demo, a walkthrough). The studio records it
+do, then say: the screen alone first, then the voice and camera over its
+playback, lined up by the playback clock; or live, all at once. Before the
+storyboard, compose them:
 
 ```bash
 launchclip screen-camera screen.mp4 --camera camera.mp4 --out assets/recording.mp4
@@ -554,7 +556,9 @@ bubble bottom right (centred under the window on 9:16), and the picture zooms
 into where the screen is busy, then back out, while the bubble stays put.
 `--offset <s>` is where in the screen recording the camera starts
 (`--offset audio` finds it from the sound both picked up); a screen recording
-with the camera already in it needs no `--camera`. The composed video is the
+with the camera already in it needs no `--camera`. A silent screen with the voice on
+the camera file (do, then say) runs to the voice's end, the screen holding its
+last frame. The composed video is the
 story's `base`, with the voice from the screen recording (else the camera's).
 Set `"editing_style": "screen-camera"`; add captions, chapter cards and the
 odd full-frame insert, no camera moves (the zooms are in the footage), and
