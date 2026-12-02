@@ -6,6 +6,7 @@ import {ProductDemo} from './ProductDemo';
 import {PhotoScene} from './PhotoScene';
 import {EvidenceClip} from './EvidenceClip';
 import {Clip} from './Clip';
+import {ReactionClip} from './ReactionClip';
 import {SetProp} from './SetProp';
 import {MEDIA_LAYOUT_COMPONENTS} from './MediaLayout';
 
@@ -14,6 +15,7 @@ export const COMPONENTS: Record<string, React.FC<{model: any}>> = {
   'photo-scene': PhotoScene,
   'evidence-clip': EvidenceClip,
   clip: Clip,
+  'reaction-clip': ReactionClip,
   'set-prop': SetProp,
   ...MEDIA_LAYOUT_COMPONENTS,
 };
