@@ -185,6 +185,29 @@ filmed sideways" below says. When it gives a point instead, use it as
 Tell the person the estimate and which way of filming suits them. The studio
 runs until stopped; start it in the background and leave it running.
 
+### Filming on a phone (Tailscale)
+
+When the person wants their phone to film ("set up filming on my phone",
+"film on my phone"), the phone needs the studio at an `https://` address, and
+that is Tailscale. Check before you guide:
+
+1. `tailscale version`. Missing: they install it on this computer and on the
+   phone from <https://tailscale.com/download> (on a Mac, the App Store app or
+   `brew install --cask tailscale`; ask before installing anything), then
+   sign both in to the same account. Wait for them.
+2. `tailscale status --json`: `BackendState` must be `Running` (else they
+   open Tailscale and sign in), and `CertDomains` must list this computer's
+   name. Empty: in the Tailscale admin console, DNS page, they turn on
+   **MagicDNS** and **HTTPS Certificates**
+   (<https://tailscale.com/kb/1153/enabling-https>). Wait for them, check
+   again.
+3. Stop the running studio and start it again with `--tailscale` in the
+   background. Give them the `phone:` address it prints, and say the
+   storyboard's **More** menu has it as a QR code to scan with the phone.
+
+The full guide is `docs/guide/film-on-your-phone.md`. Never turn on Funnel or
+change their Tailscale settings yourself.
+
 ## Planning before filming
 
 A filmed video can be planned, and played, from its script alone, before
