@@ -26,6 +26,11 @@ const HOLD = 0.4; // …for this long (s)
 const CONFIRM = 0.3; // a jump must hold this long (s) before the crop cuts to it
 const LOST = 0.5; // no face for this long (s) frames the speaker's seat instead
 const SEAT_X = Object.freeze({ left: 0.25, centre: 0.5, right: 0.75 });
+const FACE_Y = 0.35; // where a face sits (of the height) when none was found
+const TIGHT = 1.3; // the tight crop's zoom
+const MIN_SHOT = 1; // the least time (s) between punches
+const MAX_SHOT = 2.5; // the most (s) without one
+const HEAD_AT = 0.36; // the tight crop puts the head this far down
 
 /** "S1=left,S2=right" → {S1: "left", S2: "right"}. */
 export function parseSeats(value) {
@@ -62,21 +67,22 @@ export function headFor(frame, seat) {
 }
 
 /**
- * The crop plan: [{start, end, x, speaker}] with x the crop's centre as a
- * fraction of the recording's width, clamped so a crop `aspect` wide (width
- * over height, 9/16 for a tall clip) stays inside it.
+ * The crop plan: [{start, end, x, y, zoom, speaker}] with x the crop's
+ * centre as a fraction of the recording's width, clamped so a crop `aspect`
+ * wide (width over height, 9/16 for a tall clip) stays inside it, y the
+ * face's height in the frame and zoom 1 (wide) or `tight` (a punch).
  * track: a subject track ({frames: [{t, people, head, heads?}], source:
  * {width, height, duration}}); words: transcript words with `speaker`.
  */
-export function followPlan(track, words, { seats = {}, aspect = 9 / 16 } = {}) {
+export function followPlan(track, words, { seats = {}, aspect = 9 / 16, tight = TIGHT } = {}) {
   const { width, height, duration } = track.source;
   const half = Math.min(0.5, (height * aspect) / width / 2);
   const clamp = (x) => Math.min(1 - half, Math.max(half, x));
   const segments = [];
   let current = null, speaker = null, pending = null, lostSince = null;
-  const cut = (t, x, who) => {
+  const cut = (t, x, who, head) => {
     if (segments.length) segments.at(-1).end = t;
-    segments.push({ start: t, end: duration, x: round(x), speaker: who });
+    segments.push({ start: t, end: duration, x: round(x), y: round(head?.y ?? FACE_Y), speaker: who });
     current = x; speaker = who; pending = null;
   };
   for (const frame of track.frames) {
@@ -86,13 +92,13 @@ export function followPlan(track, words, { seats = {}, aspect = 9 / 16 } = {}) {
     // No face for a while (a wide shot whose people are too small to find): the speaker's side of the frame.
     const lost = lostSince !== null && frame.t - lostSince >= LOST;
     const target = head ? clamp(head.x) : lost || current === null ? clamp(SEAT_X[seats[who]] ?? 0.5) : current;
-    if (current === null || who !== speaker) { cut(frame.t, target, who); continue; }
+    if (current === null || who !== speaker) { cut(frame.t, target, who, head); continue; }
     if (Math.abs(target - current) <= DRIFT) { pending = null; continue; }
     // A new place for the face must hold before the crop moves there (a jump
     // CONFIRM s, a drift HOLD s), so a frame or two of a misread track never
     // flashes a crop; the cut goes back to where it began.
-    if (!pending || Math.abs(target - pending.x) > DRIFT) pending = { since: frame.t, x: target };
-    if (frame.t - pending.since >= (Math.abs(pending.x - current) > JUMP ? CONFIRM : HOLD)) cut(pending.since, target, who);
+    if (!pending || Math.abs(target - pending.x) > DRIFT) pending = { since: frame.t, x: target, head };
+    if (frame.t - pending.since >= (Math.abs(pending.x - current) > JUMP ? CONFIRM : HOLD)) cut(pending.since, target, who, pending.head);
   }
   if (segments.length) segments[0].start = 0;
   // Merge neighbours that ended up on the same crop.
@@ -102,17 +108,45 @@ export function followPlan(track, words, { seats = {}, aspect = 9 / 16 } = {}) {
     if (previous && previous.x === segment.x && previous.speaker === segment.speaker) previous.end = segment.end;
     else merged.push(segment);
   }
-  return merged.map((segment) => ({ ...segment, start: round(segment.start), end: round(segment.end) }));
+  return punches(merged, words, tight).map((segment) => ({ ...segment, start: round(segment.start), end: round(segment.end) }));
+}
+
+// Within one crop, cut between the wide crop and a tight one (zoom `tight`)
+// on phrase breaks (a sentence or comma end, or a pause) at least MIN_SHOT
+// apart, or on the next word once MAX_SHOT has passed without one: the
+// podcast clip's punch on each line. Every crop opens wide, so a change of
+// speaker or camera always reads as a new shot.
+function punches(segments, words, tight) {
+  if (!(tight > 1)) return segments.map((segment) => ({ ...segment, zoom: 1 }));
+  const starts = words.slice(1).map((word, index) => ({ at: word.start, phrase: /[,.?!;:]["”']?$/.test(String(words[index].text ?? words[index].word ?? "").trim()) || word.start - words[index].end >= 0.25 }));
+  const out = [];
+  for (const segment of segments) {
+    let zoom = 1, from = segment.start;
+    for (const { at, phrase } of starts) {
+      if (at >= segment.end - MIN_SHOT || !(at - from >= (phrase ? MIN_SHOT : MAX_SHOT))) continue;
+      out.push({ ...segment, start: from, end: at, zoom });
+      zoom = zoom === 1 ? tight : 1; from = at;
+    }
+    out.push({ ...segment, start: from, zoom });
+  }
+  return out;
 }
 
 /** Render the crop plan: a tall video at `size` ({width, height}), the recording's audio kept. */
 export async function renderFollow(src, plan, out, { source, size = { width: 1080, height: 1920 }, ffmpeg = "ffmpeg" } = {}) {
-  const cropW = Math.round((source.height * size.width) / size.height / 2) * 2;
-  const xOf = (x) => Math.round(Math.min(source.width - cropW, Math.max(0, x * source.width - cropW / 2)));
+  const even = (value) => Math.round(value / 2) * 2;
+  const box = (segment) => {
+    const zoom = segment.zoom ?? 1;
+    const w = even((source.height * size.width) / size.height / zoom), h = even(source.height / zoom);
+    const x = Math.round(Math.min(source.width - w, Math.max(0, segment.x * source.width - w / 2)));
+    const y = Math.round(Math.min(source.height - h, Math.max(0, (segment.y ?? FACE_Y) * source.height - HEAD_AT * h)));
+    return { w, h, x, y };
+  };
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-follow-"));
   try {
-    await writeFile(path.join(dir, "crop.cmd"), plan.map((segment) => `${segment.start.toFixed(3)} crop x ${xOf(segment.x)};`).join("\n") + "\n");
-    const filter = `[0:v]sendcmd=f=crop.cmd,crop=w=${cropW}:h=${source.height}:x=${xOf(plan[0]?.x ?? 0.5)}:y=0,scale=${size.width}:${size.height}:flags=lanczos,setsar=1[v]`;
+    await writeFile(path.join(dir, "crop.cmd"), plan.map((segment) => { const b = box(segment); return `${segment.start.toFixed(3)} crop w ${b.w}, crop h ${b.h}, crop x ${b.x}, crop y ${b.y};`; }).join("\n") + "\n");
+    const first = box(plan[0] ?? { x: 0.5 });
+    const filter = `[0:v]sendcmd=f=crop.cmd,crop=w=${first.w}:h=${first.h}:x=${first.x}:y=${first.y}:keep_aspect=0:exact=1,scale=${size.width}:${size.height}:flags=lanczos,setsar=1[v]`;
     await run(ffmpeg, ["-v", "error", "-y", "-i", path.resolve(src), "-filter_complex", filter, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.resolve(out)], dir);
   } finally {
     await rm(dir, { recursive: true, force: true });
