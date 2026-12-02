@@ -2,7 +2,7 @@
   "schema": "launchclip.recipe.v1",
   "id": "qa-animated",
   "title": "Why does my phone die in the cold?",
-  "pitch": "One viewer question, answered straight, then the why.",
+  "pitch": "A stick figure takes one viewer question, answers it straight, then shows the why.",
   "format": "q-and-a",
   "layout": "animated-explainer",
   "hook": {
