@@ -285,6 +285,14 @@ it renders a short sample in the pack, measures it the same way and reports
 the distance to the reference per trait with the field to change. Edit
 `style.json`, compare again, and stop when the traits that have a dial are
 within 0.25.
+
+Numbers do not show everything. Once a draft is rendered, put it beside the
+reference: `launchclip review-motion <project> --reference ep1.mp4
+--reference-range 2-6,11-15` (pick ranges that look like your scenes). Have a
+fresh-context subagent, which did not build the video, fill
+`qa/motion-review/motion-review.json` from the frames, then fix the `look`
+differences it names, biggest first. Check each one against the reference
+frame yourself before changing anything.
 `launchclip finish` runs the same check as its `style` gate whenever the
 storyboard names a style (palette, caption preset, cadence inside the style's
 profile band, brand frame; `qa/style-check.json`).
