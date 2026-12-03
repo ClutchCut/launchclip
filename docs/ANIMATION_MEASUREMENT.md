@@ -258,7 +258,7 @@ unless `--video` names one.
   "shots": [{"id": "ask", "start": 2.156, "end": 8.524, "clip": "shot-02.mp4",
     "moments": [{"at": 2.406, "why": "sam: think, happy", "strip": "shot-02-m1.png"}],
     "limb_weight": [{"at": 2.406, "head_px": 44, "stroke_px": 5, "ratio": 0.114}],
-    "checks": {"space_camera": {"status": "pending", "observation": "", "evidence": [], "reason": ""}, "gesture": {}, "reaction": {}, "rhythm": {}, "drawing": {}}}],
+    "checks": {"space_camera": {"status": "pending", "observation": "", "evidence": [], "reason": ""}, "gesture": {}, "reaction": {}, "rhythm": {}, "drawing": {}, "look": {}}}],
   "previous_review": null,
   "repair_log": [],
   "remaining_gaps": [],
@@ -266,11 +266,12 @@ unless `--video` names one.
 }
 ```
 
-Each shot is asked five things: did the promised space or camera effect
+Each shot is asked six things: did the promised space or camera effect
 happen; does the gesture read (anticipation, action, contact, release,
 recovery, carried by the body and not only the wrists); does the reaction
 develop; does the rhythm guide attention; is the drawing and composition
-intact. The video is asked once whether limb weight matches the reference at
+intact; does the look (colour, shapes, type, light, layout) match the
+reference. The video is asked once whether limb weight matches the reference at
 matched head width. A verdict is `pass`, `needs_repair` or `not_applicable`
 with a `reason`. A deliberate still pose is a pass with the reason in the
 observation, not an n/a.
@@ -282,7 +283,8 @@ observation, not an n/a.
 - every check has a verdict, and a `pass` or `needs_repair` has an
   observation and evidence (pack files, which must exist, or time ranges);
 - `limb_weight` has a `comparison_basis` (which frames, how head width was
-  matched) and is not n/a when there is a reference;
+  matched) and is n/a with a reference only when neither video has a figure
+  to measure;
 - `decisions.motion` is `pass` or `needs_repair` and names the reviewer,
   method and time, and is `pass` only when no check, gap or repair is open;
 - every failure of the previous review (a `needs_repair` check, a pending

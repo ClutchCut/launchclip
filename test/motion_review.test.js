@@ -65,6 +65,23 @@ test("review-motion makes a pack bound to the video and reference, every check p
   assert.equal(filled.ok, true);
 });
 
+test("a video whose sound outlasts its picture is reviewed, and limb weight is n/a when neither video has a figure", { skip: needsFfmpeg }, async (t) => {
+  const { dir, video, reference } = await fixtures();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const long = path.join(dir, "long-sound.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-f", "lavfi", "-i", "anullsrc=r=48000:d=2.5", "-c:v", "copy", "-c:a", "aac", long]);
+  const { file, review } = await buildMotionReviewPack(long, { reference, out: path.join(dir, "pack") });
+  assert.equal(review.video.duration, 2);
+  const filled = fill(review);
+  const none = { candidate_ratio: null, reference_ratio: null };
+  filled.checks.limb_weight = { status: "not_applicable", observation: "", evidence: [], reason: "no figures", measured: none };
+  await save(file, filled);
+  assert.deepEqual((await checkMotionReview(file)).errors, []);
+  filled.checks.limb_weight.measured = { ...none, reference_ratio: 0.16 };
+  await save(file, filled);
+  assert.match((await checkMotionReview(file)).errors.join("\n"), /limb_weight: cannot be not_applicable/);
+});
+
 test("check refuses a pass with gaps, a missing comparison basis, a bad n/a or a changed video", { skip: needsFfmpeg }, async (t) => {
   const { dir, video, reference } = await fixtures();
   t.after(() => rm(dir, { recursive: true, force: true }));

@@ -44,7 +44,8 @@ export const SHOT_CHECKS = Object.freeze({
   gesture: "Does the gesture read? Point to anticipation, action, contact, release and recovery, and the body (not only the wrists) carrying it. A deliberate still pose is fine when it is explained.",
   reaction: "Does the reaction develop? Where the eyes go, when face and body change, and the moment the emotion becomes readable.",
   rhythm: "Does the rhythm guide attention? What motivates each move or cut, where it lands, and whether anything competes with it.",
-  drawing: "Is the drawing and composition intact? Limbs and face at full size, line consistency, occlusion, edges of frame, captions."
+  drawing: "Is the drawing and composition intact? Limbs and face at full size, line consistency, occlusion, edges of frame, captions.",
+  look: "Does the look match the reference? Against its nearest frames, compare colour, shapes and line, type, light and texture, and layout. Judge the craft, not the topic. Name each difference with what to change (a hex colour, px, how many times bigger). not_applicable when there is no reference."
 });
 export const LIMB_WEIGHT_QUESTION = "Does limb weight match the reference? Compare arms and legs in similar views at matched head width (the measured stroke/head ratios are a guide), and record how the scale was matched in comparison_basis.";
 // Scene-change score above which a bare video is cut into shots.
@@ -61,12 +62,12 @@ export async function sha256File(file) {
 }
 
 async function probe(file, exec) {
-  const { stdout } = await exec("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", file]);
+  const { stdout } = await exec("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate,duration:format=duration", "-of", "json", file]);
   const data = JSON.parse(stdout);
   const stream = data.streams?.[0];
   if (!stream) throw new Error(`no video stream in ${file}`);
   const [num, den] = String(stream.r_frame_rate ?? "30/1").split("/").map(Number);
-  return { width: Number(stream.width), height: Number(stream.height), fps: den ? round(num / den) : 30, duration: round(Number(data.format?.duration)) };
+  return { width: Number(stream.width), height: Number(stream.height), fps: den ? round(num / den) : 30, duration: round(Number(stream.duration) || Number(data.format?.duration)) };
 }
 
 /** Shots of a bare video from ffmpeg's scene-change score → [{id, start, end}]. */
@@ -303,7 +304,8 @@ export async function checkMotionReview(target, { previous = null } = {}) {
     if (!VERDICTS.includes(row.status)) { errors.push(`${label}: status must be one of pending, ${VERDICTS.join(", ")}; got ${row.status}`); continue; }
     if (row.status === "not_applicable") {
       if (!text(row.reason)) errors.push(`${label}: not_applicable needs a reason`);
-      if (label === "limb_weight" && review.reference) errors.push("limb_weight: cannot be not_applicable when there is a reference to compare with");
+      // With no figure measured in either video there are no limbs to compare.
+      if (label === "limb_weight" && review.reference && (row.measured?.candidate_ratio || row.measured?.reference_ratio)) errors.push("limb_weight: cannot be not_applicable when there is a reference to compare with");
       continue;
     }
     if (!text(row.observation)) errors.push(`${label}: ${row.status} needs the observation`);
@@ -380,7 +382,7 @@ export function visionMotionJudge(client, { readImage = dataUrl } = {}) {
       images: await Promise.all(images.map(async (file) => ({ url: await readImage(file), detail: "high" }))),
       schema: JUDGE_SCHEMA,
       schemaName: "launchclip_motion_review",
-      maxOutputTokens: 900
+      maxOutputTokens: 1100
     });
     return { checks: result?.value?.checks ?? {} };
   };
