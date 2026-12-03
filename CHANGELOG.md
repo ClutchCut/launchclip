@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 - 2026-12-03
+
+### Screen + camera, and long-form
+
+- **Screen + camera editing style**: a screen recording in a rounded window
+  with your webcam in a bubble, auto zooms and captions, for software demos
+  and tutorials, in 16:9 or 9:16.
+- **Recorded do, then say**: record the screen first (only a window or a
+  tab can be shared, so the cues beside it stay out of the video), then add
+  your voice while the recording plays back with your lines over it, on the
+  computer or on your phone. Each card shows the two steps (Visual, then
+  Voice + camera) with what to show, a target length, check marks and Record
+  again. **Record live (talk over it)** is still there as a one-take option.
+  Scenes can also be said straight to camera.
+- **Long-form 16:9 up to 20 minutes**: the long-form pace, a chunked plan
+  (`launchclip story lines`), and long storyboards that stay responsive.
+- **Plan first, then capture**: filmed videos are planned on a stand-in
+  before the shoot, and a **To capture** filter shows what's left to film.
+- **One studio per machine**: a second `launchclip studio` joins the running
+  one instead of opening another port.
+- The sidebar shows each video's length and shape.
+- Fixed: recording a voice again after Redo or Next could make the next
+  recording unreadable; a recording that can't be converted is now kept
+  instead of deleted.
 
 ### Hardware explainer
 
