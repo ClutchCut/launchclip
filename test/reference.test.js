@@ -89,6 +89,12 @@ test("watching keeps view history and reports a winner once", async (t) => {
   const second = await runReferenceCommand("watch", "hooks", { dir, free: true }, io);
   assert.equal(second.new_winners, 0);
   assert.equal((await readFile(path.join(dir, "hooks", "views.jsonl"), "utf8")).trim().split("\n").length, 16);
+  // A failed breakdown says why (a silent command's stderr is an empty Buffer) and leaves no folder.
+  const broken = await temp(t);
+  const measure = async () => { throw Object.assign(new Error("stdout maxBuffer length exceeded"), { stderr: Buffer.alloc(0) }); };
+  const failed = await runReferenceCommand("watch", "hooks", { dir: broken, accounts: "@maker", free: true }, { ...io, adapters: { ...adapters(), measure } });
+  assert.equal(failed.winners[0].error, "stdout maxBuffer length exceeded");
+  assert.equal(existsSync(path.join(broken, "hooks", "references", "maker-0")), false);
 });
 
 test("each creator's best winner comes before anyone's second", async (t) => {
