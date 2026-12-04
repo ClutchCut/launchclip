@@ -31,6 +31,7 @@ import { promisify } from "node:util";
 import { chunkWords, narrationWords } from "@launchclip/core/captions.mjs";
 import { knownModules, resolveModule, sceneRenderEnd } from "@launchclip/core/modules.mjs";
 import { customModuleGaps } from "@launchclip/core/custom-modules.mjs";
+import { kickRhythmNotes } from "@launchclip/core/kinetic.mjs";
 import { audioFeatureNeeds, pickAudioFeatures } from "@launchclip/core/audio-react.mjs";
 import { customModuleProblems } from "../kit/hyperframes/custom-module.mjs";
 import { LOOK_MEASURES } from "@launchclip/core/profiles.mjs";
@@ -1330,6 +1331,7 @@ const STAGES = [
       }
       ctx.layout = { status: layout.status, profile: layout.profile, errors: layout.errors, elements: layout.elements, rects: layout.rects ?? [], media: layout.media ?? {}, warnings: layout.warnings, findings: layout.findings };
       ctx.warnings.push(...layout.warnings.map((message) => `layout: ${message}`));
+      ctx.warnings.push(...kickRhythmNotes(ctx.resolved));
       if (ctx.prototype) applyPrototype(ctx);
       await writeResolvedCopy(ctx);
       const details = { scenes: ctx.resolved.scenes.length, boundaries: ctx.boundaries.length, words: ctx.words?.length ?? 0, subject: ctx.subjectGate, cast: ctx.castGate, bible: ctx.bibleGate, ...(ctx.handIn ? { hand_in: handInGate(ctx.handIn) } : {}), layout: { status: layout.status, profile: layout.profile, errors: layout.errors, warnings: layout.findings.filter((finding) => finding.severity !== "error").length } };

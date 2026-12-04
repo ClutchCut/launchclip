@@ -815,7 +815,7 @@ export function evaluateMotionQuality(metrics, expected = {}) {
   findings.push(...stillnessFindings(metrics, expected));
   const cameraRate = metrics.motion?.camera_moves_per_minute;
   if (expected.minimum_camera_moves_per_minute != null && cameraRate != null && below(cameraRate, expected.minimum_camera_moves_per_minute)) {
-    findings.push({ ...finding("motion", "major", `Only ${Number(cameraRate).toFixed(1)} whole-frame camera moves per minute were detected; expected at least ${Number(expected.minimum_camera_moves_per_minute).toFixed(1)}. Move the camera between and inside scenes: zoom-kicks on stressed words, drifts through holds, whips or dot-wipes between scenes.`), measure: "camera_moves_per_min", value: Number(cameraRate), floor: Number(expected.minimum_camera_moves_per_minute) });
+    findings.push({ ...finding("motion", "major", `Only ${Number(cameraRate).toFixed(1)} whole-frame camera moves per minute were detected; expected at least ${Number(expected.minimum_camera_moves_per_minute).toFixed(1)}. Move the camera between and inside scenes: a push on who speaks or reacts, drifts through holds, whips or dot-wipes between scenes.`), measure: "camera_moves_per_min", value: Number(cameraRate), floor: Number(expected.minimum_camera_moves_per_minute) });
   }
   if (expected.maximum_camera_moves_per_minute != null && cameraRate != null && cameraRate > Number(expected.maximum_camera_moves_per_minute)) {
     findings.push({ ...finding("motion", "major", `${Number(cameraRate).toFixed(1)} whole-frame camera moves per minute were detected; expected at most ${Number(expected.maximum_camera_moves_per_minute).toFixed(1)}. A camera that reframes this often pumps and disorients: use the steady feel (motion.feel "steady") and keep camera.kicks to the few words that earn one.`), source: "camera" });
@@ -879,9 +879,10 @@ function lookFindings(metrics, expected) {
 // What a director does about a still span, worst first. A span that runs
 // into a cut carries the next scene in early (whip for a short one, dot-wipe
 // for a longer one); a long span needs a new visual; a medium one a slow
-// drift; a short one a zoom kick on the stressed word.
+// drift; a short one a push with a reason. A kick is never the default: one per
+// short hold turns into a regular bump.
 export const STILL_FIXES = Object.freeze({
-  "zoom-kick": "punch the camera in 8–12% over 0.2–0.3 s on the stressed word, then ease back or keep drifting",
+  push: "move for a reason: push in on (or land on) whoever speaks or reacts, cut to a close shot, or start the next character action sooner; a zoom kick only on a word the whole video turns on",
   drift: "keep the camera moving through the hold: a slow push or pan of 3–6% across the span, eased in and out",
   whip: "start a whip (fast pan with motion blur) into the next scene during the hold instead of a hard cut after it",
   "dot-wipe": "open a dot or shape wipe into the next scene during the hold so the transition carries the motion",
@@ -899,7 +900,7 @@ export function suggestStillFix(span, cuts = []) {
     ? { fix: "dot-wipe", reason: "the hold runs into a cut, so the transition can carry it" }
     : { fix: "whip", reason: "a short hold before a cut" };
   if (seconds >= STILL_FIX_LIMITS.shortSeconds) return { fix: "drift", reason: "a mid-length hold inside a scene" };
-  return { fix: "zoom-kick", reason: "a short hold inside a scene" };
+  return { fix: "push", reason: "a short hold inside a scene" };
 }
 
 /**

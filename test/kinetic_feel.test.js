@@ -9,7 +9,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {STORY_FEELS, STORY_TRANSITIONS, resolveStory, validateStory} from '@launchclip/core/story.mjs';
 import {FEEL_NAMES, feelErrors, kickErrors, resolveFeel} from '@launchclip/core/feel.mjs';
-import {KICK, ambientPath, ambientSteps, kickTiming, feelBusy, feelCovers, feelGsap, feelKicks, feelPlan, feelSafeArea, feelSamples, feelStateAt, kickRest, kickValue} from '@launchclip/core/kinetic.mjs';
+import {KICK, ambientPath, ambientSteps, kickTiming, feelBusy, feelCovers, feelGsap, feelKicks, kickRhythmNotes, feelPlan, feelSafeArea, feelSamples, feelStateAt, kickRest, kickValue} from '@launchclip/core/kinetic.mjs';
 import {DOT_WIPE, dotRadius, dotWipeColor, dotWipeCover, dotWipeCss, dotWipeGrid, dotWipeGsap, dotWipePhases, dotWipes, resolveDotWipeColor} from '@launchclip/core/dot-wipe.mjs';
 import {TRANSITION_TYPES, layerStateAt, sceneWindows, transitionTweens} from '@launchclip/core/transitions.mjs';
 import {cameraPlan} from '@launchclip/core/camera-world.mjs';
@@ -25,6 +25,8 @@ const card = (id, start, end, extra = {}) => ({id, module: 'stat-card', start, e
 const story = (extra = {}, scenes = [card('a', 0, 4), card('b', 4, 8, {in: {type: 'whip-pan', dur: 0.26, direction: 'left'}}), card('c', 8, 12, {in: {type: 'dot-wipe', dur: 0.5}})]) =>
   resolveStory({schema: 'launchclip.story.v1', lane: 'motion', brand: paper, format: {width: 1080, height: 1920, fps: 30, duration: 12}, motion: {feel: 'kinetic'}, camera: {mode: 'cuts'}, scenes, ...extra});
 const planOf = (s, words = []) => { const windows = sceneWindows(s); return feelPlan(s, {windows, camera: cameraPlan(s, {windows}), words}); };
+// Captions that mark these words as the ones to stress.
+const stress = (...emphasis) => ({overlays: [{type: 'captions', emphasis}]});
 const size = {width: 1080, height: 1920};
 
 test('the feel and the dot-wipe are part of the story contract, and story.mjs agrees with feel.mjs', () => {
@@ -139,12 +141,12 @@ test('kicks are content-safe: the content area (safe zone, headline and top-bar 
   // The defaults (ambient up to 1.045, kicks 1.05) fit 9:16 untouched: no reduction, no warning.
   assert.ok(1.045 * 1.05 <= area.maxScale);
   const words = [{start: 1, end: 2, words: [{text: '12', start: 1.3, end: 1.6}]}, {start: 9, end: 10, words: [{text: '99', start: 9.2, end: 9.5}]}];
-  const auto = planOf(story(), words);
+  const auto = planOf(story(stress('12', '99')), words);
   assert.deepEqual(auto.kicks.map((kick) => kick.scale), [1.05, 1.05]);
   assert.deepEqual(auto.warnings, []);
   feelSamples(auto).forEach((state, f) => assert.ok(inFrame(state), `default frame ${f}`));
   // A story that sets a bigger automatic kick is told it was reduced.
-  const loud = planOf(story({motion: {feel: {preset: 'kinetic', kicks: {scale: 1.2}}}}), words);
+  const loud = planOf(story({...stress('12', '99'), motion: {feel: {preset: 'kinetic', kicks: {scale: 1.2}}}}), words);
   assert.match(loud.warnings.join('\n'), /motion\.feel\.kicks\.scale 1\.2 reduced to as low as 1\.0\d+ on 2 automatic kick/);
   // Kicks still read as a zoom: the scale rises by the kick on its frames.
   const all = feelSamples(auto), at = Math.round(auto.kicks[0].at * 30);
@@ -171,16 +173,23 @@ test('kicks never overlap each other or another camera move, and automatic kicks
   const late = feelKicks(single, resolveFeel(single), {busy: [wipe]});
   assert.equal(late.kicks.length, 0);
   assert.match(late.warnings[0], new RegExp(`at ${before}s its punch and settle \\(${before}–${round3(before + 0.47)}s\\) would overlap .*dot-wipe \\(${wipe.start}–${wipe.end}s, the move ±0.06s\\); start it by ${round3(wipe.start - 0.47)}s or after ${wipe.end}s`));
-  // Automatic: numbers and emphasis words in the narration, at most one per gap, never in a move.
+  // Automatic: the stressed words only (a number alone is no reason), at least 6 s apart, never in a move.
   const words = [{start: 0.5, end: 0.8, words: [{text: 'Twelve', start: 0.5, end: 0.8}]}, {start: 1, end: 2, words: [{text: 'cut', start: 1, end: 1.2}, {text: '12', start: 1.3, end: 1.6}, {text: '40%', start: 2.0, end: 2.4}]},
     {start: 4, end: 5, words: [{text: '3', start: 4.05, end: 4.3}, {text: '7', start: 5.2, end: 5.4}]}, {start: 9, end: 10, words: [{text: '99', start: 9.2, end: 9.5}]}];
-  const auto = planOf(story(), words);
+  assert.equal(planOf(story(), words).kicks.length, 0);
+  const auto = planOf(story(stress('12', '40', '3', '7', '99')), words);
   const ats = auto.kicks.map((kick) => kick.at);
-  assert.deepEqual(ats, [1.3, 5.2, 9.2]);
-  for (let i = 1; i < ats.length; i += 1) assert.ok(ats[i] - ats[i - 1] >= 1.5 - 1e-9);
+  assert.deepEqual(ats, [1.3, 9.2]);
   for (const kick of auto.kicks) for (const span of auto.busy) assert.ok(kick.at + KICK.punch + KICK.settle <= span.start || kick.at >= span.end, `${kick.at} in ${span.why}`);
   // kicks: false turns the automatic ones off; explicit ones stay.
   assert.equal(planOf(story({motion: {feel: {preset: 'kinetic', kicks: false}}}), words).kicks.length, 0);
+});
+
+test('explicit kicks that are frequent or evenly spaced get a warning; a rare one does not', () => {
+  const notes = (...at) => kickRhythmNotes({format: {duration: 40}, camera: {kicks: at.map((t) => ({at: t}))}}).join();
+  assert.equal(notes(4, 22), '');
+  assert.match(notes(1, 3, 4, 9, 14, 20, 31), /7 kicks in 40 s/);
+  assert.match(notes(5, 14, 23, 32), /evenly spaced, about every 9 s/);
 });
 
 test('dot-wipe: the incoming plate swaps in under the full cover, and the cover grows from the edges and shrinks from the centre', () => {

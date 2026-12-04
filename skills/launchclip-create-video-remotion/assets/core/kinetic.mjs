@@ -24,10 +24,10 @@
 //   overshoot settles towards a rest just above 1, chosen so the overshoot
 //   bottoms out at exactly 1 and the edge never shows), then a slow relax to
 //   1. Kicks come from story.camera.kicks and, with kicks.auto,
-//   from emphasised narration words and numbers (captions.mjs
-//   captionEmphasis: digits, overlay keywords, words named by impact hits)
-//   and strong scene hits; at most one per kicks.gap seconds, never while a
-//   transition, a camera move or a zoom inside a shot runs.
+//   from emphasised narration words (captions.mjs captionEmphasis: overlay
+//   keywords, words named by impact hits) and strong scene hits; automatic
+//   ones stay KICK.apart seconds from any other, explicit ones kicks.gap;
+//   never while a transition, a camera move or a zoom inside a shot runs.
 // - Content-safe (feelSafeArea): the kicks and the ambient compose about
 //   different origins, so on their own they can push content out of frame.
 //   The plan keeps the story's content area inside the frame: the profile
@@ -49,7 +49,8 @@ import { profileGeometry } from './layout-check.mjs';
 
 // contentMargin and pad are shares of the frame's short side (60 px and 12 px
 // at 1080).
-export const KICK = Object.freeze({ punch: 0.12, settle: 0.35, relax: 0.6, punchEase: 'power2.out', relaxEase: 'sine.inOut', margin: 0.06, edge: 0.25, contentMargin: 60 / 1080, pad: 12 / 1080 });
+// apart: a kick more often than this reads as a tic, not as a stress.
+export const KICK = Object.freeze({ apart: 6, punch: 0.12, settle: 0.35, relax: 0.6, punchEase: 'power2.out', relaxEase: 'sine.inOut', margin: 0.06, edge: 0.25, contentMargin: 60 / 1080, pad: 12 / 1080 });
 // A tl.set at t − LEAD lands on frame t whichever way the timeline is sought.
 export const FEEL_LEAD = 0.0005;
 export const FEEL_SELECTOR = '#lc-feel';
@@ -209,6 +210,19 @@ const flatWords = (words) => (Array.isArray(words) ? words : []).flatMap((item) 
   .filter((word) => word.text && num(word.start));
 const normToken = (text) => String(text ?? '').toLowerCase().replace(/#\d+$/, '').replace(/[^\p{L}\p{N}-]+/gu, '');
 
+/** What is wrong with the rhythm of a resolved story's explicit camera.kicks: too many, or evenly spaced (empty = fine). */
+export function kickRhythmNotes(story) {
+  const kicks = Array.isArray(story?.camera?.kicks) ? story.camera.kicks : [];
+  const times = kicks.map((kick) => kick?.at).filter(num).sort((a, b) => a - b);
+  const duration = Number(story?.resolved?.duration ?? story?.format?.duration);
+  const gaps = times.slice(1).map((at, i) => at - times[i]);
+  const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+  const problems = [];
+  if (times.length >= 3 && times.length * KICK.apart > duration) problems.push(`${times.length} kicks in ${round(duration, 1)} s`);
+  if (gaps.length >= 3 && gaps.every((gap) => Math.abs(gap - mean) <= 0.2 * mean)) problems.push(`evenly spaced, about every ${round(mean, 1)} s`);
+  return problems.length ? [`camera.kicks: ${problems.join(', ')}. The bump reads as a tic; keep a kick for the one or two words the video turns on, and move the camera for a reason elsewhere (a landing or push on who speaks or reacts, a zoom to what is named, a cut to a close shot)`] : [];
+}
+
 /**
  * The kicks of a story. feel: resolveFeel(story); busy: feelBusy; words:
  * narration words or caption chunks (both renderers pass the same caption
@@ -223,7 +237,7 @@ export function feelKicks(story, feel, { busy = [], words = [] } = {}) {
   const span = timing.punch + timing.settle;
   const warnings = [], kicks = [];
   const blocked = (at) => busy.find((window) => at < window.end - EPS && at + span > window.start + EPS);
-  const crowded = (at) => kicks.some((kick) => Math.abs(kick.at - at) < feel.kicks.gap - EPS);
+  const crowded = (at, gap = feel.kicks.gap) => kicks.some((kick) => Math.abs(kick.at - at) < gap - EPS);
   const inside = (at) => at >= KICK.edge - EPS && at + span <= duration - 0.05 + EPS;
   const origin = (value) => ({ x: round((isObject(value) && num(value.x) ? value.x : 0.5) * width, 3), y: round((isObject(value) && num(value.y) ? value.y : 0.5) * height, 3) });
   const explicit = feel.explicit.map((kick, index) => ({ kick, index })).filter(({ kick }) => num(Number(kick?.at)) && typeof kick.at !== 'string').sort((a, b) => a.kick.at - b.kick.at || a.index - b.index);
@@ -240,7 +254,7 @@ export function feelKicks(story, feel, { busy = [], words = [] } = {}) {
   if (feel.kicks.auto) {
     const candidates = [];
     const emphasis = captionEmphasis(story);
-    for (const word of flatWords(words)) if (emphasis.has(normToken(word.text)) || /\d/.test(word.text)) candidates.push({ at: word.start, source: `word "${word.text}"` });
+    for (const word of flatWords(words)) if (emphasis.has(normToken(word.text))) candidates.push({ at: word.start, source: `word "${word.text}"` });
     for (const scene of Array.isArray(story?.scenes) ? story.scenes : []) {
       for (const hit of Array.isArray(scene?.hits) ? scene.hits : []) {
         if (!num(hit?.at)) continue;
@@ -250,7 +264,7 @@ export function feelKicks(story, feel, { busy = [], words = [] } = {}) {
     candidates.sort((a, b) => a.at - b.at || a.source.localeCompare(b.source));
     for (const candidate of candidates) {
       const at = round(candidate.at, 6);
-      if (!inside(at) || blocked(at) || crowded(at)) continue;
+      if (!inside(at) || blocked(at) || crowded(at, Math.max(KICK.apart, feel.kicks.gap))) continue;
       kicks.push({ at, scale: feel.kicks.scale, origin: origin(null), source: candidate.source });
     }
   }
