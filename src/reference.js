@@ -49,6 +49,8 @@ const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null
 const readJsonl = async (file) => (existsSync(file) ? (await readFile(file, "utf8")).split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line)) : []);
 const round2 = (value) => Math.round(value * 100) / 100;
 const text = (value) => (typeof value === "string" ? value.trim() : "");
+// The last line of what a failed command said. A silent one's stderr can be an empty Buffer, which is truthy.
+const failure = (error) => (String(error?.stderr ?? "").trim() || String(error?.message || error).trim()).split("\n").pop();
 const referencesDir = (niche, flags) => path.join(nichesDir(flags), niche, "references");
 
 function nicheName(value) {
@@ -201,15 +203,16 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
   // A transcript that failed (null) is tried again until someone has analysed the video without it.
   if (!doc || (doc.transcript === null && !doc.analysis)) {
     const work = await mkdtemp(path.join(os.tmpdir(), "launchclip-reference-"));
+    let created;
     try {
       const video = link ? await (adapters.download ?? downloadVideo)({ url: target }, work) : path.resolve(target);
-      await mkdir(folder, { recursive: true });
+      created = await mkdir(folder, { recursive: true });
       const { duration_seconds, width, height, measures, notes } = await (adapters.measure ?? measureReference)(video);
       await (adapters.hookSheet ?? hookSheet)(video, path.join(folder, "hook.jpg"));
       await (adapters.sheet ?? contactSheet)(video, path.join(folder, "sheet.jpg"), { frames: 16 });
       let heard = { lines: null };
       // A video with no readable speech is still worth breaking down.
-      try { heard = speechFacts(await (adapters.transcribe ?? speech)(video)); } catch (error) { notes.push(`no transcript (${String(error?.stderr || error?.message || error).trim().split("\n").pop().slice(0, 300)})`); }
+      try { heard = speechFacts(await (adapters.transcribe ?? speech)(video)); } catch (error) { notes.push(`no transcript (${failure(error).slice(0, 300)})`); }
       const { lines, ...pace } = heard;
       if (keepVideo) await copyFile(video, path.join(folder, "reference.mp4"));
       doc = {
@@ -218,6 +221,10 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
         measured: { duration_seconds, width, height, ...pace, ...measures }, notes, transcript: lines, analysis: null
       };
       await writeJson(file, doc);
+    } catch (error) {
+      // A folder that was there before is the person's: only one made here goes.
+      if (created) await rm(folder, { recursive: true, force: true });
+      throw error;
     } finally {
       await rm(work, { recursive: true, force: true });
     }
@@ -538,7 +545,7 @@ export async function runReferenceCommand(action, target, flags = {}, io = {}) {
         done.push(row);
       } catch (error) {
         // One video that will not download does not lose the rest; it is tried again next time.
-        const why = String(error.stderr || error.message).trim().split("\n").pop();
+        const why = failure(error);
         picked.push({ ...entry, error: /403/.test(why) ? `${why} (usually an old yt-dlp: update it)` : why });
       }
     }

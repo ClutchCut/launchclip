@@ -94,7 +94,7 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
       return createFalPresenter({ model: need(flags.model, "--model <fal endpoint id>, e.g. minimax/h3-max/lip-sync/image-to-video (lipsync) or alibaba/wan-3.0/image-to-video (--route native)"), draftModel: flags["draft-model"] ?? null, route, env });
     })());
     const voice = route === "lipsync" ? (hooks.voice ?? (await voiceProvider(flags.voice ?? persona.voice?.provider, persona.voice?.voice_id, env))) : null;
-    const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : flags["no-transcribe"] ? null : await whisperIfInstalled(notice);
+    const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : await transcriberFor(flags, env, notice);
     let look = hooks.look ?? null;
     if (!look && typeof flags.judge === "string") {
       const { createMakeClient } = await import("../make/models.js");
@@ -124,7 +124,7 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
   }
 
   if (action === "record") {
-    const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : flags["no-transcribe"] ? null : await whisperIfInstalled(notice);
+    const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : await transcriberFor(flags, env, notice);
     const recorded = await recordTake(workspace, { take: need(flags.take, "--take <t1>"), file: flags.file, madeWith: flags["made-with"], licence: flags.licence, cost: flags.cost ?? null, transcribe, look: hooks.look ?? null });
     if (flags.json) json(recorded);
     else stdout.write(`${recorded.entry.shot} attempt ${recorded.entry.attempt} ${recorded.entry.verdict}: ${recorded.checks.map((check) => `${check.id}:${check.status}`).join(" ")}${recorded.ok ? "" : ` (${recorded.entry.reason})`}\n`);
@@ -146,11 +146,23 @@ async function voiceProvider(name, voiceId, env) {
   return getVoiceProvider(name, { env, ...(voiceId ? { voice: voiceId } : {}) });
 }
 
+// --transcriber fal (fal-ai/whisper), whisper (the local CLI, the default when installed) or none.
+async function transcriberFor(flags, env, notice) {
+  const choice = flags["no-transcribe"] ? "none" : (flags.transcriber ?? "auto");
+  if (choice === "none") return null;
+  if (choice === "fal" || String(choice).startsWith("fal:")) {
+    const { createFalTranscriber } = await import("./fal.js");
+    return createFalTranscriber({ env, ...(String(choice).startsWith("fal:") ? { model: String(choice).slice(4) } : {}) });
+  }
+  if (choice !== "auto" && choice !== "whisper") throw new Error("--transcriber is fal[:<model>], whisper or none");
+  return whisperIfInstalled(notice);
+}
+
 // whisper word timings when the CLI is installed; otherwise the words check is not-checked.
 async function whisperIfInstalled(notice) {
   const { execFile } = await import("node:child_process");
   const found = await new Promise((resolve) => execFile("whisper", ["--help"], (error) => resolve(!error || error.code !== "ENOENT")));
-  if (!found) { notice("presenter: whisper is not installed, so takes are not checked word by word (pipx install openai-whisper)"); return null; }
+  if (!found) { notice("presenter: whisper is not installed, so takes are not checked word by word (pipx install openai-whisper, or --transcriber fal)"); return null; }
   const { transcribeWithWhisper } = await import("../talking_head.js");
   return transcribeWithWhisper;
 }

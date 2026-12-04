@@ -52,15 +52,17 @@ async function makeClip(file, seconds, { width = 270, height = 480, audio = true
 }
 
 // A provider stand-in: records submits, returns a clip as long as the take's audio.
-function fakeProvider({ route = "lipsync", price = 0.07, shape = {}, failFirst = 0 } = {}) {
+function fakeProvider({ route = "lipsync", price = 0.07, shape = {}, failFirst = 0, refuse = null } = {}) {
   const submits = [];
   let failures = failFirst;
+  let refusals = refuse?.times ?? 0;
   return {
     id: "fal", route, model: "fake/lip-sync",
     submits,
     async quote(take) { return { amount: price == null ? null : Math.round(price * (take.audio_seconds ?? take.seconds) * 10000) / 10000, unit: "usd" }; },
     async submit(take, tier, { startFrame, audio }) {
       submits.push({ take: take.id, tier, startFrame, audio });
+      if (refusals > 0) { refusals--; throw new Error(refuse.message); }
       return { id: `${take.id}-${submits.length}`, seconds: take.audio_seconds ?? take.seconds };
     },
     async poll() {
@@ -270,6 +272,31 @@ test("runPresenter retries a failed job, rejects a landscape take three times, t
   assert.equal(failed.recording, undefined);
 });
 
+test("runPresenter: a refused request costs nothing; a refused account stops the run at once", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const SCRIPT = "Save this so you remember it later.";
+  // A request refused before it ran (a bad input, a busy queue) is retried, and the refusal is not spend.
+  const blip = fakeProvider({ price: 1, refuse: { times: 1, message: "fal: POST https://queue.fal.run/x failed (422): bad input" } });
+  const ok = await runPresenter(path.join(dir, "a"), { script: SCRIPT, persona, provider: blip, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(ok.status, "ready");
+  assert.equal(blip.submits.length, 2);
+  const firstTry = (await readLedger(path.join(dir, "a")))[0];
+  assert.equal(firstTry.cost.amount, 0);
+  assert.equal(firstTry.not_submitted, true);
+  const kept = (await readLedger(path.join(dir, "a")))[1];
+  assert.equal(ok.spend.usd, kept.cost.amount, "only the job that ran is spend");
+  assert.ok(kept.cost.amount > 0);
+  // An empty balance: no retries, no spend, no recording, and the reason says so.
+  const broke = fakeProvider({ refuse: { times: 9, message: 'fal: POST https://queue.fal.run/x failed (403): {"detail":"User is locked. Reason: Exhausted balance."}' } });
+  const failed = await runPresenter(path.join(dir, "b"), { script: "Save this so you remember it later. Then try it tonight.", persona, provider: broke, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, maxTakeSeconds: 4, pollMs: 1 });
+  assert.equal(failed.status, "failed");
+  assert.equal(broke.submits.length, 1);
+  assert.equal(failed.spend.usd ?? 0, 0);
+  assert.ok(failed.takes.length >= 2 && failed.takes.every((take) => /Exhausted balance/.test(take.reason)));
+  assert.equal(failed.recording, undefined);
+});
+
 test("runPresenter stops at the budget, and a priceless provider needs a call cap", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
@@ -385,4 +412,31 @@ test("the lipsync skill path: voice, record, join; record refuses a take with no
   const words = JSON.parse(await readFile(path.join(workspace, joined.words), "utf8"));
   assert.deepEqual(words.map((word) => word.word), take.text.split(" "));
   assert.ok(Math.abs(joined.duration - voiced[0].seconds) < 0.05, "trimmed to the voice");
+});
+
+// Field shapes copied from fal's live schemas (read 2026-12-04).
+const WAN3 = { enable_prompt_expansion: { type: "boolean", default: true }, resolution: { type: "string", enum: ["480p", "720p", "1080p"] }, prompt: { anyOf: [{ type: "string" }, { type: "null" }] }, end_image_url: { anyOf: [{ type: "string" }, { type: "null" }] }, audio: { type: "boolean", default: true }, duration: { default: 5, anyOf: [{ type: "integer", minimum: 2, maximum: 30 }, { type: "null" }] }, start_image_url: { type: "string" }, seed: { anyOf: [{ type: "integer" }, { type: "null" }] }, aspect_ratio: { type: "string", enum: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"] } };
+const H3MAX = { resolution: { type: "string", enum: ["480P", "768P", "1080P", "2K"] }, audio_url: { type: "string" }, enable_transcription: { type: "boolean" }, seed: { anyOf: [{ type: "integer" }, { type: "null" }] }, image_url: { type: "string" } };
+const openapiOf = (properties) => ({ components: { schemas: { ModelInput: { properties } } } });
+
+test("takeInput on fal's real schemas: Wan 3.0 native (boolean audio switch, no prompt rewriting, integer duration) and H3 Max lipsync", async (t) => {
+  const { inputProperties } = await import("../src/generate/providers/fal.js");
+  const dir = await tempDir(t);
+  const wav = path.join(dir, "t1.wav");
+  await createTestVoiceProvider().synthesize({ text: "hello there", outFile: wav });
+  const take = { id: "t1", prompt: "P", negative: "N", seconds: 11.4, audio_seconds: 4.1 };
+  const wan = await takeInput({ take, route: "native", startFrame: PNG, props: inputProperties(openapiOf(WAN3)), seed: 9 });
+  assert.match(wan.start_image_url, /^data:image\/png/);
+  assert.deepEqual({ audio: wan.audio, expansion: wan.enable_prompt_expansion, duration: wan.duration, aspect: wan.aspect_ratio, resolution: wan.resolution, seed: wan.seed, prompt: wan.prompt }, { audio: true, expansion: false, duration: 12, aspect: "9:16", resolution: "1080p", seed: 9, prompt: "P" });
+  assert.equal((await takeInput({ take: { ...take, seconds: 40 }, route: "native", startFrame: PNG, props: inputProperties(openapiOf(WAN3)) })).duration, 30, "held to the model's maximum");
+  // Wan's boolean `audio` is a switch, not an audio input: the lipsync route refuses the model.
+  await assert.rejects(takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: inputProperties(openapiOf(WAN3)) }), /takes no audio input/);
+  const h3 = await takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: inputProperties(openapiOf(H3MAX)) });
+  assert.deepEqual(Object.keys(h3).sort(), ["audio_url", "image_url", "resolution"]);
+  assert.equal(h3.resolution, "1080P");
+});
+
+test("wordsFromChunks spreads a multi-word chunk and skips untimed ones", async () => {
+  const { wordsFromChunks } = await import("../src/presenter/fal.js");
+  assert.deepEqual(wordsFromChunks([{ text: " Okay", timestamp: [0.1, 0.4] }, { text: "so nobody", timestamp: [0.5, 1.1] }, { text: "lost", timestamp: [null, null] }]).map((w) => [w.word, w.start, w.end]), [["Okay", 0.1, 0.4], ["so", 0.5, 0.8], ["nobody", 0.8, 1.1]]);
 });

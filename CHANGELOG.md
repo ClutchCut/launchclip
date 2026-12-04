@@ -41,6 +41,12 @@
 - Not yet run against the live fal API; model fields are read from each
   model's schema at run time.
 
+### Fixes
+
+- **`reference add` and `reference watch` break down long videos** (over about
+  two minutes they failed with "stdout maxBuffer length exceeded"). A failed
+  breakdown leaves no empty folder, and `reference watch` says why it failed.
+
 ## 0.4.2 - 2026-12-03
 
 ### Screen + camera, and long-form

@@ -75,6 +75,23 @@ Route B costs one more call but gives a **consistent voice across videos**
 before any video is paid for, so captions and cut points are planned from
 the audio. A take that fails can be remade without changing the voice.
 
+**First live run (2026-12-04).** One 13 s take of the same 31-word script
+from the same start frame (a generated persona, `owned`), through
+`launchclip presenter`:
+
+| | Wan 3.0, native | H3 Max, lipsync |
+|---|---|---|
+| Fields (live schema) | `start_image_url`, `prompt`, `duration` (integer 2–30), `audio` (boolean switch), `enable_prompt_expansion` (on by default; we turn it off), `aspect_ratio`, `resolution` | `image_url`, `audio_url`, `resolution` (`480P`–`2K`); no prompt |
+| Price | $0.05 a second: $0.65 | $0.05 a second: $0.6475 |
+| Time | about 5 min | about 1 min |
+| Checks | all pass; fal whisper heard 31 of 31 words | all pass |
+| Look | expressive: brows, smiles, pinch and open-palm gestures as prompted | the face and mouth move; the hands stay still (no prompt to ask for gestures) |
+
+So for yap videos, where the gestures are half the effect, the native route
+looks more alive; the lipsync route keeps a fixed voice and is faster.
+Kling AI Avatar v2 takes a prompt and is the next to try for lipsync with
+gestures.
+
 Model names and prices above are as found on fal in 2026-12 and move
 often. As in the generator, the adapter reads them from fal at run time
 and never from a table in code. Phase 2 (§10) picks defaults by measured
