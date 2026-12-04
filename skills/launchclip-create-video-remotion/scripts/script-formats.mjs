@@ -39,7 +39,7 @@ export const FAST_MAX_WORDS_PER_SECOND = 4.2;
 export const PACES = Object.freeze({
   calm: Object.freeze({ id: 'calm', wpm: WPM.dense, speed: 0.92, ceiling: MAX_WORDS_PER_SECOND, rule: 'Calm, about 135 words a minute: drama and story pacing. Let a line land, leave a short beat after a turn or a reveal, and give sound and picture room between lines.' }),
   standard: Object.freeze({ id: 'standard', wpm: WPM.default, speed: 1, ceiling: MAX_WORDS_PER_SECOND, rule: 'Standard, about 150 words a minute: clear narration with a breath between ideas.' }),
-  fast: Object.freeze({ id: 'fast', wpm: WPM.fast, speed: 1.2, ceiling: FAST_MAX_WORDS_PER_SECOND, rule: 'Fast, about 215 words a minute (explainer reels run 210-257): speech starts on the first frame with no intro silence, sentences run on without pauses, and the only deliberate beat is the pattern interrupt.' })
+  fast: Object.freeze({ id: 'fast', wpm: WPM.fast, speed: 1.2, ceiling: FAST_MAX_WORDS_PER_SECOND, rule: 'Fast, about 215 words a minute (explainer reels run 210-257): speech starts on the first frame with no intro silence, sentences run on without pauses, and the only deliberate beats are the pattern interrupt and the line where the feeling turns.' })
 });
 export const PACE_IDS = Object.freeze(Object.keys(PACES));
 export const HARD_MAX_SENTENCE_WORDS = 25;
@@ -452,6 +452,15 @@ function seriesLines(plan) {
 
 const joinOr = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`);
 
+// What the viewer feels, for every format: facts alone make a lecture.
+export const FEELING_RULES = Object.freeze([
+  'Feeling first: before the first line, write one sentence for yourself: who this is happening to, what they feel at the start and what they feel at the end ("she blames herself for the dead plant; she trusts her own hands again"). Name a feeling someone would admit to a friend, never "engaged" or "informed". Every section moves them one step from the first to the second; cut a fact that moves nobody, however interesting.',
+  'Someone is in it: the subject happens to a person, "you" or a character, from the first lines, in one small moment the viewer has lived ("the bar has said one minute left for ten minutes"). Explain each idea through that moment, and come back to the person where an idea ends. Never present an invented person or experience as real.',
+  'One turn: one line changes how they see themselves or the thing. It is plain and short, the facts before it have earned it, and it gets room: the line before it slows, and a pause follows.',
+  'Earned, never milked: let the moment carry the feeling and never name it for the viewer ("heartbreaking", "you won\'t believe"). No pity, guilt, fear or flattery the facts do not support; platforms limit videos that manipulate feelings for views.',
+  'Give something back: the ending returns to the person from the opening, with the specific result, and leaves them lighter, surer or kinder to themselves than they started.'
+]);
+
 // The short-video rules for the script (every video of SHORT_VIDEO_SECONDS or less).
 export const SHORT_VIDEO_RULES = Object.freeze([
   'Share line: in the last 40% of the script, one spoken line that gives a viewer a reason to send the video or comment (a surprise they can repeat, a line they recognise themselves in, one small act, a claim the brief supports that people will argue with, or a takeaway worth saving). When the plan has a share beat, this is it.',
@@ -481,6 +490,7 @@ export function scriptRuleLines(plan = null) {
   const sentences = (plan && SCRIPT_FORMATS[plan.format]?.sentences) ?? SENTENCES.default;
   const short = plan && Number(plan.duration) <= SHORT_VIDEO_SECONDS;
   return [
+    ...FEELING_RULES,
     ...(short ? SHORT_VIDEO_RULES : []),
     `Hook: the first sentence is ${HOOK_MAX_WORDS} words or fewer and carries stakes the viewer feels: a myth to bust, a common mistake, a number with its unit, or a bold claim the brief supports. Never a bare topic question ("Choosing X for your Y?", "Thinking about X?"): it names the topic and gives no reason to stay. Never open with a greeting, "in this video", "today we're going to" or the brand name (unless the awareness rule puts the offer first).`,
     'Join beats with "but", "so" or "therefore", never "and then": each beat changes what the next one means.',
@@ -515,6 +525,7 @@ export function scriptFormatsReference() {
     '5. **Write the beats** in the skeleton\'s order, then record `format`, `goal`, `awareness` and the beat each sentence belongs to in `SCRIPT.md` so the storyboard follows the same beats (one scene group per beat; the hook beat\'s scene shows the hook\'s subject at 0 s; the CTA beat gets the end card with the spoken wording).',
     `6. **Titles.** Write three publish-ready title options (five, best first, for a video of ${SHORT_VIDEO_SECONDS} s or less). For \`convert\`, put the concrete outcome in the title; no curiosity bait.`,
     `7. **Short videos.** A video of ${SHORT_VIDEO_SECONDS} s or less may be built on a skeleton from the skeleton library (references/skeleton-library.md), chosen when the brief fits one, and always meets the short-video rules there.`,
+    '8. **Tone.** One pace from start to end sounds like a machine reading. Give the narration as `audio.narration.lines` (`{text, speed, gap}`: that line\'s pace, then the pause after it in seconds): quicker where the facts pile up and excite, slower for the person\'s moment and the turn (0.9-1.0 for the free voice, against 1.2-1.3), with the longest pause (0.6-1 s) after the turn. Music and picture get quiet in the same places.',
     '',
     '## Formats',
     '',

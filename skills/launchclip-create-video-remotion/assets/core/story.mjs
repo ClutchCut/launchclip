@@ -679,6 +679,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
             if (!isObject(line) || !nonEmpty(line.text)) err(`audio.narration.lines[${i}] must be {speaker, text} with non-empty text`);
             else if (line.speaker !== undefined && !(typeof line.speaker === "string" && /^[a-z][a-z0-9-]{0,23}$/.test(line.speaker))) err(`audio.narration.lines[${i}].speaker must be a cast id or "narrator"`);
             if (isObject(line) && line.gap !== undefined && !(typeof line.gap === "number" && line.gap >= 0 && line.gap <= 3)) err(`audio.narration.lines[${i}].gap must be a number of seconds between 0 and 3 (the pause after this line)`);
+            if (isObject(line) && line.speed !== undefined && !(typeof line.speed === "number" && line.speed >= 0.5 && line.speed <= 2)) err(`audio.narration.lines[${i}].speed must be a number between 0.5 and 2`);
           });
         }
         // The pause between dialogue lines, last word to first word (default 0.3 s).
