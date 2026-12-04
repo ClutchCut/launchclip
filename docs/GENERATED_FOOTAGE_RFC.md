@@ -71,7 +71,8 @@ the second half without making it the engine's job to host, queue or bill.
 - Generating captions, cards, the brand frame or UI. Those are always drawn
   in code (§5.1), and a set's screen always plays the user's own capture.
 - Lip sync. A generated whole shot has the same limit as a handed-in one
-  (§5.6).
+  (§5.6). A generated person talking to camera is a separate provider:
+  [GENERATED_PRESENTER_RFC.md](GENERATED_PRESENTER_RFC.md).
 
 ## 3. Where it plugs in
 
