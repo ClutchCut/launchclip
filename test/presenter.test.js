@@ -386,3 +386,30 @@ test("the lipsync skill path: voice, record, join; record refuses a take with no
   assert.deepEqual(words.map((word) => word.word), take.text.split(" "));
   assert.ok(Math.abs(joined.duration - voiced[0].seconds) < 0.05, "trimmed to the voice");
 });
+
+// Field shapes copied from fal's live schemas (read 2026-12-04).
+const WAN3 = { enable_prompt_expansion: { type: "boolean", default: true }, resolution: { type: "string", enum: ["480p", "720p", "1080p"] }, prompt: { anyOf: [{ type: "string" }, { type: "null" }] }, end_image_url: { anyOf: [{ type: "string" }, { type: "null" }] }, audio: { type: "boolean", default: true }, duration: { default: 5, anyOf: [{ type: "integer", minimum: 2, maximum: 30 }, { type: "null" }] }, start_image_url: { type: "string" }, seed: { anyOf: [{ type: "integer" }, { type: "null" }] }, aspect_ratio: { type: "string", enum: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"] } };
+const H3MAX = { resolution: { type: "string", enum: ["480P", "768P", "1080P", "2K"] }, audio_url: { type: "string" }, enable_transcription: { type: "boolean" }, seed: { anyOf: [{ type: "integer" }, { type: "null" }] }, image_url: { type: "string" } };
+const openapiOf = (properties) => ({ components: { schemas: { ModelInput: { properties } } } });
+
+test("takeInput on fal's real schemas: Wan 3.0 native (boolean audio switch, no prompt rewriting, integer duration) and H3 Max lipsync", async (t) => {
+  const { inputProperties } = await import("../src/generate/providers/fal.js");
+  const dir = await tempDir(t);
+  const wav = path.join(dir, "t1.wav");
+  await createTestVoiceProvider().synthesize({ text: "hello there", outFile: wav });
+  const take = { id: "t1", prompt: "P", negative: "N", seconds: 11.4, audio_seconds: 4.1 };
+  const wan = await takeInput({ take, route: "native", startFrame: PNG, props: inputProperties(openapiOf(WAN3)), seed: 9 });
+  assert.match(wan.start_image_url, /^data:image\/png/);
+  assert.deepEqual({ audio: wan.audio, expansion: wan.enable_prompt_expansion, duration: wan.duration, aspect: wan.aspect_ratio, resolution: wan.resolution, seed: wan.seed, prompt: wan.prompt }, { audio: true, expansion: false, duration: 12, aspect: "9:16", resolution: "1080p", seed: 9, prompt: "P" });
+  assert.equal((await takeInput({ take: { ...take, seconds: 40 }, route: "native", startFrame: PNG, props: inputProperties(openapiOf(WAN3)) })).duration, 30, "held to the model's maximum");
+  // Wan's boolean `audio` is a switch, not an audio input: the lipsync route refuses the model.
+  await assert.rejects(takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: inputProperties(openapiOf(WAN3)) }), /takes no audio input/);
+  const h3 = await takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: inputProperties(openapiOf(H3MAX)) });
+  assert.deepEqual(Object.keys(h3).sort(), ["audio_url", "image_url", "resolution"]);
+  assert.equal(h3.resolution, "1080P");
+});
+
+test("wordsFromChunks spreads a multi-word chunk and skips untimed ones", async () => {
+  const { wordsFromChunks } = await import("../src/presenter/fal.js");
+  assert.deepEqual(wordsFromChunks([{ text: " Okay", timestamp: [0.1, 0.4] }, { text: "so nobody", timestamp: [0.5, 1.1] }, { text: "lost", timestamp: [null, null] }]).map((w) => [w.word, w.start, w.end]), [["Okay", 0.1, 0.4], ["so", 0.5, 0.8], ["nobody", 0.8, 1.1]]);
+});

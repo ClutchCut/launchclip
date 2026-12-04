@@ -80,6 +80,11 @@ launchclip motion-render ws
 | Words | exactly the script; timings from the voice | checked by transcription; a slipped word retries the take |
 | Calls | voice + one per take | one per take |
 
+In the first live run (13 s, same script and start frame) both cost about
+$0.65. Wan 3.0 took about 5 minutes and gestured as the prompt asks; H3
+Max took about a minute and moved only the face, since it takes no prompt.
+For yap videos the native route looks more alive; lipsync keeps one voice.
+
 Model names and prices change; the adapter reads each model's fields and
 price from fal when it runs, so any image-plus-audio or image-to-video
 endpoint can be named. `--draft-model` and `--tier draft` use a cheaper model
@@ -111,10 +116,11 @@ for a first look.
    - **shape**: vertical;
    - **audio**: it has sound;
    - **length**: it covers its audio (lipsync) or its last word (native);
-   - **words**: the transcript against the script, when
-     [whisper](https://github.com/openai/whisper) is installed (`pipx install
-     openai-whisper`); a native take fails on any skipped, added or changed
-     word;
+   - **words**: the transcript against the script, from
+     [whisper](https://github.com/openai/whisper) when it is installed
+     (`pipx install openai-whisper`) or from fal's whisper with
+     `--transcriber fal` (a few cents' worth of compute, not in the quote);
+     a native take fails on any skipped, added or changed word;
    - **look**: with `--judge <provider:model>` (a model that takes images),
      frames from the start, middle and end against the identity image: same
      person, no text or captions, no malformed hands or face.

@@ -77,7 +77,9 @@ export function createFalPresenter({ model, draftModel = null, route = "lipsync"
 /** The request body for one take, from the model's input schema (props; null when unknown). */
 export async function takeInput({ take, props, startFrame, audio, seed, route, tier = "final", model = "the model" }) {
   const takes = (field) => !props || Object.hasOwn(props, field);
-  const first = (fields, fallback) => (props ? fields.find((field) => Object.hasOwn(props, field)) ?? null : fallback);
+  // A URL input takes text: a boolean `audio` (alibaba/wan-3.0: the sound switch) is not where the audio goes.
+  const urlField = (field) => Object.hasOwn(props, field) && props[field]?.type !== "boolean";
+  const first = (fields, fallback) => (props ? fields.find(urlField) ?? null : fallback);
   const input = {};
   const imageField = first(IMAGE_FIELDS, "image_url");
   if (!imageField) throw new Error(`fal presenter: ${model} takes no start image (looked for ${IMAGE_FIELDS.join(", ")})`);
@@ -93,8 +95,9 @@ export async function takeInput({ take, props, startFrame, audio, seed, route, t
   if (props?.duration) {
     const allowed = props.duration.enum;
     const picked = pickDuration(seconds, allowed);
-    // A model typed as a number gets a number; an enum keeps its own spelling ("5", "10s").
-    input.duration = allowed?.length || props.duration.type === "string" ? picked : Number(picked);
+    // A model typed as a number gets a number, inside its range; an enum keeps its own spelling ("5", "10s").
+    const { minimum = -Infinity, maximum = Infinity } = props.duration;
+    input.duration = allowed?.length || props.duration.type === "string" ? picked : Math.min(maximum, Math.max(minimum, Number(picked)));
   } else if (!props && route === "native") input.duration = String(Math.ceil(seconds));
   const ratios = props?.aspect_ratio?.enum;
   if (ratios?.includes("9:16")) input.aspect_ratio = "9:16";
@@ -102,6 +105,9 @@ export async function takeInput({ take, props, startFrame, audio, seed, route, t
   const resolutions = props?.resolution?.enum;
   if (resolutions?.length) input.resolution = pickResolution(resolutions, tier);
   if (route === "native" && props?.generate_audio) input.generate_audio = true;
+  if (route === "native" && props?.audio?.type === "boolean") input.audio = true;
+  // The prompt is written to be followed as is: a model that rewrites prompts (alibaba/wan-3.0) is told not to.
+  if (props?.enable_prompt_expansion) input.enable_prompt_expansion = false;
   if (seed != null && props?.seed) input.seed = Number(seed);
   return input;
 }
@@ -114,4 +120,50 @@ export function pickResolution(allowed, tier = "final") {
   const sorted = [...known].sort((a, b) => order(a) - order(b));
   if (tier === "draft") return sorted[0];
   return sorted.filter((value) => order(value) <= order("1080p")).at(-1) ?? sorted[0];
+}
+
+/**
+ * A take transcriber on fal (fal-ai/whisper, word chunks), for the words check when whisper is not
+ * installed locally: the take's sound is cut to a small mono mp3 with ffmpeg and sent inline.
+ * → async (videoFile) → [{word, start, end}]
+ * Its spend is tiny (a few compute seconds a take) and is not counted in the presenter quote.
+ */
+export function createFalTranscriber({ model = "fal-ai/whisper", language = "en", fetch: doFetch = globalThis.fetch, env = process.env, pollMs = 1500 } = {}) {
+  const client = createFalClient({ fetch: doFetch, env });
+  return async (file) => {
+    const { execFile } = await import("node:child_process");
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const dir = await mkdtemp(path.join(tmpdir(), "launchclip-transcribe-"));
+    try {
+      const sound = path.join(dir, "take.mp3");
+      await new Promise((resolve, reject) => execFile("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", sound], (error) => (error ? reject(error) : resolve())));
+      const job = await client.submit(model, { audio_url: await dataUri(sound, { audio: true }), task: "transcribe", chunk_level: "word", language }, undefined);
+      for (;;) {
+        const status = await client.poll(job);
+        if (status.state === "done") break;
+        if (status.state === "failed") throw new Error(`fal transcriber: ${status.error}`);
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
+      }
+      const out = await client.call(job.response_url);
+      return wordsFromChunks(out.chunks ?? []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+}
+
+/** Whisper chunks [{text, timestamp: [start, end]}] → [{word, start, end}], one entry per spoken word. */
+export function wordsFromChunks(chunks) {
+  const words = [];
+  for (const chunk of chunks) {
+    const [start, end] = chunk.timestamp ?? [];
+    const tokens = String(chunk.text ?? "").trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length || start == null) continue;
+    const stop = end ?? start + 0.3 * tokens.length;
+    const slot = (stop - start) / tokens.length;
+    tokens.forEach((word, i) => words.push({ word, start: Math.round((start + i * slot) * 1000) / 1000, end: Math.round((start + (i + 1) * slot) * 1000) / 1000 }));
+  }
+  return words;
 }
