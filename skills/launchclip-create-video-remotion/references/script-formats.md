@@ -20,7 +20,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 | Format | Words a minute | Default skeleton | Sentences | Default awareness |
 | --- | --- | --- | --- | --- |
-| `short-form` | 215 | Stakes hook → open loop → numbered list → pattern interrupt → payoff → CTA | One idea per sentence, 4–10 words each. | `problem` |
+| `short-form` | 215 | Stakes hook → open loop → numbered list → pattern interrupt → payoff → CTA | Connected sentences, mostly 10–20 words, with a short one only for emphasis. | `problem` |
 | `long-form` | 150 | Long form: pay the title promise by ~30 s, re-engage every ~3 min, soft mid CTA, main CTA at the end | One idea per sentence; keep the mean at about 15 words or fewer and never pass 25. | `problem` |
 | `explainer` | 150 | Question → common belief → why it fails → the better model | One idea per sentence; keep the mean at about 15 words or fewer and never pass 25. | `problem` |
 | `data-explainer` | 135 | Everyone believes X → a fair test → the result | One idea per sentence; keep the mean at about 15 words or fewer and never pass 25. | `unaware` |
@@ -155,8 +155,10 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 - Disarm the doubt: name to yourself the one reason this video gives a viewer to scroll ("this is an ad", "this needs skills I don't have", "this only works with a big budget", "I've seen this") and answer it in a short aside where the doubt lands. One doubt, one line; skip it when none applies.
 - No formula: before writing, put the core idea in ten words or fewer; if it takes more, it is not clear yet. If the script would still work with the subject swapped out, it is a template: rewrite it from what this viewer wants to know about this subject. Cut any line that is interesting but does not serve the hook's promise, however good it is.
 - Hook in three parts: the first 2 s are one picture, one spoken line of 12 words or fewer and at most 8 on-screen words, all three pointing at the same concrete thing (the object, the number, the moment). The spoken line gives the viewer's stake ("you'd have three times more"), not the topic's definition or a setup ("Same thousand dollars. Same eight percent.").
-- Follow the plan's beats in order, one idea per beat: each beat says one thing and shows one thing. A sentence that carries two numbers, two steps or a cause and its result is two sentences, or one of them goes.
-- Short spoken lines: most sentences 4 to 10 words, one breath each; a line the voice cannot say in one breath is two lines. Vary the length so the rhythm lands: a run of short lines, then one longer line that pays them off.
+- Follow the plan's beats in order, one idea per beat: each beat says one thing and shows one thing. A sentence that carries two numbers or two steps is two sentences, or one of them goes.
+- Connected spoken lines: most sentences 10 to 20 words, joined with "so", "but", "because" or a comma. A voice stops at every full stop, so a run of tiny sentences sounds halting; keep a short one for the line that should land.
+- Repeatable detail: name the actual tool, command, number or setting ("the voice is Kokoro", not "the voice is made on a laptop"), so a viewer could do it themselves.
+- Say it one way: avoid a word the voice can read two ways ("read", "use", "record"), or check how it is said with launchclip script check.
 - Earn every claim: the payoff and the last line may only claim what an earlier beat showed. "Time matters more than the rate" needs a beat that compares them; otherwise say what was shown.
 - End on the payoff, not a slogan: the last spoken line names the specific result or the one act, with its number or its when ("oil it every 12 months and it lasts 30 years"), never a motto ("Start small. Start now.").
 - The 16-year-old test: write for a sharp 16-year-old who has never met the subject. Every word is one they would say; any term they would not know is shown or explained in the same line; the stakes are ones they can feel (their own money, time, phone, first job), not only an adult's.

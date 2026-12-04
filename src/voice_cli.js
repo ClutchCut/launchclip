@@ -11,6 +11,7 @@ import path from "node:path";
 import { getVoiceProvider, listVoiceProviders } from "./voice/index.js";
 import { dialogueDocument, dialogueGaps, dialogueRequests, formatDialogueReport, synthesizeDialogue } from "./voice/dialogue.js";
 import { formatNarrationReport, narrationDocument, narrationRequest, narrationSentences, synthesizeNarration, voiceCacheDir } from "./voice/narrate.js";
+import { narrationTextNotes, takePauses } from "./voice/narration_check.js";
 import { normalizeLoudness } from "./voice/supplied.js";
 
 /**
@@ -64,7 +65,11 @@ export async function runVoiceCommand(projectPath, options = {}, adapters = {}) 
   };
   if (dialogue) return voiceDialogue(story, overrides, synthesis, { narrationFile, voiceFile });
   const request = narrationRequest(narration, overrides);
+  // Said before the take is made, so a wrong word can be stopped before a paid voice speaks it.
+  const textNotes = await narrationTextNotes(request);
+  for (const note of textNotes) (adapters.log ?? ((line) => process.stderr.write(`${line}\n`)))(`script: ${note}`);
   const take = await synthesizeNarration(request, synthesis);
+  const pauses = takePauses(take.words);
   await mkdir(path.dirname(narrationFile), { recursive: true });
   await writeFile(narrationFile, `${JSON.stringify(narrationDocument(request, take), null, 2)}\n`);
   const sentences = narrationSentences(take.words);
@@ -79,7 +84,10 @@ export async function runVoiceCommand(projectPath, options = {}, adapters = {}) 
     audio: voiceFile,
     cached: take.cached,
     sentences,
-    report: formatNarrationReport({ request, take, narrationFile, voiceFile })
+    pause_share: Math.round(pauses.share * 1000) / 1000,
+    longest_pause_seconds: Math.round(pauses.longest * 1000) / 1000,
+    notes: [...textNotes, ...pauses.notes],
+    report: formatNarrationReport({ request, take, narrationFile, voiceFile }) + [`pauses: ${Math.round(pauses.share * 100)}% of the take, longest ${pauses.longest.toFixed(2)} s`, ...pauses.notes].map((line) => `${line}\n`).join("")
   };
 }
 

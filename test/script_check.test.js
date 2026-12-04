@@ -177,7 +177,8 @@ test("sentence-length: over 25 words is an error; a long mean is a warning", () 
   const long = "Every payout that lands in Stripe is matched to the invoice that it pays and the customer who sent it and the day it cleared and the fee it paid.";
   assert.ok(ids(check(GOOD.replace("Your team gets its evenings back.", long))).includes("sentence-length"));
   assert.ok(!ids(check(GOOD)).includes("sentence-length"));
-  assert.ok(ids(check(GOOD), "warnings").includes("mean-sentence"), "short-form budget is 10 words");
+  assert.ok(ids(check(GOOD, { limits: { meanSentenceWords: 5 } }), "warnings").includes("mean-sentence"));
+  assert.ok(ids(check("Gus has a van. It is red. He loves it. It broke. He fixed it. Now it runs."), "warnings").includes("choppy"));
   assert.ok(!ids(check(GOOD, { format: "explainer" }), "warnings").includes("mean-sentence"));
 });
 
