@@ -1,0 +1,176 @@
+{
+  "schema": "launchclip.cadence-profile.v1",
+  "id": "object-explainer-reel",
+  "title": "Object explainer reel",
+  "format": "motion",
+  "match": {
+    "named": true,
+    "lanes": [
+      "voiceover-motion",
+      "motion"
+    ],
+    "aspects": [
+      "9:16"
+    ]
+  },
+  "duration_seconds": [
+    45,
+    120
+  ],
+  "references": 4,
+  "provenance": {
+    "kind": "measured",
+    "tool": "launchclip profile measure",
+    "measured_at": "2026-12-04T22:53:02.686Z",
+    "note": "Measured from 4 reference videos (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds, shot_seconds, visual_changes_per_min. Four public faceless explainer reels from one series (9:16, 63 to 131 s; the longest measured over its first 110 s): drawn and photographed objects on a plain black ground, each arriving on the word that names it, a drawn presenter low in the frame. face_time is left out because the face probe reads the drawn presenter as a person; text_hold_seconds because the captions are on screen the whole time; shot_seconds because objects become one another instead of cutting, so a whole video measures as one or two shots; visual_changes_per_min for the same reason (a storyboard's count is of scenes, and these change inside one); motion_bursts_per_min carries the pace.",
+    "sources": [
+      {
+        "id": "ref-01",
+        "title": "ref-01.mp4",
+        "rights": "public-statistics",
+        "sha256": "6e7e83413cd9e8aad840cb581c8e9ebf8a61d9c818cf427533b24be4b56ad981",
+        "duration_seconds": 115.113,
+        "width": 576,
+        "height": 1024,
+        "measured_at": "2026-12-04T22:53:02.686Z"
+      },
+      {
+        "id": "ref-02",
+        "title": "ref-02.mp4",
+        "rights": "public-statistics",
+        "sha256": "dfe7d4b13088695dbe31b87e76f4ebb910a7b95f84b5a71dc52778f53c16125d",
+        "duration_seconds": 110.041,
+        "width": 576,
+        "height": 1024,
+        "measured_at": "2026-12-04T22:53:02.686Z"
+      },
+      {
+        "id": "ref-03",
+        "title": "ref-03.mp4",
+        "rights": "public-statistics",
+        "sha256": "4ad162bf2d2c70483c7861ecb1e6ce68f6462689ba0658fca4f6698e27878df2",
+        "duration_seconds": 62.782,
+        "width": 576,
+        "height": 1024,
+        "measured_at": "2026-12-04T22:53:02.686Z"
+      },
+      {
+        "id": "ref-04",
+        "title": "ref-04.mp4",
+        "rights": "public-statistics",
+        "sha256": "807805ec3ecc7c959012ae25feba50da6d44aeeb13da47fc387480dec9b89efc",
+        "duration_seconds": 87.956,
+        "width": 576,
+        "height": 1024,
+        "measured_at": "2026-12-04T22:53:02.686Z"
+      }
+    ]
+  },
+  "measures": {
+    "coverage": {
+      "p10": 1,
+      "p50": 1,
+      "p90": 1
+    },
+    "longest_undressed_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "first_visual_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "flow_velocity_p90": {
+      "p10": 8.0071,
+      "p50": 8.1466,
+      "p90": 8.296
+    },
+    "hold_ratio": {
+      "p10": 0.6496,
+      "p50": 0.66,
+      "p90": 0.6696
+    },
+    "motion_bursts_per_min": {
+      "p10": 30.697,
+      "p50": 40.8565,
+      "p90": 56.814
+    },
+    "change_energy_p50": {
+      "p10": 0.7066,
+      "p50": 1.1473,
+      "p90": 1.4749
+    },
+    "first_motion_seconds": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0
+    },
+    "hook_events": {
+      "p10": 2,
+      "p50": 3.5,
+      "p90": 4
+    },
+    "hook_rate_ratio": {
+      "p10": 0.612,
+      "p50": 0.6915,
+      "p90": 0.759
+    },
+    "max_event_gap_seconds": {
+      "p10": 3.2,
+      "p50": 5.1,
+      "p90": 10.1
+    },
+    "still_share": {
+      "p10": 0.187,
+      "p50": 0.2843,
+      "p90": 0.4105
+    },
+    "longest_still_seconds": {
+      "p10": 0.5,
+      "p50": 0.6335,
+      "p90": 0.9
+    },
+    "camera_moves_per_min": {
+      "p10": 1.091,
+      "p50": 4.392,
+      "p90": 6.69
+    },
+    "big_changes_per_second": {
+      "p10": 0.3,
+      "p50": 0.405,
+      "p90": 0.51
+    },
+    "moving_sharpness_ratio": {
+      "p10": 0.8188,
+      "p50": 0.91,
+      "p90": 1.0493
+    },
+    "soft_frame_share": {
+      "p10": 0.0297,
+      "p50": 0.0428,
+      "p90": 0.0611
+    },
+    "change_p99": {
+      "p10": 13.697,
+      "p50": 16.1625,
+      "p90": 16.958
+    },
+    "top_light_ratio": {
+      "p10": 0,
+      "p50": 0.0002,
+      "p90": 0.4315
+    },
+    "midtone_share": {
+      "p10": 0.0958,
+      "p50": 0.1366,
+      "p90": 0.2048
+    },
+    "burst_change_mean": {
+      "p10": 5.776,
+      "p50": 6.2685,
+      "p90": 6.459
+    }
+  }
+}

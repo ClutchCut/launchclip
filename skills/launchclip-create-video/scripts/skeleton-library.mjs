@@ -11,7 +11,7 @@
 // share line in the last 40%; concrete visual nouns; five title options.
 // A library skeleton adds its key shot.
 //
-//   LIBRARY_SKELETONS                    the starter library (16 skeletons)
+//   LIBRARY_SKELETONS                    the starter library (17 skeletons)
 //   mergeSkeletons(extra)                the library plus the user's own (src/skeletons.js reads them)
 //   kitCapabilities()                    the modules, poses, actions and sets the kit has
 //   skeletonFeasibility(skeleton, kit)   → {ok, missing}: can the kit render its key shot?
@@ -538,6 +538,39 @@ export const LIBRARY_SKELETONS = Object.freeze([
     packaging: Object.freeze({ titles: Object.freeze(['"{their claim}"? Not quite', 'Responding to {the claim}']), cover: 'their claim with your verdict stamped beside it' }),
     examples: Object.freeze(['"You need 8 glasses of water a day." Half right.']),
     notes: 'This is the structure; a clip playing in the corner is the Reaction editing style, and only with a clip the user may use. Without one, quote the claim as text with its source.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'wrong-guess',
+    title: 'The wrong guess',
+    version: '2026-12',
+    family: 'versus',
+    fits: Object.freeze(['\\b(obvious (pick|choice|winner)|guess(es|ed)? wrong|wrong guess)\\b|\\bhow to (read|decode) (a|an|the|your)\\b', '\\b(labels?|codes?|numbers?|letters?|names?|ratings?|sizes?)\\b']),
+    media: Object.freeze(['motion']),
+    aspects: Object.freeze(['9:16']),
+    duration: Object.freeze({ min: 45, target: 75, max: 115 }),
+    script_format: 'explainer',
+    hook: Object.freeze({ template: 'This is {the better-sounding one}. And this is {the worse-sounding one}.', rule: 'Two real things named in two plain sentences, with a race already running between them that the better-sounding one is clearly losing. Let the viewer guess; give no greeting, question or promise yet.' }),
+    beats: Object.freeze([
+      beat('hook', 'hook', 'Two things', 0.06, 'Name the two things, the better-sounding one first. One short sentence each.'),
+      beat('wrong', 'rehook', 'The wrong guess', 0.07, 'Say the guess out loud, say it is wrong, and why its famous number or word means little alone.'),
+      beat('promise', 'promise', 'The promise', 0.06, 'What the viewer will be able to judge, and that the video comes back to these same two things.'),
+      beat('picture', 'mechanism', 'One everyday picture', 0.17, 'One place everyone knows (a kitchen, a road, a queue) that holds every term: each term is one thing in it. Never start a second picture.'),
+      beat('decode', 'proof', 'Part by part', 0.31, 'Put one full name, label or line on screen and take it apart left to right. One part a sentence: what it is called, then what a higher or lower value means.'),
+      beat('test', 'escalation', 'Quick test', 0.09, 'A new example. Ask one either-or question, leave half a second, then point at the part that gives it away.'),
+      beat('rule', 'share', 'The short rule', 0.08, 'Two or three checks in order, in one sentence worth saving.'),
+      beat('limit', 'escalation', 'When it fails', 0.05, 'The one case where the rule is wrong.'),
+      beat('return', 'payoff', 'Back to the two', 0.11, 'The same two things again. Read their parts with the rule, say which wins and by how much, and stop.')
+    ]),
+    key_shot: Object.freeze({ describe: 'the two things side by side with a counter running on each, and the crown flying from the expected winner to the real one on "wrong"', beats: Object.freeze(['hook', 'wrong']), modules: Object.freeze(['ui-scene']) }),
+    first_frame: Object.freeze({ describe: 'the first of the two things flying in by the third frame, its counter running, no words before it', modules: Object.freeze(['ui-scene']) }),
+    avoid: Object.freeze(['a title card as the hook', 'an invented figure for the race or the result', 'a second analogy', 'explaining a part before it is on screen', 'a straw man: the expected winner must be what most people would pick']),
+    share: Object.freeze({ kind: 'useful', rule: 'The checks in order, short enough to use in the shop.' }),
+    voice: Object.freeze({ tier: 'free', delivery: 'quick and plain, about 200 words a minute from the first frame, a friend who knows' }),
+    sound: Object.freeze({ density: 'high', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['How to read {the label}', '{better-sounding one} or {worse-sounding one}? Look again', 'The part of {the name} that matters most']), cover: 'the two things side by side, the crown on the wrong one' }),
+    examples: Object.freeze(['Which sunscreen protects you longer']),
+    notes: 'Any subject with a name, label, number or sign people misread. Find a true pair where the better-sounding one loses, and a race that shows it. With no figure, race something countable and mark it illustrative.'
   })
 ]);
 

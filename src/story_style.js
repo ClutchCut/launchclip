@@ -11,6 +11,7 @@
 import path from "node:path";
 import { applyStyle, storyStyleRequest } from "@launchclip/core/style.mjs";
 import { applySavedCharacters } from "./character_store.js";
+import { loadEditingStyle } from "./editing_style.js";
 import { withLockupTints, withLogoMark } from "./logo_mark.js";
 import { resolveStyleV2 } from "./style_store.js";
 
@@ -30,6 +31,9 @@ export async function applyProjectStyle(story, options = {}) {
 }
 
 async function mergeProjectStyle(story, { projectDir = process.cwd(), home, root } = {}) {
+  // An editing style with its own look (kit/layouts `style`) brings it when the story names none.
+  const look = story?.style === undefined ? (await loadEditingStyle(story?.editing_style, { projectDir }))?.style : null;
+  if (look) story = { ...story, style: look };
   const request = storyStyleRequest(story);
   if (!request) return { story, style: null };
   if (story?.meta?.style && Array.isArray(story.meta.style.applied)) {

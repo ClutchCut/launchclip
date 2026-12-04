@@ -37,6 +37,7 @@ import { DEFAULT_BRAND } from './default-brand.mjs';
 import { CYCLE_KINDS, DARK_PLATE_KINDS, PLATE_KINDS, PLATE_NOTES } from './plates.mjs';
 import { VFX_EFFECTS, VFX_MASKED, VFX_MODULES, VFX_TRANSITIONS, VFX_WORDS } from './vfx/catalog.mjs';
 import { VFX_CUE_RULES } from './vfx/plan.mjs';
+import { OBJECT_EXPLAINER, objectExplainerExample, objectExplainerLines } from './object-explainer.mjs';
 
 export const PLANNER_TIERS = Object.freeze(['structured', 'guided', 'bespoke']);
 
@@ -1197,6 +1198,7 @@ export function planningPrompt({ tier = 'structured', lane, format, brand, words
   // Subject modules are offered only to a footage-led story whose presenter can be cut out.
   const subjectReady = lane === 'footage-led' && Boolean(subject?.usable);
   // A theme's own pieces are offered only when the style's theme lists them.
+  const objects = style?.name === OBJECT_EXPLAINER && !(format?.width >= format?.height);
   const available = moduleCatalogue().filter((module) => (!module.needs?.includes('subject') || subjectReady) && moduleAllowedInTheme(module.id, style));
   const lines = [
     `You author storyboard.json (${STORY_SCHEMA}) for LaunchClip, a renderer-neutral short-video contract. Tested modules draw every frame; you choose modules, write their copy and params, and time them. Model tier: ${tier}.`,
@@ -1235,13 +1237,14 @@ export function planningPrompt({ tier = 'structured', lane, format, brand, words
     ...section('3D data objects', objectLines().map((line) => `- ${line}`)),
     ...section('Satisfying motion (weight, piles and live numbers)', satisfyingLines().map((line) => `- ${line}`)),
     ...section('Interface scenes (ui-scene)', interfaceLines().map((line) => `- ${line}`)),
+    ...(objects ? section('Object explainers (this style)', objectExplainerLines().map((line) => `- ${line}`)) : []),
     ...(isShortFormat(format) ? section('Cover (Shorts)', coverLines().map((line) => `- ${line}`)) : []),
     ...(lane === 'footage-led' ? section('Presenter (subject)', subjectLines(subject, { profile, format }).map((line) => `- ${line}`)) : []),
     ...(lane === 'footage-led' ? section('Footage layouts (sections)', layoutLines({ format })) : []),
     ...section('Phrase → module', ['Pick the module from what the line says:', '', '| The script… | Module |', '| --- | --- |', ...phraseLines({ subject: lane === 'footage-led' ? Boolean(subject?.usable) : false })]),
     ...moodSection(artDirection, available),
     ...section('Modules', moduleLines(tier, available)),
-    ...section('Example (motion lane, structured tier)', [JSON.stringify(exampleStoryboard({ format, brand }))])
+    ...section('Example (motion lane, structured tier)', [JSON.stringify((objects ? objectExplainerExample : exampleStoryboard)({ format, brand }))])
   ];
   const narration = wordLines(words);
   if (narration.length) lines.push(...section('Narration word timings', narration));
@@ -1360,6 +1363,7 @@ export function storyboardModulesReference() {
     ...section('3D data objects', objectLines().map((line) => `- ${line}`)),
     ...section('Satisfying motion (weight, piles and live numbers)', satisfyingLines().map((line) => `- ${line}`)),
     ...section('Interface scenes (ui-scene)', interfaceLines().map((line) => `- ${line}`)),
+    ...section('Object explainers (the object-explainer style)', [...objectExplainerLines().map((line) => `- ${line}`), '', 'A complete one, on an everyday topic:', '', '```json', JSON.stringify(objectExplainerExample()), '```']),
     ...section('Cover (Shorts)', coverLines().map((line) => `- ${line}`)),
     ...section('Effects (VFX layer, opt-in)', vfxLines().map((line) => `- ${line}`)),
     ...section('Footage layouts (sections)', layoutLines()),

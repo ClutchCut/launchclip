@@ -152,7 +152,7 @@ polish; 0-1, moving targets inside the profile band only).
   storyboard sets its own `finish` or `background` (`"finish": []` turns it
   off); `theme.transitions` is the only transitions the video may use (and
   cut): pick from it, since any other is swapped for its first with a warning;
-  `theme.pieces` are modules offered only in that theme. All eight built-in
+  `theme.pieces` are modules offered only in that theme. All built-in
   styles have a theme.
 - Check the merged result with `launchclip story validate storyboard.json`; its
   `style.applied` list shows every value the pack filled.

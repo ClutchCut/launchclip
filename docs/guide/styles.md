@@ -48,7 +48,10 @@ Every style also carries a **motion feel**: world camera or cuts, an ease family
 | `warm-documentary` | Warm tones, a serif voice, slow and restrained | Only gentle punch-ins and a growth line |
 | `neon-explainer` | Violet and cyan, playful motion, glowing captions | No preference |
 | `signal-ui` | Tool and workflow explainers on dark animated interface panels, one lime accent, one-word chip captions, real motion blur | No preference (built for `ui-scene`) |
+| `object-explainer` | Objects on plain black that fly in as they are named, captions at the top, a drawn presenter at the bottom | No preference (built for `ui-scene`) |
 | `comic-print` | A printed comic: flat red, blue and yellow on cream paper, ink outlines, hard shadows, Bangers lettering, cartoon sound | Its own pieces: comic panels, sound-word bursts and narrator boxes, joined by `panel-slide` |
+
+For a whole video in the `object-explainer` manner, name it in your one line: `launchclip make "Object explainer: how to read a sunscreen label"`. Its length, shape, script structure, pace and look are set for you.
 
 Tell your agent: *"Use the bold-creator style."* Or set `"style": "bold-creator"` in a storyboard.
 
@@ -275,7 +278,7 @@ A video's own `finish` in its `storyboard.json` (a name or a list) replaces the 
 
 ## One theme for the whole video
 
-A style pack can be a **theme**: it owns the texture of every scene and the transitions between them, so every scene of the video matches. All eight built-in styles are themes. The [themes RFC](../THEMES_RFC.md) has the plan.
+A style pack can be a **theme**: it owns the texture of every scene and the transitions between them, so every scene of the video matches. All built-in styles are themes. The [themes RFC](../THEMES_RFC.md) has the plan.
 
 ```json
 "theme": {

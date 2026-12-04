@@ -1,0 +1,137 @@
+{
+  "schema": "launchclip.style.v3",
+  "name": "object-explainer",
+  "description": "Object explainers on plain black: real things, drawn objects and one line of coloured text, each landing on the word that names it, with a drawn presenter low in the frame and captions at the top.",
+  "brand": {
+    "colors": {
+      "bg": "#000000",
+      "paper": "#ffffff",
+      "ink": "#000000",
+      "primary": "#6ea8ff",
+      "accent": "#ffc83d"
+    },
+    "fonts": {
+      "display": "plus-jakarta-sans",
+      "body": "plus-jakarta-sans",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "motion": {
+    "grammar": {
+      "base": "snappy",
+      "defaultTransition": {
+        "cuts": {
+          "type": "cut"
+        }
+      }
+    },
+    "feel": {
+      "preset": "steady",
+      "ambient": {
+        "scale": [
+          1.0,
+          1.02
+        ],
+        "shift": 0.004,
+        "period": [
+          5,
+          9
+        ]
+      },
+      "kicks": false
+    }
+  },
+  "camera": {
+    "mode": "cuts"
+  },
+  "captions": {
+    "preset": "selection-box",
+    "position": "top",
+    "lanes": {
+      "footage-led": {
+        "preset": "quiet-accent"
+      }
+    }
+  },
+  "sound": {
+    "sfx_density": "high",
+    "score": true
+  },
+  "modules": {
+    "prefer": [
+      "ui-scene"
+    ],
+    "avoid": []
+  },
+  "layouts": {
+    "by_intent": {
+      "product": "full",
+      "process": "full"
+    },
+    "by_section": {
+      "hook": "full"
+    },
+    "panel": {
+      "treatment": "solid",
+      "radius": 12
+    }
+  },
+  "vocabulary": {
+    "icon_tint": "primary",
+    "illustration": true,
+    "prefer": {
+      "product": [
+        "ui-scene"
+      ],
+      "process": [
+        "ui-scene"
+      ],
+      "comparison": [
+        "ui-scene"
+      ]
+    }
+  },
+  "cast": {
+    "drawing_style": "flat",
+    "characters": [
+      "theo"
+    ],
+    "colors": {
+      "fill": "primary",
+      "accent": "accent",
+      "line": "paper"
+    }
+  },
+  "brand_frame": {
+    "enabled": false,
+    "kicker": {
+      "underline": false,
+      "position": "top-left",
+      "logo": false
+    },
+    "sections": false,
+    "progress": false,
+    "show": "always"
+  },
+  "dials": {
+    "energy": 0.8,
+    "density": 0.4,
+    "playfulness": 0.6,
+    "polish": 0.85
+  },
+  "profile": "object-explainer-reel",
+  "background": {
+    "kind": "flat"
+  },
+  "notes": "Plain black on purpose: no texture, light, card or dot grid, so the objects are all there is to see. Layout bands (1080x1920): captions at the top, objects y 540-1300, presenter from y 1340. Accent is for the winner.",
+  "theme": {
+    "transitions": [
+      "push-blur",
+      "fade",
+      "zoom",
+      "push",
+      "pan"
+    ],
+    "pieces": []
+  }
+}
