@@ -269,7 +269,7 @@ export function cutdownStory(resolved, { story = resolved, words, window, profil
     ...(sections.length ? { sections } : {}),
     ...(frame !== undefined ? { frame } : {}),
     // Shorts are watched muted: word captions, carried from the long form or added.
-    overlays: (Array.isArray(story.overlays) ? story.overlays.filter((overlay) => overlay?.start === undefined && overlay?.end === undefined) : [])
+    overlays: (Array.isArray(story.overlays) ? story.overlays.filter((overlay) => overlay?.start === undefined && overlay?.end === undefined && overlay?.type !== 'presenter') : [])
   };
   if (!cut.overlays.some((overlay) => overlay?.type === 'captions')) cut.overlays.push({ type: 'captions' });
   for (const key of ['motion', 'camera', 'ambient', 'cast']) if (story[key] !== undefined) cut[key] = JSON.parse(JSON.stringify(story[key]));
@@ -455,7 +455,7 @@ export function cutdownMotionStory(resolved, { story = resolved, words, window, 
     audio,
     scenes: pieces.map((piece) => piece.scene),
     ...(frame !== undefined ? { frame } : {}),
-    overlays: (Array.isArray(story.overlays) ? story.overlays.filter((overlay) => overlay?.start === undefined && overlay?.end === undefined) : [])
+    overlays: (Array.isArray(story.overlays) ? story.overlays.filter((overlay) => overlay?.start === undefined && overlay?.end === undefined && overlay?.type !== 'presenter') : [])
   };
   if (!cut.overlays.some((overlay) => overlay?.type === 'captions')) cut.overlays.push({ type: 'captions' });
   for (const key of ['motion', 'camera', 'ambient', 'cast']) if (story[key] !== undefined) cut[key] = JSON.parse(JSON.stringify(story[key]));

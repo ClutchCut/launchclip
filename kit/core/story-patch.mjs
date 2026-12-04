@@ -9,6 +9,7 @@
 // Canonical copy: kit/core/story-patch.mjs.
 
 import { layoutCaptionZones } from './cast-captions.mjs';
+import { presenterElements } from './presenter.mjs';
 import { checkLayout, elementsFromEditorialLayout, elementsFromStory, layoutExtras } from './layout-check.mjs';
 import { validateModuleParams } from './module-schemas.mjs';
 import { knownModules, resolveModule, sceneRenderEnd } from './modules.mjs';
@@ -243,7 +244,8 @@ export function applyStoryPatch(story, patch, { words = [], beats = null, layout
           hidesCaptions
         }), ...extras.parts];
       },
-      captionZones: layoutCaptionZones(resolved)
+      captionZones: layoutCaptionZones(resolved),
+      presenters: presenterElements(resolved)
     });
     const report = checkLayout({ canvas, elements, duration: Number(resolved.resolved?.duration) || undefined });
     layoutReport.findings = report.findings;

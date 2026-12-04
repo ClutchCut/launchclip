@@ -26,7 +26,7 @@ export const HAND_PROPS = Object.freeze({
 });
 export const HAND_PROP_NAMES = Object.freeze(Object.keys(HAND_PROPS));
 
-const INK = '#1e1c1a';
+export const INK = '#1e1c1a';
 const LINE = 6;
 const shape = (tag, attrs) => el(tag, null, null, [], {stroke: INK, strokeWidth: LINE, strokeLinejoin: 'round', strokeLinecap: 'round', ...attrs});
 
