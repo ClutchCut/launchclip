@@ -52,15 +52,17 @@ async function makeClip(file, seconds, { width = 270, height = 480, audio = true
 }
 
 // A provider stand-in: records submits, returns a clip as long as the take's audio.
-function fakeProvider({ route = "lipsync", price = 0.07, shape = {}, failFirst = 0 } = {}) {
+function fakeProvider({ route = "lipsync", price = 0.07, shape = {}, failFirst = 0, refuse = null } = {}) {
   const submits = [];
   let failures = failFirst;
+  let refusals = refuse?.times ?? 0;
   return {
     id: "fal", route, model: "fake/lip-sync",
     submits,
     async quote(take) { return { amount: price == null ? null : Math.round(price * (take.audio_seconds ?? take.seconds) * 10000) / 10000, unit: "usd" }; },
     async submit(take, tier, { startFrame, audio }) {
       submits.push({ take: take.id, tier, startFrame, audio });
+      if (refusals > 0) { refusals--; throw new Error(refuse.message); }
       return { id: `${take.id}-${submits.length}`, seconds: take.audio_seconds ?? take.seconds };
     },
     async poll() {
@@ -267,6 +269,31 @@ test("runPresenter retries a failed job, rejects a landscape take three times, t
   assert.equal(failed.status, "failed");
   assert.equal(flat.submits.length, 3);
   assert.match(failed.takes[0].reason, /shape/);
+  assert.equal(failed.recording, undefined);
+});
+
+test("runPresenter: a refused request costs nothing; a refused account stops the run at once", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const SCRIPT = "Save this so you remember it later.";
+  // A request refused before it ran (a bad input, a busy queue) is retried, and the refusal is not spend.
+  const blip = fakeProvider({ price: 1, refuse: { times: 1, message: "fal: POST https://queue.fal.run/x failed (422): bad input" } });
+  const ok = await runPresenter(path.join(dir, "a"), { script: SCRIPT, persona, provider: blip, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(ok.status, "ready");
+  assert.equal(blip.submits.length, 2);
+  const firstTry = (await readLedger(path.join(dir, "a")))[0];
+  assert.equal(firstTry.cost.amount, 0);
+  assert.equal(firstTry.not_submitted, true);
+  const kept = (await readLedger(path.join(dir, "a")))[1];
+  assert.equal(ok.spend.usd, kept.cost.amount, "only the job that ran is spend");
+  assert.ok(kept.cost.amount > 0);
+  // An empty balance: no retries, no spend, no recording, and the reason says so.
+  const broke = fakeProvider({ refuse: { times: 9, message: 'fal: POST https://queue.fal.run/x failed (403): {"detail":"User is locked. Reason: Exhausted balance."}' } });
+  const failed = await runPresenter(path.join(dir, "b"), { script: "Save this so you remember it later. Then try it tonight.", persona, provider: broke, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, maxTakeSeconds: 4, pollMs: 1 });
+  assert.equal(failed.status, "failed");
+  assert.equal(broke.submits.length, 1);
+  assert.equal(failed.spend.usd ?? 0, 0);
+  assert.ok(failed.takes.length >= 2 && failed.takes.every((take) => /Exhausted balance/.test(take.reason)));
   assert.equal(failed.recording, undefined);
 });
 
