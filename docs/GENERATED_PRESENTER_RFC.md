@@ -1,6 +1,6 @@
 # RFC: Generated presenter ("yap" and UGC videos)
 
-Status: draft for review; nothing here is scheduled
+Status: phases 1 and 3 built (`launchclip presenter`, [guide](guide/presenter.md)); phase 2 (the model shoot-out) and phase 4 (persona tooling in the studio) are open
 Date: 2026-12-04
 Builds on: [GENERATED_FOOTAGE_RFC.md](GENERATED_FOOTAGE_RFC.md) (the
 generator, the fal.ai adapter, the ledger and the money gate),
@@ -103,9 +103,12 @@ script ─► split into takes ─► voice (route B) ─► keyframe ─► tak
    for every take. Approving this still is the cheap draft before any
    video is paid for.
 4. **Takes.** One call per take, built from the prompt in §6.
-5. **Checks** (§7). A failed take is retried up to the budget, then the
-   video falls back to the plan without a presenter (motion-graphics or
-   faceless), as a failed story shot falls back to code-drawn.
+5. **Checks** (§7). A failed take is retried, up to three attempts and
+   within the budget. A take that never passes ends the run `failed` with
+   no recording (exit 1), so the video is made without a presenter
+   (motion-graphics or faceless), as a failed story shot falls back to
+   code-drawn; choosing that fallback automatically inside `make` is not
+   built yet.
 6. **Hand-off.** Takes are joined into one recording with the audio, and
    written into the workspace exactly where a filmed recording goes, with
    `source: {made_with, licence, generated: true, persona}`. From here the
@@ -135,7 +138,8 @@ every video of a series:
 `identity_rights` is required and is one of `owned` (generated for us, or
 our own likeness), `licensed` (paid model release on file) or
 `consented` (a real person who agreed in writing). There is no default;
-a persona without it does not run. This maps onto the contract's existing
+a persona without it does not run. `public_figure: true` is refused.
+Built in `src/presenter/persona.js`; `presenter persona init|check`. This maps onto the contract's existing
 `require_owned_or_licensed_avatar` and `clone_real_person_only_with_consent`.
 
 ## 6. Our prompt
@@ -199,8 +203,10 @@ first is the original prompt's set.
 | `desk-setup` | At a home desk, monitor glow behind, a plant and a few objects on the desk. | medium shot, chest up | Cool monitor light mixed with a warm desk lamp. |
 | `walk-and-talk` | Walking slowly along a quiet residential street, holding the phone out at arm's length. | selfie arm's length, head and shoulders, gentle walking bob | Late-afternoon sun, soft backlight. |
 
-Presets live in the kit as data (`kit/presenter/sets.json`, phase 1), so
-adding one is a data change, and a user can add their own.
+Presets live in the kit as data (`kit/presenter/sets.json`), so adding one
+is a data change; a persona can also give its own `{scene, framing, light}`.
+Built: the six above plus `getting-ready` (bathroom counter, mirror out of
+frame) and `couch-casual`.
 
 ## 7. Checks on each take
 
@@ -213,18 +219,19 @@ Run before the hand-off. A failed check retries the take, within budget.
   invented, repeated or skipped word fails a route A take. Route B
   inherits the words from the audio, so this only catches a silent
   stretch.
-- **Lip sync**: new. The existing `lip-sync` gate (`src/quality_gates.js`)
-  only checks drawn mouths against their words, and the critic's vision
-  judge only looks for a mouth that is plainly wrong. A filmed-face
-  audio/visual offset check is needed; until it exists, the critic's
-  judgement plus human review.
-- **Identity**: face similarity of first, middle and last frames against
-  the persona's identity image; a drop over the take is identity drift.
-- **No text**: the vision judge on a contact sheet, so a model that
-  writes captions into the frame fails (the brief already says "no text";
-  nothing measures it yet).
-- **Hands**: the vision judge on a contact sheet, flagged for review
-  rather than failed, until a measured check exists.
+- **Lip sync**: not built. The existing `lip-sync` gate
+  (`src/quality_gates.js`) only checks drawn mouths against their words. A
+  filmed-face audio/visual offset check is still needed; until it exists,
+  human review of the recording.
+- **Look** (built as one vision check, `--judge <provider:model>`): the
+  identity image beside frames from the start, middle and end of the take;
+  fails on a different person, text or captions in the frame, or malformed
+  hands or face. Without `--judge` it is `not-checked`. A measured face
+  similarity (no model) would be cheaper and is left for later.
+
+Built in `src/presenter/checks.js`: `shape`, `audio`, `length`, `words`
+(whisper when installed; numbers and their spoken words match) and
+`look`. A check that cannot run reports `not-checked`, never `pass`.
 
 ## 8. Rules
 
@@ -248,31 +255,37 @@ Run before the hand-off. A failed check retries the take, within budget.
 
 ## 9. Where this plugs in
 
-- `--talking-head <provider>` already exists. New values: `fal-presenter`
-  (route B) and `fal-presenter-native` (route A); `heygen` stays a named
-  target for a later adapter on the same contract.
-- `--persona <id>` selects the persona; `launchclip persona make` creates
-  one (identity image, voice, set keyframe), with approval of the
-  keyframe.
+- Built: `launchclip presenter sets | persona init|check | plan |
+  keyframe | make | record | join` (`src/presenter/cli.js`).
+- `--talking-head <provider>` already existed. New values: `fal-presenter`
+  (route B) and `fal-presenter-native` (route A), with `--persona <file>`,
+  write the contract with the `presenter make` command in its adapter
+  notes; `heygen` stays a named target for a later adapter on the same
+  contract.
 - The contract's `script_segments` become takes; its `b_roll_slots` are
   already answered by the footage generator or the media library.
 - The skill path (no API key in LaunchClip) works as it does for footage:
-  the agent calls its own fal tool with the brief from
-  `launchclip generate brief --presenter`, then records the take with
-  `launchclip generate record`.
+  the agent reads the takes and prompts from `presenter plan --json`, makes
+  each take with its own tool, hands it in with `presenter record` (same
+  checks, same ledger) and builds the recording with `presenter join`.
 
 ## 10. Phases
 
-1. **Prompt and presets as data** (`kit/presenter/`): the template, set
-   presets, persona schema and its validation. The brief prints the prompt
-   per take. No calls. Usable by hand or by the skill path at once.
+1. **Prompt and presets as data** (built): the template
+   (`src/presenter/prompt.js`), set presets (`kit/presenter/sets.json`),
+   persona schema and its validation, the script checks and take split.
+   `presenter plan` prints every prompt; no calls.
 2. **Model shoot-out on fixtures**: three personas, three sets, the same
    five scripts, through Wan 3.0 (route A) and two or three lip-sync
    models (route B). Score by the checks in §7 and price per finished
    second. Pick defaults.
-3. **Provider**: the `presenter` step in the fal adapter, take splitting,
-   the checks, the hand-off as a recording. `ugc-split` and
-   `ugc-demo-punchy` render with a real presenter.
+3. **Provider** (built): the fal presenter adapter
+   (`src/presenter/fal.js`, fields read from each model's schema), voice
+   first, quote and budget, the checks and retries, the join and the
+   hand-off as a recording (`--align`). Not yet run against the live fal
+   API: the field names were read from no live schema, so phase 2 is also
+   the first real run. Rendering `ugc-split` and `ugc-demo-punchy` with the
+   recording in the presenter slot is still to do.
 4. **Persona tooling and the studio**: `launchclip persona`, keyframe
    approval in the studio, personas reused across a series.
 

@@ -1532,6 +1532,55 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip generate record <project> --shot <id> --step image|video --file <path> --made-with <tool/model> --licence <text> [--cost <n>usd|credits] [--seed <n>] [--brief-hash sha256:...] [--verdict accepted|rejected] [--reason "..."] [--attempt <n>] [--candidate <n>] [--json] # hand in a shot made with the agent's own generation tool
   ```
 
+- `presenter sets`: List the set presets a persona can be put in (kit/presenter/sets.json); a persona can also describe its own set inline.
+
+  ```text
+  launchclip presenter sets [--json]                 # the set presets for a generated presenter (armchair at night, car, kitchen, desk, walk and talk…)
+  ```
+
+- `presenter persona`: init writes a starter persona to fill in; check says whether a persona can be used (identity image found, identity_rights one of owned, licensed or consented, a description, wardrobe and set; never a public figure) and exits 1 with every problem.
+
+  ```text
+  launchclip presenter persona init <persona.json> [--id <id>] [--force] # a starter persona to fill in: identity image, identity_rights, look, voice, set, wardrobe
+  launchclip presenter persona check <persona.json> [--json] # check a persona can be used; exits 1 with every problem
+  ```
+
+- `presenter plan`: Check the script (a generated presenter never gives testimonials, claims to be a customer, reviewer or professional, or reads stage directions), split it at sentence ends into takes of at most --max-take-seconds, as evenly as possible, and write presenter/PLAN.json and presenter/prompts.md with each take's prompt and the keyframe prompt. Calls nothing, so the prompts can be pasted into any tool by hand.
+
+  ```text
+  launchclip presenter plan <workspace> --script <file|"text"> --persona <persona.json> [--set <id>] [--route lipsync|native] [--max-take-seconds 15] [--json] # split the script into takes and write each take's prompt (presenter/prompts.md); calls nothing
+  ```
+
+- `presenter voice`: The lipsync route's first step on its own, for the skill path: each take of the plan read by the persona's voice (or --voice) into presenter/audio/<take>.wav with its word timings in <take>.json. A take whose text and voice have not changed keeps its file, so a voice is paid for once and a take already made keeps the audio its lips match.
+
+  ```text
+  launchclip presenter voice <workspace> [--voice elevenlabs|kokoro] [--json] # each take read by the persona's voice into presenter/audio/ (lipsync route; kept and reused)
+  ```
+
+- `presenter keyframe`: Make the persona's start frame for a set with an image model that takes reference images (the identity image), save it beside the persona and add it to the persona's keyframes. Look at it before making takes: every take starts from it. PAID.
+
+  ```text
+  launchclip presenter keyframe <workspace> --persona <persona.json> --model <fal image model> [--set <id>] [--json] # the persona's start frame on a set, from its identity image; saved into the persona (PAID)
+  ```
+
+- `presenter make`: Make the presenter recording: the persona's voice for each take (lipsync route), one quote for every take (a terminal asks; headless needs --budget, or --max-generations when the model has no price), then each take on the --model fal endpoint from the persona's keyframe (or its identity image), checked and retried up to three times, then joined into presenter/recording.mp4 (1080×1920) with presenter/words.json and PRESENTER.json (the takes, checks, spend, source.generated and the upload label). Takes already made for the same plan are reused. --align hands the recording to launchclip align. Keys come from the environment only (FAL_KEY, ELEVENLABS_API_KEY).
+
+  ```text
+  launchclip presenter make <workspace> --script <file|"text"> --persona <persona.json> --model <fal endpoint> [--route lipsync|native] [--set <id>] [--voice elevenlabs|kokoro] [--draft-model <fal endpoint>] [--tier draft|final] [--budget <n>usd] [--budget-daily <n>usd] [--max-generations <n>] [--judge <provider:model>] [--no-transcribe] [--align] [--json] # voice, takes, checks and retries, then presenter/recording.mp4 and words.json (PAID); exits 1 when a take never passes
+  ```
+
+- `presenter record`: The skill path: copy a take the agent made with its own tool into the workspace, run the same checks presenter make runs (shape, sound, length, and words when whisper is installed) and log it in qa/generation-log.jsonl; exits 1 when it is rejected. Three attempts per take and tool.
+
+  ```text
+  launchclip presenter record <workspace> --take <t1> --file <take.mp4> --made-with <tool/model> --licence <text> [--cost <n>usd] [--json] # the skill path: check and log a take made with the agent's own tool
+  ```
+
+- `presenter join`: Join every take accepted for the current plan into presenter/recording.mp4 (1080×1920, 30 fps) and presenter/words.json, trimmed to the speech; lipsync takes keep the clean voice file as their sound.
+
+  ```text
+  launchclip presenter join <workspace> [--json]     # accepted takes → presenter/recording.mp4 and words.json
+  ```
+
 - `collection new`: Create <root>/<id>/ with collection.json, a seeded style in styles/ that every video shares (unless --style names one), brand/ for logos and brand.json, recipes/ and a RULES.md the script pass, planner and critic read. isolation is strict: the brand folder and rules stay inside the collection.
 
   ```text

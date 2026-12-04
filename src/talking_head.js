@@ -159,7 +159,7 @@ export function parseWords(raw) {
   throw new Error("Unrecognized words file — expected [{word,start,end}] or whisper JSON with segments[].words[]");
 }
 
-async function transcribeWithWhisper(media) {
+export async function transcribeWithWhisper(media) {
   const outputDir = await mkdtemp(path.join(tmpdir(), "launchclip-whisper-"));
   try {
     try {
