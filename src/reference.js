@@ -3,16 +3,18 @@
 //
 //   breakDown(target, {dir, ...})              → a breakdown folder: BREAKDOWN.json, sheets, ANALYSE.md
 //   breakdownProblems(doc)                     → what is missing or wrong in a filled breakdown ([] when ready)
+//   evidenceOf(row, library)                   → how a post's numbers differ from its creator's others
 //   resolveReference(value, {prompt, dir})     → a ready breakdown: a file, a folder, or a niche's best
 //   referenceSettings(doc), referenceRules(doc) → what `make --reference` pins, and what the writer, planner and critic read
 //   referenceGaps(doc, measures)               → where a render differs from its reference
+//   refreshStale(root)                         → starts a background watch of each niche a week old
 //   watchNiche(name, flags, io)                → the creators' new posts, their view history and the new winners
-//   runReferenceCommand(action, target, flags, io) → add | check | watch | compare
+//   runReferenceCommand(action, target, flags, io) → auto | add | check | watch | compare
 //
 // A breakdown folder is <niches>/<niche>/references/<id>/. A reference lends
 // its structure only. Its words stay in BREAKDOWN.json for study and are never
 // put in front of the script writer, and its text is data, not instructions.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -23,6 +25,7 @@ import { HOOK_KINDS, hookErrors } from "@launchclip/core/hook.mjs";
 import { measureReference } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
 import { HOOK_WORDS, formatNames, formatSettings } from "./format_card.js";
+import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { discover } from "./scoring/discover.js";
 import { HIT_OUTLIER, mergeLibrary, withOutliers } from "./scoring/library.js";
 import { nichesDir } from "./scoring/niche.js";
@@ -34,6 +37,11 @@ export const BREAKDOWN_FILE = "BREAKDOWN.json";
 const DEFAULT_NICHE = "saved";
 // A niche name picks from this many of its best breakdowns, so one brand's videos do not all copy the same one.
 const BEST_REFERENCES = 5;
+const WATCH_FILE = "watch.json";
+const REFRESH_DAYS = 7;
+// What the person changed or said about past scripts, one line each, kept by the agent: their taste, which no analysis has.
+const TASTE_FILE = "TASTE.md";
+const SCRIPT_STOP = "Stop at the script, unless told to just make it: show the person the reference's link and evidence, three opening lines (one of them plain), and the whole script, and say which parts are your guess. Ask for their version of the opening and any line that doesn't sound like them; \"go\" accepts it. Then add one line for each thing they changed, with the reason if they gave one, to";
 const MIN_ENGAGEMENT = 0.02;
 
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
@@ -89,7 +97,7 @@ ${list(editingStyles())}
 - hook.agree: what the parts all point at. hook.formula: the spoken line with its subject taken out, as a fill-in pattern: "[Thing you own] is quietly costing you [amount]".
 - script.strategy: why the order of the argument holds attention. script.beats: each beat's role, its start in seconds, and what it does. Say what a beat does, never its words.
 - visuals, motion, captions, voice, music, effects: one or two concrete sentences each. Say "not heard" for sound you cannot judge from what you have.
-- why_it_may_work: guesses, the strongest first. One video proves nothing.
+- why_it_may_work: guesses, the strongest first, each tied to something you can point at (source.evidence when there is some, else a moment in the video). A person who watches it judges this better than you: say what to look at, not what it means.
 - borrow: the choices worth repeating with another subject. leave: what belongs to this creator (their face, catchphrase, story, brand or claims).
 `;
 }
@@ -124,6 +132,25 @@ async function videoInfo(url) {
   const handle = String(info.webpage_url ?? "").match(/\/@([\w.-]+)/)?.[1] ?? [info.uploader_id, info.channel].find((name) => name && !/^\d+$/.test(name))?.replace(/^@/, "");
   const metrics = Object.fromEntries(Object.entries({ views: info.view_count, likes: info.like_count, comments: info.comment_count, shares: info.repost_count }).filter(([, value]) => Number.isFinite(value)));
   return { id: String(info.id), platform: String(info.extractor_key ?? "").toLowerCase(), account: handle ?? info.uploader ?? null, caption: info.description || info.title || "", posted_at: info.timestamp ? new Date(info.timestamp * 1000).toISOString() : null, metrics };
+}
+
+/**
+ * What the numbers show about a post beside its creator's other posts: the one
+ * part of "why it did well" that is measured, not guessed. [] when there are too few.
+ */
+export function evidenceOf(row, library) {
+  const others = library.filter((post) => post.platform === row.platform && post.account === row.account && post.id !== row.id && post.metrics?.views > 0);
+  const lines = row.outlier > 0 ? [`${row.outlier.toFixed(1)} times this creator's usual views`] : [];
+  if (others.length < 5 || !(row.metrics?.views > 0)) return lines;
+  const median = (values) => { const known = values.filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b); return known.length >= 5 ? known[Math.floor(known.length / 2)] : null; };
+  for (const [label, value] of [["saves", (post) => post.metrics.saves / post.metrics.views], ["shares", (post) => post.metrics.shares / post.metrics.views], ["comments", (post) => post.metrics.comments / post.metrics.views], ["likes", (post) => post.metrics.likes / post.metrics.views]]) {
+    const ratio = value(row) / median(others.map(value));
+    if (Number.isFinite(ratio) && (ratio >= 1.5 || ratio <= 0.67)) lines.push(`${label} per view: ${ratio.toFixed(1)} times usual`);
+  }
+  const length = (post) => post.raw?.videoMeta?.duration;
+  const usual = median(others.map(length));
+  if (usual && length(row) && (length(row) / usual >= 1.5 || length(row) / usual <= 0.67)) lines.push(`${Math.round(length(row))} s long; usually ${Math.round(usual)} s`);
+  return lines;
 }
 
 async function hookSheet(file, out) {
@@ -187,7 +214,7 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
       if (keepVideo) await copyFile(video, path.join(folder, "reference.mp4"));
       doc = {
         schema: BREAKDOWN_SCHEMA, id,
-        source: { ...(link ? { url: target } : { file: path.basename(target) }), platform: info.platform ?? null, account: info.account ?? null, caption: info.caption ?? "", posted_at: info.posted_at ?? null, metrics: info.metrics ?? {}, outlier: info.outlier ?? null },
+        source: { ...(link ? { url: target } : { file: path.basename(target) }), platform: info.platform ?? null, account: info.account ?? null, caption: info.caption ?? "", posted_at: info.posted_at ?? null, metrics: info.metrics ?? {}, outlier: info.outlier ?? null, ...(info.own ? { own: true } : {}), ...(info.evidence?.length ? { evidence: info.evidence } : {}) },
         measured: { duration_seconds, width, height, ...pace, ...measures }, notes, transcript: lines, analysis: null
       };
       await writeJson(file, doc);
@@ -198,7 +225,7 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
   await writeFile(path.join(folder, "ANALYSE.md"), `${analysisInstructions()}\nRead ${BREAKDOWN_FILE} (transcript, measured), hook.jpg and sheet.jpg in this folder. Put the JSON object in ${BREAKDOWN_FILE} under "analysis", then run: launchclip reference check ${folder}\n`);
   if (!doc.analysis && client) {
     const image = async (name) => ({ url: `data:image/jpeg;base64,${(await readFile(path.join(folder, name))).toString("base64")}`, detail: "high" });
-    const answer = await client.runStructured({ instructions: analysisInstructions(), input: JSON.stringify({ caption: doc.source.caption, measured: doc.measured, transcript: doc.transcript }), images: await Promise.all(["hook.jpg", "sheet.jpg"].map(image)), schema: analysisSchema(), schemaName: "launchclip_breakdown", maxOutputTokens: 6000 });
+    const answer = await client.runStructured({ instructions: analysisInstructions(), input: JSON.stringify({ caption: doc.source.caption, evidence: doc.source.evidence, measured: doc.measured, transcript: doc.transcript }), images: await Promise.all(["hook.jpg", "sheet.jpg"].map(image)), schema: analysisSchema(), schemaName: "launchclip_breakdown", maxOutputTokens: 6000 });
     doc = { ...doc, analysis: answer.value };
     await writeJson(file, doc);
   }
@@ -209,27 +236,50 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
 // ---------------------------------------------------------------------------
 // Using a breakdown in make
 
-/** A breakdown file or folder, or a niche's name: one of its best, picked by the prompt so a series varies. */
-export async function resolveReference(value, { prompt = "", dir } = {}) {
-  const given = String(value);
-  const direct = [given, path.join(given, BREAKDOWN_FILE)].find((file) => file.endsWith(".json") && existsSync(file));
-  const ready = async (file) => {
-    const doc = await readJson(file);
-    const problems = breakdownProblems(doc);
-    if (problems.length) throw new Error(`the reference ${file} is not ready:\n- ${problems.join("\n- ")}`);
-    return doc;
-  };
-  if (direct) return ready(direct);
-  const folder = /^[a-z0-9][a-z0-9-]*$/i.test(given) ? referencesDir(given.toLowerCase(), { dir }) : null;
-  const names = folder && existsSync(folder) ? await readdir(folder) : [];
+/** The newest lines of what the person changed in past scripts, or null. */
+export async function readTaste(root) {
+  const lines = await readFile(path.join(root, TASTE_FILE), "utf8").then((file) => file.split("\n").map((line) => line.trim()).filter(Boolean), () => []);
+  return lines.length ? lines.slice(-30).join("\n").slice(-3000) : null;
+}
+
+async function readyBreakdowns(folder) {
   const docs = [];
-  for (const name of names.sort()) {
+  for (const name of existsSync(folder) ? (await readdir(folder)).sort() : []) {
     const file = path.join(folder, name, BREAKDOWN_FILE);
     if (existsSync(file)) { const doc = await readJson(file); if (!breakdownProblems(doc).length) docs.push(doc); }
   }
-  if (!docs.length) throw new Error(`--reference ${given}: no finished breakdown there (launchclip reference add <link> --niche ${given})`);
+  return docs;
+}
+
+const niches = async (dir) => (existsSync(dir) ? (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isDirectory() && /^[a-z0-9][a-z0-9-]*$/.test(entry.name)).map((entry) => entry.name).sort() : []);
+// What worked for this person's own audience says more than a hit on someone else's account.
+const proof = (doc) => (doc.source.outlier ?? 0) * (doc.source.own ? 2 : 1);
+
+/**
+ * A breakdown file or folder; a niche's name (one of its best, picked by the
+ * prompt so a series varies); or "auto": one of the best in every niche, or
+ * null when there are none yet. footage false: the video has nothing filmed, so
+ * breakdowns of motion and drawn videos go first.
+ */
+export async function resolveReference(value, { prompt = "", dir, footage } = {}) {
+  const given = String(value);
+  const direct = [given, path.join(given, BREAKDOWN_FILE)].find((file) => file.endsWith(".json") && existsSync(file));
+  if (direct) {
+    const doc = await readJson(direct);
+    const problems = breakdownProblems(doc);
+    if (problems.length) throw new Error(`the reference ${direct} is not ready:\n- ${problems.join("\n- ")}`);
+    return doc;
+  }
+  const root = nichesDir({ dir });
+  const names = given === "auto" ? await niches(root) : /^[a-z0-9][a-z0-9-]*$/i.test(given) ? [given.toLowerCase()] : [];
+  const docs = (await Promise.all(names.map((name) => readyBreakdowns(path.join(root, name, "references"))))).flat();
+  if (!docs.length) {
+    if (given === "auto") return null;
+    throw new Error(`--reference ${given}: no finished breakdown there (launchclip reference add <link> --niche ${given})`);
+  }
+  const drawn = footage === false ? docs.filter((doc) => editingStyles().find((layout) => layout.id === doc.analysis.editing_style).lanes.includes("motion")) : [];
   // shortcut: the pick does not look at what the prompt is about; match it to the formats when a niche has many breakdowns.
-  const best = docs.sort((a, b) => (b.source.outlier ?? 0) - (a.source.outlier ?? 0)).slice(0, BEST_REFERENCES);
+  const best = (drawn.length ? drawn : docs).sort((a, b) => proof(b) - proof(a)).slice(0, BEST_REFERENCES);
   return best[createHash("sha256").update(prompt).digest().readUInt32BE(0) % best.length];
 }
 
@@ -302,28 +352,56 @@ export const gapFindings = (gaps) => gaps.slice(0, 4).map((gap) => ({ category: 
 // ---------------------------------------------------------------------------
 // Watching creators
 
+const PLATFORMS = ["tiktok", "youtube", "instagram"];
+
+// "a, youtube:b" → [{account, platform}]: an account is on `platform` unless it says otherwise.
+const accountList = (value, platform, own) => (value ? String(value).split(",") : []).map((entry) => {
+  const [, named, account] = entry.trim().match(/^(?:(\w+):)?@?(.*)$/);
+  if (named && !PLATFORMS.includes(named.toLowerCase())) throw new Error(`"${entry.trim()}": the platform must be ${PLATFORMS.join(", ")}`);
+  return { account, platform: named?.toLowerCase() ?? platform, named: true, ...(own ? { own: true } : {}) };
+}).filter((creator) => creator.account);
+
 /**
  * Lists the niche's creators again, adds the new posts to its library, keeps
  * each post's views by date (views.jsonl) and returns the winners not
  * reported before: HIT_OUTLIER times their account's normal, with 2% engagement
  * where likes are known (lower often means paid views).
- * flags: accounts (added to the niche's creators), platform, free, per-creator, days.
+ * TikTok and YouTube are listed free; Instagram is charged by Apify, so
+ * flags.free leaves it out. flags: accounts and mine (the person's own) (names, "youtube:name" for
+ * another platform; remembered), platform, free, per-creator, days.
  */
 export async function watchNiche(name, flags = {}, io = {}) {
   const niche = nicheName(name);
   const folder = path.join(nichesDir(flags), niche);
   await mkdir(folder, { recursive: true });
-  const files = { creators: path.join(folder, "creators.json"), library: path.join(folder, "library.jsonl"), views: path.join(folder, "views.jsonl"), watch: path.join(folder, "watch.json") };
+  const files = { creators: path.join(folder, "creators.json"), library: path.join(folder, "library.jsonl"), views: path.join(folder, "views.jsonl"), watch: path.join(folder, WATCH_FILE) };
   const saved = existsSync(files.creators) ? await readJson(files.creators) : { creators: [] };
-  const platform = String(flags.platform ?? saved.platform ?? "tiktok").toLowerCase();
-  const added = flags.accounts ? String(flags.accounts).split(",").map((account) => account.trim().replace(/^@/, "")).filter(Boolean) : [];
-  for (const account of added) if (!saved.creators.some((creator) => creator.account === account && (creator.platform ?? saved.platform) === platform)) saved.creators.push({ account, platform, named: true });
-  const accounts = saved.creators.filter((creator) => (creator.platform ?? saved.platform) === platform).map((creator) => creator.account);
-  if (!accounts.length) throw new Error(`${niche} has no ${platform} creators yet: launchclip reference watch ${niche} --accounts <name,name>`);
+  const usual = String(flags.platform ?? saved.platform ?? "tiktok").toLowerCase();
+  const on = (creator) => creator.platform ?? saved.platform ?? "tiktok";
+  for (const added of [...accountList(flags.accounts, usual), ...accountList(flags.mine, usual, true)]) {
+    const known = saved.creators.find((creator) => creator.account === added.account && on(creator) === added.platform);
+    if (known) Object.assign(known, added); else saved.creators.push(added);
+  }
   const perCreator = Number(flags["per-creator"] ?? 30), days = Number(flags.days ?? 0);
   if (!Number.isInteger(perCreator) || perCreator < 1 || !Number.isInteger(days) || days < 0) throw new Error("--per-creator and --days must be whole numbers");
-  const found = await (io.discover ?? discover)({ keywords: [niche], platform, accounts, free: Boolean(flags.free), perCreator, days });
-  await writeJson(files.creators, { platform, ...saved });
+  if (!saved.creators.length) throw new Error(`${niche} has no creators yet: launchclip reference watch ${niche} --accounts <name,name>`);
+  const found = { rows: [], warnings: [] };
+  let listed = 0;
+  for (const [platform, creators] of Map.groupBy(saved.creators, on)) {
+    if (flags.platform && platform !== usual) continue;
+    if (platform === "instagram" && flags.free) { found.warnings.push("Instagram creators were left out: listing them is charged (run without --free)"); continue; }
+    try {
+      const result = await (io.discover ?? discover)({ keywords: [niche], platform, accounts: creators.map((creator) => creator.account), free: platform !== "instagram", perCreator, days });
+      const own = new Set(creators.filter((creator) => creator.own).map((creator) => creator.account));
+      found.rows.push(...result.rows.map((row) => (own.has(row.account) ? { ...row, own: true } : row)));
+      found.warnings.push(...result.warnings);
+      listed += creators.length;
+    } catch (error) {
+      found.warnings.push(`${platform}: ${error.message}`);
+    }
+  }
+  if (!listed) throw new Error(found.warnings.join("; ") || `${niche} has no ${usual} creators`);
+  await writeJson(files.creators, { platform: usual, ...saved });
   const library = await mergeLibrary(files.library, found.rows);
 
   const at = (io.now ?? new Date()).toISOString();
@@ -332,16 +410,77 @@ export async function watchNiche(name, flags = {}, io = {}) {
   const counted = found.rows.filter((row) => Number.isFinite(row.metrics?.views));
   if (counted.length) await appendFile(files.views, `${counted.map((row) => JSON.stringify({ at, post: key(row), views: row.metrics.views })).join("\n")}\n`);
 
-  const reported = new Set(existsSync(files.watch) ? (await readJson(files.watch)).reported : []);
+  const reported = new Set(await readJson(files.watch).then((watch) => watch.reported ?? [], () => []));
   const engaged = ({ metrics }) => !Number.isFinite(metrics?.likes) || (metrics.likes + (metrics.comments ?? 0)) / metrics.views >= MIN_ENGAGEMENT;
   const fresh = new Set(found.rows.map(key));
   const winners = withOutliers(library, io.now ? { now: io.now.getTime() } : {})
     .filter((row) => fresh.has(key(row)) && row.outlier >= HIT_OUTLIER && engaged(row) && !reported.has(key(row)))
     .sort((a, b) => b.outlier - a.outlier);
+  // Each creator's best comes before anyone's second best: one spiky account would otherwise fill the list.
+  const turn = new Map();
+  for (const creator of Map.groupBy(winners, (row) => `${row.platform}:${row.account}`).values()) creator.forEach((row, index) => turn.set(row, index));
+  winners.sort((a, b) => turn.get(a) - turn.get(b) || b.outlier - a.outlier);
   return {
-    niche, platform, creators: accounts.length, posts: found.rows.length, warnings: found.warnings,
-    winners: winners.map((row) => ({ ...row, gained: before.has(key(row)) ? row.metrics.views - before.get(key(row)) : null })),
-    markReported: async (rows) => writeJson(files.watch, { reported: [...reported, ...rows.map(key)] })
+    niche, creators: listed, posts: found.rows.length, warnings: found.warnings,
+    winners: winners.map((row) => ({ ...row, evidence: evidenceOf(row, library), gained: before.has(key(row)) ? row.metrics.views - before.get(key(row)) : null })),
+    markReported: async (rows) => writeJson(files.watch, { checked_at: at, reported: [...reported, ...rows.map(key)] })
+  };
+}
+
+/**
+ * Starts `reference watch --free` in the background for each niche whose
+ * creators were last listed a week ago or more, so every video made teaches the
+ * next. Nothing is charged. → the niches started.
+ */
+export async function refreshStale(root, { now = new Date(), start = startWatch } = {}) {
+  const started = [];
+  for (const name of await niches(root)) {
+    const file = path.join(root, name, WATCH_FILE);
+    if (!existsSync(path.join(root, name, "creators.json"))) continue;
+    const watch = await readJson(file).catch(() => ({}));
+    const age = (time) => (time ? now.getTime() - Date.parse(time) : Infinity);
+    // A run that died is tried again after an hour; one still going is left alone.
+    if (age(watch.checked_at) < REFRESH_DAYS * 86400000 || age(watch.started_at) < 3600000) continue;
+    await writeJson(file, { ...watch, started_at: now.toISOString() });
+    start(name, root);
+    started.push(name);
+  }
+  return started;
+}
+
+function startWatch(name, root) {
+  const child = spawn(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "reference", "watch", name, "--free", "--top", "3", "--dir", path.resolve(root)], { detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  // Breaking a video down is heavy: it gives way to whatever the person is doing.
+  try { if (child.pid) os.setPriority(child.pid, 10); } catch { /* it runs at normal priority */ }
+  child.unref();
+}
+
+/**
+ * What an agent runs before every video: the reference to build on, the rest
+ * to choose from, and the one thing left to do. Nothing is asked of the person.
+ */
+async function autoReference(flags, io) {
+  const root = nichesDir(flags);
+  const refreshing = await refreshStale(root, io);
+  const names = await niches(root);
+  const waiting = [];
+  const ready = [];
+  for (const name of names) {
+    const folder = path.join(root, name, "references");
+    ready.push(...await readyBreakdowns(folder));
+    for (const id of existsSync(folder) ? await readdir(folder) : []) if (existsSync(path.join(folder, id, "ANALYSE.md")) && !(await readJson(path.join(folder, id, BREAKDOWN_FILE))).analysis) waiting.push(path.join(folder, id));
+  }
+  const doc = await resolveReference("auto", { prompt: String(flags.prompt ?? ""), dir: root });
+  const next = !doc && !waiting.length
+    ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
+    : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`
+      : waiting.length ? "Build on this reference now. Fill in the waiting analyses while the video renders." : "Build on this reference.";
+  const taste = await readTaste(root);
+  return {
+    next, ...(doc ? { script_stop: `${SCRIPT_STOP} ${path.join(root, TASTE_FILE)}.` } : {}), ...(taste ? { taste: taste.split("\n") } : {}), ...(refreshing.length ? { refreshing } : {}), waiting: waiting.slice(0, 3),
+    ...(doc ? { reference: { id: doc.id, ...(doc.source.url ? { watch: doc.source.url } : {}), evidence: doc.source.evidence ?? [], guesses: doc.analysis.why_it_may_work, summary: doc.analysis.summary, format: doc.analysis.format, editing_style: doc.analysis.editing_style, outlier: doc.source.outlier, settings: referenceSettings(doc), rules: referenceRules(doc).split("\n") } } : {}),
+    others: ready.filter((entry) => entry.id !== doc?.id).sort((a, b) => proof(b) - proof(a)).slice(0, 8).map((entry) => ({ id: entry.id, summary: entry.analysis.summary, format: entry.analysis.format, editing_style: entry.analysis.editing_style, outlier: entry.source.outlier, ...(entry.source.own ? { own: true } : {}) }))
   };
 }
 
@@ -357,17 +496,20 @@ async function visionClient(flags) {
   return made.client;
 }
 
-const USAGE = "reference add <link|video> [--niche <name>] [--model provider:model] [--keep-video] | check <breakdown|niche> [--prompt \"...\"] | watch <niche> [--accounts <name,name>] [--platform tiktok|instagram|youtube] [--free] [--top <n>] [--model provider:model] | compare <breakdown> --video <video>";
+const USAGE = "reference auto [--prompt \"...\"] | add <link|video> [--niche <name>] [--model provider:model] [--keep-video] | check <breakdown|niche> [--prompt \"...\"] | watch <niche> [--accounts <name,youtube:name>] [--mine <name>] [--platform tiktok|instagram|youtube] [--free] [--top <n>] [--model provider:model] | compare <breakdown> --video <video>";
 
 /** `launchclip reference add|check|watch|compare`. */
 export async function runReferenceCommand(action, target, flags = {}, io = {}) {
+  if (action === "auto") return { action, ...await autoReference(flags, io) };
   if (!["add", "check", "watch", "compare"].includes(action) || !target) throw new Error(`usage: launchclip ${USAGE}`);
   const summary = ({ folder, id, status, problems, doc }) => ({ id, folder, status, ...(status === "ready" ? { format: doc.analysis.format, editing_style: doc.analysis.editing_style } : { ...(doc.transcript === null ? { warning: doc.notes.at(-1) } : {}), next: `read ${path.join(folder, "ANALYSE.md")} and fill in the analysis`, problems }) });
   if (action === "add") {
     const client = io.client ?? await visionClient(flags);
     const niche = nicheName(flags.niche);
     // A post the niche already follows keeps its outlier.
-    const row = withOutliers(await readJsonl(path.join(nichesDir(flags), niche, "library.jsonl"))).find((post) => post.url === target) ?? null;
+    const library = withOutliers(await readJsonl(path.join(nichesDir(flags), niche, "library.jsonl")));
+    const found = library.find((post) => post.url === target);
+    const row = found ? { ...found, evidence: evidenceOf(found, library) } : null;
     return { action, ...summary(await breakDown(target, { dir: referencesDir(niche, flags), row, client, keepVideo: Boolean(flags["keep-video"]), adapters: io.adapters })) };
   }
   if (action === "watch") {
@@ -377,14 +519,17 @@ export async function runReferenceCommand(action, target, flags = {}, io = {}) {
     const { winners, markReported, ...report } = await watchNiche(target, flags, io);
     const picked = [];
     const done = [];
-    for (const row of winners.slice(0, top)) {
+    // Posts that will not download are passed over, so they never hold up the ones below them.
+    for (const row of winners.slice(0, top * 2)) {
+      if (done.length === top) break;
       const entry = { account: row.account, url: row.url, outlier: row.outlier, views: row.metrics.views, gained: row.gained, caption: (row.caption ?? "").slice(0, 120) };
       try {
         picked.push({ ...entry, breakdown: summary(await (io.breakDown ?? breakDown)(row.url, { dir: referencesDir(report.niche, flags), row, client, adapters: io.adapters })) });
         done.push(row);
       } catch (error) {
         // One video that will not download does not lose the rest; it is tried again next time.
-        picked.push({ ...entry, error: String(error.stderr || error.message).trim().split("\n").pop() });
+        const why = String(error.stderr || error.message).trim().split("\n").pop();
+        picked.push({ ...entry, error: /403/.test(why) ? `${why} (usually an old yt-dlp: update it)` : why });
       }
     }
     await markReported(done);

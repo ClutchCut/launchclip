@@ -68,7 +68,7 @@ export async function runCli(argv, io = {}) {
   const approvalInvocation = command === "approval" ? { action: firstArg, args: approvalArgs, flagArgs: rest.slice(approvalArgs.length) } : null;
   // launchclip profile list | show <id> | measure <folder> [flags]
   const profileTarget = rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
-  // launchclip reference add|check|watch|compare <target> [flags]
+  // launchclip reference auto [flags] | add|check|watch|compare <target> [flags]
   const referenceTarget = command === "reference" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const referenceInvocation = command === "reference" ? { action: firstArg, target: referenceTarget, flagArgs: referenceTarget ? rest.slice(1) : rest } : null;
   const profileInvocation = command === "profile" ? { action: firstArg, target: profileTarget, flagArgs: profileTarget ? rest.slice(1) : rest } : null;
