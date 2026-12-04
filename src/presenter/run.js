@@ -215,7 +215,9 @@ export async function runPresenter(workspace, options = {}) {
 
   // 3. The takes: generate, check, retry.
   const results = [];
+  let halted = null;
   for (const take of plan.takes) {
+    if (halted) { results.push({ take, entry: null, reason: halted }); continue; }
     if (reused.has(take.id)) { results.push({ take, entry: reused.get(take.id) }); continue; }
     let accepted = null;
     let lastReason = null;
@@ -228,8 +230,10 @@ export async function runPresenter(workspace, options = {}) {
       const base = { shot: shotId(take), step: "presenter", tier, provider: provider.id, model: provider.model, asked_model: provider.model, attempt, brief_hash: take.take_hash, ...(audio.get(take.id) ? { audio_sha: audio.get(take.id).sha } : {}), route: plan.route, cost: quote.amount != null ? { amount: quote.amount, unit: quote.unit } : { amount: 0, unit: quote.unit }, ...(quote.amount == null ? { cost_unknown: true } : {}) };
       const started = Date.now();
       let made;
+      let submitted = false;
       try {
         const job = await provider.submit(take, tier, { startFrame: plan.start_frame, audio: audio.get(take.id)?.file ?? null });
+        submitted = true;
         say(`${take.id}: attempt ${attempt} submitted`);
         for (;;) {
           const status = await provider.poll(job);
@@ -240,8 +244,11 @@ export async function runPresenter(workspace, options = {}) {
         made = await provider.fetch(job, path.join(workspace, PRESENTER_DIR, "takes", take.id));
       } catch (error) {
         lastReason = String(error?.message ?? error).slice(0, 300);
-        await appendLedger(workspace, { ...base, verdict: "failed", reason: lastReason, seconds: secondsSince(started) });
+        // A request the provider refused was never run, so it cost nothing; a job it took is counted at its quote.
+        await appendLedger(workspace, { ...base, ...(submitted ? {} : { cost: { amount: 0, unit: base.cost.unit }, cost_unknown: undefined, not_submitted: true }), verdict: "failed", reason: lastReason, seconds: secondsSince(started) });
         say(`${take.id}: attempt ${attempt} failed (${lastReason.split("\n")[0]})`);
+        // The account itself was refused (no balance, a bad or locked key): another attempt would be refused too.
+        if (!submitted && ACCOUNT_REFUSED.test(lastReason)) { halted = lastReason; say(`${take.id}: stopped, the provider refused the account; fix it and run again (takes already made are kept)`); break; }
         continue;
       }
       const verdict = await judgeTake(workspace, { take, plan, file: made.file, audio: audio.get(take.id) ?? null, transcribe, look });
@@ -268,6 +275,9 @@ export async function runPresenter(workspace, options = {}) {
   }
   return manifest;
 }
+
+// 401 unauthorised, 402 payment required, 403 forbidden (fal: "User is locked. Reason: Exhausted balance").
+const ACCOUNT_REFUSED = /\((401|402|403)\)|exhausted balance|insufficient (balance|credit|funds)/i;
 
 /** Probe, transcribe and look at one take → {ok, checks, transcript} */
 export async function judgeTake(workspace, { take, plan, file, audio = null, transcribe = null, look = null }) {
