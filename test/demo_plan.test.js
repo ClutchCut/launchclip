@@ -18,6 +18,7 @@ test("validateDemoPlan accepts a good plan and names each problem", () => {
     flow("sign-in", [{ type: "goto", path: "/login" }, { type: "type", selector: "#password", value: { account: "password" } }, { type: "pause", ms: 500 }])
   ]);
   assert.deepEqual(validateDemoPlan(good), { errors: [], warnings: [] });
+  assert.deepEqual(validateDemoPlan({ ...good, viewport: { width: 390, height: 844 } }).errors, [], "a phone-sized viewport");
   const bad = plan([
     flow("Bad Id", [{ type: "click", text: "Go" }]),
     flow("leak", [{ type: "goto", path: "https://evil.example.com/x" }, { type: "type", selector: "input[type=password]", value: "hunter22" }, { type: "hover", selector: "a" }, { type: "click" }, { type: "pause", ms: 20000 }])

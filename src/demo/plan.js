@@ -205,7 +205,7 @@ export function validateDemoPlan(plan) {
     try { origin = new URL(plan.app.url).origin; } catch { errors.push(`app.url "${plan.app.url}" is not a URL`); }
   }
   const viewport = plan.viewport ?? {};
-  for (const [key, min, max] of [["width", 640, 3840], ["height", 360, 2160], ["deviceScaleFactor", 1, 2]]) {
+  for (const [key, min, max] of [["width", 360, 3840], ["height", 360, 2160], ["deviceScaleFactor", 1, 2]]) {
     if (viewport[key] !== undefined && !(Number.isFinite(viewport[key]) && viewport[key] >= min && viewport[key] <= max)) errors.push(`viewport.${key} must be ${min}–${max}`);
   }
   if (!Array.isArray(plan.flows) || !plan.flows.length) {
