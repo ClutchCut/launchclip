@@ -3,6 +3,7 @@
 //
 //   breakDown(target, {dir, ...})              → a breakdown folder: BREAKDOWN.json, sheets, ANALYSE.md
 //   breakdownProblems(doc)                     → what is missing or wrong in a filled breakdown ([] when ready)
+//   evidenceOf(row, library)                   → how a post's numbers differ from its creator's others
 //   resolveReference(value, {prompt, dir})     → a ready breakdown: a file, a folder, or a niche's best
 //   referenceSettings(doc), referenceRules(doc) → what `make --reference` pins, and what the writer, planner and critic read
 //   referenceGaps(doc, measures)               → where a render differs from its reference
@@ -38,6 +39,9 @@ const DEFAULT_NICHE = "saved";
 const BEST_REFERENCES = 5;
 const WATCH_FILE = "watch.json";
 const REFRESH_DAYS = 7;
+// What the person changed or said about past scripts, one line each, kept by the agent: their taste, which no analysis has.
+const TASTE_FILE = "TASTE.md";
+const SCRIPT_STOP = "Stop at the script, unless told to just make it: show the person the reference's link and evidence, three opening lines (one of them plain), and the whole script, and say which parts are your guess. Ask for their version of the opening and any line that doesn't sound like them; \"go\" accepts it. Then add one line for each thing they changed, with the reason if they gave one, to";
 const MIN_ENGAGEMENT = 0.02;
 
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
@@ -93,7 +97,7 @@ ${list(editingStyles())}
 - hook.agree: what the parts all point at. hook.formula: the spoken line with its subject taken out, as a fill-in pattern: "[Thing you own] is quietly costing you [amount]".
 - script.strategy: why the order of the argument holds attention. script.beats: each beat's role, its start in seconds, and what it does. Say what a beat does, never its words.
 - visuals, motion, captions, voice, music, effects: one or two concrete sentences each. Say "not heard" for sound you cannot judge from what you have.
-- why_it_may_work: guesses, the strongest first. One video proves nothing.
+- why_it_may_work: guesses, the strongest first, each tied to something you can point at (source.evidence when there is some, else a moment in the video). A person who watches it judges this better than you: say what to look at, not what it means.
 - borrow: the choices worth repeating with another subject. leave: what belongs to this creator (their face, catchphrase, story, brand or claims).
 `;
 }
@@ -128,6 +132,25 @@ async function videoInfo(url) {
   const handle = String(info.webpage_url ?? "").match(/\/@([\w.-]+)/)?.[1] ?? [info.uploader_id, info.channel].find((name) => name && !/^\d+$/.test(name))?.replace(/^@/, "");
   const metrics = Object.fromEntries(Object.entries({ views: info.view_count, likes: info.like_count, comments: info.comment_count, shares: info.repost_count }).filter(([, value]) => Number.isFinite(value)));
   return { id: String(info.id), platform: String(info.extractor_key ?? "").toLowerCase(), account: handle ?? info.uploader ?? null, caption: info.description || info.title || "", posted_at: info.timestamp ? new Date(info.timestamp * 1000).toISOString() : null, metrics };
+}
+
+/**
+ * What the numbers show about a post beside its creator's other posts: the one
+ * part of "why it did well" that is measured, not guessed. [] when there are too few.
+ */
+export function evidenceOf(row, library) {
+  const others = library.filter((post) => post.platform === row.platform && post.account === row.account && post.id !== row.id && post.metrics?.views > 0);
+  const lines = row.outlier > 0 ? [`${row.outlier.toFixed(1)} times this creator's usual views`] : [];
+  if (others.length < 5 || !(row.metrics?.views > 0)) return lines;
+  const median = (values) => { const known = values.filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b); return known.length >= 5 ? known[Math.floor(known.length / 2)] : null; };
+  for (const [label, value] of [["saves", (post) => post.metrics.saves / post.metrics.views], ["shares", (post) => post.metrics.shares / post.metrics.views], ["comments", (post) => post.metrics.comments / post.metrics.views], ["likes", (post) => post.metrics.likes / post.metrics.views]]) {
+    const ratio = value(row) / median(others.map(value));
+    if (Number.isFinite(ratio) && (ratio >= 1.5 || ratio <= 0.67)) lines.push(`${label} per view: ${ratio.toFixed(1)} times usual`);
+  }
+  const length = (post) => post.raw?.videoMeta?.duration;
+  const usual = median(others.map(length));
+  if (usual && length(row) && (length(row) / usual >= 1.5 || length(row) / usual <= 0.67)) lines.push(`${Math.round(length(row))} s long; usually ${Math.round(usual)} s`);
+  return lines;
 }
 
 async function hookSheet(file, out) {
@@ -191,7 +214,7 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
       if (keepVideo) await copyFile(video, path.join(folder, "reference.mp4"));
       doc = {
         schema: BREAKDOWN_SCHEMA, id,
-        source: { ...(link ? { url: target } : { file: path.basename(target) }), platform: info.platform ?? null, account: info.account ?? null, caption: info.caption ?? "", posted_at: info.posted_at ?? null, metrics: info.metrics ?? {}, outlier: info.outlier ?? null, ...(info.own ? { own: true } : {}) },
+        source: { ...(link ? { url: target } : { file: path.basename(target) }), platform: info.platform ?? null, account: info.account ?? null, caption: info.caption ?? "", posted_at: info.posted_at ?? null, metrics: info.metrics ?? {}, outlier: info.outlier ?? null, ...(info.own ? { own: true } : {}), ...(info.evidence?.length ? { evidence: info.evidence } : {}) },
         measured: { duration_seconds, width, height, ...pace, ...measures }, notes, transcript: lines, analysis: null
       };
       await writeJson(file, doc);
@@ -202,7 +225,7 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
   await writeFile(path.join(folder, "ANALYSE.md"), `${analysisInstructions()}\nRead ${BREAKDOWN_FILE} (transcript, measured), hook.jpg and sheet.jpg in this folder. Put the JSON object in ${BREAKDOWN_FILE} under "analysis", then run: launchclip reference check ${folder}\n`);
   if (!doc.analysis && client) {
     const image = async (name) => ({ url: `data:image/jpeg;base64,${(await readFile(path.join(folder, name))).toString("base64")}`, detail: "high" });
-    const answer = await client.runStructured({ instructions: analysisInstructions(), input: JSON.stringify({ caption: doc.source.caption, measured: doc.measured, transcript: doc.transcript }), images: await Promise.all(["hook.jpg", "sheet.jpg"].map(image)), schema: analysisSchema(), schemaName: "launchclip_breakdown", maxOutputTokens: 6000 });
+    const answer = await client.runStructured({ instructions: analysisInstructions(), input: JSON.stringify({ caption: doc.source.caption, evidence: doc.source.evidence, measured: doc.measured, transcript: doc.transcript }), images: await Promise.all(["hook.jpg", "sheet.jpg"].map(image)), schema: analysisSchema(), schemaName: "launchclip_breakdown", maxOutputTokens: 6000 });
     doc = { ...doc, analysis: answer.value };
     await writeJson(file, doc);
   }
@@ -212,6 +235,12 @@ export async function breakDown(target, { dir, row = null, client = null, keepVi
 
 // ---------------------------------------------------------------------------
 // Using a breakdown in make
+
+/** The newest lines of what the person changed in past scripts, or null. */
+export async function readTaste(root) {
+  const lines = await readFile(path.join(root, TASTE_FILE), "utf8").then((file) => file.split("\n").map((line) => line.trim()).filter(Boolean), () => []);
+  return lines.length ? lines.slice(-30).join("\n").slice(-3000) : null;
+}
 
 async function readyBreakdowns(folder) {
   const docs = [];
@@ -393,7 +422,7 @@ export async function watchNiche(name, flags = {}, io = {}) {
   winners.sort((a, b) => turn.get(a) - turn.get(b) || b.outlier - a.outlier);
   return {
     niche, creators: listed, posts: found.rows.length, warnings: found.warnings,
-    winners: winners.map((row) => ({ ...row, gained: before.has(key(row)) ? row.metrics.views - before.get(key(row)) : null })),
+    winners: winners.map((row) => ({ ...row, evidence: evidenceOf(row, library), gained: before.has(key(row)) ? row.metrics.views - before.get(key(row)) : null })),
     markReported: async (rows) => writeJson(files.watch, { checked_at: at, reported: [...reported, ...rows.map(key)] })
   };
 }
@@ -447,9 +476,10 @@ async function autoReference(flags, io) {
     ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
     : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`
       : waiting.length ? "Build on this reference now. Fill in the waiting analyses while the video renders." : "Build on this reference.";
+  const taste = await readTaste(root);
   return {
-    next, ...(refreshing.length ? { refreshing } : {}), waiting: waiting.slice(0, 3),
-    ...(doc ? { reference: { id: doc.id, summary: doc.analysis.summary, format: doc.analysis.format, editing_style: doc.analysis.editing_style, outlier: doc.source.outlier, settings: referenceSettings(doc), rules: referenceRules(doc).split("\n") } } : {}),
+    next, ...(doc ? { script_stop: `${SCRIPT_STOP} ${path.join(root, TASTE_FILE)}.` } : {}), ...(taste ? { taste: taste.split("\n") } : {}), ...(refreshing.length ? { refreshing } : {}), waiting: waiting.slice(0, 3),
+    ...(doc ? { reference: { id: doc.id, ...(doc.source.url ? { watch: doc.source.url } : {}), evidence: doc.source.evidence ?? [], guesses: doc.analysis.why_it_may_work, summary: doc.analysis.summary, format: doc.analysis.format, editing_style: doc.analysis.editing_style, outlier: doc.source.outlier, settings: referenceSettings(doc), rules: referenceRules(doc).split("\n") } } : {}),
     others: ready.filter((entry) => entry.id !== doc?.id).sort((a, b) => proof(b) - proof(a)).slice(0, 8).map((entry) => ({ id: entry.id, summary: entry.analysis.summary, format: entry.analysis.format, editing_style: entry.analysis.editing_style, outlier: entry.source.outlier, ...(entry.source.own ? { own: true } : {}) }))
   };
 }
@@ -477,7 +507,9 @@ export async function runReferenceCommand(action, target, flags = {}, io = {}) {
     const client = io.client ?? await visionClient(flags);
     const niche = nicheName(flags.niche);
     // A post the niche already follows keeps its outlier.
-    const row = withOutliers(await readJsonl(path.join(nichesDir(flags), niche, "library.jsonl"))).find((post) => post.url === target) ?? null;
+    const library = withOutliers(await readJsonl(path.join(nichesDir(flags), niche, "library.jsonl")));
+    const found = library.find((post) => post.url === target);
+    const row = found ? { ...found, evidence: evidenceOf(found, library) } : null;
     return { action, ...summary(await breakDown(target, { dir: referencesDir(niche, flags), row, client, keepVideo: Boolean(flags["keep-video"]), adapters: io.adapters })) };
   }
   if (action === "watch") {

@@ -1,9 +1,8 @@
 ## Quick path
 
-The default is **storyboard first**: a one-line prompt reaches a playable
-storyboard in the studio in about two minutes, you hand over its link and
-stop, and you render only when the person approves. Details, a worked
-storyboard and the slips that cost time:
+The default is **storyboard first**, with two stops for the person: the
+script, then a playable storyboard (about two minutes later). You render only
+on approval. Details and a worked storyboard:
 [references/storyboard-first.md](references/storyboard-first.md).
 `launchclip <command> --help` prints any command's usage.
 
@@ -28,15 +27,16 @@ rules in docs/CAROUSELS_RFC.md.
    (`launchclip layouts`; a faceless video with no footage is
    `motion-graphics`), format from the formats catalogue (a how-it-works
    prompt is a breakdown). First run
-   `launchclip reference auto --prompt "<prompt>"` and do what its `next` says
-   without asking the person: it gives a proven video to build like. A link to
-   remix: `launchclip reference add <link>`. Structure only, never its words. No style given: set `"style"` to the designed
+   `launchclip reference auto --prompt "<prompt>"` and do what its `next`
+   says: it gives a proven video to build like. A link to remix: `launchclip
+   reference add <link>`. Structure only, never its words. No style given: set `"style"` to the designed
    theme that fits ("No style given" in the style reference); a seeded
    style only when the user asks for a new look.
 3. **Script, once.** Write the narration in one pass (about 2.6 words a
    second) straight into `storyboard.json` `audio.narration.text`; never
    invent numbers or claims. Run the self-check in the script formats
-   reference (a 16-year-old at 2 s and 10 s) before the voice.
+   reference (a 16-year-old at 2 s and 10 s). **Then the script stop**
+   (storyboard-first reference): people write better openings than you.
 4. **Voice.** `launchclip voice <project>` (local Kokoro, cached); set
    `format.duration` to the take plus a short tail.
 5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a

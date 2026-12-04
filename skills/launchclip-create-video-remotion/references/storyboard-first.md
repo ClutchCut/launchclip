@@ -30,6 +30,29 @@ compound interest works" (motion-graphics, Kokoro voice, synth bed):
 Storyboard in 1m 24s from the prompt in that run. `launchclip timings
 <project>` prints it; the studio shows it beside the video.
 
+## The script stop
+
+You gather evidence well. You are weak at two things, so the person does them:
+writing lines that hold a stranger, and seeing why a video worked. Before the
+voice, send one short message and end your turn:
+
+- the reference's link, to watch, with its `evidence` (measured) and your
+  `guesses` (marked as guesses)
+- three openings that differ in kind, not wording; one plain
+- the whole script, with the lines you are least sure of marked
+
+Then one question: "Which opening, and what would you say differently? Or say
+go." Never ask for more than that. Use their words as they wrote them, then
+run `launchclip timings <project> --mark start` again, so the clock leaves out
+their reading.
+
+Add a line to `niches/TASTE.md` for each thing they changed: the old line, the
+new one, and their reason if they gave one. `reference auto` gives it back as
+`taste`: write that way the first time. No reference yet? Send the openings and
+script anyway.
+
+**Skip the stop** when they said "just make it" or there is no one to answer.
+
 ## Picking fast
 
 - **Editing style**: the prompt names it or implies it (`launchclip layouts`

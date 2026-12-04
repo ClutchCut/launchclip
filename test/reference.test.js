@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { chooseEditingStyle } from "../src/editing_style.js";
-import { breakdownProblems, gapFindings, referenceGaps, referenceRules, referenceSettings, refreshStale, resolveReference, runReferenceCommand, speechFacts } from "../src/reference.js";
+import { breakdownProblems, evidenceOf, gapFindings, referenceGaps, referenceRules, referenceSettings, refreshStale, resolveReference, runReferenceCommand, speechFacts } from "../src/reference.js";
 import { discover } from "../src/scoring/discover.js";
 import { runMake } from "../src/make/index.js";
 import { PROMPT, assetsDir, fakeFinish, fakeInventory, fakeModel } from "./helpers/make_fakes.js";
@@ -125,6 +125,8 @@ test("make --reference steers the script, the storyboard and the critic, and a r
   t.after(() => rm(assets, { recursive: true, force: true }));
   const file = path.join(cwd, "BREAKDOWN.json");
   await writeFile(file, JSON.stringify(doc()));
+  await mkdir(path.join(cwd, "niches"));
+  await writeFile(path.join(cwd, "niches", "TASTE.md"), "- never say seamless");
   const criticCalls = [];
   const run = async () => {
     const { calls, model } = fakeModel({ vision: true });
@@ -135,6 +137,7 @@ test("make --reference steers the script, the storyboard and the critic, and a r
   };
   const { report, calls } = await run();
   for (const name of ["launchclip_make_script", "launchclip_storyboard"]) assert.match(calls.find((call) => call.schemaName === name).input, /Nobody \[does the thing\]/, name);
+  assert.match(calls.find((call) => call.schemaName === "launchclip_make_script").input, /never say seamless/);
   assert.equal(report.options.pace, "fast");
   assert.equal(report.editing_style.id, "motion-graphics");
   assert.match(criticCalls[0].rules, /Build this video the way a proven one was built/);
@@ -160,7 +163,11 @@ test("auto: an agent is told to find creators, then analyse, then build; creator
   const made = JSON.parse(await readFile(file, "utf8"));
   assert.equal(made.source.own, true);
   await writeFile(file, JSON.stringify({ ...made, analysis: ANALYSIS }));
-  assert.equal((await auto()).reference.format, "listicle");
+  await writeFile(path.join(dir, "TASTE.md"), "- \"Unlock growth\" → \"Get more calls\"\n");
+  const ready = await auto();
+  assert.equal(ready.reference.format, "listicle");
+  assert.match(ready.script_stop, /Stop at the script, unless told to just make it/);
+  assert.deepEqual(ready.taste, ["- \"Unlock growth\" → \"Get more calls\""]);
   assert.deepEqual(started, []);
   const later = new Date("2026-12-13T00:00:00Z");
   await auto(later);
@@ -178,4 +185,11 @@ test("auto prefers what worked for your own account, and drawn videos when nothi
   for (let i = 0; i < 6; i += 1) assert.equal((await resolveReference("auto", { dir, prompt: `${i}`, footage: false })).id, "drawn");
   for (let i = 0; i < 5; i += 1) await save({ ...doc(`own${i}`, 30), source: { metrics: {}, outlier: 30, own: true } });
   for (let i = 0; i < 12; i += 1) assert.match((await resolveReference("auto", { dir, prompt: `${i}` })).id, /^own/);
+});
+
+test("evidence is how a post's numbers differ from its creator's others", () => {
+  const post = (id, saves, duration) => ({ platform: "tiktok", account: "a", id, metrics: { views: 100, likes: 10, saves }, raw: { videoMeta: { duration } } });
+  const library = ["1", "2", "3", "4", "5"].map((id) => post(id, 2, 60));
+  assert.deepEqual(evidenceOf({ ...post("hit", 6, 20), outlier: 4 }, library), ["4.0 times this creator's usual views", "saves per view: 3.0 times usual", "20 s long; usually 60 s"]);
+  assert.deepEqual(evidenceOf({ ...post("hit", 6, 20), outlier: null }, library.slice(2)), []);
 });

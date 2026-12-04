@@ -33,7 +33,7 @@ import { profileForStory, resolveProfile } from "../profile_store.js";
 import { chooseEditingStyle, editingStyleProfile, lookNames, recentLooks } from "../editing_style.js";
 import { promptSettings } from "../format_card.js";
 import { measureReference } from "../cadence_measures.js";
-import { gapFindings, referenceGaps, referenceRules, referenceSettings, refreshStale, resolveReference } from "../reference.js";
+import { gapFindings, referenceGaps, referenceRules, referenceSettings, readTaste, refreshStale, resolveReference } from "../reference.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { asksForNewLook, pickTheme } from "../theme_pick.js";
@@ -193,6 +193,8 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE ?? "auto";
   const nichesFolder = env.LAUNCHCLIP_NICHES ?? path.join(cwd, "niches");
   const begun = Object.keys(previousState).length > 0;
+  // The person's own edits to past scripts; a re-run keeps the ones it started with, so an approved script is not rewritten.
+  const taste = begun ? previousState.taste ?? null : await readTaste(nichesFolder);
   const reference = wanted === "none" ? null
     : previousState.reference?.given === wanted ? previousState.reference.doc
       : wanted === "auto" && begun ? null
@@ -241,11 +243,11 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     started_at: clock()
   };
   const say = (line) => { report.notices.push(line); notice(line); };
-  const state = { ...previousState, assets_dir: assetsDir, reference: reference ? { given: wanted, doc: reference } : undefined };
+  const state = { ...previousState, assets_dir: assetsDir, ...(taste ? { taste } : {}), reference: reference ? { given: wanted, doc: reference } : undefined };
   if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
-  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference };
+  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference, taste };
   // A milestone is the first time something is ready in this run, in seconds from its start.
   const milestones = {};
   ctx.mark = (name) => { milestones[`${name}_seconds`] ??= round1((now() - started) / 1000); return milestones[`${name}_seconds`]; };
@@ -3007,10 +3009,10 @@ export function assetErrors(story, allowed, { shots = false } = {}) {
   return [...new Set(errors)].slice(0, 12);
 }
 
-/** The collection's RULES.md text (options.rules), trimmed, then the reference's structure; null with neither. */
+/** The collection's RULES.md text (options.rules), trimmed, then the person's past edits and the reference's structure; null with none. */
 function rulesText(ctx) {
   const rules = String(ctx.options.rules ?? "").trim().slice(0, 8000);
-  return [rules, ctx.reference && `Reference (the rules above and the brief win over it):\n${referenceRules(ctx.reference, { sameStyle: sameStyleAsReference(ctx) })}`].filter(Boolean).join("\n\n").slice(0, 8000) || null;
+  return [rules, ctx.taste && `What this person changed in past scripts (write it their way the first time):\n${ctx.taste}`, ctx.reference && `Reference (the rules above and the brief win over it):\n${referenceRules(ctx.reference, { sameStyle: sameStyleAsReference(ctx) })}`].filter(Boolean).join("\n\n").slice(0, 8000) || null;
 }
 
 async function notesText(ctx) {

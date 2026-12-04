@@ -6,6 +6,13 @@ LaunchClip can follow creators, find the posts that beat their normal, take one 
 
 You don't have to do anything. Ask your agent for a video as usual. The first time, it finds creators who do well in your subject and breaks down their winners (two or three minutes). After that every video is built on one that worked, and the creators are checked again in the background once a week, free.
 
+You are asked for two things, because you are better at them than an AI:
+
+1. **The script.** You get a link to the video it is built on, what the numbers show about it (saves, shares and length beside that creator's usual), the AI's guesses, three openings and the script. Change what doesn't sound like you, or say "go". Your changes are remembered in `niches/TASTE.md` and used in the next script.
+2. **The storyboard.** Play it, note anything wrong, and approve the render.
+
+Say "just make it" to skip both. `launchclip make` never stops for the script.
+
 Two things help if you feel like saying them:
 
 - "Make my version of `<link>`" builds on that video.
