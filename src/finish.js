@@ -1233,6 +1233,13 @@ const STAGES = [
       if (!validation.ok) throw new Error(`storyboard is invalid:\n- ${validation.errors.join("\n- ")}`);
       ctx.warnings.push(...validation.warnings);
       ctx.words = await loadWords(ctx.project, ctx.copy);
+      // The script and the real take, before anything renders. Dialogue pauses are written on purpose.
+      const narration = ctx.copy.audio?.narration;
+      if (!Array.isArray(narration?.lines)) {
+        const { narrationTextNotes, takePauses } = await import("./voice/narration_check.js");
+        const notes = narration?.text ? await narrationTextNotes({ ...narration, provider: String(ctx.options.voice ?? narration.provider ?? DEFAULT_VOICE_PROVIDER).toLowerCase() }) : [];
+        ctx.warnings.push(...[...notes, ...takePauses(ctx.words ?? []).notes].map((note) => `voice: ${note}`));
+      }
       ctx.beats = await readOptionalJson(path.join(ctx.project, "BEATS.json"));
       if (!ctx.beats && JSON.stringify(ctx.copy.scenes ?? []).includes("beat:")) {
         // The music (and its BEATS.json) is made in the sound stage; until then

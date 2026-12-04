@@ -10,6 +10,7 @@ import path from "node:path";
 import { isScreenplay } from "@launchclip/core/screenplay.mjs";
 import { resolveProfile } from "./profile_store.js";
 import { checkScreenplay, checkScript } from "./script_check.js";
+import { wordsToHear } from "./voice/narration_check.js";
 
 /** The profile whose problem_lands_seconds a screenplay is held to, unless --profile names another. */
 export const SCREENPLAY_PROFILE = "story-characters";
@@ -51,6 +52,9 @@ export async function runScriptCheck(file, flags = {}) {
     return { ...report, source: String(file), input: input.kind, brief_files: briefFiles, profile: profile?.id ?? null };
   }
   const report = checkScript({ ...options, narration: input.narration, points: input.points });
+  for (const { word, says, sentence } of await wordsToHear({ text: input.narration, ...input.voice })) {
+    report.warnings.push({ id: "say-as", message: says ? `"${word}" will be said ${says} in: ${sentence.trim()}` : `Listen for how the voice says "${word}" in: ${sentence.trim()}`, fix: "If it is wrong, reword the line or respell the word in audio.narration.pronunciation." });
+  }
   return { ...report, source: String(file), input: input.kind, brief_files: briefFiles };
 }
 
@@ -62,7 +66,8 @@ export function parseScriptFile(file, text) {
   const narration = value?.audio?.narration;
   if (narration && (narration.text || Array.isArray(narration.lines))) {
     const spoken = narration.text ?? narration.lines.map((line) => line.text).join(" ");
-    return { kind: "storyboard", narration: spoken, duration: positive(value.format?.duration) };
+    const voice = { ...(narration.provider ? { provider: narration.provider } : {}), ...(narration.pronunciation ? { pronunciation: narration.pronunciation } : {}) };
+    return { kind: "storyboard", narration: spoken, duration: positive(value.format?.duration), ...(Object.keys(voice).length ? { voice } : {}) };
   }
   if (isScreenplay(value)) {
     const plan = value.plan && typeof value.plan === "object" ? value.plan : null;

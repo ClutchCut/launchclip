@@ -49,7 +49,7 @@
 //   point-fact        a point whose fact is only a category word
 //                     (CATEGORY_WORDS: "the cheapest option"), or a list of
 //                     options in the script with no points declared at all
-//   mean-sentence, reading-grade, additive-transitions, brand-first,
+//   mean-sentence, choppy, reading-grade, additive-transitions, brand-first,
 //   superlative, numbers-per-sentence, number-precision, hook-payoff,
 //   wpm-band, no-brief, no-duration, hedge (one hedge in a short video),
 //   open-loop (a short video over 30 s promises no later payoff in its first
@@ -96,8 +96,10 @@ export const WPM_BANDS = Object.freeze({
 export const PACE_BANDS = Object.freeze({ fast: Object.freeze([190, 252]), calm: Object.freeze([115, 150]) });
 // Hook (first sentence) budget in words, and the mean sentence budget.
 export const HOOK_WORDS = Object.freeze({ "short-form": 12, promo: 12, explainer: 12, "data-explainer": 12, story: 15, "long-form": 15 });
-export const MEAN_SENTENCE_WORDS = Object.freeze({ "short-form": 10, promo: 15, explainer: 15, "data-explainer": 15, story: 15, "long-form": 15 });
+export const MEAN_SENTENCE_WORDS = Object.freeze({ "short-form": 15, promo: 15, explainer: 15, "data-explainer": 15, story: 15, "long-form": 15 });
 export const SENTENCE_MAX_WORDS = 25;
+/** Narrations averaging about 6 words a sentence were about 20% silence; about 15 words, under 10%. */
+export const CHOPPY_MEAN_WORDS = 8;
 // CTAs belong in the final quarter (long-form may add one soft CTA after 15%).
 export const CTA_FINAL_SHARE = 0.25;
 export const GRADE_LIMITS = Object.freeze({ consumer: 7, b2b: 9 });
@@ -310,6 +312,8 @@ export function checkScript(input = {}) {
   const meanWords = round1(words / sentences.length);
   const meanMax = limits.meanSentenceWords ?? MEAN_SENTENCE_WORDS[format];
   if (meanWords > meanMax) add(warnings, "mean-sentence", `Sentences average ${meanWords} words; the ${format} budget is ${meanMax}.`, "Split the longest sentences; each should carry one idea and own one scene.");
+  const choppy = choppyFinding(narration);
+  if (choppy) add(warnings, "choppy", choppy.message, choppy.fix);
 
   // --- Substance (hard, derived): a named list has to be explained.
   for (const sentence of sentences) {
@@ -524,9 +528,17 @@ export function checkScreenplay(input = {}) {
     return line ? { ...item, line: line.id, speaker: line.speaker } : item;
   };
   const errors = [...contract.errors, ...report.errors.filter((item) => hasCta || item.id !== "cta-missing").map(lineOf)];
-  // The contract already reports a missing target length.
-  const warnings = [...contract.warnings, ...report.warnings.filter((item) => item.id !== "no-duration").map(lineOf)];
+  // The contract already reports a missing target length, and dialogue is naturally short.
+  const warnings = [...contract.warnings, ...report.warnings.filter((item) => item.id !== "no-duration" && item.id !== "choppy").map(lineOf)];
   return { schema_version: SCRIPT_CHECK_VERSION, ok: errors.length === 0, errors, warnings, stats: { ...report.stats, screenplay: contract.stats }, narration: screenplayNarration(play) };
+}
+
+/** A voice stops at every full stop, so a run of tiny sentences sounds halting. → {message, fix} or null */
+export function choppyFinding(text) {
+  const counts = splitSentences(text).map((sentence) => countWords(sentence.text));
+  const mean = counts.reduce((sum, count) => sum + count, 0) / Math.max(1, counts.length);
+  if (counts.length < 6 || mean >= CHOPPY_MEAN_WORDS) return null;
+  return { message: `The ${counts.length} sentences average ${round1(mean)} words, and the voice stops at each full stop.`, fix: "Join related sentences with \"so\", \"but\", \"because\" or a comma; keep short ones for emphasis." };
 }
 
 /** The errors as a numbered list a model can act on (the make repair pass). */

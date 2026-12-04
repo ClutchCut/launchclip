@@ -120,7 +120,7 @@ test("the plan and rule lines carry the format, goal, awareness, budget and the 
   assert.match(text, /2\. loop — Open loop/);
   assert.match(text, /4\. rehook — Pattern interrupt/);
   const rules = scriptRuleLines(plan).join("\n");
-  assert.match(rules, /4–10 words/);
+  assert.match(rules, /mostly 10–20 words/);
   assert.match(rules, /"but", "so" or "therefore", never "and then"/);
   assert.match(rules, /4 in 10/);
   assert.match(rules, /Never invent facts/);
