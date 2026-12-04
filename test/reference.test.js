@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { chooseEditingStyle } from "../src/editing_style.js";
-import { breakdownProblems, gapFindings, referenceGaps, referenceRules, referenceSettings, resolveReference, runReferenceCommand, speechFacts } from "../src/reference.js";
+import { breakdownProblems, gapFindings, referenceGaps, referenceRules, referenceSettings, refreshStale, resolveReference, runReferenceCommand, speechFacts } from "../src/reference.js";
 import { discover } from "../src/scoring/discover.js";
 import { runMake } from "../src/make/index.js";
 import { PROMPT, assetsDir, fakeFinish, fakeInventory, fakeModel } from "./helpers/make_fakes.js";
@@ -91,6 +91,13 @@ test("watching keeps view history and reports a winner once", async (t) => {
   assert.equal((await readFile(path.join(dir, "hooks", "views.jsonl"), "utf8")).trim().split("\n").length, 16);
 });
 
+test("each creator's best winner comes before anyone's second", async (t) => {
+  const row = (account, id, views) => ({ platform: "tiktok", id: `${account}${id}`, account, url: `https://example.com/${account}${id}`, posted_at: "2026-11-01T00:00:00Z", metrics: { views } });
+  const rows = ["spiky", "steady"].flatMap((account) => Array.from({ length: 8 }, (_, i) => row(account, i, i > 1 ? 100 : account === "spiky" ? 2000 - i : 300 - i)));
+  const { winners } = await runReferenceCommand("watch", "hooks", { dir: await temp(t), accounts: "spiky,steady", top: 2 }, { discover: async () => ({ rows, warnings: [] }), adapters: adapters() });
+  assert.deepEqual(winners.map((winner) => winner.account), ["spiky", "steady"]);
+});
+
 test("a YouTube channel's Shorts are listed free, and only by name", async () => {
   const exec = async (args) => { assert.match(args.at(-1), /youtube\.com\/@some-one\/shorts$/); return JSON.stringify({ entries: [{ id: "a", title: "One", view_count: 5, url: "https://www.youtube.com/shorts/a" }] }); };
   const found = await discover({ keywords: ["x"], platform: "youtube", accounts: ["@some-one"], free: true, exec });
@@ -135,4 +142,40 @@ test("make --reference steers the script, the storyboard and the critic, and a r
   assert.equal(report.reference.gaps.length, 1);
   await rm(file);
   assert.equal((await run()).report.reference.id, "one");
+});
+
+test("auto: an agent is told to find creators, then analyse, then build; creators are listed again weekly", async (t) => {
+  const dir = await temp(t);
+  const started = [];
+  const now = new Date("2026-12-05T00:00:00Z");
+  const auto = (at = now) => runReferenceCommand("auto", null, { dir }, { now: at, start: (name) => started.push(name) });
+  assert.match((await auto()).next, /Find 5 to 8/);
+  const rows = Array.from({ length: 8 }, (_, i) => ({ platform: "tiktok", id: String(i), account: "me", url: `https://example.com/${i}`, posted_at: "2026-11-01T00:00:00Z", metrics: { views: i ? 100 : 1000 } }));
+  const calls = [];
+  await runReferenceCommand("watch", "hooks", { dir, mine: "@me", accounts: "youtube:other,instagram:paid", free: true }, { now, adapters: adapters(), discover: async (args) => { calls.push([args.platform, args.accounts, args.free]); return { rows: args.platform === "tiktok" ? rows : [], warnings: [] }; } });
+  assert.deepEqual(calls.sort(), [["tiktok", ["me"], true], ["youtube", ["other"], true]]);
+  const waiting = await auto();
+  assert.match(waiting.next, /Fill in/);
+  const file = path.join(waiting.waiting[0], "BREAKDOWN.json");
+  const made = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(made.source.own, true);
+  await writeFile(file, JSON.stringify({ ...made, analysis: ANALYSIS }));
+  assert.equal((await auto()).reference.format, "listicle");
+  assert.deepEqual(started, []);
+  const later = new Date("2026-12-13T00:00:00Z");
+  await auto(later);
+  await auto(later);
+  assert.deepEqual(started, ["hooks"]);
+  assert.deepEqual(await refreshStale(path.join(dir, "none")), []);
+});
+
+test("auto prefers what worked for your own account, and drawn videos when nothing is filmed", async (t) => {
+  const dir = await temp(t);
+  const save = async (entry) => { await mkdir(path.join(dir, "hooks", "references", entry.id), { recursive: true }); await writeFile(path.join(dir, "hooks", "references", entry.id, "BREAKDOWN.json"), JSON.stringify(entry)); };
+  assert.equal(await resolveReference("auto", { dir }), null);
+  const talking = { ...doc("talking", 50), analysis: { ...ANALYSIS, editing_style: "talking-head" } };
+  for (const entry of [talking, doc("drawn", 2)]) await save(entry);
+  for (let i = 0; i < 6; i += 1) assert.equal((await resolveReference("auto", { dir, prompt: `${i}`, footage: false })).id, "drawn");
+  for (let i = 0; i < 5; i += 1) await save({ ...doc(`own${i}`, 30), source: { metrics: {}, outlier: 30, own: true } });
+  for (let i = 0; i < 12; i += 1) assert.match((await resolveReference("auto", { dir, prompt: `${i}` })).id, /^own/);
 });

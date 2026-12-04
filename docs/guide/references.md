@@ -2,15 +2,26 @@
 
 LaunchClip can follow creators, find the posts that beat their normal, take one apart, and make your own version with the same structure. It needs `yt-dlp`, `ffmpeg` and local Whisper. Nothing here is charged unless you use Apify or `--model`.
 
+## The short version
+
+You don't have to do anything. Ask your agent for a video as usual. The first time, it finds creators who do well in your subject and breaks down their winners (two or three minutes). After that every video is built on one that worked, and the creators are checked again in the background once a week, free.
+
+Two things help if you feel like saying them:
+
+- "Make my version of `<link>`" builds on that video.
+- "My TikTok is @name" counts what worked for your own audience double.
+
+`--reference none` turns it off for one video, `LAUNCHCLIP_REFERENCE=none` for all of them. The rest of this page is for doing it by hand.
+
 ## Follow creators
 
 ```bash
-launchclip reference watch fitness --accounts creator_one,creator_two --free
+launchclip reference watch fitness --accounts creator_one,youtube:creator_two --mine my_account
 ```
 
-Run it again whenever you like (a weekly schedule works). It lists the creators' newest posts, keeps each post's views by date in `niches/fitness/views.jsonl`, and breaks down the new winners: posts with at least twice the account's usual views. The first run needs `--accounts`; later runs remember them. They can come from any niche.
+It lists the creators' newest posts, keeps each post's views by date in `niches/fitness/views.jsonl`, and breaks down the new winners: posts with at least twice the account's usual views. The first run needs `--accounts`; later runs remember them. They can come from any niche.
 
-`--free` covers TikTok and YouTube Shorts (`--platform youtube`). Instagram goes through Apify, which charges and needs a token.
+TikTok and YouTube Shorts are listed free. Instagram goes through Apify, which charges and needs a token; `--free` leaves it out.
 
 ## Break down one video
 
@@ -34,7 +45,7 @@ With `--model provider:model` a vision model writes the analysis. Without one, y
 launchclip make "Why warm-ups matter for runners" --reference fitness
 ```
 
-`--reference` takes a breakdown's folder, or a niche's name to use one of its five best. Set `LAUNCHCLIP_REFERENCE=fitness` to build every video this way; `--reference none` turns it off for one. Your own flags, rules and prompt win over the reference.
+`--reference` takes a breakdown's folder, or a niche's name to use one of its five best. Left out, `make` picks one of the best from every niche you follow. Your own flags, rules and prompt win over the reference.
 
 The reference sets the format, the pace and the editing style when your video can carry it, and guides the script, storyboard and sound. When both videos share an editing style, the render is measured against the reference, and the critic sees the gaps and can send the video back for repair. Find them in `MAKE.json` under `reference.gaps`, or compare any video yourself:
 

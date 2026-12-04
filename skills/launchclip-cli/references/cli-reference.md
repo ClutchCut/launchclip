@@ -1357,6 +1357,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip skeletons choose "<prompt>" [--medium motion|character|footage|demo] [--aspect 9:16] [--duration 30] [--skeleton <id>|auto|none] # the skeleton make would pick for a brief, and why
   ```
 
+- `reference auto`: What an agent runs before every video: prints the reference to build on with its rules, the others to choose from, and what is left to do. Lists the followed creators again in the background once a week, free.
+
+  ```text
+  launchclip reference auto [--prompt "..."]         # the proven video to build the next one on
+  ```
+
 - `reference add`: Break one video down into niches/<niche>/references/<id>/: measured pace, transcript, a sheet of its first three seconds and of the whole video. With --model a vision model fills in the analysis (hook, script strategy, format, editing style, sound); without it, an agent does, from ANALYSE.md. The video is deleted unless --keep-video.
 
   ```text
@@ -1369,10 +1375,10 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip reference check <breakdown|niche> [--prompt "..."]
   ```
 
-- `reference watch`: List the niche's creators again, keep each post's views by date, and break down the new posts doing at least twice their account's normal (the best --top, 5 by default). --free lists TikTok and YouTube channels with yt-dlp; without it Apify is charged.
+- `reference watch`: List the niche's creators again, keep each post's views by date, and break down the new posts doing at least twice their account's normal (the best --top, 5 by default). TikTok and YouTube are listed free with yt-dlp; Instagram is charged by Apify, and --free leaves it out. --mine names the person's own accounts: what worked there counts double.
 
   ```text
-  launchclip reference watch <niche> [--accounts <name,name>] [--platform tiktok|instagram|youtube] [--free] [--per-creator <n>] [--days <n>] [--top <n>] [--model provider:model] # new winners from the creators you follow
+  launchclip reference watch <niche> [--accounts <name,youtube:name>] [--mine <name>] [--platform tiktok|instagram|youtube] [--free] [--per-creator <n>] [--days <n>] [--top <n>] [--model provider:model] # new winners from the creators you follow
   ```
 
 - `reference compare`: Measure a video against a breakdown and list where it differs, widest first.

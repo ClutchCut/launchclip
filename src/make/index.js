@@ -33,7 +33,7 @@ import { profileForStory, resolveProfile } from "../profile_store.js";
 import { chooseEditingStyle, editingStyleProfile, lookNames, recentLooks } from "../editing_style.js";
 import { promptSettings } from "../format_card.js";
 import { measureReference } from "../cadence_measures.js";
-import { gapFindings, referenceGaps, referenceRules, referenceSettings, resolveReference } from "../reference.js";
+import { gapFindings, referenceGaps, referenceRules, referenceSettings, refreshStale, resolveReference } from "../reference.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { asksForNewLook, pickTheme } from "../theme_pick.js";
@@ -189,10 +189,15 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const project = path.resolve(options.out || !library ? cwd : library.storage.projects, options.out ?? `launchclip-${slugify(text)}`);
   const previousState = await readJson(path.join(project, MAKE_PATHS.state)) ?? {};
   // --reference (or LAUNCHCLIP_REFERENCE): the video that did well this one is built on. A re-run keeps the one it started with.
-  const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE;
-  const reference = !wanted || wanted === "none" ? null
+  // Left unset it is "auto": one of the best breakdowns there are, or none. A project begun without one stays without.
+  const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE ?? "auto";
+  const nichesFolder = env.LAUNCHCLIP_NICHES ?? path.join(cwd, "niches");
+  const begun = Object.keys(previousState).length > 0;
+  const reference = wanted === "none" ? null
     : previousState.reference?.given === wanted ? previousState.reference.doc
-      : await resolveReference(wanted, { prompt: text, dir: env.LAUNCHCLIP_NICHES });
+      : wanted === "auto" && begun ? null
+        : await resolveReference(wanted, { prompt: text, dir: nichesFolder, footage: Boolean(options.assets) });
+  if (wanted !== "none") await refreshStale(nichesFolder, adapters.refreshReferences).catch(() => {});
   if (reference) {
     const { pace, ...structure } = referenceSettings(reference);
     // One structure only: a format or skeleton already chosen keeps its own.
@@ -217,7 +222,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
-    options: { ...(reference ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
+    options: { ...(reference && wanted !== "auto" ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
     model: null,
     model_access: null,
     routing: null,
@@ -237,6 +242,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   };
   const say = (line) => { report.notices.push(line); notice(line); };
   const state = { ...previousState, assets_dir: assetsDir, reference: reference ? { given: wanted, doc: reference } : undefined };
+  if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
   const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference };

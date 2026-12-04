@@ -28,6 +28,7 @@ Open your agent in `~/launchclip-videos` and ask. Drag a file into the chat when
 |---|---|
 | Get ideas | `give me 10 video ideas about my business` |
 | Make a video | `make a 30-second faceless video about <topic>` |
+| Remix a video that did well | `make my version of <link>` |
 | Edit your footage | `make a 45-second Short from this video` |
 | Film a batch | `help me film three short videos about <topic>` |
 | Make a carousel | `make a 6-slide carousel about <topic>` |

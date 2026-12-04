@@ -27,11 +27,10 @@ rules in docs/CAROUSELS_RFC.md.
    tournament is for long-form or when asked). Editing style from the prompt
    (`launchclip layouts`; a faceless video with no footage is
    `motion-graphics`), format from the formats catalogue (a how-it-works
-   prompt is a breakdown). If the user names a video or creators to learn from,
-   or `niches/<name>/references` has breakdowns, build on one:
-   `launchclip reference check <niche> --prompt "<prompt>"` prints its format,
-   pace and rules (`reference add <link>` breaks down a new one; you fill in the
-   analysis). Take its structure, never its words. No style given: set `"style"` to the designed
+   prompt is a breakdown). First run
+   `launchclip reference auto --prompt "<prompt>"` and do what its `next` says
+   without asking the person: it gives a proven video to build like. A link to
+   remix: `launchclip reference add <link>`. Structure only, never its words. No style given: set `"style"` to the designed
    theme that fits ("No style given" in the style reference); a seeded
    style only when the user asks for a new look.
 3. **Script, once.** Write the narration in one pass (about 2.6 words a
