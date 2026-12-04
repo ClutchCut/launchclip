@@ -29,6 +29,7 @@ import { ambienceSpec } from '@launchclip/core/sound/ambience.mjs';
 import { genreBed } from '@launchclip/core/sound/music.mjs';
 import { assignZones, mixNotes, sampleCredits, sampledPlan } from '@launchclip/core/sound/sampler.mjs';
 import { installedInstruments, instrumentsDir, loadZone } from '../music/samples.js';
+import { graphFileOption } from './build-mix.mjs';
 
 const run = promisify(execFile);
 
@@ -339,7 +340,7 @@ async function ffmpeg(args) {
       const rewritten = await portableGraph(graph);
       if (rewritten !== graph) await writeFile(arg, rewritten);
     }
-    return arg;
+    return arg === '-filter_complex_script' ? graphFileOption() : arg;
   }));
   try {
     await run('ffmpeg', ffmpegArgs(portable), { maxBuffer: 1 << 26 });
