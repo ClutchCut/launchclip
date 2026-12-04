@@ -39,7 +39,7 @@ export function assessCinematicReadiness({ concepts, story, narration, plan, ver
       blockers.push(blocker(`motion-${category}-${index + 1}`, "motion", String(finding.message ?? `Structural motion gate failed: ${category}.`)));
       continue;
     }
-    // A still span carries its time range and a suggested fix (zoom-kick,
+    // A still span carries its time range and a suggested fix (push,
     // drift, whip, dot-wipe or new visual; src/render_motion_analysis.js).
     const span = category === "stillness" && Number.isFinite(Number(finding.start_seconds)) && Number(finding.end_seconds) > Number(finding.start_seconds);
     repairFindings.push(qualityFinding({
@@ -134,7 +134,7 @@ function qualityFinding({ id, severity, category, repairScope, shotIds = [], evi
 }
 
 function motionInstruction(category, message) {
-  if (category === "stillness") return `Keep the picture moving: give every hold a camera move (zoom-kick, drift), carry holds before cuts with a whip or dot-wipe, and add a new visual to long holds. ${message ?? ""}`.trim();
+  if (category === "stillness") return `Keep the picture moving: give every hold a camera move with a reason (push, drift), not a regular zoom kick, carry holds before cuts with a whip or dot-wipe, and add a new visual to long holds. ${message ?? ""}`.trim();
   if (category === "hook") return "Replan the opening so multiple meaningful visual changes land inside the hook window and directly express the spoken promise.";
   if (category === "editing") return "Replan sequence boundaries and internal developments to remove inactive gaps without turning the film into a slideshow.";
   return `Replan material object, camera, and transition developments to resolve this measured motion failure: ${message ?? category}.`;

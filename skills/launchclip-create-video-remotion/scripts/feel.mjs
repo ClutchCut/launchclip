@@ -15,10 +15,10 @@
 //     breathing scale between scale[0] and scale[1], periods in period[]
 //     seconds, never revealing an edge (scale[0] is the overscan the drift
 //     needs). World mode keeps its own drift instead;
-//   - zoom kicks: a punch-in to ×1.05 over 0.12 s on an emphasised word or
-//     number, then an ease-out settle over 0.35 s with no overshoot; explicit
+//   - zoom kicks: a punch-in to ×1.05 over 0.12 s on an emphasised
+//     word, then an ease-out settle over 0.35 s with no overshoot; explicit
 //     ones from camera.kicks, plus automatic ones (kicks: "auto") at most one
-//     per `gap` seconds and never during another camera move; a kick is
+//     per 6 s (KICK.apart) and never during another camera move; a kick is
 //     reduced when a bigger one would push the content area out of frame;
 //   - settles: the grammar's entrance and emphasis eases become
 //     springEase(spring) (motion.mjs), over the base grammar (snappy unless
@@ -48,7 +48,7 @@ export const FEEL_NAMES = Object.freeze(['kinetic', 'snap', 'steady']);
 export const FEELS = Object.freeze({
   kinetic: Object.freeze({
     id: 'kinetic',
-    describe: 'Never still: an ambient camera drifts and breathes under every shot, zoom kicks punch the emphasised words, entrances settle with no overshoot, cuts whip in 0.26 s and chapters turn with a halftone dot wipe.',
+    describe: 'Never still: an ambient camera drifts and breathes under every shot, a rare zoom kick punches an emphasised word, entrances settle with no overshoot, cuts whip in 0.26 s and chapters turn with a halftone dot wipe.',
     base: 'snappy',
     // Tuned on a 52 s narrated reel: a livelier breathing than before and
     // kicks small enough that the content area stays in frame at the

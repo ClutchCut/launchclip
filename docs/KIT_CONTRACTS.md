@@ -2807,7 +2807,7 @@ One setting turns on the habits of a top faceless animated reel together:
   `ambientSteps`) that rests on a framing for `hold` (1.6–4.5 s), then moves to
   the next in `move` (0.28 s, `expo.inOut`). `hold` is at least 1.2 s:
   stepping about every second alternated wide and tight framings and read as
-  disorienting pumping. Automatic kicks are at most one per 3.5 s.
+  disorienting pumping. Automatic kicks are at most one per 6 s.
 - A profile measured with `camera_moves_per_min` also caps it at twice its p90:
   the motion gate reports a camera that reframes far more often than the
   reference.
@@ -2817,9 +2817,10 @@ One setting turns on the habits of a top faceless animated reel together:
   `(1 + o·S)/(1 + o)`, chosen so any overshoot bottoms out at exactly 1, then
   a 0.6 s relax to 1. The scale is about `origin`. Automatic kicks
   (`kicks.auto`, on by default with the feel) take emphasised caption words
-  and numbers (`captionEmphasis`: digits, overlay keywords, words named by
-  impact hits) and strong scene hits; explicit kicks go first. At most one
-  per `gap` (1.5 s), never in a busy span (`feelBusy`: track-0 transitions,
+  (`captionEmphasis`: overlay keywords, words named by impact hits) and strong
+  scene hits, at most one per 6 s (`KICK.apart`); explicit kicks go first, at
+  most one per `gap` (1.5 s). `finish` warns when explicit kicks are that
+  frequent or evenly spaced (`kickRhythmNotes`). Never in a busy span (`feelBusy`: track-0 transitions,
   the loop ending, the camera plan's moves and zooms inside a shot, padded
   0.06 s). A transition in runs from its scene's start for its `dur`; it
   never pre-rolls. A kick occupies `[at, at + 0.47 s]` (punch 0.12 s and

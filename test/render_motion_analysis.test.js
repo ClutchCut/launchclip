@@ -387,14 +387,14 @@ test("globalMotion fits pans and zooms to the moving blocks; cameraMoves merges 
   assert.equal(cameraMoves({ still_share: null }, { samples: [] }).count, null);
 });
 
-test("each still span gets a fix: zoom-kick, drift, whip, dot-wipe or new visual", () => {
-  assert.equal(suggestStillFix({ start: 1, end: 1.5, seconds: 0.5 }, []).fix, "zoom-kick");
+test("each still span gets a fix: push, drift, whip, dot-wipe or new visual", () => {
+  assert.equal(suggestStillFix({ start: 1, end: 1.5, seconds: 0.5 }, []).fix, "push");
   assert.equal(suggestStillFix({ start: 1, end: 2, seconds: 1 }, []).fix, "drift");
   assert.equal(suggestStillFix({ start: 1, end: 1.5, seconds: 0.5 }, [1.55]).fix, "whip");
   assert.equal(suggestStillFix({ start: 1, end: 2, seconds: 1 }, [2.1]).fix, "dot-wipe");
   assert.equal(suggestStillFix({ start: 1, end: 3, seconds: 2 }, [3]).fix, "new visual");
   const metrics = { cuts: [5.1], motion: { still_spans: [{ start: 1, end: 1.4, seconds: 0.4 }, { start: 4.2, end: 5.1, seconds: 0.9 }, { start: 8, end: 9, seconds: 1, closing: true }] } };
-  assert.deepEqual(worstStillSpans(metrics).map((span) => [span.start, span.fix]), [[4.2, "dot-wipe"], [1, "zoom-kick"]], "worst first, the closing hold left out");
+  assert.deepEqual(worstStillSpans(metrics).map((span) => [span.start, span.fix]), [[4.2, "dot-wipe"], [1, "push"]], "worst first, the closing hold left out");
 });
 
 function stillMetrics({ still_share, longest_still_seconds, spans = [], energy = 3 }) {
@@ -420,7 +420,7 @@ test("the motion gate fails a render that sits still and lists its worst spans w
   assert.deepEqual(summary.map((entry) => entry.measure), ["still_share", "longest_still_seconds"]);
   assert.match(summary[0].message, /46\.0% of frame pairs are near-still.*at most 10\.0%.*0:07\.67–0:08\.57 \(0\.90 s, drift\)/);
   const perSpan = result.findings.filter((entry) => entry.category === "stillness" && entry.start_seconds != null);
-  assert.deepEqual(perSpan.map((entry) => [entry.start_seconds, entry.end_seconds, entry.fix]), [[7.667, 8.567, "drift"], [19.2, 20, "dot-wipe"], [30, 30.4, "zoom-kick"]]);
+  assert.deepEqual(perSpan.map((entry) => [entry.start_seconds, entry.end_seconds, entry.fix]), [[7.667, 8.567, "drift"], [19.2, 20, "dot-wipe"], [30, 30.4, "push"]]);
   assert.ok(perSpan.every((entry) => entry.instruction && entry.severity === "major"));
   // Only the longest run over its ceiling: the spans listed are the ones over it.
   const one = evaluateMotionQuality(stillMetrics({ still_share: 0.05, longest_still_seconds: 0.9, spans }), expected);
@@ -466,7 +466,7 @@ test("still-span findings become timed repair findings the critique contract acc
   assert.equal(timed.length, 1);
   assert.deepEqual([timed[0].start_seconds, timed[0].end_seconds, timed[0].category, timed[0].repair_scope], [7.667, 8.567, "motion", "plan"]);
   assert.match(timed[0].instruction, /7\.67s and 8\.57s.*drift/);
-  assert.ok(readiness.repair_findings.some((entry) => /zoom-kick, drift/.test(entry.instruction)), "the summary finding names the fixes");
+  assert.ok(readiness.repair_findings.some((entry) => /push, drift/.test(entry.instruction)), "the summary finding names the fixes");
   const check = validateCritique({ schema_version: "launchclip.production-critique.v1", verdict: "repair", summary: "readiness", findings: readiness.repair_findings }, ["shot-1"]);
   assert.deepEqual(check.errors.filter((error) => !/schema_version/.test(error)), []);
 });

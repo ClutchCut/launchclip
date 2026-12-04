@@ -70,7 +70,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | reaction_share | share of the time a character speaks that the picture is on a listener reacting | p10 (a floor) |
 | longest_framing_seconds | longest stretch on one framing (the same set, shot size and people) | p90 (a ceiling) |
 
-The motion gate holds still_share and longest_still_seconds to the profile's p90 when it has them, else to defaults by format: motion and character stories at most 10% still and 0.6 s, product demos 25% and 1.5 s, footage-led (a talking head) only a frozen picture of 4 s. A failing render lists its worst still spans with a fix for each: zoom-kick, drift, whip, dot-wipe or new visual.
+The motion gate holds still_share and longest_still_seconds to the profile's p90 when it has them, else to defaults by format: motion and character stories at most 10% still and 0.6 s, product demos 25% and 1.5 s, footage-led (a talking head) only a frozen picture of 4 s. A failing render lists its worst still spans with a fix for each: push, drift, whip, dot-wipe or new visual.
 
 ## animated-explainer-reel
 
