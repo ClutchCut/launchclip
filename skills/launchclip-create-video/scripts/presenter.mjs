@@ -32,7 +32,7 @@ const r2 = value => Math.round(value * 100) / 100;
 const rt = value => Math.round(value * 10000) / 10000;
 
 // top: the band's top edge; head: where the crown sits (shares of the frame's height). rise and sink in seconds; turn in frames.
-export const PRESENTER = Object.freeze({top: 0.7, rise: 0.36, sink: 0.26, turn: 3, bob: 0.42, minGesture: 0.9, maxGesture: 1.9, z: Object.freeze({hyperframes: 79500, remotion: 48})});
+export const PRESENTER = Object.freeze({top: 0.7, rise: 0.36, sink: 0.26, turn: 3, bob: 0.5, minGesture: 0.9, maxGesture: 1.9, z: Object.freeze({hyperframes: 79500, remotion: 48})});
 
 // Gestures: arm and elbow angles ([left arm, left elbow, right arm, right
 // elbow], degrees outward; the left arm is the screen's left), the hands'
@@ -168,8 +168,8 @@ export function presenterTimeline(model) {
   actingOps(ops, actor);
   // It bobs as it talks, at rest between whole bobs.
   for (let t = rt(start + PRESENTER.rise); rt(t + 2 * PRESENTER.bob) <= end; t = rt(t + 2 * PRESENTER.bob)) {
-    tw(ops, `${id}-bob`, t, PRESENTER.bob, 'sine.inOut', {y: 0}, {y: 14});
-    tw(ops, `${id}-bob`, rt(t + PRESENTER.bob), PRESENTER.bob, 'sine.inOut', {y: 14}, {y: 0});
+    tw(ops, `${id}-bob`, t, PRESENTER.bob, 'sine.inOut', {y: 0}, {y: 8});
+    tw(ops, `${id}-bob`, rt(t + PRESENTER.bob), PRESENTER.bob, 'sine.inOut', {y: 8}, {y: 0});
   }
   const half = (PRESENTER.turn + 1) / 2 / fps;
   actor.states.forEach((state, i) => {
