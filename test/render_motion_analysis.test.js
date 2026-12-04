@@ -284,6 +284,23 @@ test("analyzeRenderMotion samples a portrait render on a portrait flow grid", as
   assert.match(metrics.optical_flow.velocity_units, /36-px short side/);
 });
 
+test("a long video's frames are measured as they stream, never held in memory", async () => {
+  const outputs = [
+    { stdout: JSON.stringify({ format: { duration: "210" }, streams: [{ codec_type: "video", width: 576, height: 1024, avg_frame_rate: "30/1", nb_read_frames: "6300" }] }) },
+    { stdout: metadata("lavfi.signalstats.YAVG", [0.1, 0.1]) },
+    { stdout: metadata("lavfi.scene_score", [0, 0]) }
+  ];
+  const sizes = [];
+  const metrics = await analyzeRenderMotion("/tmp/long.mp4", {}, {
+    run: async () => outputs.shift(),
+    runRaw: async () => assert.fail("a raw pass was buffered whole"),
+    streamRaw: async (command, args, frameSize, onFrame) => { sizes.push(frameSize); for (let i = 0; i < 40; i += 1) onFrame(Buffer.alloc(frameSize)); }
+  });
+  assert.deepEqual(sizes.slice(0, 3), [72 * 128, 180 * 320, 144 * 256]);
+  assert.equal(metrics.motion.still_share, 1);
+  assert.equal(metrics.optical_flow.tracked_frame_pairs, 39);
+});
+
 test("encoded portrait clips: acting registers on the flow grid, a held frame does not", { skip: mediaSkip(ffmpegMissing()) }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "launchclip-flow-"));
   try {

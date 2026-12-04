@@ -9,7 +9,9 @@ const execFileAsync = promisify(execFile);
 export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}) {
   const resolved = path.resolve(videoPath);
   const run = adapters.run ?? runCommand;
-  const runRaw = adapters.runRaw ?? (adapters.run ? adapters.run : runRawCommand);
+  const runRaw = adapters.runRaw ?? adapters.run;
+  // Every raw pass is measured frame by frame as it is decoded, so a long video never sits in memory.
+  const readFrames = adapters.streamRaw ?? (runRaw ? bufferedFrames(runRaw) : streamRawFrames);
   const probe = JSON.parse((await run("ffprobe", [
     "-v", "error", "-count_frames", "-show_entries", "format=duration,size:stream=index,codec_type,width,height,avg_frame_rate,r_frame_rate,nb_frames,nb_read_frames",
     "-of", "json", resolved
@@ -44,36 +46,38 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
   // Absolute stillness reads a fixed small grey grid at a fixed rate, so its
   // threshold means the same at any resolution and frame rate.
   const stillGrid = stillnessGrid(Number(video.width), Number(video.height));
-  const rawStill = await runRaw("ffmpeg", [
+  const still = stillnessAccumulator(stillGrid.width, stillGrid.height, STILLNESS.fps, options);
+  await readFrames("ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-i", resolved,
     "-vf", `fps=${STILLNESS.fps},scale=${stillGrid.width}:${stillGrid.height},format=gray`,
     "-an", "-f", "rawvideo", "pipe:1"
-  ]);
-  const rawFlow = await runRaw("ffmpeg", [
+  ], stillGrid.width * stillGrid.height, still.push);
+  const flow = blockMotionAccumulator(grid.width, grid.height, flowFps, { ...options, cutTimes: cuts, velocityScale: grid.velocityScale });
+  await readFrames("ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-i", resolved,
     "-vf", `fps=${flowFps},scale=${grid.width}:${grid.height}:flags=area,format=gray`,
     "-an", "-f", "rawvideo", "pipe:1"
-  ]);
+  ], grid.width * grid.height, flow.push);
   // Zoom kicks are too quick for the 10 fps flow (a 0.12 s punch carries
   // edge blocks past its search radius) and a centred one has no shift for
   // phase correlation: a third pass reads every frame at 30 fps and fits a
   // scale about the centre (analyzeZoom).
   const zoomGrid = zoomDetectGrid(Number(video.width), Number(video.height));
-  const rawZoom = await runRaw("ffmpeg", [
+  const zooms = zoomAccumulator(zoomGrid.width, zoomGrid.height, ZOOM_DETECT.fps, { cutTimes: cuts });
+  await readFrames("ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-i", resolved,
     "-vf", `fps=${ZOOM_DETECT.fps},scale=${zoomGrid.width}:${zoomGrid.height}:flags=area,format=gray`,
     "-an", "-f", "rawvideo", "pipe:1"
-  ]);
-  const opticalFlow = analyzeBlockMotion(Buffer.isBuffer(rawFlow.stdout) ? rawFlow.stdout : Buffer.from(rawFlow.stdout ?? "", "binary"), grid.width, grid.height, flowFps, { ...options, cutTimes: cuts, velocityScale: grid.velocityScale });
-  const stillness = analyzeStillness(Buffer.isBuffer(rawStill.stdout) ? rawStill.stdout : Buffer.from(rawStill.stdout ?? "", "binary"), stillGrid.width, stillGrid.height, STILLNESS.fps, options);
-  const zoom = analyzeZoom(Buffer.isBuffer(rawZoom.stdout) ? rawZoom.stdout : Buffer.from(rawZoom.stdout ?? "", "binary"), zoomGrid.width, zoomGrid.height, ZOOM_DETECT.fps, { cutTimes: cuts });
+  ], zoomGrid.width * zoomGrid.height, zooms.push);
+  const opticalFlow = flow.finish();
+  const stillness = still.finish();
+  const zoom = zooms.finish();
   const camera = cameraMoves({ ...stillness, zoom_times: zoom.zoom_times }, opticalFlow);
   // A fourth pass reads the look (src/render_look_analysis.js): sharpness,
-  // light and mid-tones on a 360-px-short-side grid, streamed frame by frame.
+  // light and mid-tones on a 360-px-short-side grid.
   const lookSize = lookGrid(Number(video.width), Number(video.height));
   const look = lookAccumulator(lookSize.width, lookSize.height);
-  const readLook = adapters.streamRaw ?? (adapters.runRaw || adapters.run ? bufferedFrames(runRaw) : streamRawFrames);
-  await readLook("ffmpeg", lookFrameArgs(resolved, lookSize), lookSize.width * lookSize.height, (frame) => look.push(frame));
+  await readFrames("ffmpeg", lookFrameArgs(resolved, lookSize), lookSize.width * lookSize.height, (frame) => look.push(frame));
   const shotDurations = boundariesToDurations([0, ...cuts, duration]);
   return {
     schema_version: "launchclip.render-motion.v1",
@@ -167,9 +171,26 @@ export function flowGrid(width, height, options = {}) {
   return { ...grid, velocityScale: FLOW_GRID.referenceShortSide / Math.min(grid.width, grid.height) };
 }
 
+// The last `size` frames pushed, in one buffer: frame n starts at offset(n).
+function frameRing(frameSize, size) {
+  const buffer = new Uint8Array(frameSize * size);
+  const offset = (index) => (index % size) * frameSize;
+  let count = 0;
+  return { buffer, offset, push(frame) { buffer.set(frame, offset(count)); count += 1; return count - 1; } };
+}
+
+// What an accumulator measures in raw frames already in memory.
+function accumulate(rawFrames, frameSize, accumulator) {
+  eachFrame(rawFrames, frameSize, accumulator.push);
+  return accumulator.finish();
+}
+
 export function analyzeBlockMotion(rawFrames, width, height, fps, options = {}) {
-  const frameSize = width * height;
-  const count = Math.floor(rawFrames.length / frameSize);
+  return accumulate(rawFrames, width * height, blockMotionAccumulator(width, height, fps, options));
+}
+
+function blockMotionAccumulator(width, height, fps, options = {}) {
+  const ring = frameRing(width * height, 2), rawFrames = ring.buffer;
   const block = Number(options.flowBlockSize ?? FLOW_GRID.blockSize);
   const radius = Number(options.flowSearchRadius ?? FLOW_GRID.searchRadius);
   const scale = Number(options.velocityScale ?? 1);
@@ -182,11 +203,12 @@ export function analyzeBlockMotion(rawFrames, width, height, fps, options = {}) 
   const magnitudes = [];
   const samples = [];
   const sads = new Float64Array((2 * radius + 1) ** 2);
-  for (let frame = 1; frame < count; frame += 1) {
+  const push = (data) => {
+    const frame = ring.push(data);
     const at = frame / fps;
-    if (cutTimes.some((time) => Math.abs(time - at) <= 1 / fps)) continue;
-    const previousOffset = (frame - 1) * frameSize;
-    const currentOffset = frame * frameSize;
+    if (!frame || cutTimes.some((time) => Math.abs(time - at) <= 1 / fps)) return;
+    const previousOffset = ring.offset(frame - 1);
+    const currentOffset = ring.offset(frame);
     let tracked = 0;
     const moving = [];
     for (let y = radius; y + block + radius <= height; y += block) {
@@ -209,25 +231,28 @@ export function analyzeBlockMotion(rawFrames, width, height, fps, options = {}) 
     magnitudes.push(magnitude);
     const camera = enough ? globalMotion(moving, tracked, width, height) : null;
     samples.push({ frame, at_seconds: round(at, 4), pixels_per_second: round(magnitude, 4), tracked_blocks: tracked, moving_blocks: moving.length, ...(camera ? { camera } : {}) });
-  }
-  const acceleration = differences(magnitudes).map((value) => value * fps);
-  const deceleration = acceleration.filter((value) => value < 0).map(Math.abs);
-  const jerk = differences(acceleration).map((value) => value * fps);
-  return {
-    method: "block-matching",
-    subpixel: "equiangular",
-    sample_fps: fps,
-    grid: { width, height },
-    velocity_units: `px/s at a ${FLOW_GRID.referenceShortSide}-px short side`,
-    block_size: block,
-    search_radius: radius,
-    tracked_frame_pairs: magnitudes.length,
-    velocity_pixels_per_second: distribution(magnitudes),
-    acceleration_pixels_per_second_squared: signedDistribution(acceleration),
-    deceleration_pixels_per_second_squared: distribution(deceleration),
-    jerk_pixels_per_second_cubed: signedDistribution(jerk),
-    samples
   };
+  const finish = () => {
+    const acceleration = differences(magnitudes).map((value) => value * fps);
+    const deceleration = acceleration.filter((value) => value < 0).map(Math.abs);
+    const jerk = differences(acceleration).map((value) => value * fps);
+    return {
+      method: "block-matching",
+      subpixel: "equiangular",
+      sample_fps: fps,
+      grid: { width, height },
+      velocity_units: `px/s at a ${FLOW_GRID.referenceShortSide}-px short side`,
+      block_size: block,
+      search_radius: radius,
+      tracked_frame_pairs: magnitudes.length,
+      velocity_pixels_per_second: distribution(magnitudes),
+      acceleration_pixels_per_second_squared: signedDistribution(acceleration),
+      deceleration_pixels_per_second_squared: distribution(deceleration),
+      jerk_pixels_per_second_cubed: signedDistribution(jerk),
+      samples
+    };
+  };
+  return { push, finish };
 }
 
 /**
@@ -316,33 +341,36 @@ export function stillnessGrid(width, height) {
  * when there are fewer than two frames.
  */
 export function analyzeStillness(rawFrames, width, height, fps = STILLNESS.fps, options = {}) {
+  return accumulate(rawFrames, width * height, stillnessAccumulator(width, height, fps, options));
+}
+
+function stillnessAccumulator(width, height, fps, options = {}) {
   const threshold = Number(options.stillThreshold ?? STILLNESS.threshold);
   const minSpan = Number(options.stillMinSpanSeconds ?? STILLNESS.minSpanSeconds);
   const frameSize = width * height;
-  const count = frameSize > 0 ? Math.floor((rawFrames?.length ?? 0) / frameSize) : 0;
   const method = { method: "mean-abs-diff", sample_fps: fps, grid: { width, height }, threshold, min_span_seconds: minSpan, camera: "phase-correlation" };
-  if (count < 2) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, big_changes_per_second: null, still_spans: [], energy_per_second: [], shift_times: [], method };
-  const energy = new Float64Array(count - 1);
-  for (let pair = 0; pair < count - 1; pair += 1) {
-    const a = pair * frameSize, b = a + frameSize;
+  const ring = frameRing(frameSize, 2), rawFrames = ring.buffer;
+  const pc = phaseCorrelator(width, height);
+  const energy = [];
+  const shifts = [];
+  const push = (data) => {
+    const frame = ring.push(data);
+    if (!frame) return;
+    const a = ring.offset(frame - 1), b = ring.offset(frame);
     let sum = 0;
     for (let i = 0; i < frameSize; i += 1) sum += Math.abs(rawFrames[b + i] - rawFrames[a + i]);
-    energy[pair] = sum / frameSize;
-  }
-  const result = stillnessFromEnergy(energy, fps, { threshold, minSpan });
-  const shifts = [];
-  const pc = phaseCorrelator(width, height);
-  for (let pair = 0; pair < energy.length; pair += 1) {
-    if (energy[pair] <= Number(options.shiftEnergy ?? STILLNESS.shiftEnergy)) continue;
-    const shift = pc(rawFrames, pair * frameSize, (pair + 1) * frameSize);
-    if (Math.abs(shift.dx) < STILLNESS.shiftPixels && Math.abs(shift.dy) < STILLNESS.shiftPixels) continue;
+    const change = sum / frameSize;
+    energy.push(change);
+    if (change <= Number(options.shiftEnergy ?? STILLNESS.shiftEnergy)) return;
+    const shift = pc(rawFrames, a, b);
+    if (Math.abs(shift.dx) < STILLNESS.shiftPixels && Math.abs(shift.dy) < STILLNESS.shiftPixels) return;
     // A camera move: undoing the shift leaves less change than there was (a
     // whip's motion blur still leaves some). Undoing an object's jump across
     // a held background misaligns the background and leaves more.
-    const residual = shiftedDifference(rawFrames, pair * frameSize, (pair + 1) * frameSize, width, height, shift);
-    if (residual <= energy[pair] * Number(options.shiftResidual ?? STILLNESS.shiftResidual)) shifts.push(round((pair + 1) / fps, 4));
-  }
-  return { ...result, shift_times: shifts, method };
+    const residual = shiftedDifference(rawFrames, a, b, width, height, shift);
+    if (residual <= change * Number(options.shiftResidual ?? STILLNESS.shiftResidual)) shifts.push(round(frame / fps, 4));
+  };
+  return { push, finish: () => ({ ...stillnessFromEnergy(energy, fps, { threshold, minSpan }), shift_times: shifts, method }) };
 }
 
 /**
@@ -491,21 +519,25 @@ function robustScaleShift(matches, cx, cy, outlier) {
  * pairs whose fit held)
  */
 export function analyzeZoom(rawFrames, width, height, fps = ZOOM_DETECT.fps, options = {}) {
+  return accumulate(rawFrames, width * height, zoomAccumulator(width, height, fps, options));
+}
+
+function zoomAccumulator(width, height, fps, options = {}) {
   const Z = { ...ZOOM_DETECT, ...(options.zoom ?? {}) };
-  const frameSize = width * height;
-  const count = frameSize > 0 ? Math.floor((rawFrames?.length ?? 0) / frameSize) : 0;
   const method = { method: "scale-fit", sample_fps: fps, grid: { width, height }, block_size: Z.block, stride: Z.stride, search_radius: Z.searchRadius, window_seconds: Z.window, min_scale: Z.minScale };
-  if (count < 2) return { zoom_times: [], events: [], samples: [], method };
   const cutTimes = options.cutTimes ?? [];
   const radius = Z.searchRadius, block = Z.block;
   const sads = new Float64Array((2 * radius + 1) ** 2);
   const cx = width / 2, cy = height / 2;
-  const logs = new Float64Array(count - 1);
+  const span = Math.max(1, Math.round(Z.window * fps));
+  // A window's event is checked against frames up to two spans on.
+  const ring = frameRing(width * height, 2 * span), rawFrames = ring.buffer;
+  const logs = [];
   const samples = [];
-  for (let pair = 0; pair < count - 1; pair += 1) {
+  const measure = (pair) => {
     const at = (pair + 1) / fps;
-    if (cutTimes.some((time) => Math.abs(time - at) <= 1 / fps)) continue;
-    const a = pair * frameSize, b = a + frameSize;
+    if (cutTimes.some((time) => Math.abs(time - at) <= 1 / fps)) return;
+    const a = ring.offset(pair), b = ring.offset(pair + 1);
     let tracked = 0;
     const matches = [];
     for (let y = radius; y + block + radius <= height; y += Z.stride) {
@@ -517,49 +549,55 @@ export function analyzeZoom(rawFrames, width, height, fps = ZOOM_DETECT.fps, opt
         matches.push({ x: x + block / 2, y: y + block / 2, dx: match.bestDx + match.ox, dy: match.bestDy + match.oy });
       }
     }
-    if (matches.length < Z.minBlocks) continue;
+    if (matches.length < Z.minBlocks) return;
     const { fit, inliers } = robustScaleShift(matches, cx, cy, Z.outlier);
-    if (inliers.length < Z.minBlocks || inliers.length < tracked * Z.minShare || fit.rms > Z.residual) continue;
+    if (inliers.length < Z.minBlocks || inliers.length < tracked * Z.minShare || fit.rms > Z.residual) return;
     const quadrants = new Set(inliers.map((m) => (m.x >= cx ? 1 : 0) + (m.y >= cy ? 2 : 0)));
-    if (quadrants.size < Z.minQuadrants) continue;
+    if (quadrants.size < Z.minQuadrants) return;
     // d = t + s·(p − c) maps the earlier frame to the later one: the later
     // frame is the earlier scaled by 1 + s.
     logs[pair] = Math.log(1 + fit.s);
     samples.push({ at_seconds: round(at, 4), scale: round(1 + fit.s, 5) });
-  }
-  const span = Math.max(1, Math.round(Z.window * fps));
-  const candidates = [];
-  let open = null;
-  for (let start = 0; start < logs.length; start += 1) {
-    let sum = 0;
-    for (let i = start; i < Math.min(logs.length, start + span); i += 1) sum += logs[i];
-    if (Math.abs(sum) >= Z.minScale) {
-      if (!open) {
-        // The event starts at the window's first pair that carries the move.
-        let first = start;
-        while (first < start + span - 1 && Math.abs(logs[first]) < Z.minScale / span) first += 1;
-        open = { first, sum };
-        candidates.push(open);
-      }
-    } else open = null;
-  }
-  // Each candidate is checked end to end: the frame before its first move
-  // against the frame where its scale peaks within the window (a kick's
-  // spring may turn back inside it), where a real zoom has moved the frame's
-  // far blocks by several px, so content that holds still (a title over a
-  // moving figure) cannot pass for a zoom.
+  };
   const events = [];
-  for (const candidate of candidates) {
-    let sum = 0, peak = 0, at = candidate.first;
-    for (let i = candidate.first; i < Math.min(logs.length, candidate.first + span); i += 1) {
+  let open = false;
+  let scanned = 0;
+  const scan = () => {
+    const start = scanned;
+    scanned += 1;
+    let total = 0;
+    for (let i = start; i < Math.min(logs.length, start + span); i += 1) total += logs[i];
+    const wasOpen = open;
+    open = Math.abs(total) >= Z.minScale;
+    if (!open || wasOpen) return;
+    // The event starts at the window's first pair that carries the move.
+    let first = start;
+    while (first < start + span - 1 && Math.abs(logs[first]) < Z.minScale / span) first += 1;
+    // Each candidate is checked end to end: the frame before its first move
+    // against the frame where its scale peaks within the window (a kick's
+    // spring may turn back inside it), where a real zoom has moved the frame's
+    // far blocks by several px, so content that holds still (a title over a
+    // moving figure) cannot pass for a zoom.
+    let sum = 0, peak = 0, at = first;
+    for (let i = first; i < Math.min(logs.length, first + span); i += 1) {
       sum += logs[i];
       if (Math.abs(sum) > Math.abs(peak)) { peak = sum; at = i; }
     }
-    const from = candidate.first, to = Math.min(count - 1, at + 1);
-    const scale = verifyZoom(rawFrames, width, height, from * frameSize, to * frameSize, Z);
-    if (scale != null && Math.abs(Math.log(scale)) >= Z.minScale) events.push({ at: round((candidate.first + 1) / fps, 4), scale: round(scale, 4) });
-  }
-  return { zoom_times: events.map((event) => event.at), events, samples, method };
+    const scale = verifyZoom(rawFrames, width, height, ring.offset(first), ring.offset(at + 1), Z);
+    if (scale != null && Math.abs(Math.log(scale)) >= Z.minScale) events.push({ at: round((first + 1) / fps, 4), scale: round(scale, 4) });
+  };
+  const push = (data) => {
+    const frame = ring.push(data);
+    if (!frame) return;
+    logs.push(0);
+    measure(frame - 1);
+    if (logs.length - scanned === 2 * span - 1) scan();
+  };
+  const finish = () => {
+    while (scanned < logs.length) scan();
+    return { zoom_times: events.map((event) => event.at), events, samples, method };
+  };
+  return { push, finish };
 }
 
 /**
@@ -1158,16 +1196,16 @@ function bufferedFrames(runRaw) {
   return async (command, args, frameSize, onFrame) => {
     const { stdout } = await runRaw(command, args);
     const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "", "binary");
-    for (let offset = 0; frameSize > 0 && offset + frameSize <= buffer.length; offset += frameSize) onFrame(buffer.subarray(offset, offset + frameSize));
+    eachFrame(buffer, frameSize, onFrame);
   };
+}
+
+function eachFrame(buffer, frameSize, onFrame) {
+  for (let offset = 0; frameSize > 0 && offset + frameSize <= buffer.length; offset += frameSize) onFrame(buffer.subarray(offset, offset + frameSize));
 }
 
 async function runCommand(command, args) {
   return execFileAsync(command, args, { maxBuffer: 1024 * 1024 * 128 });
-}
-
-async function runRawCommand(command, args) {
-  return execFileAsync(command, args, { encoding: null, maxBuffer: 1024 * 1024 * 128 });
 }
 
 // ---------------------------------------------------------------------------
