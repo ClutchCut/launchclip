@@ -560,7 +560,7 @@ async function stageRoute(ctx) {
   const route = (options) => routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
   let routing = route(ctx.options);
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
-  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style });
+  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style, style: await requestedStyleName(ctx) });
   ctx.editingStyle = editing.layout;
   if (ctx.noModel && editing.layout?.id !== PLAIN_YAP) throw ctx.noModel;
   // An editing style that is a whole kind of video (kit/layouts: skeleton, aspect, duration, pace) fills what was left open.
@@ -571,7 +571,8 @@ async function stageRoute(ctx) {
       aspect: options.aspect ?? aspectFromPrompt(text) ?? editing.layout.aspect,
       pace: options.pace ?? pace,
       ...(routing.duration_source === "default" ? { duration } : {}),
-      ...(options.skeleton == null && options.format == null ? { skeleton } : {})
+      // short-form is a length, not a structure.
+      ...(options.skeleton == null && (options.format == null || options.format === "short-form") ? { skeleton } : {})
     };
     routing = route(ctx.options);
   }
@@ -3092,6 +3093,15 @@ async function projectStyle(ctx) {
   return ctx.loadedStyle;
 }
 
+const styleIsPath = (request) => request.includes("/") || request.endsWith(".json") || request.startsWith(".");
+const resolveStyleRequest = (ctx, request) => resolveStyleV2(styleIsPath(request) ? path.resolve(ctx.options.cwd ?? process.cwd(), request) : request, { projectDir: ctx.project });
+
+// The pack's own name: --style may be a file (a built-in with a brand's colours in it).
+async function requestedStyleName(ctx) {
+  const { style } = ctx.options;
+  return style && style !== true ? (await resolveStyleRequest(ctx, String(style))).name : null;
+}
+
 async function loadStyle(ctx) {
   const { options, routing, project, report } = ctx;
   let request = options.style && options.style !== true ? String(options.style) : null;
@@ -3106,8 +3116,8 @@ async function loadStyle(ctx) {
     ctx.state.style = { theme: picked.name };
     ctx.say(`style: ${picked.name} (${picked.reason}); say "surprise me" for a generated look`);
   }
-  const looksLikePath = request.includes("/") || request.endsWith(".json") || request.startsWith(".");
-  const loaded = await resolveStyleV2(looksLikePath ? path.resolve(ctx.options.cwd ?? process.cwd(), request) : request, { projectDir: project });
+  const looksLikePath = styleIsPath(request);
+  const loaded = await resolveStyleRequest(ctx, request);
   // finish resolves the style by name, so a pack loaded by path is copied
   // into the project's .launchclip/styles/<name>/.
   if (looksLikePath || fromAssets) {

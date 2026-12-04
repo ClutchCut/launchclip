@@ -111,6 +111,20 @@ function uiPoseAt(el, t) {
   return pose;
 }
 
+/**
+ * A real object (post, laptop, prop) hangs in space: it turns and bobs slowly
+ * at story time T, so a landed one is never a still picture. A wide one turns
+ * less, and the phase follows its id, so a cut that carries it on does not jump.
+ */
+function uiHang(el, T) {
+  if (el.kind !== 'post' && el.kind !== 'laptop' && el.kind !== 'prop') return null;
+  let key = 0;
+  const id = el.id || '', k = Math.min(1, 380 / el.rect.width);
+  for (let i = 0; i < id.length; i++) key += id.charCodeAt(i);
+  const a = T * 1.9 + key;
+  return {x: 2.5 * k * Math.cos(a * 0.83), y: 10 * k * Math.sin(a), z: 1.1 * k * Math.sin(a * 0.61), dy: 7 * Math.sin(a * 1.17)};
+}
+
 /** A travelling element's drawing, smeared along its path by its speed (a 1/60 s shutter) and dimmed. */
 function uiSmear(el, t, ctx, html) {
   const r = el.rect, a = uiPoseAt(el, t), p = uiPoseAt(el, t - 0.005), q = uiPoseAt(el, t + 0.005), grow = Math.abs(q.s - p.s) / 4;
@@ -544,7 +558,8 @@ function uiElementHtml(el0, t, ctx, staged) {
   const el = Object.assign({}, el0, {props: uiPropsAt(el0, t), first: el0.props});
   const draw = ctx.components[el.kind];
   if (!draw) return '';
-  const tossed = el.enter === 'toss' || !!el.source, pose = tossed || el.moves ? uiPoseAt(el, t) : null;
+  const tossed = el.enter === 'toss' || !!el.source, hang = uiHang(el, (ctx.start || 0) + t), pose = tossed || el.moves || hang ? uiPoseAt(el, t) : null;
+  if (hang) { pose.rx += hang.x; pose.ry += hang.y; pose.rz += hang.z; pose.y += hang.dy; }
   const r = pose ? {x: pose.x - el.rect.width / 2, y: pose.y - el.rect.height / 2, width: el.rect.width, height: el.rect.height} : el.rect;
   const tilt = pose ? {x: uiN(pose.rx), y: uiN(pose.ry), z: uiN(pose.rz)} : el.tilt;
   const base = (el.props.rotate ? 'rotate(' + el.props.rotate + 'deg) ' : '') + (tilt && (!pose || tilt.x || tilt.y || tilt.z) ? 'perspective(1400px) rotateX(' + (tilt.x || 0) + 'deg) rotateY(' + (tilt.y || 0) + 'deg) rotateZ(' + (tilt.z || 0) + 'deg)' : '') + (pose && pose.s !== 1 ? ' scale(' + pose.s.toFixed(4) + ')' : '');
@@ -617,5 +632,5 @@ function uiStage(elements, t0, ctx) {
   return s;
 }
 
-export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiPoseAt, uiSmear, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiDots, uiHeader, uiPanelStyle,
+export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiPoseAt, uiHang, uiSmear, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiDots, uiHeader, uiPanelStyle,
   uiHeadlineState, uiHeadlineLines, uiHeadlinePlain, uiCountText, uiHeadline, uiChip, uiWaveform, uiWindow, uiTimeline, uiLockCards, uiPropsAt, uiElementHtml, uiChildren, uiStage};
