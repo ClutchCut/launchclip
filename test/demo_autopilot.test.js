@@ -120,6 +120,7 @@ test("records an app with no seed and no sign-in: plan fixtures answer the API, 
   const plan = JSON.parse(await readFile(path.join(app, "demo", "DEMO-PLAN.json"), "utf8"));
   plan.app.session.localStorage["pulseboard-team"] = "Lighthouse Labs";
   plan.flows[0].steps.splice(1, 0, { type: "assert-visible", text: "Lighthouse Labs" });
+  plan.flows[0].steps.find((step) => step.type === "click").at = 6;
   await writeFile(path.join(app, "demo", "DEMO-PLAN.json"), JSON.stringify(plan));
   const logs = [];
   // Without the session the dashboard is a sign-in form.
@@ -135,6 +136,7 @@ test("records an app with no seed and no sign-in: plan fixtures answer the API, 
   const dashboard = JSON.parse(await readFile(path.join(out, "dashboard.actions.json"), "utf8"));
   assert.ok(dashboard.actions.find((action) => action.type === "wait-for").at > 0);
   assert.match(dashboard.actions.at(-1).url, /\/analytics$/);
+  assert.ok(dashboard.actions.find((action) => action.type === "click").at >= 6, "a timed click waits for its time");
   // The fixture answered the POST: the app server never stored the project.
   assert.ok(!existsSync(path.join(app, "data", "db.json")));
   const created = JSON.parse(await readFile(path.join(out, "create-project.actions.json"), "utf8"));

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { findTestAccounts } from "../src/demo/app.js";
-import { DEMO_PLAN_SCHEMA, discoverRoutes, fileRoute, heuristicPlan, planDemo, rebasePlanPaths, uploadFileProblems, validateDemoPlan } from "../src/demo/plan.js";
+import { DEMO_PLAN_SCHEMA, discoverRoutes, fileRoute, heuristicPlan, planDemo, rebasePlanPaths, stepTimeProblems, uploadFileProblems, validateDemoPlan } from "../src/demo/plan.js";
 
 const FIXTURE = path.resolve(import.meta.dirname, "..", "examples", "demo-app");
 const plan = (flows, extra = {}) => ({ schema: DEMO_PLAN_SCHEMA, app: { url: "http://localhost:4310" }, flows, ...extra });
@@ -18,6 +18,7 @@ test("validateDemoPlan accepts a good plan and names each problem", () => {
     flow("sign-in", [{ type: "goto", path: "/login" }, { type: "type", selector: "#password", value: { account: "password" } }, { type: "pause", ms: 500 }])
   ]);
   assert.deepEqual(validateDemoPlan(good), { errors: [], warnings: [] });
+  assert.deepEqual(validateDemoPlan({ ...good, viewport: { width: 390, height: 844 } }).errors, [], "a phone-sized viewport");
   const bad = plan([
     flow("Bad Id", [{ type: "click", text: "Go" }]),
     flow("leak", [{ type: "goto", path: "https://evil.example.com/x" }, { type: "type", selector: "input[type=password]", value: "hunter22" }, { type: "hover", selector: "a" }, { type: "click" }, { type: "pause", ms: 20000 }])
@@ -27,6 +28,20 @@ test("validateDemoPlan accepts a good plan and names each problem", () => {
     assert.ok(errors.some((error) => pattern.test(error)), `${pattern} in ${errors.join(" | ")}`);
   }
   assert.match(validateDemoPlan(plan([flow("one", [{ type: "goto", path: "/" }])])).warnings.join(" "), /1 flow\(s\).*never clicks/);
+});
+
+test("a step's at is seconds or a narration word, and an unknown word names its flow and step", () => {
+  const timed = (at, type = "click") => plan([flow("save", [{ type: "goto", path: "/" }, { type, text: "Save", at }])]);
+  const narration = { words: [{ text: "Save,", start: 1, end: 1.3 }, { text: "save", start: 2.5, end: 2.8 }] };
+  for (const at of [3, "3.5", "word:save", "word:save#2"]) {
+    assert.deepEqual(validateDemoPlan(timed(at)).errors, []);
+    assert.deepEqual(stepTimeProblems(timed(at), narration), []);
+  }
+  for (const at of ["save", "beat:2", null]) assert.match(validateDemoPlan(timed(at)).errors.join(), /steps\[1\]\.at must be seconds or a narration word/);
+  assert.match(validateDemoPlan(timed(3, "wait-for")).errors.join(), /unknown key "at"/);
+  assert.match(stepTimeProblems(timed("word:publish"), narration).join(), /flow "save" steps\[1\]\.at: .*no narration word matches "publish"/);
+  assert.match(stepTimeProblems(timed("word:save")).join(), /pass --narration/);
+  assert.deepEqual(stepTimeProblems(plan([flow("save", [{ type: "goto", path: "/" }])])), []);
 });
 
 test("validateDemoPlan checks app.fixtures, app.har and the off-origin allowlist", () => {

@@ -2102,10 +2102,10 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip demo <repo> --out <workspace> --demo-cmd "npm run smoke" --capture terminal [--demo-media path/to/screenshot.png]
   ```
 
-- `demo record`: Demo autopilot: detect how the repo runs, seed it, start it, plan 2–4 flows (DEMO-PLAN.json) and record each in Chromium with an action log, then write contact sheets and REVIEW.md. Asks before running the seed and start commands unless --approve; local or staging URLs only unless --allow-host.
+- `demo record`: Demo autopilot: detect how the repo runs, seed it, start it, plan 2–4 flows (DEMO-PLAN.json) and record each in Chromium with an action log, then write contact sheets and REVIEW.md. --narration times the steps whose at names a spoken word (word:save). Asks before running the seed and start commands unless --approve; local or staging URLs only unless --allow-host.
 
   ```text
-  launchclip demo record <repo> [--out assets/demo] [--plan DEMO-PLAN.json] [--start "npm run dev"] [--url http://localhost:3000] [--seed "npm run seed" | --no-seed] [--no-start] [--approve] [--allow-host staging.example.com] [--flows a,b] [--plan-only] [--prompt "..."] [--model provider:model] [--viewport 4k] [--headed]
+  launchclip demo record <repo> [--out assets/demo] [--plan DEMO-PLAN.json] [--narration NARRATION.json] [--start "npm run dev"] [--url http://localhost:3000] [--seed "npm run seed" | --no-seed] [--no-start] [--approve] [--allow-host staging.example.com] [--flows a,b] [--plan-only] [--prompt "..."] [--model provider:model] [--viewport 4k] [--headed]
   ```
 
 - `demo doctor`: Check a demo recipe before recording. Without --plan it surveys the repo (start and seed commands, test accounts, auth, e2e mocks and sign-ins, MSW, API contracts, env vars, first-run flags, docs placeholders) and recommends a setup rung, running nothing. With --plan it starts the app (asks first, like record), then runs each flow at full speed with off-origin requests blocked: every step must resolve to a visible element, nothing may cover the page or sign it out, and API requests must be answered. Each check reports a fix; --json for agents; exit 1 on any failure.
