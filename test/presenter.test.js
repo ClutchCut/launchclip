@@ -18,6 +18,7 @@ import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
 import { joinTakes, planPresenter, recordTake, runPresenter } from "../src/presenter/run.js";
 import { estimateSeconds, lintScript, splitTakes } from "../src/presenter/script.js";
 import { createTestVoiceProvider } from "../src/voice/index.js";
+import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 
 const run = promisify(execFile);
 const PNG = path.resolve("test/fixtures/parity/assets/testsrc.png");
@@ -36,6 +37,9 @@ async function writePersona(dir, extra = {}) {
   await writeFile(file, JSON.stringify(persona));
   return file;
 }
+
+// These make and probe real clips: media tests, with ffmpeg.
+const MEDIA = { skip: mediaSkip(ffmpegMissing()) };
 
 // A clip of `seconds`, vertical unless told otherwise, with a tone for sound.
 async function makeClip(file, seconds, { width = 270, height = 480, audio = true } = {}) {
@@ -220,7 +224,7 @@ test("createFalPresenter: submit with the model's fields, poll, fetch the video;
   assert.throws(() => createFalPresenter({}), /name a model/);
 });
 
-test("runPresenter: voice first, quote refused without a budget, then takes made, checked, joined and labelled", async (t) => {
+test("runPresenter: voice first, quote refused without a budget, then takes made, checked, joined and labelled", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   const workspace = path.join(dir, "ws");
@@ -251,7 +255,7 @@ test("runPresenter: voice first, quote refused without a budget, then takes made
   assert.equal(provider.submits.length, before);
 });
 
-test("runPresenter retries a failed job, rejects a landscape take three times, then fails without a recording", async (t) => {
+test("runPresenter retries a failed job, rejects a landscape take three times, then fails without a recording", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   const retried = fakeProvider({ failFirst: 1 });
@@ -266,7 +270,7 @@ test("runPresenter retries a failed job, rejects a landscape take three times, t
   assert.equal(failed.recording, undefined);
 });
 
-test("runPresenter stops at the budget, and a priceless provider needs a call cap", async (t) => {
+test("runPresenter stops at the budget, and a priceless provider needs a call cap", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   await assert.rejects(runPresenter(path.join(dir, "a"), { script: SCRIPT, persona, provider: fakeProvider({ price: 1 }), voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 1 }, pollMs: 1 }), /would pass the budget/);
@@ -293,7 +297,7 @@ test("planPresenter refuses a testimonial script before anything is made, and wr
   assert.match(markdown, /SCRIPT \(say exactly this/);
 });
 
-test("the skill path: record takes made elsewhere, then join them", async (t) => {
+test("the skill path: record takes made elsewhere, then join them", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   const workspace = path.join(dir, "ws");
@@ -332,7 +336,7 @@ test("launchclip presenter: sets, persona init and check, plan", async (t) => {
   process.exitCode = 0;
 });
 
-test("the voice is made once per take and kept; a take is reused only with the audio its lips match", async (t) => {
+test("the voice is made once per take and kept; a take is reused only with the audio its lips match", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   const workspace = path.join(dir, "ws");
@@ -361,7 +365,7 @@ test("the voice is made once per take and kept; a take is reused only with the a
   assert.equal(provider.submits.length, firstSubmits + 1);
 });
 
-test("the lipsync skill path: voice, record, join; record refuses a take with no voice", async (t) => {
+test("the lipsync skill path: voice, record, join; record refuses a take with no voice", MEDIA, async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
   const workspace = path.join(dir, "ws");
