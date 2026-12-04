@@ -50,7 +50,7 @@ const rays = (fill) => ({ view: [300, 160], edge: 0, parts: [0, 1, 2].map((i) =>
 const PARTS = [{ text: 'SPF', tone: '#ffc83d', label: 'the roof' }, { text: ' 30 ', tone: '#ffc83d', label: 'burning rays stopped' }, { text: 'PA', tone: '#b78bff', label: 'the curtain' }, { text: '++++', tone: '#b78bff', label: 'how thick it is' }];
 
 // kit/styles/object-explainer.json's brand.
-const BRAND = { colors: { bg: '#000000', paper: '#ffffff', ink: '#000000', primary: '#6ea8ff', accent: '#ffc83d' }, fonts: { display: 'plus-jakarta-sans', body: 'plus-jakarta-sans', meta: 'jetbrains-mono' } };
+const BRAND = { colors: { bg: '#000000', paper: '#ffffff', ink: '#000000', primary: '#6ea8ff', accent: '#ffc83d' }, fonts: { display: 'manrope', body: 'manrope', meta: 'jetbrains-mono' } };
 
 const NARRATION = [
   'This sunscreen is SPF fifty, and this one is only thirty. Most people grab the fifty. Wrong, if you worry about wrinkles, and one line on the label tells you why, so we will come back to these two.',

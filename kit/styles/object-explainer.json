@@ -11,8 +11,8 @@
       "accent": "#ffc83d"
     },
     "fonts": {
-      "display": "plus-jakarta-sans",
-      "body": "plus-jakarta-sans",
+      "display": "manrope",
+      "body": "manrope",
       "meta": "jetbrains-mono"
     }
   },
