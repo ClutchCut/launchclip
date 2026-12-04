@@ -76,7 +76,11 @@ demo/
   - `pause {ms}`, at most 10000.
 
   Any step may add `label`, its on-screen name, and `callout`, a caption of
-  42 characters or fewer.
+  42 characters or fewer. A `click`, `type` or `upload` may add `at`, the time
+  in the clip its click lands: seconds, or a narration word (`"word:save"`,
+  `"word:save#2"`) with `demo record --narration NARRATION.json`. Use it instead
+  of tuning `pause`. A step reached too late still runs, and the log says how
+  late.
 - **Targets:**
   - `text` on a click matches a button or link name, or exact visible text;
   - `text` on a type matches the field's label or placeholder;

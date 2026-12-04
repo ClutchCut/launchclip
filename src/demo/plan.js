@@ -35,12 +35,16 @@
 //                                                  with `file`, relative to the plan file and inside its folder
 //   {type: "pause", ms}
 //
+// A click, type or upload step may add `at`, the time in the clip its click
+// lands: seconds, or a narration word ("word:save", "word:save#2").
+//
 // The planner is the active agent in the skill path (it writes the file and
 // the user edits or approves it), or a model client in `launchclip make`
 // (planDemo with a client from src/storyboard_planner.js). Without a model,
 // heuristicPlan() builds a plain tour from the routes and nav links it finds.
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { parseAnchor, resolveAnchor } from "@launchclip/core/story.mjs";
 import { extractStoryboard } from "../storyboard_planner.js";
 import { classifyHost, sessionValueProblem, typeStepProblem } from "./guardrails.js";
 
@@ -48,7 +52,7 @@ export const DEMO_PLAN_SCHEMA = "launchclip.demo-plan.v1";
 export const STEP_TYPES = Object.freeze(["goto", "click", "type", "wait-for", "assert-visible", "upload", "pause"]);
 export const DEFAULT_VIEWPORT = Object.freeze({ width: 1920, height: 1080, deviceScaleFactor: 1 });
 const FLOW_ID = /^[a-z][a-z0-9-]{0,39}$/;
-const STEP_KEYS = { goto: ["path", "url"], click: ["selector", "text"], type: ["selector", "text", "value", "secret"], "wait-for": ["selector", "text", "timeout"], "assert-visible": ["selector", "text"], upload: ["selector", "text", "file", "timeout"], pause: ["ms"] };
+const STEP_KEYS = { goto: ["path", "url"], click: ["selector", "text", "at"], type: ["selector", "text", "value", "secret", "at"], "wait-for": ["selector", "text", "timeout"], "assert-visible": ["selector", "text"], upload: ["selector", "text", "file", "timeout", "at"], pause: ["ms"] };
 const COMMON_KEYS = ["type", "label", "callout", "zoom"];
 const APP_KEYS = ["url", "fixtures", "har", "blockOffOrigin", "allowOrigins", "session"];
 const SESSION_KEYS = ["storageState", "localStorage", "cookies"];
@@ -170,6 +174,19 @@ export async function uploadFileProblems(plan, planDir, { root = planDir } = {})
   return errors;
 }
 
+/** Problems resolving the steps' `at` times against the narration ({words}, NARRATION.json). → [string] */
+export function stepTimeProblems(plan, narration = null) {
+  const errors = [];
+  for (const flow of plan?.flows ?? []) {
+    for (const [s, step] of (flow?.steps ?? []).entries()) {
+      if (!parseAnchor(step?.at)) continue; // none, or reported by validateDemoPlan
+      try { resolveAnchor(step.at, { words: narration }); }
+      catch (error) { errors.push(`flow "${flow.id}" steps[${s}].at: ${error.message}${narration ? "" : "; pass --narration NARRATION.json"}`); }
+    }
+  }
+  return errors;
+}
+
 /** Absolute path of an upload step's file, from the plan's folder. */
 export const uploadPath = (step, root) => path.resolve(root, step.file);
 
@@ -217,6 +234,7 @@ export function validateDemoPlan(plan) {
       for (const key of Object.keys(step)) if (![...COMMON_KEYS, ...STEP_KEYS[step.type]].includes(key)) errors.push(`${at} (${step.type}) has unknown key "${key}"`);
       if (step.callout !== undefined && (typeof step.callout !== "string" || step.callout.length > 42)) errors.push(`${at}.callout must be a string of at most 42 characters`);
       if (["click", "type", "wait-for", "assert-visible", "upload"].includes(step.type) && !step.selector && !step.text) errors.push(`${at} needs a selector or text`);
+      if (step.at !== undefined && !["seconds", "word"].includes(parseAnchor(step.at)?.kind)) errors.push(`${at}.at must be seconds or a narration word like "word:save" or "word:save#2" (got ${JSON.stringify(step.at)})`);
       if (step.type === "upload") {
         const problem = uploadPathProblem(step.file);
         if (problem) errors.push(`${at}.file ${problem}`);
