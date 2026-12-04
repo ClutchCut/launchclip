@@ -238,10 +238,14 @@ export function scoreGraph({ cues, duration, hasVoice, hasMusic = false, musicVo
 }
 
 /**
- * The score's mix: too many inputs for a command line's filter, so the graph goes in a file.
- * -filter_complex_script, not its newer -/filter_complex spelling: that needs ffmpeg 7, and distro
- * packages are often older.
+ * The option that reads a filter graph from a file: ffmpeg 9 dropped -filter_complex_script, and its
+ * -/filter_complex replacement needs ffmpeg 7 (Ubuntu 24.04 ships 6). `version` is `ffmpeg -version`'s output.
  */
+export function graphFileOption(version = execFileSync('ffmpeg', ['-version'], { encoding: 'utf8', timeout: 10000 })) {
+  return Number(/^ffmpeg version \D?(\d+)\./.exec(version)?.[1] ?? 9) < 7 ? '-filter_complex_script' : '-/filter_complex';
+}
+
+/** The score's mix: too many inputs for a command line's filter, so the graph goes in a file. */
 function buildScoreMix({ voice, music, cues, duration, out, musicVolume, room, direct }) {
   const inputs = [];
   if (voice) inputs.push('-i', voice);
@@ -254,7 +258,7 @@ function buildScoreMix({ voice, music, cues, duration, out, musicVolume, room, d
   try {
     const script = path.join(dir, 'graph.txt');
     writeFileSync(script, filter);
-    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex_script', script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
+    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, graphFileOption(), script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

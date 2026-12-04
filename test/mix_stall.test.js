@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { mixTimeoutMs, runMixFfmpeg } from "../src/scripts/build-mix.mjs";
+import { graphFileOption, mixTimeoutMs, runMixFfmpeg } from "../src/scripts/build-mix.mjs";
 
 // A fake ffmpeg that hangs on its first `hangs` calls, then succeeds.
 function fakeFfmpeg(t, hangs) {
@@ -36,4 +36,9 @@ test("the mix limit is three times the video, at least a minute", () => {
   assert.equal(mixTimeoutMs(60), 180000);
   assert.equal(mixTimeoutMs(22.65), 67950);
   assert.ok(Number.isInteger(mixTimeoutMs(22.65)));
+});
+
+test("a filter graph file uses the option each ffmpeg version has", () => {
+  assert.equal(graphFileOption("ffmpeg version 6.1.1-3ubuntu5 Copyright"), "-filter_complex_script");
+  for (const version of ["7.1", "n7.1", "9.1", "N-118000-gabc"]) assert.equal(graphFileOption(`ffmpeg version ${version} Copyright`), "-/filter_complex");
 });
