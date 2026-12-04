@@ -37,9 +37,10 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { resolveAnchor } from "@launchclip/core/story.mjs";
 import { browserWorks } from "../renderers/hyperframes_env.js";
 import { assertSafeUrl, harProblems, redactWith } from "./guardrails.js";
-import { DEFAULT_VIEWPORT, sessionProblems, uploadFileProblems, uploadPath, validateDemoPlan } from "./plan.js";
+import { DEFAULT_VIEWPORT, sessionProblems, stepTimeProblems, uploadFileProblems, uploadPath, validateDemoPlan } from "./plan.js";
 
 export const ACTION_LOG_SCHEMA = "launchclip.demo-actions.v1";
 
@@ -513,8 +514,9 @@ const boxOf = (box) => (box ? { x: r1(box.x), y: r1(box.y), width: r1(box.width)
  * Record one flow on a fresh page of `context`. → {video, log, poster}.
  * `account` supplies {email, password, username} for {account: …} values;
  * it and `secrets` (prepareContext's session values) are masked in the log.
+ * `narration` ({words}) times the steps that name a word in `at`.
  */
-export async function recordFlow(context, flow, { url, out, viewport, account = null, secrets = [], fps = 30, allowHosts = [], setup = [], planDir = process.cwd(), log: say = () => {} } = {}) {
+export async function recordFlow(context, flow, { url, out, viewport, account = null, secrets = [], fps = 30, allowHosts = [], setup = [], planDir = process.cwd(), narration = null, log: say = () => {} } = {}) {
   const random = seededRandom(flow.id);
   const page = await context.newPage();
   const scale = viewport.deviceScaleFactor ?? 1;
@@ -552,6 +554,15 @@ export async function recordFlow(context, flow, { url, out, viewport, account = 
 
     for (const [index, step] of flow.steps.entries()) {
       if (index === 0) continue;
+      const due = step.at === undefined ? null : resolveAnchor(step.at, { words: narration });
+      const untilDue = async () => {
+        if (due === null) return;
+        const late = r3(now() - due);
+        if (late > 0) say(`${flow.id} step ${index}: ${late}s late for ${step.at} (${due}s); shorten the steps before it`);
+        else await page.waitForTimeout(-late * 1000);
+      };
+      // Start in time to find the target and move to it (at most 0.9 s), not so early that the cursor sits on it.
+      if (due !== null) await page.waitForTimeout(Math.max(0, due - 1.5 - now()) * 1000);
       const entry = { index, type: step.type, selector: step.selector ?? null, text: step.text ?? null, label: step.label ?? step.text ?? null, start: now(), end: null, box: null, callout: step.callout ?? null };
       if (step.type === "goto") {
         await page.goto(resolveUrl(step.path ?? step.url), { waitUntil: "load" });
@@ -564,6 +575,7 @@ export async function recordFlow(context, flow, { url, out, viewport, account = 
         Object.assign(entry, { type: "click", step: "upload", file: path.basename(file), label: step.label ?? step.text ?? "Upload" });
         const { target, input } = await uploadTarget(page, step, { timeout: step.timeout ?? 10000 });
         if (input) {
+          await untilDue();
           entry.at = now();
           await input.setInputFiles(file);
           entry.via = "input";
@@ -575,6 +587,7 @@ export async function recordFlow(context, flow, { url, out, viewport, account = 
           entry.start = now();
           await moveTo(point);
           await page.waitForTimeout(90 + random() * 80);
+          await untilDue();
           entry.via = await chooseFile(page, file, async () => {
             entry.at = now();
             await page.mouse.down();
@@ -595,6 +608,7 @@ export async function recordFlow(context, flow, { url, out, viewport, account = 
           entry.start = now();
           await moveTo(point);
           await page.waitForTimeout(90 + random() * 80);
+          await untilDue();
           entry.at = now();
           await page.mouse.down();
           await page.waitForTimeout(70 + random() * 40);
@@ -658,9 +672,9 @@ export async function recordFlow(context, flow, { url, out, viewport, account = 
  * plan the user wrote, when `plan` is a copy saved elsewhere).
  * Throws when the plan has errors or the recorder is unavailable.
  */
-export async function recordPlan(plan, { out, url = plan.app?.url, repo = null, planDir = process.cwd(), uploadRoot = planDir, headed = false, account = null, fps = 30, allowHosts = [], only = null, log = () => {} } = {}) {
+export async function recordPlan(plan, { out, url = plan.app?.url, repo = null, planDir = process.cwd(), uploadRoot = planDir, narration = null, headed = false, account = null, fps = 30, allowHosts = [], only = null, log = () => {} } = {}) {
   const check = validateDemoPlan(plan);
-  check.errors.push(...await uploadFileProblems(plan, planDir, { root: uploadRoot }));
+  check.errors.push(...await uploadFileProblems(plan, planDir, { root: uploadRoot }), ...stepTimeProblems(plan, narration));
   if (check.errors.length) throw new Error(`DEMO-PLAN.json has errors:\n- ${check.errors.join("\n- ")}`);
   assertSafeUrl(url, { allowHosts });
   const available = await recorderAvailability({ repo });
@@ -678,7 +692,7 @@ export async function recordPlan(plan, { out, url = plan.app?.url, repo = null, 
         const { secrets } = await prepareContext(context, { app: plan.app ?? {}, url, planDir, allowHosts, log });
         log(`recording ${flow.id} (${flow.steps.length} steps)`);
         const setup = (flow.setup ?? []).map((id) => plan.flows.find((entry) => entry.id === id));
-        results.push(await recordFlow(context, flow, { url, out, viewport, account, secrets, fps, allowHosts, setup, planDir, log }));
+        results.push(await recordFlow(context, flow, { url, out, viewport, account, secrets, fps, allowHosts, setup, planDir, narration, log }));
       } finally {
         await context.close().catch(() => {});
       }

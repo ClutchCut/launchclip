@@ -117,6 +117,8 @@ export const MAKE_FLAGS = Object.freeze([
   ["comp", {}],
   ["critic", { boolean: true, setting: true }],
   ["no-critic", { boolean: true, setting: true }],
+  // A video that did well, to build this one on (src/reference.js): a breakdown, a niche's name, or none.
+  ["reference", { setting: true }],
   ["max-repairs", { setting: true }],
   // Rounds of critic-driven repair after the first render (default 3; 0 ships the critic's verdict as is).
   ["critic-repairs", { setting: true }],
@@ -174,6 +176,7 @@ export const MAKE_SETTING_FLAGS = Object.freeze(MAKE_FLAGS.filter(([, spec]) => 
 export function makeOptionsFromFlags(flags = {}) {
   return {
     assets: flags.assets,
+    reference: flags.reference,
     aspect: flags.aspect,
     duration: flags.duration,
     style: flags.style,
@@ -336,6 +339,7 @@ export function settingsFromMakeReport(report) {
   set("goal", plan.goal ?? options.goal);
   set("awareness", plan.awareness ?? options.awareness);
   set("pace", options.pace);
+  set("reference", options.reference);
   set("cta-keyword", options.cta_keyword);
   set("cta-offer", options.cta_offer);
   // The skeleton the video was built on, so a recipe makes more of the same series.

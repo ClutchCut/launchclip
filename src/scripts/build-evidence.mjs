@@ -145,7 +145,7 @@ export function encodedFramesArgs(draft, frames, output) {
   const groups = [];
   for (let i = 0; i < terms.length; i += SELECT_GROUP) groups.push(terms.slice(i, i + SELECT_GROUP).join('+'));
   const select = groups.length === 1 ? groups[0] : groups.map((group) => `(${group})`).join('+');
-  return ['-hide_banner', '-loglevel', 'error', '-i', draft, '-vf', `select=${select}`, '-vsync', '0', '-frames:v', String(frames.length), '-threads', '1', '-y', output];
+  return ['-hide_banner', '-loglevel', 'error', '-i', draft, '-vf', `select=${select}`, '-fps_mode', 'passthrough', '-frames:v', String(frames.length), '-threads', '1', '-y', output];
 }
 
 function draftFps(draft) {
