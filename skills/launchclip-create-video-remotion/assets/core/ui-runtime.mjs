@@ -21,7 +21,7 @@ function paintUi(host, spec, t) {
   if (!host) return;
   // Font stacks go inside style="…": double quotes would end the attribute.
   const fonts = {display: String(spec.fonts.display).replace(/"/g, "'"), body: String(spec.fonts.body).replace(/"/g, "'"), mono: String(spec.fonts.mono).replace(/"/g, "'")};
-  const ctx = {c: spec.theme, fonts: fonts, components: uiComponentTable(), stage: spec.stage || null, width: spec.width, height: spec.height};
+  const ctx = {start: spec.start, c: spec.theme, fonts: fonts, components: uiComponentTable(), stage: spec.stage || null, width: spec.width, height: spec.height};
   let inner = uiStage(spec.elements, t - spec.start, ctx);
   // The stage's look-down: the whole drawing turned about rotateX, top away.
   if (spec.stage && spec.stage.tilt) {

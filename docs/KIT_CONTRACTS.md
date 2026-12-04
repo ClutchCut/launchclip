@@ -2917,6 +2917,20 @@ a pure function of time, in both renderers.
   on its own) and keeps the exit.
 - **Entrances**: `cut` puts an element on screen at `at` as it settles, so a
   scene that opens the video shows a built frame at frame 0.
+- **Moves**: a top-level element may travel. `moves: [{at, rect?, tilt?, dim?,
+  duration? (0.4), ease? (out, smooth, back)}]` takes it from layout to
+  layout, in order, and it stays where it lands: its drawing scales to fit
+  each rect. `dim` is how far it fades (0 none, 1 gone). `enter: "toss"`
+  throws it up from below with a slight turn, landing in about 0.3 s with no
+  bounce. `from: "<id>"` shoots it out of another element (a child too).
+  `becomes: "<id>"` on an element with an `out`: at that moment it turns into
+  the other element, which must enter at the same time and grows from its
+  box; on a child (a row in a panel) it grows out of the row. Elements that
+  turn into each other should share a `depth`. Everything that travels smears
+  along its path by its speed (`uiPoseAt`, `uiSmear`). The stage, text and
+  layout checks see every place it rests, and each move is a `move` event for
+  the pace and holds gates; a move to a rect of 20% of the canvas counts as a
+  visual change. A scene with a toss is not held to the stage-fill rule.
 - **Rich headlines**: a headline sets `props.lines` (1–4) instead of
   `text`: `[{text, size, accent, weight, tone, count, enter, at}]`. Sizes are
   `s` 52 px (tracked out, weight 700), `m` 76 (800), `l` 112 (default, 900),
