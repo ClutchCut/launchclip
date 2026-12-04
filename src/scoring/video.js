@@ -106,7 +106,8 @@ export async function contactSheet(file, out, { cuts, duration_s, frames = 9, wi
   return out;
 }
 
-async function ytDlp(row, folder) {
+/** Downloads a post's video (row.url) into the empty `folder`. → file */
+export async function downloadVideo(row, folder) {
   // A library row is other people's data: only a web link is ever handed to yt-dlp.
   if (!/^https?:\/\//i.test(row.url)) throw new Error(`not a web link: ${row.url}`);
   await run("yt-dlp", ["--no-playlist", "--quiet", "--no-warnings", "--max-filesize", MAX_VIDEO_SIZE, "-S", "+res:360,vcodec:h264", "--remux-video", "mp4", "-o", path.join(folder, "video.%(ext)s"), "--", row.url]);
@@ -152,7 +153,7 @@ export async function videoSignals(rows, { dir, tmp = os.tmpdir(), best = 5, wor
       const folder = path.join(work, String(index));
       try {
         await mkdir(folder);
-        const file = await (download ?? ytDlp)(row, folder);
+        const file = await (download ?? downloadVideo)(row, folder);
         const { duration_s, cuts } = await probe(file);
         const name = `sheets/${String(row.id).replace(/[^\w.-]+/g, "_")}.jpg`;
         await mkdir(path.join(dir, "sheets"), { recursive: true });

@@ -86,18 +86,19 @@ const handle = (name) => String(name).trim().replace(/^@/, "");
 const ytdlp = (args) => new Promise((resolve, reject) => execFile("yt-dlp", args, { maxBuffer: 1024 * 1024 * 64 }, (error, stdout) => (error ? reject(new Error(error.code === "ENOENT" ? "yt-dlp is not installed: it lists an account's posts at no charge (brew install yt-dlp)" : String(error.message).split("\n").find((line) => /ERROR/.test(line)) ?? error.message)) : resolve(stdout))));
 
 /**
- * One TikTok account's newest posts, listed by yt-dlp on this machine: no
+ * One TikTok account's newest posts (platform "youtube": a channel's newest Shorts), listed by yt-dlp on this machine: no
  * Apify run and no charge. → raw items in the TikTok actor's shape, for
  * importPosts. What a listing carries (checked November 2026): caption, date,
  * length, cover link, views, likes, comments, shares and saves. It has no
- * follower count and no subtitles, so these posts have no transcript.
+ * follower count and no subtitles, so these posts have no transcript. A Shorts
+ * listing has only the title, link and views: no dates or likes.
  * exec(args) → yt-dlp's JSON text; a stand-in for tests.
  */
 // shortcut: a listing cannot tell a pinned post from a new one, so pinned hits come too; drop them by date if they skew a creator's norm.
-export async function listPosts(account, { perCreator = 30, days = 0, exec = ytdlp, now = Date.now() } = {}) {
+export async function listPosts(account, { platform = "tiktok", perCreator = 30, days = 0, exec = ytdlp, now = Date.now() } = {}) {
   const name = handle(account);
-  if (!/^[\w.]+$/.test(name)) throw new Error(`"${account}" is not an account name`);
-  const listing = JSON.parse(await exec(["--flat-playlist", "--playlist-end", String(perCreator), "--no-warnings", "-J", `https://www.tiktok.com/@${name}`]));
+  if (!/^[\w.-]+$/.test(name)) throw new Error(`"${account}" is not an account name`);
+  const listing = JSON.parse(await exec(["--flat-playlist", "--playlist-end", String(perCreator), "--no-warnings", "-J", platform === "youtube" ? `https://www.youtube.com/@${name}/shorts` : `https://www.tiktok.com/@${name}`]));
   return (listing.entries ?? []).filter((entry) => entry?.id && (!days || !entry.timestamp || now - entry.timestamp * 1000 <= days * 86400000)).map((entry) => ({
     id: String(entry.id), webVideoUrl: entry.url, description: entry.description ?? entry.title ?? "", ...(entry.timestamp ? { createTimeISO: new Date(entry.timestamp * 1000).toISOString() } : {}),
     authorMeta: { name }, playCount: entry.view_count, diggCount: entry.like_count, commentCount: entry.comment_count, shareCount: entry.repost_count, collectCount: entry.save_count,
@@ -113,15 +114,17 @@ export async function listPosts(account, { perCreator = 30, days = 0, exec = ytd
  * finish inside Apify's 300 seconds). A batch that fails becomes a warning;
  * it throws only when every batch fails. onStep(text): a progress line a step.
  * accounts: account names you already know, in place of the search. free:
- * list each account's posts with yt-dlp (listPosts; TikTok only), not Apify.
+ * list each account's posts with yt-dlp (listPosts; TikTok, or named YouTube
+ * channels), not Apify.
  * With both, nothing is charged and no token is needed.
  * → {keywords, platform, creators, search_rows, rows, warnings}: search_rows
  * are the search's own post rows (hits), rows the creators' posts.
  */
 export async function discover({ keywords, platform = "tiktok", creators = 15, perCreator = 30, days = 90, searchLimit = 100, searchActor, postsActor, batch = 3, token, fetch, accounts, free = false, exec, onStep = () => {} } = {}) {
-  supported(platform);
+  // YouTube has no actor here: its channels are named and listed free.
+  if (!(platform === "youtube" && free && accounts?.length)) supported(platform);
   if (!Array.isArray(keywords) || !keywords.length) throw new Error("discover needs at least one keyword");
-  if (free && platform !== "tiktok") throw new Error("--free lists TikTok accounts only");
+  if (free && !["tiktok", "youtube"].includes(platform)) throw new Error("--free lists TikTok and YouTube accounts only");
   const run = async (actor, input) => importPosts(await fetchApify({ actor, input, ...(token ? { token } : {}), ...(fetch ? { fetch } : {}) }), { platform });
   let searchRows = [];
   let picked = (accounts ?? []).map(handle).filter(Boolean).map((account) => ({ account, platform, hits: 0, best_views: 0 }));
@@ -140,7 +143,7 @@ export async function discover({ keywords, platform = "tiktok", creators = 15, p
     const names = picked.slice(index * batch, (index + 1) * batch).map((creator) => creator.account);
     onStep(`Posts ${index + 1}/${batches}: ${names.join(", ")}`);
     try {
-      rows.push(...(free ? await importPosts(await listPosts(names[0], { perCreator, days, ...(exec ? { exec } : {}) }), { platform }) : await run(postsActor ?? DEFAULT_ACTORS[platform].posts, profileInput(platform, names, { perCreator, days }))));
+      rows.push(...(free ? await importPosts(await listPosts(names[0], { platform, perCreator, days, ...(exec ? { exec } : {}) }), { platform }) : await run(postsActor ?? DEFAULT_ACTORS[platform].posts, profileInput(platform, names, { perCreator, days }))));
     } catch (error) {
       warnings.push(`no posts for ${names.join(", ")}: ${error.message}`);
     }
