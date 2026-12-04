@@ -1,0 +1,388 @@
+// The generated presenter (docs/GENERATED_PRESENTER_RFC.md): script and
+// takes, prompts, personas, checks, the fal adapter against a mocked fetch,
+// and a whole run with a fake provider that makes real clips with ffmpeg.
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { promisify } from "node:util";
+import { runCli } from "../src/cli.js";
+import { readLedger } from "../src/generate/ledger.js";
+import { checkTake, wordDiff } from "../src/presenter/checks.js";
+import { AUDIO_FIELDS, createFalPresenter, pickResolution, takeInput } from "../src/presenter/fal.js";
+import { checkPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
+import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
+import { joinTakes, planPresenter, recordTake, runPresenter } from "../src/presenter/run.js";
+import { estimateSeconds, lintScript, splitTakes } from "../src/presenter/script.js";
+import { createTestVoiceProvider } from "../src/voice/index.js";
+import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
+
+const run = promisify(execFile);
+const PNG = path.resolve("test/fixtures/parity/assets/testsrc.png");
+const SCRIPT = "Okay so nobody talks about this. Your phone camera is lying to you about your skin. The front camera smooths everything, so you buy products for problems you do not have. Here is what to do instead. Turn off the beauty filter, stand by a window, and take one photo a week. Compare the photos, not the mirror. That is the whole trick. Save this so you remember.";
+
+async function tempDir(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "presenter-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function writePersona(dir, extra = {}) {
+  await copyFile(PNG, path.join(dir, "identity.png"));
+  const persona = { id: "maya", identity_image: "identity.png", identity_rights: "owned", description: "woman in her late twenties, dark brown hair, olive skin", voice: { provider: "test", voice_id: "tone" }, set: "armchair-night", wardrobe: "an oversized cream sweater", prop: "She holds a small white wired earphone microphone near her mouth.", ...extra };
+  const file = path.join(dir, "persona.json");
+  await writeFile(file, JSON.stringify(persona));
+  return file;
+}
+
+// These make and probe real clips: media tests, with ffmpeg.
+const MEDIA = { skip: mediaSkip(ffmpegMissing()) };
+
+// A clip of `seconds`, vertical unless told otherwise, with a tone for sound.
+async function makeClip(file, seconds, { width = 270, height = 480, audio = true } = {}) {
+  await mkdir(path.dirname(file), { recursive: true });
+  const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=c=gray:s=${width}x${height}:d=${seconds}:r=30`];
+  if (audio) args.push("-f", "lavfi", "-i", `sine=frequency=220:duration=${seconds}`);
+  args.push("-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", ...(audio ? ["-c:a", "aac"] : []), file);
+  await run("ffmpeg", args);
+  return file;
+}
+
+// A provider stand-in: records submits, returns a clip as long as the take's audio.
+function fakeProvider({ route = "lipsync", price = 0.07, shape = {}, failFirst = 0 } = {}) {
+  const submits = [];
+  let failures = failFirst;
+  return {
+    id: "fal", route, model: "fake/lip-sync",
+    submits,
+    async quote(take) { return { amount: price == null ? null : Math.round(price * (take.audio_seconds ?? take.seconds) * 10000) / 10000, unit: "usd" }; },
+    async submit(take, tier, { startFrame, audio }) {
+      submits.push({ take: take.id, tier, startFrame, audio });
+      return { id: `${take.id}-${submits.length}`, seconds: take.audio_seconds ?? take.seconds };
+    },
+    async poll() {
+      if (failures > 0) { failures--; return { state: "failed", error: "runner_server_error: busy" }; }
+      return { state: "done" };
+    },
+    async fetch(job, outDir) { return { file: await makeClip(path.join(outDir, `${job.id}.mp4`), job.seconds + 0.2, shape), model: "fake/lip-sync", licence: "test licence" }; }
+  };
+}
+
+test("splitTakes cuts at sentence ends into the fewest, most even takes under the cap", () => {
+  const { takes, problems } = splitTakes(SCRIPT, { maxSeconds: 15 });
+  assert.deepEqual(problems, []);
+  assert.ok(takes.length >= 3);
+  assert.ok(takes.every((take) => take.seconds <= 15));
+  assert.equal(takes.map((take) => take.text).join(" "), SCRIPT);
+  assert.equal(takes[0].role, "hook");
+  assert.equal(takes.at(-1).role, "close");
+  assert.equal(splitTakes("Just one line here.").takes[0].role, "single");
+});
+
+test("splitTakes splits a long sentence at commas and flags one it cannot fit", () => {
+  const long = Array.from({ length: 8 }, (_, i) => `step ${i} is to do the thing carefully and slowly`).join(", ") + ".";
+  const split = splitTakes(long, { maxSeconds: 15 });
+  assert.ok(split.takes.length > 1);
+  assert.deepEqual(split.problems, []);
+  const run = splitTakes(`${"word ".repeat(60).trim()}.`, { maxSeconds: 15 });
+  assert.equal(run.problems.length, 1);
+  assert.match(run.problems[0], /over the 15 s/);
+  assert.ok(estimateSeconds("one two three four five") > 2);
+});
+
+test("lintScript refuses testimonials, review claims and stage directions for a generated presenter", () => {
+  assert.deepEqual(lintScript(SCRIPT).errors, []);
+  const bad = lintScript("I've been using this serum for six months and it changed my skin. Honest review, not sponsored. [laughs]");
+  assert.ok(bad.errors.some((error) => /first-person claim/.test(error)));
+  assert.ok(bad.errors.some((error) => /personal result/.test(error)));
+  assert.ok(bad.errors.some((error) => /genuine review/.test(error)));
+  assert.ok(bad.errors.some((error) => /not an ad/.test(error)));
+  assert.ok(bad.errors.some((error) => /stage directions/.test(error)));
+  assert.ok(lintScript("As a dermatologist I can tell you this works.").errors.some((error) => /professional/.test(error)));
+  // A person's own script may say they use it.
+  assert.deepEqual(lintScript("I've been using this for a year.", { generated: false }).errors, []);
+  const warned = lintScript("Introducing the revolutionary game-changer that will unlock everything you ever wanted from a morning routine today.");
+  assert.ok(warned.warnings.some((warning) => /hook/.test(warning)));
+  assert.ok(warned.warnings.some((warning) => /ad words/.test(warning)));
+});
+
+test("takePrompt: lipsync leaves the script out, native puts it in word for word; never-list and role beats", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "presenter-prompt-"));
+  try {
+    const { persona } = checkPersona(JSON.parse(await readFile(await writePersona(dir), "utf8")), { base: dir });
+    const set = await resolveSet("armchair-night");
+    const take = { id: "t1", text: 'She said "hi" to me.', seconds: 6.4, role: "hook" };
+    const lipsync = takePrompt({ persona, set, take, route: "lipsync" });
+    const native = takePrompt({ persona, set, take, route: "native" });
+    assert.doesNotMatch(lipsync.prompt, /SCRIPT/);
+    assert.match(lipsync.prompt, /Lip sync exactly to the supplied audio/);
+    assert.match(native.prompt, /SCRIPT \(say exactly this/);
+    assert.match(native.prompt, /"She said 'hi' to me\."/);
+    assert.match(native.prompt, /6-second vertical 9:16/);
+    assert.match(native.prompt, /beige armchair/);
+    assert.match(native.prompt, /leaning in slightly/);
+    for (const never of NEVER) assert.ok(native.prompt.includes(never));
+    assert.notEqual(lipsync.hash, native.hash);
+    assert.equal(takePrompt({ persona, set, take, route: "native" }).hash, native.hash);
+    assert.match(keyframePrompt({ persona, set }), /mouth closed/);
+    assert.throws(() => takePrompt({ persona, set, take, route: "other" }), /route/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("checkPersona needs identity rights, a description and a real image, and refuses public figures", async (t) => {
+  const dir = await tempDir(t);
+  const ok = checkPersona(JSON.parse(await readFile(await writePersona(dir), "utf8")), { base: dir });
+  assert.deepEqual(ok.problems, []);
+  const bad = checkPersona({ id: "Bad Id", identity_image: "missing.png", description: "a person", set: "car-yap", wardrobe: "", public_figure: true }, { base: dir });
+  assert.ok(bad.problems.some((p) => /identity_rights is required/.test(p)));
+  assert.ok(bad.problems.some((p) => /public figure/.test(p)));
+  assert.ok(bad.problems.some((p) => /not found/.test(p)));
+  assert.ok(bad.problems.some((p) => /^id:/.test(p)));
+  assert.ok(bad.problems.some((p) => /description/.test(p)));
+  assert.ok((await loadSets()).length >= 6);
+  await assert.rejects(resolveSet("nowhere"), /unknown set/);
+  assert.equal((await resolveSet({ scene: "A garage.", framing: "medium", light: "Neon." })).id, "custom");
+});
+
+test("wordDiff hears numbers as words and names what was skipped, added and changed", () => {
+  assert.equal(wordDiff("It costs 15 dollars.", "it costs fifteen dollars").accuracy, 1);
+  const diff = wordDiff("save this so you remember", "please save this so you forget");
+  assert.deepEqual(diff.inserted, ["please"]);
+  assert.deepEqual(diff.changed, [["remember", "forget"]]);
+  assert.deepEqual(wordDiff("one two three", "one three").skipped, ["two"]);
+});
+
+test("checkTake: shape, audio, length and words; nothing unchecked passes", () => {
+  const media = { duration: 6, width: 1080, height: 1920, audio: true };
+  const take = { text: "save this so you remember", role: "close" };
+  const words = (text) => text.split(" ").map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }));
+  const native = checkTake({ take, route: "native", media, transcript: words("save this so you remember") });
+  assert.equal(native.ok, true);
+  const slipped = checkTake({ take, route: "native", media, transcript: words("save this so you forget") });
+  assert.equal(slipped.ok, false);
+  assert.match(slipped.checks.find((check) => check.id === "words").detail, /remember→forget/);
+  // Lipsync tolerates a transcription slip, not a silent stretch.
+  assert.equal(checkTake({ take: { text: "one two three four five six seven eight nine ten" }, route: "lipsync", media, audioSeconds: 5.8, transcript: words("one two three four five six seven eight nine then") }).ok, true);
+  assert.equal(checkTake({ take, route: "lipsync", media, audioSeconds: 7 }).checks.find((check) => check.id === "length").status, "fail");
+  const flat = checkTake({ take, route: "lipsync", media: { ...media, width: 1920, height: 1080, audio: false }, audioSeconds: 5 });
+  assert.deepEqual(flat.checks.filter((check) => check.status === "fail").map((check) => check.id).sort(), ["audio", "shape"]);
+  const unchecked = checkTake({ take, route: "native", media });
+  assert.deepEqual(unchecked.checks.filter((check) => check.status === "not-checked").map((check) => check.id).sort(), ["length", "look", "words"]);
+  assert.equal(checkTake({ take, route: "native", media, look: { ok: false, problems: ["captions in frame"] } }).ok, false);
+});
+
+test("takeInput maps a take onto each model's own field names", async (t) => {
+  const dir = await tempDir(t);
+  const wav = path.join(dir, "t1.wav");
+  await createTestVoiceProvider().synthesize({ text: "hello there", outFile: wav });
+  const take = { id: "t1", prompt: "P", negative: "N", seconds: 6.2, audio_seconds: 4.1 };
+  const lipsync = await takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: { image_url: {}, audio_url: {}, prompt: {}, resolution: { enum: ["480p", "720p", "1080p"] } } });
+  assert.match(lipsync.image_url, /^data:image\/png;base64,/);
+  assert.match(lipsync.audio_url, /^data:audio\/wav;base64,/);
+  assert.equal(lipsync.prompt, "P");
+  assert.equal(lipsync.resolution, "1080p");
+  const other = await takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: { image: {}, audio: {} } });
+  assert.ok(other.image && other.audio && !("prompt" in other));
+  await assert.rejects(takeInput({ take, route: "lipsync", startFrame: PNG, audio: wav, props: { image_url: {}, prompt: {} } }), /takes no audio input/);
+  const native = await takeInput({ take, route: "native", tier: "draft", startFrame: PNG, props: { image_url: {}, prompt: {}, negative_prompt: {}, generate_audio: {}, duration: { enum: ["5", "10", "15"] }, aspect_ratio: { enum: ["16:9", "9:16"] }, resolution: { enum: ["720p", "1080p"] }, seed: {} }, seed: 4 });
+  assert.deepEqual({ duration: native.duration, aspect: native.aspect_ratio, audio: native.generate_audio, negative: native.negative_prompt, resolution: native.resolution, seed: native.seed }, { duration: "10", aspect: "9:16", audio: true, negative: "N", resolution: "720p", seed: 4 });
+  assert.equal(pickResolution(["720p", "1080p", "4k"], "final"), "1080p");
+  assert.ok(AUDIO_FIELDS.includes("audio_url"));
+});
+
+test("createFalPresenter: submit with the model's fields, poll, fetch the video; quote per second", async (t) => {
+  const dir = await tempDir(t);
+  const wav = path.join(dir, "t1.wav");
+  await createTestVoiceProvider().synthesize({ text: "hello there friend", outFile: wav });
+  const requests = [];
+  const fetch = async (url, init = {}) => {
+    requests.push({ url, ...init, body: init.body && JSON.parse(init.body) });
+    const json = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) });
+    const u = new URL(url);
+    if (u.pathname === "/v1/models") return json({ models: [{ endpoint_id: u.searchParams.get("endpoint_id"), metadata: { license_type: "commercial" }, openapi: { components: { schemas: { LipSyncInput: { properties: { image_url: {}, audio_url: {}, prompt: {} } } } } } }] });
+    if (u.pathname === "/v1/models/pricing") return json({ prices: [{ endpoint_id: u.searchParams.get("endpoint_id"), currency: "USD", unit: "seconds", unit_price: 0.05 }] });
+    if (u.host === "queue.fal.run" && init.method === "POST") return json({ request_id: "r1", status_url: "https://queue.fal.run/x/requests/r1/status", response_url: "https://queue.fal.run/x/requests/r1", cancel_url: "https://queue.fal.run/x/requests/r1/cancel" });
+    if (u.pathname.endsWith("/status")) return json({ status: "COMPLETED" });
+    if (u.host === "queue.fal.run") return json({ video: { url: "https://v3.fal.media/files/a/take.mp4", content_type: "video/mp4" } });
+    if (u.host === "v3.fal.media") return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode("video bytes").buffer };
+    throw new Error(`unexpected ${url}`);
+  };
+  const fal = createFalPresenter({ model: "minimax/h3-max/lip-sync/image-to-video", fetch, env: { FAL_KEY: "test-key" } });
+  assert.deepEqual(await fal.quote({ seconds: 6, audio_seconds: 4 }), { amount: 0.2, unit: "usd" });
+  const job = await fal.submit({ id: "t1", prompt: "P", seconds: 6, audio_seconds: 4 }, "final", { startFrame: PNG, audio: wav });
+  const posted = requests.find((request) => request.method === "POST").body;
+  assert.deepEqual(Object.keys(posted).sort(), ["audio_url", "image_url", "prompt"]);
+  assert.equal((await fal.poll(job)).state, "done");
+  const out = await fal.fetch(job, dir);
+  assert.equal(await readFile(out.file, "utf8"), "video bytes");
+  assert.match(out.licence, /commercial/);
+  assert.ok(requests.filter((request) => request.url.startsWith("https://v3.fal.media")).every((request) => !request.headers), "the key never goes to the CDN");
+  await assert.rejects(fal.submit({ id: "t1", prompt: "P", seconds: 6 }, "final", { startFrame: PNG }), /needs its audio/);
+  assert.throws(() => createFalPresenter({}), /name a model/);
+});
+
+test("runPresenter: voice first, quote refused without a budget, then takes made, checked, joined and labelled", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const workspace = path.join(dir, "ws");
+  const provider = fakeProvider();
+  const options = { script: SCRIPT, persona, provider, voice: createTestVoiceProvider(), transcribe: null, pollMs: 1 };
+  await assert.rejects(runPresenter(workspace, options), /refused: pass --budget/);
+  assert.equal(provider.submits.length, 0, "nothing is paid for before the quote is agreed");
+  const notes = [];
+  const manifest = await runPresenter(workspace, { ...options, budget: { usd: 10 }, notice: (line) => notes.push(line) });
+  assert.equal(manifest.status, "ready", JSON.stringify(manifest.takes));
+  assert.ok(provider.submits.every((submit) => submit.audio?.endsWith(".wav") && submit.startFrame.endsWith("identity.png")));
+  assert.equal(manifest.disclosure.ai_generated, true);
+  assert.equal(manifest.source.generated, true);
+  assert.ok(existsSync(path.join(workspace, manifest.recording)));
+  const words = JSON.parse(await readFile(path.join(workspace, manifest.words), "utf8"));
+  assert.equal(words.length, SCRIPT.split(/\s+/).length);
+  assert.ok(words.every((word, i) => i === 0 || word.start >= words[i - 1].start), "words run forward across takes");
+  const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", path.join(workspace, manifest.recording)]);
+  assert.match(stdout, /1080,1920/);
+  assert.ok(Math.abs(manifest.duration - words.at(-1).end) < 1.5);
+  assert.ok(notes.some((line) => /within the budget/.test(line)));
+  const ledger = await readLedger(workspace);
+  assert.ok(ledger.every((entry) => entry.step === "presenter" && entry.cost.unit === "usd"));
+  // Again: every take is reused, nothing is paid for.
+  const before = provider.submits.length;
+  const again = await runPresenter(workspace, { ...options, budget: { usd: 10 } });
+  assert.equal(again.status, "ready");
+  assert.equal(provider.submits.length, before);
+});
+
+test("runPresenter retries a failed job, rejects a landscape take three times, then fails without a recording", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const retried = fakeProvider({ failFirst: 1 });
+  const ok = await runPresenter(path.join(dir, "a"), { script: "Save this so you remember it later.", persona, provider: retried, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(ok.status, "ready");
+  assert.equal(retried.submits.length, 2);
+  const flat = fakeProvider({ shape: { width: 480, height: 270 } });
+  const failed = await runPresenter(path.join(dir, "b"), { script: "Save this so you remember it later.", persona, provider: flat, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(failed.status, "failed");
+  assert.equal(flat.submits.length, 3);
+  assert.match(failed.takes[0].reason, /shape/);
+  assert.equal(failed.recording, undefined);
+});
+
+test("runPresenter stops at the budget, and a priceless provider needs a call cap", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  await assert.rejects(runPresenter(path.join(dir, "a"), { script: SCRIPT, persona, provider: fakeProvider({ price: 1 }), voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 1 }, pollMs: 1 }), /would pass the budget/);
+  await assert.rejects(runPresenter(path.join(dir, "b"), { script: SCRIPT, persona, provider: fakeProvider({ price: null }), voice: createTestVoiceProvider(), transcribe: null, pollMs: 1 }), /--max-generations/);
+  const capped = await runPresenter(path.join(dir, "c"), { script: "Save this so you remember it later.", persona, provider: fakeProvider({ price: null }), voice: createTestVoiceProvider(), transcribe: null, maxCalls: 2, pollMs: 1 });
+  assert.equal(capped.status, "ready");
+  // An attended run asks, and the yes covers the stated cap (retries included).
+  const asked = [];
+  const yes = await runPresenter(path.join(dir, "d"), { script: "Save this so you remember it later.", persona, provider: fakeProvider(), voice: createTestVoiceProvider(), transcribe: null, approve: async (quote) => { asked.push(quote); return true; }, pollMs: 1 });
+  assert.equal(yes.status, "ready");
+  assert.match(asked[0], /at most .* usd if every take needs all 3 attempts/);
+});
+
+test("planPresenter refuses a testimonial script before anything is made, and writes prompts", async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  await assert.rejects(planPresenter(path.join(dir, "ws"), { script: "I've been using this every day and it changed my life.", persona }), /cannot speak as a customer/);
+  const plan = await planPresenter(path.join(dir, "ws"), { script: SCRIPT, persona, route: "native", set: "car-yap" });
+  assert.equal(plan.set.id, "car-yap");
+  assert.equal(plan.start_frame_kind, "identity-image");
+  assert.ok(plan.warnings.some((warning) => /no keyframe/.test(warning)));
+  const markdown = await readFile(path.join(dir, "ws", "presenter", "prompts.md"), "utf8");
+  assert.match(markdown, /## t1 \(hook/);
+  assert.match(markdown, /SCRIPT \(say exactly this/);
+});
+
+test("the skill path: record takes made elsewhere, then join them", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const workspace = path.join(dir, "ws");
+  const plan = await planPresenter(workspace, { script: "Here is the trick. Save this so you remember.", persona, route: "native", maxTakeSeconds: 3 });
+  assert.equal(plan.takes.length, 2);
+  for (const take of plan.takes) {
+    const clip = await makeClip(path.join(dir, `${take.id}.mp4`), take.seconds);
+    const words = take.text.split(" ").map((word, i) => ({ word, start: 0.2 + i * 0.3, end: 0.4 + i * 0.3 }));
+    const recorded = await recordTake(workspace, { take: take.id, file: clip, madeWith: "fal:alibaba/wan-3.0/image-to-video", licence: "see provider terms", cost: "0.5usd", transcribe: async () => words });
+    assert.equal(recorded.ok, true, JSON.stringify(recorded.checks));
+  }
+  const joined = await joinTakes(workspace);
+  assert.equal(joined.takes, 2);
+  assert.ok(existsSync(path.join(workspace, joined.recording)));
+  const words = JSON.parse(await readFile(path.join(workspace, joined.words), "utf8"));
+  assert.equal(words[0].word, "Here");
+  assert.ok(words[0].start < 0.2, "trimmed to the speech");
+  await assert.rejects(recordTake(workspace, { take: "t9", file: PNG, madeWith: "x", licence: "y" }), /no take t9/);
+});
+
+test("launchclip presenter: sets, persona init and check, plan", async (t) => {
+  const dir = await tempDir(t);
+  const out = [];
+  const io = { stdout: { write: (value) => out.push(value) }, stderr: { write: () => {} } };
+  await runCli(["presenter", "sets", "--json"], io);
+  assert.ok(JSON.parse(out.pop()).some((set) => set.id === "car-yap"));
+  const file = path.join(dir, "maya", "persona.json");
+  await runCli(["presenter", "persona", "init", file], io);
+  assert.match(out.pop(), /wrote/);
+  await copyFile(PNG, path.join(dir, "maya", "identity.png"));
+  await runCli(["presenter", "persona", "check", file, "--json"], io);
+  assert.equal(JSON.parse(out.pop()).ok, true);
+  const persona = await writePersona(dir);
+  await runCli(["presenter", "plan", path.join(dir, "ws"), "--script", SCRIPT, "--persona", persona], io);
+  assert.match(out.join(""), /take\(s\), about/);
+  process.exitCode = 0;
+});
+
+test("the voice is made once per take and kept; a take is reused only with the audio its lips match", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const workspace = path.join(dir, "ws");
+  let synths = 0;
+  const base = createTestVoiceProvider();
+  let speed = 1;
+  const voice = { name: "test", synthesize: async (request) => { synths++; return base.synthesize({ ...request, speed }); } };
+  const provider = fakeProvider();
+  const options = { script: "Here is the trick. Save this so you remember.", persona, provider, voice, transcribe: null, budget: { usd: 5 }, pollMs: 1 };
+  await runPresenter(workspace, options);
+  const firstSynths = synths;
+  const firstSubmits = provider.submits.length;
+  await runPresenter(workspace, options);
+  assert.equal(synths, firstSynths, "kept voice, no new synthesis");
+  assert.equal(provider.submits.length, firstSubmits, "kept takes, nothing paid");
+  // Re-voiced to the same bytes: the take still matches its audio and is kept.
+  await rm(path.join(workspace, "presenter", "audio", "t1.json"));
+  await runPresenter(workspace, options);
+  assert.equal(synths, firstSynths + 1);
+  assert.equal(provider.submits.length, firstSubmits);
+  // Re-voiced differently: the lips no longer match, so the take is made again.
+  await rm(path.join(workspace, "presenter", "audio", "t1.json"));
+  speed = 1.2;
+  await runPresenter(workspace, options);
+  assert.equal(synths, firstSynths + 2);
+  assert.equal(provider.submits.length, firstSubmits + 1);
+});
+
+test("the lipsync skill path: voice, record, join; record refuses a take with no voice", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const workspace = path.join(dir, "ws");
+  const plan = await planPresenter(workspace, { script: "Save this so you remember it later.", persona });
+  const take = plan.takes[0];
+  const clip = await makeClip(path.join(dir, "t1.mp4"), 4);
+  await assert.rejects(recordTake(workspace, { take: take.id, file: clip, madeWith: "agent:lipsync", licence: "terms" }), /presenter voice/);
+  const out = [];
+  await runCli(["presenter", "voice", workspace, "--voice", "test", "--json"], { stdout: { write: (value) => out.push(value) }, stderr: { write: () => {} } });
+  const voiced = JSON.parse(out.join(""));
+  assert.equal(voiced[0].take, "t1");
+  const longEnough = await makeClip(path.join(dir, "t1b.mp4"), voiced[0].seconds + 0.3);
+  const recorded = await recordTake(workspace, { take: take.id, file: longEnough, madeWith: "agent:lipsync", licence: "terms", transcribe: null });
+  assert.equal(recorded.ok, true, JSON.stringify(recorded.checks));
+  assert.match(recorded.entry.audio_sha, /^sha256:/);
+  const joined = await joinTakes(workspace);
+  const words = JSON.parse(await readFile(path.join(workspace, joined.words), "utf8"));
+  assert.deepEqual(words.map((word) => word.word), take.text.split(" "));
+  assert.ok(Math.abs(joined.duration - voiced[0].seconds) < 0.05, "trimmed to the voice");
+});

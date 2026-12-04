@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Generated presenter (yap and UGC videos)
+
+- **`launchclip presenter`**: a generated person talking to camera, for yap
+  and UGC videos when nobody wants to be on camera. A saved persona (face,
+  fixed voice, set, wardrobe), the script split into takes of up to 15 s at
+  sentence ends, each take made on fal.ai with the model you choose, checked,
+  retried, and joined into a 1080×1920 recording with word timings that the
+  talking-head editing (`align`, `motion-render`, `direct`) takes like a
+  filmed one. [Guide](docs/guide/presenter.md),
+  [RFC](docs/GENERATED_PRESENTER_RFC.md).
+- **Two routes**: voice first, then a lip-sync model (the same voice in
+  every video, exact words), or a model that speaks the script itself
+  (`--route native`, e.g. Wan 3.0), checked word for word by transcription.
+- **Our prompt**: the phone-recording look (front camera, skin texture,
+  natural gestures, no captions or music in the take) with eight set
+  presets: armchair at night, parked car, kitchen counter, bed, desk, walk
+  and talk, getting ready, couch.
+- **Checks on every take**: vertical, has sound, covers its audio, the
+  words against the script (with whisper), and with `--judge` the same
+  person, no text and clean hands. Anything not checked says so.
+- **Safe by default**: quoted and budgeted before anything is paid for;
+  personas need identity rights (owned, licensed or consented) and no public
+  figures; scripts with testimonials, "honest review" or professional claims
+  are refused; `PRESENTER.json` marks the video AI-generated with the upload
+  label each platform needs.
+- `--talking-head fal-presenter` (or `fal-presenter-native`) with
+  `--persona` in the `ugc-split` and `ugc-demo-punchy` styles.
+- Not yet run against the live fal API; model fields are read from each
+  model's schema at run time.
+
 ## 0.4.2 - 2026-12-03
 
 ### Screen + camera, and long-form

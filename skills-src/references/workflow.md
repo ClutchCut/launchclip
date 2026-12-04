@@ -36,6 +36,8 @@ step comes up.
 
 <!-- include: shared/generated-footage.md -->
 
+<!-- include: shared/generated-presenter.md -->
+
 <!-- include: shared/design.md -->
 
 <!-- include: renderers/{renderer}/author-repair.md -->

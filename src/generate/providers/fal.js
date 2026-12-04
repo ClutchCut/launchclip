@@ -50,10 +50,15 @@ const QUEUE = 'https://queue.fal.run';
 const API = 'https://api.fal.ai/v1';
 const PAGE = 'https://fal.ai/models/';
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const AUDIO_MIME = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg' };
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
-export function createFalProvider({ imageModel, videoModel, draftVideoModel, fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
-  if (!imageModel && !videoModel) throw new Error('fal: name a model, imageModel and/or videoModel (fal endpoint ids, e.g. "fal-ai/flux/dev")');
+/**
+ * The fal wire shared by this adapter and the presenter takes
+ * (src/presenter/fal.js): authorised JSON calls, model metadata once per
+ * model, and the licence line for a model.
+ */
+export function createFalClient({ fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
   const metadata = new Map();
 
   function headers() {
@@ -68,12 +73,6 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
     return response.json();
   }
 
-  function modelFor(step, tier) {
-    const model = step === 'image' ? imageModel : (tier === 'draft' && draftVideoModel) || videoModel;
-    if (!model) throw new Error(`fal: no model set for the ${step} step`);
-    return model;
-  }
-
   // Model metadata with its OpenAPI schema, once per model. Optional: without
   // it the adapter sends the basic fields and marks the licence "see terms".
   function meta(model) {
@@ -83,6 +82,61 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
         .catch((error) => { if (/FAL_KEY/.test(error.message)) throw error; return null; }));
     }
     return metadata.get(model);
+  }
+
+  async function licence(model) {
+    const info = await meta(model);
+    const page = `${PAGE}${model}`;
+    return info?.metadata?.license_type ? `${info.metadata.license_type} (fal metadata); see provider terms: ${page}` : `see provider terms: ${page}`;
+  }
+
+  /** The model's USD price line, or null. */
+  async function price(model) {
+    const out = await call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`);
+    const line = out.prices?.find((p) => p.endpoint_id === model);
+    return line && String(line.currency).toUpperCase() === 'USD' ? { unit: String(line.unit).toLowerCase().replace(/s$/, ''), unit_price: line.unit_price } : null;
+  }
+
+  async function submit(model, input, signal) {
+    const out = await call(`${QUEUE}/${model}`, { method: 'POST', body: input, signal });
+    return { request_id: out.request_id, status_url: out.status_url, response_url: out.response_url, cancel_url: out.cancel_url };
+  }
+
+  async function poll(job) {
+    if (job.signal?.aborted) {
+      await call(job.cancel_url, { method: 'PUT' }).catch(() => {});
+      return { state: 'failed', error: 'aborted' };
+    }
+    const out = await call(job.status_url, { signal: job.signal });
+    if (out.status === 'IN_QUEUE') return { state: 'queued' };
+    if (out.status === 'IN_PROGRESS') return { state: 'running' };
+    if (out.status === 'COMPLETED') return out.error ? { state: 'failed', error: `${out.error_type ?? 'error'}: ${out.error}` } : { state: 'done' };
+    return { state: 'failed', error: `unknown fal status ${out.status}` };
+  }
+
+  /** Download a fal CDN file (public links; the key is not sent there) → the file path. */
+  async function download(url, contentType, outDir, name, fallbackExt, signal) {
+    const response = await doFetch(url, { signal });
+    if (!response.ok) throw new Error(`fal: download of ${name} failed (${response.status})`);
+    const ext = EXT[contentType] || path.extname(new URL(url).pathname).slice(1) || fallbackExt;
+    await mkdir(outDir, { recursive: true });
+    const file = path.join(outDir, `${name}.${ext}`);
+    await writeFile(file, Buffer.from(await response.arrayBuffer()));
+    return file;
+  }
+
+  return { call, meta, licence, price, submit, poll, download };
+}
+
+export function createFalProvider({ imageModel, videoModel, draftVideoModel, fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
+  if (!imageModel && !videoModel) throw new Error('fal: name a model, imageModel and/or videoModel (fal endpoint ids, e.g. "fal-ai/flux/dev")');
+  const client = createFalClient({ fetch: doFetch, env });
+  const { call, meta } = client;
+
+  function modelFor(step, tier) {
+    const model = step === 'image' ? imageModel : (tier === 'draft' && draftVideoModel) || videoModel;
+    if (!model) throw new Error(`fal: no model set for the ${step} step`);
+    return model;
   }
 
   async function plan(brief, step, tier) {
@@ -101,10 +155,9 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
 
     async quote(brief, step, tier) {
       const { model, seconds } = await plan(brief, step, tier);
-      const out = await call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`);
-      const price = out.prices?.find((p) => p.endpoint_id === model);
-      if (!price || String(price.currency).toUpperCase() !== 'USD') return { amount: null, unit: 'usd' };
-      const unit = String(price.unit).toLowerCase().replace(/s$/, '');
+      const price = await client.price(model);
+      if (!price) return { amount: null, unit: 'usd' };
+      const unit = price.unit;
       const quantity = { image: step === 'image' ? 1 : null, video: step === 'video' ? 1 : null, second: seconds && Number.parseFloat(seconds),
         megapixel: step === 'image' ? (brief.image.width * brief.image.height) / 1e6 : null }[unit];
       return { amount: quantity ? price.unit_price * quantity : null, unit: 'usd' };
@@ -114,40 +167,21 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
       signal?.throwIfAborted();
       const { model, props, seconds } = await plan(brief, step, tier);
       const input = step === 'image' ? await imageInput(brief.image, props) : await videoInput(brief, startFrame, seconds, props);
-      const out = await call(`${QUEUE}/${model}`, { method: 'POST', body: input, signal });
-      const job = { provider: 'fal', model, step, request_id: out.request_id, status_url: out.status_url, response_url: out.response_url, cancel_url: out.cancel_url };
+      const job = { provider: 'fal', model, step, ...(await client.submit(model, input, signal)) };
       // Kept off the job's JSON so a ledger can store the job as is.
       Object.defineProperty(job, 'signal', { value: signal, enumerable: false });
       return job;
     },
 
-    async poll(job) {
-      if (job.signal?.aborted) {
-        await call(job.cancel_url, { method: 'PUT' }).catch(() => {});
-        return { state: 'failed', error: 'aborted' };
-      }
-      const out = await call(job.status_url, { signal: job.signal });
-      if (out.status === 'IN_QUEUE') return { state: 'queued' };
-      if (out.status === 'IN_PROGRESS') return { state: 'running' };
-      if (out.status === 'COMPLETED') return out.error ? { state: 'failed', error: `${out.error_type ?? 'error'}: ${out.error}` } : { state: 'done' };
-      return { state: 'failed', error: `unknown fal status ${out.status}` };
-    },
+    poll: (job) => client.poll(job),
 
     async fetch(job, outDir) {
       const out = await call(job.response_url, { signal: job.signal });
       const media = job.step === 'image' ? out.images?.[0] : out.video;
       if (!media?.url) throw new Error(`fal: ${job.model} returned no ${job.step} for request ${job.request_id}`);
       // Media URLs are public fal CDN links; the key is not sent there.
-      const response = await doFetch(media.url, { signal: job.signal });
-      if (!response.ok) throw new Error(`fal: download of ${job.step} for request ${job.request_id} failed (${response.status})`);
-      const ext = EXT[media.content_type] || path.extname(new URL(media.url).pathname).slice(1) || (job.step === 'image' ? 'png' : 'mp4');
-      await mkdir(outDir, { recursive: true });
-      const file = path.join(outDir, `${job.request_id}.${ext}`);
-      await writeFile(file, Buffer.from(await response.arrayBuffer()));
-      const info = await meta(job.model);
-      const page = `${PAGE}${job.model}`;
-      const licence = info?.metadata?.license_type ? `${info.metadata.license_type} (fal metadata); see provider terms: ${page}` : `see provider terms: ${page}`;
-      return { file, ...(out.seed != null && { seed: out.seed }), model: job.model, licence };
+      const file = await client.download(media.url, media.content_type, outDir, job.request_id, job.step === 'image' ? 'png' : 'mp4', job.signal);
+      return { file, ...(out.seed != null && { seed: out.seed }), model: job.model, licence: await client.licence(job.model) };
     }
   };
 }
@@ -201,8 +235,9 @@ function aspect(width, height) {
   return `${width / d}:${height / d}`;
 }
 
-async function dataUri(file) {
-  const mime = MIME[path.extname(file).toLowerCase()];
-  if (!mime) throw new Error(`fal: ${file} is not a png, jpeg or webp image`);
+/** A local image (or, with audio: true, a sound file) as a data: URI, which fal accepts for any URL input. */
+export async function dataUri(file, { audio = false } = {}) {
+  const mime = (audio ? AUDIO_MIME : MIME)[path.extname(file).toLowerCase()];
+  if (!mime) throw new Error(audio ? `fal: ${file} is not a wav, mp3, m4a, aac or ogg file` : `fal: ${file} is not a png, jpeg or webp image`);
   return `data:${mime};base64,${(await readFile(file)).toString('base64')}`;
 }

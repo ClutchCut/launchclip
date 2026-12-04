@@ -1,0 +1,117 @@
+// fal.ai adapter for presenter takes (docs/GENERATED_PRESENTER_RFC.md §3).
+// Same wire as the footage adapter (src/generate/providers/fal.js
+// createFalClient): queue submit, poll, fetch; the key from FAL_KEY only.
+//
+//   const fal = createFalPresenter({model, draftModel?, route, fetch?, env?});
+//   await fal.quote(take, tier)              // {amount, unit: "usd"} or amount null
+//   const job = await fal.submit(take, tier, {startFrame, audio, seed, signal});
+//   while ((await fal.poll(job)).state !== "done") …
+//   const {file, model, licence, seed} = await fal.fetch(job, outDir);
+//
+// route "native": an image-to-video model that speaks the script itself
+// (e.g. alibaba/wan-3.0/image-to-video): start image + prompt (+ duration,
+// generate_audio on). route "lipsync": an image + audio model
+// (e.g. minimax/h3-max/lip-sync/image-to-video, fal-ai/kling-video/ai-avatar/v2/standard,
+// veed/fabric-1.0): start image + the take's audio (+ prompt where taken).
+//
+// Field names differ between models, so they are read from each model's
+// OpenAPI schema (fal model metadata) and only fields the model takes are
+// sent; the first matching name below wins. Without metadata, the common
+// names are sent (image_url, audio_url, prompt). Models and prices move, so
+// nothing about a model is hard-coded beyond these name lists.
+import { createFalClient, dataUri, inputProperties, pickDuration } from "../generate/providers/fal.js";
+
+export const IMAGE_FIELDS = Object.freeze(["image_url", "image", "start_image_url", "first_frame_url", "reference_image_url", "face_image_url", "avatar_image_url"]);
+export const AUDIO_FIELDS = Object.freeze(["audio_url", "audio", "audio_file_url", "driving_audio_url", "speech_url", "voice_url"]);
+const RESOLUTION_ORDER = ["480p", "540p", "580p", "720p", "1080p", "1440p", "2k", "4k"];
+
+export function createFalPresenter({ model, draftModel = null, route = "lipsync", fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
+  if (!model) throw new Error('fal presenter: name a model (a fal endpoint id, e.g. "minimax/h3-max/lip-sync/image-to-video")');
+  if (route !== "lipsync" && route !== "native") throw new Error('fal presenter: route is "lipsync" or "native"');
+  const client = createFalClient({ fetch: doFetch, env });
+  const modelFor = (tier) => (tier === "draft" && draftModel) || model;
+
+  async function propsOf(name) {
+    return inputProperties((await client.meta(name))?.openapi);
+  }
+
+  return {
+    id: "fal",
+    route,
+    model,
+
+    async quote(take, tier = "final") {
+      const name = modelFor(tier);
+      const price = await client.price(name);
+      if (!price) return { amount: null, unit: "usd" };
+      const seconds = Number(take.audio_seconds ?? take.seconds);
+      const quantity = { second: seconds, video: 1, generation: 1, request: 1 }[price.unit];
+      return { amount: quantity ? Math.round(price.unit_price * quantity * 10000) / 10000 : null, unit: "usd" };
+    },
+
+    async submit(take, tier = "final", { startFrame, audio = null, seed = null, signal } = {}) {
+      signal?.throwIfAborted();
+      if (!startFrame) throw new Error(`fal presenter: take ${take.id} needs a start frame (the persona's keyframe or identity image)`);
+      if (route === "lipsync" && !audio) throw new Error(`fal presenter: take ${take.id} needs its audio for the lipsync route`);
+      const name = modelFor(tier);
+      const props = await propsOf(name);
+      const input = await takeInput({ take, props, startFrame, audio, seed, route, tier, model: name });
+      const job = { provider: "fal", model: name, step: "presenter", ...(await client.submit(name, input, signal)) };
+      Object.defineProperty(job, "signal", { value: signal, enumerable: false });
+      Object.defineProperty(job, "input_fields", { value: Object.keys(input), enumerable: false });
+      return job;
+    },
+
+    poll: (job) => client.poll(job),
+
+    async fetch(job, outDir) {
+      const out = await client.call(job.response_url, { signal: job.signal });
+      const media = out.video ?? out.videos?.[0] ?? out.output?.video;
+      if (!media?.url) throw new Error(`fal presenter: ${job.model} returned no video for request ${job.request_id}`);
+      const file = await client.download(media.url, media.content_type, outDir, job.request_id, "mp4", job.signal);
+      return { file, model: job.model, licence: await client.licence(job.model), ...(out.seed != null && { seed: out.seed }) };
+    }
+  };
+}
+
+/** The request body for one take, from the model's input schema (props; null when unknown). */
+export async function takeInput({ take, props, startFrame, audio, seed, route, tier = "final", model = "the model" }) {
+  const takes = (field) => !props || Object.hasOwn(props, field);
+  const first = (fields, fallback) => (props ? fields.find((field) => Object.hasOwn(props, field)) ?? null : fallback);
+  const input = {};
+  const imageField = first(IMAGE_FIELDS, "image_url");
+  if (!imageField) throw new Error(`fal presenter: ${model} takes no start image (looked for ${IMAGE_FIELDS.join(", ")})`);
+  input[imageField] = await dataUri(startFrame);
+  if (route === "lipsync") {
+    const audioField = first(AUDIO_FIELDS, "audio_url");
+    if (!audioField) throw new Error(`fal presenter: ${model} takes no audio input (looked for ${AUDIO_FIELDS.join(", ")}); use --route native for a model that speaks the script itself, or pick a lip-sync model`);
+    input[audioField] = await dataUri(audio, { audio: true });
+  }
+  if (takes("prompt")) input.prompt = take.prompt;
+  if (props?.negative_prompt && take.negative) input.negative_prompt = take.negative;
+  const seconds = Number(route === "lipsync" ? (take.audio_seconds ?? take.seconds) : take.seconds);
+  if (props?.duration) {
+    const allowed = props.duration.enum;
+    const picked = pickDuration(seconds, allowed);
+    // A model typed as a number gets a number; an enum keeps its own spelling ("5", "10s").
+    input.duration = allowed?.length || props.duration.type === "string" ? picked : Number(picked);
+  } else if (!props && route === "native") input.duration = String(Math.ceil(seconds));
+  const ratios = props?.aspect_ratio?.enum;
+  if (ratios?.includes("9:16")) input.aspect_ratio = "9:16";
+  else if (props?.aspect_ratio && !ratios) input.aspect_ratio = "9:16";
+  const resolutions = props?.resolution?.enum;
+  if (resolutions?.length) input.resolution = pickResolution(resolutions, tier);
+  if (route === "native" && props?.generate_audio) input.generate_audio = true;
+  if (seed != null && props?.seed) input.seed = Number(seed);
+  return input;
+}
+
+// Draft: the lowest the model offers; final: 1080p when offered, else the highest under it, else the lowest.
+export function pickResolution(allowed, tier = "final") {
+  const known = allowed.filter((value) => RESOLUTION_ORDER.includes(String(value).toLowerCase()));
+  const order = (value) => RESOLUTION_ORDER.indexOf(String(value).toLowerCase());
+  if (!known.length) return allowed[0];
+  const sorted = [...known].sort((a, b) => order(a) - order(b));
+  if (tier === "draft") return sorted[0];
+  return sorted.filter((value) => order(value) <= order("1080p")).at(-1) ?? sorted[0];
+}

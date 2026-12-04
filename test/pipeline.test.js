@@ -811,3 +811,24 @@ async function writePremiumAssetManifest(assetsDir, aliases) {
   }
   await writeFile(path.join(assetsDir, "launchclip-assets.json"), `${JSON.stringify({ schema_version: "launchclip.assets.v1", assets: aliases }, null, 2)}\n`);
 }
+
+test("plans ugc split with a generated presenter from fal (lipsync and native)", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "launchclip-test-"));
+  const out = path.join(temp, "packet");
+  try {
+    await initWorkspace(fixtureRepo, { out });
+    await runDemo(fixtureRepo, { out, "demo-cmd": "npm run smoke", capture: "terminal" });
+    await planVideo(out, { format: "short-30", renderer: "review-app", style: "ugc-split", "talking-head": "fal-presenter", persona: "personas/maya/persona.json" });
+    const video = JSON.parse(await readFile(path.join(out, "video/video.json"), "utf8"));
+    assert.equal(video.talking_head.provider, "fal-presenter");
+    assert.equal(video.talking_head.route, "lipsync");
+    assert.equal(video.talking_head.persona, "personas/maya/persona.json");
+    assert.equal(video.talking_head.adapter_contract, "launchclip.talking-head.v1");
+    assert.ok(video.talking_head.adapter_notes.some((note) => /launchclip presenter make .*--route lipsync/.test(note)));
+    assert.ok(video.talking_head.adapter_notes.some((note) => /testimonials/.test(note)));
+    await planVideo(out, { format: "short-30", renderer: "review-app", style: "ugc-split", "talking-head": "fal-presenter-native" });
+    assert.equal(JSON.parse(await readFile(path.join(out, "video/video.json"), "utf8")).talking_head.route, "native");
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});

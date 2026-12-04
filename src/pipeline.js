@@ -1093,7 +1093,8 @@ export async function runPacket(repoPath, flags = {}) {
     "assets-dir": flags["assets-dir"] ?? flags.assetsDir,
     "talking-head": flags["talking-head"],
     "avatar-id": flags["avatar-id"],
-    "voice-id": flags["voice-id"]
+    "voice-id": flags["voice-id"],
+    persona: flags.persona
   });
   await writeCaptions(out, { platforms, angle: flags.angle, audience: flags.audience, "cta-url": flags["cta-url"] });
   await renderDryRun(out, { provider: flags.provider ?? "review-app", "dry-run": true });
@@ -1538,6 +1539,20 @@ function talkingHeadAdapter(flags = {}, style = "proof-card") {
       publish_requires_human_approval: true
     }
   };
+  if (provider === "fal-presenter" || provider === "fal-presenter-native") {
+    const route = provider === "fal-presenter" ? "lipsync" : "native";
+    return {
+      ...adapter,
+      route,
+      persona: flags.persona ?? null,
+      adapter_notes: [
+        `Make the presenter with launchclip presenter make <workspace> --script <the voiceover> --persona <persona.json> --route ${route} --model <fal endpoint> --budget <n>usd --align (docs/guide/presenter.md).`,
+        route === "lipsync" ? "Voice first: the persona's fixed voice is made, then a lip-sync model animates the keyframe to it." : "Native speech: the video model speaks the script itself; every take is transcribed and checked word for word.",
+        "The joined recording replaces the presenter placeholder; it carries source.generated and must be labelled as AI-generated at upload.",
+        "A generated presenter cannot give testimonials or claim to be a customer or professional; the script is checked before anything is paid for."
+      ]
+    };
+  }
   if (provider === "heygen") {
     return {
       ...adapter,

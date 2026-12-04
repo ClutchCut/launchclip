@@ -12,6 +12,7 @@
 | [Voice, music and sound effects](sound.md) | The free built-in audio, ElevenLabs upgrades, your own SFX library, beat sync |
 | [Local generation with ComfyUI](comfyui.md) | Optional sound effects from a ComfyUI on your own machine; licences, setup and fallback |
 | [Generated footage](generated-footage.md) | Opt-in: shots the plan asks for made by an image and video model you choose; keys, quotes, budgets, the ledger and licences |
+| [Generated presenter](presenter.md) | Opt-in: a generated person talking to camera for yap and UGC videos; personas, the two routes on fal.ai, checks, budgets and labelling |
 | [Carousels and single-image posts](carousels.md) | Slides from a story: make, render, check and export for Instagram, LinkedIn, TikTok and more, with captions and alt text |
 | [Approval packs and Slack review](approval.md) | Gather a batch of posts into one folder, send them to a Slack channel, and read the decisions back |
 | [Score hooks, scripts and slides](scoring.md) | Check every hook, script and carousel slide against your own closed questions with a fast decision model; rubrics, tags and the shortlist. Then: [measure a model](scoring-measure.md), [write hooks in bulk](scoring-funnel.md), [find your niche by keyword](scoring-discover.md), [draft a rubric from it](scoring-rubric-draft.md), [a library of your niche's posts](scoring-library.md), [learn from results](scoring-fit.md), [a day's carousels](scoring-batch.md) |
