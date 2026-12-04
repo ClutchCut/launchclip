@@ -121,8 +121,8 @@ function uiHang(el, T) {
   let key = 0;
   const id = el.id || '', k = Math.min(1, 380 / el.rect.width);
   for (let i = 0; i < id.length; i++) key += id.charCodeAt(i);
-  const a = T * 1.9 + key;
-  return {x: 2.5 * k * Math.cos(a * 0.83), y: 10 * k * Math.sin(a), z: 1.1 * k * Math.sin(a * 0.61), dy: 7 * Math.sin(a * 1.17)};
+  const a = T * 2.1 + key;
+  return {x: 2.5 * k * Math.cos(a * 0.83), y: 12 * k * Math.sin(a), z: 1.1 * k * Math.sin(a * 0.61), dy: 10 * Math.sin(a * 1.17)};
 }
 
 /** A travelling element's drawing, smeared along its path by its speed (a 1/60 s shutter) and dimmed. */
