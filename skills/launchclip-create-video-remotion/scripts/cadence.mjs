@@ -139,14 +139,14 @@ export function storyboardMeasures(story, { sections = null, face = null } = {})
 // measure does too.
 const UI_PANEL_SHARE = 0.2;
 
-/** Times a ui-scene's big panels enter after its opening (absolute s). */
+/** Times a ui-scene's big panels enter, or an element moves and grows that big, after its opening (absolute s). */
 function uiPanelEntrances(scene, format) {
   if (scene.module !== 'ui-scene' || !Array.isArray(scene.params?.elements)) return [];
   const width = Number(format?.width) || 1080, height = Number(format?.height) || 1920;
   const unit = Math.min(width, height) / 1080, canvas = (width / unit) * (height / unit);
   const out = [];
-  for (const element of scene.params.elements) {
-    const at = Number(element?.at), rect = element?.rect;
+  for (const {at: time, rect} of scene.params.elements.flatMap((element) => [element ?? {}, ...(Array.isArray(element?.moves) ? element.moves : [])])) {
+    const at = Number(time);
     if (!finite(at) || at < 0.3 || !rect) continue;
     if ((Number(rect.width) * Number(rect.height)) / canvas >= UI_PANEL_SHARE) out.push(scene.start + at);
   }

@@ -215,8 +215,10 @@ export function lightSweepSpots(scene, width, height) {
   const elements = scene?.module === 'ui-scene' && Array.isArray(scene?.params?.elements) ? scene.params.elements : [];
   // ui-scene design px: 1080 wide in portrait, 1920 in landscape.
   const unit = width / (width <= height ? 1080 : 1920);
-  return elements
-    .filter((el) => el && el.kind !== 'bloom' && el.kind !== 'burst' && el.rect && [el.rect.x, el.rect.y, el.rect.width, el.rect.height].every(Number.isFinite))
+  // An element that moves is where its last move left it.
+  const placed = elements.map((el) => ({ ...el, rect: (Array.isArray(el?.moves) ? el.moves : []).findLast((move) => move?.rect)?.rect ?? el?.rect }));
+  return placed
+    .filter((el) => el.kind !== 'bloom' && el.kind !== 'burst' && el.rect && [el.rect.x, el.rect.y, el.rect.width, el.rect.height].every(Number.isFinite))
     .map((el) => ({ x: round(el.rect.x * unit, 1), y: round(el.rect.y * unit, 1), width: round(el.rect.width * unit, 1), height: round(el.rect.height * unit, 1) }))
     .sort((a, b) => b.width * b.height - a.width * a.height);
 }

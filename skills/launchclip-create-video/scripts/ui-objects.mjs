@@ -7,7 +7,7 @@
 // Props are checked, and icons and illustrations baked to markup, in
 // ui-object-props.mjs. Contract: docs/KIT_CONTRACTS.md, "UI scenes".
 
-import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv} from './ui-paint.mjs';
+import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiPoseAt} from './ui-paint.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
@@ -266,18 +266,18 @@ function uiShopFront(p, t, ctx) {
   for (let k = -8; k < 20; k++) s += '<path d="M' + (k * 62 + 170) + ' 560 L' + (k * 88 + 2) + ' 700" stroke="#161415" stroke-width="2.4"/>';
   s += '<path d="M0 592 H1000 M0 636 H1000" stroke="#161415" stroke-width="2.4"/><svg x="0" y="563" width="1000" height="137" viewBox="0 0 1000 137" style="overflow:hidden"><ellipse cx="386" cy="0" rx="400" ry="132" fill="url(#lcoSfP)"/><ellipse cx="781" cy="0" rx="150" ry="104" fill="url(#lcoSfP)"/></svg><rect y="640" width="1000" height="60" fill="url(#lcoSfB)"/>';
   // People: each walks the street at their own pace and comes round again.
-  const stops = p.stopAt === undefined ? 0 : p.stops === undefined ? 2 : p.stops;
+  const stops = p.stopAt === undefined ? 0 : p.stops === undefined ? 2 : p.stops, lap = 1300, people = [];
+  for (let i = 0; i < walkers; i++) {
+    const way = i % 2 ? -1 : 1, speed = 118 + uiHash(i + 3) * 46, off = (i + 0.35 + uiHash(i) * 0.3) / walkers * lap;
+    const at = function (time) { return (((off + speed * time) % lap) + lap) % lap; };
+    // Someone at the window when stopAt comes stops there; anyone else on reaching it.
+    const x0 = at(p.stopAt || 0), near = way > 0 ? 340 : 550, spot = x0 >= near && x0 <= near + 410 ? x0 : near + 40 + i * 45 % 330;
+    people.push({way: way, x: at(t), spot: spot, arrive: (p.stopAt || 0) + (((spot - x0) % lap) + lap) % lap / speed});
+  }
+  const last = people.map(function (who) { return who.arrive; }).sort(function (m, n) { return m - n; })[Math.min(stops, walkers) - 1];
   let back = '', front = '';
   for (let i = 0; i < walkers; i++) {
-    const way = i % 2 ? -1 : 1, speed = 118 + uiHash(i + 3) * 46, lap = 1300, off = (i + 0.35 + uiHash(i) * 0.3) / walkers * lap;
-    const at = function (time) { return (((off + speed * time) % lap) + lap) % lap; };
-    let x = at(t), still = false;
-    if (i < stops) {
-      // Where they stop, and when they first reach it after stopAt.
-      const spot = (way > 0 ? 250 + i * 96 : 1000 - (250 + i * 96)) + 150;
-      const arrive = p.stopAt + ((((spot - at(p.stopAt)) % lap) + lap) % lap) / speed;
-      if (t >= arrive) { x = spot; still = true; }
-    }
+    const way = people[i].way, still = people[i].arrive <= last && t >= people[i].arrive, x = still ? people[i].spot : people[i].x;
     const px = way > 0 ? x - 150 : 1150 - x, row = still ? 0 : i % 3;
     const who = '<g transform="translate(' + uiN(px) + ' ' + (604 + row * 26) + ') scale(' + uiN(way * (0.98 + row * 0.07)) + ' ' + uiN(0.98 + row * 0.07) + ')">' + uiPasser(i, x / 31, still) + '</g>';
     if (row) front += who; else back += who;
@@ -419,7 +419,7 @@ function uiLaptop(el, t, ctx) {
 function uiToken(el, t, ctx) {
   const p = el.props, parts = p.parts || [], w = el.rect.width, h = el.rect.height, beats = el.beats || [];
   const chars = parts.reduce(function (n, part) { return n + part.text.length; }, 0) || 1, adv = 0.6;
-  const size = Math.min(p.size || 999, w / (chars * adv), h * 0.5), x0 = (w - chars * adv * size) / 2, base = size * 0.86;
+  const size = Math.min(p.size || 999, w / (chars * adv), h * 0.48), x0 = (w - chars * adv * size) / 2, base = size * 0.93;
   // The focus now, the one before it, and how far the change has come.
   let now = (el.first || p).focus, was = null, since = el.at;
   for (let i = 0; i < beats.length && beats[i].at <= t; i++) if (beats[i].set.focus !== undefined) { was = now; now = beats[i].set.focus; since = beats[i].at; }
@@ -452,8 +452,8 @@ function uiLeader(el, t, ctx) {
   const target = (ctx.list || []).filter(function (other) { return other.id && other.id === p.target; })[0];
   let s = '';
   if (target) {
-    // From the near edge of the label's words to the nearest point of the target.
-    const r = target.rect, cx = r.x + r.width / 2 - el.rect.x, cy = r.y + r.height / 2 - el.rect.y;
+    // From the near edge of the label's words to the nearest point of the target, wherever it has travelled to.
+    const pose = uiPoseAt(target, t), rw = target.rect.width * pose.s, rh = target.rect.height * pose.s, r = {x: pose.x - rw / 2, y: pose.y - rh / 2, width: rw, height: rh}, cx = pose.x - el.rect.x, cy = pose.y - el.rect.y;
     const side = cx < 0 ? -1 : cx > w ? 1 : 0, up = cy < h / 2, half = Math.min(w / 2, text.length * size * 0.38) + 12, from = side ? [w / 2 + side * half, h / 2] : [w / 2, up ? -8 : h + 8];
     const to = [uiClamp(from[0], r.x - el.rect.x, r.x + r.width - el.rect.x), uiClamp(from[1], r.y - el.rect.y, r.y + r.height - el.rect.y)];
     const q = uiOutCubic(uiP(t, el.at, 0.3));

@@ -81,9 +81,53 @@ function uiEnter(t, t0, kind, o) {
  */
 function uiExit(t, t0, kind) {
   if (t0 === undefined || t0 === null || t < t0) return '';
+  // become: it is turning into another element (uiPoseAt carries it there), and goes once that has faded in over it. swap: gone at once.
+  if (kind === 'become') return 'opacity:' + (1 - uiP(t, t0 + 0.13, 0.1)).toFixed(3) + ';';
+  if (kind === 'swap') return 'visibility:hidden;';
   if (kind === 'rack') { const q = uiClamp((t - t0) / 0.3), e = q * q; return 'opacity:' + (1 - e).toFixed(3) + ';scale:' + (1 + 0.04 * e).toFixed(4) + ';' + (q > 0.02 && q < 1 ? 'filter:blur(' + (q * 12).toFixed(1) + 'px);' : ''); }
   const p = uiClamp((t - t0) / 0.28);
   return 'opacity:' + (1 - p).toFixed(3) + ';translate:0 ' + uiN(-40 * uiOutCubic(p)) + 'px;' + (p > 0.05 && p < 1 ? 'filter:blur(' + (p * 6).toFixed(1) + 'px);' : '');
+}
+
+/**
+ * Where a travelling element is at scene time t (design px): its centre x, y,
+ * its scale s about it, its tilt and how far it is dimmed. It starts from
+ * its entrance (toss: thrown up from below with a slight turn; source: out of
+ * another element), then travels to each stop in el.moves ({at, duration,
+ * ease, to}); a move that starts before the last one landed carries on from it.
+ */
+function uiPoseAt(el, t) {
+  const r = el.rect, k = el.tilt || {};
+  const pose = {x: r.x + r.width / 2, y: r.y + r.height / 2, s: 1, rx: k.x || 0, ry: k.y || 0, rz: k.z || 0, dim: 0};
+  const toward = function (to, e) { for (const key in to) pose[key] = uiLerp(pose[key], to[key], e); };
+  const away = 1 - uiOutCubic(uiP(t, el.at, el.enterDuration || (el.source ? 0.24 : 0.34)));
+  if (el.enter === 'toss') toward({y: pose.y + (el.dist === undefined ? 640 : el.dist), rz: pose.rz + (uiHash(r.x) < 0.5 ? -5 : 5)}, away);
+  if (el.source) toward(el.source, away);
+  const moves = el.moves || [];
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i], p = uiP(t, m.at, m.duration);
+    if (p > 0) toward(m.to, m.ease === 'smooth' ? uiInOut(p) : m.ease === 'back' ? uiOutBack(p) : uiOutCubic(p));
+  }
+  return pose;
+}
+
+/** A travelling element's drawing, smeared along its path by its speed (a 1/60 s shutter) and dimmed. */
+function uiSmear(el, t, ctx, html) {
+  const r = el.rect, a = uiPoseAt(el, t), p = uiPoseAt(el, t - 0.005), q = uiPoseAt(el, t + 0.005), grow = Math.abs(q.s - p.s) / 4;
+  // Up to a share of its size, so a small thing stays a thing at full speed.
+  const blur = function (d, size) { return uiN(Math.min(26 / Math.max(0.05, a.s), size * 0.07, (Math.abs(d) + grow * size) * 0.48 / Math.max(0.05, a.s))); };
+  const x = blur(q.x - p.x, r.width), y = blur(q.y - p.y, r.height);
+  const opacity = (1 - a.dim) * (el.source || el.enter === 'toss' ? uiP(t, el.at, el.fade === undefined ? 0.066 : el.fade) : 1);
+  let style = opacity < 1 ? 'opacity:' + opacity.toFixed(3) + ';' : '', defs = '';
+  if (x * a.s > 0.4 || y * a.s > 0.4) {
+    ctx.smears = (ctx.smears || 0) + 1;
+    const id = 'uism-' + Math.round(ctx.start * 1000) + '-' + ctx.smears;
+    // Room for the smear and for a glow or shadow outside the rect.
+    const mx = uiN((3 * x + 80) / r.width * 100), my = uiN((3 * y + 80) / r.height * 100);
+    defs = '<svg width="0" height="0" style="position:absolute"><filter id="' + id + '" x="-' + mx + '%" y="-' + my + '%" width="' + (100 + 2 * mx) + '%" height="' + (100 + 2 * my) + '%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="' + x + ' ' + y + '"/></filter></svg>';
+    style += 'filter:url(#' + id + ');';
+  }
+  return style ? defs + uiDiv('inset:0;' + style, html) : html;
 }
 
 /**
@@ -500,25 +544,28 @@ function uiElementHtml(el0, t, ctx, staged) {
   const el = Object.assign({}, el0, {props: uiPropsAt(el0, t), first: el0.props});
   const draw = ctx.components[el.kind];
   if (!draw) return '';
-  const r = el.rect;
-  const base = (el.props.rotate ? 'rotate(' + el.props.rotate + 'deg) ' : '') + (el.tilt ? 'perspective(1400px) rotateX(' + (el.tilt.x || 0) + 'deg) rotateY(' + (el.tilt.y || 0) + 'deg) rotateZ(' + (el.tilt.z || 0) + 'deg)' : '');
-  const style = uiEnter(t, el.at, el.enter || 'up', {base: base, d: el.enterDuration, dist: el.dist, ov: el.overshoot}) + uiExit(t, el.out, el.exit);
+  const tossed = el.enter === 'toss' || !!el.source, pose = tossed || el.moves ? uiPoseAt(el, t) : null;
+  const r = pose ? {x: pose.x - el.rect.width / 2, y: pose.y - el.rect.height / 2, width: el.rect.width, height: el.rect.height} : el.rect;
+  const tilt = pose ? {x: uiN(pose.rx), y: uiN(pose.ry), z: uiN(pose.rz)} : el.tilt;
+  const base = (el.props.rotate ? 'rotate(' + el.props.rotate + 'deg) ' : '') + (tilt && (!pose || tilt.x || tilt.y || tilt.z) ? 'perspective(1400px) rotateX(' + (tilt.x || 0) + 'deg) rotateY(' + (tilt.y || 0) + 'deg) rotateZ(' + (tilt.z || 0) + 'deg)' : '') + (pose && pose.s !== 1 ? ' scale(' + pose.s.toFixed(4) + ')' : '');
+  const drawn = pose ? uiSmear(el, t, ctx, draw(el, t, ctx)) : draw(el, t, ctx);
+  const style = uiEnter(t, el.at, tossed ? 'cut' : el.enter || 'up', {base: base, d: el.enterDuration, dist: el.dist, ov: el.overshoot}) + uiExit(t, el.out, el.exit);
   const z = el.z ? 'z-index:' + el.z + ';' : '';
   const blend = el.kind === 'bloom' || el.kind === 'burst' ? 'mix-blend-mode:screen;' : '';
   const fk = uiFlash(t, el.flashAt);
-  if (!staged && fk <= 0) return '<div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:' + uiN(r.x) + 'px;top:' + uiN(r.y) + 'px;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;' + z + blend + style + '">' + draw(el, t, ctx) + '</div>';
+  if (!staged && fk <= 0) return '<div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:' + uiN(r.x) + 'px;top:' + uiN(r.y) + 'px;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;' + z + blend + style + '">' + drawn + '</div>';
   // The flash: a panel's surface lifts toward white (or the accent) with a
   // halo; a surface-less kind brightens and glows.
   const fc = el.flashTone === 'accent' ? ctx.c.accent : '#ffffff', rad = uiSurfaceRadius(el.kind);
   const lift = fk > 0 && rad ? '<div style="position:absolute;inset:0;border-radius:' + rad + 'px;pointer-events:none;background:' + fc + ';mix-blend-mode:screen;opacity:' + (fk * 0.42).toFixed(3) + ';box-shadow:0 0 ' + uiN(40 + 80 * fk) + 'px ' + uiN(10 * fk) + 'px ' + fc + '"></div>' : '';
-  const inner = '<div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:0;top:0;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;' + style + '">' + draw(el, t, ctx) + lift + '</div>';
+  const inner = '<div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:0;top:0;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;' + style + '">' + drawn + lift + '</div>';
   // On a rig an element is a plane at its own height, not a depth layer.
   if (staged && ctx.rigPose) {
     const lift = (el.lift || 0) * (1 + 2 * ctx.rigPose.explode);
     // Every piece of paper shivers a little, redrawn on threes.
     const beat = ctx.stage.rig.steps ? Math.floor(t * ctx.stage.rig.steps / 3) : 0, key = (r.x + r.y * 3 + r.width * 7) % 97;
     const jx = ctx.stage.rig.steps ? (uiHash(key + beat * 13) - 0.5) * 2.2 : 0, jy = ctx.stage.rig.steps ? (uiHash(key + beat * 17 + 5) - 0.5) * 2.2 : 0;
-    return '<div style="position:absolute;left:' + uiN(r.x) + 'px;top:' + uiN(r.y) + 'px;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;transform-style:preserve-3d;transform:translate3d(' + uiN(jx) + 'px,' + uiN(jy) + 'px,' + uiN(lift) + 'px);"><div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:0;top:0;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;transform-style:preserve-3d;' + style + '">' + draw(el, t, ctx) + '</div></div>';
+    return '<div style="position:absolute;left:' + uiN(r.x) + 'px;top:' + uiN(r.y) + 'px;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;transform-style:preserve-3d;transform:translate3d(' + uiN(jx) + 'px,' + uiN(jy) + 'px,' + uiN(lift) + 'px);"><div data-ui="' + uiEsc(el.id || '') + '" style="position:absolute;left:0;top:0;width:' + uiN(r.width) + 'px;height:' + uiN(r.height) + 'px;transform-style:preserve-3d;' + style + '">' + drawn + '</div></div>';
   }
   const dp = staged ? uiDepthAt(el.depth, ctx.stage, t, ctx.width, ctx.height) : {s: 1, x: 0, y: 0, cx: 0, cy: 0, blur: 0, dim: 1};
   const moved = dp.s !== 1 || dp.x !== 0 || dp.y !== 0;
@@ -570,5 +617,5 @@ function uiStage(elements, t0, ctx) {
   return s;
 }
 
-export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiDots, uiHeader, uiPanelStyle,
+export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiPoseAt, uiSmear, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiDots, uiHeader, uiPanelStyle,
   uiHeadlineState, uiHeadlineLines, uiHeadlinePlain, uiCountText, uiHeadline, uiChip, uiWaveform, uiWindow, uiTimeline, uiLockCards, uiPropsAt, uiElementHtml, uiChildren, uiStage};

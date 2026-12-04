@@ -28,15 +28,17 @@ import {mixColor} from './catalog-b-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
 import {UI_KINDS} from './ui-runtime.mjs';
 import {uiHostPoses} from './ui-host.mjs';
-import {uiDepthAt, uiHeadlineLines, uiHeadlinePlain, uiStageProject} from './ui-paint.mjs';
+import {uiDepthAt, uiHeadlineLines, uiHeadlinePlain, uiPoseAt, uiStageProject} from './ui-paint.mjs';
 import {uiCommentHeight} from './ui-components.mjs';
 import {objectImages, objectNeeds, objectProps} from './ui-object-props.mjs';
 import {captionBandAt, profileGeometry} from './layout-check.mjs';
 import {ARRANGEMENTS, expandArrangements} from './ui-arrange.mjs';
 
-const ENTERS = Object.freeze(['up', 'down', 'left', 'right', 'zoom', 'slam', 'pop', 'drop', 'fade', 'focus', 'hop', 'cut']);
+const ENTERS = Object.freeze(['up', 'down', 'left', 'right', 'zoom', 'slam', 'pop', 'drop', 'fade', 'focus', 'hop', 'cut', 'toss']);
+// A headline's lines take every entrance but the toss, which throws a whole element.
+const LINE_ENTERS = ENTERS.filter((enter) => enter !== 'toss');
 const EXITS = Object.freeze(['lift', 'rack']);
-const ELEMENT_KEYS = ['id', 'kind', 'rect', 'at', 'enter', 'enterDuration', 'dist', 'overshoot', 'out', 'exit', 'props', 'beats', 'children', 'tilt', 'z', 'depth', 'flashAt', 'flashTone', 'bleed', 'cue', 'lift', 'screen'];
+const ELEMENT_KEYS = ['id', 'kind', 'rect', 'at', 'enter', 'enterDuration', 'dist', 'overshoot', 'out', 'exit', 'props', 'beats', 'children', 'tilt', 'z', 'depth', 'flashAt', 'flashTone', 'bleed', 'cue', 'lift', 'screen', 'moves', 'from', 'becomes'];
 // Cut-out part shapes and the path commands a part's d may use (a planner writes these).
 const PART_SHAPES = new Set(['rect', 'circle', 'ellipse', 'path', 'text']);
 const PATH_D = /^[MLHVCSQTAZmlhvcsqtaz0-9eE,.\s+-]+$/;
@@ -53,14 +55,18 @@ const MAX_FLASHES = 12;
 const MAX_ELEMENTS = 120;
 // Text props checked for length and escaped by the painter; headline text must fit its rect.
 const HEADLINE_ADVANCE = 0.6;
+// The smallest a headline sets, as written or once a move has shrunk it (design px).
+const MIN_HEADLINE = 28;
+const MOVE_EASES = Object.freeze(['out', 'smooth', 'back']);
+const MAX_MOVES = 12;
 // The sound an entrance asks for when the element names none.
-const ENTER_CUES = Object.freeze({slam: 'impact', pop: 'pop-soft', zoom: 'whoosh-soft', drop: 'thud', hop: 'pop-soft'});
+const ENTER_CUES = Object.freeze({slam: 'impact', pop: 'pop-soft', zoom: 'whoosh-soft', drop: 'thud', hop: 'pop-soft', toss: 'whoosh-soft'});
 // Kinds whose text the safe zone and caption band rules apply to.
 const TEXT_KINDS = new Set(['headline', 'chip']);
 // The smallest rect a panel draws legibly in (design px), and paints within
 // (test/ui_painted_bounds.test.js); lock-cards also
 // needs LOCK_CARD_MIN px a card.
-export const MIN_SIZE = Object.freeze({post: {width: 200, height: 417}, laptop: {width: 240, height: 200}, prop: {width: 40, height: 40}, token: {width: 200, height: 80}, leader: {width: 80, height: 28}, host: {width: 132, height: 102}, cutout: {width: 40, height: 40}, limb: {width: 60, height: 60}, 'paper-fold': {width: 240, height: 120}, 'paper-sheet': {width: 240, height: 240}, 'torn-strip': {width: 100, height: 40}, tape: {width: 40, height: 16}, 'callout-pin': {width: 140, height: 44}, bloom: {width: 200, height: 200}, burst: {width: 200, height: 200}, meter: {width: 560, height: 320}, timeline: {width: 600, height: 340}, terminal: {width: 560, height: 320}, results: {width: 560, height: 420}, downloads: {width: 560, height: 300}, 'frame-ruler': {width: 800, height: 440}, 'marker-snap': {width: 560, height: 240}, 'scan-plane': {width: 600, height: 360}, comment: {width: 560, height: 120}});
+export const MIN_SIZE = Object.freeze({post: {width: 200, height: 417}, laptop: {width: 240, height: 200}, prop: {width: 40, height: 40}, token: {width: 200, height: 90}, leader: {width: 80, height: 28}, host: {width: 132, height: 102}, cutout: {width: 40, height: 40}, limb: {width: 60, height: 60}, 'paper-fold': {width: 240, height: 120}, 'paper-sheet': {width: 240, height: 240}, 'torn-strip': {width: 100, height: 40}, tape: {width: 40, height: 16}, 'callout-pin': {width: 140, height: 44}, bloom: {width: 200, height: 200}, burst: {width: 200, height: 200}, meter: {width: 560, height: 320}, timeline: {width: 600, height: 340}, terminal: {width: 560, height: 320}, results: {width: 560, height: 420}, downloads: {width: 560, height: 300}, 'frame-ruler': {width: 800, height: 440}, 'marker-snap': {width: 560, height: 240}, 'scan-plane': {width: 600, height: 360}, comment: {width: 560, height: 120}});
 const LOCK_CARD_MIN = 110;
 // A pad-grid's pads need this much (design px) to keep their labels legible; pads sit 20 px apart.
 const PAD_MIN = Object.freeze({width: 150, height: 130});
@@ -210,6 +216,7 @@ function uiResolve(params, ctx) {
     if (!target || target === raw) check.fail(`${path}.props.perch`, `names "${id}", which is not ${target === raw ? 'another' : 'a top-level'} element's id${byId.size ? ` (ids: ${[...byId.keys()].filter((key) => byId.get(key) !== raw).join(', ')})` : ''}`);
     if (target.kind === 'host' || LIGHT_KINDS.has(target.kind)) check.fail(`${path}.props.perch`, `names "${id}", a ${target.kind}; a host perches on a panel, a headline or a chip`);
     if (target.tilt !== undefined) check.fail(`${path}.props.perch`, `names "${id}", which is tilted; a host perches on a flat element's top edge`);
+    if (target.moves !== undefined || target.becomes !== undefined) check.fail(`${path}.props.perch`, `names "${id}", which moves; a host perches on an element that stays put`);
     const r = target.rect ?? {};
     if (![r.x, r.y, r.width].every(Number.isFinite)) check.fail(`${path}.props.perch`, `names "${id}", whose rect is not set in numbers`);
     const along = raw.props.along === undefined ? HOST_ALONG : check.num(raw.props.along, `${path}.props.along`, 0, 1);
@@ -256,12 +263,14 @@ function uiResolve(params, ctx) {
     const footprint = parent ? uiTiltBox(rect, tilt) : shown(uiTiltBox(rect, tilt), depth);
     // Light (a bloom, a burst) fades to nothing at its edges: it may run off the stage.
     // On a rig the camera decides what the 3D world shows, so only what stays flat on the screen has a box here.
-    if (!(stageView?.rig && raw.screen !== true) && !parent && !bleed && !TEXT_KINDS.has(kind) && !LIGHT_KINDS.has(kind)) {
-      const r = footprint, eps = 0.5;
+    const onStage = (r, where) => {
+      const eps = 0.5;
+      if (stageView?.rig && raw.screen !== true || parent || bleed || TEXT_KINDS.has(kind) || LIGHT_KINDS.has(kind)) return;
       if (r.x < stage.x - eps || r.y < stage.y - eps || r.x + r.width > stage.x + stage.width + eps || r.y + r.height > stage.y + stage.height + eps) {
-        check.fail(`${path}.rect`, `${tilt || depth || stageView ? `${tilt ? 'turned by its tilt' : 'placed by its depth and the stage'}, it covers {x: ${r.x}, y: ${r.y}, width: ${r.width}, height: ${r.height}}, which ` : ''}must sit on the stage, {x: ${stage.x}, y: ${stage.y}, width: ${stage.width}, height: ${stage.height}} (design px); mark a decorative element bleed: true to let it run to the edge`);
+        check.fail(`${where}.rect`, `${tilt || depth || stageView ? `${tilt ? 'turned by its tilt' : 'placed by its depth and the stage'}, it covers {x: ${r.x}, y: ${r.y}, width: ${r.width}, height: ${r.height}}, which ` : ''}must sit on the stage, {x: ${stage.x}, y: ${stage.y}, width: ${stage.width}, height: ${stage.height}} (design px); mark a decorative element bleed: true to let it run to the edge`);
       }
-    }
+    };
+    onStage(footprint, path);
     const at = time(raw.at, `${path}.at`);
     if (parent && at + 1e-9 < parent.at) check.fail(`${path}.at`, `is before its parent enters (${parent.at} s)`);
     if (perch && at + 1e-9 < perch.at) check.fail(`${path}.at`, `is before "${perch.id}", the element it perches on, enters (${perch.at} s)`);
@@ -318,12 +327,15 @@ function uiResolve(params, ctx) {
     paperProps(check, kind, props, rect, path, time);
     if (kind === 'host') hostEvents(beats, props, at, out, count);
     for (const beat of beats) delete beat.cue;
-    if (!parent && !bleed && TEXT_KINDS.has(kind)) {
-      const box = shown(uiTextBox(kind, props, rect, beats), depth), eps = 0.5;
+    const readable = (box, where) => {
+      const eps = 0.5;
+      if (parent || bleed || !TEXT_KINDS.has(kind)) return;
       const outside = box.x < safe.x - eps || box.y < safe.y - eps || box.x + box.width > safe.x + safe.width + eps || box.y + box.height > safe.y + safe.height + eps;
       const inBand = box.y < band.y + band.height && box.y + box.height > band.y && box.x < band.x + band.width && box.x + box.width > band.x;
-      if (outside || inBand) check.fail(`${path}.rect`, `sets its text in {x: ${box.x}, y: ${box.y}, width: ${box.width}, height: ${box.height}}, which must sit inside the platform safe zone {x: ${safe.x}, y: ${safe.y}, width: ${safe.width}, height: ${safe.height}} (design px) and clear of the caption band (y ${band.y}–${r2(band.y + band.height)}): headlines and chips are the text people read`);
-    }
+      if (outside || inBand) check.fail(`${where}.rect`, `sets its text in {x: ${box.x}, y: ${box.y}, width: ${box.width}, height: ${box.height}}, which must sit inside the platform safe zone {x: ${safe.x}, y: ${safe.y}, width: ${safe.width}, height: ${safe.height}} (design px) and clear of the caption band (y ${band.y}–${r2(band.y + band.height)}): headlines and chips are the text people read`);
+    };
+    const textBox = TEXT_KINDS.has(kind) ? uiTextBox(kind, props, rect, beats) : null;
+    if (textBox) readable(shown(textBox, depth), path);
     if (kind === 'pad-grid') {
       const n = Array.isArray(props.pads) ? props.pads.length : 9, cols = Math.max(1, Math.min(n, Number(props.cols) || 3)), rows = Math.ceil(n / cols);
       const need = {width: cols * (PAD_MIN.width + 20) - 20, height: rows * (PAD_MIN.height + 20) - 20};
@@ -358,6 +370,20 @@ function uiResolve(params, ctx) {
       ...(raw.enterDuration !== undefined ? {enterDuration: check.num(raw.enterDuration, `${path}.enterDuration`, 0.1, 1.5)} : {}),
       ...(raw.dist !== undefined ? {dist: check.num(raw.dist, `${path}.dist`, 0, 2000)} : {}),
       ...(raw.overshoot !== undefined ? {overshoot: check.num(raw.overshoot, `${path}.overshoot`, 0, 3)} : {})};
+    if (raw.moves !== undefined) {
+      if (parent || LIGHT_KINDS.has(kind)) check.fail(`${path}.moves`, 'takes a top-level element between layouts; a child moves with its parent, and light does not move');
+      node.moves = movesOf(check, raw.moves, `${path}.moves`, {node, time, W, H});
+      // Every place it rests is checked as its first one is.
+      uiStops(node).slice(1).forEach((stop) => {
+        const where = `${path}.moves[${stop.move}]`;
+        onStage(shown(stop.box, depth), where);
+        readable(shown(stop.box, depth), where);
+        if (kind === 'headline' && Math.min(...uiHeadlineLines(props, 0).map((line) => line.size)) * stop.s < MIN_HEADLINE) check.fail(`${where}.rect`, `shrinks its text under ${MIN_HEADLINE} px; make it bigger`);
+      });
+      node.moves.forEach((move, k) => b.events.push({id: `${b.id}-move-${count}-${k}`, name: 'move', time: rt(b.start + move.at), endTime: rt(b.start + move.at + move.duration), role: 'emphasis'}));
+    }
+    if (raw.from !== undefined || raw.becomes !== undefined) links.push({raw, node, path});
+    parents.set(node, parent);
     if (kind === 'burst' && props.target !== undefined) {
       if (parent) check.fail(`${path}.props.target`, 'aims a top-level burst; a child burst sits in its parent, so give it a rect instead');
       aims.push({node, sized: raw.rect !== undefined, path: `${path}.props.target`});
@@ -370,26 +396,19 @@ function uiResolve(params, ctx) {
   };
 
   if (!Array.isArray(p.elements) || !p.elements.length) check.fail('params.elements', 'must be a non-empty array of elements');
-  const aims = [];
+  const aims = [], links = [], parents = new Map();
   // Arranged stacks (arrange fan, wall, stack, orbit) become their children, placed in depth layers.
   const placed = expandArrangements(check, p.elements, {stage, band, minSize: MIN_SIZE, footprint: (rect, tilt, depth) => shown(uiTiltBox(rect, tilt), depth)});
   const raws = placed.map(({raw}) => raw);
   const elements = placed.map(({raw, path}) => element(raw, path, null));
+  linkElements(check, links, parents);
   // A burst aimed at an element centres its rect on that element's centre
   // (where its text sets, for a headline or chip; children by their parent's offset).
   if (aims.length) {
-    const centres = new Map();
-    const walk = (list, ox, oy) => {
-      for (const node of list) {
-        const r = TEXT_KINDS.has(node.kind) ? uiTextBox(node.kind, node.props, node.rect, node.beats) : node.rect;
-        if (node.id) centres.set(node.id, {x: ox + r.x + r.width / 2, y: oy + r.y + r.height / 2});
-        if (node.children) walk(node.children, ox + node.rect.x, oy + node.rect.y);
-      }
-    };
-    walk(elements, 0, 0);
     for (const {node, sized, path} of aims) {
-      const centre = centres.get(node.props.target);
-      if (!centre || node.props.target === node.id) check.fail(path, `names "${node.props.target}", which is not the id of another element in this scene`);
+      const target = [...parents.keys()].find((other) => other.id !== undefined && other.id === node.props.target);
+      if (!target || target === node) check.fail(path, `names "${node.props.target}", which is not the id of another element in this scene`);
+      const box = uiBoxAt(target, Math.max(node.at, target.at + 1), parents), centre = {x: box.x + box.width / 2, y: box.y + box.height / 2};
       const width = sized ? node.rect.width : BURST_SIZE, height = sized ? node.rect.height : BURST_SIZE;
       node.rect = {x: r2(centre.x - width / 2), y: r2(centre.y - height / 2), width, height};
     }
@@ -410,15 +429,16 @@ function uiResolve(params, ctx) {
   // Bleed panels count too (they fill the frame); bleed text is decoration.
   // On a rig the world turns in 3D, so only what stays flat on the screen has a box to check.
   const rigged = Boolean(stageView?.rig);
-  const parts = elements.map((element, k) => ({k, skip: rigged && !element.screen, text: TEXT_KINDS.has(element.kind), at: element.at, out: element.out,
-    rect: shown(TEXT_KINDS.has(element.kind) ? uiTextBox(element.kind, element.props, element.rect, element.beats) : uiTiltBox(element.rect, element.tilt), element.depth), light: LIGHT_KINDS.has(element.kind)}))
-    .filter(({k, text, light, skip}) => !light && !skip && !(text && raws[k].bleed));
+  // An element that moves is a part at each place it rests, for as long as it rests there.
+  const parts = elements.flatMap((element, k) => uiStops(element).map((stop, i) => ({k: i ? `${k}-${i}` : k, element, text: TEXT_KINDS.has(element.kind), at: stop.start, out: stop.end, moved: Boolean(element.moves), rect: shown(stop.box, element.depth)}))
+    .filter(({element: {kind, screen}, text}) => !LIGHT_KINDS.has(kind) && !(rigged && !screen) && !(text && raws[k].bleed)));
   // The 3D world is one part to the checks: it fills the stage the camera moves over.
-  if (rigged) parts.push({k: 'world', text: false, at: 0, rect: stage, light: false});
+  if (rigged) parts.push({k: 'world', text: false, at: 0, rect: stage});
   model.layout.drift = false;
   // A portrait scene fills its stage top to bottom: the layout check's
-  // stage-fill rule warns when a band of it stays empty (STAGE_FILL).
-  if (b.portrait) model.layout.fill = {group: b.id, stage: scale(stage)};
+  // stage-fill rule warns when a band of it stays empty (STAGE_FILL). Objects
+  // tossed in stand in open space, which is the look, not a gap.
+  if (b.portrait && !elements.some((element) => element.enter === 'toss')) model.layout.fill = {group: b.id, stage: scale(stage)};
   if (parts.length) {
     const area = (r) => r.width * r.height;
     const pool = parts.some((part) => part.text) ? parts.filter((part) => part.text) : parts;
@@ -426,6 +446,8 @@ function uiResolve(params, ctx) {
     const others = parts.filter((part) => part !== hero);
     model.layout.rect = scale(hero.rect);
     if (!hero.text) model.layout.role = 'media';
+    // A hero that moves is there only while it rests.
+    if (hero.moved) model.layout.motion = {...model.layout.motion, enterEnd: rt(b.start + hero.at), exitStart: hero.out === undefined ? model.layout.motion.exitStart : rt(b.start + hero.out)};
     // The director composes the scene: chips sit on panels and panels stack,
     // so its elements may overlap each other (never another scene's).
     model.layout.allowOcclusion = others.map((part) => `${b.id}-el-${part.k}`);
@@ -519,6 +541,113 @@ function paperProps(check, kind, props, rect, path) {
   }
 }
 
+/** The box an element's content fills in its own coordinates: where its text sets, else its rect. */
+const contentBox = (node) => (TEXT_KINDS.has(node.kind) ? uiTextBox(node.kind, node.props, node.rect, node.beats) : node.rect);
+/** A box of node's, as its pose (uiPoseAt) shows it. */
+const posed = (node, pose, box) => ({x: r2(pose.x + (box.x - node.rect.x - node.rect.width / 2) * pose.s), y: r2(pose.y + (box.y - node.rect.y - node.rect.height / 2) * pose.s), width: r2(box.width * pose.s), height: r2(box.height * pose.s)});
+
+/** An element's content box on the stage at scene time t, inside its (moving) parents. parents: node → its parent or null. */
+function uiBoxAt(node, t, parents) {
+  let box = posed(node, uiPoseAt(node, t), contentBox(node));
+  for (let up = parents.get(node); up; up = parents.get(up)) box = posed(up, uiPoseAt(up, t), {...box, x: box.x + up.rect.x, y: box.y + up.rect.y});
+  return box;
+}
+
+/** The pose that centres a node's content on a box and scales it to fit inside by fit (1: edge to edge). */
+function poseInto(node, box, fit = 1) {
+  const own = contentBox(node), s = Math.min(box.width / own.width, box.height / own.height) * fit;
+  const off = (axis, size) => own[axis] + own[size] / 2 - node.rect[axis] - node.rect[size] / 2;
+  return {x: r2(box.x + box.width / 2 - off('x', 'width') * s), y: r2(box.y + box.height / 2 - off('y', 'height') * s), s: Math.round(s * 1e4) / 1e4};
+}
+
+/** params moves [{at, rect?, tilt?, dim?, duration?, ease?}] as the painter reads them: {at, duration, ease, to (uiPoseAt's pose)}. */
+function movesOf(check, moves, path, {node, time, W, H}) {
+  if (!Array.isArray(moves) || !moves.length || moves.length > MAX_MOVES) check.fail(path, `must be a list of 1–${MAX_MOVES} moves [{at, rect, tilt, dim, duration, ease}]`);
+  let previous = node.at;
+  return moves.map((move, k) => {
+    const at = `${path}[${k}]`;
+    check.obj(move, at, ['at', 'rect', 'tilt', 'dim', 'duration', 'ease'], ['at']);
+    const start = time(move.at, `${at}.at`);
+    if (start < previous) check.fail(`${at}.at`, `is before ${k ? 'the move above it' : 'its element enters'} (${previous} s)`);
+    if (node.out !== undefined && start >= node.out) check.fail(`${at}.at`, `is after its element leaves (${node.out} s)`);
+    previous = start;
+    const to = {};
+    if (move.rect !== undefined) {
+      check.obj(move.rect, `${at}.rect`, ['x', 'y', 'width', 'height'], ['x', 'y', 'width', 'height']);
+      const r = {x: check.num(move.rect.x, `${at}.rect.x`, -W, 2 * W), y: check.num(move.rect.y, `${at}.rect.y`, -H, 2 * H), width: check.num(move.rect.width, `${at}.rect.width`, 4, 2 * W), height: check.num(move.rect.height, `${at}.rect.height`, 4, 2 * H)};
+      Object.assign(to, {x: r2(r.x + r.width / 2), y: r2(r.y + r.height / 2), s: Math.round(Math.min(r.width / node.rect.width, r.height / node.rect.height) * 1e4) / 1e4});
+    }
+    if (move.tilt !== undefined) for (const [axis, deg] of Object.entries(tiltOf(check, move.tilt, `${at}.tilt`))) to[`r${axis}`] = deg;
+    if (move.dim !== undefined) to.dim = check.num(move.dim, `${at}.dim`, 0, 1);
+    if (!Object.keys(to).length) check.fail(at, 'changes nothing; give it a rect, a tilt or a dim');
+    return {at: start, duration: move.duration === undefined ? 0.4 : check.num(move.duration, `${at}.duration`, 0.1, 2), ease: move.ease === undefined ? 'out' : check.oneOf(move.ease, `${at}.ease`, MOVE_EASES), to};
+  });
+}
+
+/** Every place a top-level element rests: [{box (its content or tilted footprint), s, start, end, move (its index; undefined for the first)}]. */
+function uiStops(node) {
+  const moves = node.moves ?? [], tilt = node.tilt ?? {};
+  let pose = {x: node.rect.x + node.rect.width / 2, y: node.rect.y + node.rect.height / 2, s: 1, rx: tilt.x, ry: tilt.y, rz: tilt.z};
+  const stop = (start, move) => {
+    const box = posed(node, pose, contentBox(node));
+    return {box: TEXT_KINDS.has(node.kind) ? box : uiTiltBox(box, {x: pose.rx, y: pose.ry, z: pose.rz}), s: pose.s, start, end: node.out, move};
+  };
+  const stops = [stop(node.at)];
+  moves.forEach((move, k) => {
+    pose = {...pose, ...move.to};
+    // A dim changes no layout, and turning into another element (linkElements) is leaving.
+    if (move.becomes || Object.keys(move.to).every((key) => key === 'dim')) return;
+    stops.at(-1).end = move.at;
+    stops.push(stop(r2(move.at + move.duration), k));
+  });
+  return stops.filter((each, k) => !k || each.end === undefined || each.end > each.start);
+}
+
+/**
+ * The elements that come out of others. from: it shoots out of that
+ * element's centre. becomes: at its out it turns into that element, which
+ * grows from its box; a child (a row in a panel) fades where it is.
+ */
+function linkElements(check, links, parents) {
+  const nodes = [...parents.keys()];
+  const other = (id, node, path) => {
+    const found = nodes.find((each) => each.id !== undefined && each.id === id);
+    if (!found || found === node) check.fail(path, `names "${id}", which is not the id of another element in this scene`);
+    return found;
+  };
+  const arrives = (node, raw, path) => {
+    if (parents.get(node)) check.fail(path, 'brings on a top-level element; a child sits in its parent');
+    if (raw.enter !== undefined) check.fail(path, 'is how the element arrives; drop its enter');
+    if (node.source) check.fail(path, 'is a second place to come from; keep one');
+  };
+  const entries = new Map(links.map((link) => [link.node, link.raw]));
+  // In time order, so an element that came out of another is already placed when the next comes out of it.
+  const when = ({raw, node}) => (raw.becomes !== undefined ? node.out ?? 0 : node.at);
+  for (const {raw, node, path} of [...links].sort((a, b) => when(a) - when(b))) {
+    if (raw.from !== undefined) {
+      const source = other(check.str(raw.from, `${path}.from`, 40), node, `${path}.from`);
+      arrives(node, raw, `${path}.from`);
+      if (source.at > node.at || (source.out !== undefined && source.out < node.at)) check.fail(`${path}.from`, `names "${raw.from}", which is not on screen at ${node.at} s`);
+      const start = poseInto(node, uiBoxAt(source, node.at, parents), 0.5);
+      node.source = {...start, s: Math.min(0.4, start.s)};
+    }
+    if (raw.becomes !== undefined) {
+      const at = `${path}.becomes`, next = other(check.str(raw.becomes, at, 40), node, at);
+      if (node.out === undefined) check.fail(at, 'needs an out: the moment it turns into the other element');
+      arrives(next, entries.get(next) ?? {}, at);
+      if (Math.abs(next.at - node.out) > 0.1) check.fail(at, `turns into "${raw.becomes}" at ${node.out} s, which enters at ${next.at} s; give both the same time`);
+      next.at = node.out;
+      next.enterDuration ??= 0.34;
+      // Text that turns into text is one line growing: a cross-fade would show it twice.
+      const line = TEXT_KINDS.has(node.kind) && TEXT_KINDS.has(next.kind);
+      next.fade = line ? 0 : 0.14;
+      next.source = poseInto(next, uiBoxAt(node, node.out, parents));
+      node.exit = line ? 'swap' : 'become';
+      if (!parents.get(node)) node.moves = [...(node.moves ?? []), {at: node.out, duration: next.enterDuration, ease: 'out', to: poseInto(node, contentBox(next)), becomes: true}];
+    }
+  }
+}
+
 /** Every time (seconds from the scene start) among a component's props: keys named at or ending in At, at any depth. */
 function propTimes(value, key = '') {
   if (typeof value === 'number') return /^(at|[a-z][a-z0-9]*At)$/.test(key) && Number.isFinite(value) ? [value] : [];
@@ -563,7 +692,7 @@ function headlineFits(check, props, rect, path, {at, time}) {
   const rich = props.lines !== undefined && props.lines !== null;
   if (!rich) {
     const text = check.str(props.text, `${path}.text`, 40);
-    const size = props.size === undefined ? 112 : check.num(props.size, `${path}.size`, 28, 320);
+    const size = props.size === undefined ? 112 : check.num(props.size, `${path}.size`, MIN_HEADLINE, 320);
     const width = text.length * size * HEADLINE_ADVANCE;
     if (width > rect.width * 1.04) check.fail(`${path}.text`, `"${text}" at ${size} px sets about ${Math.round(width)} px wide, wider than its rect (${Math.round(rect.width)} px); shorten it, lower size or widen the rect`);
     return;
@@ -582,7 +711,7 @@ function headlineFits(check, props, rect, path, {at, time}) {
     if (line.accent !== undefined) check.bool(line.accent, `${lp}.accent`);
     if (line.weight !== undefined) check.int(line.weight, `${lp}.weight`, 300, 900);
     if (line.tone !== undefined) check.str(line.tone, `${lp}.tone`, 16);
-    if (line.enter !== undefined) check.oneOf(line.enter, `${lp}.enter`, ENTERS);
+    if (line.enter !== undefined) check.oneOf(line.enter, `${lp}.enter`, LINE_ENTERS);
     if (line.at !== undefined && time(line.at, `${lp}.at`) + 1e-9 < at) check.fail(`${lp}.at`, `is before its headline enters (${at} s)`);
     if (line.count !== undefined) {
       if (typeof line.count === 'object' && line.count !== null) {
@@ -649,7 +778,7 @@ export function uiReadingWords(params) {
 export const uiScene = {
   id: 'ui-scene',
   describe: 'An animated interface scene built from tuned UI components (editor timeline, loudness meter, locked tool cards, terminal, search results, card wall, downloads list, comment box, frame ruler, pad grid, scan plane, headlines and chips) and a pixel mascot host that hops in, idles and reacts, each placed with a rect, an entrance time and timed beats, and painted frame by frame. For a reel that explains a tool or a workflow on screen.',
-  params: {elements: `[{kind (${UI_KINDS.join(', ')}), rect {x, y, width, height} design px inside the safe zone, at (s), enter (${ENTERS.join(', ')}; headline default focus), out (s, optional), exit (${EXITS.join(', ')}; rack after focus), props {...the component's props}, beats [{at, set {...props}, cue}] (optional), children (window and stack), tilt {x, y, z} deg (optional), z, depth 0–1 (top level; 0 front), flashAt (s or a list), flashTone (white, accent), bleed, cue}] (at most ${MAX_ELEMENTS} in all); a top-level {kind: "stack", arrange (${ARRANGEMENTS.join(', ')}), rect (region, default the stage), at, enter, children [panels without rect, depth or tilt, the first the front hero]} lays its children out as a layered collage`,
+  params: {elements: `[{kind (${UI_KINDS.join(', ')}), rect {x, y, width, height} design px inside the safe zone, at (s), enter (${ENTERS.join(', ')}; headline default focus), out (s, optional), exit (${EXITS.join(', ')}; rack after focus), props {...the component's props}, beats [{at, set {...props}, cue}] (optional), children (window and stack), tilt {x, y, z} deg (optional), z, depth 0–1 (top level; 0 front), flashAt (s or a list), flashTone (white, accent), bleed, cue, moves [{at, rect, tilt, dim 0–1 (how far it fades), duration, ease (${MOVE_EASES.join(', ')})}] (top level: it travels between layouts and stays where it lands), from (the id it shoots out of), becomes (the id it turns into at its out)}] (at most ${MAX_ELEMENTS} in all); a top-level {kind: "stack", arrange (${ARRANGEMENTS.join(', ')}), rect (region, default the stage), at, enter, children [panels without rect, depth or tilt, the first the front hero]} lays its children out as a layered collage`,
     alert: 'the "before" / broken-state colour, #rrggbb (default #ff4b3e)',
     stage: '{tilt deg (look-down, e.g. 8), dolly {x, y design px, scale} (a slow camera move over the scene; far layers move less)} (optional)'},
   events: ['enter', 'beat', 'pose'],
