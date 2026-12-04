@@ -58,8 +58,12 @@ script anyway.
 - **Editing style**: the prompt names it or implies it (`launchclip layouts`
   lists each with the words people use). A faceless video with no footage is
   `motion-graphics`; with supplied clips, `faceless-footage`; drawn
-  characters, `animated-explainer`. Set `"editing_style"` and leave the pace,
-  motion feel, transitions and sound to it.
+  characters, `animated-explainer`; pictures of things flying in on black as
+  they are named, or a reference built that way, `object-explainer` (9:16,
+  about 75 s, on the `wrong-guess` skeleton; it brings its own look, so leave
+  `"style"` out, and copy the worked storyboard in storyboard-modules.md,
+  "Object explainers"). Set `"editing_style"` and leave the pace, motion feel,
+  transitions and sound to it.
 - **Format**: one from `kit/formats/catalogue.json` (breakdown, listicle,
   tutorial, a-vs-b, …). Its skeleton is the order of beats: hook, the parts,
   the payoff, the call to action.

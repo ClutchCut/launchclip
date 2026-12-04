@@ -46,6 +46,7 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 | `question-answer` Q&A | qa | motion, character, footage | 9:16, 1:1 | 15–50 s | useful | free | ready |
 | `challenge` Challenge | challenge | character, footage, motion | 9:16 | 20–60 s | act | free | ready |
 | `reaction` Reaction | reaction | motion, footage | 9:16 | 15–50 s | debate | free | ready |
+| `wrong-guess` The wrong guess | versus | motion | 9:16 | 45–115 s | useful | free | ready |
 
 ### `dollar-a-second`: $1 a second
 
@@ -238,6 +239,18 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 - **Voice:** free, calm, fair, a little dry. **Sound:** normal density, long cues rare.
 - **Titles:** ""{their claim}"? Not quite", "Responding to {the claim}". **Cover:** their claim with your verdict stamped beside it.
 - **Notes:** This is the structure; a clip playing in the corner is the Reaction editing style, and only with a clip the user may use. Without one, quote the claim as text with its source.
+
+### `wrong-guess`: The wrong guess
+
+- **Hook:** Two real things named in two plain sentences, with a race already running between them that the better-sounding one is clearly losing. Let the viewer guess; give no greeting, question or promise yet. Template: "This is {the better-sounding one}. And this is {the worse-sounding one}."
+- **Beats:** Two things (hook, ~6%): Name the two things, the better-sounding one first. One short sentence each. → The wrong guess (rehook, ~7%): Say the guess out loud, say it is wrong, and why its famous number or word means little alone. → The promise (promise, ~6%): What the viewer will be able to judge, and that the video comes back to these same two things. → One everyday picture (mechanism, ~17%): One place everyone knows (a kitchen, a road, a queue) that holds every term: each term is one thing in it. Never start a second picture. → Part by part (proof, ~31%): Put one full name, label or line on screen and take it apart left to right. One part a sentence: what it is called, then what a higher or lower value means. → Quick test (escalation, ~9%): A new example. Ask one either-or question, leave half a second, then point at the part that gives it away. → The short rule (share, ~8%): Two or three checks in order, in one sentence worth saving. → When it fails (escalation, ~5%): The one case where the rule is wrong. → Back to the two (payoff, ~11%): The same two things again. Read their parts with the rule, say which wins and by how much, and stop.
+- **Key shot:** the two things side by side with a counter running on each, and the crown flying from the expected winner to the real one on "wrong" (`ui-scene`)
+- **Opening image:** the first of the two things flying in by the third frame, its counter running, no words before it (`ui-scene`)
+- **Share (useful):** The checks in order, short enough to use in the shop.
+- **Avoid:** a title card as the hook; an invented figure for the race or the result; a second analogy; explaining a part before it is on screen; a straw man: the expected winner must be what most people would pick
+- **Voice:** free, quick and plain, about 200 words a minute from the first frame, a friend who knows. **Sound:** high density, long cues rare.
+- **Titles:** "How to read {the label}", "{better-sounding one} or {worse-sounding one}? Look again", "The part of {the name} that matters most". **Cover:** the two things side by side, the crown on the wrong one.
+- **Notes:** Any subject with a name, label, number or sign people misread. Find a true pair where the better-sounding one loses, and a race that shows it. With no figure, race something countable and mark it illustrative.
 
 ## Your own skeletons
 

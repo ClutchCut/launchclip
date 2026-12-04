@@ -46,7 +46,7 @@ import { PLAN_STOP, approvals, makeSpeed, validateMakeOptions } from "./options.
 import { DRAFT_REASONING, DRAFT_VERSION, RULES_MODEL, applyDraftDirection, deadlineProvider, draftDirection, draftModelSpec, draftVoiceConcurrency, draftWaits, joinSentenceTakes, ruleClient, takeCached } from "./draft.js";
 import { draftStoryboard } from "./draft_plan.js";
 import { PLAYER_MANIFEST_FILE } from "../player_manifest.js";
-import { animationBrief, isAnimation, isLongForm, routeLane } from "./routing.js";
+import { animationBrief, aspectFromPrompt, isAnimation, isLongForm, routeLane } from "./routing.js";
 import { ANIMATION_PROFILE, checkAnimationScript, estimatedPace, repairScreenplay, standInCast, writersRoom } from "./animation.js";
 import { DEFAULT_DRAWING_STYLE, animationBriefLines, designBible, makeBible, savedForDesign } from "./show_bible.js";
 import { scriptShows, showsNotes } from "./drawable.js";
@@ -548,13 +548,26 @@ async function brandEntries(ctx, dir) {
 }
 
 async function stageRoute(ctx) {
-  const { report, options, text } = ctx;
-  const routing = routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
-  ctx.routing = routing;
-  report.routing = routing;
+  const { report, text } = ctx;
+  const route = (options) => routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
+  let routing = route(ctx.options);
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
   const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style });
   ctx.editingStyle = editing.layout;
+  // An editing style that is a whole kind of video (kit/layouts: skeleton, aspect, duration, pace) fills what was left open.
+  if (editing.layout?.skeleton && routing.lane === "motion") {
+    const { skeleton, duration, pace } = editing.layout, { options } = ctx;
+    ctx.options = {
+      ...options,
+      aspect: options.aspect ?? aspectFromPrompt(text) ?? editing.layout.aspect,
+      pace: options.pace ?? pace,
+      ...(routing.duration_source === "default" ? { duration } : {}),
+      ...(options.skeleton == null && options.format == null ? { skeleton } : {})
+    };
+    routing = route(ctx.options);
+  }
+  ctx.routing = routing;
+  report.routing = routing;
   ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
   if (editing.warning) report.warnings.push(editing.warning);
@@ -3035,7 +3048,7 @@ async function loadStyle(ctx) {
   let picked = null;
   if (!request) {
     // A seeded look only when asked for (--seed, "surprise me") or already the project's; else a designed theme that fits, used as if named.
-    if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || routing.brand || routing.logos?.length) return seededStyle(ctx);
+    if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || (!ctx.editingStyle?.style && (routing.brand || routing.logos?.length))) return seededStyle(ctx);
     picked = ctx.state.style?.theme ? { name: ctx.state.style.theme, reason: "this project's theme" } : pickTheme(ctx.text, { editingStyle: ctx.editingStyle });
     request = picked.name;
     ctx.state.style = { theme: picked.name };

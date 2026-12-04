@@ -286,8 +286,11 @@ export async function resolveReference(value, { prompt = "", dir, footage } = {}
 /** The make options a breakdown pins when they are not given. */
 export function referenceSettings(doc) {
   const wpm = doc.measured.words_per_minute;
+  const structure = formatSettings(formatNames().find((format) => format.id === doc.analysis.format));
+  const { skeleton } = editingStyles().find((layout) => layout.id === doc.analysis.editing_style);
   return {
-    ...formatSettings(formatNames().find((format) => format.id === doc.analysis.format)),
+    // An editing style with its own structure keeps it, unless the format names a skeleton.
+    ...(skeleton && !structure.skeleton ? { skeleton } : structure),
     ...(wpm ? { pace: wpm >= 180 ? "fast" : wpm >= 143 ? "standard" : "calm" } : {})
   };
 }

@@ -413,7 +413,8 @@ function coverShare(rect, region) {
  * In a long-form footage story the recording is the picture, not a plate: a
  * presenter talking with nothing over them is how most of a long video looks,
  * so empty-region is not held (its pace and resets are, by the pace gate).
- * In a character story (kit/core/character-story.mjs) the captions fill the
+ * In a character story (kit/core/character-story.mjs), or under a drawn
+ * presenter (a presenter overlay), the captions fill the
  * third they sit in while they are up: they are moved clear of the cast
  * (kit/core/cast-captions.mjs), so the sky over a character holds the words.
  * rects: [{id, role, module?, rect, start, end, hide?}] (checkLayoutProject().rects).
@@ -429,7 +430,7 @@ export function densityGate(story, { rects = [], profile } = {}) {
     : { name, x: safe.x + (safe.width / 3) * i, y: safe.y, width: safe.width / 3, height: safe.height });
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration) || 0;
   const worlds = scenesOf(story).filter((scene) => scene?.module === "world" && (scene.track ?? 0) === 0);
-  const filling = isCharacterStory(story) ? [...FILLING, "caption"] : FILLING;
+  const filling = isCharacterStory(story) || story.overlays?.some((overlay) => overlay?.type === "presenter") ? [...FILLING, "caption"] : FILLING;
   const findings = [];
   const runs = new Map();
   const report = (key, from, to, finding) => {
