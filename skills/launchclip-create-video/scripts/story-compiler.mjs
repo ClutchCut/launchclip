@@ -66,6 +66,8 @@ import { customModel, emitCustom, loadCustomModules } from './custom-module.mjs'
 import { cameraOverlaps } from './catalog-c.mjs';
 import { needsSubject, roomChanges, roomStateAt, sceneLayerOf, SUBJECT_CAMERA, subjectCameraOps, subjectFilterAt, subjectFilterChanges, subjectSegments, subjectWindows } from './subject-layer.mjs';
 import { storyCaptionZones } from './cast-captions.mjs';
+import { PRESENTER, presenterModels, presenterTimeline, presenterView } from './presenter.mjs';
+import { emitParts } from './hyperframes-catalog-e.mjs';
 import { LAYOUT_FRAME, LAYOUT_FRAME_UNDER, breakoutNotch, layoutFrameStyle, layoutPlan, layoutUnderFrameStyle, withLayoutCameras } from './footage-layout.mjs';
 
 export const COMPOSITION_ID = 'launchclip-story';
@@ -650,6 +652,11 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   const sweeps = isolate ? [] : lightSweeps(story, windows);
   // Per sweep the dip (a shade over every scene) and the light screened over it.
   wipeMarkup.push(...sweeps.map((sweep) => `<div id="${sweep.id}-dip" class="lc-light-sweep-dip" data-launchclip-transition="${sweep.type ?? 'light-sweep'}" aria-hidden="true" style="opacity:0;--lc-ls:0;z-index:${LIGHT_SWEEP.z.hyperframes}">${lightSweepDipHtml(sweep)}</div><div id="${sweep.id}" class="lc-light-sweep" data-launchclip-transition="${sweep.type ?? 'light-sweep'}" aria-hidden="true" style="opacity:0;--lc-ls:0;z-index:${LIGHT_SWEEP.z.hyperframes}">${lightSweepHtml(W, H, sweep)}</div>`));
+
+  // Presenters (kit/core/presenter.mjs): a drawn character over every scene, under the medium, the frame and the captions.
+  const presenters = isolate ? [] : presenterModels(story).map((model) => emitParts(model, presenterView(model), presenterTimeline(model)));
+  motion.push(...presenters.map((presenter) => presenter.motion));
+  wipeMarkup.push(...presenters.map((presenter) => withZIndex(presenter.html, PRESENTER.z.hyperframes)));
 
   // Brand frame (kit/core/brand-frame.mjs): kicker, section labels and the
   // progress line over every scene, under the captions.

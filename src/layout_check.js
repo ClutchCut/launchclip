@@ -18,6 +18,7 @@ import { storyBase, storyLayout } from "@launchclip/core/story.mjs";
 import { brandFrameLayout, intersectRects } from "@launchclip/core/brand-frame.mjs";
 import { checkBehindText, checkSubjectFace, sceneLayerOf, subjectCameraAt, subjectCameraOps, subjectLocator } from "@launchclip/core/subject-layer.mjs";
 import { layoutCaptionZones } from "@launchclip/core/cast-captions.mjs";
+import { presenterElements } from "@launchclip/core/presenter.mjs";
 import { CUTOUT, SPLIT, cutoutNeeds, layoutGeometry, layoutPlan, layoutStateAt, sceneSection, storySections, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
 import { probeFullFrameMedia } from "./media_presence.js";
 import { textBlockFindings } from "./text_blocks.js";
@@ -175,7 +176,7 @@ export async function checkLayoutProject(projectDir, options = {}, adapters = {}
     if (!produced || !shownEnd.has(scene.id)) return produced;
     // Only the scene's own element: a part (clip callouts) keeps its own timing.
     return (Array.isArray(produced) ? produced : [produced]).map((element) => (element && (element.id ?? scene.id) === scene.id ? { ...element, shownEnd: shownEnd.get(scene.id) } : element));
-  }, profile, captionBand, captionZones: layoutCaptionZones(resolved) });
+  }, profile, captionBand, captionZones: layoutCaptionZones(resolved), presenters: presenterElements(resolved) });
   // Footage-led: the recording fills the frame under everything (media, never a collision).
   if (resolved.base) elements.unshift({ id: "base", role: "media", rect: { x: 0, y: 0, width: canvas.width, height: canvas.height }, start: 0, end: Number(resolved.resolved?.duration ?? resolved.format?.duration), allowOcclusion: ["*"] });
   const report = checkLayout({ canvas, elements, profile, captionBand, duration: Number(resolved.resolved?.duration ?? resolved.format?.duration) || undefined });

@@ -76,7 +76,7 @@ export function newHairFront(ctx) {
     case 'balding': return [-1, 1].map(sx => P.shape(`M${sx * (rx + 4)} ${cy + 26}C${sx * (rx + 10)} ${cy - 20} ${sx * (rx - 4)} ${cy - 50} ${sx * rx * 0.62} ${cy - 66}C${sx * rx * 0.7} ${cy - 40} ${sx * (rx - 12)} ${cy - 10} ${sx * (rx - 10)} ${cy + 26}Z`, 'hair'))
       .concat([P.line(`M${-rx * 0.3} ${top + 22}Q0 ${top + 12} ${rx * 0.3} ${top + 20}`, 'skinLight', 8)]);
     case 'shoulder': return [P.shape(`M${-rx - 10} ${cy + 56}C${-rx - 16} ${top - 30} ${rx + 16} ${top - 30} ${rx + 10} ${cy + 56}L${rx - 2} ${cy + 56}C${rx - 4} ${cy} ${rx * 0.7} ${cy - 44} ${rx * 0.2} ${top + 22}C${-rx * 0.3} ${cy - 30} ${-rx * 0.8} ${cy - 30} ${-rx + 2} ${cy + 56}Z`, 'hair'), shine(`M${-rx * 0.5} ${top + 16}Q${-rx * 0.15} ${top + 2} ${rx * 0.2} ${top + 6}`)];
-    case 'pigtails': case 'space-buns': return [P.shape(`M${-rx - 6} ${cy + 6}C${-rx - 12} ${top - 28} ${rx + 12} ${top - 28} ${rx + 6} ${cy + 6}L${rx - 4} ${cy - 10}C${rx * 0.5} ${cy - 50} ${-rx * 0.5} ${cy - 50} ${-rx + 4} ${cy - 10}Z`, 'hair'), P.line(`M0 ${top - 4}L0 ${top + 22}`, 'hairShade', 5)];
+    case 'pigtails': case 'space-buns': return [P.shape(`M${-rx - 6} ${cy + 6}C${-rx - 12} ${top - 44} ${rx + 12} ${top - 44} ${rx + 6} ${cy + 6}L${rx - 4} ${cy - 10}C${rx * 0.5} ${cy - 50} ${-rx * 0.5} ${cy - 50} ${-rx + 4} ${cy - 10}Z`, 'hair'), P.line(`M0 ${top - 4}L0 ${top + 22}`, 'hairShade', 5)];
     case 'topknot': return [shaved(sides), P.shape(`M${-rx * 0.66} ${top + 40}C${-rx * 0.7} ${top - 12} ${rx * 0.7} ${top - 12} ${rx * 0.66} ${top + 40}Q0 ${top + 24} ${-rx * 0.66} ${top + 40}Z`, 'hair'), P.ellipse(0, top - 6, 14, 7, 'hairShade', {outline: false})];
     case 'cornrows': {
       const rows = [];
