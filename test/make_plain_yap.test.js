@@ -5,7 +5,7 @@ import { MODULES } from "@launchclip/core/catalog-c.mjs";
 import { applyEditingStyle } from "@launchclip/core/edit-spec.mjs";
 import { chooseEditingStyle, loadEditingStyle } from "../src/editing_style.js";
 import { densityGate } from "../src/direction_guardrails.js";
-import { needsNoModel, plainYapStory, quotedLabel, wordsWithoutPauses, writeLabel } from "../src/make/plain_yap.js";
+import { needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "../src/make/plain_yap.js";
 import { coverageGate, directionGate, gateProfile, paceGate, renderPaceGate } from "../src/quality_gates.js";
 import { checkStoryboard } from "../src/storyboard_planner.js";
 
@@ -28,6 +28,14 @@ test("the label is the short quoted words, else the model's; only a quoted one n
   const client = (label) => ({ runStructured: async () => ({ value: { label } }) });
   assert.equal((await writeLabel({ client: client("start small."), prompt: "yap", text: "" })).label, "start small");
   await assert.rejects(writeLabel({ client: client("far too many words here"), prompt: "yap", text: "" }), /in quotes/);
+});
+
+test("a word Whisper gave no time shares its neighbour's, so it is captioned", () => {
+  const w = (word, start, end) => ({ word, start, end });
+  const timed = wordsWithTime({ segments: [{ words: [w(" um", 0, 0), w(" here.", 0, 1), w(" So", 2, 2), w(" my", 2, 2.4), w(" tip", 2.4, 3), w(" it", 3, 3), w(" ghost", 9, 9)] }] });
+  assert.deepEqual(timed.map((word) => word.word), ["here.", "So", "my", "tip", "it"]);
+  assert.deepEqual(timed.slice(1, 3), [w("So", 2, 2.2), w("my", 2.2, 2.4)]);
+  assert.ok(timed.every((word, i) => word.end > word.start && (!i || word.start >= timed[i - 1].end)));
 });
 
 test("a word stretched over a pause ends where the silence starts", () => {
