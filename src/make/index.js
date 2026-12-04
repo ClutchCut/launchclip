@@ -66,7 +66,7 @@ import { RESEARCH_PATHS } from "../research/schema.js";
 import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
-import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
+import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
 import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
 import { alternativeTransition, candidatesMode, comparisonEntry, designOpening, judgeCandidates, meanScore, openingScene, renderCandidate, rendererStill, riskyBoundary, sceneResolves, sceneTimes, selectCandidate, storyWith, transitionTimes, writeReceipt } from "./candidates.js";
@@ -620,20 +620,24 @@ async function prepareFootage(ctx) {
   const source = path.join(project, "assets", entry.path);
   const enhancement = await audioEnhancementFeature();
   report.base_edit = { source: `assets/${entry.path}`, enhancement };
+  let transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
+  let spoken = null;
+  if (transcriptFile && ctx.editingStyle?.id === PLAIN_YAP) {
+    const { normalizeRecordingTranscript } = await import("../recording_edit.js");
+    spoken = normalizeRecordingTranscript(wordsWithTime(await readJson(transcriptFile)));
+    entry.transcript.words = spoken.map(({ word, start, end }) => ({ text: word, start, end }));
+  }
   // --base-edited: the app already cut this recording (bad takes, pauses)
   // and its edit stays canonical, so make mounts it as is.
   if (ctx.options.baseEdited || ctx.options.baseTranscript) return suppliedFootage(ctx, entry);
-  let transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
   // A plain yap has nothing to cover a pause with, so every one is cut.
-  if (transcriptFile && ctx.editingStyle?.id === PLAIN_YAP) {
-    const { normalizeRecordingTranscript } = await import("../recording_edit.js");
+  if (spoken) {
     const { analyzeRecordingAudio } = await import("../recording_audio.js");
     try {
-      const heard = await analyzeRecordingAudio(source, { durationSeconds: Number(entry.media.duration) });
-      const words = wordsWithoutPauses(normalizeRecordingTranscript(await readJson(transcriptFile)), heard.silence_intervals);
-      transcriptFile = transcriptFile.replace(/\.json$/, ".paused.json");
-      await writeJson(transcriptFile, { words });
+      spoken = wordsWithoutPauses(spoken, (await analyzeRecordingAudio(source, { durationSeconds: Number(entry.media.duration) })).silence_intervals);
     } catch (error) { report.warnings.push(`pauses inside a word may stay (${String(error?.message ?? error).split("\n")[0]})`); }
+    transcriptFile = transcriptFile.replace(/\.json$/, ".words.json");
+    await writeJson(transcriptFile, { words: spoken });
   }
   const { prepareRecording, recordingOptions } = await import("../recording_workflow.js");
   const recordingOpts = { ...recordingOptions({}), out: path.join(project, MAKE_PATHS.recording), aspect: routing.aspect, ...(transcriptFile ? { transcript: transcriptFile } : {}) };
@@ -696,7 +700,7 @@ async function baseTranscriptWords(ctx) {
   const transcript = await readJson(file);
   if (!transcript) throw new Error(`--base-transcript ${file} is not readable JSON`);
   const { normalizeRecordingTranscript } = await import("../recording_edit.js");
-  return normalizeRecordingTranscript(transcript).map((word) => ({ text: word.word, start: word.start, end: word.end }));
+  return normalizeRecordingTranscript(ctx.editingStyle?.id === PLAIN_YAP ? wordsWithTime(transcript) : transcript).map((word) => ({ text: word.word, start: word.start, end: word.end }));
 }
 
 async function footageWords(ctx, entry, words, duration) {
