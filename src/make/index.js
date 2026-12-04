@@ -32,6 +32,8 @@ import { directionJson, withSubjects } from "@launchclip/core/direction.mjs";
 import { profileForStory, resolveProfile } from "../profile_store.js";
 import { chooseEditingStyle, editingStyleProfile, lookNames, recentLooks } from "../editing_style.js";
 import { promptSettings } from "../format_card.js";
+import { measureReference } from "../cadence_measures.js";
+import { gapFindings, referenceGaps, referenceRules, referenceSettings, resolveReference } from "../reference.js";
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { asksForNewLook, pickTheme } from "../theme_pick.js";
@@ -180,20 +182,30 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const pinned = promptSettings(String(prompt).trim());
   for (const [key, value] of Object.entries(pinned.settings)) if (options[key] == null) options = { ...options, [key]: value };
   const text = pinned.text;
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  // Inside a library (options.library, src/library.js) a project without
+  // --out goes under storage.projects, and its drive is checked first.
+  const library = options.library ?? null;
+  const project = path.resolve(options.out || !library ? cwd : library.storage.projects, options.out ?? `launchclip-${slugify(text)}`);
+  const previousState = await readJson(path.join(project, MAKE_PATHS.state)) ?? {};
+  // --reference (or LAUNCHCLIP_REFERENCE): the video that did well this one is built on. A re-run keeps the one it started with.
+  const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE;
+  const reference = !wanted || wanted === "none" ? null
+    : previousState.reference?.given === wanted ? previousState.reference.doc
+      : await resolveReference(wanted, { prompt: text, dir: env.LAUNCHCLIP_NICHES });
+  if (reference) {
+    const { pace, ...structure } = referenceSettings(reference);
+    // One structure only: a format or skeleton already chosen keeps its own.
+    options = { ...options, reference: wanted, ...(options.pace == null && pace ? { pace } : {}), ...(options.format == null && options.skeleton == null ? structure : {}) };
+  }
   const { voice: voiceProvider, renderer, quality, script: scriptOptions } = validateMakeOptions(options);
   const speed = makeSpeed(options.speed);
   // A draft and its refine end at the plan-only stop (--stop-after storyboard): the project is left playable, and nothing is rendered.
   // A draft's sound is the kind made here and now (the synth bed, the kit's effects) unless the flags ask for more.
   if ((speed === "draft" || options.refine) && options.stopAfter == null) options = { ...options, stopAfter: PLAN_STOP, ...(speed === "draft" ? { music: options.music ?? "synth", sfx: options.sfx ?? "kit" } : {}) };
   const modelLimit = modelConcurrency(options.modelConcurrency, env);
-  const cwd = path.resolve(options.cwd ?? process.cwd());
-  // Inside a library (options.library, src/library.js) a project without
-  // --out goes under storage.projects, and its drive is checked first.
-  const library = options.library ?? null;
-  const project = path.resolve(options.out || !library ? cwd : library.storage.projects, options.out ?? `launchclip-${slugify(text)}`);
   if (library) await checkStorage(project, { minFreeGb: library.storage.min_free_gb, label: options.out ? "--out" : "storage.projects", source: library.file });
   await mkdir(project, { recursive: true });
-  const previousState = await readJson(path.join(project, MAKE_PATHS.state)) ?? {};
   const assetsDir = options.assets ? path.resolve(cwd, String(options.assets)) : previousState.assets_dir ?? null;
   const started = now();
   const report = {
@@ -201,10 +213,11 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     status: "running",
     prompt: text,
     ...(pinned.card || pinned.format ? { format_card: { card: pinned.card?.id ?? null, format: pinned.format?.id ?? null, settings: pinned.settings } } : {}),
+    ...(reference ? { reference: { id: reference.id, url: reference.source.url ?? null, format: reference.analysis.format, editing_style: reference.analysis.editing_style, outlier: reference.source.outlier } } : {}),
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
-    options: { aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
+    options: { ...(reference ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
     model: null,
     model_access: null,
     routing: null,
@@ -223,10 +236,10 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     started_at: clock()
   };
   const say = (line) => { report.notices.push(line); notice(line); };
-  const state = { ...previousState, assets_dir: assetsDir };
+  const state = { ...previousState, assets_dir: assetsDir, reference: reference ? { given: wanted, doc: reference } : undefined };
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
-  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate };
+  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference };
   // A milestone is the first time something is ready in this run, in seconds from its start.
   const milestones = {};
   ctx.mark = (name) => { milestones[`${name}_seconds`] ??= round1((now() - started) / 1000); return milestones[`${name}_seconds`]; };
@@ -532,7 +545,7 @@ async function stageRoute(ctx) {
   ctx.routing = routing;
   report.routing = routing;
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
-  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing) });
+  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style });
   ctx.editingStyle = editing.layout;
   ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
@@ -2617,7 +2630,7 @@ function criticPending(ctx, reason) {
 async function runCritic(ctx, label = "critic", prior = null) {
   const { project, report } = ctx;
   ctx.say(`model: PAID call to ${ctx.model.provider} ${ctx.model.model} (headless critic over qa/critic-sheets/)`);
-  const quality = ctx.finish?.gates?.coverage?.findings ?? [];
+  const quality = [...(ctx.finish?.gates?.coverage?.findings ?? []), ...await referenceFindings(ctx)];
   const tells = ctx.finish?.gates?.tells?.findings ?? [];
   // A character story's critic reads the shot list beside the frames (and the bible's reference sheets, which it finds itself).
   const shots = isAnimation(ctx.routing) ? { shots: (await retakeProject(project)).shots } : {};
@@ -2627,6 +2640,22 @@ async function runCritic(ctx, label = "critic", prior = null) {
   report.critic = { status: "written", file: "qa/critic.json", verdict: result.verdict, findings: result.findings, ...(result.keep?.length ? { keep: result.keep } : {}), reviewed: result.reviewed, unreviewed: result.unreviewed, warnings: result.warnings, model: result.model, note: "headless model critic over contact sheets; a human or fresh-agent review is still the definition of done" };
   if (report.gates) report.gates.critic = { status: result.verdict === "ship" ? "passed" : "failed", verdict: result.verdict, findings: result.findings, source: "qa/critic.json (headless)" };
   return result;
+}
+
+const sameStyleAsReference = (ctx) => ctx.editingStyle?.id === ctx.reference?.analysis.editing_style;
+
+// Where the render differs from the video it is built on: recorded in MAKE.json, and checked by the critic like the coverage gate's findings.
+async function referenceFindings(ctx) {
+  if (!ctx.reference || !ctx.finish?.final || !sameStyleAsReference(ctx)) return [];
+  try {
+    const { measures } = await (ctx.adapters.measureReference ?? measureReference)(ctx.finish.final, {}, { rhythm: null, face: null });
+    const gaps = referenceGaps(ctx.reference, measures);
+    ctx.report.reference = { ...ctx.report.reference, gaps };
+    return gapFindings(gaps);
+  } catch (error) {
+    ctx.report.warnings.push(`reference: the render was not measured against it (${String(error?.message ?? error).split("\n")[0]})`);
+    return [];
+  }
 }
 
 // What runCritic's result says, as a critique: the result's own, else qa/critic.json.
@@ -2972,10 +3001,10 @@ export function assetErrors(story, allowed, { shots = false } = {}) {
   return [...new Set(errors)].slice(0, 12);
 }
 
-/** The collection's RULES.md text (options.rules), trimmed, or null. */
+/** The collection's RULES.md text (options.rules), trimmed, then the reference's structure; null with neither. */
 function rulesText(ctx) {
-  const rules = String(ctx.options.rules ?? "").trim();
-  return rules ? rules.slice(0, 8000) : null;
+  const rules = String(ctx.options.rules ?? "").trim().slice(0, 8000);
+  return [rules, ctx.reference && `Reference (the rules above and the brief win over it):\n${referenceRules(ctx.reference, { sameStyle: sameStyleAsReference(ctx) })}`].filter(Boolean).join("\n\n").slice(0, 8000) || null;
 }
 
 async function notesText(ctx) {

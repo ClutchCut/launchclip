@@ -97,9 +97,10 @@ const laneOf = (lane) => (lane === "footage-led" ? "footage" : lane);
  * pinned when the video's lane can carry it; a planned one, or one that needs
  * footage the video does not have, is reported and the default is used.
  * Defaults (RFC §6 step 4): a recording → talking head edit; a character
- * story → animated explainer; nothing to film → motion graphics.
+ * story → animated explainer; nothing to film → motion graphics. `reference`:
+ * the editing style of the video this one is built on (make --reference).
  */
-export function chooseEditingStyle(prompt, { lane, animation = false } = {}, layouts = editingStyles()) {
+export function chooseEditingStyle(prompt, { lane, animation = false, reference = null } = {}, layouts = editingStyles()) {
   const byId = (id) => layouts.find((layout) => layout.id === id) ?? null;
   const fallback = lane === "footage-led" ? "talking-head-edit" : animation ? "animated-explainer" : "motion-graphics";
   const named = namedEditingStyle(prompt, layouts);
@@ -109,6 +110,10 @@ export function chooseEditingStyle(prompt, { lane, animation = false } = {}, lay
     else if (lane && !named.lanes.includes(laneOf(lane))) warning = `editing style ${named.title} ("${named.matched}") needs ${named.lanes.join(" or ")}, and this video is ${lane}; using ${byId(fallback)?.title}`;
     else return { layout: named, pinned: true, reason: `named in the prompt ("${named.matched}")` };
   }
+  // The style of the video this one is built on, when this one can carry it.
+  const like = byId(reference);
+  if (!named && like?.status === "ready" && (!lane || like.lanes.includes(laneOf(lane)))) return { layout: like, pinned: false, reason: "the reference's editing style" };
+  if (!named && like && like.id !== fallback) warning = `the reference is a ${like.title}, which ${like.status === "ready" ? `needs ${like.lanes.join(" or ")}` : "is not built yet"}; using ${byId(fallback)?.title}`;
   return { layout: byId(fallback), pinned: false, reason: lane === "footage-led" ? "a recording to cut" : animation ? "a character story" : "nothing to film", ...(warning ? { warning } : {}) };
 }
 
