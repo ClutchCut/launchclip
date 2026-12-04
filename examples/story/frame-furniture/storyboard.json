@@ -18,6 +18,14 @@
       "params": { "title": "Field notes" }
     },
     {
+      "id": "label",
+      "module": "emphasis-caption",
+      "track": 2,
+      "start": 1,
+      "end": 4,
+      "params": { "text": "film one idea", "label": true }
+    },
+    {
       "id": "notes",
       "module": "corner-notes",
       "track": 1,

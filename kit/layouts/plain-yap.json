@@ -1,0 +1,52 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "plain-yap",
+  "title": "Plain yap",
+  "definition": "One unbroken phone take to camera: a short white label, then small plain captions; no zooms, music, effects or cutaways.",
+  "aliases": [
+    "yap",
+    "room yap",
+    "car yap",
+    "plain video",
+    "plain talking head",
+    "raw talking head",
+    "make a raw video",
+    "keep it raw",
+    "one take video",
+    "as one take"
+  ],
+  "needs": [
+    "recording"
+  ],
+  "lanes": [
+    "footage"
+  ],
+  "status": "ready",
+  "profiles": [
+    "plain-yap"
+  ],
+  "notes": [
+    "launchclip make writes this storyboard itself, with no planner: the cut recording, the label, the captions. The label is the two or three words the request puts in quotes, else a model writes it."
+  ],
+  "edit": {
+    "energy": "calm",
+    "live_base": true,
+    "as_filmed": true,
+    "profile": "plain-yap",
+    "pace": {},
+    "busyness": {
+      "min_elements": 1,
+      "type_sizes": 1
+    },
+    "motion": {
+      "camera": "cuts",
+      "transitions": [
+        "cut"
+      ]
+    },
+    "sound": {
+      "sfx": "none"
+    },
+    "render": {}
+  }
+}

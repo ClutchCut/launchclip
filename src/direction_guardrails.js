@@ -421,6 +421,7 @@ function coverShare(rect, region) {
  */
 export function densityGate(story, { rects = [], profile } = {}) {
   if (!rects.length) return { status: "skipped", reason: "no layout rects" };
+  if (story?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed" };
   const canvas = { width: Number(story.format.width), height: Number(story.format.height) };
   const safe = profileGeometry(canvas, profile ?? (canvas.height > canvas.width ? "shorts" : "landscape")).safeZone;
   const portrait = canvas.height > canvas.width;

@@ -14,6 +14,13 @@ original file. Choose scope from the user's request:
 Read `standalone-remotion.md` before authoring the composition; no Remotion or
 HyperFrames plugin skills are required.
 
+- **Plain yap** (a "yap", "one take", "raw" or "plain" video, or a reference
+  whose editing style is `plain-yap`): do not direct it. Write the label
+  yourself (two or three words that say what the viewer gets), put it in
+  quotes, and run `launchclip make 'plain yap, "<label>"' --assets <folder with
+  the recording>`. It needs no key: the cut take, the label, plain captions.
+  Add no zooms, music, effects or cutaways to it.
+
 ## Automatic base edit
 
 When cleanup is requested, run the local CLI:

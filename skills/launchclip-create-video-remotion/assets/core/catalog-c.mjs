@@ -588,12 +588,13 @@ function lowerThirdTimeline(model, ops) {
 const POSITIONS = ['center', 'upper', 'lower'];
 
 function resolveEmphasis(params, ctx) {
-  const b = createFootageBase('emphasis-caption', params, ctx, {allowed: ['text', 'at', 'stagger', 'color', 'position'], required: ['text'], hidesCaptions: true, minDuration: 0.8});
+  const b = createFootageBase('emphasis-caption', params, ctx, {allowed: ['text', 'at', 'stagger', 'color', 'position', 'label'], required: ['text'], hidesCaptions: true, minDuration: 0.8});
   const {check, u, safe, colors, canvas, end, duration, portrait} = b;
   const p = b.params;
   const text = check.str(p.text, 'params.text', 24);
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length > 3) check.fail('params.text', `must be 1–3 words; got ${words.length}`);
+  if (p.label !== undefined) return resolveEmphasisLabel(b, text);
   const stroke = colors.bg;
   const color = b.resolveColor(p.color, 'params.color', 'primary', stroke, 'brand.colors.bg (outline)');
   const position = p.position === undefined ? 'center' : check.oneOf(p.position, 'params.position', POSITIONS);
@@ -616,9 +617,26 @@ function resolveEmphasis(params, ctx) {
     motion: {enterEnd: rt(items.at(-1).time + 0.38), exitStart, exitTo: {opacity: 0, scale: 1.08}, origin: {x: r2(rect.x + rect.width / 2), y: r2(rect.y + rect.height / 2)}}});
 }
 
+// label: true: the words on a plain white label where the captions sit, there from the scene's first frame to its last, with no motion.
+function resolveEmphasisLabel(b, text) {
+  const {check, u, band, start, end} = b;
+  for (const key of ['at', 'stagger', 'color', 'position']) if (b.params[key] !== undefined) check.fail(`params.${key}`, 'is not used with label');
+  if (b.params.label !== true) check.fail('params.label', 'must be true');
+  // Inside the caption band, clear of the platform's side margin.
+  const width = r2(band.width - u(40));
+  const fit = fitText(check, 'params.text', text, {family: 'body', width: width - u(48), preferred: u(62), min: b.min.key, maxLines: 1});
+  const height = r2(fit.size * 1.2 + u(24));
+  const rect = {x: r2(band.x + u(20)), y: r2(band.y + (band.height - height) / 2), width, height};
+  return b.finish({text, label: true, size: fit.size, padding: `${u(12)}px ${u(24)}px`, radius: u(14)}, {rect, minTextPx: fit.size, motion: {enterEnd: start, exitStart: end}});
+}
+
 function emphasisView(model) {
   const {id, fonts} = model;
   const c = model.content, R = model.rect;
+  if (c.label) {
+    return [el('div', `${id}-words`, abs(R.x, R.y, R.width, R.height, {display: 'flex', justifyContent: 'center', alignItems: 'center'}),
+      [el('span', `${id}-label`, {padding: c.padding, borderRadius: c.radius, backgroundColor: '#ffffff', color: '#101010', fontFamily: fonts.body, fontWeight: 600, fontSize: c.size, lineHeight: '1.2', whiteSpace: 'nowrap'}, [c.text])])];
+  }
   const words = c.words.map(word => el('span', `${id}-w-${word.index}`, {display: 'inline-block', margin: `0 ${0.12 * c.size}px`, opacity: 0, transform: transformString({y: c.rise, scaleX: 0.3, scaleY: 0.3}), transformOrigin: '50% 70%'}, [word.text]));
   return [el('div', `${id}-words`, abs(R.x, R.y, R.width, R.height, {display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', textAlign: 'center',
     fontFamily: fonts.display, fontWeight: 400, fontSize: c.size, lineHeight: '1.04', color: c.color, WebkitTextStroke: `${c.strokeWidth}px ${c.stroke}`, paintOrder: 'stroke fill', textShadow: c.shadow}), words)];
@@ -627,6 +645,7 @@ function emphasisView(model) {
 function emphasisTimeline(model, ops) {
   const {id, start} = model;
   const c = model.content;
+  if (c.label) return;
   for (const word of c.words) {
     const target = `${id}-w-${word.index}`;
     set(ops, target, start, {opacity: 0, x: 0, y: c.rise, scaleX: 0.3, scaleY: 0.3});
@@ -1324,7 +1343,7 @@ const DEFINITIONS = [
     params: {name: 'string ≤ 32', title: 'string ≤ 48 (optional; the role)', align: 'left|center', tone: 'dark|primary|pill (the name in bold capitals in a glowing brand pill, the role under it; default: the variant\'s)', variant: 'bar|band|pill|outline (optional; default: the style\'s variants["lower-third"], else bar); usually leave it to the style', at},
     events: ['name', 'title'], variants: LOWER_THIRD_VARIANTS, resolve: resolveLowerThird, view: lowerThirdView, timeline: lowerThirdTimeline},
   {id: 'emphasis-caption', describe: 'Footage-led: one to three big words that pop over the footage; hides the captions while on screen.',
-    params: {text: '1–3 words, ≤ 24 chars', color: 'primary|accent|paper or #hex (≥ 3:1 on the bg outline)', position: 'center|upper|lower', stagger: 'seconds between words (default 0.09)', at},
+    params: {text: '1–3 words, ≤ 24 chars', color: 'primary|accent|paper or #hex (≥ 3:1 on the bg outline)', position: 'center|upper|lower', stagger: 'seconds between words (default 0.09)', label: 'true: the words on a still white label where the captions sit, for a plain yap (text only, no other params)', at},
     events: ['pop', 'word-<i>'], resolve: resolveEmphasis, view: emphasisView, timeline: emphasisTimeline},
   {id: 'masthead', describe: 'Footage-led, behind the presenter: one huge word (a product name or the one idea) rises in letter by letter at the top of the frame, and the presenter\'s head covers its lower part like a magazine cover. Needs headroom: medium or wide shots.',
     params: {word: 'one word ≤ 12 chars (uppercased)', kicker: 'small line above it ≤ 32 (optional)', color: 'paper (default)|primary|accent or #hex (≥ 3:1 on brand bg)', stagger: 'seconds between letters (0–0.12, default 0.05)', baseline: 'how far down the head the letters stand, as a share of its height (0–0.35; default as deep as keeps 70% of the letters clear). Lower raises them and shrinks them into the headroom', at},

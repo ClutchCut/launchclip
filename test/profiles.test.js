@@ -16,7 +16,7 @@ import { runProfileCommand } from "../src/profile_cli.js";
 import { runStoryCommand } from "../src/story_cli.js";
 import { runCli } from "../src/cli.js";
 
-const SHIPPED = ["animated-explainer-reel", "explainer-motion", "hardware-explainer", "object-explainer-reel", "paper-diorama", "podcast-clip", "product-demo", "short-motion", "short-talking-head", "split-screen-reel", "story-characters", "ui-explainer-reel", "ui-steady-reel", "youtube-long-form", "youtube-talking-head-launch"];
+const SHIPPED = ["animated-explainer-reel", "explainer-motion", "hardware-explainer", "object-explainer-reel", "paper-diorama", "plain-yap", "podcast-clip", "product-demo", "short-motion", "short-talking-head", "split-screen-reel", "story-characters", "ui-explainer-reel", "ui-steady-reel", "youtube-long-form", "youtube-talking-head-launch"];
 const example = (name) => fileURLToPath(new URL(`../examples/story/${name}/storyboard.json`, import.meta.url));
 
 async function resolved(name) {
