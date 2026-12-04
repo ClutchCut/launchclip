@@ -14,7 +14,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 - 180 modules: 180 in both renderers, 178 with a per-module fixture, 2 allowlisted, 173 with every fixture at 0.97, 128 drawn in portrait and landscape.
 - 332 named variants on 102 modules: 0 with no fixture.
 - 288 other capabilities in 16 families: 286 drawn by at least one parity check, 2 allowlisted, 0 by none.
-- 902 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
+- 904 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
 
 ## Lowered thresholds
 
@@ -217,7 +217,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | drop-grid | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | live-counter | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | live-bars | yes | yes | 2 | yes | yes | 0.97 |  |  |
-| ui-scene | yes | yes | 2 | yes | yes | 0.97 |  |  |
+| ui-scene | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | item-list | yes | yes | 8 | yes | yes | 0.97 |  |  |
 | audio-visualizer | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | page-scroll | yes | yes | 2 | yes | yes | 0.97 |  |  |
@@ -570,9 +570,9 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Fraunces | background:fonts-fraunces |
 | IBM Plex Mono | module:c-frame-hairline, background:fonts-bodoni-moda |
 | Instrument Serif | background:fonts-fraunces |
-| Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 10 more |
+| Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 12 more |
 | Inter Tight | background:fonts-montserrat |
-| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 815 more |
+| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 817 more |
 | Krona One | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one |
 | Lexend | background:fonts-fraunces |
 | Manrope | background:fonts-manrope |

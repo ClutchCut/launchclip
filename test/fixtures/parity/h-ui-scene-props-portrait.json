@@ -1,0 +1,154 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "title": "Catalogue H parity: h-ui-scene-props-portrait",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 4,
+      "platform": "youtube-shorts"
+    },
+    "brand": {
+      "colors": {
+        "bg": "#000000",
+        "primary": "#f6b21c",
+        "accent": "#2f7df0",
+        "ink": "#06070d",
+        "paper": "#ffffff"
+      },
+      "fonts": {
+        "display": "inter",
+        "body": "inter",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "base": null,
+    "scenes": [
+      {
+        "id": "el",
+        "module": "ui-scene",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "elements": [
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 40,
+                "y": 250,
+                "width": 1000,
+                "height": 600
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "shop-front",
+                "text": "FLOUR & FIG",
+                "stopAt": 1
+              }
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 60,
+                "y": 870,
+                "width": 260,
+                "height": 372
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "wedding-cake"
+              }
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 330,
+                "y": 870,
+                "width": 330,
+                "height": 230
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "business-card",
+                "lines": [
+                  "Flour & Fig",
+                  "Cakes to order",
+                  "0400 000 000"
+                ]
+              }
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 350,
+                "y": 1110,
+                "width": 170,
+                "height": 170
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "clock"
+              }
+            },
+            {
+              "kind": "laptop",
+              "rect": {
+                "x": 670,
+                "y": 870,
+                "width": 360,
+                "height": 300
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "title": "Test",
+                "value": 0,
+                "to": 100,
+                "duration": 2,
+                "suffix": "%",
+                "tone": "dark"
+              }
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 540,
+                "y": 1170,
+                "width": 480,
+                "height": 280
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "drop-off",
+                "points": [
+                  100,
+                  61,
+                  52,
+                  47,
+                  43,
+                  40
+                ],
+                "labels": [
+                  "0 s",
+                  "30 s"
+                ]
+              }
+            }
+          ],
+          "variant": "default"
+        }
+      }
+    ]
+  },
+  "sceneId": "el",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

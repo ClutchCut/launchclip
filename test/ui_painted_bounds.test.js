@@ -37,11 +37,15 @@ const PROPS = {
   host: { pose: "cheer" },
   cutout: { view: [100, 100], edge: 0, parts: [{ shape: "circle", x: 50, y: 50, r: 45, fill: "accent" }] },
   "torn-strip": { text: "TORN", size: 30 },
-  tape: {}
+  tape: {},
+  post: { name: "wedding-cake", title: "How to pick a wedding cake size for your day", handle: "@flourandfig", to: 40000, stats: { likes: 2100, saves: 140 } },
+  laptop: { title: "Test", value: 90, to: 100, duration: 1, suffix: "%" },
+  prop: { name: "crown" },
+  token: { parts: [{ text: "900 " }, { text: "views", tone: "accent", label: "walked past" }], focus: 1 }
 };
 // Light and groups: a bloom and a burst swell past their rect by design and are not layout parts; a stack draws only its children.
-// Paper runs in 3D: a fold's panels turn out of the plane, a limb sways, a pin's line reaches its target.
-const EXEMPT = new Set(["bloom", "burst", "stack", "paper-fold", "paper-sheet", "limb", "callout-pin"]);
+// Paper runs in 3D: a fold's panels turn out of the plane, a limb sways, a pin's line reaches its target, and so does a leader's.
+const EXEMPT = new Set(["bloom", "burst", "stack", "paper-fold", "paper-sheet", "limb", "callout-pin", "leader"]);
 // Kinds without a smallest size, measured at a typical one.
 const TYPICAL = { "pad-grid": { width: 490, height: 430 }, headline: { width: 900, height: 120 }, chip: { width: 320, height: 64 }, waveform: { width: 900, height: 220 }, window: { width: 740, height: 440 }, "card-wall": { width: 900, height: 900 } };
 // Settled, mid-change (an unlock, the scan running) and late; no part is mid-entrance.

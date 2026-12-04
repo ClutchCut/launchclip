@@ -2875,7 +2875,8 @@ a pure function of time, in both renderers.
 - **Kinds** (`UI_KINDS`): headline, chip, waveform, window, timeline,
   lock-cards, stack (`kit/core/ui-paint.mjs`); meter, terminal, results,
   card-wall, downloads, comment, marker-snap, frame-ruler, pad-grid,
-  scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`).
+  scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`);
+  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`).
   Props are listed in the planning prompt's "Interface scenes" section.
 - **Host**: a code-drawn pixel mascot (a 22 × 17 cell sprite in the accent
   or `props.tone`, drawn as crisp SVG rects, no external art). Poses
@@ -2892,6 +2893,17 @@ a pure function of time, in both renderers.
   102. A pose change pushes a `pose` event (hop and cheer span until the
   next change), which the holds and states gates count; other beats stay
   `beat` events.
+- **Objects** (`kit/core/ui-objects.mjs`; props checked in
+  `ui-object-props.mjs`): things on an empty ground instead of panels. `post`
+  and `laptop` run a count (`value`, `to`, `duration`, `suffix`) at a steady
+  rate from their entrance; a beat that sets `to` starts a new run from where
+  the number is (`uiCount`). The run is a `count` event that spans it. `prop`
+  draws a `name` from `uiArtTable`, an editorial object or an icon (both baked
+  to markup when the scene resolves, so the page carries no icon set), or an
+  `image`. `token` dims every part but `focus`. `leader` finds its `target` by
+  id at that element's own rect. Images are asset paths: the view holds a
+  hidden `<img>` of each so they load before the first frame, and Remotion
+  passes the painter its resolver (`spec.asset`).
 - **Stage**: top-level rects sit inside x 40 to width − 40, from 40 px above
   the safe zone's top to its foot, clear of the caption band; `bleed: true`
   lifts that for decorative elements. The first element enters by 0.6 s. A

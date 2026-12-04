@@ -1,0 +1,174 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "title": "Catalogue H parity: h-ui-scene-objects-portrait",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 4,
+      "platform": "youtube-shorts"
+    },
+    "brand": {
+      "colors": {
+        "bg": "#000000",
+        "primary": "#f6b21c",
+        "accent": "#2f7df0",
+        "ink": "#06070d",
+        "paper": "#ffffff"
+      },
+      "fonts": {
+        "display": "inter",
+        "body": "inter",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "base": null,
+    "scenes": [
+      {
+        "id": "el",
+        "module": "ui-scene",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "elements": [
+            {
+              "kind": "post",
+              "rect": {
+                "x": 70,
+                "y": 480,
+                "width": 400,
+                "height": 820
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "croissant",
+                "title": "We baked 300 croissants in one oven",
+                "handle": "@flourandfig",
+                "value": 0,
+                "to": 40000,
+                "duration": 3,
+                "stats": {
+                  "likes": 2100,
+                  "comments": 84,
+                  "saves": 31
+                }
+              },
+              "id": "big"
+            },
+            {
+              "kind": "post",
+              "rect": {
+                "x": 540,
+                "y": 480,
+                "width": 400,
+                "height": 820
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "image": "assets/testsrc.png",
+                "title": "How to pick a wedding cake size",
+                "handle": "@flourandfig",
+                "value": 0,
+                "to": 900,
+                "duration": 3
+              },
+              "beats": [
+                {
+                  "at": 2.5,
+                  "set": {
+                    "playing": false
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 170,
+                "y": 300,
+                "width": 200,
+                "height": 160
+              },
+              "at": 0.6,
+              "enter": "drop",
+              "props": {
+                "name": "crown"
+              }
+            },
+            {
+              "kind": "prop",
+              "rect": {
+                "x": 800,
+                "y": 330,
+                "width": 110,
+                "height": 110
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "name": "heart",
+                "tone": "#e3173d"
+              }
+            },
+            {
+              "kind": "leader",
+              "rect": {
+                "x": 480,
+                "y": 340,
+                "width": 260,
+                "height": 60
+              },
+              "at": 0.8,
+              "enter": "cut",
+              "props": {
+                "text": "The winner",
+                "target": "big"
+              }
+            },
+            {
+              "kind": "token",
+              "rect": {
+                "x": 60,
+                "y": 1318,
+                "width": 900,
+                "height": 130
+              },
+              "at": 0,
+              "enter": "cut",
+              "props": {
+                "parts": [
+                  {
+                    "text": "900 "
+                  },
+                  {
+                    "text": "views",
+                    "tone": "#4ade80",
+                    "label": "walked past",
+                    "at": 0.5
+                  }
+                ]
+              },
+              "beats": [
+                {
+                  "at": 1.5,
+                  "set": {
+                    "focus": 1
+                  }
+                }
+              ]
+            }
+          ],
+          "variant": "default"
+        }
+      }
+    ]
+  },
+  "sceneId": "el",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

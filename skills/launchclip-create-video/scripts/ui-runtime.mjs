@@ -9,7 +9,9 @@ import * as core from './ui-paint.mjs';
 import * as more from './ui-components.mjs';
 import * as mascot from './ui-host.mjs';
 import * as paper from './ui-paper.mjs';
+import * as objects from './ui-objects.mjs';
 import {uiPaperTable} from './ui-paper.mjs';
+import {uiObjectTable} from './ui-objects.mjs';
 import {uiStage, uiStageView} from './ui-paint.mjs';
 import {UI_COMPONENT_TABLE} from './ui-components.mjs';
 
@@ -21,7 +23,7 @@ function paintUi(host, spec, t) {
   if (!host) return;
   // Font stacks go inside style="…": double quotes would end the attribute.
   const fonts = {display: String(spec.fonts.display).replace(/"/g, "'"), body: String(spec.fonts.body).replace(/"/g, "'"), mono: String(spec.fonts.mono).replace(/"/g, "'")};
-  const ctx = {c: spec.theme, fonts: fonts, components: uiComponentTable(), stage: spec.stage || null, width: spec.width, height: spec.height};
+  const ctx = {c: spec.theme, fonts: fonts, components: uiComponentTable(), stage: spec.stage || null, width: spec.width, height: spec.height, asset: spec.asset || String};
   let inner = uiStage(spec.elements, t - spec.start, ctx);
   // The stage's look-down: the whole drawing turned about rotateX, top away.
   if (spec.stage && spec.stage.tilt) {
@@ -35,13 +37,13 @@ function paintUi(host, spec, t) {
 function uiComponentTable() {
   return Object.assign({
     headline: uiHeadline, chip: uiChip, waveform: uiWaveform, window: uiWindow, timeline: uiTimeline, 'lock-cards': uiLockCards, host: uiHost
-  }, UI_COMPONENT_TABLE(), uiPaperTable());
+  }, UI_COMPONENT_TABLE(), uiPaperTable(), uiObjectTable());
 }
 
 const {uiHeadline, uiChip, uiWaveform, uiWindow, uiTimeline, uiLockCards} = core;
 const {uiHost} = mascot;
 
-const RUNTIME_FUNCTIONS = [...Object.values(core), ...Object.values(more).filter(fn => typeof fn === 'function'), ...Object.values(paper).filter(fn => typeof fn === 'function'), ...Object.values(mascot), uiComponentTable, paintUi];
+const RUNTIME_FUNCTIONS = [...Object.values(core), ...Object.values(more).filter(fn => typeof fn === 'function'), ...Object.values(paper).filter(fn => typeof fn === 'function'), ...Object.values(objects), ...Object.values(mascot), uiComponentTable, paintUi];
 
 /** The painter's source for the page: window.lcPaintUi(host, spec, t). */
 export const UI_RUNTIME = `window.lcPaintUi = window.lcPaintUi || (function () {\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintUi;\n})();`;

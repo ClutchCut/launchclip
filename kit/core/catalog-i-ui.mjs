@@ -30,6 +30,7 @@ import {UI_KINDS} from './ui-runtime.mjs';
 import {uiHostPoses} from './ui-host.mjs';
 import {uiDepthAt, uiHeadlineLines, uiHeadlinePlain, uiStageProject} from './ui-paint.mjs';
 import {uiCommentHeight} from './ui-components.mjs';
+import {objectImages, objectNeeds, objectProps} from './ui-object-props.mjs';
 import {captionBandAt, profileGeometry} from './layout-check.mjs';
 import {ARRANGEMENTS, expandArrangements} from './ui-arrange.mjs';
 
@@ -59,7 +60,7 @@ const TEXT_KINDS = new Set(['headline', 'chip']);
 // The smallest rect a panel draws legibly in (design px), and paints within
 // (test/ui_painted_bounds.test.js); lock-cards also
 // needs LOCK_CARD_MIN px a card.
-export const MIN_SIZE = Object.freeze({host: {width: 132, height: 102}, cutout: {width: 40, height: 40}, limb: {width: 60, height: 60}, 'paper-fold': {width: 240, height: 120}, 'paper-sheet': {width: 240, height: 240}, 'torn-strip': {width: 100, height: 40}, tape: {width: 40, height: 16}, 'callout-pin': {width: 140, height: 44}, bloom: {width: 200, height: 200}, burst: {width: 200, height: 200}, meter: {width: 560, height: 320}, timeline: {width: 600, height: 340}, terminal: {width: 560, height: 320}, results: {width: 560, height: 420}, downloads: {width: 560, height: 300}, 'frame-ruler': {width: 800, height: 440}, 'marker-snap': {width: 560, height: 240}, 'scan-plane': {width: 600, height: 360}, comment: {width: 560, height: 120}});
+export const MIN_SIZE = Object.freeze({post: {width: 200, height: 417}, laptop: {width: 240, height: 200}, prop: {width: 40, height: 40}, token: {width: 200, height: 80}, leader: {width: 80, height: 28}, host: {width: 132, height: 102}, cutout: {width: 40, height: 40}, limb: {width: 60, height: 60}, 'paper-fold': {width: 240, height: 120}, 'paper-sheet': {width: 240, height: 240}, 'torn-strip': {width: 100, height: 40}, tape: {width: 40, height: 16}, 'callout-pin': {width: 140, height: 44}, bloom: {width: 200, height: 200}, burst: {width: 200, height: 200}, meter: {width: 560, height: 320}, timeline: {width: 600, height: 340}, terminal: {width: 560, height: 320}, results: {width: 560, height: 420}, downloads: {width: 560, height: 300}, 'frame-ruler': {width: 800, height: 440}, 'marker-snap': {width: 560, height: 240}, 'scan-plane': {width: 600, height: 360}, comment: {width: 560, height: 120}});
 const LOCK_CARD_MIN = 110;
 // A pad-grid's pads need this much (design px) to keep their labels legible; pads sit 20 px apart.
 const PAD_MIN = Object.freeze({width: 150, height: 130});
@@ -285,7 +286,8 @@ function uiResolve(params, ctx) {
       if (ids.has(id)) check.fail(`${path}.id`, `repeats "${id}"`);
       ids.add(id);
     }
-    const props = raw.props === undefined ? {} : raw.props;
+    const props = objectProps(check, kind, raw.props === undefined ? {} : raw.props, `${path}.props`, b.colors);
+    objectNeeds(check, kind, props, path);
     check.obj(props, `${path}.props`, kind === 'host' ? HOST_PROPS : Object.keys(props));
     if (kind === 'headline') {
       headlineFits(check, props, rect, `${path}.props`, {at, time});
@@ -311,7 +313,7 @@ function uiResolve(params, ctx) {
       // Every beat is a change on screen (the holds gate counts events); only a cue makes a sound.
       // A host's pose change is a pose event, pushed below once the poses are in order.
       if (!(kind === 'host' && beat.set.pose !== undefined)) b.events.push({id: `${b.id}-beat-${count}-${k}`, name: 'beat', time: rt(b.start + beatAt), role: 'emphasis', ...(cue ? {cue} : {})});
-      return {at: beatAt, set: beat.set, ...(cue ? {cue} : {})};
+      return {at: beatAt, set: objectProps(check, kind, beat.set, `${path}.beats[${k}].set`, b.colors), ...(cue ? {cue} : {})};
     }).sort((x, y) => x.at - y.at);
     paperProps(check, kind, props, rect, path, time);
     if (kind === 'host') hostEvents(beats, props, at, out, count);
@@ -345,6 +347,8 @@ function uiResolve(params, ctx) {
     if (flashAt) flashAt.forEach((t, k) => b.events.push({id: `${b.id}-flash-${count}-${k}`, name: 'flash', time: rt(b.start + t), endTime: rt(b.start + t + 0.35), role: 'emphasis'}));
     // A burst is the hero beat: an emphasis on screen (with its cue, if it names one).
     if (kind === 'burst') b.events.push({id: `${b.id}-burst-${count}`, name: 'burst', time: rt(b.start + at), endTime: rt(b.start + at + (props.duration ?? 0.6)), role: 'emphasis', ...(cue ? {cue} : {})});
+    // A running count keeps the screen changing until it lands.
+    if ((kind === 'post' || kind === 'laptop') && props.to !== undefined) b.events.push({id: `${b.id}-count-${count}`, name: 'count', time: rt(b.start + at), endTime: rt(Math.min(b.end, b.start + at + (props.duration ?? 3))), role: 'emphasis'});
     const node = {kind, rect, at, enter, props, beats,
       ...(id ? {id} : {}), ...(out !== undefined ? {out} : {}), ...(exit !== 'lift' ? {exit} : {}), ...(tilt ? {tilt} : {}),
       ...(depth ? {depth} : {}), ...(flashAt ? {flashAt} : {}), ...(flashTone ? {flashTone} : {}),
@@ -599,7 +603,9 @@ function headlineFits(check, props, rect, path, {at, time}) {
 /** The host every element is painted into: the whole canvas, under the module rect's origin. */
 function uiView(model) {
   const {rect, canvas} = model;
-  return [el('div', `${model.id}-ui`, abs(-rect.x, -rect.y, canvas.width, canvas.height, {overflow: 'visible'}))];
+  // The painter's images, loaded (and held for) before the first frame that shows them.
+  const images = objectImages(model.content.ui[`${model.id}-ui`].elements).map((src) => el('img', null, abs(0, 0, 1, 1, {opacity: 0}), [], {src, alt: ''}));
+  return [...images, el('div', `${model.id}-ui`, abs(-rect.x, -rect.y, canvas.width, canvas.height, {overflow: 'visible'}))];
 }
 
 /**

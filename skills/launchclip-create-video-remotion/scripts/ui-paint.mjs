@@ -497,7 +497,7 @@ function uiPropsAt(el, t) {
 function uiElementHtml(el0, t, ctx, staged) {
   if (el0.out !== undefined && t >= el0.out + 0.3) return '';
   if (t < el0.at) return '';
-  const el = Object.assign({}, el0, {props: uiPropsAt(el0, t)});
+  const el = Object.assign({}, el0, {props: uiPropsAt(el0, t), first: el0.props});
   const draw = ctx.components[el.kind];
   if (!draw) return '';
   const r = el.rect;
