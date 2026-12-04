@@ -32,7 +32,7 @@ const r2 = value => Math.round(value * 100) / 100;
 const rt = value => Math.round(value * 10000) / 10000;
 
 // top: the band's top edge; head: where the crown sits (shares of the frame's height). rise and sink in seconds; turn in frames.
-export const PRESENTER = Object.freeze({top: 0.7, rise: 0.36, sink: 0.26, turn: 3, minGesture: 0.9, maxGesture: 1.9, z: Object.freeze({hyperframes: 79500, remotion: 48})});
+export const PRESENTER = Object.freeze({top: 0.7, rise: 0.36, sink: 0.26, turn: 3, bob: 0.42, minGesture: 0.9, maxGesture: 1.9, z: Object.freeze({hyperframes: 79500, remotion: 48})});
 
 // Gestures: arm and elbow angles ([left arm, left elbow, right arm, right
 // elbow], degrees outward; the left arm is the screen's left), the hands'
@@ -153,7 +153,7 @@ export function presenterView(model) {
   const drawing = drawCharacter(actor.style, actor.params, actor.colors, {id: actor.cid, joints: {...POSE_ZERO}, expression: actor.states[0].expression, expressions: actor.expressions, facing: actor.facing, light, hands, geometry: actor.geometry});
   const figure = characterView(drawing, {id: `${id}-figure`, x: 0, y: 0, scale});
   const layer = (name, left, top, kids) => el('div', `${id}-${name}`, abs(left, top, 0, 0, {transformOrigin: '0px 0px'}), kids);
-  return {front: el('div', id, abs(0, 0, canvas.width, canvas.height, {opacity: 0, overflow: 'hidden', pointerEvents: 'none'}), [layer('rise', 0, 0, [layer('place', x, floor, [layer('spin', 0, 0, [figure])])])]), media: null, overlay: null};
+  return {front: el('div', id, abs(0, 0, canvas.width, canvas.height, {opacity: 0, overflow: 'hidden', pointerEvents: 'none'}), [layer('rise', 0, 0, [layer('place', x, floor, [layer('bob', 0, 0, [layer('spin', 0, 0, [figure])])])])]), media: null, overlay: null};
 }
 // The op list sets every joint on the first frame.
 const POSE_ZERO = {armL: 0, foreL: 0, armR: 0, foreR: 0, legL: 0, shinL: 0, legR: 0, shinR: 0, head: 0, lean: 0, headY: 0, shoulderY: 0, squash: 1, bodyY: 0, legScale: 1, fingerL: 0, fingerR: 0};
@@ -166,6 +166,11 @@ export function presenterTimeline(model) {
   tw(ops, `${id}-rise`, start, PRESENTER.rise, 'power3.out', {y: drop}, {y: 0});
   if (leaves) tw(ops, `${id}-rise`, rt(end - PRESENTER.sink), PRESENTER.sink, 'power2.in', {y: 0}, {y: drop});
   actingOps(ops, actor);
+  // It bobs as it talks, at rest between whole bobs.
+  for (let t = rt(start + PRESENTER.rise); rt(t + 2 * PRESENTER.bob) <= end; t = rt(t + 2 * PRESENTER.bob)) {
+    tw(ops, `${id}-bob`, t, PRESENTER.bob, 'sine.inOut', {y: 0}, {y: 14});
+    tw(ops, `${id}-bob`, rt(t + PRESENTER.bob), PRESENTER.bob, 'sine.inOut', {y: 14}, {y: 0});
+  }
   const half = (PRESENTER.turn + 1) / 2 / fps;
   actor.states.forEach((state, i) => {
     set(ops, `${id}-place`, state.time, {x: state.dx});

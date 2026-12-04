@@ -303,6 +303,15 @@ function uiDropOff(p, t, ctx, at) {
   let s = '<defs>' + uiGrad('lcoDl' + tone.slice(1), '#ffffff 0,' + tone + ' .34,' + tone + ' 1') + uiGrad('lcoDa' + tone.slice(1), tone + ' 0 .42,' + tone + ' 1 0', 'y') + '</defs>';
   for (let i = 0; i < 3; i++) s += '<path d="M' + x0 + ' ' + py(i * 50) + ' H' + x1 + '" stroke="#fff" stroke-opacity="' + (i ? 0.13 : 0.4) + '" stroke-width="2"' + (i ? ' stroke-dasharray="3 9"' : '') + '/>' + uiSvgText(x0 - 18, py(i * 50) + 8, 22, ctx.fonts.mono, 500, '#8d8d92', i * 50 + '%', 'text-anchor="end"');
   s += '<path d="' + d + ' V' + y1 + ' H' + x0 + ' Z" fill="url(#lcoDa' + tone.slice(1) + ')"/><path d="' + d + '" fill="none" stroke="' + tone + '" stroke-opacity=".25" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="url(#lcoDl' + tone.slice(1) + ')" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
+  // People keep falling off the line, most of them where it drops the most.
+  for (let j = 0; j < 6; j++) {
+    const left = uiLerp(points[0], points[n], (j + 0.5) / 7), u = (t - at) / 1.8 + (j * 3 % 7) / 7, g = u - Math.floor(u);
+    let i = 0;
+    while (i < n - 1 && points[i + 1] > left) i++;
+    const x = px(i + uiClamp((points[i] - left) / Math.max(1, points[i] - points[i + 1]))), y = py(left);
+    if (x > hx || u < 1) continue;
+    s += '<g transform="translate(' + uiN(x + 40 + 90 * g) + ' ' + uiN(y - 40 + 170 * g * g) + ') rotate(' + uiN(80 * g) + ') scale(1.5)" opacity="' + (0.95 * Math.min(1, g * 6) * (1 - g)).toFixed(3) + '" fill="#fff"><circle cy="-15" r="10"/><path d="M-14 20 V8 a14 14 0 0 1 28 0 V20 Z"/></g>';
+  }
   s += '<path d="M' + uiN(hx) + ' ' + uiN(hy) + ' V' + y1 + '" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><circle cx="' + uiN(hx) + '" cy="' + uiN(hy) + '" r="22" fill="' + tone + '" opacity=".3"/><circle cx="' + uiN(hx) + '" cy="' + uiN(hy) + '" r="11" fill="#fff"/>';
   s += uiSvgText(Math.min(hx, 730) + 18, hy - 30, 66, ctx.fonts.display, 800, '#fff', Math.round(v) + '%');
   if (labels[0]) s += uiSvgText(x0, y1 + 44, 24, ctx.fonts.mono, 600, '#b6b6ba', labels[0]);
