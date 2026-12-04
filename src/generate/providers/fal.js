@@ -218,7 +218,20 @@ export function inputProperties(openapi) {
   const schemas = openapi?.components?.schemas;
   if (!schemas) return null;
   const inputs = Object.entries(schemas).filter(([name, schema]) => /Input$/.test(name) && schema.properties);
-  return inputs.length ? Object.assign({}, ...inputs.map(([, schema]) => schema.properties)) : null;
+  if (!inputs.length) return null;
+  const props = Object.assign({}, ...inputs.map(([, schema]) => schema.properties));
+  return Object.fromEntries(Object.entries(props).map(([name, prop]) => [name, flattenField(prop)]));
+}
+
+// A nullable field is written anyOf [{type, enum?, minimum?, maximum?}, {type: "null"}]
+// (seen 2026-12 on alibaba/wan-3.0 duration, fal-ai/nano-banana/edit aspect_ratio): lift the
+// first non-null variant's type, enum and range onto the field, so callers read prop.enum and prop.type.
+function flattenField(prop) {
+  if (!prop || prop.type || !Array.isArray(prop.anyOf)) return prop;
+  const variants = prop.anyOf.filter((variant) => variant && variant.type !== 'null');
+  const withEnum = variants.find((variant) => Array.isArray(variant.enum));
+  const typed = withEnum ?? variants.find((variant) => variant.type) ?? {};
+  return { ...prop, ...(typed.type ? { type: typed.type } : {}), ...(withEnum ? { enum: withEnum.enum } : {}), ...(typed.minimum != null ? { minimum: typed.minimum } : {}), ...(typed.maximum != null ? { maximum: typed.maximum } : {}) };
 }
 
 // The smallest allowed duration that covers the clip, keeping the model's own

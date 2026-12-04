@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { createFalProvider, pickDuration } from '../src/generate/providers/fal.js';
+import { createFalProvider, inputProperties, pickDuration } from '../src/generate/providers/fal.js';
 import { createFakeProvider } from './fixtures/generate/fake-provider.js';
 
 const KEY = 'test-key-not-real';
@@ -217,4 +217,15 @@ test('video step: a story brief turns the model\'s own audio off unless it asks 
     await fal.submit({ ...BRIEF, video: { ...BRIEF.video, audio } }, 'video', 'final', { startFrame: PNG });
     assert.equal(mock.requests.find((r) => r.method === 'POST').body.generate_audio, want, audio);
   }
+});
+
+test('inputProperties lifts a nullable anyOf field\'s type, enum and range (fal-ai/nano-banana/edit, alibaba/wan-3.0)', () => {
+  const props = inputProperties({ components: { schemas: { EditInput: { properties: {
+    aspect_ratio: { default: 'auto', anyOf: [{ type: 'string', enum: ['auto', '1:1', '9:16'] }, { type: 'null' }] },
+    duration: { default: 5, anyOf: [{ type: 'integer', minimum: 2, maximum: 30 }, { type: 'null' }] },
+    prompt: { type: 'string' } } } } } });
+  assert.deepEqual(props.aspect_ratio.enum, ['auto', '1:1', '9:16']);
+  assert.equal(props.aspect_ratio.type, 'string');
+  assert.deepEqual([props.duration.type, props.duration.minimum, props.duration.maximum], ['integer', 2, 30]);
+  assert.deepEqual(props.prompt, { type: 'string' });
 });
