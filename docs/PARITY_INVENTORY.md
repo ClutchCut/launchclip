@@ -14,7 +14,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 - 180 modules: 180 in both renderers, 178 with a per-module fixture, 2 allowlisted, 173 with every fixture at 0.97, 128 drawn in portrait and landscape.
 - 332 named variants on 102 modules: 0 with no fixture.
 - 288 other capabilities in 16 families: 286 drawn by at least one parity check, 2 allowlisted, 0 by none.
-- 902 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
+- 903 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
 
 ## Lowered thresholds
 
@@ -76,7 +76,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | zoom-through | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | footage-callout | yes | yes | 2 | yes | **no** | 0.97 |  |  |
 | lower-third | yes | yes | 4 | yes | **no** | 0.97 |  |  |
-| emphasis-caption | yes | yes | 1 | yes | **no** | 0.97 |  |  |
+| emphasis-caption | yes | yes | 2 | yes | **no** | 0.97 |  |  |
 | masthead | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | dolly-zoom | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | cinema-bars | yes | yes | 3 | yes | yes | 0.97 |  |  |
@@ -230,7 +230,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 
 | Id | Parity checks that draw it |
 |---|---|
-| cut | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 253 more |
+| cut | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 254 more |
 | fade | footage:c-emphasis-caption, footage:c-footage-callout-dark, footage:c-footage-callout and 154 more |
 | push | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 7 more |
 | whip | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 2 more |
@@ -555,7 +555,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Id | Parity checks that draw it |
 |---|---|
 | Abril Fatface | background:fonts-bodoni-moda |
-| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 800 more |
+| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 801 more |
 | Archivo Black | background:fonts-archivo-black |
 | Bangers | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 5 more |
 | Bebas Neue | background:fonts-archivo-black |
@@ -572,7 +572,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Instrument Serif | background:fonts-fraunces |
 | Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 10 more |
 | Inter Tight | background:fonts-montserrat |
-| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 815 more |
+| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 816 more |
 | Krona One | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one |
 | Lexend | background:fonts-fraunces |
 | Manrope | background:fonts-manrope |
@@ -586,7 +586,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Share Tech Mono | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one and 1 more |
 | Silkscreen | background:fonts-krona-one |
 | Sora | background:fonts-manrope |
-| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 796 more |
+| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 797 more |
 | Space Mono | background:fonts-montserrat |
 | STIX Two Math | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |
 | STIX Two Text | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |

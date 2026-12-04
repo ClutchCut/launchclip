@@ -4,10 +4,7 @@
   "title": "Talking head",
   "definition": "You to camera, with captions and little else.",
   "aliases": [
-    "yap",
     "a-roll",
-    "room yap",
-    "car yap",
     "speaker address"
   ],
   "needs": [

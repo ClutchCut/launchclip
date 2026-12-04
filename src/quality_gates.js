@@ -68,6 +68,7 @@ export function gateProfile(resolved, { direction = null, style = null, project 
  */
 export async function directionGate({ project, resolved, words, direction }) {
   const lane = resolved?.lane;
+  if (resolved?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed has no direction map" };
   if (!DIRECTION_LANES.includes(lane)) return { status: "skipped", reason: `the ${lane} lane has no direction map` };
   const { file, map } = direction ?? await readProjectDirection(project);
   const rel = path.relative(project, file);
@@ -112,6 +113,7 @@ const CLOSING_MODULES = Object.freeze(["cta", "end-card", "brand-lockup"]);
 export function paceGate({ resolved, profile = null, map = null, media = {}, style = "default" }) {
   const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration) || 0;
   if (!(duration > 0)) return { status: "skipped", reason: "no runtime" };
+  if (resolved?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed has its own pace" };
   const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
   // An editing style's spec is binding: its pace replaces the format's band.
   const pace = { ...cadenceTarget(format, style).pace, ...(resolved?.meta?.edit?.pace ?? {}) };
@@ -139,6 +141,7 @@ export function paceGate({ resolved, profile = null, map = null, media = {}, sty
 export function renderPaceGate({ resolved, motion, curve = null, beats = null, profile = null, map = null, style = "default" }) {
   const duration = Number(motion?.duration_seconds ?? resolved?.resolved?.duration) || 0;
   if (!(duration > 0) || !motion) return { status: "skipped", reason: "no render motion report" };
+  if (resolved?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed has its own pace" };
   const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
   const pace = { ...profilePace(cadenceTarget(format, style).pace, profile), ...(resolved?.meta?.edit?.pace ?? {}) };
   const maxStill = bannedHold(map?.treatment);

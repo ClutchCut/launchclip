@@ -66,6 +66,7 @@ import { RESEARCH_PATHS } from "../research/schema.js";
 import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
+import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
 import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
 import { alternativeTransition, candidatesMode, comparisonEntry, designOpening, judgeCandidates, meanScore, openingScene, renderCandidate, rendererStill, riskyBoundary, sceneResolves, sceneTimes, selectCandidate, storyWith, transitionTimes, writeReceipt } from "./candidates.js";
@@ -362,7 +363,14 @@ async function stageModel(ctx) {
   if (adapters.client) {
     ctx.model = { ...adapters.client, spec: adapters.client.spec ?? `${adapters.client.provider}:${adapters.client.model}`, source: "adapter" };
   } else {
-    const { spec, source } = selectMakeModel(options.model, env);
+    // A plain yap that gives its own label asks no model anything, so it needs no key; stageRoute checks it stays one.
+    let picked;
+    try { picked = selectMakeModel(options.model, env); } catch (error) {
+      if (!needsNoModel(ctx.text)) throw error;
+      picked = { spec: "ollama:none", source: "none needed" };
+      ctx.noModel = error;
+    }
+    const { spec, source } = picked;
     ctx.model = { ...createMakeClient(spec, adapters.clientOptions ?? {}), spec, source };
   }
   ctx.model.client = ctx.gate.wrap(ctx.model.client);
@@ -555,6 +563,7 @@ async function stageRoute(ctx) {
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
   const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style });
   ctx.editingStyle = editing.layout;
+  if (ctx.noModel && editing.layout?.id !== PLAIN_YAP) throw ctx.noModel;
   ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
   if (editing.warning) report.warnings.push(editing.warning);
@@ -601,7 +610,18 @@ async function prepareFootage(ctx) {
   // --base-edited: the app already cut this recording (bad takes, pauses)
   // and its edit stays canonical, so make mounts it as is.
   if (ctx.options.baseEdited || ctx.options.baseTranscript) return suppliedFootage(ctx, entry);
-  const transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
+  let transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
+  // A plain yap has nothing to cover a pause with, so every one is cut.
+  if (transcriptFile && ctx.editingStyle?.id === PLAIN_YAP) {
+    const { normalizeRecordingTranscript } = await import("../recording_edit.js");
+    const { analyzeRecordingAudio } = await import("../recording_audio.js");
+    try {
+      const heard = await analyzeRecordingAudio(source, { durationSeconds: Number(entry.media.duration) });
+      const words = wordsWithoutPauses(normalizeRecordingTranscript(await readJson(transcriptFile)), heard.silence_intervals);
+      transcriptFile = transcriptFile.replace(/\.json$/, ".paused.json");
+      await writeJson(transcriptFile, { words });
+    } catch (error) { report.warnings.push(`pauses inside a word may stay (${String(error?.message ?? error).split("\n")[0]})`); }
+  }
   const { prepareRecording, recordingOptions } = await import("../recording_workflow.js");
   const recordingOpts = { ...recordingOptions({}), out: path.join(project, MAKE_PATHS.recording), aspect: routing.aspect, ...(transcriptFile ? { transcript: transcriptFile } : {}) };
   if (enhancement.available && typeof enhancement.default === "boolean") recordingOpts[enhancement.option] = true;
@@ -1584,6 +1604,7 @@ async function stageStoryboard(ctx) {
 async function planStage(ctx) {
   await settleCaptures(ctx);
   if (ctx.longForm) return stageLongFormStoryboard(ctx);
+  if (ctx.editingStyle?.id === PLAIN_YAP) return planPlainYap(ctx);
   const { project, report, state, options, routing } = ctx;
   const style = await projectStyle(ctx);
   const brand = await loadBrand(ctx);
@@ -1787,6 +1808,26 @@ async function planStage(ctx) {
   if (history) await lintVariety(ctx, story, style, history, varied);
   report.direction = plan.direction ? { file: MAKE_PATHS.direction, source: plan.direction_source, ...(plan.cadence ? { coverage: plan.cadence.coverage, face_time: plan.cadence.face_time, longest_undressed_seconds: plan.cadence.longest_undressed_seconds } : {}) } : null;
   state.plan = { hash: planHash, repairs: report.repairs, direction: Boolean(plan.direction), ...(report.shot_counts ? { shot_counts: report.shot_counts } : {}), ...(history ? { variety: varied } : {}), ...(drafting ? { draft: report.draft.storyboard } : {}) };
+  return { status: "done" };
+}
+
+// A plain yap's storyboard (src/make/plain_yap.js): nothing is planned, and an unchanged one is kept.
+async function planPlainYap(ctx) {
+  const { project, report, state, options } = ctx;
+  const storyFile = path.join(project, MAKE_PATHS.story);
+  const hash = hashValue({ plain: 1, prompt: ctx.text, words: hashValue(ctx.words), format: ctx.format, base: ctx.base });
+  if (!options.replan && state.plan?.hash === hash && existsSync(storyFile)) return { status: "cached", reason: "plan inputs unchanged (pass --replan for a new storyboard)" };
+  let label = quotedLabel(ctx.text);
+  if (!label) {
+    const written = await writeLabel({ client: ctx.model.client, prompt: ctx.text, text: ctx.narrationText });
+    addCost(report, "label", ctx.model, written.result);
+    label = written.label;
+  }
+  const story = finalizeStory(plainYapStory({ label, words: ctx.words, format: ctx.format, base: ctx.base, audio: ctx.audio }), ctx);
+  const checked = checkStoryboard(story, { words: ctx.words, tier: "guided", bandErrors: false, constraints: ctx.constraints ?? null });
+  if (!checked.ok) throw new Error(`the plain yap's storyboard failed its checks:\n- ${checked.errors.slice(0, 10).join("\n- ")}`);
+  await writeJson(storyFile, story);
+  state.plan = { hash };
   return { status: "done" };
 }
 
@@ -2612,6 +2653,13 @@ function machineLine(concurrency) {
 
 async function stageCritic(ctx) {
   const { options } = ctx;
+  // A plain yap has no direction to judge: a critic could only ask for the movement and graphics it leaves out.
+  if (ctx.editingStyle?.id === PLAIN_YAP) {
+    const skipped = { status: "skipped", reason: "a plain yap is the recording as filmed" };
+    ctx.report.critic = skipped;
+    if (ctx.report.gates?.critic) ctx.report.gates.critic = skipped;
+    return skipped;
+  }
   if (options.critic === false) return criticPending(ctx, "--no-critic");
   if (!ctx.model.vision) {
     const why = ctx.report.model_access?.vision?.reason;

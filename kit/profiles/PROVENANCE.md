@@ -51,6 +51,14 @@ Paper diorama reel: motion, 30–75 s, 9:16.
 | --- | --- | --- | --- |
 | reel-c.mp4 | public-statistics | 33.451 s | `c02b1c914cb4` |
 
+## plain-yap
+
+Plain yap: footage-led, 5–180 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges. Picked by name only (the Plain yap editing style names it); its lane is no story lane, so it never replaces Short talking head for other footage. The floors are 0 and the ceilings open on purpose: the speaker's own movement is all the movement there is, so no band may ask for cuts, graphics, camera moves or time off the face.
+
 ## podcast-clip
 
 Podcast clip: footage-led, 15–90 s, 9:16.

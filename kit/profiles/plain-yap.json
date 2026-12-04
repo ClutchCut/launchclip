@@ -1,0 +1,73 @@
+{
+  "schema": "launchclip.cadence-profile.v1",
+  "id": "plain-yap",
+  "title": "Plain yap",
+  "description": "One unbroken phone take to camera with a label and plain captions, for Shorts, Reels and TikTok.",
+  "format": "footage-led",
+  "match": {
+    "lanes": [
+      "plain-yap"
+    ],
+    "aspects": [
+      "9:16"
+    ]
+  },
+  "duration_seconds": [
+    5,
+    180
+  ],
+  "references": 0,
+  "provenance": {
+    "kind": "seed",
+    "note": "Seed ranges. Picked by name only (the Plain yap editing style names it); its lane is no story lane, so it never replaces Short talking head for other footage. The floors are 0 and the ceilings open on purpose: the speaker's own movement is all the movement there is, so no band may ask for cuts, graphics, camera moves or time off the face.",
+    "sources": []
+  },
+  "measures": {
+    "coverage": {
+      "p10": 0,
+      "p90": 1
+    },
+    "face_time": {
+      "p10": 0,
+      "p90": 1
+    },
+    "longest_undressed_seconds": {
+      "p90": 600
+    },
+    "first_visual_seconds": {
+      "p90": 600
+    },
+    "visual_changes_per_min": {
+      "p10": 0,
+      "p90": 60
+    },
+    "shot_seconds": {
+      "p10": 0,
+      "p90": 600
+    },
+    "flow_velocity_p90": {
+      "p10": 0
+    },
+    "hold_ratio": {
+      "p90": 1
+    },
+    "motion_bursts_per_min": {
+      "p10": 0
+    },
+    "change_energy_p50": {
+      "p10": 0
+    },
+    "first_motion_seconds": {
+      "p90": 600
+    },
+    "hook_events": {
+      "p10": 0
+    },
+    "still_share": {
+      "p90": 1
+    },
+    "longest_still_seconds": {
+      "p90": 600
+    }
+  }
+}

@@ -160,7 +160,8 @@ binding spec the tool applies and checks.
 
 | Layout | Definition | Aliases | Needs | Status |
 |---|---|---|---|---|
-| Talking head | You to camera, captions, little else. | yap, A-roll, room yap, car yap | recording | ready (`short-talking-head`) |
+| Talking head | You to camera, captions, little else. | A-roll | recording | ready (`short-talking-head`) |
+| Plain yap | One unbroken phone take, a short white label, small plain captions, nothing else. | yap, room yap, car yap, one take video | recording | ready |
 | Talking head edit | You to camera, cut with B-roll, graphics and zooms. | hybrid, A-roll + B-roll | recording | ready (`short-talking-head` with cutaways) |
 | Cutout presenter | You, cut out, over visuals that change. | greenscreen, cutout | recording, matte | **planned**: matte exists (`src/subject`), layout does not |
 | Notes presenter | You, cut out, over a page, article or screenshot you talk through. | article greenscreen, notes greenscreen | recording, matte, a page | ready (`page-scroll` behind the cutout; recipe `notes-breakdown`) |

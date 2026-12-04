@@ -952,6 +952,7 @@ params:
 - color: primary|accent|paper or #hex (≥ 3:1 on the bg outline)
 - position: center|upper|lower
 - stagger: seconds between words (default 0.09)
+- label: true: the words on a still white label where the captions sit, for a plain yap (text only, no other params)
 - at: seconds from scene start (optional; else a matching hit, else a default)
 events: pop, word-<i>
 

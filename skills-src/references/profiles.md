@@ -16,6 +16,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | explainer-motion | motion | motion, voiceover-motion | any | 20–180 s | seed |
 | hardware-explainer | motion | voiceover-motion, motion | 9:16 | 15–90 s | measured |
 | paper-diorama | motion | style-named | 9:16 | 30–75 s | measured |
+| plain-yap | footage-led | plain-yap | 9:16 | 5–180 s | seed |
 | podcast-clip | footage-led | podcast-clip | 9:16 | 15–90 s | seed |
 | product-demo | demo-led | motion, voiceover-motion | any | 20–120 s | seed |
 | short-motion | motion | motion, voiceover-motion | 9:16 | 5–60 s | seed |
@@ -170,6 +171,27 @@ A faceless reel staged as a printed paper diorama in real 3D: cut-outs and folds
 | top_light_ratio | 0.3569 | 0.4759 | 0.5949 |
 | midtone_share | 18% | 24% | 30% |
 | burst_change_mean | 6.8918 | 9.189 | 11.4863 |
+
+## plain-yap
+
+One unbroken phone take to camera with a label and plain captions, for Shorts, Reels and TikTok.
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| coverage | 0% | — | 100% |
+| face_time | 0% | — | 100% |
+| longest_undressed_seconds | — | — | 600 |
+| first_visual_seconds | — | — | 600 |
+| visual_changes_per_min | 0 | — | 60 |
+| shot_seconds | 0 | — | 600 |
+| flow_velocity_p90 | 0 | — | — |
+| hold_ratio | — | — | 100% |
+| motion_bursts_per_min | 0 | — | — |
+| change_energy_p50 | 0 | — | — |
+| first_motion_seconds | — | — | 600 |
+| hook_events | 0 | — | — |
+| still_share | — | — | 100% |
+| longest_still_seconds | — | — | 600 |
 
 ## podcast-clip
 
