@@ -267,7 +267,8 @@ export function parseAngle(value) {
 // The plan's inputs the script checks read (src/script_check.js).
 const planChecks = (plan) => ({ format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace, ...(plan.cta?.keyword ? { ctaKeyword: plan.cta.keyword } : {}), ...(plan.series?.choices ? { choices: plan.series.choices } : {}) });
 const sentencesOf = (text) => splitSentences(String(text ?? "")).map((sentence) => sentence.text.trim()).filter(Boolean);
-const hasNoCta = (narration, plan) => checkScript({ narration, duration: plan.duration, ...planChecks(plan) }).errors.some((error) => error.id === "cta-missing");
+// A reach script's missing ask is only a note to a writer; make still ends every non-story script on one.
+const hasNoCta = (narration, plan) => { const report = checkScript({ narration, duration: plan.duration, ...planChecks(plan) }); return [...report.errors, ...report.notes].some((item) => item.id === "cta-missing"); };
 const joinOr = (items) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
 
 /** The plain call to action tooling ends a script on when the writer gave none the checks recognise. */

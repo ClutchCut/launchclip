@@ -28,7 +28,9 @@
 //   opener-topic-question  the first sentence is a bare topic question
 //                     ("Choosing deck boards for your home?"): no number, no
 //                     stakes, only the topic
-//   cta-missing / cta-multiple / cta-early / cta-mismatch
+//   cta-missing       (an error when the script must ask: goal convert, --cta, a product, a
+//                     comment keyword or choices; otherwise a note)
+//   cta-multiple / cta-early / cta-mismatch
 //   cta-keyword       the host's comment keyword is not asked for at the end
 //   cta-choice        a series' viewer choice does not name every option at the end
 //   hedging           a short video hedges two or more times ("can help", "may need")
@@ -56,6 +58,12 @@
 //   the lines' pauses, the script runs past the duration)
 //   buzzword (one, outside the hook), aphorism (two cadences), em-dash (3+
 //   and one per 500 characters), theater ("security theater" and friends)
+//
+// Notes (for the writer to judge; never a reason to fail or to reword):
+//   promise, turn, new-question  where, in a short video over 30 s, a promise, a
+//                     turn and a new reason to stay belong; no wording is checked,
+//                     since a set phrase is the weakest way to do any of them
+//   cta-missing       no ask the checker recognises, when none is required
 //
 // Fact-trace policy for small numbers: a bare count of ten or less with no
 // unit ("two steps", "3 ways", "one place") is phrasing, not a claim, and is
@@ -125,12 +133,8 @@ const HEDGE_UNDER = /\b(?:under|less than|below|up to|at most|fewer than)\s*$/i;
 
 // Hedges a short video should not lean on: they soften a specific into nothing.
 const HEDGE = /\b(?:can help|may help|might help|could help|may need|might need|may want to|might want to|may be (?:worth|able)|might be worth|can sometimes|may sometimes|could potentially|potentially|possibly|arguably|in some cases|it depends|to some extent|somewhat|kind of|sort of|more or less)\b/gi;
-// A later payoff promised early ("the last one is…", "I'll give you at the end").
-const OPEN_LOOP = /\b(?:at the end|by the end|till the end|until the end|stick around|keep watching|the last (?:one|thing|step|mistake|tip|item)|number (?:three|four|five|six|seven|[3-9]) is|i'?ll (?:give|show|tell|send) you|here'?s (?:how|why|what)|you'?ll see why|wait (?:for|until))\b/i;
 // Broad summaries where a number, name or date would land ("a while back" → "45 days ago").
 const VAGUE = /\b(?:a while (?:back|ago)|some time ago|the other day|recently|a lot of (?:time|money|people|work)|lots of (?:time|money|people)|a ton of|tons of|so much (?:time|money)|many people|most people|a big (?:account|company|client|budget)|a huge (?:amount|number))\b/gi;
-// A line that reframes or re-hooks mid-script.
-const REHOOK = /\b(?:but here'?s|here'?s the (?:catch|thing|twist|part|kicker)|the (?:word|catch|twist|trick|secret|kicker|real (?:problem|cost|reason|risk)) is|plot twist|which means|that'?s (?:why|how|the part)|so the real|and that'?s not even|it gets worse|nobody (?:checks|tells you|talks about))\b/i;
 
 const OPENER_FILLER = /^(?:hi|hello|hey|hiya|howdy|yo|what'?s up|welcome(?: back)?|good (?:morning|afternoon|evening)|greetings|ladies and gentlemen|in (?:this|today'?s) (?:video|episode|clip|tutorial)|today,? (?:we|i)(?:'re| are|'m| am|'ll| will) (?:going to|gonna|talk|look|show|cover)|so,|okay,|ok,|alright,|all right,|um+\b|uh+\b|let'?s (?:get started|dive in|jump in|talk about)|before we (?:start|begin|get started)|my name is|don'?t forget to)(?![a-z])/i;
 
@@ -238,6 +242,7 @@ export function checkScript(input = {}) {
   const words = countWords(narration);
   const errors = [];
   const warnings = [];
+  const notes = [];
   const add = (list, id, message, fix, span) => list.push(span ? { id, message, fix, span } : { id, message, fix });
   const spanOf = (sentence) => ({ start: sentence.start, end: sentence.end, sentence: sentence.index, text: sentence.text });
 
@@ -360,8 +365,11 @@ export function checkScript(input = {}) {
   const ctas = findCtas(sentences, words, input.product);
   const classes = [...new Set(ctas.map((cta) => cta.class))];
   const longForm = format === "long-form";
+  // An ask is required when the brief or plan wants an action; otherwise its absence is for the writer to judge.
+  const mustAsk = goal === "convert" || Boolean(input.cta || input.product || input.ctaKeyword || (Array.isArray(input.choices) ? input.choices.length : input.choices));
   if (!ctas.length) {
-    add(errors, "cta-missing", "No call to action found.", "End with one clear imperative: \"Try <product> free\", \"Download it today\", \"Book a demo at <site>\".");
+    if (mustAsk) add(errors, "cta-missing", "No call to action found.", "End with one clear imperative: \"Try <product> free\", \"Download it today\", \"Book a demo at <site>\".");
+    else add(notes, "cta-missing", "No ask the checker recognises at the end.", "A reach video may end on its payoff; if it asks, one ask that follows from the last idea, in your own words.");
   } else {
     const destinations = new Set(ctas.map((cta) => cta.destination).filter(Boolean));
     const softPair = longForm && ctas.length === 2 && (classes.length === 1 || destinations.size === 1);
@@ -399,19 +407,21 @@ export function checkScript(input = {}) {
   const outOfOrder = orderFindings(sentences.map((sentence) => ({ text: sentence.text })))[0];
   if (outOfOrder) add(errors, "loop-order", `"${sentences[outOfOrder.index].text}" names item ${outOfOrder.ordinal} of the list before item ${outOfOrder.before}, so the list sounds out of order.`, "If it is the open loop, mark it as later (\"stay for number three: …\", \"…at the end\"); otherwise say the items in order.", spanOf(sentences[outOfOrder.index]));
 
-  // --- Short videos: specifics over hedging (hard at two, soft at one), an open loop and a re-hook (soft).
+  // --- Short videos: specifics over hedging (hard at two, soft at one); where a promise, a turn and a new question sit (notes).
   if (short) {
     const hedges = [...narration.matchAll(HEDGE)];
     if (hedges.length >= 2) add(errors, "hedging", `${hedges.length} hedges (${[...new Set(hedges.map((match) => `"${match[0].toLowerCase()}"`))].join(", ")}) soften the specifics.`, "Say it firmly: the number, the name, the rule and the consequence the brief gives. Where the brief has no figure, stay qualitative but firm; never invent one.", spanOf(sentenceAt(sentences, hedges[1].index)));
     else if (hedges.length === 1) add(warnings, "hedge", `"${hedges[0][0]}" hedges.`, "Say it firmly, with the specific the brief gives.", spanOf(sentenceAt(sentences, hedges[0].index)));
     if (duration != null && duration >= 30 && sentences.length >= 6) {
+      // Where each belongs, for the writer to judge by ear: no wording is checked, so no set phrase is rewarded.
       const share = (sentence) => sentence.wordStart / Math.max(1, words);
-      if (!sentences.some((sentence) => share(sentence) < 0.3 && OPEN_LOOP.test(sentence.text))) add(warnings, "open-loop", "Nothing in the first 30% promises a later payoff (heuristic).", "Open a loop early (\"the last one is the cheapest fix\", \"one fix I'll give you at the end\") and close it before the call to action.", spanOf(sentences[1] ?? hook));
-      const middle = sentences.filter((sentence) => share(sentence) >= 0.3 && share(sentence) <= 0.85);
-      if (middle.length && !middle.some((sentence) => REHOOK.test(sentence.text) || countWords(sentence.text) <= 4)) add(warnings, "rehook-missing", "Nothing between 30% and 85% re-hooks or reframes (heuristic).", "Add one short pattern interrupt near the middle: a line that reframes what came before (\"The word is per.\", \"All three fail the same way: water sits on the cut end.\").", spanOf(middle[0]));
-      // A fresh loop after the promise is paid, so the viewer never feels done before the end.
-      const late = sentences.filter((sentence) => share(sentence) >= 0.5 && share(sentence) <= 0.8);
-      if (late.length && !late.some((sentence) => OPEN_LOOP.test(sentence.text) || REHOOK.test(sentence.text) || sentence.text.trim().endsWith("?"))) add(warnings, "late-loop", "Nothing between 50% and 80% opens a new question (heuristic).", "After the hook's promise is paid, at about 60–70%, give a new reason to stay (\"but the third one costs the most\", a question the ending answers) before the last loop closes.", spanOf(late[0]));
+      const window = (from, to) => {
+        const inside = sentences.filter((sentence) => share(sentence) >= from && share(sentence) <= to);
+        return inside.length ? `sentences ${inside[0].index + 1}–${inside[inside.length - 1].index + 1}` : `sentence ${sentences.length}`;
+      };
+      add(notes, "promise", `In the first 30% (${window(0, 0.3)}): does a line promise something the viewer gets later, and is it paid before the end?`, "Any wording that belongs to this subject; a set phrase is the weakest way.");
+      add(notes, "turn", `Between 30% and 85% (${window(0.3, 0.85)}): does one line change what the lines before it mean?`, "A plain line the facts have earned, not a stock reframe.");
+      add(notes, "new-question", `Between 50% and 80% (${window(0.5, 0.8)}): is there a new reason to stay before the last one closes?`, "A new stake, a surprise or a question; whichever this script needs.");
     }
   }
 
@@ -506,7 +516,7 @@ export function checkScript(input = {}) {
     audience,
     brief: briefText != null
   };
-  return { schema_version: SCRIPT_CHECK_VERSION, ok: errors.length === 0, errors, warnings, stats };
+  return { schema_version: SCRIPT_CHECK_VERSION, ok: errors.length === 0, errors, warnings, notes, stats };
 }
 
 /**
@@ -538,10 +548,12 @@ export function checkScreenplay(input = {}) {
     const line = item.span ? spoken.find((entry) => item.span.start >= entry.start && item.span.start <= entry.end) : null;
     return line ? { ...item, line: line.id, speaker: line.speaker } : item;
   };
-  const errors = [...contract.errors, ...report.errors.filter((item) => hasCta || item.id !== "cta-missing").map(lineOf)];
+  // A cta beat makes the ask required, whatever the goal.
+  const missingAsk = hasCta ? report.notes.filter((item) => item.id === "cta-missing") : [];
+  const errors = [...contract.errors, ...[...report.errors, ...missingAsk].filter((item) => hasCta || item.id !== "cta-missing").map(lineOf)];
   // The contract already reports a missing target length, and dialogue is naturally short.
   const warnings = [...contract.warnings, ...report.warnings.filter((item) => item.id !== "no-duration" && item.id !== "choppy").map(lineOf)];
-  return { schema_version: SCRIPT_CHECK_VERSION, ok: errors.length === 0, errors, warnings, stats: { ...report.stats, screenplay: contract.stats }, narration: screenplayNarration(play) };
+  return { schema_version: SCRIPT_CHECK_VERSION, ok: errors.length === 0, errors, warnings, notes: report.notes.filter((item) => item.id !== "cta-missing"), stats: { ...report.stats, screenplay: contract.stats }, narration: screenplayNarration(play) };
 }
 
 /** A voice stops at every full stop, so a run of tiny sentences sounds halting. → {message, fix} or null */
@@ -571,10 +583,10 @@ export function formatScriptCheck(report, { label = "script" } = {}) {
 
 function findingLines(report) {
   const lines = [];
-  for (const [kind, list] of [["error", report.errors], ["warning", report.warnings]]) {
+  for (const [kind, list] of [["error", report.errors], ["warning", report.warnings], ["note", report.notes ?? []]]) {
     for (const item of list) {
       lines.push(`${kind}: [${item.id}]${item.line ? ` (line ${item.line})` : ""} ${item.message}`);
-      lines.push(`  fix: ${item.fix}`);
+      lines.push(`  ${kind === "note" ? "how" : "fix"}: ${item.fix}`);
     }
   }
   if (!report.errors.length && !report.warnings.length) lines.push("No errors or warnings.");

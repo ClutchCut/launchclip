@@ -167,7 +167,7 @@ test("opener: greetings and filler are errors; so is a hook over budget", () => 
 });
 
 test("cta: exactly one, at the end; tutorial imperatives are not CTAs", () => {
-  assert.ok(ids(check(GOOD.replace(" Try Ledgerly free today.", ""))).includes("cta-missing"));
+  assert.ok(ids(check(GOOD.replace(" Try Ledgerly free today.", ""), { goal: "convert" })).includes("cta-missing"));
   const two = check(GOOD.replace("Try Ledgerly free today.", "Try Ledgerly free today, and follow us for more."));
   assert.ok(ids(two).includes("cta-multiple"));
   assert.ok(ids(check(GOOD.replace("Try Ledgerly free today.", "Download Ledgerly free today. Subscribe for more."))).includes("cta-multiple"));
@@ -302,21 +302,21 @@ test("hedging: two hedges in a short video are an error, one a warning; a long v
   assert.ok(!ids(checkScript({ narration: hedged, duration: 300, brief: DECK_BRIEF, format: "long-form" }), "warnings").includes("hedge"));
 });
 
-test("a short video over 30 s should open a loop and re-hook mid-way (warnings)", () => {
+test("a short video's promise, turn and new question are notes on where they sit, never a wording to match", () => {
   const clean = checkScript({ narration: STAKES, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" });
   assert.deepEqual(ids(clean), [], formatScriptCheck(clean));
-  assert.ok(!ids(clean, "warnings").includes("open-loop"));
-  assert.ok(!ids(clean, "warnings").includes("rehook-missing"));
-  const flat = STAKES.replace(", and the last one is the one nobody checks", "").replace("Here's the catch. ", "").replace("Every cut end drinks water like a straw.", "Every cut end drinks water through the grain all year long.");
-  const report = checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF });
-  assert.ok(ids(report, "warnings").includes("open-loop"));
-  assert.ok(ids(report, "warnings").includes("rehook-missing"));
-});
-
-test("a short video over 30 s should open a new question between 50% and 80% (warning)", () => {
-  assert.ok(!ids(checkScript({ narration: STAKES, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" }), "warnings").includes("late-loop"));
-  const flat = STAKES.replace("Here's the catch. All three are invisible", "All three are invisible");
-  assert.ok(ids(checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" }), "warnings").includes("late-loop"));
+  // The same notes with or without the stock phrases: none is rewarded, none is required.
+  const flat = STAKES.replace(", and the last one is the one nobody checks", "").replace("Here's the catch. ", "");
+  const plain = checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" });
+  assert.deepEqual(ids(clean, "notes"), ["promise", "turn", "new-question"]);
+  assert.deepEqual(ids(plain, "notes"), ids(clean, "notes"));
+  assert.deepEqual(ids(plain, "warnings").filter((id) => ["open-loop", "rehook-missing", "late-loop"].includes(id)), []);
+  assert.match(clean.notes[0].message, /first 30% \(sentences 1–\d+\)/);
+  assert.match(formatScriptCheck(clean), /note: \[turn\]/);
+  // A reach video that asks nothing gets a note; one that must ask (convert, a keyword) gets the error.
+  const quiet = "Your deck can rot out before its fifth summer. Water wicks into joists on bare soil. Seal every cut end before the first board goes down.";
+  assert.deepEqual([ids(checkScript({ narration: quiet, duration: 12 })).includes("cta-missing"), ids(checkScript({ narration: quiet, duration: 12 }), "notes").includes("cta-missing")], [false, true]);
+  assert.ok(ids(checkScript({ narration: quiet, duration: 12, goal: "convert" })).includes("cta-missing"));
 });
 
 test("vague: a broad summary in a short video is a warning; a long video is not checked", () => {

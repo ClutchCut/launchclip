@@ -183,8 +183,8 @@ test("the short-video rules ask for specifics, an open loop with a re-hook, and 
   const rules = scriptRuleLines(chooseScriptPlan({ prompt: "x", duration: 45, aspect: "9:16" })).join("\n");
   assert.match(rules, /Specific, never hedged/);
   assert.match(rules, /never invent the figure/);
-  assert.match(rules, /open a loop in the first quarter/);
-  assert.match(rules, /pattern interrupt near the middle/);
+  assert.match(rules, /promise a payoff that comes later, in this subject's own words/);
+  assert.match(rules, /one line that changes what came before/);
   assert.match(rules, /Never promise to send something the brief does not offer/);
   const reference = scriptFormatsReference();
   assert.match(reference, /## Pace/);
