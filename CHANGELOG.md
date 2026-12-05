@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Research fills the reference's beats
+
+- With a reference, research looks for a verified, sourced fact for each of
+  its beats on this video's subject (never the reference's own claims or
+  words): `make` asks the model for candidates per beat and checks each
+  against the page it names; on the skill path `claims.json` carries the
+  beats, a `beat` on each claim and a substitute per beat.
+- `research/evidence.json` records `reference.beats`: each beat verified with
+  its facts and sources, or `none verified` with an honest substitute.
+  `RESEARCH.md` and the script notes list them, so a beat without a fact is a
+  known gap, and make warns about it.
+- `--research auto` turns on for an evergreen brief built on a reference.
+  Paper hosts (PubMed Central, PubMed, bioRxiv, medRxiv and a few paper-only
+  journals) count as primary sources, as arXiv does.
+
 ### Scripts follow the reference's beats
 
 - With a reference, its beats drive the script: the angle and the feeling are

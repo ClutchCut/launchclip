@@ -52,10 +52,11 @@ const SIGNAL_WORDS = { "news-wording": "news wording", "recent-wording": "recenc
 
 /**
  * Whether --research auto researches this brief.
- * input: {text (prompt plus notes), lane ("motion" | "voiceover-motion" | "footage-led"), media (count of supplied media files)}
+ * input: {text (prompt plus notes), lane ("motion" | "voiceover-motion" | "footage-led"), media (count of supplied media files),
+ *   reference (true when a reference's beats need facts to carry them)}
  * → {run, reason, signals: ["news wording: \"this week\"", …]}
  */
-export function autoResearch({ text, lane = "motion", media = 0 } = {}) {
+export function autoResearch({ text, lane = "motion", media = 0, reference = false } = {}) {
   const signals = briefSignals(text);
   const listed = signals.map((entry) => `${SIGNAL_WORDS[entry.kind]}: "${entry.match}"`);
   const off = (reason) => ({ run: false, reason, signals: listed });
@@ -67,5 +68,6 @@ export function autoResearch({ text, lane = "motion", media = 0 } = {}) {
   if (product) return off(`the brief asks for a ${product[0].toLowerCase().replace(/ for$/, "")}${media ? ` with ${media} supplied media file${media === 1 ? "" : "s"}` : ""}: the facts are the brand's own (pass --research on to check them)`);
   if (strong.length) return { run: true, reason: `the brief is about something that happened (${listed[signals.indexOf(strong[0])]})`, signals: listed };
   if (signals.length) return { run: true, reason: `the brief asks about something checkable (${listed[0]})`, signals: listed };
+  if (reference) return { run: true, reason: "the reference's beats need verified facts to carry them", signals: listed };
   return off("the brief names no dated event, news or recency wording, named release or question of fact");
 }

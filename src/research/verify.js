@@ -71,6 +71,7 @@ export function buildLedger({ claims, snapshots, input, entities, now, search, n
       origin: claim.origin ?? "pattern",
       ...(claim.headline ? { headline: true } : {}),
       ...(claim.passage ? { passage: claim.passage } : {}),
+      ...(claim.beat ? { beat: claim.beat } : {}),
       ...verdict
     };
   });

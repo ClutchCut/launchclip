@@ -15,7 +15,9 @@ import { officialDomain } from "./logos.js";
 import { ageDays, findNewsLeads, headlineOf, newsQueries, nameWords, onTopic, outboundLinks, storyOwners } from "./news.js";
 
 // Hosts whose pages are the party's own words about its own work.
-const PRIMARY_HOSTS = ["github.com", "huggingface.co", "arxiv.org", "openreview.net", "proceedings.neurips.cc", "aclanthology.org"];
+// Code hosts and paper hosts: a paper is its authors' own word, so a science fact can verify against it.
+// shortcut: hosts that carry papers only; journals that also run news (nature.com, science.org) stay secondary until a path rule tells the two apart.
+const PRIMARY_HOSTS = ["github.com", "huggingface.co", "arxiv.org", "openreview.net", "proceedings.neurips.cc", "aclanthology.org", "pmc.ncbi.nlm.nih.gov", "pubmed.ncbi.nlm.nih.gov", "biorxiv.org", "medrxiv.org", "jci.org", "pnas.org", "plos.org", "cell.com"];
 const MAX_SEARCH_RESULTS = 5;
 
 /**

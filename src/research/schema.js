@@ -35,6 +35,7 @@ export const RESEARCH_PATHS = Object.freeze({
 
 export const CLAIM_KINDS = Object.freeze(["number", "date", "quote", "entity", "statement"]);
 export const CLAIM_STATUSES = Object.freeze(["verified", "contradicted", "unverified"]);
+export const BEAT_STATUSES = Object.freeze(["verified", "none verified"]);
 export const CAPTURE_KINDS = Object.freeze(["page", "post", "repo", "pr", "diff", "commit", "model-card", "chart", "article"]);
 export const CAPTURE_ACTIONS = Object.freeze(["scroll", "zoom", "cursor", "select", "highlight", "focus-ring", "pin", "wait"]);
 
@@ -68,6 +69,14 @@ export function validateLedger(ledger) {
     // Honesty: a verified claim has a supporting quote from a fetched source.
     if (claim?.status === "verified" && !claim.sources.some((source) => source.supports === true && source.quote?.text)) errors.push(`${at}: verified without a supporting quote`);
     if (claim?.status === "unverified" && !claim?.flag) errors.push(`${at}: unverified claims carry a flag for the script`);
+  }
+  // A reference's beats: each verified one names verified claims; each gap carries its substitute.
+  for (const beat of ledger.reference?.beats ?? []) {
+    const at = `beat ${beat?.role ?? "?"}`;
+    if (!beat?.role) errors.push(`${at}: role missing`);
+    if (!BEAT_STATUSES.includes(beat?.status)) errors.push(`${at}: status must be one of ${BEAT_STATUSES.join(", ")}`);
+    if (beat?.status === "verified" && !(beat.facts?.length && beat.facts.every((fact) => ledger.claims.some((claim) => claim.id === fact?.id && claim.status === "verified")))) errors.push(`${at}: verified needs facts that are verified claims`);
+    if (beat?.status === "none verified" && !beat.substitute) errors.push(`${at}: a beat with no verified fact carries a substitute`);
   }
   return errors;
 }
