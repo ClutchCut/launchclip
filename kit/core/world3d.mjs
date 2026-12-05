@@ -459,7 +459,7 @@ function lwLaptop(THREE, g, dv, font, mono) {
   hinge.position.set(0, dv.h, -dv.d / 2 + 0.05);
   const back = new THREE.Mesh(lwRoundedBox(THREE, dv.w, 0.06, dv.lid, 0.028), metal);
   back.position.z = dv.lid / 2;
-  const sc = lwCanvas(1024, 640), tex = new THREE.CanvasTexture(sc);
+  const sc = lwCanvas(2048, 1280), tex = new THREE.CanvasTexture(sc);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(dv.w * 0.95, dv.lid * 0.92), new THREE.MeshBasicMaterial({map: tex}));
   face.rotation.x = Math.PI / 2; face.position.set(0, -0.004, dv.lid / 2);
@@ -468,6 +468,7 @@ function lwLaptop(THREE, g, dv, font, mono) {
   // The screen lights the keys and the table in front of it.
   const light = new THREE.PointLight(dv.screen.glow, 0, 6, 1.6);
   light.position.set(0, 1.1, 0.15); g.add(light);
+  sc.getContext('2d').scale(2, 2);
   return {hinge, face, sticker, light, ctx: sc.getContext('2d'), tex, key: null};
 }
 
@@ -515,7 +516,7 @@ function lwFilm(x, W, H, s) {
 /** The laptop's screen at t: a word, a value counting up, a progress bar, or a film the bar opens into. */
 function lwDrawScreen(ctx, dv, t, font, mono) {
   const s = dv.screen, warm = s.warm === undefined ? 0 : lwInOut(lwSpan(t, s.warm, 1.4)), film = s.film === undefined ? 0 : lwInOut(lwSpan(t, s.film, 0.8)), p = s.bar ? lwProgress(s.bar, t) : 0;
-  const u = s.to === undefined ? 0 : lwSpan(t, s.at, s.dur), text = s.bar ? `${Math.round(p * 100)}%` : s.to === undefined ? (s.text || '') : lwNumber(s.to * u) + (s.suffix || ''), on = lwSpan(t, dv.at + 0.35, 0.3);
+  const u = s.to === undefined ? 0 : lwSpan(t, s.at, s.dur), score = s.score && t >= s.score.t && t < s.score.out ? s.score : null, text = score ? lwNumber(score.value * (0.75 + 0.25 * lwOut(lwSpan(t, score.t, 0.5)))) : s.bar ? (p > 0 ? `${Math.round(p * 100)}%` : '') : s.to === undefined ? (s.text || '') : lwNumber(s.to * u) + (s.suffix || ''), on = lwSpan(t, dv.at + 0.35, 0.3);
   const key = `${text}|${Math.round(p * 900)}|${Math.round(warm * 30)}|${Math.round(on * 10)}|${film ? Math.round(t * 30) : 0}`;
   if (dv.key === key) return key;
   const mixed = (a, b) => `rgb(${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - warm) + parseInt(b.slice(i, i + 2), 16) * warm)).join(',')})`;
@@ -528,10 +529,11 @@ function lwDrawScreen(ctx, dv, t, font, mono) {
       ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 640);
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = s.bar ? mixed(s.glow, '#ffe2ae') : '#ffffff';
-    ctx.font = `800 ${s.bar ? 190 : text.length > 5 ? 250 : 280}px ${font}`; ctx.fillText(text, 512, s.bar ? 178 : 290, 920);
+    ctx.font = `800 ${score ? 250 : s.bar ? 190 : text.length > 5 ? 250 : 280}px ${font}`; ctx.fillText(text, 512, s.bar ? (score ? 160 : 178) : 290, 920);
+    if (score?.label) { ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.font = `600 62px ${font}`; ctx.fillText(score.label, 512, 440, 900); }
     if (s.label) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 50px ${mono}`; ctx.fillText(s.label, 512, 90, 900); }
     if (s.to !== undefined || s.bar) {
-      const w = s.bar ? Math.max(84, 800 * p) : Math.max(46, 844 * u * (s.fill ?? 1));
+      const w = s.bar ? (p > 0 ? Math.max(84, 800 * p) : 0) : Math.max(46, 844 * u * (s.fill ?? 1));
       ctx.fillStyle = '#1b2230'; s.bar ? lwRound(ctx, 112, 278, 800, 84, 42) : lwRound(ctx, 90, 490, 844, 46, 23); ctx.fill();
       ctx.fillStyle = mixed(s.glow, '#ffb020'); s.bar ? lwRound(ctx, 112, 278, w, 84, 42) : lwRound(ctx, 90, 490, w, 46, 23); ctx.fill();
     }
@@ -592,17 +594,31 @@ function lwRoom(THREE, scene, floor) {
     x.fillStyle = 'rgba(20,10,4,0.7)'; x.fillRect(0, b * 103, 1024, 3);
   }
   const wood = new THREE.CanvasTexture(c); wood.colorSpace = THREE.SRGBColorSpace; wood.anisotropy = 8;
-  const top = new THREE.Mesh(lwRoundedBox(THREE, 8.4, 0.2, 5, 0.06), new THREE.MeshPhysicalMaterial({color: 0x54341f, roughness: 0.5})), grain = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 4.9), new THREE.MeshPhysicalMaterial({map: wood, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4}));
-  top.position.set(0, -0.205, 0.5); grain.rotation.x = -Math.PI / 2; grain.position.set(0, -0.001, 0.5);
+  const top = new THREE.Mesh(lwRoundedBox(THREE, 8.4, 0.2, 6.6, 0.06), new THREE.MeshPhysicalMaterial({color: 0x54341f, roughness: 0.5})), grain = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 6.5), new THREE.MeshPhysicalMaterial({map: wood, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4}));
+  top.position.set(0, -0.205, 0.1); grain.rotation.x = -Math.PI / 2; grain.position.set(0, -0.001, 0.1);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({color: 0x27313f, roughness: 0.95})); wall.position.set(0, 2, -6);
   scene.add(top, grain, wall);
   const panes = [];
-  for (const px of [0, 1]) for (const py of [0, 1]) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.35), new THREE.MeshBasicMaterial({color: new THREE.Color(0x1a2c4a).multiplyScalar(py ? 0.9 : 0.55), fog: false})); pane.userData.night = pane.material.color.clone(); panes.push(pane); pane.position.set(-0.6 + px * 1.25, 3.5 + py * 1.45, -5.97); scene.add(pane); }
+  for (let i = 0; i < 6; i++) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), new THREE.MeshBasicMaterial({color: new THREE.Color(0x16243a).multiplyScalar(0.45 + 0.25 * (i >> 1)), fog: false})); pane.userData.night = pane.material.color.clone(); pane.position.set(-0.55 + (i % 2) * 1.06, 2.9 + (i >> 1) * 1.06, -5.97); panes.push(pane); scene.add(pane); }
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.21, 40), new THREE.MeshBasicMaterial({color: 0xd9e4f5, transparent: true, fog: false})); moon.position.set(0.62, 5.1, -5.96); scene.add(moon);
+  // Curtains: cloth in folds, hung from a rail.
+  for (const side of [-1, 1]) {
+    const cloth = new THREE.PlaneGeometry(1.15, 4.1, 48, 1), at = cloth.attributes.position;
+    for (let i = 0; i < at.count; i++) at.setZ(i, 0.09 * Math.sin(at.getX(i) * 21 + side));
+    cloth.computeVertexNormals();
+    const curtain = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({color: 0x8c4a3c, roughness: 0.95, side: THREE.DoubleSide})); curtain.position.set(-0.02 + side * 1.48, 3.85, -5.8); scene.add(curtain);
+  }
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: 0.6})); rail.position.set(-0.02, 5.95, -5.75); scene.add(rail);
+  // Moonlight through it, lying across the wall.
+  const beam = lwCanvas(256, 384), bx = beam.getContext('2d'); bx.filter = 'blur(7px)'; bx.fillStyle = '#fff';
+  for (let i = 0; i < 6; i++) bx.fillRect(34 + (i % 2) * 98, 36 + (i >> 1) * 106, 86, 94);
+  const cold = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3.5), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(beam), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+  cold.geometry.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, -0.32, 0, 0, 0)); scene.add(cold);
   const clay = new THREE.MeshPhysicalMaterial({color: 0xb9c0c6, roughness: 0.35, clearcoat: 0.5, side: THREE.DoubleSide}), mug = new THREE.Group(), ear = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 10, 24), clay);
   ear.position.set(-0.22, 0.24, 0); mug.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.46, 32, 1, true).translate(0, 0.23, 0), clay), ear); mug.position.set(-3.05, 0, 0.35); scene.add(mug);
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.9)'], [0.45, 'rgba(255,255,255,0.34)'], [1, 'rgba(255,255,255,0)']]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
   wash.position.set(0, 1.2, -5.985); scene.add(wash);
-  return {panes, wall, wash, paint: wall.material.color.clone()};
+  return {panes, wall, wash, moon, cold, paint: wall.material.color.clone()};
 }
 
 /**
@@ -647,7 +663,7 @@ function lwShop(THREE, scene, plan) {
   tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.repeat.set(50, 50);
   const slab = tex(256, 256, x => { for (let i = 0; i < 4; i++) { x.fillStyle = ['#e9dcc0', '#dccba8', '#dccba8', '#e9dcc0'][i]; x.fillRect(i % 2 * 128, (i >> 1) * 128, 128, 128); } x.strokeStyle = 'rgba(120,96,60,0.35)'; x.lineWidth = 3; x.strokeRect(0, 0, 128, 128); x.strokeRect(128, 128, 128, 128); });
   slab.wrapS = slab.wrapT = THREE.RepeatWrapping; slab.repeat.set(100, 100);
-  const floorMat = new THREE.MeshStandardMaterial({map: slab, roughness: 0.32, emissiveMap: tile, emissive: 0xffffff, emissiveIntensity: 0.5});
+  const floorMat = new THREE.MeshStandardMaterial({map: slab, color: 0xd8cebc, roughness: 0.32, emissiveMap: tile, emissive: 0xffffff, emissiveIntensity: 0.5});
   const wall = new THREE.MeshBasicMaterial({color: 0x000000, side: THREE.BackSide}), roof = wall.clone(), hall = new THREE.Mesh(new THREE.BoxGeometry(136, 9, 130).translate(0, 4.45, -38), [wall, wall, roof, wall, wall, wall]);
   g.add(hall);
   const lamps = inst(new THREE.BoxGeometry(0.22, 0.08, 3.2), new THREE.MeshBasicMaterial({color: 0xffffff}), 19 * 8);
@@ -707,6 +723,8 @@ function lwShop(THREE, scene, plan) {
     return {ln, at, n, tone, trim, scan, beam, glow, signs, staff, hands, crowd, cart, load, goods, rib, G};
   });
 
+  // People strolling between two groups of checkouts; they are gone by the time a code list stands there.
+  const [left, right] = plan.lanes, between = right ? (left.pos[0] + right.pos[0] + (left.count - right.count) * W / 2) / 2 : 0, strollers = right ? lwPeople(THREE, g, 14) : null;
   // The code list by the till: a board whose rows light up as they are written in.
   const lists = shop.lists.map((ls) => {
     const b = new THREE.Group(); b.position.set(ls.x, 0, ls.z); g.add(b);
@@ -734,15 +752,15 @@ function lwShop(THREE, scene, plan) {
   })})) : null;
   if (melon) { melon.geometry.rotateZ(Math.PI / 2); g.add(melon); }
   // The errand: someone walks off along the outside aisle, and the way they have come lights up behind them.
-  const er = shop.errand, walker = er ? lwPeople(THREE, g, 1) : null, strip = (color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.03, 1).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({color, fog: false})); m.position.set(er.x, 0.03, er.z); g.add(m); return m; };
-  const track = er ? strip('#33415c') : null, come = er ? strip(new THREE.Color(er.color).multiplyScalar(2.4)) : null;
+  const er = shop.errand, walker = er ? lwPeople(THREE, g, 1) : null, strip = (color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 1).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({color, fog: false})); g.add(m); return m; };
+  const track = er ? strip('#1b2230') : null, come = er ? strip(er.color) : null;
   if (walker) walker.body.setColorAt(0, K.set(er.color));
 
   const lv = {noon: 0};
   return {g, lv, update: (t) => {
     const dk = shop.dark, up = shop.lights, rows = 19;
     // Lights bang on aisle by aisle from the middle out, and go off the same way; the hall's light follows how many are on.
-    const row = (x, off) => { const k = Math.floor(Math.abs(x) / 4.2 / 10 * 6) / 6; return (up ? lwSpan(t, up.t + k * up.dur, 0.06) * (1 + 0.5 * Math.exp(-9 * Math.max(0, t - up.t - k * up.dur))) : 1) * (dk ? 1 - lwSpan(t, dk.t + (1 - k) * dk.dur * 0.9 + 0.05 * off, 0.08) : 1); };
+    const row = (x, off) => { const k = Math.floor(Math.abs(x) / 4.2 / 10 * 6) / 6, last = er ? 1 - Math.floor((x / 4.2 + 9) / 19 * 6) / 6 : k; return (up ? lwSpan(t, up.t + k * up.dur, 0.06) * (1 + 0.5 * Math.exp(-9 * Math.max(0, t - up.t - k * up.dur))) : 1) * (dk ? 1 - lwSpan(t, dk.t + (1 - last) * dk.dur * 0.9 + 0.05 * off, 0.08) : 1); };
     let on = 0; for (let a = 0; a < rows; a++) on += Math.min(1, row((a - 9) * 4.2, 0)) / rows;
     lv.noon = on; const dim = dk ? Math.max(0, 1 - lwSpan(t, dk.t, dk.dur)) : 1;
     wall.color.set(0xe6c890).multiplyScalar(0.55 * on); roof.color.set(0x2c5560).multiplyScalar(0.6 * on);
@@ -795,14 +813,20 @@ function lwShop(THREE, scene, plan) {
       for (const m of [cart, load, goods, hands]) m.instanceMatrix.needsUpdate = true;
       staff.done(); crowd.done();
     }
+    if (strollers) {
+      const now = ml ? Math.min(t, ml.t) : t, here = lists.length && t >= lists[0].ls.t - 0.3 ? 0 : 1;
+      for (let i = 0; i < 14; i++) { const z = (i * 1.15 + 0.9 * now) % 16.1; strollers.put(i, between + (i % 2 - 0.5) * 1.5 + 0.4 * (lwHash(i, 61) - 0.5), z - 11.5, here * Math.min(1, z * 2, (16.1 - z) * 2), now * 0.8 + i); }
+      strollers.done();
+    }
     for (const {ls, b, rows} of lists) {
       b.visible = t >= ls.t; b.scale.y = Math.max(0.001, lwBack(lwSpan(t, ls.t, 0.4)));
       rows.forEach((m, i) => { const on = ls.fill + i * ls.dur / ls.rows, u = lwOut(lwSpan(t, on, 0.2)); m.visible = u > 0; m.scale.x = Math.max(0.001, u); m.material.color.setScalar((0.85 + 1.1 * Math.exp(-6 * Math.max(0, t - on))) * dim); });
     }
     if (er) {
-      const far = 0.25 * er.length * lwSpan(t, er.t, er.dur), shown = t >= er.t;
-      track.visible = come.visible = shown; track.scale.z = er.length; come.scale.z = Math.max(0.01, far); come.position.y = 0.05;
-      walker.put(0, er.x, er.z - far, shown ? 2.2 : 0, t * 1.6, 0, Math.PI); walker.done();
+      // However far they walk, the bar behind them stays a quarter full.
+      const from = er.z - er.speed * Math.max(0, t - er.t), shown = t >= er.t - 0.1;
+      track.visible = come.visible = shown; track.position.set(er.x, 0.08, from); come.position.set(er.x + 0.02, 0.08, from); track.scale.z = er.length; come.scale.z = er.length / 4;
+      walker.put(0, er.x - 0.4, from - er.length / 4, shown ? 1.25 : 0, t * 1.5, 0.06, Math.PI); walker.done();
     }
   }};
 }
@@ -906,7 +930,7 @@ function lwTokenAt(tk, t) {
 /** A shot's pose at t. It never rests: it creeps in and round, and a ride keeps travelling down the lane. */
 function lwShotAt(k, t) {
   const since = t - k.t, grow = k.grow ? k.grow.h * lwOut(lwSpan(t, k.grow.t, k.grow.dur)) : 0;
-  return {look: [k.look[0], k.look[1] + grow, k.look[2] - (k.ride || 0) * since], yaw: k.yaw + 0.014 * since, rise: k.rise, dist: k.dist * Math.exp(-0.014 * Math.max(-2, since)), fov: k.fov, roll: k.roll, inside: k.inside, door: k.door};
+  return {look: [k.look[0], k.look[1] + grow, k.look[2] - (k.ride || 0) * since], yaw: k.yaw + 0.014 * since, rise: k.rise, dist: k.dist * Math.exp(-(k.creep ?? 0.014) * Math.max(k.creep ? 0 : -2, since)), fov: k.fov, roll: k.roll, inside: k.inside, door: k.door};
 }
 
 /**
@@ -1169,7 +1193,7 @@ function lwBuild(THREE, canvas, plan) {
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, sun, room, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: [new THREE.Color('#ff9d5c'), new THREE.Color('#ffd9a0')], shop, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, sun, room, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1212,13 +1236,14 @@ function lwPose(THREE, state, plan, t) {
     }
     for (const p of ports) p.material.emissiveIntensity = 0;
     if (laptop) {
-      laptop.hinge.rotation.x = -def.lean * lwBack(lwSpan(t, def.open, 0.5));
+      const shut = def.shut === undefined ? 0 : lwInOut(lwSpan(t, def.shut, 0.7));
+      laptop.hinge.rotation.x = -def.lean * lwBack(lwSpan(t, def.open, 0.5)) * (1 - shut);
       const key = lwDrawScreen(laptop.ctx, {...def, key: laptop.key}, t, plan.display, state.mono);
       if (key !== laptop.key) { laptop.key = key; laptop.tex.needsUpdate = true; }
       const s = def.screen, film = s.film === undefined ? 0 : lwSpan(t, s.film, 0.8), warm = Math.max(film, s.warm === undefined ? 0 : lwInOut(lwSpan(t, s.warm, 1.4)));
       // An old machine breathes a little, like its fan.
       laptop.light.color.set(s.glow).lerp(state.warm, warm);
-      laptop.light.intensity = plan.room ? (1.5 + 2.2 * warm + 2.5 * film) * (1 + 0.08 * Math.sin(t * 2.1)) : 0;
+      laptop.light.intensity = plan.room ? (1.5 + 2.2 * warm + 2.5 * film) * (1 + 0.16 * Math.sin(t * 2.1)) * (1 - shut) : 0;
       if (laptop.sticker && (def.peel ?? def.fall) !== undefined) {
         // One edge lifts; later it lets go, slides off and settles on the table.
         const lift = def.peel === undefined ? 0 : 0.5 * lwBack(lwSpan(t, def.peel, 0.55)), f = def.fall === undefined ? 0 : lwInOut(lwSpan(t, def.fall - 0.7, 0.7)), flat = 1 - f;
@@ -1354,10 +1379,14 @@ function lwPoseParts(THREE, state, plan, t, shake) {
   if (state.room) {
     // Once the film plays, morning comes up in the window behind it.
     const dawn = plan.devices.reduce((m, d) => Math.max(m, d.screen?.film === undefined || d.screen.film < plan.start ? 0 : lwInOut(lwSpan(t, d.screen.film, 3.5))), 0);
-    state.room.panes.forEach((p, i) => p.material.color.copy(p.userData.night).lerp(state.sunrise[i % 2], dawn));
+    state.room.panes.forEach((p, i) => p.material.color.copy(p.userData.night).lerp(state.sunrise[i >> 1], dawn));
     state.room.wall.material.color.copy(state.room.paint).lerp(state.warm, 0.05 * lamp + 0.3 * dawn);
-    // The light spreads out from behind the laptop.
-    state.room.wash.scale.setScalar(4 + 16 * lamp + 4 * dawn); state.room.wash.material.color.set(0xff9a3d).multiplyScalar(0.3 * lamp + 0.16 * dawn);
+    state.room.moon.material.opacity = 1 - dawn;
+    // The last cold patch slides off the wall while the room warms.
+    const turn = Math.min(...plan.devices.map(d => (d.screen?.warm ?? -1) < plan.start ? Infinity : d.screen.warm)), left = lwSpan(t, turn + 0.4, 6.4);
+    state.room.cold.position.set(-2.5 - 1.5 * left, 3.3 - 0.9 * left, -5.94); state.room.cold.material.color.set(0x5f8fd8).multiplyScalar(0.16 * (1 - left) * (1 + 0.6 * lamp));
+    // The light spreads out from behind the laptop, breathing with its fan.
+    state.room.wash.scale.setScalar(4 + 16 * lamp + 4 * dawn); state.room.wash.material.color.set(0xff9a3d).multiplyScalar((0.3 * lamp + 0.16 * dawn) * (1 + 0.07 * Math.sin(t * 2.1)));
   }
   const cam = state.camera, view = lwShotCamera(plan, t);
   state.view = view;

@@ -37,7 +37,7 @@ const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 function deviceOf(b, raw, i, ids) {
   const {check} = b, path = `params.devices[${i}]`;
-  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'screen', 'sticker', 'open', 'glint', 'peel', 'fall', 'landed', 'at', 'x', 'z'], ['id']);
+  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'screen', 'sticker', 'open', 'glint', 'peel', 'fall', 'shut', 'landed', 'at', 'x', 'z'], ['id']);
   const id = check.str(raw.id, `${path}.id`, 24);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) check.fail(`${path}.id`, 'must be lowercase letters, digits and hyphens');
   if (ids.has(id)) check.fail(`${path}.id`, `repeats "${id}"`);
@@ -46,7 +46,7 @@ function deviceOf(b, raw, i, ids) {
   if (form !== 'box' && raw.size !== undefined) check.fail(`${path}.size`, 'is for form "box" only');
   if (form !== 'rack' && raw.units !== undefined) check.fail(`${path}.units`, 'is for form "rack" only');
   if ((form === 'rack' || form === 'laptop') && raw.socket !== undefined) check.fail(`${path}.socket`, `a ${form} has no socket on top`);
-  if (form !== 'laptop') for (const k of ['screen', 'sticker', 'open', 'glint', 'peel', 'fall']) if (raw[k] !== undefined) check.fail(`${path}.${k}`, 'is for form "laptop" only');
+  if (form !== 'laptop') for (const k of ['screen', 'sticker', 'open', 'glint', 'peel', 'fall', 'shut']) if (raw[k] !== undefined) check.fail(`${path}.${k}`, 'is for form "laptop" only');
   let dims;
   if (form === 'box') dims = FORMS.box.sizes[raw.size === undefined ? (i === 0 ? 'hero' : 'small') : check.oneOf(raw.size, `${path}.size`, Object.keys(FORMS.box.sizes))];
   else if (form === 'laptop') dims = {w: FORMS.laptop.w, h: FORMS.laptop.h, d: FORMS.laptop.d, ports: 0};
@@ -79,7 +79,7 @@ function deviceOf(b, raw, i, ids) {
 
 /** What a laptop adds: a lid that opens on a live screen, and a sticker on the palm rest the camera can dive through. */
 function laptopOf(b, raw, path, dv) {
-  const {check} = b, at = seconds(b, path), s = raw.screen === undefined ? {} : check.obj(raw.screen, `${path}.screen`, ['text', 'to', 'at', 'dur', 'fill', 'label', 'suffix', 'tone', 'bar', 'warm', 'film']);
+  const {check} = b, at = seconds(b, path), s = raw.screen === undefined ? {} : check.obj(raw.screen, `${path}.screen`, ['text', 'to', 'at', 'dur', 'fill', 'label', 'suffix', 'tone', 'bar', 'score', 'warm', 'film']);
   const screen = {glow: toneColor(b, s.tone, `${path}.screen.tone`, 'accent'), text: s.text === undefined ? '' : check.str(s.text, `${path}.screen.text`, 10), ...(s.label === undefined ? {} : {label: check.str(s.label, `${path}.screen.label`, 24)}),
     ...(s.suffix === undefined ? {} : {suffix: check.str(s.suffix, `${path}.screen.suffix`, 4)}),
     ...(s.to === undefined ? {} : {to: check.num(s.to, `${path}.screen.to`, 0, 1e12), at: at(s.at, 'screen.at', dv.at - b.start + 0.6), dur: s.dur === undefined ? 1.6 : check.num(s.dur, `${path}.screen.dur`, 0.2, 10), fill: s.fill === undefined ? 1 : check.num(s.fill, `${path}.screen.fill`, 0, 1)})};
@@ -87,10 +87,14 @@ function laptopOf(b, raw, path, dv) {
     check.obj(k, `${path}.screen.bar[${i}]`, ['at', 'to', 'dur'], ['to']);
     return {t: at(k.at, `screen.bar[${i}].at`, 0), v: check.num(k.to, `${path}.screen.bar[${i}].to`, 0, 1), dur: k.dur === undefined ? 0.4 : check.num(k.dur, `${path}.screen.bar[${i}].dur`, 0.05, 10)};
   });
+  if (s.score !== undefined) {
+    check.obj(s.score, `${path}.screen.score`, ['value', 'at', 'out', 'label'], ['value', 'at']);
+    screen.score = {value: check.num(s.score.value, `${path}.screen.score.value`, 0, 1e12), t: at(s.score.at, 'screen.score.at'), out: at(s.score.out, 'screen.score.out', b.duration), ...(s.score.label === undefined ? {} : {label: check.str(s.score.label, `${path}.screen.score.label`, 32)})};
+  }
   for (const key of ['warm', 'film']) if (s[key] !== undefined) screen[key] = check.num(s[key], `${path}.screen.${key}`, -20, b.duration) + b.start;
   const sticker = raw.sticker === undefined ? null : check.str(raw.sticker, `${path}.sticker`, 14).split('-');
   return {...LAPTOP, screen, led: screen.glow, open: raw.open === undefined ? rt(dv.at + 0.15) : at(raw.open, 'open'),
-    ...(raw.glint === undefined ? {} : {glint: at(raw.glint, 'glint')}), ...(raw.peel === undefined ? {} : {peel: at(raw.peel, 'peel')}), ...(raw.fall === undefined ? {} : {fall: at(raw.fall, 'fall')}), ...(sticker ? {sticker: [sticker[0], sticker.slice(1).join('-')]} : {})};
+    ...(raw.glint === undefined ? {} : {glint: at(raw.glint, 'glint')}), ...(raw.peel === undefined ? {} : {peel: at(raw.peel, 'peel')}), ...(raw.shut === undefined ? {} : {shut: at(raw.shut, 'shut')}), ...(raw.fall === undefined ? {} : {fall: at(raw.fall, 'fall')}), ...(sticker ? {sticker: [sticker[0], sticker.slice(1).join('-')]} : {})};
 }
 
 /** Reads a scene-relative time under path into an absolute one. */
@@ -138,7 +142,7 @@ function shopOf(b, raw, lanes) {
     return {id: check.str(d.id, `${path}.${lp}.id`, 24), x: r2(l.pos[0] + side * (l.count * CHECKOUT / 2 + 1.15)), z: 0.6, w: 1.7, pitch: 0.42, rows: check.int(d.rows, `${path}.${lp}.rows`, 1, 24), color: l.color,
       t: at(d.at, `${lp}.at`), fill: at(d.fill, `${lp}.fill`, d.at + 0.35), dur: d.dur === undefined ? 1 : check.num(d.dur, `${path}.${lp}.dur`, 0.2, 6)};
   });
-  const span = (key, dur) => (raw[key] === undefined ? {} : {[key]: {t: at(check.obj(raw[key], `${path}.${key}`, key === 'errand' ? ['lanes', 'at', 'dur'] : ['at', 'dur'], ['at']).at, `${key}.at`), dur: raw[key].dur === undefined ? dur : check.num(raw[key].dur, `${path}.${key}.dur`, 0.1, 12)}});
+  const span = (key, dur) => (raw[key] === undefined ? {} : {[key]: {t: at(check.obj(raw[key], `${path}.${key}`, key === 'errand' ? ['lanes', 'at'] : ['at', 'dur'], ['at']).at, `${key}.at`), dur: raw[key].dur === undefined ? dur : check.num(raw[key].dur, `${path}.${key}.dur`, 0.1, 12)}});
   const melon = {}, errand = span('errand', 2);
   if (raw.melon !== undefined) {
     check.obj(raw.melon, `${path}.melon`, ['lanes', 'lane', 'at', 'dur', 'wrong'], ['lanes', 'at']);
@@ -146,7 +150,7 @@ function shopOf(b, raw, lanes) {
     melon.melon = {x: r2(l.pos[0] + (lane - 0.5 - l.count / 2) * CHECKOUT - 0.35), r: 0.33, t: at(raw.melon.at, 'melon.at'), wrong: at(raw.melon.wrong, 'melon.wrong', raw.melon.at + 0.7), dur: raw.melon.dur === undefined ? 1.1 : check.num(raw.melon.dur, `${path}.melon.dur`, 0.3, 4)};
   }
   if (errand.errand) {
-    Object.assign(errand.errand, {x: 2.1, z: AISLES - 1, length: 30, color: group(raw.errand.lanes, `${path}.errand.lanes`).color});
+    Object.assign(errand.errand, {x: r2(9 * 4.2 + 2.1), z: AISLES - 6, length: 8, speed: 2.7, color: group(raw.errand.lanes, `${path}.errand.lanes`).color});
   }
   return {origin: SHOP, pitch: CHECKOUT, aisles: AISLES, lists, ...melon, ...errand, ...span('lights', 0.8), ...span('dark', 1.2)};
 }
@@ -213,7 +217,7 @@ function shotsOf(b, raw, world, figures, tokens) {
     if (d) return {look: [d.x, d.form === 'laptop' ? 0.9 : d.h * 0.7, d.z], dist: 4.4};
     if (l) return {look: [l.pos[0], 0.8, -2], dist: 14, inside: true};
     if (shop?.melon && on === 'melon') return {look: [shop.melon.x, 1.05, -0.62], dist: 3, inside: true};
-    if (shop?.errand && on === 'errand') return {look: [shop.errand.x, 0, shop.errand.z - shop.errand.length / 2], dist: 35, inside: true};
+    if (shop?.errand && on === 'errand') return {look: [shop.errand.x, 0.57, shop.errand.z - shop.errand.length / 2], dist: 14, inside: true, ride: shop.errand};
     if (ls) return {look: [ls.x, r2(ls.rows * ls.pitch / 2 + 0.7), ls.z], dist: 9, inside: true};
     if (f) return f.pos[0] > SHOP[0] / 2 ? {look: local(f.pos), dist: 10, inside: true} : {look: f.pos, dist: 6, ...(f.column ? {grow: {t: f.t, dur: f.dur, h: f.column}} : {})};
     if (k) return {look: k.spots[0].pos, dist: 3};
@@ -221,19 +225,19 @@ function shotsOf(b, raw, world, figures, tokens) {
   };
   const keys = raw.map((s, i) => {
     const path = `params.camera[${i}]`;
-    check.obj(s, path, ['at', 'on', 'distance', 'angle', 'height', 'lens', 'roll', 'offset', 'travel', 'ride', 'through'], ['at']);
+    check.obj(s, path, ['at', 'on', 'distance', 'angle', 'height', 'lens', 'roll', 'offset', 'travel', 'ride', 'creep', 'through'], ['at']);
     const on = s.on === undefined ? 'wide' : check.str(s.on, `${path}.on`, 32), to = target(on, `${path}.on`), o = s.offset === undefined ? [0, 0, 0] : check.arr(s.offset, `${path}.offset`, 3, 3).map((v, k) => check.num(v, `${path}.offset[${k}]`, -80, 80));
     const num = (key, lo, hi, d) => (s[key] === undefined ? d : check.num(s[key], `${path}.${key}`, lo, hi));
     const lens = num('lens', 12, 110, 42), t = rt(b.start + check.num(s.at, `${path}.at`, 0, b.duration));
-    return {t, travel: i ? num('travel', 0.1, 4, 0.8) : 0.001, look: to.look.map((v, k) => r2(v + o[k])), dist: typeof s.distance === 'string' ? DISTANCE[check.oneOf(s.distance, `${path}.distance`, Object.keys(DISTANCE))] : num('distance', 0.3, 120, to.dist),
-      yaw: num('angle', -180, 180, i % 2 ? 16 : -14) * deg, rise: num('height', -20, 88, 18) * deg, fov: lens === 42 ? fov : r2(2 * Math.atan(Math.tan(lens * deg / 2) * b.canvas.height / b.canvas.width) / deg), roll: num('roll', -90, 90, 0) * deg, ride: num('ride', -60, 60, 0), inside: Boolean(to.inside),
+    return {t, travel: i ? num('travel', 0.03, 4, 0.8) : 0.001, look: to.look.map((v, k) => r2(v + o[k] - (k === 2 && to.ride ? to.ride.speed * Math.max(0, t - to.ride.t) : 0))), dist: typeof s.distance === 'string' ? DISTANCE[check.oneOf(s.distance, `${path}.distance`, Object.keys(DISTANCE))] : num('distance', 0.3, 120, to.dist),
+      yaw: num('angle', -180, 180, i % 2 ? 16 : -14) * deg, rise: num('height', -20, 88, 18) * deg, fov: lens === 42 ? fov : r2(2 * Math.atan(Math.tan(lens * deg / 2) * b.canvas.height / b.canvas.width) / deg), roll: num('roll', -90, 90, 0) * deg, ride: num('ride', -60, 60, to.ride?.speed ?? 0), ...(s.creep === undefined ? {} : {creep: num('creep', 0, 0.3)}), inside: Boolean(to.inside),
       ...(to.grow ? {grow: to.grow} : {}), ...(s.through === undefined ? {} : {through: check.str(s.through, `${path}.through`, 24)})};
   });
   keys.sort((x, y) => x.t - y.t);
   keys.forEach((k, i) => {
     if (!i) return;
     k.travel = Math.min(k.travel, r2(k.t - keys[i - 1].t));
-    if (k.travel < 0.1) check.fail('params.camera', `two shots land at ${r2(k.t - b.start)} s`);
+    if (k.t - keys[i - 1].t < 0.1) check.fail('params.camera', `two shots land at ${r2(k.t - b.start)} s`);
     if (k.inside === keys[i - 1].inside) return;
     const d = devices.find(x => x.id === k.through && x.screen?.bar), inner = k.inside ? k : keys[i - 1];
     if (!d) check.fail('params.camera', `the shot at ${r2(k.t - b.start)} s moves ${k.inside ? 'into' : 'out of'} the shop: name the laptop whose bar it goes through (through)`);
@@ -522,19 +526,19 @@ export const hardwareWorld = {
   id: 'hardware-world',
   describe: 'A full-frame lit 3D world for hardware explainers: devices on a dark grid floor under a lit horizon (a rounded box with ports and an optional socket on top, a small aluminium mini, or a rack of units with status lights) that fall in under gravity and send a luminous wave across the grid; cables that run in along a curve and plug into a port with a burst of sparks (legacy ones copper; live ones in the accent, primary ones in the brand primary, power ones amber, all glowing with beads of light running in the direction of flow); trunk cables that split at a junction into a branch per device; a module that drops into a socket; UI cut-out cards standing in the world (a glossy window of rows, a terminal typing, an odometer counter, a document with a highlighted clause, a cutaway of a device\'s insides with data flowing between its parts); and a camera that travels between them without ever stopping. Built to run one scene for a whole short, captions on top.',
   params: {
-    devices: '[{id, form?: box | mini | rack | laptop, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, screen?: {text?, to?, at?, dur?, fill?, label?, suffix?, tone?, bar?: [{at?, to: 0–1, dur?}], warm?: seconds, film?: seconds}, sticker?: string ≤ 14, glint?, peel?, fall?, open?: seconds, landed?: boolean, at?: seconds, x?, z?}] 1–10, required: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack\'s height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it; laptop only: screen (text, or to: a value counting up over a progress bar that ends at fill, 0–1; or bar: a progress bar 1–8 keys move, the camera\'s way into the shop, turning amber and lighting the room at warm, opening into a home film at film), sticker ("name-model" on the palm rest; with finish cinematic it catches the light at glint, lifts an edge at peel, and has slid off onto the table at fall) and open (when the lid opens); landed: already standing when the scene starts',
+    devices: '[{id, form?: box | mini | rack | laptop, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, screen?: {text?, to?, at?, dur?, fill?, label?, suffix?, tone?, bar?: [{at?, to: 0–1, dur?}], score?: {value, at, out?, label?}, warm?: seconds, film?: seconds}, sticker?: string ≤ 14, glint?, peel?, fall?, shut?: seconds, open?: seconds, landed?: boolean, at?: seconds, x?, z?}] 1–10, required: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack\'s height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it; laptop only: screen (text, or to: a value counting up over a progress bar that ends at fill, 0–1; or bar: a progress bar 1–8 keys move, the camera\'s way into the shop, turning amber and lighting the room at warm, opening into a home film at film), sticker ("name-model" on the palm rest; with finish cinematic it catches the light at glint, lifts an edge at peel, and has slid off onto the table at fall) and open (when the lid opens); landed: already standing when the scene starts',
     cables: '[{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device\'s socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it',
     trunks: '[{to: [device id or {device, port?}] 1–8, kind?: legacy | live | primary | power, from?: left | right | front, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, split?: {x, z}}] up to 4: one thick cable runs in to a junction (dropped in front of the devices at at, or at split) and splits into a branch per device, each plugging in after the trunk lands (default kind primary)',
     cards: '[{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)',
     finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); room, lanes, shop, figures, tokens, light and plate need it",
     room: 'table: a wooden kitchen table at night instead of the grid floor; it warms with a screen\'s warm, and morning comes with its film (finish cinematic)',
     lanes: '[{id, count: integer 1–16, tone?, queue?: integer 1–10, opens?: seconds, step?: seconds, call?: seconds, speed?: [{at, to: 0–60}]}] up to 4: groups of checkouts side by side in a daylight shop inside the world, that open one by one (from opens, step apart) with goods on their belts and queues that move up as people are served; their numbers light up again one by one at call; speed is how fast they work (0: everything stands still)',
-    shop: '{lights?: {at, dur?}, lists?: [{id, lanes, rows: integer 1–24, at, fill?, dur?}] up to 2, melon?: {lanes, lane?, at, dur?, wrong?}, errand?: {lanes, at, dur?}, dark?: {at, dur?}}: the lights bang on aisle by aisle; code lists beside the checkouts that fill row by row; a melon that rolls up to the scanner and stops at at, so everyone leans out to look, and the till turns red at wrong; someone walking off down an aisle, a quarter of a line lighting behind them; the lights going out',
+    shop: '{lights?: {at, dur?}, lists?: [{id, lanes, rows: integer 1–24, at, fill?, dur?}] up to 2, melon?: {lanes, lane?, at, dur?, wrong?}, errand?: {lanes, at}, dark?: {at, dur?}}: the lights bang on aisle by aisle; code lists beside the checkouts that fill row by row; a melon that rolls up to the scanner and stops at at, so everyone leans out to look, and the till turns red at wrong; someone on a long walk past the last aisle, with a progress bar at their feet that stays a quarter full (camera on errand keeps up with them); the lights going out',
     plate: '[{at: seconds, out?, fadeIn?, fadeOut?, swell?, bars: [{to: 0–1, tone, y?, at?, grow?, say?, out?, value?, label?, size?}] 1–3}] up to 4: a flat near-black plate over the world with progress bars in exact colours (the first has a track and is always there), to start or end on the same frame as another scene; swell thickens the first bar until it matches the one on a laptop the camera faces',
     figures: '[{id?, on | pin: [x, y] 0–1, text | to, from?, prefix?, suffix?, label?, tone?, size?, column?: height, at: seconds, dur?, even?, out?}] up to 16: big numbers or words standing on something (a device, lanes or list id) or pinned to the lens; to counts up (even: at a steady rate); column lifts it on a growing column of light',
     tokens: '[{id, kind: badge | crown, text?: string ≤ 4, tone?, size?, on, at: seconds, moves?: [{at, on: id or "floor"}], out?}] up to 6: small things that drop onto a device or a figure\'s column, hop to another, or tip off and fall to the floor',
     light: '[{at: seconds, to: 0–1.5, dur?, on?: token id, radius?}] up to 12: the light of the whole world, keeping a pool round one token; to 0 with on leaves that token alone in the dark',
-    camera: '[{at: seconds, on?, distance?: close | mid | wide | number, angle?: number −180–180}] 2–32 (without finish cinematic: 2–16, distance a word, angle −75–75; with it also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the lane, and through: the laptop whose progress bar it dives through between the world and the shop; on may also be "shop", "aisles", "melon", "errand", "laptop.bar", "laptop.sticker", or a lanes, list, figure or token id): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
+    camera: '[{at: seconds, on?, distance?: close | mid | wide | number, angle?: number −180–180}] 2–32 (without finish cinematic: 2–16, distance a word, angle −75–75; with it also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the lane, creep: the share of its distance it comes closer each second (0.014), and through: the laptop whose progress bar it dives through between the world and the shop; on may also be "shop", "aisles", "melon", "errand", "laptop.bar", "laptop.sticker", or a lanes, list, figure or token id): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
   },
   events: ['build', 'seat', 'plug', 'figure', 'dive'],
   timing: timingRules({rules: ['a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid', 'a socket module seats 0.45 s after its at', 'a cable plugs in at at + dur, with sparks', 'a trunk\'s branches plug in one after another once the trunk lands', 'the camera never rests: between shots it keeps moving, and after the last it creeps forward', 'with finish cinematic a shot lands at its at, travel seconds after it sets off']}),
