@@ -34,23 +34,6 @@
         "params": {
           "elements": [
             {
-              "kind": "tills",
-              "rect": {
-                "x": 40,
-                "y": 560,
-                "width": 1000,
-                "height": 280
-              },
-              "at": 0,
-              "enter": "cut",
-              "bleed": true,
-              "props": {
-                "to": 12,
-                "duration": 3,
-                "faint": 0.4
-              }
-            },
-            {
               "kind": "reading",
               "rect": {
                 "x": 140,

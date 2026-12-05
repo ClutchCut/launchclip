@@ -1,9 +1,9 @@
-// Two ui-scene object kinds that carry a whole scene: reading (one name or code
-// read part by part on a lit bar) and tills (a row of checkouts opening). Same rules as
-// ui-objects.mjs, which lists them in uiObjectTable; a pure function of t.
+// A ui-scene object kind that carries a whole scene: reading, one name or code
+// read part by part on a lit bar. Same rules as ui-objects.mjs, which lists it in
+// uiObjectTable; a pure function of t.
 
 import {uiClamp, uiP, uiLerp, uiOutCubic, uiInOut, uiN, uiTone} from './ui-paint.mjs';
-import {uiSvgBox, uiCount, uiGrad, uiSvgText} from './ui-objects.mjs';
+import {uiSvgBox, uiGrad, uiSvgText} from './ui-objects.mjs';
 
 /** Two #rrggbb colours mixed. */
 function uiMix(a, b, q) {
@@ -112,19 +112,4 @@ function uiReading(el, t, ctx) {
   return html;
 }
 
-/** tills: a row of checkouts opening left to right as the count runs; we step back as they come. {count (the fewest it shows room for), faint, value, to, duration}. */
-function uiTills(el, t, ctx) {
-  const w = el.rect.width, h = el.rect.height, open = uiCount(el, t), n = Math.ceil(open), step = w / Math.max(el.props.count || 4, open), lh = Math.min(step * 0.66, h * 0.36), lw = lh / 0.82;
-  let s = '<defs>' + uiGrad('lctC', '#e9f1ff 0 .5,#e9f1ff .55 .14,#e9f1ff 1 0', 'y') + '</defs>';
-  for (let i = 0; i < n; i++) {
-    const on = uiClamp(open - i), x = (i + 0.5) * step, top = h * 0.12;
-    if (!on) continue;
-    s += '<g opacity="' + uiN(on) + '"><path d="M' + uiN(x - lw * 0.4) + ' ' + uiN(top + lh) + ' L' + uiN(x - step * 0.95) + ' ' + uiN(h) + ' H' + uiN(x + step * 0.95) + ' L' + uiN(x + lw * 0.4) + ' ' + uiN(top + lh) + ' Z" fill="url(#lctC)" opacity=".7"/>';
-    s += '<path d="M' + uiN(x) + ' ' + uiN(top + lh) + ' V' + uiN(h * 0.72) + '" stroke="#8d9ab2" stroke-width="5"/><rect x="' + uiN(x - lw / 2) + '" y="' + uiN(top) + '" width="' + uiN(lw) + '" height="' + uiN(lh) + '" rx="8" fill="#f4f8ff"/>' + uiSvgText(x, top + lh * 0.79, lh * 0.8, ctx.fonts.display, 800, '#111827', String(i + 1), 'text-anchor="middle"');
-    // The cashier behind the belt.
-    s += '<circle cx="' + uiN(x) + '" cy="' + uiN(h * 0.7) + '" r="' + uiN(step * 0.17) + '" fill="#dfe8f8"/><path d="M' + uiN(x - step * 0.28) + ' ' + uiN(h * 0.86) + ' q0 ' + uiN(-h * 0.1) + ' ' + uiN(step * 0.28) + ' ' + uiN(-h * 0.1) + ' t' + uiN(step * 0.28) + ' ' + uiN(h * 0.1) + ' Z" fill="#4f8cff"/><rect x="' + uiN(x - step * 0.42) + '" y="' + uiN(h * 0.85) + '" width="' + uiN(step * 0.84) + '" height="' + uiN(h * 0.13) + '" rx="5" fill="#5c6880"/><rect x="' + uiN(x - step * 0.42) + '" y="' + uiN(h * 0.85) + '" width="' + uiN(step * 0.84) + '" height="9" rx="4" fill="#cfdaf0"/></g>';
-  }
-  return uiSvgBox(w, h, [w, h], '<g opacity="' + (el.props.faint === undefined ? 1 : el.props.faint) + '">' + s + '</g>');
-}
-
-export {uiMix, uiGlow, uiReading, uiTills};
+export {uiMix, uiGlow, uiReading};

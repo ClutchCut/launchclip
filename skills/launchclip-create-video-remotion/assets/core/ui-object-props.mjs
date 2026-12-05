@@ -9,7 +9,7 @@ import {UNITLESS} from './catalog-b-view.mjs';
 import {uiArtTable} from './ui-objects.mjs';
 
 const ART = Object.freeze(Object.keys(uiArtTable()));
-const OBJECT_KINDS = new Set(['post', 'laptop', 'prop', 'token', 'leader', 'reading', 'tills']);
+const OBJECT_KINDS = new Set(['post', 'laptop', 'prop', 'token', 'leader', 'reading']);
 const STATS = ['likes', 'comments', 'saves', 'shares'];
 const kebab = (key) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -76,7 +76,6 @@ export function objectProps(check, kind, props, path, colors) {
     const named = props.views?.filter((view) => view.at <= props.peel.at).pop()?.text ?? '';
     check.int(props.peel.under, `${path}.peel.under`, 0, Array.from(named).length - 1);
   }
-  if (kind === 'tills' && props.count !== undefined) check.int(props.count, `${path}.count`, 1, 16);
   num('faint', 0, 1);
   if (props.points !== undefined) {
     if (!Array.isArray(props.points) || props.points.length < 2 || props.points.length > 60) check.fail(`${path}.points`, 'must be 2–60 percentages');

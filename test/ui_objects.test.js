@@ -56,9 +56,3 @@ test("a reading lights the bar under what is read, and its sticker falls off", (
   assert.throws(() => reading({ views: [{ at: 0, text: "i7", lit: [2] }] }), /places of characters/);
   assert.throws(() => reading({ views, peel: { under: 9, at: 2 } }), /under/);
 });
-
-test("tills open as they are counted", () => {
-  const model = resolve([{ kind: "tills", rect: { x: 40, y: 560, width: 1000, height: 280 }, at: 0, enter: "cut", props: { to: 12, duration: 2 } }]);
-  assert.doesNotMatch(paint(model, 1), />12</);
-  assert.match(paint(model, 3), />12</);
-});

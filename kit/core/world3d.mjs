@@ -3,8 +3,8 @@
 // JSON) into model.content.paint; both renderers call
 // paintWorld(THREE, canvas, plan, t) with the absolute composition time on
 // every frame, the way the particle engine is called (docs/KIT_CONTRACTS.md,
-// "Hardware world"). THREE is handed in, so this file imports nothing and
-// HyperFrames can inline it as a string (WORLD_RUNTIME).
+// "Hardware world"). THREE is handed in, so HyperFrames can inline
+// it as a string (WORLD_RUNTIME), the street's half (world3d-street.mjs) included.
 //
 // Frame-pure: every animated value is a closed-form function of (plan, t),
 // sparks included (their randomness is a hash of the event and the spark).
@@ -27,6 +27,8 @@ function lwHash(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; 
 function lwRgba(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
 
 // Gravity: a thing falls from `height` and hits the floor at at + fall (accelerating, no ease-in cheat).
+import {lwStreet} from './world3d-street.mjs';
+
 const LW_FALL = 0.5;
 function lwDrop(t, at, fall, height) {
   if (t < at) return height;
@@ -1159,12 +1161,13 @@ function lwBuild(THREE, canvas, plan) {
 
   const shop = plan.shop ? lwShop(THREE, scene, plan) : null;
   const room = plan.room ? lwRoom(THREE, scene, [floor, pool, grid, dome]) : null;
+  const street = plan.street ? lwStreet(THREE, scene, plan, [floor, pool, grid, dome]) : null;
   const figures = (plan.figures || []).map(f => lwFigure(THREE, scene, f, plan.display, mono));
   const tokens = (plan.tokens || []).map(k => lwToken(THREE, scene, k, plan.display));
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, sun, room, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: [new THREE.Color('#ff9d5c'), new THREE.Color('#ffd9a0')], shop, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, sun, room, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: [new THREE.Color('#ff9d5c'), new THREE.Color('#ffd9a0')], shop, street, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1173,10 +1176,12 @@ function paintWorld(THREE, canvas, plan, t) {
   let state = cache.get(canvas);
   // A plan equal to the cached one keeps the built scene: rebuilding costs a WebGL context and an environment map.
   if (state && state.plan !== plan && state.json === JSON.stringify(plan)) state.plan = plan;
-  if (!state || state.plan !== plan) {
+  // The lettering is drawn once, as the world is built, so fonts that arrive later build it again.
+  const faces = Array.from(document.fonts).filter(f => f.status === 'loaded').length;
+  if (!state || state.plan !== plan || state.faces !== faces) {
     if (state) state.renderer.dispose();
     state = lwBuild(THREE, canvas, plan);
-    state.plan = plan;
+    state.plan = plan; state.faces = faces;
     state.json = JSON.stringify(plan);
     cache.set(canvas, state);
   }
@@ -1356,6 +1361,7 @@ function lwPoseParts(THREE, state, plan, t, shake) {
   state.view = view;
   if (state.shop) { state.shop.g.visible = view.inside || Boolean(view.through); if (state.shop.g.visible) state.shop.update(t); }
   lwAim(state, plan, cam, view, shake);
+  if (state.street) state.street(t, state);
   for (const f of state.figures) {
     const d = f.def, gone = d.out === undefined ? 0 : lwInOut(lwSpan(t, d.out, 0.2)), land = lwOut(lwSpan(t, d.t, 0.3)), h = d.column ? d.column * lwOut(lwSpan(t, d.t, d.dur)) : 0;
     f.g.visible = t >= d.t && gone < 1;
@@ -1504,7 +1510,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwFilm, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwFilm, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;
@@ -1515,4 +1521,4 @@ export const WORLD_MODULES = Object.freeze(['hardware-world']);
 /** How long a dropped thing falls before it hits the floor (resolve times events by it). */
 export const WORLD_FALL = LW_FALL;
 
-export {paintWorld, lwCameraAt as worldCameraAt, lwShotCamera as worldShotCamera, lwDriven as worldDriven, lwPortAt as worldPortAt, lwSpan as worldSpan};
+export {lwHash, lwInOut, lwOut, lwSpan, lwCanvas, lwRound, lwRadialTexture, lwPeople, lwProgress, lwRoundedBox, paintWorld, lwCameraAt as worldCameraAt, lwShotCamera as worldShotCamera, lwDriven as worldDriven, lwPortAt as worldPortAt, lwSpan as worldSpan};
