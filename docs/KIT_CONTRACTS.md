@@ -3421,11 +3421,11 @@ anchors, as on any zoom.)
   `LAND.follow.still` (4 %) of the frame's height is a gesture and the
   camera holds; a key cut short by the next move ends where it had reached,
   so the camera never jumps. The view stays inside the plate.
-- Feel: every travel is one key on `LAND.ease` (`power3.inOut`): zero speed
+- Feel: every travel is one key on `LAND.ease` (`SOFT_EASE`, `sine.inOut`): zero speed
   at both ends, fastest in the middle, never past its landing, whatever the
   grammar's camera ease. Under the world camera it carries velocity blur at
   `LAND.blur` (0.5 of a whip-pan's shutter, unless `camera.blur` forces it),
-  which is zero at the slow ends and shows only near peak speed. A story
+  which is under half a pixel at the slow ends and shows only near peak speed. A story
   with a landing takes no camera drift, so a landed subject stays put. In
   world mode a landing held to the shot's end is back at rest as it ends,
   as the default moves are.
@@ -3463,9 +3463,11 @@ never leaves it. The motion gate (`src/render_motion_analysis.js`) calls a
 frame pair still under 0.4 grey levels of mean change on a 72 px grid; on a
 flat drawn world a push alone changes too few pixels, which is why the move
 also travels. A slow move starts and ends on a cut, so it never stops: it
-climbs from 40% of its cruising speed in four even steps over 0.32 s,
-cruises, and comes back down the same way, all in linear keys (slow, fast,
-slow; no overshoot; the same frame whichever way the timeline is sought).
+climbs from 40% of its cruising speed in eight even steps over 0.32 s
+(about a frame each, so the speed changes every frame as a continuous ease
+would and no step is seen), cruises, and comes back down the same way, all
+in linear keys (slow, fast, slow; no overshoot; the same frame whichever
+way the timeline is sought).
 Only the punch-in is fast enough for the camera's velocity blur to show.
 In world mode the camera's drift is off while these moves are on, and when
 the next shot has no move of its own a last key puts the camera back at
@@ -4726,7 +4728,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   (`acting.mjs sceneJoints`). body measurements (`rigGeometry`), the named poses
   (`stand point wave slump type think cheer shrug walk sit look stretch`, and
   the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`,
-  and the looping `scratch-ankle scratch-arm scratch-sneak`; scratch-sneak
+  and the looping `scratch-ankle scratch-arm scratch-sneak`, eased strokes of 0.42–0.45 s; scratch-sneak
   sits up with the far hand scratching the shin, for an itch that keeps coming back;
   `show-arm` holds the far forearm out across the body, bare and still, with
   scratch-arm's far arm, so a cut to scratch-arm only brings the hand in; and
@@ -4858,7 +4860,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   | `line` | `style-line.mjs` | single-weight line art: one ink, paper fills, dark hair and clothes inked in |
   | `outlined` | `style-outlined.mjs` | comic ink: a heavy outline and a hard cel shadow away from the key light |
   | `paper` | `style-paper.mjs` | cut paper: hand-cut edges, offset shadows, a fine grain, no outlines |
-  | `soft-shade` | `style-soft-shade.mjs` | gradients from the lit side to the shade, no hard outline |
+  | `soft-shade` | `style-soft-shade.mjs` | gradients from the lit side to the shade, no hard outline; the forearm and thigh leave their joint end unedged (`limb(…, {open})`, `openCapsuleEdge`), so a bent arm or leg reads as one tube with no hinge |
   | `stick` | `style-stick.mjs` | a stick figure: coloured lines, a round head with the character's own hair and face (hair framed around the face, locks showing under any headwear, facial hair in the hair's colour; seated legs apart with the shins down; idle arms) |
   | `stick-classic` | `style-stick.mjs` | the classic black-and-white stick figure: one ink line per limb, a white head, hair and face in line art |
   | `lifelike` | `style-lifelike.mjs` | realistic proportions (`real.mjs`), detailed faces, hair and hands, layered shading (`real-pen.mjs`) |
@@ -4981,17 +4983,30 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   the safe zone; the state carries `aim: {side, arm, fore, tip}`.
 - **Acting** (`acting.mjs`). What turns cues into a performance:
   - **Pose changes.** A cue's change takes `ACTING.poseTween` (0.45 s) and
-    is at rest on the new pose when that ends; `CHARACTER_TIMING`, the cue
+    is at rest on the new pose when that ends; two pose changes sit at least
+    that far apart (an expression-only cue between them does not count, as it
+    moves no joint); `CHARACTER_TIMING`, the cue
     spacing rule and each cue event's `endTime` rest on this, and nothing
     below changes it. `poseTravel(from, to)` is the largest joint move in
     degrees (offsets and scales weighed in). Under `MOVE.small` (24) the
-    change is one `power2.inOut` tween per joint. Above it the change is
+    change is one `ACTING.poseEase` tween per joint. Above it the change is
     acted (`poseChangeOps`), at a strength that grows to full at `MOVE.full`
-    (140): the first 20 % of the window is anticipation (each joint moves
+    (140): the first 14 % of the window is anticipation (each joint moves
     against its travel by up to 10 % of it, capped at 7°, and the torso
-    squashes a little), then the travel (`power2.inOut`), then the last 22 %
-    settles from a small follow-through (up to 6 % past the pose) back onto
-    it. Finger opacity never leaves 0–1.
+    squashes a little), then the travel, then the last 26 % settles from a
+    small follow-through (up to 6 % past the pose) back onto it. Finger
+    opacity never leaves 0–1.
+  - **Soft motion.** Every place-to-place move (a pose change, an eye dart,
+    the camera's landings, a ui-body path) eases on the one `SOFT_EASE`
+    (`motion.mjs`, `sine.inOut`: slow, fast, slow, peak speed about 1.6× the
+    average, never linear, never a snap); `ACTING.poseEase` is it. A joint
+    turns the short way round (`nearest`), never the long way. A quick acting
+    profile shortens only moderate changes: a big one takes the whole
+    window. No pose change moves a joint more than 40° between frames at
+    30 fps (`test/character_acting.test.js`). Nothing squashes a character
+    below `SQUASH_FLOOR` (0.97, `rig.mjs`, clamped in `poseJoints`; a gag
+    `squash` cue is separate), and a looping gesture strokes at 0.35–0.5 s a
+    cycle (the scratches at 0.42–0.45 s), never faster.
   - **Overlap.** The head and the hair behind it (35 ms), the forearms and
     shins (45 ms) and the fingers (60 ms) start after the body, hold through
     the anticipation, and settle in what is left of the window; the head
