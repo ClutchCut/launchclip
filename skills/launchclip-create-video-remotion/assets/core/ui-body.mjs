@@ -12,6 +12,7 @@
 // the spark at r 14 (its glow r 40); further away the spark shrinks more
 // slowly than the bite (k^0.3), so it stays readable in a wide shot.
 
+import {drawItchCritter} from './body-paint.mjs';
 import {uiClamp, uiP, uiLerp, uiOutCubic, uiInOut, uiHash, uiN} from './ui-paint.mjs';
 import {uiGrad, uiSvgText} from './ui-objects.mjs';
 
@@ -78,26 +79,36 @@ function uiSparkFace(x, y, r, a) {
 /**
  * skin-close: bare lower-leg skin filling the frame, a soft highlight top
  * left, one raised bite (r 90 at 540, 1150) and the spark at its centre.
- * dive {at, dur, x, y, k, out}: the camera dives in from the bite seen at
- * (x, y) at size k (the patch of skin round it grows from there until it
- * fills the frame), or with out: true pulls back out to it, the patch
- * shrinking into the leg and fading. Without a dive it is the close-up.
+ * dive {at, dur, x, y, k, w, h, dy, out}: the camera dives in from the bite
+ * seen at (x, y) at size k: the shin round it (a band of skin w by h px, its
+ * centre dy below the bite) widens until it fills the frame, or with out:
+ * true pulls back out to it, the band narrowing back into the leg. Without a dive it is the close-up.
  */
 function uiSkinClose(p, t) {
   const d = p.dive, B = [540, 1150];
   let e = 1;
   if (d) { e = uiInOut(uiP(t, d.at, d.dur)); if (d.out) e = 1 - e; }
   if (d && e <= 0.0005) return '';
-  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - e);
+  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - e * e);
   // A zoom about the fixed point F that carries the bite from (x, y) at s0 to B at 1.
   const F = d && s0 < 1 ? [(d.x - s0 * B[0]) / (1 - s0), (d.y - s0 * B[1]) / (1 - s0)] : B;
-  const tx = (1 - s) * F[0], ty = (1 - s) * F[1];
-  const R = 216 * Math.pow(1500 / 216, e), op = d ? uiClamp(e / 0.14) : 1;
-  let skin = '<rect x="-2000" y="-2000" width="5080" height="5920" fill="#f2a990"/><ellipse cx="290" cy="420" rx="760" ry="900" fill="url(#lcbSkinHi)"/>' + uiBiteMarks(B[0], B[1], 90, 1);
-  skin = '<g transform="translate(' + uiN(tx) + ' ' + uiN(ty) + ') scale(' + s.toFixed(5) + ')">' + (e < 1 ? '<g mask="url(#lcbSkinMask)">' + skin + '</g>' : skin) + '</g>';
-  const defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]) + uiGrad('lcbSkinEdge', '#fff 0 1,#fff .88 1,#fff 1 0', [0.5, 0.5, 0.5])
-    + '<mask id="lcbSkinMask" maskUnits="userSpaceOnUse" x="-4000" y="-4000" width="9080" height="9920"><circle cx="' + B[0] + '" cy="' + B[1] + '" r="' + uiN(R) + '" fill="url(#lcbSkinEdge)"/></mask></defs>';
-  return uiBodyDefs() + defs + '<g opacity="' + uiN(op) + '">' + skin + uiSparkMarks(tx + s * B[0], ty + s * B[1], s, t, 1) + '</g>';
+  const tx = (1 - s) * F[0], ty = (1 - s) * F[1], bx = tx + s * B[0], by = ty + s * B[1];
+  let skin = '<rect x="-40000" y="-40000" width="81080" height="81920" fill="#f2a990"/><ellipse cx="290" cy="420" rx="760" ry="900" fill="url(#lcbSkinHi)"/>' + uiBiteMarks(B[0], B[1], 90, 1);
+  skin = '<g transform="translate(' + uiN(tx) + ' ' + uiN(ty) + ') scale(' + s.toFixed(5) + ')">' + skin + '</g>';
+  let leg = '', defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]);
+  if (e < 1) {
+    // The shin itself, seen closer: a band of skin the shin's size (w, h, its centre dy below the bite) widening until it fills the frame.
+    // The shin fills the frame in the first 60% (the push), the bite grows on into the close-up after.
+    const g = Math.min(1, e / 0.6), w0 = d.w || 260 * s0, h0 = d.h || 900 * s0, w = w0 * Math.pow(2600 / w0, g), h = h0 * Math.pow(4400 / h0, g);
+    // It drifts to the frame's centre as it grows, so it covers the whole frame by the end of the push.
+    const cx = uiLerp(bx, 540, g), cy = uiLerp(by + (d.dy || 0), 960, g), rx = Math.min(w, h) * 0.3 * (1 - g);
+    const box = 'x="' + uiN(cx - w / 2) + '" y="' + uiN(cy - h / 2) + '" width="' + uiN(w) + '" height="' + uiN(h) + '" rx="' + uiN(rx) + '"';
+    const cid = 'lcbSkinLeg' + Math.round(d.x) + '_' + Math.round(d.y);
+    defs += '<clipPath id="' + cid + '"><rect ' + box + '/></clipPath>';
+    skin = '<g clip-path="url(#' + cid + ')">' + skin + '</g>';
+    leg = '<rect ' + box + ' fill="none" stroke="#3a2a2e" stroke-width="' + uiN(7 * Math.pow(w / w0, 0.5)) + '" opacity="' + uiN(1 - g) + '"/>';
+  }
+  return uiBodyDefs() + defs + '</defs><g opacity="' + uiN(d ? uiClamp(e / 0.04) : 1) + '">' + skin + leg + uiSparkMarks(bx, by, s, t, 1) + '</g>';
 }
 
 /** One staph cluster (a few golden balls, two dot eyes) at (x, y), size r. */
@@ -165,21 +176,115 @@ function uiSwollenSkin(p, t, ctx) {
   s += '<g clip-path="url(#lcbSwClip)">' + inner + '</g><circle cx="200" cy="210" r="182" fill="none" stroke="#fff8f2" stroke-width="12"/>';
   // The mouse peeking over the rim, so the picture says whose skin it is.
   s += '<g transform="translate(330 70)"><circle cx="-14" cy="-20" r="13" fill="#f7f4f1"/><circle cx="-14" cy="-20" r="8" fill="#f6b8b0"/><circle cx="14" cy="-20" r="13" fill="#f7f4f1"/><circle cx="14" cy="-20" r="8" fill="#f6b8b0"/><ellipse cx="0" cy="0" rx="26" ry="22" fill="#f7f4f1"/><circle cx="-9" cy="-2" r="3.6" fill="#d23a4a"/><circle cx="9" cy="-2" r="3.6" fill="#d23a4a"/><circle cx="0" cy="9" r="4" fill="#f08a9b"/></g>';
-  const label = p.label || 'allergic mouse skin', size = 30, w = label.length * size * 0.56 + 44;
-  s += '<rect x="' + uiN(200 - w / 2) + '" y="402" width="' + uiN(w) + '" height="54" rx="27" fill="#fff8f2"/>' + uiSvgText(200, 439, size, ctx.fonts.body, 700, '#5a2f2c', label, 'text-anchor="middle"');
+  const label = p.label || 'allergic mouse skin', size = 34, w = Math.min(398, label.length * size * 0.56 + 30);
+  s += '<rect x="' + uiN(200 - w / 2) + '" y="404" width="' + uiN(w) + '" height="62" rx="31" fill="#fff8f2"/>' + uiSvgText(200, 447, size, ctx.fonts.body, 700, '#5a2f2c', label, 'text-anchor="middle"');
   return s;
 }
 
 /**
  * room-light: a lamp's warm pool and a screen's cool glow over a room, the
- * cool one flickering a little. {warm: {x, y, r, a}, cool: {x, y, r, a}}. Full frame.
+ * cool one flickering a little. {warm: {x, y, r, a, color}, cool: {x, y, r, a},
+ * shade (0–1: the room darkens and cools away from the lamp), rim: {path}
+ * (a cool rim of screen light on the far side of a head: path points are
+ * the head's centre, k its radius / 100, from the lamp's side away)}. Full frame.
  */
 function uiRoomLight(p, t) {
-  let s = '<defs>' + uiGrad('lcbWarm', '#ffb45a 0 .55,#ffb45a .5 .22,#ffb45a 1 0', [0.5, 0.5, 0.5]) + uiGrad('lcbCool', '#7fb2ff 0 .5,#7fb2ff .5 .2,#7fb2ff 1 0', [0.5, 0.5, 0.5]) + '</defs>';
-  const w = p.warm, c = p.cool;
-  if (w) s += '<circle cx="' + w.x + '" cy="' + w.y + '" r="' + w.r + '" fill="url(#lcbWarm)" opacity="' + uiN(w.a === undefined ? 1 : w.a) + '" style="mix-blend-mode:screen"/>';
-  if (c) { const f = 0.85 + 0.15 * uiHash(Math.floor(t * 6) + 11); s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + c.r + '" fill="url(#lcbCool)" opacity="' + uiN((c.a === undefined ? 1 : c.a) * f) + '" style="mix-blend-mode:screen"/>'; }
+  // Plain alpha only (blend modes do not reach through an overlay to the scene beneath).
+  const w = p.warm, c = p.cool, f = 0.85 + 0.15 * uiHash(Math.floor(t * 6) + 11), hue = (w && w.color) || '#ffb45a';
+  // Ids carry what they draw, so two overlays in one page never share one by mistake.
+  const wid = 'lcbWarm' + hue.slice(1), sid = 'lcbShade' + (w ? Math.round(w.x) + '_' + Math.round(w.y) + '_' + Math.round(w.r) : '');
+  let s = '<defs>' + uiGrad(wid, hue + ' 0 .55,' + hue + ' .5 .22,' + hue + ' 1 0', [0.5, 0.5, 0.5]) + uiGrad('lcbCool', '#5f8fff 0 .55,#5f8fff .5 .22,#5f8fff 1 0', [0.5, 0.5, 0.5]);
+  if (p.shade && w) s += '<radialGradient id="' + sid + '" gradientUnits="userSpaceOnUse" cx="' + w.x + '" cy="' + w.y + '" r="' + uiN(w.r * 1.5) + '"><stop offset="0.3" stop-color="#2a2350" stop-opacity="0"/><stop offset="1" stop-color="#2a2350" stop-opacity="0.75"/></radialGradient>';
+  s += '</defs>';
+  if (p.shade && w) s += '<rect x="0" y="0" width="1080" height="1920" fill="url(#' + sid + ')" opacity="' + uiN(p.shade) + '"/>';
+  if (w) s += '<circle cx="' + w.x + '" cy="' + w.y + '" r="' + w.r + '" fill="url(#' + wid + ')" opacity="' + uiN(w.a === undefined ? 1 : w.a) + '"/>';
+  if (c) s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + c.r + '" fill="url(#lcbCool)" opacity="' + uiN((c.a === undefined ? 1 : c.a) * f) + '"/>';
+  if (p.rim) {
+    const at = uiBodyAt(p.rim.path, t), r = at.k * 100;
+    if (at.a > 0.002) {
+      // A thin arc just inside the head's edge on the side away from the lamp (the lamp is to the right: the rim hugs the left).
+      const arc = (q) => 'M' + uiN(at.x + q * Math.cos(2.25)) + ' ' + uiN(at.y + q * Math.sin(2.25)) + 'A' + uiN(q) + ' ' + uiN(q) + ' 0 0 1 ' + uiN(at.x + q * Math.cos(4.05)) + ' ' + uiN(at.y + q * Math.sin(4.05));
+      s += '<g opacity="' + uiN(at.a * f) + '" fill="none" stroke-linecap="round"><path d="' + arc(r * 0.97) + '" stroke="#8fb8ff" stroke-width="' + uiN(r * 0.16) + '" opacity="0.4"/><path d="' + arc(r) + '" stroke="#cfe4ff" stroke-width="' + uiN(r * 0.06) + '" opacity="0.85"/></g>';
+    }
+  }
   return s;
 }
 
-export {uiBodyAt, uiItchPulse, uiSparkMarks, uiSparkFace, uiBiteMarks, uiBodyDefs, uiItchSpark, uiSkinClose, uiStaph, uiLabMouse, uiSwollenSkin, uiRoomLight};
+
+/**
+ * A 2D-canvas stand-in that writes SVG: enough of the context (paths, arcs,
+ * full ellipses, rects, a radial gradient, text, translate and scale, alpha)
+ * for a canvas drawing to draw the same into a ui-scene prop. id keeps its
+ * gradients apart. .svg() returns what was drawn.
+ */
+function uiSvgCanvas(id) {
+  const out = [], stack = [];
+  let m = [1, 1, 0, 0], d = '', has = false, grads = 0;
+  const n = (v) => uiN(v), pt = (x, y) => n(x) + ' ' + n(y);
+  const st = {fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', globalAlpha: 1, font: '10px sans-serif', textAlign: 'start'};
+  const tf = () => ' transform="matrix(' + n(m[0]) + ' 0 0 ' + n(m[1]) + ' ' + n(m[2]) + ' ' + n(m[3]) + ')"';
+  const paint = (v) => {
+    if (typeof v === 'string') return v;
+    const g = id + '-g' + (grads++), k = v.r0 / v.r1;
+    out.push('<defs><radialGradient id="' + g + '" gradientUnits="userSpaceOnUse" cx="' + n(v.x1) + '" cy="' + n(v.y1) + '" r="' + n(v.r1) + '" fx="' + n(v.x0) + '" fy="' + n(v.y0) + '">'
+      + v.stops.map((s2) => '<stop offset="' + n(k + s2[0] * (1 - k)) + '" stop-color="' + s2[1] + '"/>').join('') + '</radialGradient></defs>');
+    return 'url(#' + g + ')';
+  };
+  const arcTo = (cx, cy, rx, ry, rot, a0, a1) => {
+    const c = Math.cos(rot), s2 = Math.sin(rot), at = (a) => [cx + c * rx * Math.cos(a) - s2 * ry * Math.sin(a), cy + s2 * rx * Math.cos(a) + c * ry * Math.sin(a)];
+    let span = a1 - a0;
+    if (span >= Math.PI * 2 - 1e-9) span = Math.PI * 2; else span = ((span % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const p0 = at(a0);
+    d += (has ? 'L' : 'M') + pt(p0[0], p0[1]); has = true;
+    const parts = span === Math.PI * 2 ? 2 : 1, deg = n(rot * 180 / Math.PI);
+    for (let i = 1; i <= parts; i++) { const p1 = at(a0 + span * i / parts); d += 'A' + n(rx) + ' ' + n(ry) + ' ' + deg + ' ' + (span / parts > Math.PI ? 1 : 0) + ' 1 ' + pt(p1[0], p1[1]); }
+  };
+  // Like a canvas, an invalid colour leaves the last good one in place.
+  for (const key of ['fillStyle', 'strokeStyle']) {
+    let v = st[key];
+    Object.defineProperty(st, key, {enumerable: true, get: () => v, set: (c) => { if (typeof c !== 'string' || c.indexOf('NaN') < 0) v = c; }});
+  }
+  const ctx = Object.assign(st, {
+    save() { stack.push([m.slice(), Object.assign({}, st)]); },
+    restore() { const top = stack.pop(); if (!top) return; m = top[0]; for (const key of Object.keys(top[1])) if (typeof top[1][key] !== 'function') st[key] = top[1][key]; },
+    translate(x, y) { m[2] += m[0] * x; m[3] += m[1] * y; },
+    scale(x, y) { m[0] *= x; m[1] *= y; },
+    beginPath() { d = ''; has = false; },
+    closePath() { d += 'Z'; },
+    moveTo(x, y) { d += 'M' + pt(x, y); has = true; },
+    lineTo(x, y) { d += (has ? 'L' : 'M') + pt(x, y); has = true; },
+    quadraticCurveTo(a, b, x, y) { d += 'Q' + pt(a, b) + ' ' + pt(x, y); },
+    bezierCurveTo(a, b, c, e, x, y) { d += 'C' + pt(a, b) + ' ' + pt(c, e) + ' ' + pt(x, y); },
+    arc(x, y, r, a0, a1) { arcTo(x, y, r, r, 0, a0, a1); },
+    ellipse(x, y, rx, ry, rot, a0, a1) { arcTo(x, y, rx, ry, rot, a0, a1); },
+    createRadialGradient(x0, y0, r0, x1, y1, r1) { const g = {x0, y0, r0, x1, y1, r1, stops: []}; g.addColorStop = (o, c) => g.stops.push([o, c]); return g; },
+    fill() { if (d) out.push('<path d="' + d + '" fill="' + paint(st.fillStyle) + '" opacity="' + n(st.globalAlpha) + '"' + tf() + '/>'); },
+    stroke() { if (d) out.push('<path d="' + d + '" fill="none" stroke="' + paint(st.strokeStyle) + '" stroke-width="' + n(st.lineWidth) + '" stroke-linecap="' + st.lineCap + '" stroke-linejoin="' + st.lineJoin + '" opacity="' + n(st.globalAlpha) + '"' + tf() + '/>'); },
+    fillRect(x, y, w, h) { out.push('<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" fill="' + paint(st.fillStyle) + '" opacity="' + n(st.globalAlpha) + '"' + tf() + '/>'); },
+    fillText(text, x, y) { out.push('<text x="' + n(x) + '" y="' + n(y) + '" style="font:' + st.font + '" text-anchor="' + (st.textAlign === 'center' ? 'middle' : 'start') + '" fill="' + paint(st.fillStyle) + '" opacity="' + n(st.globalAlpha) + '"' + tf() + '>' + text + '</text>'); },
+    strokeText(text, x, y) { out.push('<text x="' + n(x) + '" y="' + n(y) + '" style="font:' + st.font + '" text-anchor="' + (st.textAlign === 'center' ? 'middle' : 'start') + '" fill="none" stroke="' + paint(st.strokeStyle) + '" stroke-width="' + n(st.lineWidth) + '" stroke-linejoin="' + st.lineJoin + '" opacity="' + n(st.globalAlpha) + '"' + tf() + '>' + text + '</text>'); },
+    svg() { return out.join(''); }
+  });
+  return ctx;
+}
+
+/**
+ * itch-critter: the itch creature (body-paint.mjs lcItchCritter, the same
+ * drawing as inside the body) on its path {path (k: 1 is 120 px across),
+ * mood [{at, to}] (its mood from each time on), face (0–1, default 1)}.
+ * Full frame; the path places it.
+ */
+function uiItchCritter(p, t) {
+  const at = uiBodyAt(p.path, t);
+  if (at.a <= 0.002) return '';
+  let mood = 'happy';
+  for (const k of p.mood || []) if (t >= k.at) mood = k.to;
+  const ctx = uiSvgCanvas('lcic');
+  lcItchCritter(ctx, at.x, at.y, 60 * at.k, mood, t, p.face === undefined ? 1 : p.face, 1);
+  return '<g opacity="' + uiN(at.a) + '">' + ctx.svg() + '</g>';
+}
+
+// The critter's own drawing, under its runtime name (the page inlines every export here).
+const lcItchCritter = drawItchCritter;
+
+export {uiBodyAt, uiSvgCanvas, uiItchCritter, lcItchCritter, uiItchPulse, uiSparkMarks, uiSparkFace, uiBiteMarks, uiBodyDefs, uiItchSpark, uiSkinClose, uiStaph, uiLabMouse, uiSwollenSkin, uiRoomLight};

@@ -1,7 +1,7 @@
 {
   "story": {
     "schema": "launchclip.story.v1",
-    "title": "UI parity: the itch body arts (room light, lab mouse, swollen-skin inset, itch spark with a face, skin close-up dive), portrait",
+    "title": "UI parity: the itch body arts (room light with shade and rim, lab mouse, swollen-skin inset, itch spark with a face, itch critter, skin close-up dive through the shin), portrait",
     "lane": "motion",
     "format": {
       "width": 1080,
@@ -59,6 +59,18 @@
                   "y": 1300,
                   "r": 800,
                   "a": 0.4
+                },
+                "shade": 0.5,
+                "rim": {
+                  "path": [
+                    {
+                      "at": 0,
+                      "x": 300,
+                      "y": 700,
+                      "k": 1.6,
+                      "a": 1
+                    }
+                  ]
                 }
               }
             },
@@ -160,6 +172,64 @@
             },
             {
               "kind": "prop",
+              "id": "critter",
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 1080,
+                "height": 1920
+              },
+              "enter": "cut",
+              "bleed": true,
+              "at": 0,
+              "props": {
+                "still": true,
+                "name": "itch-critter",
+                "face": 1,
+                "mood": [
+                  {
+                    "at": 0,
+                    "to": "eager"
+                  },
+                  {
+                    "at": 1.2,
+                    "to": "delight"
+                  }
+                ],
+                "path": [
+                  {
+                    "at": 0,
+                    "x": 420,
+                    "y": 1050,
+                    "k": 1.15,
+                    "a": 1
+                  },
+                  {
+                    "at": 0.6,
+                    "x": 560,
+                    "y": 800,
+                    "k": 1.15,
+                    "a": 1
+                  },
+                  {
+                    "at": 1.2,
+                    "x": 720,
+                    "y": 1100,
+                    "k": 1.15,
+                    "a": 1
+                  },
+                  {
+                    "at": 2.2,
+                    "x": 720,
+                    "y": 1100,
+                    "k": 1.15,
+                    "a": 0
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "prop",
               "id": "ankle",
               "rect": {
                 "x": 0,
@@ -178,7 +248,10 @@
                   "dur": 1.2,
                   "x": 540,
                   "y": 1500,
-                  "k": 0.2
+                  "k": 0.2,
+                  "w": 60,
+                  "h": 90,
+                  "dy": 12
                 }
               }
             }

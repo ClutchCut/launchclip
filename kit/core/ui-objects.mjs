@@ -9,7 +9,7 @@
 
 import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiPoseAt} from './ui-paint.mjs';
 import {uiReading} from './ui-scenery.mjs';
-import {uiItchSpark, uiSkinClose, uiLabMouse, uiSwollenSkin, uiRoomLight} from './ui-body.mjs';
+import {uiItchSpark, uiItchCritter, uiSkinClose, uiLabMouse, uiSwollenSkin, uiRoomLight} from './ui-body.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
@@ -22,7 +22,7 @@ function uiArtTable() {
     crown: {view: [200, 160], draw: uiCrown}, 'wedding-cake': {view: [300, 430], draw: uiCake}, croissant: {view: [300, 190], draw: uiCroissant},
     'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff},
     // The body (ui-body.mjs). flat: drawn as is, no shadow under it (a full-frame drawing places its own things).
-    'itch-spark': {view: [1080, 1920], draw: uiItchSpark, flat: true}, 'skin-close': {view: [1080, 1920], draw: uiSkinClose, flat: true},
+    'itch-spark': {view: [1080, 1920], draw: uiItchSpark, flat: true}, 'itch-critter': {view: [1080, 1920], draw: uiItchCritter, flat: true}, 'skin-close': {view: [1080, 1920], draw: uiSkinClose, flat: true},
     'lab-mouse': {view: [1080, 1920], draw: uiLabMouse, flat: true}, 'room-light': {view: [1080, 1920], draw: uiRoomLight, flat: true},
     'swollen-skin': {view: [400, 470], draw: uiSwollenSkin}
   };
