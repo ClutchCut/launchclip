@@ -2,6 +2,7 @@
 // and a failing script, and the fact-trace false-positive guards.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wordBudget } from "@launchclip/core/script-formats.mjs";
 import { checkScript, defaultFormat, formatCheckErrors, formatScriptCheck, numberClaims, splitSentences, syllableCount } from "../src/script_check.js";
 
 const BRIEF = {
@@ -46,6 +47,20 @@ test("fits-clock: more words than duration × 2.75 is an error; a slow read is a
   assert.ok(ids(slow, "warnings").includes("wpm-band"));
   assert.equal(slow.ok, true);
   assert.ok(ids(check(GOOD, { duration: null }), "warnings").includes("no-duration"));
+});
+
+test("one budget: the checker's target is the plan's, and a script that runs past the duration at its rate is told so", () => {
+  const narration = "Your own skin cells let out histamine when the bite lands. ".repeat(19).trim(); // 209 words
+  const at = (extra) => checkScript({ narration, duration: 60, format: "short-form", ...extra });
+  assert.equal(at({}).stats.word_target, wordBudget(60, "short-form").target);
+  assert.ok(!ids(at({}), "warnings").includes("reads-long"), "209 words at the fast pace's 215 a minute fit 60 s");
+  const paused = at({ pauses: 3 }).warnings.find((item) => item.id === "reads-long");
+  assert.match(paused.message, /plus 3 s of pauses, 209 words read in about 61\.3 s/);
+  assert.match(paused.fix, /the budget is 215 words/);
+  // At a reference's measured 191 words a minute the same script reads about 66 s.
+  assert.match(at({ wpm: 191 }).warnings.find((item) => item.id === "reads-long").message, /about 65\.7 s, 5\.7 s over 60 s/);
+  // Too many words is said once: no second budget from the rate band.
+  assert.ok(!ids(checkScript({ narration, duration: 60, format: "explainer" }), "warnings").includes("wpm-band"));
 });
 
 test("fact-trace: unsupported figures are errors; supported ones in any spelling pass", () => {

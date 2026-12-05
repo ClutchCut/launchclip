@@ -70,6 +70,8 @@ test("script check rejects with the error count, and the binary exits 1", async 
 test("script check reads the narration out of storyboard, NARRATION and SCRIPT JSON", () => {
   assert.deepEqual(parseScriptFile("storyboard.json", JSON.stringify({ format: { duration: 12 }, audio: { narration: { text: GOOD } } })), { kind: "storyboard", narration: GOOD, duration: 12 });
   assert.equal(parseScriptFile("story.json", JSON.stringify({ audio: { narration: { lines: [{ speaker: "a", text: "One." }, { speaker: "b", text: "Two." }] } } })).narration, "One. Two.");
+  // The lines' gaps count toward the read time (reads-long).
+  assert.equal(parseScriptFile("storyboard.json", JSON.stringify({ audio: { narration: { lines: [{ text: "One.", gap: 0.3 }, { text: "Two.", gap: 0.45 }, { text: "Three." }] } } })).pauses, 0.75);
   assert.deepEqual(parseScriptFile("NARRATION.json", JSON.stringify({ text: GOOD, duration_seconds: 9.4 })), { kind: "narration", narration: GOOD, duration: 9.4 });
   assert.deepEqual(parseScriptFile("SCRIPT.json", JSON.stringify({ narration: GOOD, take: { seconds: 10.2 } })), { kind: "script", narration: GOOD, duration: 10.2 });
   assert.deepEqual(parseScriptFile("SCRIPT.json", JSON.stringify({ narration: GOOD, plan: { format: "promo", goal: "convert", awareness: "solution", skeleton: "launch" } })).plan, { format: "promo", goal: "convert", awareness: "solution" });

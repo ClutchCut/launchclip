@@ -10,8 +10,9 @@
 //
 // The skeletons are LaunchClip's own vocabulary: named, swappable structures
 // with no claim to be proven (practitioner heuristics, mostly second-hand).
-// The hard numbers are arithmetic: a script longer than duration × 2.75 words
-// a second cannot be spoken in time.
+// The budget is one number: duration × the pace's words a minute ÷ 60
+// (wordBudget). The pace's ceiling in words a second is the arithmetic limit
+// past which a script cannot be spoken in time at all.
 //
 // Pure ESM; imports only kit/core siblings. Canonical copy: kit/core/script-formats.mjs.
 
@@ -522,7 +523,7 @@ export function scriptFormatsReference() {
     '1. **Format.** Use the user\'s words if they name one; otherwise: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; portrait and 90 s or less → `short-form`; "how/why it works" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product).',
     '2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.',
     '3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.',
-    `4. **Budget.** Target words = duration × the format's words a minute ÷ 60; ceiling = duration × ${MAX_WORDS_PER_SECOND}. Write to the target, measure with \`launchclip voice\`, never exceed the ceiling.`,
+    `4. **Budget.** One number: words = duration × the pace's words a minute ÷ 60 (${PACE_IDS.map((id) => `${id} ${PACES[id].wpm}`).join(', ')}; 60 s at the fast pace is ${wordBudget(60, 'short-form').target} words). Pauses come out of the same seconds, so a script with long gaps needs fewer words. \`launchclip script check\` estimates the read (words at the pace, or \`--wpm\` the reference's or your voice's measured rate, plus the lines' gaps) and warns \`reads-long\` when it runs past the duration; it fails \`fits-clock\` only past the pace's ceiling (${PACE_IDS.map((id) => `${id} ${PACES[id].ceiling}`).join(', ')} words a second), where no voice can read it in time. Then measure the real take with \`launchclip voice\`.`,
     '5. **Write the beats** in the skeleton\'s order, then record `format`, `goal`, `awareness` and the beat each sentence belongs to in `SCRIPT.md` so the storyboard follows the same beats (one scene group per beat; the hook beat\'s scene shows the hook\'s subject at 0 s; the CTA beat gets the end card with the spoken wording).',
     `6. **Titles.** Write three publish-ready title options (five, best first, for a video of ${SHORT_VIDEO_SECONDS} s or less). For \`convert\`, put the concrete outcome in the title; no curiosity bait.`,
     `7. **Short videos.** A video of ${SHORT_VIDEO_SECONDS} s or less may be built on a skeleton from the skeleton library (references/skeleton-library.md), chosen when the brief fits one, and always meets the short-video rules there.`,

@@ -51,7 +51,8 @@ export async function runScriptCheck(file, flags = {}) {
     const report = checkScreenplay({ ...options, script: input.script, wpm, problemLandsSeconds });
     return { ...report, source: String(file), input: input.kind, brief_files: briefFiles, profile: profile?.id ?? null };
   }
-  const report = checkScript({ ...options, narration: input.narration, points: input.points });
+  // The read time: --wpm (a reference's or the voice's measured rate) and the lines' gaps.
+  const report = checkScript({ ...options, narration: input.narration, points: input.points, ...(flags.wpm != null ? { wpm: Number(flags.wpm) } : {}), ...(input.pauses ? { pauses: input.pauses } : {}) });
   for (const { word, says, sentence } of await wordsToHear({ text: input.narration, ...input.voice })) {
     report.warnings.push({ id: "say-as", message: says ? `"${word}" will be said ${says} in: ${sentence.trim()}` : `Listen for how the voice says "${word}" in: ${sentence.trim()}`, fix: "If it is wrong, reword the line or respell the word in audio.narration.pronunciation." });
   }
@@ -67,7 +68,8 @@ export function parseScriptFile(file, text) {
   if (narration && (narration.text || Array.isArray(narration.lines))) {
     const spoken = narration.text ?? narration.lines.map((line) => line.text).join(" ");
     const voice = { ...(narration.provider ? { provider: narration.provider } : {}), ...(narration.pronunciation ? { pronunciation: narration.pronunciation } : {}) };
-    return { kind: "storyboard", narration: spoken, duration: positive(value.format?.duration), ...(Object.keys(voice).length ? { voice } : {}) };
+    const pauses = Array.isArray(narration.lines) ? narration.lines.reduce((sum, line) => sum + (Number(line?.gap) > 0 ? Number(line.gap) : 0), 0) : 0;
+    return { kind: "storyboard", narration: spoken, duration: positive(value.format?.duration), ...(pauses ? { pauses } : {}), ...(Object.keys(voice).length ? { voice } : {}) };
   }
   if (isScreenplay(value)) {
     const plan = value.plan && typeof value.plan === "object" ? value.plan : null;

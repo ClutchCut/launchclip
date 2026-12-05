@@ -17,7 +17,7 @@
 // figure.
 //
 // Errors (ok is false when any is present):
-//   fits-clock        words > duration × 2.75 (4.2 at the fast pace): the script cannot physically fit
+//   fits-clock        words > duration × the pace's ceiling (2.75 words a second; 4.2 at the fast pace): the script cannot physically fit
 //   fact-trace        a number, percentage, money amount or multiple not in the brief
 //   testimonial       a quote or customer attribution not in the brief
 //   placeholder       "Jane Doe", "lorem ipsum", "[name]", "TBD" and friends
@@ -51,9 +51,9 @@
 //                     options in the script with no points declared at all
 //   mean-sentence, choppy, reading-grade, additive-transitions, brand-first,
 //   superlative, numbers-per-sentence, number-precision, hook-payoff,
-//   wpm-band, no-brief, no-duration, hedge (one hedge in a short video),
-//   open-loop (a short video over 30 s promises no later payoff in its first
-//   30%), rehook-missing (nothing reframes or re-hooks between 30% and 85%)
+//   wpm-band, no-brief, no-duration, hedge (one hedge in a short video; a hedge the brief uses is
+//   the source's own qualifier and is not counted), reads-long (at the pace's rate, or --wpm, plus
+//   the lines' pauses, the script runs past the duration)
 //   buzzword (one, outside the hook), aphorism (two cadences), em-dash (3+
 //   and one per 500 characters), theater ("security theater" and friends)
 //
@@ -70,7 +70,7 @@
 // points supports.
 
 import { readScreenplay, screenplayNarration, spokenLines, validateScreenplay } from "@launchclip/core/screenplay.mjs";
-import { AWARENESS_LEVELS, DEFAULT_PACE, MAX_WORDS_PER_SECOND, PACES, PACE_IDS, SCRIPT_FORMAT_IDS, SCRIPT_FORMATS as FORMAT_SPECS, SCRIPT_GOALS, SHORT_VIDEO_SECONDS } from "@launchclip/core/script-formats.mjs";
+import { AWARENESS_LEVELS, DEFAULT_PACE, MAX_WORDS_PER_SECOND, PACES, PACE_IDS, SCRIPT_FORMAT_IDS, SCRIPT_FORMATS as FORMAT_SPECS, SCRIPT_GOALS, SHORT_VIDEO_SECONDS, wordBudget } from "@launchclip/core/script-formats.mjs";
 import { orderFindings } from "./list_order.js";
 
 export const SCRIPT_CHECK_VERSION = "launchclip.script-check.v1";
@@ -244,14 +244,25 @@ export function checkScript(input = {}) {
   // --- The clock (hard) and the rate band (soft).
   const perSecond = limits.wordsPerSecond ?? PACES[pace]?.ceiling ?? WORDS_PER_SECOND_CEILING;
   const ceiling = duration ? Math.floor(duration * perSecond) : null;
+  // The one budget the plan and the script formats reference give (wordBudget).
+  const target = duration ? wordBudget(duration, format, pace).target : null;
   const wpm = duration ? Math.round(words / duration * 60) : null;
   // A story or a data explainer keeps its own band at the calm pace (its narration covers only part of the runtime).
   const band = pace === "fast" || (pace === "calm" && !["story", "data-explainer"].includes(format)) ? PACE_BANDS[pace] : WPM_BANDS[format];
   if (duration == null) {
     add(warnings, "no-duration", "No duration given, so the clock and the narration rate were not checked.", "Pass --duration <seconds> (the target length).");
   } else {
-    if (words > ceiling) add(errors, "fits-clock", `${words} words cannot be read in ${duration}s: the ceiling is ${ceiling} (${perSecond} words a second).`, `Cut to about ${Math.round(duration * (band[0] + band[1]) / 2 / 60)} words (${format} at the ${pace} pace reads at ${band[0]}–${band[1]} wpm).`);
-    else if (wpm < band[0] || wpm > band[1]) add(warnings, "wpm-band", `${wpm} wpm is outside the ${format} band (${band[0]}–${band[1]} wpm, derived).`, wpm < band[0] ? `Add about ${Math.round(duration * band[0] / 60) - words} words, or shorten the video.` : `Cut about ${words - Math.round(duration * band[1] / 60)} words.`);
+    if (words > ceiling) add(errors, "fits-clock", `${words} words cannot be read in ${duration}s: the ceiling is ${ceiling} (${perSecond} words a second).`, `Cut to about ${target} words (${format} at the ${pace} pace: ${PACES[pace].wpm} words a minute).`);
+    else {
+      // The read: the given rate (a measured voice or reference), a measured take's limit, else the pace's.
+      const readWpm = Number(input.wpm) > 0 ? Number(input.wpm) : limits.wordsPerSecond ? limits.wordsPerSecond * 60 : PACES[pace].wpm;
+      const pauses = Number(input.pauses) > 0 ? Number(input.pauses) : 0;
+      const reads = round1(words / readWpm * 60 + pauses);
+      if (reads > duration) add(warnings, "reads-long", `At ${Math.round(readWpm)} words a minute${pauses ? ` plus ${round1(pauses)} s of pauses` : ""}, ${words} words read in about ${reads} s, ${round1(reads - duration)} s over ${duration} s.`, `Cut about ${words - Math.max(0, Math.floor((duration - pauses) * readWpm / 60))} words${pauses ? " or shorten the pauses" : ""} (the budget is ${target} words at the ${pace} pace), or make the video longer.`);
+    }
+    // Too many words is said once, by reads-long, with its one budget.
+    const readsLong = warnings.some((item) => item.id === "reads-long");
+    if (words <= ceiling && (wpm < band[0] || (wpm > band[1] && !readsLong))) add(warnings, "wpm-band", `${wpm} wpm is outside the ${format} band (${band[0]}–${band[1]} wpm, derived).`, wpm < band[0] ? `Add about ${Math.round(duration * band[0] / 60) - words} words, or shorten the video.` : `Cut about ${words - Math.round(duration * band[1] / 60)} words.`);
   }
 
   // --- Integrity (hard): figures, quotes, social proof, urgency, placeholders.
@@ -476,7 +487,7 @@ export function checkScript(input = {}) {
     duration,
     wpm,
     word_ceiling: ceiling,
-    word_target: duration ? Math.round(duration * (band[0] + band[1]) / 2 / 60) : null,
+    word_target: target,
     wpm_band: [...band],
     pace,
     hook_words: hookWords,
