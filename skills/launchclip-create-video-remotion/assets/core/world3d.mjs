@@ -600,7 +600,9 @@ function lwRoom(THREE, scene, floor) {
   for (const px of [0, 1]) for (const py of [0, 1]) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.35), new THREE.MeshBasicMaterial({color: new THREE.Color(0x1a2c4a).multiplyScalar(py ? 0.9 : 0.55), fog: false})); pane.userData.night = pane.material.color.clone(); panes.push(pane); pane.position.set(-0.6 + px * 1.25, 3.5 + py * 1.45, -5.97); scene.add(pane); }
   const clay = new THREE.MeshPhysicalMaterial({color: 0xb9c0c6, roughness: 0.35, clearcoat: 0.5, side: THREE.DoubleSide}), mug = new THREE.Group(), ear = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 10, 24), clay);
   ear.position.set(-0.22, 0.24, 0); mug.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.46, 32, 1, true).translate(0, 0.23, 0), clay), ear); mug.position.set(-3.05, 0, 0.35); scene.add(mug);
-  return {panes, wall, paint: wall.material.color.clone()};
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.9)'], [0.45, 'rgba(255,255,255,0.34)'], [1, 'rgba(255,255,255,0)']]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+  wash.position.set(0, 1.2, -5.985); scene.add(wash);
+  return {panes, wall, wash, paint: wall.material.color.clone()};
 }
 
 /**
@@ -713,9 +715,12 @@ function lwShop(THREE, scene, plan) {
     for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.7, 0.07), dull); leg.position.set(s * ls.w * 0.4, 0.3, -0.06); b.add(leg); }
     const rows = Array.from({length: ls.rows}, (_, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(ls.w, ls.pitch * 0.82), new THREE.MeshBasicMaterial({transparent: true, map: tex(512, 112, x => {
-        x.fillStyle = lwRgba(ls.color, 0.9); lwRound(x, 2, 2, 508, 108, 16); x.fill(); x.fillStyle = '#05070a';
+        // The last line of the longest list is the thing the other one is missing.
+        const found = shop.melon && i === ls.rows - 1 && shop.lists.length > 1 && shop.lists.every(o => o.rows <= ls.rows);
+        x.fillStyle = found ? '#8ee05a' : lwRgba(ls.color, 0.9); lwRound(x, 2, 2, 508, 108, 16); x.fill(); x.fillStyle = '#05070a';
         let px = 26; for (let k = 0; px < 220; k++) { const w = 3 + Math.floor(lwHash(i, k) * 4) * 3; if (k % 2 === 0) x.fillRect(px, 22, w, 68); px += w + 2; }
         x.font = `800 66px ${plan.display}`; x.textBaseline = 'middle'; x.fillText(String(1000 + Math.floor(lwHash(i, 77) * 8999)), 262, 60);
+        if (found) { x.fillStyle = '#2a7034'; x.beginPath(); x.arc(462, 56, 38, 0, 7); x.fill(); x.strokeStyle = '#9be36a'; x.lineWidth = 7; for (const k of [-18, 0, 18]) { x.beginPath(); x.ellipse(462, 56, Math.abs(k) + 2, 34, 0, k < 0 ? 1.57 : -1.57, k < 0 ? 4.71 : 1.57); x.stroke(); } }
       })}));
       m.position.set(0, 0.72 + (i + 0.5) * ls.pitch, 0.07); b.add(m); return m;
     });
@@ -797,7 +802,7 @@ function lwShop(THREE, scene, plan) {
     if (er) {
       const far = 0.25 * er.length * lwSpan(t, er.t, er.dur), shown = t >= er.t;
       track.visible = come.visible = shown; track.scale.z = er.length; come.scale.z = Math.max(0.01, far); come.position.y = 0.05;
-      walker.put(0, er.x, er.z - far, shown ? 1.9 : 0, t * 1.6, 0, Math.PI); walker.done();
+      walker.put(0, er.x, er.z - far, shown ? 2.2 : 0, t * 1.6, 0, Math.PI); walker.done();
     }
   }};
 }
@@ -1350,7 +1355,9 @@ function lwPoseParts(THREE, state, plan, t, shake) {
     // Once the film plays, morning comes up in the window behind it.
     const dawn = plan.devices.reduce((m, d) => Math.max(m, d.screen?.film === undefined || d.screen.film < plan.start ? 0 : lwInOut(lwSpan(t, d.screen.film, 3.5))), 0);
     state.room.panes.forEach((p, i) => p.material.color.copy(p.userData.night).lerp(state.sunrise[i % 2], dawn));
-    state.room.wall.material.color.copy(state.room.paint).lerp(state.warm, 0.3 * lamp + 0.3 * dawn);
+    state.room.wall.material.color.copy(state.room.paint).lerp(state.warm, 0.05 * lamp + 0.3 * dawn);
+    // The light spreads out from behind the laptop.
+    state.room.wash.scale.setScalar(4 + 16 * lamp + 4 * dawn); state.room.wash.material.color.set(0xff9a3d).multiplyScalar(0.3 * lamp + 0.16 * dawn);
   }
   const cam = state.camera, view = lwShotCamera(plan, t);
   state.view = view;

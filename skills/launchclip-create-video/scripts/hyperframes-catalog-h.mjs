@@ -27,9 +27,11 @@ export function paintMotion(model) {
     // A hardware world (kit/core/world3d.mjs) is drawn in WebGL with the three.js the page head inlines.
     if (plan.kind === 'world') {
       lines.push(`(function () {
-  var canvas = document.getElementById(${JSON.stringify(canvasId)}), plan = ${JSON.stringify(plan).replace(/</g, '\\u003c')}, clock = {t: ${num(model.start)}};
-  window.lcPaintWorld(window.THREE, canvas, plan, clock.t);
-  tl.fromTo(clock, {t: ${num(model.start)}}, {t: ${num(model.end)}, duration: ${num(model.end - model.start)}, ease: 'none', immediateRender: false, onUpdate: function () { window.lcPaintWorld(window.THREE, canvas, plan, clock.t); }}, ${num(model.start)});
+  var canvas = document.getElementById(${JSON.stringify(canvasId)}), plan = ${JSON.stringify(plan).replace(/</g, '\\u003c')}, clock = {t: ${num(model.start)}}, ready = false;
+  function paint() { if (ready) window.lcPaintWorld(window.THREE, canvas, plan, clock.t); }
+  // Words in the world are drawn into textures once, so the first paint waits for the fonts.
+  document.fonts.ready.then(function () { ready = true; paint(); });
+  tl.fromTo(clock, {t: ${num(model.start)}}, {t: ${num(model.end)}, duration: ${num(model.end - model.start)}, ease: 'none', immediateRender: false, onUpdate: paint}, ${num(model.start)});
 })();`);
       continue;
     }
