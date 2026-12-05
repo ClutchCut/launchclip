@@ -15,7 +15,10 @@
   (it trudges, sleeps, wakes delighted, rides the loop), shared with other
   modules as `drawItchCritter`; giant nails rake the skin, the switchboard
   sits in a column of vertebrae and the whole leg shows from far away.
-  `minPx` keeps the creature readable at any zoom. `place: "hall"` is a
+  `minPx` keeps the creature readable at any zoom; stops sweep in, and the
+  loop's stations are big pictures that light as the creature passes.
+  `cast-scene` takes a round `window` (a set seen small as an inset), and
+  characters gain a `blissful` expression. `place: "hall"` is a
   lecture hall scratching in a wave, with big foreground people the camera
   tracks to one by one.
   One 2D painter draws it in both renderers.

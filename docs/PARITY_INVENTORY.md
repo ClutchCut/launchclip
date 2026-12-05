@@ -14,7 +14,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 - 181 modules: 181 in both renderers, 179 with a per-module fixture, 2 allowlisted, 174 with every fixture at 0.97, 129 drawn in portrait and landscape.
 - 332 named variants on 102 modules: 0 with no fixture.
 - 288 other capabilities in 16 families: 286 drawn by at least one parity check, 2 allowlisted, 0 by none.
-- 914 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
+- 917 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
 
 ## Lowered thresholds
 
@@ -218,11 +218,11 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | drop-grid | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | live-counter | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | live-bars | yes | yes | 2 | yes | yes | 0.97 |  |  |
-| ui-scene | yes | yes | 6 | yes | yes | 0.97 |  |  |
+| ui-scene | yes | yes | 7 | yes | yes | 0.97 |  |  |
 | item-list | yes | yes | 8 | yes | yes | 0.97 |  |  |
 | audio-visualizer | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | page-scroll | yes | yes | 2 | yes | yes | 0.97 |  |  |
-| cast-scene | yes | yes | 34 | yes | yes | 0.97 |  |  |
+| cast-scene | yes | yes | 36 | yes | yes | 0.97 |  |  |
 | character-cameo | yes | yes | 2 | yes | **no** | 0.97 |  |  |
 | sprite-scene | yes | yes | **0** |  |  |  |  | allowlisted: owned by the character and sprite work |
 | world | yes | yes | 11 | yes | yes | 0.97 |  |  |
@@ -556,7 +556,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Id | Parity checks that draw it |
 |---|---|
 | Abril Fatface | background:fonts-bodoni-moda |
-| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 807 more |
+| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 810 more |
 | Archivo Black | background:fonts-archivo-black |
 | Bangers | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 5 more |
 | Bebas Neue | background:fonts-archivo-black |
@@ -573,7 +573,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Instrument Serif | background:fonts-fraunces |
 | Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 15 more |
 | Inter Tight | background:fonts-montserrat |
-| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 827 more |
+| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 830 more |
 | Krona One | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one |
 | Lexend | background:fonts-fraunces |
 | Manrope | background:fonts-manrope |
@@ -587,7 +587,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Share Tech Mono | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one and 1 more |
 | Silkscreen | background:fonts-krona-one |
 | Sora | background:fonts-manrope |
-| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 803 more |
+| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 806 more |
 | Space Mono | background:fonts-montserrat |
 | STIX Two Math | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |
 | STIX Two Text | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |

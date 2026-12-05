@@ -111,7 +111,7 @@ function lcBAmbient(plan, t) {
 
 function lcBStopped(plan, t) {
   let v = 0;
-  for (const s of plan.stops || []) v = Math.max(v, lcBSmooth(s.t, s.t + 0.25, t) * (1 - lcBSmooth(s.out, s.out + 0.3, t)));
+  for (const s of plan.stops || []) if (t >= s.t) v = Math.max(v, 1 - lcBSmooth(s.out, s.out + 0.3, t));
   return v;
 }
 
@@ -639,8 +639,13 @@ function lcBIcon(ctx, kind, x, y, r, on) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 0.75, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff4b3e'; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
   } else if (kind === 'scratch') {
-    ctx.strokeStyle = '#ffb199'; ctx.lineWidth = r * 0.13;
-    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(-r * 0.45 + i * r * 0.28, -r * 0.45); ctx.quadraticCurveTo(i * r * 0.28 + r * 0.05, 0, r * 0.4 + i * r * 0.28, r * 0.45); ctx.stroke(); }
+    // Three fingertips, nails down, tilted as they rake.
+    ctx.rotate(-0.35);
+    for (let i = -1; i <= 1; i++) {
+      const fx = i * r * 0.26, fw = r * 0.22, top = -r * 0.6 + Math.abs(i) * r * 0.08, bot = r * 0.42;
+      ctx.fillStyle = '#f2a990'; ctx.beginPath(); ctx.moveTo(fx - fw / 2, top); ctx.lineTo(fx + fw / 2, top); ctx.lineTo(fx + fw / 2, bot - fw / 2); ctx.arc(fx, bot - fw / 2, fw / 2, 0, Math.PI); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fde8de'; ctx.beginPath(); ctx.ellipse(fx, bot - fw * 0.55, fw * 0.36, fw * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+    }
   } else if (kind === 'pain') {
     ctx.fillStyle = '#ffffff'; ctx.beginPath();
     for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? r * 0.25 : r * 0.58; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -655,34 +660,40 @@ function lcBIcon(ctx, kind, x, y, r, on) {
 function lcBLoop(ctx, G, plan, t) {
   const L = plan.loop;
   if (!L || t < L.t || t > L.out + 0.4) return;
-  const cx = G.spine[0], cy = G.spine[1], R = L.r;
+  const cx = G.spine[0], cy = G.spine[1], R = L.r, a0 = -Math.PI / 4, k = R / 360;
   const fade = 1 - lcBEase((t - L.out) / 0.4), draw = lcBEase((t - L.t) / 0.5);
   ctx.globalAlpha = fade;
+  // A dark disc inside the ring quiets the switchboard so the loop reads first.
+  ctx.fillStyle = 'rgba(4,34,40,' + (0.55 * draw) + ')'; ctx.beginPath(); ctx.arc(cx, cy, R + 30, 0, Math.PI * 2); ctx.fill();
   // The ring draws on, then a traveller goes round it once, clockwise from the top.
-  ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(214,255,250,0.28)';
-  ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * draw); ctx.stroke();
+  ctx.lineWidth = 22 * k; ctx.strokeStyle = 'rgba(214,255,250,0.28)';
+  ctx.beginPath(); ctx.arc(cx, cy, R, a0, a0 + Math.PI * 2 * draw); ctx.stroke();
   const go = lcBClamp((t - L.t - 0.4) / (L.dur - 0.4));
-  const round = lcBEase(go), head = -Math.PI / 2 + Math.PI * 2 * round;
+  const round = go, head = a0 + Math.PI * 2 * round;
   if (go > 0) {
-    ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(255,214,196,0.9)'; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(cx, cy, R, Math.max(-Math.PI / 2, head - 0.9), head); ctx.stroke();
+    ctx.lineWidth = 22 * k; ctx.strokeStyle = 'rgba(255,214,196,0.9)'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy, R, Math.max(a0, head - 0.9), head); ctx.stroke();
   }
   for (let i = 0; i < 4; i++) {
-    const a = -Math.PI / 2 + (i + 0.5) * Math.PI / 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+    const a = a0 + (i + 0.5) * Math.PI / 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI);
     ctx.fillStyle = 'rgba(214,255,250,' + (0.5 * draw) + ')';
-    ctx.beginPath(); ctx.moveTo(-14, -24); ctx.lineTo(16, 0); ctx.lineTo(-14, 24); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-14 * k, -24 * k); ctx.lineTo(16 * k, 0); ctx.lineTo(-14 * k, 24 * k); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
   const kinds = ['itch', 'scratch', 'pain', 'calm'];
   for (let i = 0; i < 4; i++) {
-    const a = -Math.PI / 2 + i * Math.PI / 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+    const a = a0 + i * Math.PI / 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
     const reach = i === 0 ? 1 : i / 4, passed = go > 0 && round >= reach - 0.002;
     const at = L.t + 0.4 + (L.dur - 0.4) * reach;
     const bump = Math.exp(-Math.pow((t - at) / 0.18, 2));
     const pop = lcBBack((t - L.t - i * 0.12) / 0.4);
     if (pop <= 0.01) continue;
-    lcBIcon(ctx, kinds[i], x, y, 82 * pop * (1 + bump * 0.22), passed || (i === 0 && go > 0) ? 1 : 0.25);
+    const ir = 82 * k * pop * (1 + bump * 0.22);
+    // Lit as the traveller reaches it: a ring bursts out from the station.
+    const since = t - at;
+    if (since > 0 && since < 0.5) { ctx.save(); ctx.globalAlpha = fade * (1 - since / 0.5); ctx.strokeStyle = '#fff3e6'; ctx.lineWidth = 10 * k; ctx.beginPath(); ctx.arc(x, y, ir * (1.1 + since * 1.6), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    lcBIcon(ctx, kinds[i], x, y, ir, passed || (i === 0 && go > 0) ? 1 : 0.25);
   }
   if (go > 0 && go < 1 && !L.rider) {
     const x = cx + Math.cos(head) * R, y = cy + Math.sin(head) * R;
@@ -746,7 +757,7 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
     };
     const shut = (cx, up) => { ctx.beginPath(); if (up) ctx.arc(cx, ey + er * 0.4, er * 0.8, Math.PI * 1.15, Math.PI * 1.85); else ctx.arc(cx, ey - er * 0.3, er * 0.8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); };
     if (mood === 'sleep') { shut(-ex, false); shut(ex, false); }
-    else if (mood === 'peek') { shut(-ex, false); open(ex, false); }
+    else if (mood === 'peek') { shut(-ex, false); open(ex, true); }
     else if (mood === 'delight') { shut(-ex, true); shut(ex, true); }
     else if (mood === 'startled') { open(-ex, true); open(ex, true); }
     else {
@@ -809,7 +820,7 @@ function lcBSignal(ctx, x, y, sig, level, ta, z, t, out) {
     let mood = 'happy';
     for (const m of sig.mood || []) if (t >= m.t) mood = m.v;
     // About 85 px across at zoom 1, bigger on close framings so the face reads on a phone.
-    const r = Math.max((16 + 26 * c) * sig.size * Math.max(1, Math.min(1.5, z)), m * sig.minPx / 2) * (level > 1 ? 1 + 0.25 * Math.min(1, level - 1) : 1);
+    const r = Math.max((16 + 26 * c) * sig.size * Math.max(1, Math.min(2.2, z)), m * sig.minPx / 2) * (level > 1 ? 1 + 0.25 * Math.min(1, level - 1) : 1);
     ctx.save(); ctx.globalAlpha = Math.min(1, level / 0.12);
     lcItchCritter(ctx, x, y, r, mood, ta + sig.phase, c, level);
     ctx.restore();
@@ -835,10 +846,10 @@ function lcBSignal(ctx, x, y, sig, level, ta, z, t, out) {
 function lcBRider(G, plan, sig, t, p) {
   const L = plan.loop;
   if (!L || L.rider !== sig.id || t < L.t || t > L.t + L.dur + 0.4) return p;
-  const cx = G.spine[0], cy = G.spine[1], top = [cx, cy - L.r];
+  const cx = G.spine[0], cy = G.spine[1], a0 = -Math.PI / 4, top = [cx + Math.cos(a0) * L.r, cy + Math.sin(a0) * L.r];
   if (t < L.t + 0.4) { const s = lcBEase((t - L.t) / 0.4); return [p[0] + (top[0] - p[0]) * s, p[1] + (top[1] - p[1]) * s]; }
   if (t > L.t + L.dur) { const s = lcBEase((t - L.t - L.dur) / 0.4); return [top[0] + (p[0] - top[0]) * s, top[1] + (p[1] - top[1]) * s]; }
-  const a = -Math.PI / 2 + Math.PI * 2 * lcBEase((t - L.t - 0.4) / (L.dur - 0.4));
+  const a = a0 + Math.PI * 2 * lcBClamp((t - L.t - 0.4) / (L.dur - 0.4));
   return [cx + Math.cos(a) * L.r, cy + Math.sin(a) * L.r];
 }
 
@@ -1087,10 +1098,15 @@ function paintBody(ctx, plan, t) {
   if (cam.z > 0.12 || !cam.out) lcBInside(ctx, G, plan, t, ta, cam);
   const stop = lcBStopped(plan, t);
   if (stop > 0.01) {
+    // The grey sweeps across left to right in 0.3 s, a bright edge leading it, so the stop reads as meant.
+    let sweep = 1;
+    for (const s of plan.stops || []) if (t >= s.t && t <= s.out) sweep = lcBEase((t - s.t) / 0.3);
+    const w = plan.width * sweep;
     ctx.globalCompositeOperation = 'saturation';
-    ctx.fillStyle = 'rgba(128,128,128,' + (0.7 * stop) + ')'; ctx.fillRect(0, 0, plan.width, plan.height);
+    ctx.fillStyle = 'rgba(128,128,128,' + (0.7 * stop) + ')'; ctx.fillRect(0, 0, w, plan.height);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(6,20,26,' + (0.25 * stop) + ')'; ctx.fillRect(0, 0, plan.width, plan.height);
+    ctx.fillStyle = 'rgba(6,20,26,' + (0.25 * stop) + ')'; ctx.fillRect(0, 0, w, plan.height);
+    if (sweep < 1) { ctx.fillStyle = 'rgba(235,250,255,0.85)'; ctx.fillRect(w - 10, 0, 10, plan.height); }
   }
   lcBSignals(ctx, G, plan, t, ta, cam, false);
   lcBSurface(ctx, G, plan, cam);
