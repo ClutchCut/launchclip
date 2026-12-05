@@ -44,7 +44,7 @@ export const POSES = Object.freeze(['stand', 'point', 'wave', 'slump', 'type', '
   'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self', 'scratch-ankle', 'scratch-arm', 'scratch-sneak', 'show-arm', 'laugh']);
 // The first seven shipped with the rig; the rest let a character act a story.
 export const EXPRESSIONS = Object.freeze(['neutral', 'happy', 'delighted', 'frustrated', 'confused', 'surprised', 'focused',
-  'sad', 'crying', 'worried', 'scared', 'angry', 'deadpan', 'side-eye', 'smirk', 'sheepish', 'in-love', 'excited', 'laughing', 'wink', 'thinking']);
+  'sad', 'crying', 'worried', 'scared', 'angry', 'deadpan', 'side-eye', 'smirk', 'sheepish', 'in-love', 'excited', 'laughing', 'wink', 'thinking', 'blissful']);
 
 const PARAM_KEYS = ['build', 'height', 'age', 'skin', 'hair', 'outfit', 'accessories', 'headwear', 'mobility', 'flaw', 'colors'];
 
@@ -326,7 +326,9 @@ export const EXPRESSION_TABLE = Object.freeze({
   excited: {eyes: 'sparkle', brows: [{lift: 16, tilt: -6}, {lift: 16, tilt: -6}], mouth: {closed: 'beam', open: 'laugh'}, blush: true},
   laughing: {eyes: 'chevron', brows: [{lift: 10, tilt: -4}, {lift: 10, tilt: -4}], mouth: {closed: 'laugh', open: 'laugh'}, blush: true},
   wink: {eyes: 'wink', brows: [{lift: 6, tilt: -4}, {lift: -2, tilt: 4}], mouth: {closed: 'smile', open: 'grin'}, blush: true},
-  thinking: {eyes: 'up', brows: [{lift: 12, tilt: -8}, {lift: -2, tilt: 6}], mouth: {closed: 'pucker', open: 'side'}}
+  thinking: {eyes: 'up', brows: [{lift: 12, tilt: -8}, {lift: -2, tilt: 6}], mouth: {closed: 'pucker', open: 'side'}},
+  // Melting: eyes shut, brows up and soft, a loose smile.
+  blissful: {eyes: 'shut', brows: [{lift: 14, tilt: -12}, {lift: 14, tilt: -12}], mouth: {closed: 'smile', open: 'grin'}, blush: true}
 });
 
 export function expressionParts(name) {
