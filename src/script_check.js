@@ -53,6 +53,9 @@
 //                     options in the script with no points declared at all
 //   mean-sentence, choppy, reading-grade, additive-transitions, brand-first,
 //   superlative, numbers-per-sentence, number-precision, hook-payoff,
+//   qualifiers (two or more research caveats in a short video: say it once), steps-per-sentence
+//   (two links in one sentence), connectives (more than four a short script), framing-threads
+//   (two or more framing devices: a cast person, a bet, a verdict, a callback),
 //   wpm-band, no-brief, no-duration, hedge (one hedge in a short video; a hedge the brief uses is
 //   the source's own qualifier and is not counted), reads-long (at the pace's rate, or --wpm, plus
 //   the lines' pauses, the script runs past the duration)
@@ -134,6 +137,17 @@ const HEDGE_UNDER = /\b(?:under|less than|below|up to|at most|fewer than)\s*$/i;
 // Hedges a short video should not lean on: they soften a specific into nothing.
 const HEDGE = /\b(?:can help|may help|might help|could help|may need|might need|may want to|might want to|may be (?:worth|able)|might be worth|can sometimes|may sometimes|could potentially|potentially|possibly|arguably|in some cases|it depends|to some extent|somewhat|kind of|sort of|more or less)\b/gi;
 // Broad summaries where a number, name or date would land ("a while back" → "45 days ago").
+// Research caveats ("in mice", "scientists think"): a source may require one, but said in every line they bury the story.
+const QUALIFIER = /\b(?:mice|mouse|rats?|(?:scientists|researchers|experts) (?:think|believe|suspect)|stud(?:y|ies) (?:suggests?|shows?)|in (?:one|a) (?:small )?study|seems? to|probably)\b/gi;
+// Words that make a sentence argue: a few a script; two in one sentence chain steps.
+const CONNECTIVE = /(?:^|[,;]\s*)so\b|\b(?:because|therefore|though|although|which means|that means|but|then)\b/gi;
+// Framing devices: one carries a script; a stack (a cast person, a bet, a verdict, a callback) splits it.
+const FRAMES = [
+  ["a cast person", /\byour (?:sister|brother|mum|mom|dad|mother|father|partner|friend|boss|kid|son|daughter|wife|husband|gran|nan|flatmate|roommate)\b/i],
+  ["a bet", /\b(?:bet|wager|give me (?:till|until|to) the end|i'll (?:have|get|make) (?:her|him|them|you))\b/i],
+  ["a verdict", /\b(?:half|partly|both) right\b|\b(?:you were|she was|he was|they were|she's|he's|you're) (?:right|wrong)\b/i],
+  ["a callback", /\b(?:send|show|tell) (?:this|it) to (?:her|him|them)\b/i]
+];
 const VAGUE = /\b(?:a while (?:back|ago)|some time ago|the other day|recently|a lot of (?:time|money|people|work)|lots of (?:time|money|people)|a ton of|tons of|so much (?:time|money)|many people|most people|a big (?:account|company|client|budget)|a huge (?:amount|number))\b/gi;
 
 const OPENER_FILLER = /^(?:hi|hello|hey|hiya|howdy|yo|what'?s up|welcome(?: back)?|good (?:morning|afternoon|evening)|greetings|ladies and gentlemen|in (?:this|today'?s) (?:video|episode|clip|tutorial)|today,? (?:we|i)(?:'re| are|'m| am|'ll| will) (?:going to|gonna|talk|look|show|cover)|so,|okay,|ok,|alright,|all right,|um+\b|uh+\b|let'?s (?:get started|dive in|jump in|talk about)|before we (?:start|begin|get started)|my name is|don'?t forget to)(?![a-z])/i;
@@ -414,6 +428,19 @@ export function checkScript(input = {}) {
     const hedges = [...narration.matchAll(HEDGE)].filter((match) => !briefLower.includes(match[0].toLowerCase()));
     if (hedges.length >= 2) add(errors, "hedging", `${hedges.length} hedges (${[...new Set(hedges.map((match) => `"${match[0].toLowerCase()}"`))].join(", ")}) soften the specifics.`, "Say it firmly: the number, the name, the rule and the consequence the brief gives. Where the brief has no figure, stay qualitative but firm; never invent one.", spanOf(sentenceAt(sentences, hedges[1].index)));
     else if (hedges.length === 1) add(warnings, "hedge", `"${hedges[0][0]}" hedges.`, "Say it firmly, with the specific the brief gives.", spanOf(sentenceAt(sentences, hedges[0].index)));
+    // Plain sentences: one caveat for the script, one step a sentence, a few connectives, one framing thread.
+    const qualifiers = [...narration.matchAll(QUALIFIER)];
+    if (qualifiers.length >= 2) add(warnings, "qualifiers", `${qualifiers.length} research caveats (${[...new Set(qualifiers.map((match) => `"${match[0].toLowerCase()}"`))].join(", ")}).`, "Say the caveat once, grouped where it applies (one line that marks which facts come from mice), or keep only the facts that need none.", spanOf(sentenceAt(sentences, qualifiers[1].index)));
+    let connectives = 0;
+    for (const sentence of sentences) {
+      const links = [...sentence.text.matchAll(CONNECTIVE)].length;
+      connectives += links;
+      // ", and" joining a second clause is a step too, but only inside a sentence.
+      if (links + (sentence.text.match(/,\s*and\b/gi) ?? []).length >= 2) add(warnings, "steps-per-sentence", `Sentence ${sentence.index + 1} chains steps ("${sentence.text}").`, "One step or one idea a sentence: split it, or cut a step.", spanOf(sentence));
+    }
+    if (connectives > 4) add(warnings, "connectives", `${connectives} connectives ("because", "so", "but", "though", "then") make the lines argue.`, "Each beat changes what the next means, but say it with a concrete picture or a short plain sentence; a few connectives a script at most.");
+    const frames = FRAMES.filter(([, pattern]) => pattern.test(narration)).map(([name]) => name);
+    if (frames.length >= 2) add(warnings, "framing-threads", `${frames.length} framing threads (${frames.join(", ")}).`, "Keep one framing device and let the facts carry the rest.");
     if (duration != null && duration >= 30 && sentences.length >= 6) {
       // Where each belongs, for the writer to judge by ear: no wording is checked, so no set phrase is rewarded.
       const share = (sentence) => sentence.wordStart / Math.max(1, words);
@@ -422,7 +449,7 @@ export function checkScript(input = {}) {
         return inside.length ? `sentences ${inside[0].index + 1}–${inside[inside.length - 1].index + 1}` : `sentence ${sentences.length}`;
       };
       add(notes, "promise", `In the first 30% (${window(0, 0.3)}): does a line promise something the viewer gets later, and is it paid before the end?`, "Any wording that belongs to this subject; a set phrase is the weakest way.");
-      add(notes, "turn", `Between 30% and 85% (${window(0.3, 0.85)}): does one line change what the lines before it mean?`, "A plain line the facts have earned, not a stock reframe.");
+      add(notes, "turn", `Between 30% and 85% (${window(0.3, 0.85)}): does one line change what the lines before it mean, and raise what is at stake (it matters more, or to more people)?`, "A plain line the facts have earned, not a stock reframe or only a cleverer step.");
       add(notes, "new-question", `Between 50% and 80% (${window(0.5, 0.8)}): is there a new reason to stay before the last one closes?`, "A new stake, a surprise or a question; whichever this script needs.");
     }
   }
@@ -444,7 +471,7 @@ export function checkScript(input = {}) {
     const additive = sentences.slice(1).map((sentence) => ADDITIVE_START.test(sentence.text));
     const share = additive.filter(Boolean).length / additive.length;
     const run = additive.some((value, index) => value && additive[index + 1] && additive[index + 2]);
-    if (share > 1 / 3 || run) add(warnings, "additive-transitions", `${additive.filter(Boolean).length} of ${additive.length} sentences start with "and"/"also"${run ? ", three in a row" : ""} (heuristic).`, "Link beats with \"but\", \"so\" or \"because\" so each one causes or turns the next.");
+    if (share > 1 / 3 || run) add(warnings, "additive-transitions", `${additive.filter(Boolean).length} of ${additive.length} sentences start with "and"/"also"${run ? ", three in a row" : ""} (heuristic).`, "Let each sentence change what the next means: a new picture, a turn or a consequence, not one more item.");
   }
 
   // --- Awareness (soft): no brand in the first sentence for cold audiences.

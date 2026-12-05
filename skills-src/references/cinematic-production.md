@@ -41,7 +41,9 @@ Before the concepts, find a fresh angle, then pick the structure (details in
    `{angle, differs}` objects that differ from each other in who it happens
    to, where and what they want), `chosen` (the index, 0-2) and `feeling`
    for the chosen angle (script-formats.md, step 0). Spread the five
-   concepts across the angles, not five takes on the obvious one.
+   concepts across the angles, not five takes on the obvious one. With a
+   reference, read its beats first: the angle fits them, and its beats
+   replace the skeleton.
 2. **Skeleton.** Run `launchclip skeletons choose "<brief>" --medium
    motion|character|footage|demo --aspect <ratio> --duration <s>`. When a
    library skeleton fits, every concept is built on its beats, key shot and

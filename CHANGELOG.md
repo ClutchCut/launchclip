@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Scripts follow the reference's beats
+
+- With a reference, its beats drive the script: the angle and the feeling are
+  chosen to fit them, the opening follows its hook kind, and each sentence
+  records the reference beat it fills (`reference_beat` in make's script).
+- The opening is picked by hook kind; a scenario is one kind, never the
+  default. Beats are said as plain pictures, not chained "because/so" clauses.
+- `script check` warns `qualifiers` (two or more research caveats),
+  `steps-per-sentence`, `connectives` (more than four) and `framing-threads`
+  in a short script; the turn note and the critic ask whether the stakes rise.
+
 ### Body world
 
 - **`body-world`**: a catalogue module for health explainers, the inside of

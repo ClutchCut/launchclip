@@ -124,7 +124,10 @@ test("the plan and rule lines carry the format, goal, awareness, budget and the 
   assert.match(text, /4\. rehook — Pattern interrupt/);
   const rules = scriptRuleLines(plan).join("\n");
   assert.match(rules, /mostly 10–20 words/);
-  assert.match(rules, /"but", "so" or "therefore", never "and then"/);
+  assert.match(rules, /A few connectives a script at most/);
+  assert.match(rules, /A scenario is one kind among them, never the default/);
+  assert.match(rules, /the stakes rise there/);
+  assert.doesNotMatch(rules, /"but", "so" or "therefore"/);
   assert.match(rules, /4 in 10/);
   assert.match(rules, /Never invent facts/);
   assert.match(scriptRuleLines(chooseScriptPlan({ prompt: "How tides work", duration: 90 })).join("\n"), /mean at about 15 words/);

@@ -75,10 +75,11 @@ export const SCRIPT_SCHEMA = Object.freeze({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["beat", "text"],
+        required: ["beat", "text", "reference_beat"],
         properties: {
           beat: { type: "string", description: "The beat id from the plan (hook, problem, cta, …)." },
-          text: { type: "string", description: "The exact narration sentences of this beat." }
+          text: { type: "string", description: "The exact narration sentences of this beat." },
+          reference_beat: { type: "string", description: "The reference beat these sentences fill (its role, as the rules list them); \"\" when there is no reference." }
         }
       }
     }
@@ -196,7 +197,8 @@ const ANGLE_LINES = [
   "- crowded: how this topic is usually done, in one sentence (the version the viewer has already scrolled past).",
   "- inventory: eight to twelve concrete things only this subject has (its place, its numbers, its constraint, the objects in its world), from the brief and the assets only.",
   "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. They differ from each other in who it happens to, where and what they want, not only in which fact leads; the first person and moment that come to mind are everyone's. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it.",
-  "- feeling: for the chosen angle, who it happens to and in what moment, what they feel at the start, the line where it turns and what they feel at the end. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten."
+  "- With a reference in the rules, its beats come first: choose the angles and the feeling to fit them, open with its hook kind, and split the beats so each entry fills one reference beat (reference_beat).",
+  "- feeling: for the chosen angle, who it happens to and in what moment, what they feel at the start, the line where it turns (the stakes rise there) and what they feel at the end. It plans the change, not the opening: open with the hook kind that fits (a bold claim, a curiosity gap, a personal stake, a contrast, a scenario); a scenario is never the default. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten."
 ];
 
 const TITLE_LINES = [
@@ -458,7 +460,7 @@ function parsePoints(value) {
 function parseBeats(value) {
   if (!Array.isArray(value)) return [];
   return value
-    .map((entry) => ({ beat: String(entry?.beat ?? "").trim().toLowerCase(), text: cleanNarration(entry?.text) }))
+    .map((entry) => ({ beat: String(entry?.beat ?? "").trim().toLowerCase(), text: cleanNarration(entry?.text), ...(String(entry?.reference_beat ?? "").trim() ? { reference_beat: String(entry.reference_beat).trim() } : {}) }))
     .filter((entry) => entry.beat && entry.text);
 }
 

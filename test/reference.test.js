@@ -39,9 +39,10 @@ test("a breakdown is made, waits for its analysis, and a model can fill it in", 
   assert.equal(filled.status, "ready");
   const checked = await runReferenceCommand("check", made.folder, {});
   assert.equal(checked.settings.pace, "calm");
-  // The angle step comes first, before the structure and the skeleton library.
+  // The reference's beats come first; the angle is chosen to fit them, and each sentence records its beat.
   assert.deepEqual(Object.keys(checked).slice(0, 4), ["action", "status", "id", "next"]);
-  assert.match(checked.next, /^First write ANGLE\.json.*\{angle, differs\}.*skeleton library .* after the angle/);
+  assert.match(checked.next, /^Read this reference's beats first.*reference beat each sentence fills.*ANGLE\.json.*\{angle, differs\}.*fit those beats/);
+  assert.ok(checked.rules.some((line) => /^- Write the script on these beats, in this order/.test(line)));
 });
 
 test("problems name each wrong part", () => {

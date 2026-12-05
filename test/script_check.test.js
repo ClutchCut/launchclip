@@ -423,3 +423,17 @@ test("cta: a share line as the ending is a call to action", () => {
   const script = "Save a thousand dollars at sixteen and never touch it. Every year, your interest earns its own interest. Send this to a friend who's sixteen.";
   assert.ok(!ids(check(script), "errors").includes("cta-missing"), formatScriptCheck(check(script)));
 });
+
+test("plain sentences: caveats, chained steps, connectives and framing threads warn in a short script", () => {
+  const ids = (narration) => checkScript({ narration, duration: 60, format: "short-form" }).warnings.map((item) => item.id);
+  const argued = ids("Stop scratching, says your sister. Give me till the end, and I'll have her scratching too. In mice, scratching left fewer germs on the skin. Then your nails make a small pain, so the spine carries pain instead, and the itch goes quiet. In mice, the itch comes back, and scientists think we're the same. Your sister's half right, though, because it made swelling worse. So send this to her.");
+  for (const id of ["qualifiers", "steps-per-sentence", "connectives", "framing-threads"]) assert.ok(argued.includes(id), id);
+  const plain = ids("Itching is older than you think. Snakes itch. Fish itch. A bite on your ankle wakes a slow nerve. The message crawls to your spine. Your nails make a small pain. The itch goes quiet for a moment. In mice, the calm brings the itch back.");
+  for (const id of ["qualifiers", "steps-per-sentence", "connectives", "framing-threads"]) assert.ok(!plain.includes(id), id);
+});
+
+test("the turn note asks whether the stakes rise", () => {
+  const narration = Array.from({ length: 8 }, (_, index) => `Line ${index + 1} names a small red bite on the ankle.`).join(" ");
+  const turn = checkScript({ narration, duration: 40, format: "short-form" }).notes.find((item) => item.id === "turn");
+  assert.match(turn.message, /what is at stake/);
+});

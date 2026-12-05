@@ -27,7 +27,7 @@ test("the script pass prompt is driven by the plan: format, skeleton, goal, awar
   assert.match(request.instructions, /Problem-aware/);
   assert.match(request.instructions, /about 75 words .*never more than 82/);
   assert.match(request.instructions, /12 words or fewer/);
-  assert.match(request.instructions, /never "and then"/);
+  assert.match(request.instructions, /A few connectives a script at most/);
   assert.match(request.instructions, /paid off in the final quarter/);
   assert.match(request.instructions, /one number per sentence/);
   assert.match(request.instructions, /grade 7/);
@@ -48,7 +48,7 @@ test("SCRIPT_SCHEMA keeps title and narration and adds title_options, beats and 
   assert.match(SCRIPT_SCHEMA.properties.call_to_action.description, /word for word as the narration ends on it/);
   assert.equal(SCRIPT_SCHEMA.properties.title.type, "string");
   assert.equal(SCRIPT_SCHEMA.properties.narration.type, "string");
-  assert.deepEqual(SCRIPT_SCHEMA.properties.beats.items.required, ["beat", "text"]);
+  assert.deepEqual(SCRIPT_SCHEMA.properties.beats.items.required, ["beat", "text", "reference_beat"]);
 });
 
 test("the script pass asks for points and stores them beside the narration (none when it lists nothing)", async () => {
