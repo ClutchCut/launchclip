@@ -4727,7 +4727,10 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   (`stand point wave slump type think cheer shrug walk sit look stretch`, and
   the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`,
   and the looping `scratch-ankle scratch-arm scratch-sneak`; scratch-sneak
-  sits up with the far hand scratching the shin, for an itch that keeps coming back)
+  sits up with the far hand scratching the shin, for an itch that keeps coming back;
+  `show-arm` holds the far forearm out across the body, bare and still, with
+  scratch-arm's far arm, so a cut to scratch-arm only brings the hand in; and
+  `laugh`, hands at the belly, the shoulders bouncing in a loop)
   as joint angles (a style's geometry may seat the legs and arms its own way:
   `sitLegs`, `sitArms`),
   and the named expressions (`neutral happy delighted frustrated confused
