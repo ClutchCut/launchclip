@@ -8,6 +8,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 ## Steps
 
+0. **Feeling and angle, written down first.** Before you open the skeleton library, write `ANGLE.json`: `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after}, `crowded` (how everyone tells this), `inventory` (eight to twelve concrete things only this subject has), three `angles` and the `chosen` one. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.
 1. **Format.** Use the user's words if they name one; otherwise: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; portrait and 90 s or less → `short-form`; "how/why it works" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product).
 2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.
 3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.
