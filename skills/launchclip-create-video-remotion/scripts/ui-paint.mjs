@@ -288,6 +288,17 @@ function uiChipHtml(ctx, o) {
   return '<div style="display:inline-block;white-space:nowrap;border-radius:999px;padding:' + uiN(size * 0.2) + 'px ' + uiN(size * 0.6) + 'px;font-family:' + (o.font === 'display' ? ctx.fonts.display : ctx.fonts.mono) + ';font-weight:' + (o.weight || 700) + ';font-size:' + size + 'px;background:' + bg + ';color:' + fg + ';' + ring + '">' + uiEsc(o.text) + '</div>';
 }
 
+/** A gradient def. stops: "#fff 0,#000 1 .5" (colour, offset, opacity); dir x, y, or [cx, cy, r] for a radial one. */
+function uiGrad(id, stops, dir) {
+  const list = stops.split(',').map(function (s) { const q = s.split(' '); return '<stop offset="' + q[1] + '" stop-color="' + q[0] + '"' + (q[2] ? ' stop-opacity="' + q[2] + '"' : '') + '/>'; }).join('');
+  if (Array.isArray(dir)) return '<radialGradient id="' + id + '" cx="' + dir[0] + '" cy="' + dir[1] + '" r="' + dir[2] + '">' + list + '</radialGradient>';
+  return '<linearGradient id="' + id + '" x2="' + (dir === 'y' ? 0 : 1) + '" y2="' + (dir === 'y' ? 1 : 0) + '">' + list + '</linearGradient>';
+}
+
+function uiSvgText(x, y, size, font, weight, fill, text, more) {
+  return '<text x="' + uiN(x) + '" y="' + uiN(y) + '" font-size="' + uiN(size) + '" font-family="' + font + '" font-weight="' + weight + '" fill="' + fill + '" ' + (more || '') + '>' + uiEsc(text) + '</text>';
+}
+
 function uiDots(c) { return '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#ff5f57"></span><span style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#febc2e"></span><span style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:14px;background:#28c840"></span>'; }
 
 /** A window's title bar: traffic lights, title, a muted subtitle and right-hand text. */
@@ -632,5 +643,5 @@ function uiStage(elements, t0, ctx) {
   return s;
 }
 
-export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiPoseAt, uiHang, uiSmear, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiDots, uiHeader, uiPanelStyle,
+export {uiRigAt, uiRigProject, uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiInOut, uiOutBack, uiHash, uiPad, uiEsc, uiN, uiEnter, uiExit, uiPoseAt, uiHang, uiSmear, uiFlash, uiStageView, uiStageProject, uiDepthAt, uiSurfaceRadius, uiShake, uiTyped, uiCaret, uiDiv, uiWave, uiTone, uiChipHtml, uiGrad, uiSvgText, uiDots, uiHeader, uiPanelStyle,
   uiHeadlineState, uiHeadlineLines, uiHeadlinePlain, uiCountText, uiHeadline, uiChip, uiWaveform, uiWindow, uiTimeline, uiLockCards, uiPropsAt, uiElementHtml, uiChildren, uiStage};

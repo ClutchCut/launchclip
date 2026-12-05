@@ -42,3 +42,23 @@ test("a prop draws an icon or an illustration, loads its images first, and refus
   assert.throws(() => resolve([prop({})]), /needs a name/);
   assert.throws(() => resolve([prop({ image: "https://x.test/a.png" })]), /assets\//);
 });
+
+test("the big drawings need their levels, and drive where they are told", () => {
+  const prop = (props) => ({ kind: "prop", rect: { x: 40, y: 440, width: 1000, height: 840 }, at: 0, enter: "cut", props });
+  const levels = ["1", "2", "3"].map((text) => ({ text }));
+  const drive = { name: "milestones", levels, travel: [{ at: 0, level: 0 }, { at: 1, level: 0 }, { at: 2, level: 2 }, { at: 3, level: 1 }] };
+  const model = resolve([prop(drive)]);
+  const sign = (t) => [...paint(model, t).matchAll(/font-size="([\d.]+)"[^>]*>(\d)</g)].sort((a, b) => b[1] - a[1])[0][2];
+  assert.deepEqual([sign(0.5), sign(2), sign(3)], ["1", "3", "2"]);
+  assert.throws(() => resolve([prop({ name: "milestones", levels })]), /travel/);
+  assert.throws(() => resolve([prop({ name: "burner" })]), /levels/);
+  assert.throws(() => resolve([prop({ name: "steps", levels: [{ text: "1", at: 1 }, { text: "2", at: 1 }] })]), /after the level before/);
+  assert.throws(() => resolve([prop({ name: "dial", levels: [{ text: "1", tone: '"><script>' }] })]), /tone/);
+});
+
+test("a token zooms to a part, and drops a struck one", () => {
+  const model = resolve([{ kind: "token", rect: { x: 100, y: 400, width: 800, height: 400 }, at: 0, props: { parts: [{ text: "i" }, { text: "7", dropAt: 1 }, { text: "U" }] }, beats: [{ at: 3, set: { focus: 2, zoom: 0.8, faint: 0 } }] }]);
+  assert.match(paint(model, 0.5), />7</);
+  assert.doesNotMatch(paint(model, 2.5), />7</);
+  assert.match(paint(model, 3.9), /scale\([2-9]/);
+});

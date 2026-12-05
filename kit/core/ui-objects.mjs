@@ -7,37 +7,28 @@
 // Props are checked, and icons and illustrations baked to markup, in
 // ui-object-props.mjs. Contract: docs/KIT_CONTRACTS.md, "UI scenes".
 
-import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiPoseAt} from './ui-paint.mjs';
+import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiGrad, uiSvgText, uiPoseAt} from './ui-paint.mjs';
+import {uiSteps, uiMilestones, uiDial, uiBurner, uiStopwatch, uiRender} from './ui-scenery.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
   return {post: uiPost, laptop: uiLaptop, prop: uiProp, token: uiToken, leader: uiLeader};
 }
 
-/** The drawings a prop or a post can show: name → {view [w, h], draw (p, t, ctx) → SVG}. */
+/** The drawings a prop or a post can show: name → {view [w, h], draw (p, t, ctx, at, count) → SVG}. */
 function uiArtTable() {
   return {
     crown: {view: [200, 160], draw: uiCrown}, 'wedding-cake': {view: [300, 430], draw: uiCake}, croissant: {view: [300, 190], draw: uiCroissant},
-    'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff}
+    'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff},
+    steps: {view: [1080, 904], draw: uiSteps}, milestones: {view: [1080, 904], draw: uiMilestones}, dial: {view: [1080, 904], draw: uiDial}, burner: {view: [1080, 904], draw: uiBurner}, stopwatch: {view: [600, 620], draw: uiStopwatch}, render: {view: [1000, 360], draw: uiRender}
   };
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 
-/** A gradient def. stops: "#fff 0,#000 1 .5" (colour, offset, opacity); dir x, y, or [cx, cy, r] for a radial one. */
-function uiGrad(id, stops, dir) {
-  const list = stops.split(',').map(function (s) { const q = s.split(' '); return '<stop offset="' + q[1] + '" stop-color="' + q[0] + '"' + (q[2] ? ' stop-opacity="' + q[2] + '"' : '') + '/>'; }).join('');
-  if (Array.isArray(dir)) return '<radialGradient id="' + id + '" cx="' + dir[0] + '" cy="' + dir[1] + '" r="' + dir[2] + '">' + list + '</radialGradient>';
-  return '<linearGradient id="' + id + '" x2="' + (dir === 'y' ? 0 : 1) + '" y2="' + (dir === 'y' ? 1 : 0) + '">' + list + '</linearGradient>';
-}
-
 function uiSvgBox(w, h, view, inner, align) {
   return '<svg style="position:absolute;left:0;top:0;overflow:visible;-webkit-font-smoothing:antialiased" width="' + uiN(w) + '" height="' + uiN(h) + '" viewBox="0 0 ' + view[0] + ' ' + view[1] + '" preserveAspectRatio="' + (align || 'xMidYMax meet') + '">' + inner + '</svg>';
-}
-
-function uiSvgText(x, y, size, font, weight, fill, text, more) {
-  return '<text x="' + uiN(x) + '" y="' + uiN(y) + '" font-size="' + uiN(size) + '" font-family="' + font + '" font-weight="' + weight + '" fill="' + fill + '" ' + (more || '') + '>' + uiEsc(text) + '</text>';
 }
 
 /**
@@ -330,7 +321,7 @@ function uiProp(el, t, ctx) {
   const p = el.props, w = el.rect.width, h = el.rect.height, art = uiArtTable()[p.name];
   let inner = '';
   if (p.image) inner = '<img src="' + uiEsc(ctx.asset(p.image)) + '" decoding="sync" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">';
-  else if (art) inner = uiSvgBox(w, h, art.view, art.draw(p, t, ctx, el.at));
+  else if (art) inner = uiSvgBox(w, h, art.view, art.draw(p, t, ctx, el.at, uiCount(el, t)));
   else if (p.icon) {
     const tone = uiTone(ctx.c, p.tone, 'accent'), id = 'lcoIc' + tone.slice(1);
     inner = uiSvgBox(w, h, [100, 100], '<defs>' + uiGrad(id, '#ffffff 0 .42,#ffffff .45 .04,#000000 1 .3', 'y') + '</defs><rect x="4" y="4" width="92" height="92" rx="20" fill="' + tone + '"/><rect x="4" y="4" width="92" height="92" rx="20" fill="url(#' + id + ')"/><rect x="5.2" y="5.2" width="89.6" height="89.6" rx="18.8" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/><g transform="translate(23 25) scale(2.25)" opacity=".35">' + p.icon.replace(/currentColor/g, '#000') + '</g><g transform="translate(23 23) scale(2.25)">' + p.icon.replace(/currentColor/g, '#fff') + '</g>');
@@ -420,35 +411,50 @@ function uiLaptop(el, t, ctx) {
 }
 
 /**
- * token: one line of text taken apart. {parts [{text, tone, label, at}], size, focus}.
- * A part takes its colour and underline at its `at` (the element's entrance by
- * default); a part without a tone stays plain. focus (a part's index, changed on
- * beats) dims the rest and hangs that part's label under it; null lets go.
+ * token: one line of text taken apart. {parts [{text, tone, label, at, dropAt}], size,
+ * focus, zoom, faint}. A part takes its colour and underline at its `at` (the element's
+ * entrance by default); a part without a tone stays plain; at dropAt it is struck out
+ * and falls away. focus (a part's index or several, changed on beats) dims the rest to
+ * faint (0.25) and hangs that part's label under it; null lets go. zoom (0-1) brings the
+ * camera in until the focused part is that share of the width.
  */
 function uiToken(el, t, ctx) {
   const p = el.props, parts = p.parts || [], w = el.rect.width, h = el.rect.height, beats = el.beats || [];
   const chars = parts.reduce(function (n, part) { return n + part.text.length; }, 0) || 1, adv = 0.6;
   const size = Math.min(p.size || 999, w / (chars * adv), h * 0.48), x0 = (w - chars * adv * size) / 2, base = size * 0.93;
-  // The focus now, the one before it, and how far the change has come.
-  let now = (el.first || p).focus, was = null, since = el.at;
-  for (let i = 0; i < beats.length && beats[i].at <= t; i++) if (beats[i].set.focus !== undefined) { was = now; now = beats[i].set.focus; since = beats[i].at; }
-  const turn = uiOutCubic(uiP(t, since, 0.22));
-  const lit = function (focus, i) { return focus === undefined || focus === null || focus === i ? 1 : 0.25; };
+  // The view now, the one before it, and how far the change has come.
+  let now = el.first || p, was = now, since = el.at;
+  for (let i = 0; i < beats.length && beats[i].at <= t; i++) { const set = beats[i].set; if (set.focus !== undefined || set.zoom !== undefined || set.faint !== undefined) { was = now; now = Object.assign({}, now, set); since = beats[i].at; } }
+  const turn = uiOutCubic(uiP(t, since, 0.22)), dive = uiOutExpo(uiP(t, since, 0.5));
+  const has = function (view, i) { return Array.isArray(view.focus) ? view.focus.indexOf(i) >= 0 : view.focus === i; };
+  const lit = function (view, i) { return view.focus === undefined || view.focus === null || has(view, i) ? 1 : view.faint === undefined ? 0.25 : view.faint; };
+  // Where a view's camera is: [middle of what it looks at, how close].
+  const shot = function (view) {
+    let n = 0, a = chars, b = 0;
+    for (let i = 0; i < parts.length; i++) { if (view.zoom && has(view, i)) { a = Math.min(a, n); b = Math.max(b, n + parts[i].text.length); } n += parts[i].text.length; }
+    return b > a ? [x0 + (a + b) / 2 * adv * size, view.zoom * w / ((b - a) * adv * size)] : [w / 2, 1];
+  };
+  const from = shot(was), to = shot(now), close = Math.exp(uiLerp(Math.log(from[1]), Math.log(to[1]), dive)) * (to[1] > 1 ? 1 + 0.03 * Math.max(0, t - since) : 1), mid = uiLerp(from[0], to[0], dive);
   let s = '', n = 0;
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i], x = x0 + n * adv * size, pw = part.text.length * adv * size, at = part.at === undefined ? el.at : part.at;
     n += part.text.length;
     const tone = part.tone ? uiTone(ctx.c, part.tone) : '#ffffff', on = part.tone && t >= at, grow = uiOutExpo(uiP(t, at, 0.4)), flash = on ? 1 - uiP(t, at, 0.45) : 0;
     let g = uiSvgText(x, base, size, ctx.fonts.mono, 700, on ? tone : '#ffffff', part.text, 'xml:space="preserve" textLength="' + uiN(pw) + '" lengthAdjust="spacingAndGlyphs"');
-    if (on) g += '<rect x="' + uiN(x + size * 0.04) + '" y="' + uiN(size * 1.04) + '" width="' + uiN((pw - size * 0.08) * grow) + '" height="' + uiN(Math.max(3, size * 0.055)) + '" fill="' + tone + '"/>';
+    if (on && now.zoom === undefined) g += '<rect x="' + uiN(x + size * 0.04) + '" y="' + uiN(size * 1.04) + '" width="' + uiN((pw - size * 0.08) * grow) + '" height="' + uiN(Math.max(3, size * 0.055)) + '" fill="' + tone + '"/>';
     if (flash > 0 && part.at !== undefined) g += '<rect x="' + uiN(x - size * 0.05) + '" y="' + uiN(size * 0.02) + '" width="' + uiN(pw + size * 0.1) + '" height="' + uiN(size * 1.16) + '" rx="' + uiN(size * 0.1) + '" fill="' + tone + '" fill-opacity="' + uiN(flash * 0.16) + '" stroke="' + tone + '" stroke-opacity="' + uiN(flash * 0.8) + '" stroke-width="2"/>';
+    if (part.dropAt !== undefined && t >= part.dropAt) {
+      const cut = uiOutCubic(uiP(t, part.dropAt, 0.14)), fall = Math.max(0, t - part.dropAt - 0.3), gone = 1 - uiP(fall, 0.35, 0.2);
+      g = gone ? '<g transform="translate(0 ' + uiN(size * 9 * fall * fall) + ') rotate(' + uiN(70 * fall) + ' ' + uiN(x + pw / 2) + ' ' + uiN(size * 0.6) + ')" opacity="' + uiN(gone) + '">' + g + '<path d="M' + uiN(x - size * 0.06) + ' ' + uiN(size * 0.86) + ' l' + uiN((pw + size * 0.12) * cut) + ' ' + uiN(-size * 0.6 * cut) + '" stroke="' + ctx.c.alert + '" stroke-width="' + uiN(size * 0.12) + '" stroke-linecap="round"/></g>' : '';
+    }
     s += '<g opacity="' + uiN(uiLerp(lit(was, i), lit(now, i), turn)) + '">' + g + '</g>';
-    const label = part.label && (now === i ? turn : was === i ? 1 - turn : 0);
+    const label = part.label && (has(now, i) ? turn : has(was, i) ? 1 - turn : 0);
     if (label) {
-      const ls = Math.max(20, Math.min(30, size * 0.27)), half = part.label.length * ls * 0.39, mid = x + pw / 2, lx = uiClamp(mid, Math.min(w / 2, half), Math.max(w / 2, w - half)), y = size * 1.14;
-      s += '<g opacity="' + uiN(label) + '"><path d="M' + uiN(mid) + ' ' + uiN(y) + ' v' + uiN(size * 0.22 * label) + '" stroke="' + tone + '" stroke-width="2.5"/><circle cx="' + uiN(mid) + '" cy="' + uiN(y + size * 0.22 * label) + '" r="4.5" fill="' + tone + '"/>' + uiSvgText(lx, y + size * 0.22 + ls * 1.3, ls, ctx.fonts.body, 600, '#fff', part.label.toUpperCase(), 'text-anchor="middle" letter-spacing=".1em"') + '</g>';
+      const ls = Math.max(20, Math.min(30, size * 0.27)), half = part.label.length * ls * 0.39, mid2 = x + pw / 2, lx = uiClamp(mid2, Math.min(w / 2, half), Math.max(w / 2, w - half)), y = size * 1.14;
+      s += '<g opacity="' + uiN(label) + '"><path d="M' + uiN(mid2) + ' ' + uiN(y) + ' v' + uiN(size * 0.22 * label) + '" stroke="' + tone + '" stroke-width="2.5"/><circle cx="' + uiN(mid2) + '" cy="' + uiN(y + size * 0.22 * label) + '" r="4.5" fill="' + tone + '"/>' + uiSvgText(lx, y + size * 0.22 + ls * 1.3, ls, ctx.fonts.body, 600, '#fff', part.label.toUpperCase(), 'text-anchor="middle" letter-spacing=".1em"') + '</g>';
     }
   }
+  if (close !== 1) s = '<g transform="translate(' + uiN(w / 2) + ' ' + uiN(size * 0.6) + ') scale(' + close.toFixed(4) + ') translate(' + uiN(-mid) + ' ' + uiN(-size * 0.6) + ')">' + s + '</g>';
   return uiSvgBox(w, h, [w, h], s);
 }
 
@@ -471,4 +477,4 @@ function uiLeader(el, t, ctx) {
   return uiSvgBox(w, h, [w, h], s + uiSvgText(w / 2, p.sub ? h * 0.42 : h / 2 + size * 0.36, size, ctx.fonts.body, 600, '#fff', text, 'text-anchor="middle" letter-spacing=".1em"') + (p.sub ? uiSvgText(w / 2, h * 0.86, size * 0.88, ctx.fonts.body, 400, '#a5a5aa', p.sub, 'text-anchor="middle"') : ''));
 }
 
-export {uiObjectTable, uiArtTable, uiGrad, uiSvgBox, uiSvgText, uiCount, uiCountFormat, uiCountShort, uiWrapText, uiCrown, uiRose, uiLeaf, uiCake, uiCroissant, uiBusinessCard, uiPasser, uiShopFront, uiDropOff, uiProp, uiPostPicture, uiPost, uiLaptop, uiToken, uiLeader};
+export {uiObjectTable, uiArtTable, uiSvgBox, uiCount, uiCountFormat, uiCountShort, uiWrapText, uiCrown, uiRose, uiLeaf, uiCake, uiCroissant, uiBusinessCard, uiPasser, uiShopFront, uiDropOff, uiProp, uiPostPicture, uiPost, uiLaptop, uiToken, uiLeader};

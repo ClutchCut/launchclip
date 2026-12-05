@@ -2900,7 +2900,9 @@ a pure function of time, in both renderers.
   the number is (`uiCount`). The run is a `count` event that spans it. `prop`
   draws a `name` from `uiArtTable`, an editorial object or an icon (both baked
   to markup when the scene resolves, so the page carries no icon set), or an
-  `image`. `token` dims every part but `focus`. `leader` finds its `target` by
+  `image`. The stage-filling drawings (`steps`, `milestones`, `dial`, `burner`,
+  `stopwatch`, `render`) are in `kit/core/ui-scenery.mjs`; they share one
+  checked prop, `levels`. `token` dims every part but `focus`. `leader` finds its `target` by
   id and follows it as it moves. Images are asset paths: the view holds a
   hidden `<img>` of each so they load before the first frame, and Remotion
   passes the painter its resolver (`spec.asset`).
