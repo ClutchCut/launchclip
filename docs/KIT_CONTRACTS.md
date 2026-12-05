@@ -7815,7 +7815,9 @@ expect many seconds a frame. It adds:
 - `street` (`street-plan.mjs`, drawn by `world3d-street.mjs`): shops in the
   evening instead of the grid floor; `devices` may then be left out. A shop's name stands in letters that light one by one
   over a neon bar; the rest (the light inside, open tills, people pouring in, the
-  shutter, the dusk) are keys `{at, to, dur?}`. At distance 14.07, angle 0 and height 0 its
+  shutter, the dusk) are keys `{at, to, dur?}`. `crowd` gives people places to
+  walk to, and `dusk` runs from night (0) over a warm dusk (1) to a golden
+  afternoon (2). Seen whole (the camera on the shop's id), at angle 0 and height 0, its
   bar covers x 140–940, y 1000–1016 of a portrait frame: the bar of a `plate`.
 - `figures` (numbers, optionally on a column of light), `tokens` (badges and
   crowns that drop, hop and fall) and `light` cues.
