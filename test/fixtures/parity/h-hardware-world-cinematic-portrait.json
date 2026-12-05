@@ -54,8 +54,16 @@
               "at": 0.1,
               "sticker": "B-200",
               "screen": {
-                "text": "B",
-                "tone": "primary"
+                "tone": "primary",
+                "bar": [
+                  {
+                    "to": 0.25
+                  },
+                  {
+                    "at": 0.6,
+                    "to": 0.4
+                  }
+                ]
               }
             }
           ],
@@ -91,9 +99,9 @@
             },
             {
               "at": 2,
-              "on": "b.sticker",
+              "on": "b.bar",
               "travel": 0.5,
-              "height": 55
+              "height": 12
             },
             {
               "at": 3,
@@ -125,8 +133,26 @@
                 "rows": 6,
                 "at": 1
               }
-            ]
-          }
+            ],
+            "melon": {
+              "lanes": "slow",
+              "at": 2.6,
+              "dur": 0.5
+            }
+          },
+          "room": "table",
+          "plate": [
+            {
+              "at": 3.8,
+              "fadeIn": 0.1,
+              "bars": [
+                {
+                  "to": 0.25,
+                  "tone": "primary"
+                }
+              ]
+            }
+          ]
         }
       }
     ]
