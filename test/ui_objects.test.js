@@ -42,3 +42,17 @@ test("a prop draws an icon or an illustration, loads its images first, and refus
   assert.throws(() => resolve([prop({})]), /needs a name/);
   assert.throws(() => resolve([prop({ image: "https://x.test/a.png" })]), /assets\//);
 });
+
+test("a reading lights the bar under what is read, and its sticker falls off", () => {
+  const reading = (props) => resolve([{ kind: "reading", rect: { x: 140, y: 560, width: 800, height: 780 }, at: 0, enter: "cut", props: { line: 440, ...props } }]);
+  const views = [{ at: 0, text: "i7-U", rest: 0, fill: [0, 0.25], tone: "#4f8cff" }, { at: 1, text: "i7-U", lit: [1], tone: "#4f8cff" }, { at: 3.3, text: "i7-U", lit: [3], notes: [{ under: 3, text: "15 W" }] }];
+  const model = reading({ views, peel: { under: 1, at: 2 } });
+  assert.match(paint(model, 0.5), /<rect x="0" y="440" width="200" height="16"/);
+  assert.match(paint(model, 1.9), /<rect x="200" y="440" width="200" height="16"/);
+  assert.doesNotMatch(paint(model, 1.9), /perspective\(1600px\)/);
+  assert.match(paint(model, 2.5), /perspective\(1600px\)/);
+  assert.match(paint(model, 3.95), />15 W</);
+  assert.throws(() => reading({}), /views/);
+  assert.throws(() => reading({ views: [{ at: 0, text: "i7", lit: [2] }] }), /places of characters/);
+  assert.throws(() => reading({ views, peel: { under: 9, at: 2 } }), /under/);
+});

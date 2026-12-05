@@ -15,6 +15,7 @@
 import {timingRules} from './catalog-b-base.mjs';
 import {createHBase, mixColor, r2, rt, toneColor} from './catalog-h-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
+import {streetOf, streetShot} from './street-plan.mjs';
 import {WORLD_FALL, worldPortAt} from './world3d.mjs';
 
 const FORMS = Object.freeze({
@@ -212,6 +213,8 @@ function shotsOf(b, raw, world, figures, tokens) {
     if (on === 'wide') return {look: targetOf('wide', devices, []).map((v, i) => (i === 1 ? 1 : v)), dist: 8};
     if (shop && on === 'shop') return {look: [0, 0, -6], dist: 30, inside: true};
     if (shop && on === 'aisles') return {look: [0, 1, AISLES - 20], dist: 24, inside: true};
+    const front = streetShot(world.street, on);
+    if (front) return front;
     if (d && part === 'bar') return d.screen?.bar ? {look: barOf(d).pos, dist: 3.26} : check.fail(path, `device "${id}" has no bar on its screen`);
     if (d && part === 'sticker') return d.sticker ? {look: [r2(d.x + d.w * 0.32), d.h, r2(d.z + d.d * 0.27)], dist: 1.3} : check.fail(path, `device "${id}" has no sticker`);
     if (d) return {look: [d.x, d.form === 'laptop' ? 0.9 : d.h * 0.7, d.z], dist: 4.4};
@@ -442,7 +445,7 @@ function cameraOf(b, raw, devices, cables, cards) {
 function cinemaOf(b, p, devices) {
   const {check} = b, list = (key, max) => (p[key] === undefined ? [] : check.arr(p[key], `params.${key}`, 1, max));
   const lanes = lanesOf(b, list('lanes', 4), p.shop?.lists ? 4.6 : 2);
-  const shop = lanes.length || p.shop !== undefined ? shopOf(b, p.shop ?? {}, lanes) : undefined, world = {devices, lanes, shop};
+  const shop = lanes.length || p.shop !== undefined ? shopOf(b, p.shop ?? {}, lanes) : undefined, street = p.street === undefined ? undefined : streetOf(b, p.street), world = {devices, lanes, shop, street};
   const figures = list('figures', 16).map((f, i) => figureOf(b, f, i, world)), tokens = list('tokens', 6).map((k, i) => tokenOf(b, k, i, world, figures));
   const light = list('light', 12).map((c, i) => {
     const path = `params.light[${i}]`;
@@ -467,14 +470,14 @@ function cinemaOf(b, p, devices) {
       })};
   });
   const room = p.room === undefined ? {} : {room: check.oneOf(p.room, 'params.room', ['table'])};
-  return {finish: true, start: b.start, ...room, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), figures, tokens, light, camera};
+  return {finish: true, start: b.start, ...room, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), ...(street ? {street} : {}), figures, tokens, light, camera};
 }
 
 function worldResolve(params, ctx) {
-  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate'], required: ['devices']});
+  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street'], required: params?.street === undefined ? ['devices'] : []});
   const {check} = b, p = b.params;
   const ids = new Set();
-  const devices = check.arr(p.devices, 'params.devices', 1, SLOTS.length).map((raw, i) => deviceOf(b, raw, i, ids));
+  const devices = (p.devices === undefined ? [] : check.arr(p.devices, 'params.devices', 1, SLOTS.length)).map((raw, i) => deviceOf(b, raw, i, ids));
   const cables = (p.cables === undefined ? [] : check.arr(p.cables, 'params.cables', 0, 16)).map((raw, i) => cableOf(b, raw, i, devices));
   const junctions = [];
   (p.trunks === undefined ? [] : check.arr(p.trunks, 'params.trunks', 0, 4)).forEach((raw, i) => {
@@ -486,7 +489,7 @@ function worldResolve(params, ctx) {
   const cards = (p.cards === undefined ? [] : check.arr(p.cards, 'params.cards', 0, 6)).map((raw, i) => cardOf(b, raw, i, devices, ids));
   const finish = p.finish === undefined ? null : check.oneOf(p.finish, 'params.finish', ['cinematic']);
   const cinema = finish ? cinemaOf(b, p, devices) : {camera: cameraOf(b, p.camera, devices, cables, cards)};
-  if (!finish) for (const key of ['room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
+  if (!finish) for (const key of ['room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
 
   for (const d of devices) if (d.at >= b.start) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
   junctions.forEach((j, i) => b.events.push({id: `${b.id}-junction-${i}-land`, name: 'build', time: rt(j.at + WORLD_FALL), endTime: rt(j.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'}));
@@ -530,10 +533,11 @@ export const hardwareWorld = {
     cables: '[{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device\'s socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it',
     trunks: '[{to: [device id or {device, port?}] 1–8, kind?: legacy | live | primary | power, from?: left | right | front, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, split?: {x, z}}] up to 4: one thick cable runs in to a junction (dropped in front of the devices at at, or at split) and splits into a branch per device, each plugging in after the trunk lands (default kind primary)',
     cards: '[{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)',
-    finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); room, lanes, shop, figures, tokens, light and plate need it",
+    finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); room, lanes, shop, figures, tokens, light, plate and street need it",
     room: 'table: a wooden kitchen table at night instead of the grid floor; it warms with a screen\'s warm, and morning comes with its film (finish cinematic)',
     lanes: '[{id, count: integer 1–16, tone?, queue?: integer 1–10, opens?: seconds, step?: seconds, call?: seconds, speed?: [{at, to: 0–60}]}] up to 4: groups of checkouts side by side in a daylight shop inside the world, that open one by one (from opens, step apart) with goods on their belts and queues that move up as people are served; their numbers light up again one by one at call; speed is how fast they work (0: everything stands still)',
     shop: '{lights?: {at, dur?}, lists?: [{id, lanes, rows: integer 1–24, at, fill?, dur?}] up to 2, melon?: {lanes, lane?, at, dur?, wrong?}, errand?: {lanes, at}, dark?: {at, dur?}}: the lights bang on aisle by aisle; code lists beside the checkouts that fill row by row; a melon that rolls up to the scanner and stops at at, so everyone leans out to look, and the till turns red at wrong; someone on a long walk past the last aisle, with a progress bar at their feet that stays a quarter full (camera on errand keeps up with them); the lights going out',
+    street: '{shops: [{id, sign, x, width?, signWidth?, look?: old | new, tills?: integer 1–16, tone?, since?, sinceAt?, sinceOut?, house?, open?, rush?, shutter?, neon?, letters?, bar?, tags?, missing?, lamp?}] 1–6, dusk?, people?}: a street of shops in the evening, each with its name in lit letters over a neon bar, tills and people inside. Everything that changes is keys [{at, to, dur?}]: dusk the evening light, people how many pass by; per shop house the light inside, open how many tills are open, rush people pouring in, shutter 0–1 closed, neon the bar; letters [{at, on: letter indexes, to?, rest?, dur?}] lights letters of the name and bar [{at, from, to}] a stretch of the neon; tags [{letter, text ≤ 8, at, out?, size?}] small plates under letters; since a year on a board outside; missing {letter, back?, gone?} leaves the outline of one letter until someone puts it back; lamp {letter, reach?, light: keys} makes a letter light the pavement. The camera takes a shop id, or "id.2" for a letter',
     plate: '[{at: seconds, out?, fadeIn?, fadeOut?, swell?, bars: [{to: 0–1, tone, y?, at?, grow?, say?, out?, value?, label?, size?}] 1–3}] up to 4: a flat near-black plate over the world with progress bars in exact colours (the first has a track and is always there), to start or end on the same frame as another scene; swell thickens the first bar until it matches the one on a laptop the camera faces',
     figures: '[{id?, on | pin: [x, y] 0–1, text | to, from?, prefix?, suffix?, label?, tone?, size?, column?: height, at: seconds, dur?, even?, out?}] up to 16: big numbers or words standing on something (a device, lanes or list id) or pinned to the lens; to counts up (even: at a steady rate); column lifts it on a growing column of light',
     tokens: '[{id, kind: badge | crown, text?: string ≤ 4, tone?, size?, on, at: seconds, moves?: [{at, on: id or "floor"}], out?}] up to 6: small things that drop onto a device or a figure\'s column, hop to another, or tip off and fall to the floor',

@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MODULES } from "@launchclip/core/catalog-h.mjs";
+import { WORLD_RUNTIME, worldShotCamera } from "@launchclip/core/world3d.mjs";
+
+const brand = { colors: { bg: "#05070b", primary: "#4f8cff", accent: "#2fd0c8", ink: "#000000", paper: "#ffffff" }, fonts: {} };
+const SHOP = { id: "ours", sign: "ab-12", x: 3, missing: { letter: 1, back: 2 }, letters: [{ at: 1, on: [3], rest: 0.1 }], lamp: { letter: 4, light: [{ at: 1, to: 1 }] } };
+const resolve = (shop, camera = [{ at: 0, on: "ours" }, { at: 3, on: "ours.3", distance: 5 }]) =>
+  MODULES["hardware-world"].resolve({ finish: "cinematic", street: { shops: [{ ...SHOP, ...shop }] }, camera }, { id: "w", format: { width: 1080, height: 1920, fps: 30 }, start: 10, duration: 4, brand }).content.paint["w-world"];
+
+test("a street needs no devices, and its keys come out in film time, letter by letter", () => {
+  const plan = resolve({}), [shop] = plan.street.shops;
+  assert.deepEqual(plan.devices, []);
+  assert.deepEqual(shop.letters.map((keys) => keys.at(-1).v), [0.1, 0.1, 0.1, 1, 0.1]);
+  assert.equal(shop.letters[3].at(-1).t, 11);
+  assert.deepEqual(shop.missing, { i: 1, back: 12, gone: 14 });
+  // The camera lands facing the letter: the fourth of five, right of the middle of an 8-wide sign.
+  assert.equal(worldShotCamera(plan, 13).look[0], 4.6);
+  assert.match(WORLD_RUNTIME, /function lwStreet/);
+  assert.doesNotThrow(() => new Function("window", WORLD_RUNTIME));
+});
+
+test("a street refuses letters, shops and times that are not there", () => {
+  assert.throws(() => resolve({ missing: { letter: 5 } }), /missing\.letter/);
+  assert.throws(() => resolve({ letters: [{ at: 1, on: [9] }] }), /letters\[0\]\.on\[0\]/);
+  assert.throws(() => resolve({ house: [{ at: 9, to: 1 }] }), /house\[0\]\.at/);
+  assert.throws(() => resolve({}, [{ at: 0, on: "theirs" }, { at: 2, on: "ours" }]), /names nothing in the world/);
+});

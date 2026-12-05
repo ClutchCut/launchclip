@@ -56,6 +56,9 @@ function frozenFiles(): string[] {
   }
 }
 
+/** Settles when every font asked for so far has loaded, or failed. */
+export const fontsLoaded = () => Promise.all(started.values());
+
 function loadFace(key: string, face: Face, url: string) {
   if (started.has(key)) return;
   const handle = delayRender(`Loading font ${face.family} ${face.weight} ${face.style}`, { timeoutInMilliseconds: 60000 });

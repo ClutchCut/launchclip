@@ -8,10 +8,11 @@
 // ui-object-props.mjs. Contract: docs/KIT_CONTRACTS.md, "UI scenes".
 
 import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiPoseAt} from './ui-paint.mjs';
+import {uiReading} from './ui-scenery.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
-  return {post: uiPost, laptop: uiLaptop, prop: uiProp, token: uiToken, leader: uiLeader};
+  return {post: uiPost, laptop: uiLaptop, prop: uiProp, token: uiToken, leader: uiLeader, reading: uiReading};
 }
 
 /** The drawings a prop or a post can show: name → {view [w, h], draw (p, t, ctx) → SVG}. */

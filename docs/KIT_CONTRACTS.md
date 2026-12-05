@@ -2876,7 +2876,7 @@ a pure function of time, in both renderers.
   lock-cards, stack (`kit/core/ui-paint.mjs`); meter, terminal, results,
   card-wall, downloads, comment, marker-snap, frame-ruler, pad-grid,
   scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`);
-  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`).
+  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`); reading (`kit/core/ui-scenery.mjs`).
   Props are listed in the planning prompt's "Interface scenes" section.
 - **Host**: a code-drawn pixel mascot (a 22 × 17 cell sprite in the accent
   or `props.tone`, drawn as crisp SVG rects, no external art). Poses
@@ -2900,7 +2900,8 @@ a pure function of time, in both renderers.
   the number is (`uiCount`). The run is a `count` event that spans it. `prop`
   draws a `name` from `uiArtTable`, an editorial object or an icon (both baked
   to markup when the scene resolves, so the page carries no icon set), or an
-  `image`. `token` dims every part but `focus`. `leader` finds its `target` by
+  `image`. `token` dims every part but `focus`.
+  `reading` keeps one bar at `line` px down its rect and moves between `views` over it. `leader` finds its `target` by
   id and follows it as it moves. Images are asset paths: the view holds a
   hidden `<img>` of each so they load before the first frame, and Remotion
   passes the painter its resolver (`spec.asset`).
@@ -7809,6 +7810,11 @@ expect many seconds a frame. It adds:
   everything while everyone leans out to look, and an errand to a far aisle.
 - `plate`: a flat plate of progress bars over the world, drawn after the grade
   in exact colours, so a scene can start or end on another scene's frame.
+- `street` (`street-plan.mjs`, drawn by `world3d-street.mjs`): shops in the
+  evening instead of the grid floor; `devices` may then be left out. A shop's name stands in letters that light one by one
+  over a neon bar; the rest (the light inside, open tills, people pouring in, the
+  shutter, the dusk) are keys `{at, to, dur?}`. At distance 14.07, angle 0 and height 0 its
+  bar covers x 140–940, y 1000–1016 of a portrait frame: the bar of a `plate`.
 - `figures` (numbers, optionally on a column of light), `tokens` (badges and
   crowns that drop, hop and fall) and `light` cues.
 - A camera whose shots land at their `at` after `travel` seconds, with
