@@ -207,3 +207,11 @@ test("one ANGLE.json shape in every step, with angles that differ in who, where 
   }
   assert.equal(parseAngle({ crowded: "c", inventory: [], angles: [{ angle: "a", differs: "d" }, { angle: "b", differs: "e" }], chosen: 1 }).chosen, 1);
 });
+
+test("a word is spelled for the captions and respelled for the voice in audio.narration.pronunciation", async () => {
+  const { dialogueRequests } = await import("../src/voice/dialogue.js");
+  assert.match(scriptRuleLines(null).join("\n"), /audio\.narration\.pronunciation/);
+  // The respelling reaches the voice line by line too; the line's text (the captions) is unchanged.
+  const [request] = dialogueRequests({ audio: { narration: { pronunciation: { staph: "staff" }, lines: [{ text: "Fewer staph bacteria." }] } } }).map((entry) => entry.request);
+  assert.deepEqual([request.text, request.pronunciation], ["Fewer staph bacteria.", { staph: "staff" }]);
+});

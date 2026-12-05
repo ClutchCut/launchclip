@@ -502,6 +502,7 @@ export function scriptRuleLines(plan = null) {
     'Close every question you open. The hook\'s promise is paid off in the final quarter, before the call to action.',
     `${sentences.rule} Hard maximum ${sentences.hard} words a sentence.`,
     'Write for the ear: contractions, "you", subject-verb-object order, no parentheses. Spell symbols as spoken ("per cent", not "%").',
+    'Spell for the captions, respell for the voice: the script\'s text is what the captions show, so write every word correctly ("staph", never "staff"). When the voice says one wrong, add it to `audio.narration.pronunciation` (`{"staph": "staff"}`; `pronunciation.json` for make): the voice says the respelling and the captions keep the text.',
     'Simplify spoken numbers ("4 in 10", not "43.7%") and keep to one number per sentence; the exact figure can go on screen.',
     'Plain words: about grade 7 or below for consumers and cold audiences (a 16-year-old who has never met the subject follows every line), grade 9 or below for business and technical buyers; define any harder word in the same line.',
     'Exactly one call to action, worded the same when spoken and when shown.',
