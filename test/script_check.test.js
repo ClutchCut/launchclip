@@ -300,6 +300,9 @@ test("hedging: two hedges in a short video are an error, one a warning; a long v
   assert.ok(!ids(once).includes("hedging"));
   assert.ok(ids(once, "warnings").includes("hedge"));
   assert.ok(!ids(checkScript({ narration: hedged, duration: 300, brief: DECK_BRIEF, format: "long-form" }), "warnings").includes("hedge"));
+  // A qualifier the source itself uses always wins: it is not counted.
+  const sourced = checkScript({ narration: hedged, duration: 45, brief: { prompt: `${DECK_BRIEF.prompt} Sealing can help water stay out; boards may need gaps.` }, ctaKeyword: "deck" });
+  assert.ok(!ids(sourced).includes("hedging") && !ids(sourced, "warnings").includes("hedge"));
 });
 
 test("a short video's promise, turn and new question are notes on where they sit, never a wording to match", () => {

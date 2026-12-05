@@ -409,7 +409,9 @@ export function checkScript(input = {}) {
 
   // --- Short videos: specifics over hedging (hard at two, soft at one); where a promise, a turn and a new question sit (notes).
   if (short) {
-    const hedges = [...narration.matchAll(HEDGE)];
+    // A hedge the brief itself uses is the source's qualifier ("in mice", "can help"): it always wins.
+    const briefLower = briefText?.toLowerCase() ?? "";
+    const hedges = [...narration.matchAll(HEDGE)].filter((match) => !briefLower.includes(match[0].toLowerCase()));
     if (hedges.length >= 2) add(errors, "hedging", `${hedges.length} hedges (${[...new Set(hedges.map((match) => `"${match[0].toLowerCase()}"`))].join(", ")}) soften the specifics.`, "Say it firmly: the number, the name, the rule and the consequence the brief gives. Where the brief has no figure, stay qualitative but firm; never invent one.", spanOf(sentenceAt(sentences, hedges[1].index)));
     else if (hedges.length === 1) add(warnings, "hedge", `"${hedges[0][0]}" hedges.`, "Say it firmly, with the specific the brief gives.", spanOf(sentenceAt(sentences, hedges[0].index)));
     if (duration != null && duration >= 30 && sentences.length >= 6) {
