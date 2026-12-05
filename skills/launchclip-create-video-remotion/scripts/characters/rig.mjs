@@ -236,8 +236,8 @@ export const POSE_TABLE = Object.freeze({
   // The far forearm held out across the body, bare and still, the facing hand down: something on that arm. Its far arm
   // is scratch-arm's, so a cut from one to the other only brings the scratching hand in.
   'show-arm': {lower: 'stand', side: true, upper: {armA: -2, foreA: 8, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4},
-  // Laughing: hands at the belly, head back, the shoulders bouncing in a loop.
-  laugh: {lower: 'stand', upper: {armL: 20, foreL: -84, armR: 20, foreR: -84}, head: -6, bodyY: -2, gesture: {joint: 'bodyY', amount: -9, period: 0.22}}
+  // Laughing: hands at the belly, head back, the shoulders bouncing in a slow eased loop (a chuckle, never a buzz).
+  laugh: {lower: 'stand', upper: {armL: 20, foreL: -84, armR: 20, foreR: -84}, head: -6, bodyY: -2, gesture: {joint: 'bodyY', amount: -8, period: 0.4}}
 });
 
 const LOWER = {

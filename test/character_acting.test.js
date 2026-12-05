@@ -316,6 +316,6 @@ test('no pose change jumps a joint more than 40 degrees between frames at 30 fps
 
 test('the scratch loops are slow eased strokes, and no pose squashes the body past 0.97', async () => {
   const {POSES, POSE_TABLE, SQUASH_FLOOR, poseJoints: joints} = await import('@launchclip/core/characters/rig.mjs');
-  for (const pose of ['scratch-ankle', 'scratch-arm', 'scratch-sneak']) assert.ok(POSE_TABLE[pose].gesture.period >= 0.35 && POSE_TABLE[pose].gesture.period <= 0.5, pose);
+  for (const pose of ['scratch-ankle', 'scratch-arm', 'scratch-sneak', 'laugh']) assert.ok(POSE_TABLE[pose].gesture.period >= 0.35 && POSE_TABLE[pose].gesture.period <= 0.5, pose);
   for (const pose of POSES) assert.ok(joints(pose, {geometry}).squash >= SQUASH_FLOOR, pose);
 });
