@@ -68,6 +68,17 @@
           "signals": [
             {
               "id": "spark",
+              "character": true,
+              "mood": [
+                {
+                  "at": 0,
+                  "to": "sleep"
+                },
+                {
+                  "at": 3.2,
+                  "to": "happy"
+                }
+              ],
               "path": [
                 {
                   "at": 0,

@@ -34,7 +34,7 @@
         "params": {
           "place": "hall",
           "hall": {
-            "rows": 5,
+            "rows": 6,
             "wave": {
               "at": 0.5,
               "dur": 2.5

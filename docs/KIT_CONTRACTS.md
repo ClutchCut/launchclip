@@ -7771,13 +7771,27 @@ per page as `BODY_RUNTIME` (`paintMotion` in `kit/hyperframes/catalog-h.mjs`).
   zooms the camera zooms about the one world point that sits still on screen
   in both views, so a dive is one zoom; a shot may follow a signal.
 - **Stops.** Routes are measured once (`bodyGeometry()`); a signal key names
-  a stop (`bite`, `road:u`, `gate`, `spine`, `brain`, `side:u`) and moves along
+  a stop (`bite`, `road:u`, `gate`, `spine`, `brain`, `side:u`, `site`) and moves along
   the route (`smooth`, `linear`, `crawl` in little steps, `snap`).
 - **Time.** Everything is a closed-form function of `t`; `stops` freeze the
   ambient clock (pulses, bobbing, camera creep) and grey the world while the
   signals keep their colour.
-- `place: "hall"` draws a lecture hall instead: rows of people who start
-  scratching in a wave spreading from one seat, a spark at each as it starts.
+- **The itch creature.** A signal with `character: true` becomes a round
+  warm-red creature (eyes, mouth, tiny feet, about 85 px across, larger on
+  close framings) once the camera is close, and the plain spark from far
+  away. `mood` keys act it out (happy, trudge, startled, eager, sleep, peek,
+  delight); `flag` holds up a "you are here" flag; `loop.rider` sends it round
+  the loop ring. Other modules draw the same creature with `drawItchCritter`
+  (or inline `ITCH_CRITTER_RUNTIME`, which defines
+  `window.lcItchCritter(ctx, x, y, r, mood, t, face?, level?)`).
+- **Spine and leg.** The switchboard sits in a column of vertebrae; `nails`
+  rake a patch of skin at the side line's start (stop `site`). From far away
+  the road widens to read on a phone and the leg (ankle, knee, hip) is drawn
+  round it as its landscape.
+- `place: "hall"` draws a lecture hall instead: a lecturer, a screen with a
+  mosquito, and four to eight rows of people seen from behind (the nearer, the
+  bigger), the camera tracking along them as the scratching wave passes seat
+  by seat, a tiny creature at each as it starts.
 
 Parity: `h-body-world-*` fixtures (`scripts/element-samples.mjs`), including
 the switchboard (`body-world-spine`) and the hall.

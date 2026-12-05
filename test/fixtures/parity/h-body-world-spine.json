@@ -56,6 +56,27 @@
           "signals": [
             {
               "id": "spark",
+              "character": true,
+              "mood": [
+                {
+                  "at": 0,
+                  "to": "trudge"
+                },
+                {
+                  "at": 1,
+                  "to": "eager"
+                },
+                {
+                  "at": 2.2,
+                  "to": "delight"
+                }
+              ],
+              "flag": [
+                {
+                  "at": 0,
+                  "out": 0.8
+                }
+              ],
               "path": [
                 {
                   "at": 0,
@@ -78,13 +99,19 @@
               "path": [
                 {
                   "at": 1.2,
-                  "to": "side:0.4"
+                  "to": "site"
                 },
                 {
                   "at": 2.2,
                   "to": "side:1"
                 }
               ]
+            }
+          ],
+          "nails": [
+            {
+              "at": 0.9,
+              "dur": 0.8
             }
           ],
           "clock": {
@@ -104,11 +131,13 @@
           ],
           "loop": {
             "at": 2.2,
-            "dur": 1.5
+            "dur": 1.5,
+            "rider": "spark"
           },
           "mice": [
             {
-              "at": 1.8
+              "at": 1.8,
+              "person": 2.4
             }
           ],
           "chemicals": [

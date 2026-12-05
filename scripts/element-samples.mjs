@@ -54,7 +54,7 @@ export const SAMPLES = Object.freeze({
   'subscribe-cta': {name: 'Signal Lab'},
   'channel-watermark': {name: 'Signal Lab'},
   'body-world': {camera: [{at: 0, on: 'ankle'}, {at: 2, on: 'skin', travel: 1.4}, {at: 3.6, on: 'bite', zoom: 1.3, travel: 1}], cells: [{at: 1.2, count: 8}],
-    chemicals: [{kind: 'histamine', at: 2, dur: 1.4, from: 'cells', to: 'bite', count: 10}], signals: [{id: 'spark', path: [{at: 0, to: 'bite'}], level: [{at: 3.2, to: 1.5, dur: 0.3}]}]},
+    chemicals: [{kind: 'histamine', at: 2, dur: 1.4, from: 'cells', to: 'bite', count: 10}], signals: [{id: 'spark', character: true, mood: [{at: 0, to: 'sleep'}, {at: 3.2, to: 'happy'}], path: [{at: 0, to: 'bite'}], level: [{at: 3.2, to: 1.5, dur: 0.3}]}]},
   'hardware-world': {devices: [{id: 'rack', form: 'rack', units: 3, label: 'RACK'}, {id: 'm1', form: 'mini', x: -1.4, z: 2.4}, {id: 'm2', form: 'mini', x: 0, z: 2.4, tone: 'primary'}, {id: 'm3', form: 'mini', x: 1.4, z: 2.4}],
     trunks: [{to: ['m1', 'm2', 'm3'], kind: 'power', at: 0.3, dur: 0.8}],
     cables: [{device: 'rack', port: 1, kind: 'primary', from: 'right', flow: 'out', at: 0.4, dur: 1}],
@@ -141,10 +141,10 @@ const JOURNEY = {pins: [{lon: -0.13, lat: 51.5, label: 'London'}, {lon: 31.24, l
   highlight: ['UK', 'Egypt', 'India', 'Thailand'], route: {head: true}, camera: 'follow', title: 'Forty days overland'};
 export const EXTRA_SAMPLES = Object.freeze([
   {name: 'body-world-spine', module: 'body-world', variant: 'default', shape: 'portrait', params: {camera: [{at: 0, on: 'gate', zoom: 0.9, frame: [0.5, 0.8]}, {at: 1.6, on: 'spine', zoom: 0.85, frame: [0.5, 0.57], travel: 0.6}],
-    signals: [{id: 'spark', path: [{at: 0, to: 'road:0.97'}, {at: 1, to: 'gate', ease: 'crawl'}, {at: 1.5, to: 'spine'}]}, {id: 'pain', kind: 'pain', path: [{at: 1.2, to: 'side:0.4'}, {at: 2.2, to: 'side:1'}]}],
-    clock: {at: 0.1, ticks: [0.4, 0.9], ding: 1.1, out: 1.7}, sockets: [{at: 0.5, count: 9}], loop: {at: 2.2, dur: 1.5}, mice: [{at: 1.8}],
+    signals: [{id: 'spark', character: true, mood: [{at: 0, to: 'trudge'}, {at: 1, to: 'eager'}, {at: 2.2, to: 'delight'}], flag: [{at: 0, out: 0.8}], path: [{at: 0, to: 'road:0.97'}, {at: 1, to: 'gate', ease: 'crawl'}, {at: 1.5, to: 'spine'}]}, {id: 'pain', kind: 'pain', path: [{at: 1.2, to: 'site'}, {at: 2.2, to: 'side:1'}]}],
+    nails: [{at: 0.9, dur: 0.8}], clock: {at: 0.1, ticks: [0.4, 0.9], ding: 1.1, out: 1.7}, sockets: [{at: 0.5, count: 9}], loop: {at: 2.2, dur: 1.5, rider: 'spark'}, mice: [{at: 1.8, person: 2.4}],
     chemicals: [{kind: 'serotonin', at: 2, dur: 1.2, from: 'brain', to: 'spine', count: 8, size: 30}]}},
-  {name: 'body-world-hall', module: 'body-world', variant: 'default', shape: 'portrait', params: {place: 'hall', hall: {rows: 5, wave: {at: 0.5, dur: 2.5}}}},
+  {name: 'body-world-hall', module: 'body-world', variant: 'default', shape: 'portrait', params: {place: 'hall', hall: {rows: 6, wave: {at: 0.5, dur: 2.5}}}},
   {name: 'illustration-measure', module: 'illustration', variant: 'default', shape: 'portrait', params: {subject: {object: 'clock'}, change: 'measure', value: 100, reading: '1', unit: 'hour', plate: 'metal', text: 'Every weekly report'}},
   {name: 'illustration-measure-thermometer', module: 'illustration', variant: 'default', shape: 'landscape', params: {subject: {object: 'mug'}, change: 'measure', instrument: 'thermometer', value: 82, reading: '82°C', plate: 'stone'}},
   {name: 'illustration-count', module: 'illustration', variant: 'default', shape: 'portrait', params: {subject: {object: 'calendar'}, change: 'count', count: 14, unit: 'days', plate: 'wood', text: 'Back on your feet'}},
