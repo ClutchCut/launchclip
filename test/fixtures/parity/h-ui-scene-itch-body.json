@@ -1,7 +1,7 @@
 {
   "story": {
     "schema": "launchclip.story.v1",
-    "title": "UI parity: the itch body arts (room light with shade and rim, lab mouse, swollen-skin inset, itch spark with a face, itch critter, skin close-up dive through the shin), portrait",
+    "title": "UI parity: the itch body arts (room light with shade, rim and a window sun, lab mouse, swollen-skin inset, itch spark with a face, itch critter, skin close-up dive through the shin), portrait",
     "lane": "motion",
     "format": {
       "width": 1080,
@@ -71,6 +71,25 @@
                       "a": 1
                     }
                   ]
+                },
+                "sun": {
+                  "path": [
+                    {
+                      "at": 0,
+                      "x": 320,
+                      "y": 520,
+                      "k": 1.8,
+                      "a": 0.6
+                    },
+                    {
+                      "at": 4,
+                      "x": 320,
+                      "y": 560,
+                      "k": 1.8,
+                      "a": 0.45
+                    }
+                  ],
+                  "color": "#ffb070"
                 }
               }
             },

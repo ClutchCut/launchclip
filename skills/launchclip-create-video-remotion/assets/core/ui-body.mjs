@@ -81,22 +81,26 @@ function uiSparkFace(x, y, r, a) {
  * left, one raised bite (r 90 at 540, 1150) and the spark at its centre.
  * dive {at, dur, x, y, k, w, h, dy, out}: the camera dives in from the bite
  * seen at (x, y) at size k: the shin round it (a band of skin w by h px, its
- * centre dy below the bite) widens until it fills the frame, or with out:
- * true pulls back out to it, the band narrowing back into the leg. Without a dive it is the close-up.
+ * centre dy below the bite) widens until it fills the frame. With out: true
+ * it runs back: the bite shrinks onto its place on the shin (x, y at k) over
+ * the whole skin, then the skin melts away onto the scene beneath (no band:
+ * a band wider than the leg would sit over the body). Without a dive it is the close-up.
  */
 function uiSkinClose(p, t) {
   const d = p.dive, B = [540, 1150];
   let e = 1;
   if (d) { e = uiInOut(uiP(t, d.at, d.dur)); if (d.out) e = 1 - e; }
   if (d && e <= 0.0005) return '';
-  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - e * e);
+  // Out: the bite shrinks over the first 60% (e 1 → 0.4), the skin melts away after.
+  const melt = d && d.out ? uiClamp(e / 0.4) : 1, eb = d && d.out ? uiClamp((e - 0.4) / 0.6) : e;
+  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - eb * eb);
   // A zoom about the fixed point F that carries the bite from (x, y) at s0 to B at 1.
   const F = d && s0 < 1 ? [(d.x - s0 * B[0]) / (1 - s0), (d.y - s0 * B[1]) / (1 - s0)] : B;
   const tx = (1 - s) * F[0], ty = (1 - s) * F[1], bx = tx + s * B[0], by = ty + s * B[1];
   let skin = '<rect x="-40000" y="-40000" width="81080" height="81920" fill="#f2a990"/><ellipse cx="290" cy="420" rx="760" ry="900" fill="url(#lcbSkinHi)"/>' + uiBiteMarks(B[0], B[1], 90, 1);
   skin = '<g transform="translate(' + uiN(tx) + ' ' + uiN(ty) + ') scale(' + s.toFixed(5) + ')">' + skin + '</g>';
   let leg = '', defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]);
-  if (e < 1) {
+  if (e < 1 && !d.out) {
     // The shin itself, seen closer: a band of skin the shin's size (w, h, its centre dy below the bite) widening until it fills the frame.
     // The shin fills the frame in the first 60% (the push), the bite grows on into the close-up after.
     const g = Math.min(1, e / 0.6), w0 = d.w || 260 * s0, h0 = d.h || 900 * s0, w = w0 * Math.pow(2600 / w0, g), h = h0 * Math.pow(4400 / h0, g);
@@ -108,7 +112,7 @@ function uiSkinClose(p, t) {
     skin = '<g clip-path="url(#' + cid + ')">' + skin + '</g>';
     leg = '<rect ' + box + ' fill="none" stroke="#3a2a2e" stroke-width="' + uiN(7 * Math.pow(w / w0, 0.5)) + '" opacity="' + uiN(1 - g) + '"/>';
   }
-  return uiBodyDefs() + defs + '</defs><g opacity="' + uiN(d ? uiClamp(e / 0.04) : 1) + '">' + skin + leg + uiSparkMarks(bx, by, s, t, 1) + '</g>';
+  return uiBodyDefs() + defs + '</defs><g opacity="' + uiN(d ? (d.out ? uiInOut(melt) : uiClamp(e / 0.04)) : 1) + '">' + skin + leg + uiSparkMarks(bx, by, s, t, 1) + '</g>';
 }
 
 /** One staph cluster (a few golden balls, two dot eyes) at (x, y), size r. */
@@ -186,7 +190,10 @@ function uiSwollenSkin(p, t, ctx) {
  * cool one flickering a little. {warm: {x, y, r, a, color}, cool: {x, y, r, a},
  * shade (0–1: the room darkens and cools away from the lamp), rim: {path}
  * (a cool rim of screen light on the far side of a head: path points are
- * the head's centre, k its radius / 100, from the lamp's side away)}. Full frame.
+ * the head's centre, k its radius / 100, from the lamp's side away), sun:
+ * {path, color} (the evening light in a window: a soft glow at the path's
+ * point, k its radius / 100, a its strength; a path that sinks and fades is
+ * the light shifting)}. Full frame.
  */
 function uiRoomLight(p, t) {
   // Plain alpha only (blend modes do not reach through an overlay to the scene beneath).
@@ -199,6 +206,10 @@ function uiRoomLight(p, t) {
   if (p.shade && w) s += '<rect x="0" y="0" width="1080" height="1920" fill="url(#' + sid + ')" opacity="' + uiN(p.shade) + '"/>';
   if (w) s += '<circle cx="' + w.x + '" cy="' + w.y + '" r="' + w.r + '" fill="url(#' + wid + ')" opacity="' + uiN(w.a === undefined ? 1 : w.a) + '"/>';
   if (c) s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + c.r + '" fill="url(#lcbCool)" opacity="' + uiN((c.a === undefined ? 1 : c.a) * f) + '"/>';
+  if (p.sun) {
+    const at = uiBodyAt(p.sun.path, t), hue2 = p.sun.color || '#ffc27a', id = 'lcbSun' + hue2.slice(1);
+    if (at.a > 0.002) s += '<defs>' + uiGrad(id, hue2 + ' 0 .7,' + hue2 + ' .45 .3,' + hue2 + ' 1 0', [0.5, 0.5, 0.5]) + '</defs><circle cx="' + uiN(at.x) + '" cy="' + uiN(at.y) + '" r="' + uiN(at.k * 100) + '" fill="url(#' + id + ')" opacity="' + uiN(at.a) + '"/>';
+  }
   if (p.rim) {
     const at = uiBodyAt(p.rim.path, t), r = at.k * 100;
     if (at.a > 0.002) {

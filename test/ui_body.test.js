@@ -25,10 +25,25 @@ test('the itch arts: a path is interpolated, the skin close-up is the ankle fram
 });
 
 test('the scratch poses loop', () => {
-  for (const pose of ['scratch-ankle', 'scratch-arm', 'scratch-sneak']) {
+  for (const pose of ['scratch-ankle', 'scratch-arm', 'scratch-sneak', 'laugh']) {
     assert.ok(POSES.includes(pose), pose);
     assert.ok(POSE_TABLE[pose].gesture.period > 0, `${pose} loops`);
   }
+});
+
+test('the pull-out never lays a band over the scene: the bite shrinks onto the shin, then the skin melts away', () => {
+  const draw = uiArtTable()['skin-close'].draw, dive = {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, w: 60, h: 90, dy: 10, out: true};
+  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) assert.ok(!draw({dive}, t).includes('clipPath'), `no band at ${t}`);
+  const late = draw({dive}, 0.7);
+  assert.ok(/cx="(299|300)\.\d+" cy="1499\.\d+"/.test(late), 'the spark sits on the bite\'s place on the shin');
+  assert.ok(Number(/<g opacity="([\d.]+)"/.exec(late)[1]) < 1, 'the skin is melting');
+});
+
+test('room light: the window sun glows at its path and breathes', () => {
+  const draw = uiArtTable()['room-light'].draw;
+  const lit = draw({sun: {path: [{at: 0, x: 300, y: 500, k: 2, a: 0.6}]}}, 0.2);
+  assert.ok(lit.includes('lcbSunffc27a') && lit.includes('r="200"'), 'a 200 px glow');
+  assert.ok(!draw({sun: {path: [{at: 0, x: 300, y: 500, k: 2, a: 0}]}}, 0.2).includes('lcbSun'), 'gone at a 0');
 });
 
 test('the itch critter draws as SVG: red, at least 120 px across at k 1, no broken colours, and in its mood', () => {
