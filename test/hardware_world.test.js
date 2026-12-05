@@ -191,5 +191,9 @@ test("a stopped melon, a room and a plate resolve to film times, and refuse what
   assert.ok(plan.shop.melon.wrong > plan.shop.melon.t);
   assert.equal(plan.plate[0].bars[0].main, true);
   assert.throws(() => resolve({ ...CINEMA, shop: { melon: { lanes: "none", at: 6 } } }), /names no lanes/);
+  assert.equal(plan.shop.errand.wall < plan.shop.errand.z, true);
   assert.throws(() => resolve({ devices: [{ id: "a" }], room: "table" }), /needs finish "cinematic"/);
+  const device = { id: "a", form: "laptop", screen: { bar: Array.from({ length: 24 }, (_, i) => ({ at: i / 4, to: 1 })), film: 1, done: 2 } };
+  const film = resolve({ finish: "cinematic", room: "table", devices: [device], camera: [{ at: 0 }, { at: 1 }] }).content.paint["world-world"];
+  assert.equal(film.devices[0].screen.done, film.start + 2);
 });

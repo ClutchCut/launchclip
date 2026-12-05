@@ -7800,14 +7800,16 @@ curve. It is several times the GPU work of the plain world; on software GL
 expect many seconds a frame. It adds:
 
 - `laptop` devices: a lid that opens, a live screen (a word, a value, a
-  progress `bar`, a home `film`), a sticker that can lift and fall off.
+  progress `bar`, a home `film` marked DONE until
+  `done`), a sticker that can lift and fall off.
 - `room: table`: a kitchen table at night instead of the grid floor. It warms
   with a screen's `warm`, and morning comes with its `film`.
 - `lanes`: checkouts that open one by one in a daylight shop inside the world,
   with goods on their belts and queues that move up. How far the flow has come
   is a closed form of the `speed` changes (`worldDriven`). `shop` adds the
   lights coming on and going off, code lists by the tills, a `melon` that stops
-  everything while everyone leans out to look, and an errand to a far aisle.
+  everything while everyone leans out to look, and an errand to a
+  wall of melons with the queue waiting in a mirror.
 - `plate`: a flat plate of progress bars over the world, drawn after the grade
   in exact colours, so a scene can start or end on another scene's frame.
 - `street` (`street-plan.mjs`, drawn by `world3d-street.mjs`): shops in the
