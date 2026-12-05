@@ -25,7 +25,7 @@
 import {normalizeRigParams, rigFingerprint} from './rig.mjs';
 import {NEUTRALS, SKIN_ORDER} from './palette.mjs';
 import {STARTER_IDS} from './cast.mjs';
-import {DRAWING_STYLES} from './styles.mjs';
+import {DEFAULT_DRAWING_STYLE, DRAWING_STYLES} from './styles.mjs';
 import {KINDS, isKind, kindsOf} from './kinds.mjs';
 
 // ---------------------------------------------------------------------------
@@ -359,7 +359,7 @@ export function generateCast({seed, set = 'office-team', count = 3, palette = nu
  */
 export function castFromStyle(packCast) {
   if (!packCast || typeof packCast !== 'object') return null;
-  const style = packCast.drawing_style ?? 'flat';
+  const style = packCast.drawing_style ?? DEFAULT_DRAWING_STYLE;
   if (!DRAWING_STYLES.includes(style)) throw new Error(`cast.drawing_style must be one of ${DRAWING_STYLES.join(', ')}`);
   const list = Array.isArray(packCast.members) ? packCast.members : Array.isArray(packCast.characters) ? packCast.characters : [];
   const characters = list.map(member => (typeof member === 'string' ? {id: member} : {...member}));

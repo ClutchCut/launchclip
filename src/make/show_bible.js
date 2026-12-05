@@ -26,6 +26,7 @@ import { BIBLE_FILE, BIBLE_SCHEMA } from "@launchclip/core/bible.mjs";
 import { STARTER_CAST, isStarterId, starterCharacter } from "@launchclip/core/characters/cast.mjs";
 import { CHARACTER_PATHS, CHARACTER_SCHEMA, applyCharacterSets, characterCastEntry, normalizeCharacter } from "@launchclip/core/characters/character.mjs";
 import { DRAWING_STYLES, KOKORO_VOICES } from "@launchclip/core/characters/cues.mjs";
+import { DEFAULT_DRAWING_STYLE } from "@launchclip/core/characters/styles.mjs";
 import { SETS } from "@launchclip/core/characters/sets.mjs";
 import { PROPS, PROP_STATES, RACING_WORLDS, STORY_PROP_IDS, WORLD_KINDS, WORLD_TIMES, suggestWorld } from "@launchclip/core/worlds/index.mjs";
 import { lineAnchor, scriptShows } from "./drawable.js";
@@ -35,8 +36,8 @@ import { listCharacters, loadCharacter } from "../character_store.js";
 import { estimateModelUsageCost } from "../cost_tracker.js";
 import { RULES_HEADING } from "./script.js";
 
-/** The drawing style a designed cast gets unless a style pack or the brief names another. */
-export const DEFAULT_DRAWING_STYLE = "chibi";
+/** The drawing style a designed cast gets unless a style pack or the brief names another (one value, kept in the kit). */
+export { DEFAULT_DRAWING_STYLE };
 /** The set paths the designer may use: a look. The name, the voice and the drawing style are tooling's. */
 export const DESIGN_PATHS = Object.freeze(CHARACTER_PATHS.filter((name) => !["name", "voice", "style"].includes(name)));
 export const POSITIONS = Object.freeze(["left", "centre", "right"]);

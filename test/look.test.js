@@ -509,3 +509,16 @@ test("Remotion draws a real still in a look and leaves the captions crisp", { sk
     await rm(project, { recursive: true, force: true });
   }
 });
+
+test("the drawing style: the story's own, then the look's, then the pack's cast style, and chibi only when nothing names one", async () => {
+  const { resolveStoryCast } = await import("@launchclip/core/characters/cues.mjs");
+  const { DEFAULT_DRAWING_STYLE } = await import("@launchclip/core/characters/styles.mjs");
+  const pack = { schema: "launchclip.style.v3", name: "t", brand: { colors: { ...COLORS }, fonts: { display: "anton", body: "inter", meta: "jetbrains-mono" } }, cast: { drawing_style: "outlined" } };
+  const drawn = (value) => resolveStoryCast(value).style;
+  assert.equal(DEFAULT_DRAWING_STYLE, "chibi");
+  assert.equal(drawn(story()), "chibi", "nothing names a style: the fallback");
+  assert.equal(drawn(story({ cast: { style: "flat", characters: [{ id: "maya" }] } })), "flat", "a story that names flat keeps it");
+  assert.equal(drawn(applyStyle(story(), pack).story), "outlined", "the pack's cast style wins over the fallback");
+  assert.equal(drawn(applyStyle(story({ cast: { style: "paper", characters: [{ id: "maya" }] } }), pack).story), "paper", "a named style wins over the pack's");
+  assert.equal(drawn(applyStyle(story(), { ...pack, look: "paper-cutout" }).story), "paper", "the look's drawing style wins over the pack's");
+});

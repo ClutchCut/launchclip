@@ -17,6 +17,15 @@
   Paper hosts (PubMed Central, PubMed, bioRxiv, medRxiv and a few paper-only
   journals) count as primary sources, as arXiv does.
 
+### Chibi is the default character style
+
+- A new cast or character with no drawing style named is drawn `chibi`
+  (`DEFAULT_DRAWING_STYLE` in the characters kit, the one value make's show
+  bible also uses): `cast create`, a story cast with no `style`, a style
+  pack's cast with no `drawing_style` and a bible frozen with none. A style
+  the story, the brief, the look or the pack names still wins, and a saved
+  character or story that names `flat` keeps it.
+
 ### Scripts follow the reference's beats
 
 - With a reference, its beats drive the script: the angle and the feeling are
