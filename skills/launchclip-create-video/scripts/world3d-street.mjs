@@ -129,7 +129,7 @@ function lwStreet(THREE, scene, plan, hidden) {
       const wide = k.step ? Math.max(330, 90 + 64 * k.text.length) : 90 + 78 * k.text.length, high = k.step ? 400 : 180, ink = k.color ?? '#' + hue(k.i).getHexString(), x0 = (k.i + 0.5) * cw - s.sw / 2;
       const m = add(flat(k.size * wide / 180, k.size * high / 180), plain(0xffffff, {transparent: true, depthTest: false, map: tex(wide, high, x => {
         x.fillStyle = '#0a1020'; lwRound(x, 5, 5, wide - 10, high - 10, 46); x.fill(); x.strokeStyle = ink; x.lineWidth = k.step ? 12 : 8; x.stroke(); x.textAlign = 'center'; x.textBaseline = 'middle';
-        if (k.step) { x.fillStyle = ink; x.font = `800 230px ${plan.display}`; x.fillText(String(k.step), wide / 2, 148); }
+        if (k.step) { x.fillStyle = ink; x.font = `800 168px ${plan.display}`; x.fillText(k.step + (['st', 'nd', 'rd'][k.step - 1] ?? 'th'), wide / 2, 148); }
         x.fillStyle = k.step ? '#fff' : ink; x.font = `800 ${k.step ? 104 : 112}px ${plan.display}`; x.fillText(k.text, wide / 2, k.step ? 312 : 97);
       })}), x0 + k.shift, 3.86 - k.size * high / 360, 0.5, g);
       m.renderOrder = 6; plates.push(m);
