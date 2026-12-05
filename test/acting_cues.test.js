@@ -171,3 +171,12 @@ test("sitters sit on the bench and the sofa, not inside them: the seat is behind
   // In front: the two arms and the two feet; the cushion and base are behind the legs.
   assert.equal(sofa.front.length, 4);
 });
+
+test("a new face that comes with a head turn swaps mid-turn, never two faces dissolving at once", () => {
+  const model = resolve([plate(), bench([{ id: "maya", facing: "left", expression: "focused", cues: [{ at: 2, facing: "right", expression: "happy" }, { at: 5, expression: "surprised" }] }])]);
+  const ops = charactersTimeline(model), face = (name, t) => frameState(ops, t).get(`c-c0-face-${name}`).opacity;
+  for (let t = 1.9; t <= 2.6; t += 1 / 30) assert.ok(face("focused", t) === 0 || face("happy", t) === 0, `one face at ${t.toFixed(2)}`);
+  assert.equal(face("happy", 2.6), 1);
+  // Without a turn the change still crossfades.
+  assert.ok(face("happy", 5.08) > 0 && face("happy", 5.08) < 1);
+});

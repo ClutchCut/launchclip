@@ -44,7 +44,7 @@
 
 import { characterKeys } from './character-camera.mjs';
 import { resolveGrammar } from './grammar.mjs';
-import { getEase, scaleStepAt, scaleTweenOps } from './motion.mjs';
+import { SOFT_EASE, getEase, scaleStepAt, scaleTweenOps } from './motion.mjs';
 
 export const ZOOM = Object.freeze({
   min: 1.15, max: 3,
@@ -71,7 +71,7 @@ export const ZOOM = Object.freeze({
 export const LAND = Object.freeze({
   moves: Object.freeze(['reveal', 'push', 'cut']),
   dur: Object.freeze({ reveal: 1.4, push: 0.9, min: 0.4, max: 3 }),
-  ease: 'power3.inOut',
+  ease: SOFT_EASE,
   blur: 0.5,
   hold: 0.6,
   screen: Object.freeze({ center: Object.freeze([0.5, 0.4]), 'left-third': Object.freeze([1 / 3, 0.4]), 'right-third': Object.freeze([2 / 3, 0.4]) }),

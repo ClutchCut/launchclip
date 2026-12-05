@@ -11,6 +11,7 @@ import * as mascot from './ui-host.mjs';
 import * as paper from './ui-paper.mjs';
 import * as objects from './ui-objects.mjs';
 import * as scenery from './ui-scenery.mjs';
+import * as body from './ui-body.mjs';
 import {uiPaperTable} from './ui-paper.mjs';
 import {uiObjectTable} from './ui-objects.mjs';
 import {uiStage, uiStageView} from './ui-paint.mjs';
@@ -44,7 +45,7 @@ function uiComponentTable() {
 const {uiHeadline, uiChip, uiWaveform, uiWindow, uiTimeline, uiLockCards} = core;
 const {uiHost} = mascot;
 
-const RUNTIME_FUNCTIONS = [...Object.values(core), ...Object.values(more).filter(fn => typeof fn === 'function'), ...Object.values(paper).filter(fn => typeof fn === 'function'), ...Object.values(objects), ...Object.values(scenery), ...Object.values(mascot), uiComponentTable, paintUi];
+const RUNTIME_FUNCTIONS = [...Object.values(core), ...Object.values(more).filter(fn => typeof fn === 'function'), ...Object.values(paper).filter(fn => typeof fn === 'function'), ...Object.values(objects), ...Object.values(scenery), ...Object.values(body), ...Object.values(mascot), uiComponentTable, paintUi];
 
 /** The painter's source for the page: window.lcPaintUi(host, spec, t). */
 export const UI_RUNTIME = `window.lcPaintUi = window.lcPaintUi || (function () {\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintUi;\n})();`;

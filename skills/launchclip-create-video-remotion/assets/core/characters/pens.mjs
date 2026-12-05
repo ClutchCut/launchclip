@@ -80,6 +80,18 @@ export function capsulePath(from, to, width) {
   return `M${r1(-r)} ${r1(from)}L${r1(-r)} ${r1(to)}C${r1(-r)} ${r1(to + k)} ${r1(-k)} ${r1(to + r)} 0 ${r1(to + r)}C${r1(k)} ${r1(to + r)} ${r1(r)} ${r1(to + k)} ${r1(r)} ${r1(to)}L${r1(r)} ${r1(from)}C${r1(r)} ${r1(from - k)} ${r1(k)} ${r1(from - r)} 0 ${r1(from - r)}C${r1(-k)} ${r1(from - r)} ${r1(-r)} ${r1(from - k)} ${r1(-r)} ${r1(from)}Z`;
 }
 
+/**
+ * A capsule's edge with one round end left open ('from' or 'to'): the end that sits on a joint under the
+ * limb it bends from, so the two read as one tube with no hinge line across the elbow or knee.
+ */
+export function openCapsuleEdge(from, to, width, open) {
+  const r = width / 2, k = r * 0.5523;
+  const cap = (y, s) => `C${r1(-r * s)} ${r1(y + k * s)} ${r1(-k * s)} ${r1(y + r * s)} 0 ${r1(y + r * s)}C${r1(k * s)} ${r1(y + r * s)} ${r1(r * s)} ${r1(y + k * s)} ${r1(r * s)} ${r1(y)}`;
+  return open === 'from'
+    ? `M${r1(-r)} ${r1(from)}L${r1(-r)} ${r1(to)}${cap(to, 1)}L${r1(r)} ${r1(from)}`
+    : `M${r1(r)} ${r1(to)}L${r1(r)} ${r1(from)}${cap(from, -1)}L${r1(-r)} ${r1(to)}`;
+}
+
 /** The numbers of a path, as [x, y] pairs. */
 export const pathPairs = d => {
   const n = (d.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);

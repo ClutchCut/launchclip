@@ -41,10 +41,10 @@ export const MOBILITY = Object.freeze(['wheelchair', 'cane', 'white-cane', 'fore
 export const HELD_AIDS = Object.freeze(['cane', 'white-cane', 'forearm-crutch']);
 
 export const POSES = Object.freeze(['stand', 'point', 'wave', 'slump', 'type', 'think', 'cheer', 'shrug', 'walk', 'sit', 'look', 'stretch',
-  'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self']);
+  'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self', 'scratch-ankle', 'scratch-arm', 'scratch-sneak', 'show-arm', 'laugh']);
 // The first seven shipped with the rig; the rest let a character act a story.
 export const EXPRESSIONS = Object.freeze(['neutral', 'happy', 'delighted', 'frustrated', 'confused', 'surprised', 'focused',
-  'sad', 'crying', 'worried', 'scared', 'angry', 'deadpan', 'side-eye', 'smirk', 'sheepish', 'in-love', 'excited', 'laughing', 'wink', 'thinking']);
+  'sad', 'crying', 'worried', 'scared', 'angry', 'deadpan', 'side-eye', 'smirk', 'sheepish', 'in-love', 'excited', 'laughing', 'wink', 'thinking', 'blissful']);
 
 const PARAM_KEYS = ['build', 'height', 'age', 'skin', 'hair', 'outfit', 'accessories', 'headwear', 'mobility', 'flaw', 'colors'];
 
@@ -205,7 +205,7 @@ export const POSE_TABLE = Object.freeze({
   stand: {lower: 'stand', upper: {armL: 6, foreL: 4, armR: 6, foreR: 4}},
   point: {lower: 'stand', side: true, upper: {armA: 92, foreA: 4, armO: 6, foreO: 4}, head: 5, lean: -2, finger: 'a'},
   wave: {lower: 'stand', side: true, upper: {armA: 148, foreA: 26, armO: 6, foreO: 4}, head: 4, gesture: {joint: 'foreA', amount: 34, period: 0.42}},
-  slump: {lower: 'stand', upper: {armL: 2, foreL: 0, armR: 2, foreR: 0}, head: 7, headY: 16, shoulderY: 10, squash: 0.955, bodyY: 6},
+  slump: {lower: 'stand', upper: {armL: 2, foreL: 0, armR: 2, foreR: 0}, head: 7, headY: 16, shoulderY: 10, squash: 0.97, bodyY: 6},
   type: {lower: 'stand', upper: {armL: 18, foreL: -100, armR: 18, foreR: -100}, headY: 6, gesture: {joint: 'fore', amount: 5, period: 0.16, alternate: true}},
   think: {lower: 'stand', side: true, upper: {armA: 122, foreA: 128, armO: 10, foreO: -92}, head: 6, gesture: {joint: 'foreA', amount: 8, period: 0.3}},
   cheer: {lower: 'stand', upper: {armL: 154, foreL: 18, armR: 154, foreR: 18}, head: 0, bodyY: -6, gesture: {joint: 'bodyY', amount: -16, period: 0.36}},
@@ -226,7 +226,18 @@ export const POSE_TABLE = Object.freeze({
   // Leaning toward the facing side, one open hand making the point: arguing.
   'lean-in': {lower: 'stand', side: true, upper: {armA: 48, foreA: 52, armO: 10, foreO: -24}, head: 6, lean: 9, gesture: {joint: 'foreA', amount: 14, period: 0.5}},
   // The facing hand points back at the chest: "me?" / "I do".
-  'point-self': {lower: 'stand', side: true, upper: {armA: 46, foreA: -160, armO: 6, foreO: 4}, head: -4, lean: -2, finger: 'a'}
+  'point-self': {lower: 'stand', side: true, upper: {armA: 46, foreA: -160, armO: 6, foreO: 4}, head: -4, lean: -2, finger: 'a'},
+  // Bent over, the facing hand down at the shin, scratching in a quick loop: an itch winning.
+  'scratch-ankle': {lower: 'stand', side: true, upper: {armA: -3, foreA: 10, armO: 16, foreO: -34}, head: 12, headY: 40, lean: 16, shoulderY: 34, bodyY: 4, gesture: {joint: 'foreA', amount: 14, period: 0.42}},
+  // One arm across the body, the facing hand scratching its forearm in a quick loop: caught itching.
+  'scratch-arm': {lower: 'stand', side: true, upper: {armA: 20, foreA: -116, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4, gesture: {joint: 'foreA', amount: 30, period: 0.45}},
+  // Sitting up, face to the facing side, the far hand sneaking down to the shin and scratching in a quick loop: the itch sneaking back.
+  'scratch-sneak': {lower: 'stand', side: true, upper: {armA: 8, foreA: -36, armO: -12, foreO: 6}, head: 6, shoulderY: 20, gesture: {joint: 'foreO', amount: 14, period: 0.42}},
+  // The far forearm held out across the body, bare and still, the facing hand down: something on that arm. Its far arm
+  // is scratch-arm's, so a cut from one to the other only brings the scratching hand in.
+  'show-arm': {lower: 'stand', side: true, upper: {armA: -2, foreA: 8, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4},
+  // Laughing: hands at the belly, head back, the shoulders bouncing in a slow eased loop (a chuckle, never a buzz).
+  laugh: {lower: 'stand', upper: {armL: 20, foreL: -84, armR: 20, foreR: -84}, head: -6, bodyY: -2, gesture: {joint: 'bodyY', amount: -8, period: 0.4}}
 });
 
 const LOWER = {
@@ -236,6 +247,7 @@ const LOWER = {
 };
 
 /** The joints every pose sets, in a fixed order. */
+export const SQUASH_FLOOR = 0.97;
 export const JOINTS = Object.freeze(['armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR', 'head', 'lean', 'headY', 'shoulderY', 'squash', 'bodyY', 'legScale', 'fingerL', 'fingerR']);
 
 /**
@@ -244,7 +256,8 @@ export const JOINTS = Object.freeze(['armL', 'foreL', 'armR', 'foreR', 'legL', '
  * → {armL, foreL, …, gesture: {joint: resolved joint name, …} | null}
  */
 export function poseJoints(name, {facing = 'right', seated = false, geometry} = {}) {
-  const pose = POSE_TABLE[name];
+  // A style may restate a pose's body for its proportions too (geometry.poseBody: lean, head, headY, shoulderY, bodyY).
+  const pose = POSE_TABLE[name] && {...POSE_TABLE[name], ...geometry?.poseBody?.[name]};
   if (!pose) throw new Error(`unknown pose ${JSON.stringify(name)} (poses: ${POSES.join(', ')})`);
   const a = facing === 'left' ? 'L' : 'R', o = a === 'L' ? 'R' : 'L';
   const upper = {};
@@ -262,14 +275,16 @@ export function poseJoints(name, {facing = 'right', seated = false, geometry} = 
   const joints = {
     armL: upper.armL, foreL: upper.foreL, armR: upper.armR, foreR: upper.foreR,
     legL: lower.legL, shinL: lower.shinL, legR: lower.legR, shinR: lower.shinR,
-    head: (pose.head ?? 0) * (pose.side && facing === 'left' ? -1 : 1), lean: (pose.lean ?? 0) * (facing === 'left' ? -1 : 1),
-    headY: pose.headY ?? 0, shoulderY: pose.shoulderY ?? 0, squash: pose.squash ?? 1,
+    head: (pose.head ?? 0) * (pose.side && facing === 'left' ? -1 : 1), lean: geometry?.noLean ? 0 : (pose.lean ?? 0) * (facing === 'left' ? -1 : 1),
+    // A pose never squashes the body more than SQUASH_FLOOR: beyond it a character reads as crushed.
+    headY: pose.headY ?? 0, shoulderY: geometry?.noLean ? 0 : pose.shoulderY ?? 0, squash: Math.max(SQUASH_FLOOR, pose.squash ?? 1),
     bodyY: (pose.bodyY ?? 0) + drop, legScale: lower.legScale,
     fingerL: pose.finger === 'a' && a === 'L' ? 1 : 0, fingerR: pose.finger === 'a' && a === 'R' ? 1 : 0
   };
   let gesture = null;
   if (pose.gesture && !(seated && pose.gesture.joint === 'walk')) {
-    const joint = pose.gesture.joint.replace(/A$/, a);
+    // A: the facing side's joint; O: the other side's.
+    const joint = pose.gesture.joint.replace(/A$/, a).replace(/O$/, o);
     gesture = {...pose.gesture, joint};
   }
   return {...joints, lower: lowerName, gesture};
@@ -312,7 +327,9 @@ export const EXPRESSION_TABLE = Object.freeze({
   excited: {eyes: 'sparkle', brows: [{lift: 16, tilt: -6}, {lift: 16, tilt: -6}], mouth: {closed: 'beam', open: 'laugh'}, blush: true},
   laughing: {eyes: 'chevron', brows: [{lift: 10, tilt: -4}, {lift: 10, tilt: -4}], mouth: {closed: 'laugh', open: 'laugh'}, blush: true},
   wink: {eyes: 'wink', brows: [{lift: 6, tilt: -4}, {lift: -2, tilt: 4}], mouth: {closed: 'smile', open: 'grin'}, blush: true},
-  thinking: {eyes: 'up', brows: [{lift: 12, tilt: -8}, {lift: -2, tilt: 6}], mouth: {closed: 'pucker', open: 'side'}}
+  thinking: {eyes: 'up', brows: [{lift: 12, tilt: -8}, {lift: -2, tilt: 6}], mouth: {closed: 'pucker', open: 'side'}},
+  // Melting: eyes shut, brows up and soft, a loose smile.
+  blissful: {eyes: 'shut', brows: [{lift: 14, tilt: -12}, {lift: 14, tilt: -12}], mouth: {closed: 'smile', open: 'grin'}, blush: true}
 });
 
 export function expressionParts(name) {

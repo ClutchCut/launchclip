@@ -146,8 +146,9 @@ test("world camera: the landing is a camera move that blurs only near its peak, 
   // Blur: none at the slow ends of the travel, some at its peak, none on the cut or while holding.
   const reveal = moves[0];
   const blur = (t) => { const b = blurAt(plan, t); return Math.hypot(b.x, b.y); };
-  assert.equal(blur(reveal.start + 1 / FPS), 0);
-  assert.equal(blur(reveal.start + reveal.duration - 1 / FPS), 0);
+  // The soft ease (sine) is already moving a little one frame in: under half a pixel, which reads as none.
+  assert.ok(blur(reveal.start + 1 / FPS) < 0.5);
+  assert.ok(blur(reveal.start + reveal.duration - 1 / FPS) < 0.5);
   assert.ok(blur(reveal.start + reveal.duration / 2) > 0, "blurred at peak speed");
   for (const t of [3.5, 7, 8 + 1 / FPS, 9]) assert.equal(blur(t), 0, `still at ${t}`);
   // The ops both compilers play match the frame-pure state.
@@ -171,10 +172,10 @@ test("cuts mode: the scene's own wrappers play the landing keys, and both compil
   const cuts = await compileStoryToHyperFrames(resolved({ mode: "cuts" }), { write: false });
   assert.deepEqual(cuts.warnings.filter((warning) => /zoom/.test(warning)), []);
   assert.match(cuts.html, /<div id="lc-zs-talk" class="lc-zoom">/);
-  assert.match(cuts.html, /tl\.fromTo\("#lc-zp-talk", \{"x":0,"y":0[^}]*\}, \{"x":216,"y":[\d.]+,"duration":1\.4,"ease":"power3\.inOut"/);
+  assert.match(cuts.html, /tl\.fromTo\("#lc-zp-talk", \{"x":0,"y":0[^}]*\}, \{"x":216,"y":[\d.]+,"duration":1\.4,"ease":"sine\.inOut"/);
   const world = await compileStoryToHyperFrames(resolved(), { write: false });
   assert.doesNotMatch(world.html, /lc-zoom/);
-  assert.match(world.html, /"duration":1\.4,"ease":"power3\.inOut"/);
+  assert.match(world.html, /"duration":1\.4,"ease":"sine\.inOut"/);
 });
 
 test("a landing in a scene with cue shots is refused (both would reframe it)", () => {
@@ -248,4 +249,39 @@ test("9:16: a character landed with no shot of its own lands at least at medium"
   const { model } = solved(story);
   const subject = landingSubject(model, "maya", 2.4);
   assert.ok(model.zoomRects[0].landing.s >= subject.shotScale("medium") - 1e-6);
+});
+
+// A seated pair on a sofa: the landing's head is where the drawing puts it (the seat drop counted once), and
+// together:true sits them shoulder to shoulder, bigger, the set taking an inset over it like footage.
+test("seated: a landed head is the drawn head; together sits the pair closer and bigger", () => {
+  const sofa = (together) => {
+    const story = resolveStory(landingStory({ zooms: [], mutate: (s) => {
+      s.scenes[0].params = { set: "sofa", shot: "close", ...(together ? { together: true } : {}), cast: [{ id: "maya" }, { id: "sam" }] };
+      return s;
+    } }));
+    return resolveModule(story.scenes[0], story);
+  };
+  const apart = sofa(false), close = sofa(true);
+  for (const model of [apart, close]) {
+    for (const [i, id] of ["maya", "sam"].entries()) {
+      const actor = model.content.actors[i];
+      const drawnTop = actor.floor - (actor.height - actor.geometry.sitDrop) * actor.scale;
+      assert.ok(Math.abs(landingSubject(model, id, 1).head.top - drawnTop) < 0.5, `${id}: head top ${landingSubject(model, id, 1).head.top} vs drawn ${drawnTop}`);
+    }
+    assert.deepEqual(model.layout.allowOcclusion, ["*"], "a close set takes an inset over it");
+  }
+  const gap = (m) => m.content.actors[1].x - m.content.actors[0].x;
+  assert.ok(gap(close) < gap(apart) && close.content.actors[0].scale > apart.content.actors[0].scale, "together: closer and bigger");
+});
+
+test("a body place (<id>:knees, <id>:feet) lands without face rules, at the scale given", () => {
+  const story = resolved({ zooms: [{ at: 1, land: "sam:knees", scale: 3, screen: "center", move: "push", dur: 0.9, purpose: "dive in on Sam's knees" }] });
+  assert.equal(validateStory(landingStory({ zooms: story.scenes[0].zooms })).errors.join("\n"), "");
+  const { model, zooms } = solved(story);
+  const subject = landingSubject(model, "sam:knees", 2);
+  assert.equal(subject.head, null);
+  const sam = model.content.actors.find((one) => one.id === "sam");
+  assert.ok(subject.point.y < sam.floor && subject.point.y > sam.floor - sam.marks.hip * sam.scale, "the knees sit between floor and hips");
+  assert.equal(zooms[0].scale, 3);
+  assert.match(errorsOf({ zooms: [{ at: 1, land: "sam:elbow", scale: 3, move: "push", purpose: "dive in on Sam's elbow" }] }), /a place on one/);
 });
