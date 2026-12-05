@@ -46,8 +46,8 @@ const STORY_PARITY = Object.freeze([
   {id: 'promo-16x9', times: [3.4, 12.6, 16.9]},
   // World mode: a cast-scene on track 1 over a track-0 world plate, then a pan.
   {id: 'world-cast-16x9', times: [2.2, 6.5]},
-  // The presenter overlay: risen, mid-turn, pointing over a scene boundary and carrying a cup.
-  {id: 'presenter-9x16', times: [1.4, 1.7667, 4.5, 12.8]},
+  // The presenter overlay: risen, mid-travel with the fingers folding, mid-turn and, back again, bringing up a cup and holding it.
+  {id: 'presenter-9x16', times: [1.5, 3.6, 7.8667, 13, 14]},
   // Captions over worlds: dark text with a light halo by day, the brand's light colour at night.
   {id: 'world-captions-9x16', times: [2.2, 5.4]},
   // The caption plate of a box-less preset (kinetic-hierarchy): a band across the frame over a bright day street, mid-line and on the next line.

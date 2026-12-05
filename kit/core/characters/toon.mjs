@@ -67,14 +67,8 @@ export function joint(ctx, part, x, y, values, children, {mirror = false} = {}) 
 
 const LONG_SLEEVES = new Set(['shirt', 'hoodie', 'blazer', 'sweater']);
 
-// options.hands: every shape the hand takes, the first shown (hands.mjs); the op list switches them.
-function handShapes(ctx, side) {
-  const shapes = ctx.static ? ctx.hands[side].slice(0, 1) : ctx.hands[side];
-  return shapes.map((shape, n) => {
-    const hand = joint(ctx, null, 0, ctx.g.foreArm, {}, drawHand(ctx, shape));
-    return ctx.static ? hand : el('g', `${ctx.id}-hand-${side}-${n}`, {opacity: n ? 0 : 1}, [hand]);
-  });
-}
+// options.hands: the empty hand, then one under each thing it carries (hands.mjs); the op list shows one.
+const handShapes = (ctx, side) => [null, ...ctx.hands[side]].map((carried, n) => el('g', `${ctx.id}-hand-${side}-${n}`, {opacity: n ? 0 : 1}, [joint(ctx, null, 0, ctx.g.foreArm, {}, drawHand(ctx, side, n, carried, joint))]));
 
 function arm(ctx, side) {
   const {g, p, j, P} = ctx;
@@ -563,7 +557,7 @@ export function toonColors(colors) {
  *   options.face        'cute': large glossy eyes set low, no nose, a small mouth, blushing cheeks
  *   options.headPen     (pen) → pen: the pen for everything drawn on the head
  *                       (a scaled head restates its line weights with it)
- *   options.hands       {l: [shapes], r: [shapes]}: drawn hands (hands.mjs) in place of the round ones
+ *   options.hands       {l: [props], r: [props]} carried: drawn hands (hands.mjs) in place of the round ones
  *   makePen     (colors, {id}) → pen
  * → node: a <g> with the feet at (0, 0).
  */

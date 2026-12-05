@@ -27,20 +27,15 @@
   ],
   "overlays": [
     {"type": "captions", "preset": "selection-box"},
-    {"type": "presenter", "character": "juno", "from": 0.9, "until": "word:face+0.45", "cues": [
+    {"type": "presenter", "character": "juno", "from": 0.9, "until": "word:ninety-eight+0.7", "cues": [
       {"at": 0.9, "pose": "open-hands"},
-      {"at": "word:twice", "pose": "two", "expression": "surprised"},
       {"at": "word:look", "pose": "point"},
       {"at": "word:First", "pose": "one"},
-      {"at": "word:ninety-seven", "pose": "measure"},
-      {"at": "word:burning", "pose": "amazed"},
-      {"at": "word:second", "pose": "two"},
-      {"at": "word:ninety-eight", "pose": "point"},
-      {"at": "word:almost", "pose": "level"},
-      {"at": "word:What", "pose": "think"},
-      {"at": "word:how", "pose": "hold", "holds": "cup"},
-      {"at": "word:fill", "pose": "two"},
-      {"at": "word:face", "pose": "open-hands"}
+      {"at": "word:second", "pose": "two", "turn": true}
+    ]},
+    {"type": "presenter", "character": "juno", "from": "word:What-0.4", "until": "word:face+0.45", "cues": [
+      {"at": "word:What-0.4", "pose": "curious"},
+      {"at": "word:how", "pose": "hold", "holds": "cup"}
     ]}
   ]
 }

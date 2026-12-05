@@ -5243,13 +5243,16 @@ returns those as `warnings` and `story validate` prints them.
 ### Presenter overlay (`kit/core/presenter.mjs`)
 
 `overlays[]`: `{type: "presenter", character, from, until?, cues?: [{at, pose,
-expression?, holds?}]}`. One cast character, chest up from 70% of the frame's
+expression?, holds?, turn?}]}`. One cast character, chest up from 70% of the frame's
 height down, over every scene from `from` to `until` (default: the story's end);
 times are seconds or anchors. It rises in, sinks out, speaks the narration (its
-own lines in a dialogue) and changes pose by a three-frame turn. Poses: `stand`,
+own lines in a dialogue) and travels from pose to pose in about 0.4 s; `turn: true`
+spins it there in three frames instead. Several overlays, one after another, let it
+leave and come back. Poses: `stand`,
 `open-hands`, `point`, `one` to `five`, `level`, `measure`, `hold` (with `holds`:
-a hand prop or an icon), `think`, `amazed`, `shrug`. Without cues, each spoken
-phrase gets a gesture. Captions with no position of their own move to the top of
+a hand prop or an icon), `think`, `amazed`, `shrug`, and the slower feelings `tired`,
+`doubt`, `curious`, `realise`, `ease`. Without cues, gestures come from the words,
+each held 2-4 s. Captions with no position of their own move to the top of
 the frame, and the layout check measures the presenter's band. The drawn hands
 are for cartoon styles; animals, `lifelike`, `stick` and `rubber-hose` characters
 keep their own hands and show no held prop. Example: `examples/story/presenter-9x16`.
