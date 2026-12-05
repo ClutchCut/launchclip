@@ -359,10 +359,18 @@ export function actingOps(ops, actor) {
     set(ops, `${cid}-walk`, start, {x: states[0].x ?? 0});
     for (const state of states) if (state.walk) tw(ops, `${cid}-walk`, rt(state.time), state.walk.duration, WALK_EASE, {x: state.walk.from}, {x: state.walk.to});
   }
-  // Faces: the first expression shows; each change crossfades.
+  // Faces: the first expression shows; each change crossfades. A change that comes with a head turn (a new facing or
+  // view) swaps at once mid-turn instead: two faces dissolving while the head moves read as a ghost.
   for (const name of actor.expressions) set(ops, `${cid}-face-${name}`, start, {opacity: name === states[0].expression ? 1 : 0});
   states.forEach((state, i) => {
     if (i === 0 || state.expression === states[i - 1].expression) return;
+    const prev = states[i - 1];
+    if ((state.facing ?? actor.facing) !== (prev.facing ?? actor.facing) || (state.view ?? null) !== (prev.view ?? null)) {
+      const at = rt(state.time + A.poseTween * 0.4);
+      set(ops, `${cid}-face-${prev.expression}`, at, {opacity: 0});
+      set(ops, `${cid}-face-${state.expression}`, at, {opacity: 1});
+      return;
+    }
     tw(ops, `${cid}-face-${states[i - 1].expression}`, rt(state.time), A.faceFade, 'power1.inOut', {opacity: 1}, {opacity: 0});
     tw(ops, `${cid}-face-${state.expression}`, rt(state.time), A.faceFade, 'power1.inOut', {opacity: 0}, {opacity: 1});
   });

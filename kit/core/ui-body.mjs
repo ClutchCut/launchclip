@@ -102,8 +102,8 @@ function uiSkinClose(p, t) {
   skin = '<g transform="translate(' + uiN(tx) + ' ' + uiN(ty) + ') scale(' + s.toFixed(5) + ')">' + skin + '</g>';
   let defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]);
   if (e < 1) {
-    // The disc fills the frame over the first 70% of the travel (its solid core past every corner), drifting to the centre.
-    const g = Math.min(1, e / 0.7), r0 = (d.w || 260 * s0) * 0.7, r = r0 * Math.pow(1600 / r0, g);
+    // The disc opens over most of the travel (slow, then fast, then its solid core past every corner), drifting to the centre.
+    const g = Math.min(1, e / 0.85), r0 = (d.w || 260 * s0) * 0.7, r = r0 * Math.pow(1600 / r0, g);
     const cx = uiLerp(bx, 540, g), cy = uiLerp(by, 960, g), id = 'lcbSkinDisc' + (d.out ? 'O' : 'I') + Math.round(d.x) + '_' + Math.round(d.y);
     defs += '<radialGradient id="' + id + 'G"><stop offset="0" stop-color="#fff"/><stop offset=".74" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'
       + '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="-40000" y="-40000" width="81080" height="81920"><circle cx="' + uiN(cx) + '" cy="' + uiN(cy) + '" r="' + uiN(r) + '" fill="url(#' + id + 'G)"/></mask>';
