@@ -146,8 +146,9 @@ test("world camera: the landing is a camera move that blurs only near its peak, 
   // Blur: none at the slow ends of the travel, some at its peak, none on the cut or while holding.
   const reveal = moves[0];
   const blur = (t) => { const b = blurAt(plan, t); return Math.hypot(b.x, b.y); };
-  assert.equal(blur(reveal.start + 1 / FPS), 0);
-  assert.equal(blur(reveal.start + reveal.duration - 1 / FPS), 0);
+  // The soft ease (sine) is already moving a little one frame in: under half a pixel, which reads as none.
+  assert.ok(blur(reveal.start + 1 / FPS) < 0.5);
+  assert.ok(blur(reveal.start + reveal.duration - 1 / FPS) < 0.5);
   assert.ok(blur(reveal.start + reveal.duration / 2) > 0, "blurred at peak speed");
   for (const t of [3.5, 7, 8 + 1 / FPS, 9]) assert.equal(blur(t), 0, `still at ${t}`);
   // The ops both compilers play match the frame-pure state.
@@ -171,10 +172,10 @@ test("cuts mode: the scene's own wrappers play the landing keys, and both compil
   const cuts = await compileStoryToHyperFrames(resolved({ mode: "cuts" }), { write: false });
   assert.deepEqual(cuts.warnings.filter((warning) => /zoom/.test(warning)), []);
   assert.match(cuts.html, /<div id="lc-zs-talk" class="lc-zoom">/);
-  assert.match(cuts.html, /tl\.fromTo\("#lc-zp-talk", \{"x":0,"y":0[^}]*\}, \{"x":216,"y":[\d.]+,"duration":1\.4,"ease":"power3\.inOut"/);
+  assert.match(cuts.html, /tl\.fromTo\("#lc-zp-talk", \{"x":0,"y":0[^}]*\}, \{"x":216,"y":[\d.]+,"duration":1\.4,"ease":"sine\.inOut"/);
   const world = await compileStoryToHyperFrames(resolved(), { write: false });
   assert.doesNotMatch(world.html, /lc-zoom/);
-  assert.match(world.html, /"duration":1\.4,"ease":"power3\.inOut"/);
+  assert.match(world.html, /"duration":1\.4,"ease":"sine\.inOut"/);
 });
 
 test("a landing in a scene with cue shots is refused (both would reframe it)", () => {

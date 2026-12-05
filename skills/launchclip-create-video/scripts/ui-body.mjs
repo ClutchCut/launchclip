@@ -25,7 +25,9 @@ function uiBodyAt(path, t) {
   for (let i = 1; i < list.length; i++) {
     if (t < list[i].at) {
       const a = get(list[i - 1]), b = get(list[i]), e = (t - list[i - 1].at) / (list[i].at - list[i - 1].at);
-      return {x: uiLerp(a.x, b.x, e), y: uiLerp(a.y, b.y, e), k: uiLerp(a.k, b.k, e), a: uiLerp(a.a, b.a, e)};
+      // Each stretch eases (slow, fast, slow: sine.inOut, motion.mjs SOFT_EASE); a path sampled every frame is unchanged.
+      const q = 0.5 - 0.5 * Math.cos(Math.PI * e);
+      return {x: uiLerp(a.x, b.x, q), y: uiLerp(a.y, b.y, q), k: uiLerp(a.k, b.k, q), a: uiLerp(a.a, b.a, q)};
     }
   }
   return get(list[list.length - 1]);

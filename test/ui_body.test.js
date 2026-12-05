@@ -6,7 +6,10 @@ import {POSES, POSE_TABLE} from '@launchclip/core/characters/rig.mjs';
 
 test('the itch arts: a path is interpolated, the skin close-up is the ankle frame, the spark gains a face', () => {
   const path = [{at: 0, x: 0, y: 100, k: 1, a: 0}, {at: 2, x: 200, y: 300, k: 3, a: 1}];
-  assert.deepEqual(uiBodyAt(path, 1), {x: 100, y: 200, k: 2, a: 0.5});
+  const half = uiBodyAt(path, 1);
+  for (const [key, value] of Object.entries({x: 100, y: 200, k: 2, a: 0.5})) assert.ok(Math.abs(half[key] - value) < 1e-9, key);
+  // Each stretch eases in and out: a quarter of the way in time is well under a quarter of the way there.
+  assert.ok(uiBodyAt(path, 0.5).x < 40);
   assert.deepEqual(uiBodyAt(path, 9), {x: 200, y: 300, k: 3, a: 1});
   const art = uiArtTable();
   for (const name of ['itch-spark', 'skin-close', 'lab-mouse', 'room-light', 'itch-critter']) assert.ok(art[name].flat, name);

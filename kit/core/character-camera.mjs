@@ -55,7 +55,7 @@ export const CHARACTER_CAMERA = Object.freeze({
   punch: 0.42,
   // A slow move's ramps: this long (at most a quarter of the move), in `steps`
   // even steps of speed from `slow` (a share of the cruising speed) up to it.
-  ramp: Object.freeze({ seconds: 0.32, share: 0.25, steps: 4, slow: 0.4 }),
+  ramp: Object.freeze({ seconds: 0.32, share: 0.25, steps: 8, slow: 0.4 }),
   // A scene shorter than this keeps the camera at rest.
   shortest: 0.8,
   // A transition this short or shorter reads as a cut.
@@ -109,7 +109,8 @@ export function characterMove(story, scene) {
 // A slow move from → to over [start, start + seconds]: slow, fast, slow.
 // It starts and ends on a cut, so it never stops: each ramp climbs from
 // ramp.slow of the cruising speed to all of it in ramp.steps even steps, each
-// a linear key (a staircase of speed whose steps are too small to see), and
+// a linear key about a frame long (so the speed changes every frame, as a
+// continuous ease would; no step is ever seen), and
 // the cruise between them is one linear key. Linear keys chain exactly, so
 // the move is the same whichever way the timeline is sought.
 function slowKeys(start, seconds, from, to) {
