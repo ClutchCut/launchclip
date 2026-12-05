@@ -522,7 +522,7 @@ function missingCompiledVerification(project, rendererName) {
 // (split it into sub-compositions). finish compiles a storyboard into one
 // file, so on that compiled composition they say nothing about the video and
 // are waived; every other warning still fails the strict check.
-export const COMPILED_AUTHORING_LINT = Object.freeze(["composition_file_too_large", "timeline_track_too_dense"]);
+export const COMPILED_AUTHORING_LINT = Object.freeze(["composition_file_too_large", "timeline_track_too_dense", "nested_structure_needs_subcomposition"]);
 
 // Layout warnings on the engine's own camera wrappers. The compiler wraps a
 // shot in elements that exist only to move it: the world camera

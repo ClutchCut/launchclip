@@ -67,6 +67,11 @@
 - **`reference add` and `reference watch` break down long videos** (over about
   two minutes they failed with "stdout maxBuffer length exceeded"). A failed
   breakdown leaves no empty folder, and `reference watch` says why it failed.
+- **A reaction clip freezes on each pause in HyperFrames renders too.**
+  HyperFrames moves from 0.7.111 to 0.8.231: 0.7.111 drew a video's frames
+  at full speed whatever its playback rate, so the clip played on through
+  every pause. Compiled stories waive 0.8's new advice to split one file
+  into sub-compositions, as they already waive its other authoring advice.
 
 ## 0.4.2 - 2026-12-03
 
