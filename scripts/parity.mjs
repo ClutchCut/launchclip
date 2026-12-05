@@ -251,7 +251,7 @@ export async function remotionStills({entry, scene, story, samples, outDir, work
   // renderStill() that `remotion still` runs, without a launch per frame).
   const {openBrowser, selectComposition, renderStill} = await import('@remotion/renderer');
   const inputProps = {scene, story};
-  const browser = await openBrowser('chrome');
+  const browser = await openBrowser('chrome', {browserExecutable: process.env.LAUNCHCLIP_REMOTION_BROWSER?.trim() || null});
   try {
     const composition = await selectComposition({serveUrl: bundle, id: 'ModuleReview', inputProps, puppeteerInstance: browser, logLevel: 'error'});
     // ModuleReview may span the scene (frame 0 = scene start) or the story.
