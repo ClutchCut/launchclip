@@ -65,16 +65,16 @@ function bodyResolve(params, ctx) {
   let plan;
   if (place === 'hall') {
     for (const key of ['camera', 'signals', 'chemicals', 'cells', 'sockets', 'walkers', 'clock', 'bloom', 'stops', 'loop', 'mice', 'nails']) if (p[key] !== undefined) check.fail(`params.${key}`, 'is for place "inside"');
-    const h = check.obj(p.hall ?? {}, 'params.hall', ['wave', 'rows', 'seed', 'pan']);
+    const h = check.obj(p.hall ?? {}, 'params.hall', ['wave', 'rows', 'seed', 'pan', 'front']);
     const w = check.obj(h.wave ?? {}, 'params.hall.wave', ['at', 'dur']);
     const wave = {t: w.at === undefined ? rt(b.start + 0.4) : sec(w.at, 'params.hall.wave.at'), dur: w.dur === undefined ? Math.max(0.5, b.duration * 0.7) : check.num(w.dur, 'params.hall.wave.dur', 0.3, 30)};
-    plan = {kind: 'body', width, height, t0: b.start, t1: b.end, hall: {wave, rows: h.rows === undefined ? 6 : check.int(h.rows, 'params.hall.rows', 4, 8), pan: h.pan === undefined ? 520 : check.num(h.pan, 'params.hall.pan', 0, 1500), seed: h.seed === undefined ? 1 : check.int(h.seed, 'params.hall.seed', 0, 999)}};
+    plan = {kind: 'body', width, height, t0: b.start, t1: b.end, hall: {wave, rows: h.rows === undefined ? 6 : check.int(h.rows, 'params.hall.rows', 4, 8), pan: h.pan === undefined ? 520 : check.num(h.pan, 'params.hall.pan', 0, 1500), seed: h.seed === undefined ? 1 : check.int(h.seed, 'params.hall.seed', 0, 999), front: h.front === undefined ? 3 : check.int(h.front, 'params.hall.front', 0, 3)}};
     b.events.push({id: `${b.id}-wave`, name: 'wave', time: wave.t, endTime: rt(wave.t + wave.dur), role: 'emphasis'});
   } else {
     if (p.hall !== undefined) check.fail('params.hall', 'is for place "hall"');
     const signals = (p.signals === undefined ? [] : check.arr(p.signals, 'params.signals', 0, 8)).map((raw, i) => {
       const path = `params.signals[${i}]`;
-      check.obj(raw, path, ['id', 'kind', 'size', 'pulse', 'path', 'level', 'character', 'mood', 'flag'], ['id', 'path']);
+      check.obj(raw, path, ['id', 'kind', 'size', 'pulse', 'path', 'level', 'character', 'mood', 'flag', 'minPx'], ['id', 'path']);
       const kind = raw.kind === undefined ? 'itch' : check.oneOf(raw.kind, `${path}.kind`, KINDS);
       let last = -Infinity;
       const keys = check.arr(raw.path, `${path}.path`, 1, 40).map((k, j) => {
@@ -98,7 +98,7 @@ function bodyResolve(params, ctx) {
         check.obj(k, `${path}.flag[${j}]`, ['at', 'out'], ['at', 'out']);
         return {t: sec(k.at, `${path}.flag[${j}].at`), out: sec(k.out, `${path}.flag[${j}].out`)};
       });
-      return {id: check.str(raw.id, `${path}.id`, 24), kind, character, mood, flag, size: raw.size === undefined ? (kind === 'pain' ? 1.6 : 1) : check.num(raw.size, `${path}.size`, 0.5, 3),
+      return {id: check.str(raw.id, `${path}.id`, 24), kind, character, mood, flag, minPx: raw.minPx === undefined ? 0 : check.num(raw.minPx, `${path}.minPx`, 0, 400), size: raw.size === undefined ? (kind === 'pain' ? 1.6 : 1) : check.num(raw.size, `${path}.size`, 0.5, 3),
         pulse: raw.pulse === undefined ? kind === 'itch' : check.bool(raw.pulse, `${path}.pulse`), phase: 0, keys, level};
     });
     const byId = Object.fromEntries(signals.map(s => [s.id, s]));
@@ -222,7 +222,7 @@ export const bodyWorld = {
   params: {
     place: '"inside" (default: the body world) | "hall" (a lecture hall of people scratching in a wave)',
     camera: `[{at, on, zoom?, frame?: the pair x, y from 0 to 1, travel?: seconds, creep?}] 1–32: shots the camera lands on at at, after travelling travel seconds (default 0.8), zooming about the one point that stays put (a dive into the bite is one zoom); on is ankle (the bite filling the frame from outside), skin, wide (the whole road), a stop (${BODY_STOPS}) or a signal id (the camera follows it); zoom (default 0.9, ankle 0.1, skin 1, wide 0.15); frame is where the target sits on screen (default [0.5, 0.58]); creep how much closer the camera comes each second (default 0.012, ankle 0)`,
-    signals: `[{id, kind?: itch | pain | calm, size?: 0.5–3, pulse?: boolean, character?: boolean, mood?: [{at, to: ${ITCH_MOODS.join(' | ')}}], flag?: [{at, out}], path: [{at, to: stop, ease?: smooth | linear | crawl | snap}] 1–40, level?: [{at, to: 0–2, dur?}]}] up to 8: sparks that travel the routes (stops: ${BODY_STOPS}); hidden before their first key; crawl moves in little steps; snap jumps at the key's at; level is brightness (1 normal, 0 gone, above 1 brighter and bigger; dur 0 snaps, for a flicker); an itch spark pulses in three quick beats; character: true makes it the itch creature (eyes, a mouth, tiny feet, about 85 px across, larger on close framings) once the camera is close, still the plain spark from far away, acting out its mood (trudge puffs and sweats, sleep snores Zs, peek opens one eye, delight sparkles); flag holds up a "you are here" flag`,
+    signals: `[{id, kind?: itch | pain | calm, size?: 0.5–3, pulse?: boolean, character?: boolean, minPx?: 0–400, mood?: [{at, to: ${ITCH_MOODS.join(' | ')}}], flag?: [{at, out}], path: [{at, to: stop, ease?: smooth | linear | crawl | snap}] 1–40, level?: [{at, to: 0–2, dur?}]}] up to 8: sparks that travel the routes (stops: ${BODY_STOPS}); hidden before their first key; crawl moves in little steps; snap jumps at the key's at; level is brightness (1 normal, 0 gone, above 1 brighter and bigger; dur 0 snaps, for a flicker); an itch spark pulses in three quick beats; character: true makes it the itch creature (eyes, a mouth, tiny feet, about 85 px across, larger on close framings) once the camera is close, still the plain spark from far away, acting out its mood (trudge puffs and sweats, sleep snores Zs, peek opens one eye, delight sparkles); flag holds up a "you are here" flag; minPx (pixels across) keeps the creature at least that big at any zoom, so it reads when it is the subject far away`,
     chemicals: '[{kind: histamine | serotonin, at, dur?, from: cells or a stop, to: stop, count?: 1–40, size?}] up to 12: particles released over dur that drift along a curve and are absorbed at to (histamine as warm puffs, serotonin as blue drops); from "cells" lets them out of the mast cells, which squeeze',
     cells: '[{at, count: 0–12}]: how many mast cells sit round the nerve ending in the skin; new ones pop in one after another',
     sockets: '[{at, count: 0–18, dur?}]: how many sockets on the switchboard are lit',
@@ -233,7 +233,7 @@ export const bodyWorld = {
     loop: '{at, dur?: seconds, out?, r?, rider?: signal id}: a ring round the switchboard with four stations (itch, scratch, pain, serotonin) and a traveller going round once over dur, then held; a rider signal leaves its place and rides the ring itself',
     nails: '[{at, dur?}] up to 4: giant fingernails rake across the patch of skin at the start of the side line (stop site), flashing white at the nerve ending with each stroke',
     mice: '[{at, out?, near?: stop (default spine), offset?: the pair dx, dy in world px, size?, person?: seconds}] up to 4: a small lab mouse in a round badge, for a finding made in mice; person adds a person badge beside it with ≈ (scientists think people are the same)',
-    hall: '{wave?: {at, dur}, rows?: 4–8, pan?: px, seed?}: place hall only; a lecture hall seen from behind the audience, a lecturer beside a screen with a mosquito on it; people start scratching one after another along the rows from at over dur, each from the one beside, a spark at each as it starts, while the camera tracks pan px along the rows (default 520); the lecturer catches it last'
+    hall: '{wave?: {at, dur}, rows?: 4–8, pan?: px, front?: 0–3, seed?}: place hall only; a lecture hall seen from behind the audience, a lecturer beside a screen with a mosquito on it; people start scratching one after another along the rows from at over dur, each from the one beside, a spark at each as it starts, front people (default 3) sit big in the foreground, cut off by the frame, and the camera tracks pan px along the rows (default 520) to each of them as they start; the lecturer catches it last'
   },
   events: ['release', 'tick', 'ding', 'bloom', 'loop', 'mouse', 'scratch', 'wave'],
   timing: timingRules({rules: ['the world fills the frame from the scene\'s first frame to its last, with no fade, so it hands over on an exact frame', 'a camera shot lands at its at, travel seconds after setting off; between shots it holds and creeps closer', 'every key is seconds from the scene start']}),

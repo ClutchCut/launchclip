@@ -141,10 +141,10 @@ const JOURNEY = {pins: [{lon: -0.13, lat: 51.5, label: 'London'}, {lon: 31.24, l
   highlight: ['UK', 'Egypt', 'India', 'Thailand'], route: {head: true}, camera: 'follow', title: 'Forty days overland'};
 export const EXTRA_SAMPLES = Object.freeze([
   {name: 'body-world-spine', module: 'body-world', variant: 'default', shape: 'portrait', params: {camera: [{at: 0, on: 'gate', zoom: 0.9, frame: [0.5, 0.8]}, {at: 1.6, on: 'spine', zoom: 0.85, frame: [0.5, 0.57], travel: 0.6}],
-    signals: [{id: 'spark', character: true, mood: [{at: 0, to: 'trudge'}, {at: 1, to: 'eager'}, {at: 2.2, to: 'delight'}], flag: [{at: 0, out: 0.8}], path: [{at: 0, to: 'road:0.97'}, {at: 1, to: 'gate', ease: 'crawl'}, {at: 1.5, to: 'spine'}]}, {id: 'pain', kind: 'pain', path: [{at: 1.2, to: 'site'}, {at: 2.2, to: 'side:1'}]}],
+    signals: [{id: 'spark', character: true, minPx: 130, mood: [{at: 0, to: 'trudge'}, {at: 1, to: 'eager'}, {at: 2.2, to: 'delight'}], flag: [{at: 0, out: 0.8}], path: [{at: 0, to: 'road:0.97'}, {at: 1, to: 'gate', ease: 'crawl'}, {at: 1.5, to: 'spine'}]}, {id: 'pain', kind: 'pain', path: [{at: 1.2, to: 'site'}, {at: 2.2, to: 'side:1'}]}],
     nails: [{at: 0.9, dur: 0.8}], clock: {at: 0.1, ticks: [0.4, 0.9], ding: 1.1, out: 1.7}, sockets: [{at: 0.5, count: 9}], loop: {at: 2.2, dur: 1.5, rider: 'spark'}, mice: [{at: 1.8, person: 2.4}],
     chemicals: [{kind: 'serotonin', at: 2, dur: 1.2, from: 'brain', to: 'spine', count: 8, size: 30}]}},
-  {name: 'body-world-hall', module: 'body-world', variant: 'default', shape: 'portrait', params: {place: 'hall', hall: {rows: 6, wave: {at: 0.5, dur: 2.5}}}},
+  {name: 'body-world-hall', module: 'body-world', variant: 'default', shape: 'portrait', params: {place: 'hall', hall: {rows: 6, front: 3, wave: {at: 0.5, dur: 2.5}}}},
   {name: 'illustration-measure', module: 'illustration', variant: 'default', shape: 'portrait', params: {subject: {object: 'clock'}, change: 'measure', value: 100, reading: '1', unit: 'hour', plate: 'metal', text: 'Every weekly report'}},
   {name: 'illustration-measure-thermometer', module: 'illustration', variant: 'default', shape: 'landscape', params: {subject: {object: 'mug'}, change: 'measure', instrument: 'thermometer', value: 82, reading: '82°C', plate: 'stone'}},
   {name: 'illustration-count', module: 'illustration', variant: 'default', shape: 'portrait', params: {subject: {object: 'calendar'}, change: 'count', count: 14, unit: 'days', plate: 'wood', text: 'Back on your feet'}},
