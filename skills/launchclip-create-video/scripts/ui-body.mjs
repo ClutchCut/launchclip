@@ -137,7 +137,8 @@ function uiLabMouse(p, t) {
   if (at.a <= 0.002) return '';
   const k = at.k, f = p.flip ? -1 : 1, pop = uiOutCubic(uiP(t, p.popAt === undefined ? -1 : p.popAt, 0.25));
   const sc = k * (0.6 + 0.4 * pop) * (1 + 0.12 * Math.sin(Math.PI * uiP(t, p.popAt === undefined ? -1 : p.popAt, 0.3)));
-  const scratch = Math.sin(t * Math.PI * 2 / 0.14) * 22;
+  // A slow eased scratch stroke (the cast's loop speed), never a buzz.
+  const scratch = Math.sin(t * Math.PI * 2 / 0.45) * 22;
   let m = '<ellipse cx="0" cy="2" rx="62" ry="9" fill="#000" opacity=".18"/>';
   // Tail, body, haunch, the scratching hind foot, head, ears, eye, nose and whiskers (local: feet centre at 0, 0, nose to +x).
   m += '<path d="M-48 -8 C-90 -4 -110 -30 -84 -46 C-70 -54 -66 -40 -78 -36" fill="none" stroke="#f0a7b4" stroke-width="5" stroke-linecap="round"/>';

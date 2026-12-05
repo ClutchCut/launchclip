@@ -532,7 +532,7 @@ function lcBWalkers(ctx, G, plan, t) {
     const s = (t - w.t) / w.dur, d = w.d0 + (w.d1 - w.d0) * s;
     const p = lcBAt(G.main, G.mainC, d), q = lcBAt(G.main, G.mainC, d + 20);
     const ang = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2;
-    const phase = d / 46, swing = Math.sin(phase), bob = Math.abs(Math.cos(phase)) * 6;
+    const phase = d / 46, swing = Math.sin(phase), bob = (1 - Math.cos(2 * phase)) * 3;
     const a = Math.min(1, s * 8, (1 - s) * 8);
     ctx.save(); ctx.translate(p[0] + 40, p[1]); ctx.rotate(ang); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(15,8,40,0.4)'; ctx.beginPath(); ctx.ellipse(8, 10, 46, 22, 0, 0, Math.PI * 2); ctx.fill();
@@ -591,7 +591,7 @@ function lcBMouse(ctx, m, t, ta) {
   ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.arc(8, 10, 120, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#fdf8f2'; ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 12; ctx.strokeStyle = m.ring; ctx.stroke();
-  const twitch = Math.sin(ta * 14) * 0.06 * (Math.sin(ta * 1.7) > 0.6 ? 1 : 0);
+  const twitch = Math.sin(ta * 14) * 0.06 * lcBEase((Math.sin(ta * 1.7) - 0.5) / 0.4);
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#f3a9b6'; ctx.lineWidth = 7;
   ctx.beginPath(); ctx.moveTo(-52, 22); ctx.bezierCurveTo(-110, 30, -95, 75, -60, 70); ctx.stroke();
@@ -718,9 +718,10 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
   if (level === undefined) level = 1;
   const beat = ((t % 1.4) + 1.4) % 1.4;
   let p = 0;
-  for (let i = 0; i < 3; i++) p += Math.exp(-Math.pow((beat - 0.05 - i * 0.15) / 0.045, 2));
+  for (let i = 0; i < 3; i++) p += Math.exp(-Math.pow((beat - 0.06 - i * 0.17) / 0.06, 2));
   const sleep = mood === 'sleep', lift = level > 1 ? Math.min(1, level - 1) : 0, dim = level < 1 ? 0.7 * (1 - Math.max(0, level)) : 0;
-  const wig = sleep ? 0 : p, sx = 1 + 0.1 * wig, sy = 1 - 0.08 * wig + (sleep ? -0.08 : 0) + (mood === 'trudge' ? 0.04 * Math.sin(t * 9) : 0);
+  // Its beats swell it evenly (never a squash) and a trudge bobs it on an eased wave.
+  const wig = sleep ? 0 : p, sx = 1 + 0.06 * wig, sy = sx, bob = mood === 'trudge' ? r * 0.05 * (1 - Math.cos(t * 9)) : 0;
   // Mixes nest (a mix of a mix), so a colour may come as #rrggbb or rgb(r,g,b).
   const rgb = (c) => (c[0] === '#' ? [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)] : c.slice(c.indexOf('(') + 1, -1).split(',').map(Number));
   const mix = (a, b, s) => { const A = rgb(a), B = rgb(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * s)).join(',') + ')'; };
@@ -729,7 +730,7 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
   const g = ctx.createRadialGradient(x, y, r * 0.4, x, y, gr);
   g.addColorStop(0, 'rgba(255,210,196,' + (0.95 * Math.max(0.2, Math.min(1, level))) + ')'); g.addColorStop(1, 'rgba(255,210,196,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.translate(x, y);
+  ctx.save(); ctx.translate(x, y - bob);
   if (face > 0.01) {
     // Tiny feet, stepping when it trudges.
     const step = mood === 'trudge' ? Math.sin(t * 9) : 0;
@@ -964,12 +965,12 @@ function lcBPerson(ctx, x, y, s, i, seed, scratch, ta) {
   if (scratch > 0) {
     // An arm comes up to a spot (the head, the neck, the other arm) and scratches.
     const spot = Math.floor(h(6) * 3), side = h(7) > 0.5 ? 1 : -1, up = lcBEase(scratch);
-    const wig = Math.sin(ta * 52 + i * 3) * 7 * up;
+    const wig = Math.sin(ta * 14 + i * 3) * 7 * up;
     const tx = spot === 0 ? side * 22 : spot === 1 ? side * 34 : -side * 50, ty = spot === 0 ? -96 : spot === 1 ? -36 : 30;
     const shx = side * 56, shy = 30, hx = shx + (tx - shx) * up + wig, hy = 90 + (ty - 90) * up;
     const ex = (shx + hx) / 2 + side * 34, ey = (shy + hy) / 2 + 22;
     ctx.strokeStyle = shirt; ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(shx, shy); ctx.quadraticCurveTo(ex, ey, hx, hy); ctx.stroke();
     ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(hx, hy, 15, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -999,12 +1000,12 @@ function lcBAudience(ctx, x, y, s, i, seed, scratch, ta) {
   ctx.restore();
   if (scratch > 0) {
     // A whole arm goes up: to the top of the head, or the back of the neck.
-    const spot = h(6) < 0.7 ? 0 : 1, wig = Math.sin(ta * 52 + i * 3) * 10 * up;
+    const spot = h(6) < 0.7 ? 0 : 1, wig = Math.sin(ta * 14 + i * 3) * 10 * up;
     const tx = spot === 0 ? side * 22 : side * 14, ty = spot === 0 ? -104 : -30;
     const shx = side * 70, shy = 40, hx = shx + (tx - shx) * up + wig, hy = 150 + (ty - 150) * up;
     const ex = (shx + hx) / 2 + side * 48, ey = (shy + hy) / 2 + 30 * (1 - up) - 10 * up;
     ctx.strokeStyle = shirt; ctx.lineWidth = 34; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(shx, shy); ctx.quadraticCurveTo(ex, ey, hx, hy); ctx.stroke();
     ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(hx, hy, 19, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -1048,7 +1049,7 @@ function lcBHall(ctx, plan, t, ta) {
   lcBMosquito(ctx, 420, 600, 1, ta);
   ctx.fillStyle = '#cfd6df'; ctx.fillRect(-200, 770, W + 800, 70);
   const wend = hall.wave.t + hall.wave.dur;
-  lcBPerson(ctx, 880, 690, 1.15, 7, hall.seed + 3, lcBClamp((t - wend - 0.1) / 0.3), ta);
+  lcBPerson(ctx, 880, 690, 1.15, 7, hall.seed + 3, lcBClamp((t - wend - 0.1) / 0.5), ta);
   ctx.fillStyle = '#8e9bad'; ctx.fillRect(780, 740, 210, 120); ctx.fillStyle = '#a7b3c3'; ctx.fillRect(770, 730, 230, 26);
   ctx.restore();
   const rows = hall.rows, people = [];
@@ -1066,7 +1067,7 @@ function lcBHall(ctx, plan, t, ta) {
       const start = hall.wave.t + hall.wave.dur * 0.88 * (q.x - x0) / (x1 - x0) + r * 0.05 + lcBHash(q.i + hall.seed) * 0.12;
       const sx = q.x - shift;
       if (sx < -200 * s || sx > W + 200 * s) continue;
-      lcBAudience(ctx, sx, y, s, q.i, hall.seed, lcBClamp((t - start) / 0.3), ta);
+      lcBAudience(ctx, sx, y, s, q.i, hall.seed, lcBClamp((t - start) / 0.5), ta);
       const spark = Math.exp(-Math.pow((t - start) / 0.25, 2));
       if (spark > 0.05) lcItchCritter(ctx, sx + 30 * s, y - 150 * s, 16 * s * (0.6 + spark), 'happy', ta + q.i, 0, spark);
     }
@@ -1077,7 +1078,7 @@ function lcBHall(ctx, plan, t, ta) {
   for (let k = 0; k < nf; k++) {
     const fs = 3.4, sx = 400 + (fPan(k) - pan) * 2.2, y = H - 150, start = fStart(k);
     if (sx < -300 || sx > W + 300) continue;
-    lcBAudience(ctx, sx, y, fs, 900 + k * 7, hall.seed, lcBClamp((t - start) / 0.35), ta);
+    lcBAudience(ctx, sx, y, fs, 900 + k * 7, hall.seed, lcBClamp((t - start) / 0.55), ta);
     const spark = Math.exp(-Math.pow((t - start) / 0.3, 2));
     if (spark > 0.05) lcItchCritter(ctx, sx + 40 * fs, y - 170 * fs, 14 * fs * (0.6 + spark), 'happy', ta + k, 0.5 * spark, spark);
   }

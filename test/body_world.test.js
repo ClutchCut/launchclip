@@ -77,3 +77,14 @@ test("the inlined painter is self-contained and defines window.lcPaintBody", () 
   const hall = resolve({ place: "hall" }).content.plan;
   for (let t = 10; t <= 22; t += 0.5) { window.lcPaintBody(stub, journey, t); window.lcPaintBody(stub, hall, t); }
 });
+
+// The itch creature is a character: its beats swell it evenly and a trudge bobs it; it is never squashed.
+test("the itch creature never squashes: every scale it draws at is even", async () => {
+  const { drawItchCritter } = await import("@launchclip/core/body-paint.mjs");
+  const scales = [];
+  const noop = () => {};
+  const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop: noop }), scale: (x, y) => scales.push([x, y]) }, { get: (o, k) => (k in o ? o[k] : noop), set: () => true });
+  for (const mood of ["happy", "trudge", "startled", "eager", "sleep", "peek", "delight"]) for (let t = 0; t < 1.4; t += 1 / 30) drawItchCritter(ctx, 0, 0, 40, mood, t, 1, 1);
+  assert.ok(scales.length > 0);
+  for (const [x, y] of scales) assert.ok(Math.abs(x - y) < 1e-9 && y >= 0.97, `scale ${x}, ${y}`);
+});
