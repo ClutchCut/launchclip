@@ -7791,13 +7791,38 @@ Motion, all closed-form in `t`:
   and at least 3.8 units back. The lens is 42° horizontal whatever the
   aspect.
 
+**Finish `cinematic`** (opt-in; without it nothing changes). The world is drawn
+in linear light through `lwFinish`: a frame is the average of up to 32 moments
+inside a 0.6-frame shutter (as many as the camera and the belts need), then
+a soft glow from what is brighter than white, the light cues and the ACES
+curve. It is several times the GPU work of the plain world; on software GL
+expect many seconds a frame. It adds:
+
+- `laptop` devices: a lid that opens, a live screen (a word, a value, a
+  progress `bar`, a home `film`), a sticker that can lift and fall off.
+- `room: table`: a kitchen table at night instead of the grid floor. It warms
+  with a screen's `warm`, and morning comes with its `film`.
+- `lanes`: checkouts that open one by one in a daylight shop inside the world,
+  with goods on their belts and queues that move up. How far the flow has come
+  is a closed form of the `speed` changes (`worldDriven`). `shop` adds the
+  lights coming on and going off, code lists by the tills, a `melon` that stops
+  everything while everyone leans out to look, and an errand to a far aisle.
+- `plate`: a flat plate of progress bars over the world, drawn after the grade
+  in exact colours, so a scene can start or end on another scene's frame.
+- `figures` (numbers, optionally on a column of light), `tokens` (badges and
+  crowns that drop, hop and fall) and `light` cues.
+- A camera whose shots land at their `at` after `travel` seconds, with
+  `height`, `lens`, `roll`, `offset` and `ride`. A shot with `through` dives
+  through the progress bar on a laptop's screen: the shop is drawn first, from
+  where the camera would be in it (16 times the size), and shown in the bar, so the camera crosses with no cut. The other way out works too.
+
 Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 `swangle` (software, 0.5–3 s a frame) elsewhere; `LAUNCHCLIP_GL` overrides
 (`remotionGl` in `src/renderers/remotion_segments.js`).
 
 | Module | Params | Events | Motion |
 | --- | --- | --- | --- |
-| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable) | build (a landing), seat, plug | Above. Layout role `media`, `live`, occluded by anything |
+| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12 and the longer camera shots (above) | build (a landing), seat, plug, figure, dive | Above. Layout role `media`, `live`, occluded by anything |
 
 Card looks: a terminal is a shell (a `❯` prompt in the accent for lines
 starting `$ `, grey output, a glowing block cursor, scanlines); a window is
