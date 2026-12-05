@@ -52,6 +52,8 @@ test("body-world refuses what it cannot draw, naming the path", () => {
   assert.throws(() => resolve({ camera: [{ at: 1, on: "skin" }, { at: 1.1, on: "spine" }] }), /0\.2 s after/);
   assert.throws(() => resolve({ signals: [{ id: "s", path: [{ at: 0, to: "bite" }], mood: [{ at: 0, to: "grumpy" }] }] }), /params\.signals\[0\]\.mood\[0\]\.to must be one of/);
   assert.throws(() => resolve({ loop: { at: 0, rider: "ghost" } }), /params\.loop\.rider names no signal/);
+  assert.throws(() => resolve({ signals: [{ id: "s", path: [{ at: 0, to: "bite" }], minPx: 900 }] }), /params\.signals\[0\]\.minPx/);
+  assert.throws(() => resolve({ place: "hall", hall: { front: 5 } }), /params\.hall\.front/);
 });
 
 test("the itch creature inlines on its own, in every mood", () => {
@@ -70,7 +72,7 @@ test("the inlined painter is self-contained and defines window.lcPaintBody", () 
   // A stub 2D context: every method a no-op, gradients included, so a reference to module scope would throw.
   const gradient = { addColorStop() {} };
   const stub = new Proxy({ canvas: {}, measureText: (s) => ({ width: 10 * String(s).length }) }, { get: (target, key) => key in target ? target[key] : key.startsWith("create") ? () => gradient : () => {}, set: (target, key, value) => { target[key] = value; return true; } });
-  const journey = resolve({ camera: [{ at: 0, on: "ankle" }, { at: 2, on: "skin" }, { at: 6, on: "spine" }, { at: 9, on: "brain" }], cells: [{ at: 1, count: 6 }], signals: [{ id: "s", character: true, mood: [{ at: 0, to: "happy" }, { at: 3, to: "trudge" }, { at: 5, to: "sleep" }, { at: 7, to: "peek" }, { at: 8, to: "delight" }], flag: [{ at: 2, out: 4 }], path: [{ at: 0, to: "bite" }, { at: 6, to: "spine" }] }, { id: "p", kind: "pain", path: [{ at: 4, to: "site" }, { at: 5, to: "side:1" }] }],
+  const journey = resolve({ camera: [{ at: 0, on: "ankle" }, { at: 2, on: "skin" }, { at: 6, on: "spine" }, { at: 9, on: "brain" }], cells: [{ at: 1, count: 6 }], signals: [{ id: "s", character: true, minPx: 130, mood: [{ at: 0, to: "happy" }, { at: 3, to: "trudge" }, { at: 5, to: "sleep" }, { at: 7, to: "peek" }, { at: 8, to: "delight" }], flag: [{ at: 2, out: 4 }], path: [{ at: 0, to: "bite" }, { at: 6, to: "spine" }] }, { id: "p", kind: "pain", path: [{ at: 4, to: "site" }, { at: 5, to: "side:1" }] }],
     nails: [{ at: 4, dur: 1 }], chemicals: [{ kind: "histamine", at: 1, from: "cells", to: "bite" }], walkers: [{ at: 3, from: "road:0", to: "road:0.1" }], clock: { at: 5, ticks: [6] }, loop: { at: 6, rider: "s" }, mice: [{ at: 6, person: 7 }], bloom: [{ at: 9, to: 1 }], stops: [{ at: 7, out: 8 }], sockets: [{ at: 6, count: 9 }] }).content.plan;
   const hall = resolve({ place: "hall" }).content.plan;
   for (let t = 10; t <= 22; t += 0.5) { window.lcPaintBody(stub, journey, t); window.lcPaintBody(stub, hall, t); }

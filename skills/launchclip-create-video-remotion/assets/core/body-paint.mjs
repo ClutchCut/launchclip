@@ -728,6 +728,8 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
   ctx.scale(sx, sy);
   ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(r * 0.08, r * 0.1, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = body; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  // A light rim, strongest when dimmed, so it reads on the dark road even asleep.
+  if (face > 0.01) { ctx.globalAlpha = face * (0.45 + 0.55 * dim / 0.7); ctx.strokeStyle = '#ffd2c4'; ctx.lineWidth = Math.max(2, r * 0.07); ctx.stroke(); ctx.globalAlpha = 1; }
   if (face > 0.01) {
     ctx.globalAlpha = face;
     ctx.fillStyle = 'rgba(255,170,150,0.75)'; ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.48, r * 0.3, r * 0.17, -0.6, 0, Math.PI * 2); ctx.fill();
@@ -769,8 +771,12 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
     ctx.moveTo(dx, dy - s * 2); ctx.bezierCurveTo(dx + s, dy - s * 0.5, dx + s, dy + s, dx, dy + s); ctx.bezierCurveTo(dx - s, dy + s, dx - s, dy - s * 0.5, dx, dy - s * 2); ctx.fill();
     for (let i = 0; i < 2; i++) { const q = (t * 1.6 + i * 0.5) % 1; ctx.fillStyle = 'rgba(255,240,235,' + (0.7 * (1 - q)) + ')'; ctx.beginPath(); ctx.arc(x - r * (1.1 + q * 0.8), y + r * (0.5 - q * 0.3), r * (0.12 + q * 0.18), 0, Math.PI * 2); ctx.fill(); }
   } else if (mood === 'sleep') {
-    ctx.fillStyle = '#e8f4ff'; ctx.textAlign = 'center';
-    for (let i = 0; i < 3; i++) { const q = (t * 0.6 + i / 3) % 1; ctx.globalAlpha = face * Math.sin(q * Math.PI); ctx.font = '800 ' + Math.round(r * (0.45 + q * 0.4)) + 'px sans-serif'; ctx.fillText('z', x + r * (0.8 + q * 0.7), y - r * (0.8 + q * 1.4)); }
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1a1240'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, r * 0.12); ctx.textAlign = 'center';
+    for (let i = 0; i < 3; i++) {
+      const q = (t * 0.6 + i / 3) % 1, zx = x + r * (0.8 + q * 0.8), zy = y - r * (0.8 + q * 1.5);
+      ctx.globalAlpha = face * Math.min(1, 1.6 * Math.sin(q * Math.PI)); ctx.font = '900 ' + Math.round(Math.max(26, r * (0.6 + q * 0.5))) + 'px sans-serif';
+      ctx.strokeText('Z', zx, zy); ctx.fillText('Z', zx, zy);
+    }
   } else if (mood === 'delight' || mood === 'startled') {
     ctx.fillStyle = mood === 'delight' ? '#fff3b0' : '#ffffff'; ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, r * 0.1);
     for (let i = 0; i < 4; i++) {
@@ -791,15 +797,17 @@ function lcBPulse(ta) {
   return v;
 }
 
-function lcBSignal(ctx, x, y, sig, level, ta, z, t) {
+function lcBSignal(ctx, x, y, sig, level, ta, z, t, out) {
   if (level <= 0.01) return 0;
+  // minPx keeps the creature readable at any zoom; near the ankle shot it hands over to the surface's own spark.
+  const m = sig.character && sig.minPx ? (out ? lcBSmooth(0.3, 0.55, z) : 1) : 0;
   // A character signal grows into the itch creature as the camera comes close.
-  const c = sig.character ? lcBSmooth(0.22, 0.55, z) : 0;
+  const c = sig.character ? Math.max(m, lcBSmooth(0.22, 0.55, z)) : 0;
   if (c > 0) {
     let mood = 'happy';
     for (const m of sig.mood || []) if (t >= m.t) mood = m.v;
     // About 85 px across at zoom 1, bigger on close framings so the face reads on a phone.
-    const r = (16 + 26 * c) * sig.size * Math.max(1, Math.min(1.5, z)) * (level > 1 ? 1 + 0.25 * Math.min(1, level - 1) : 1);
+    const r = Math.max((16 + 26 * c) * sig.size * Math.max(1, Math.min(1.5, z)), m * sig.minPx / 2) * (level > 1 ? 1 + 0.25 * Math.min(1, level - 1) : 1);
     ctx.save(); ctx.globalAlpha = Math.min(1, level / 0.12);
     lcItchCritter(ctx, x, y, r, mood, ta + sig.phase, c, level);
     ctx.restore();
@@ -860,7 +868,7 @@ function lcBSignals(ctx, G, plan, t, ta, cam, onlyBite) {
       lcBSignal(ctx, (q[0] - cam.x) * cam.z + W / 2, (q[1] - cam.y) * cam.z + H / 2, {kind: sig.kind, size: sig.size * (1 - j * 0.1), pulse: false}, level * 0.3 * (1 - j / 7), ta, cam.z, t);
     }
     const sx = (p[0] - cam.x) * cam.z + W / 2, sy = (p[1] - cam.y) * cam.z + H / 2;
-    const r = lcBSignal(ctx, sx, sy, sig, level, ta, cam.z, t);
+    const r = lcBSignal(ctx, sx, sy, sig, level, ta, cam.z, t, cam.out);
     for (const f of sig.flag || []) if (t >= f.t && t <= f.out + 0.3) lcBFlag(ctx, sx, sy - r - 6, lcBClamp((t - f.t) / 0.2) * (1 - lcBClamp((t - f.out) / 0.3)));
   }
 }
@@ -977,8 +985,9 @@ function lcBAudience(ctx, x, y, s, i, seed, scratch, ta) {
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(-16, -26, 18, 9, -0.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   if (scratch > 0) {
-    const spot = Math.floor(h(6) * 3), wig = Math.sin(ta * 52 + i * 3) * 8 * up;
-    const tx = spot === 0 ? side * 18 : spot === 1 ? side * 12 : -side * 54, ty = spot === 0 ? -78 : spot === 1 ? -14 : 30;
+    // A whole arm goes up: to the top of the head, or the back of the neck.
+    const spot = h(6) < 0.7 ? 0 : 1, wig = Math.sin(ta * 52 + i * 3) * 10 * up;
+    const tx = spot === 0 ? side * 22 : side * 14, ty = spot === 0 ? -104 : -30;
     const shx = side * 70, shy = 40, hx = shx + (tx - shx) * up + wig, hy = 150 + (ty - 150) * up;
     const ex = (shx + hx) / 2 + side * 48, ey = (shy + hy) / 2 + 30 * (1 - up) - 10 * up;
     ctx.strokeStyle = shirt; ctx.lineWidth = 34; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1013,7 +1022,11 @@ function lcBMosquito(ctx, x, y, s, ta) {
  */
 function lcBHall(ctx, plan, t, ta) {
   const W = plan.width, H = plan.height, hall = plan.hall;
-  const prog = lcBClamp((t - plan.t0) / Math.max(0.1, plan.t1 - plan.t0)), pan = hall.pan * (0.15 + 0.85 * prog) - hall.pan * 0.15 * (1 - prog);
+  // The camera tracks to each foreground person just before they start; with none, a steady drift.
+  const prog = lcBClamp((t - plan.t0) / Math.max(0.1, plan.t1 - plan.t0)), nf = hall.front || 0;
+  const fStart = (k) => hall.wave.t + hall.wave.dur * (0.2 + 0.3 * k), fPan = (k) => hall.pan * (-0.1 + 0.55 * k);
+  let pan = nf ? fPan(0) + 0.06 * hall.pan * prog : hall.pan * (0.15 + 0.85 * prog) - hall.pan * 0.15 * (1 - prog);
+  for (let k = 1; k < nf; k++) pan += (fPan(k) - fPan(k - 1)) * lcBSmooth(fStart(k) - 0.75, fStart(k) - 0.05, t);
   ctx.fillStyle = '#e7ecf2'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(-pan * 0.3, 0);
   ctx.fillStyle = '#dde3ea'; ctx.fillRect(-200, 0, W + 800, 440);
@@ -1046,6 +1059,14 @@ function lcBHall(ctx, plan, t, ta) {
     }
     ctx.fillStyle = lcBMix('#9aa7b8', '#7d8a9c', r / rows); ctx.fillRect(0, y + 80 * s, W, 140 * s);
     ctx.fillStyle = lcBMix('#b8c3d1', '#97a4b6', r / rows); ctx.fillRect(0, y + 80 * s, W, 18 * s);
+  }
+  // Big people right in front, cut off by the frame, catching it one after another.
+  for (let k = 0; k < nf; k++) {
+    const fs = 3.4, sx = 400 + (fPan(k) - pan) * 2.2, y = H - 150, start = fStart(k);
+    if (sx < -300 || sx > W + 300) continue;
+    lcBAudience(ctx, sx, y, fs, 900 + k * 7, hall.seed, lcBClamp((t - start) / 0.35), ta);
+    const spark = Math.exp(-Math.pow((t - start) / 0.3, 2));
+    if (spark > 0.05) lcItchCritter(ctx, sx + 40 * fs, y - 170 * fs, 14 * fs * (0.6 + spark), 'happy', ta + k, 0.5 * spark, spark);
   }
 }
 

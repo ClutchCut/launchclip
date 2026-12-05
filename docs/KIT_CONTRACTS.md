@@ -7785,14 +7785,18 @@ per page as `BODY_RUNTIME` (`paintMotion` in `kit/hyperframes/catalog-h.mjs`).
   the loop ring. Other modules draw the same creature with `drawItchCritter`
   (or inline `ITCH_CRITTER_RUNTIME`, which defines
   `window.lcItchCritter(ctx, x, y, r, mood, t, face?, level?)`).
+  `minPx` keeps it at least that many pixels across at any zoom (it hands
+  over to the surface spark only on the way to or from the ankle shot); a
+  light rim and outlined Zs keep it readable when dimmed and asleep.
 - **Spine and leg.** The switchboard sits in a column of vertebrae; `nails`
   rake a patch of skin at the side line's start (stop `site`). From far away
   the road widens to read on a phone and the leg (ankle, knee, hip) is drawn
   round it as its landscape.
 - `place: "hall"` draws a lecture hall instead: a lecturer, a screen with a
   mosquito, and four to eight rows of people seen from behind (the nearer, the
-  bigger), the camera tracking along them as the scratching wave passes seat
-  by seat, a tiny creature at each as it starts.
+  bigger), the scratching wave passing seat by seat with a whole arm going up;
+  `front` (default 3) big people in the foreground, cut off by the frame,
+  start one after another and the camera tracks to each.
 
 Parity: `h-body-world-*` fixtures (`scripts/element-samples.mjs`), including
 the switchboard (`body-world-spine`) and the hall.

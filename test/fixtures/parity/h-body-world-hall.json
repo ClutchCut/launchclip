@@ -35,6 +35,7 @@
           "place": "hall",
           "hall": {
             "rows": 6,
+            "front": 3,
             "wave": {
               "at": 0.5,
               "dur": 2.5

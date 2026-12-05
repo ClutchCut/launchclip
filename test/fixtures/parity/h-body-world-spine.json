@@ -57,6 +57,7 @@
             {
               "id": "spark",
               "character": true,
+              "minPx": 130,
               "mood": [
                 {
                   "at": 0,
