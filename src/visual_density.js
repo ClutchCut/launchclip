@@ -74,7 +74,7 @@ export function visualDensity(story, rects = [], options = {}) {
   if (story.base) plates.push({ start: 0, end: duration, footage: 1 });
   // A drawn character or UI mock fills the frame but is not footage, so a story of only those is not a footage short.
   const drawnIds = (story.scenes ?? []).filter((scene) => DRAWN_MODULES.includes(scene?.module)).map((scene) => String(scene.id));
-  const isFootage = (entry) => entry.role === "media" && !DRAWN_MODULES.includes(entry.module) && !drawnIds.some((id) => entry.id === id || String(entry.id).startsWith(`${id}-`));
+  const isFootage = (entry) => entry.role === "media" && !/^presenter(-\d+)?$/.test(entry.id) && !DRAWN_MODULES.includes(entry.module) && !drawnIds.some((id) => entry.id === id || String(entry.id).startsWith(`${id}-`));
   const live = (entry, t) => entry.start <= t + 1e-6 && entry.end > t + 1e-6 && !(entry.hide ?? []).some(([a, b]) => a <= t + 1e-6 && b > t + 1e-6);
   const samples = [];
   for (let t = 0; t < duration - 1e-6; t += k.step) {

@@ -249,11 +249,18 @@ export async function readTaste(root) {
   return lines.length ? lines.slice(-30).join("\n").slice(-3000) : null;
 }
 
+// An analysis calls any one-person video a talking head; one unbroken shot with no camera move and nothing drawn on it is a plain yap.
+const measuredStyle = (doc) => {
+  const { duration_seconds, shot_seconds, camera_moves_per_min, coverage } = doc.measured;
+  const plain = doc.analysis.editing_style === "talking-head" && shot_seconds >= duration_seconds * 0.9 && camera_moves_per_min === 0 && coverage === 0;
+  return plain ? { ...doc, analysis: { ...doc.analysis, editing_style: "plain-yap" } } : doc;
+};
+
 async function readyBreakdowns(folder) {
   const docs = [];
   for (const name of existsSync(folder) ? (await readdir(folder)).sort() : []) {
     const file = path.join(folder, name, BREAKDOWN_FILE);
-    if (existsSync(file)) { const doc = await readJson(file); if (!breakdownProblems(doc).length) docs.push(doc); }
+    if (existsSync(file)) { const doc = await readJson(file); if (!breakdownProblems(doc).length) docs.push(measuredStyle(doc)); }
   }
   return docs;
 }
@@ -275,7 +282,7 @@ export async function resolveReference(value, { prompt = "", dir, footage } = {}
     const doc = await readJson(direct);
     const problems = breakdownProblems(doc);
     if (problems.length) throw new Error(`the reference ${direct} is not ready:\n- ${problems.join("\n- ")}`);
-    return doc;
+    return measuredStyle(doc);
   }
   const root = nichesDir({ dir });
   const names = given === "auto" ? await niches(root) : /^[a-z0-9][a-z0-9-]*$/i.test(given) ? [given.toLowerCase()] : [];
@@ -293,8 +300,11 @@ export async function resolveReference(value, { prompt = "", dir, footage } = {}
 /** The make options a breakdown pins when they are not given. */
 export function referenceSettings(doc) {
   const wpm = doc.measured.words_per_minute;
+  const structure = formatSettings(formatNames().find((format) => format.id === doc.analysis.format));
+  const { skeleton } = editingStyles().find((layout) => layout.id === doc.analysis.editing_style);
   return {
-    ...formatSettings(formatNames().find((format) => format.id === doc.analysis.format)),
+    // An editing style with its own structure keeps it, unless the format names a skeleton.
+    ...(skeleton && !structure.skeleton ? { skeleton } : structure),
     ...(wpm ? { pace: wpm >= 180 ? "fast" : wpm >= 143 ? "standard" : "calm" } : {})
   };
 }

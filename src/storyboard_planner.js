@@ -26,6 +26,7 @@ import { compareMeasures } from "@launchclip/core/profiles.mjs";
 import { captionBandAt, checkLayout, elementsFromEditorialLayout, elementsFromStory, layoutExtras } from "@launchclip/core/layout-check.mjs";
 import { captionsOverlayOf } from "@launchclip/core/captions.mjs";
 import { layoutCaptionZones } from "@launchclip/core/cast-captions.mjs";
+import { presenterElements } from "@launchclip/core/presenter.mjs";
 import { DEFAULT_BRAND, PLANNER_TIERS, TUNING_PARAMS, directionPrompt, planningPrompt, routeSubjects, suggestModules } from "@launchclip/core/planning-prompt.mjs";
 import { applyStyle, packCaptionsForStory } from "@launchclip/core/style.mjs";
 import { clipLedFindings, clipLedPlan } from "@launchclip/core/clip-led.mjs";
@@ -963,7 +964,8 @@ export function checkStoryboard(raw, { words = [], beats = null, track = null, t
       },
       // The band the captions really take: at their position, grown to the tallest line their preset and size draw (as finish checks it).
       captionBand: captionBandFor(resolved, canvas),
-      captionZones: layoutCaptionZones(resolved)
+      captionZones: layoutCaptionZones(resolved),
+      presenters: presenterElements(resolved)
     });
     const report = checkLayout({ canvas, elements, duration: Number(resolved.resolved?.duration) || undefined });
     // Footage or full-bleed type to the last second (src/visual_density.js), as finish gates it: repair notes the planner loop adds.

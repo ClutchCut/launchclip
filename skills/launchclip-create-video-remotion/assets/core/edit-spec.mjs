@@ -39,7 +39,8 @@ export const isLongFormStory = (story) => story?.profile === 'youtube-long-form'
 const noKicks = (feel) => (typeof feel === 'string' ? { preset: feel, kicks: false } : isObject(feel) ? { ...feel, kicks: false } : feel);
 
 // live_base: the style's footage moves on its own the whole time (a screen recording with its zooms baked in), so the plan's pace and hold gates leave it to the render.
-const liveBase = (edit) => (edit.live_base === true ? { live_base: true } : {});
+// as_filmed: the recording is the whole video, so the gates ask for no direction map, graphics or cutaways.
+const liveBase = (edit) => ({ ...(edit.live_base === true ? { live_base: true } : {}), ...(edit.as_filmed === true ? { as_filmed: true } : {}) });
 
 /** The spec's numbers at an energy: {id, energy, pace, busyness, motion, sound}, or null without an edit block. longForm: see isLongFormStory. */
 export function editSpec(layout, energy, { longForm = false } = {}) {

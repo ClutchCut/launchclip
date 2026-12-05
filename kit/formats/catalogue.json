@@ -224,6 +224,18 @@
       "backed_by": [
         "challenge"
       ]
+    },
+    {
+      "id": "wrong-guess",
+      "title": "Wrong guess",
+      "definition": "Two things where the obvious pick loses, then how to tell for yourself.",
+      "aliases": [
+        "guess the winner",
+        "decode the label"
+      ],
+      "backed_by": [
+        "wrong-guess"
+      ]
     }
   ]
 }

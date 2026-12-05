@@ -4,11 +4,12 @@
 import React, {useLayoutEffect, useRef} from 'react';
 // @ts-ignore plain ESM core module
 import {paintUi} from '../../core/ui-runtime.mjs';
+import {assetUrl} from '../media';
 
 export const UiHost: React.FC<{id: string; spec: unknown; t: number; style?: React.CSSProperties; attrs: Record<string, unknown>}> = ({id, spec, t, style, attrs}) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (ref.current) paintUi(ref.current, spec, t);
+    if (ref.current) paintUi(ref.current, {...(spec as object), asset: assetUrl}, t);
   }, [spec, t]);
   return <div ref={ref} id={id} style={style} {...attrs} />;
 };

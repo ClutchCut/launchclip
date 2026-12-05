@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Plain yap
+
+- **`plain-yap` editing style**: ask for a yap, a one-take video or a plain
+  video and `launchclip make` keeps the recording as filmed: pauses cut, a
+  short white label for the first seconds, small plain captions, and no zooms,
+  music, sound effects or cutaways. With the label in quotes in the request it
+  needs no model key. A reference measured as one plain shot chooses it.
+  "Yap" used to mean the `talking-head` style, which is unchanged.
+
 ### Generated presenter (yap and UGC videos)
 
 - **`launchclip presenter`**: a generated person talking to camera, for yap

@@ -8,6 +8,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 ## Steps
 
+0. **Feeling and angle, written down first.** Before you open the skeleton library, write `ANGLE.json`: `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after}, `crowded` (how everyone tells this), `inventory` (eight to twelve concrete things only this subject has), three `angles` and the `chosen` one. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.
 1. **Format.** Use the user's words if they name one; otherwise: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; portrait and 90 s or less → `short-form`; "how/why it works" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product).
 2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.
 3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.
@@ -15,6 +16,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 5. **Write the beats** in the skeleton's order, then record `format`, `goal`, `awareness` and the beat each sentence belongs to in `SCRIPT.md` so the storyboard follows the same beats (one scene group per beat; the hook beat's scene shows the hook's subject at 0 s; the CTA beat gets the end card with the spoken wording).
 6. **Titles.** Write three publish-ready title options (five, best first, for a video of 90 s or less). For `convert`, put the concrete outcome in the title; no curiosity bait.
 7. **Short videos.** A video of 90 s or less may be built on a skeleton from the skeleton library (references/skeleton-library.md), chosen when the brief fits one, and always meets the short-video rules there.
+8. **Tone.** One pace from start to end sounds like a machine reading. Give the narration as `audio.narration.lines` (`{text, speed, gap}`: that line's pace, then the pause after it in seconds): a touch quicker where the facts pile up, a touch slower for the person's moment and the turn. Keep the slowest line within about 15% of the quickest (1.2 against 1.35 for the free voice): a bigger swing sounds rushed, then dragging. Let the pauses carry the feeling, the longest (0.6-1 s) after the turn. Long words sound faster at the same speed, so slow those lines slightly, then listen. Music and picture get quiet in the same places.
 
 ## Formats
 
@@ -109,7 +111,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 - `calm` (135 words a minute, voice speed 0.92, ceiling 2.75 words a second): Calm, about 135 words a minute: drama and story pacing. Let a line land, leave a short beat after a turn or a reveal, and give sound and picture room between lines.
 - `standard` (150 words a minute, voice speed 1, ceiling 2.75 words a second): Standard, about 150 words a minute: clear narration with a breath between ideas.
-- `fast` (215 words a minute, voice speed 1.2, ceiling 4.2 words a second): Fast, about 215 words a minute (explainer reels run 210-257): speech starts on the first frame with no intro silence, sentences run on without pauses, and the only deliberate beat is the pattern interrupt.
+- `fast` (215 words a minute, voice speed 1.2, ceiling 4.2 words a second): Fast, about 215 words a minute (explainer reels run 210-257): speech starts on the first frame with no intro silence, sentences run on without pauses, and the only deliberate beats are the pattern interrupt and the line where the feeling turns.
 
 ## Call to action and series
 
@@ -131,6 +133,11 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 ## Rules for every format
 
+- Feeling first: before the first line, write one sentence for yourself: who this is happening to, what they feel at the start and what they feel at the end ("she blames herself for the dead plant; she trusts her own hands again"). Name a feeling someone would admit to a friend, never "engaged" or "informed". Every section moves them one step from the first to the second; cut a fact that moves nobody, however interesting.
+- Someone is in it: the subject happens to a person, "you" or a character, from the first lines, in one small moment the viewer has lived ("the bar has said one minute left for ten minutes"). Explain each idea through that moment, and come back to the person where an idea ends. Never present an invented person or experience as real.
+- One turn: one line changes how they see themselves or the thing. It is plain and short, the facts before it have earned it, and it gets room: the line before it slows, and a pause follows.
+- Earned, never milked: let the moment carry the feeling and never name it for the viewer ("heartbreaking", "you won't believe"). No pity, guilt, fear or flattery the facts do not support; platforms limit videos that manipulate feelings for views.
+- Give something back: the ending returns to the person from the opening, with the specific result, and leaves them lighter, surer or kinder to themselves than they started.
 - Hook: the first sentence is 12 words or fewer and carries stakes the viewer feels: a myth to bust, a common mistake, a number with its unit, or a bold claim the brief supports. Never a bare topic question ("Choosing X for your Y?", "Thinking about X?"): it names the topic and gives no reason to stay. Never open with a greeting, "in this video", "today we're going to" or the brand name (unless the awareness rule puts the offer first).
 - Join beats with "but", "so" or "therefore", never "and then": each beat changes what the next one means.
 - Close every question you open. The hook's promise is paid off in the final quarter, before the call to action.

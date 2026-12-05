@@ -1,0 +1,41 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "A drawn presenter over three scenes",
+  "notes": "The presenter overlay (kit/core/presenter.mjs): one cast character along the bottom of the frame, gesturing with the words while the scenes change behind. Voice: Kokoro, free and local.",
+  "lane": "voiceover-motion",
+  "format": {"width": 1080, "height": 1920, "fps": 30, "duration": 15.2, "platform": "youtube-shorts"},
+  "brand": {
+    "colors": {"bg": "#000000", "primary": "#ffd23f", "accent": "#ffd23f", "ink": "#000000", "paper": "#ffffff"},
+    "fonts": {"display": "inter", "body": "inter", "meta": "jetbrains-mono"}
+  },
+  "background": {"kind": "flat"},
+  "cast": {"style": "soft-shade", "characters": [{"id": "juno"}]},
+  "audio": {"words": "NARRATION.json", "narration": {"provider": "kokoro", "voice": "af_heart", "speed": 1.25, "text": "SPF fifty sounds nearly twice as strong as thirty, but look at this. First, thirty stops ninety-seven percent of the burning rays, and second, fifty stops ninety-eight, so they're almost the same. What matters more is how much you put on, so fill two fingers for your face."}},
+  "scenes": [
+    {"id": "claim", "module": "ui-scene", "start": 0, "end": "word:First-0.1", "params": {"elements": [
+      {"kind": "headline", "rect": {"x": 90, "y": 620, "width": 900, "height": 200}, "at": 0, "enter": "cut", "props": {"text": "SPF 50", "size": 200}},
+      {"kind": "headline", "rect": {"x": 90, "y": 900, "width": 900, "height": 200}, "at": "word:thirty-0.1", "props": {"text": "SPF 30", "size": 200, "tone": "muted"}}
+    ]}},
+    {"id": "rays", "module": "ui-scene", "start": "word:First-0.1", "end": "word:What-0.1", "in": {"type": "push-blur", "dur": 0.4}, "params": {"elements": [
+      {"kind": "headline", "rect": {"x": 90, "y": 580, "width": 900, "height": 280}, "at": 0.05, "props": {"lines": [{"text": "SPF 30", "size": "s"}, {"text": "97%", "size": "xl", "count": true}]}},
+      {"kind": "headline", "rect": {"x": 90, "y": 900, "width": 900, "height": 280}, "at": "word:fifty#2-0.1", "props": {"lines": [{"text": "SPF 50", "size": "s"}, {"text": "98%", "size": "xl", "accent": true, "count": true}]}}
+    ]}},
+    {"id": "amount", "module": "ui-scene", "start": "word:What-0.1", "end": 15.2, "in": {"type": "push-blur", "dur": 0.4}, "params": {"elements": [
+      {"kind": "headline", "rect": {"x": 90, "y": 640, "width": 900, "height": 180}, "at": 0.05, "props": {"text": "HOW MUCH?", "size": 140}},
+      {"kind": "headline", "rect": {"x": 90, "y": 900, "width": 900, "height": 180}, "at": "word:two-0.1", "props": {"text": "2 FINGERS", "size": 140, "tone": "accent"}}
+    ]}}
+  ],
+  "overlays": [
+    {"type": "captions", "preset": "selection-box"},
+    {"type": "presenter", "character": "juno", "from": 0.9, "until": "word:ninety-eight+0.7", "cues": [
+      {"at": 0.9, "pose": "open-hands"},
+      {"at": "word:look", "pose": "point"},
+      {"at": "word:First", "pose": "one"},
+      {"at": "word:second", "pose": "two", "turn": true}
+    ]},
+    {"type": "presenter", "character": "juno", "from": "word:What-0.4", "until": "word:face+0.45", "cues": [
+      {"at": "word:What-0.4", "pose": "curious"},
+      {"at": "word:how", "pose": "hold", "holds": "cup"}
+    ]}
+  ]
+}

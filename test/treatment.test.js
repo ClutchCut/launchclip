@@ -136,3 +136,15 @@ test('a style may set avoid tokens; they must be strings', async () => {
   assert.equal(validateStylePack({...pack, avoid: ['crossfade', 'hold>1.0']}).errors.filter((e) => /avoid/.test(e)).length, 0);
   assert.match(validateStylePack({...pack, avoid: 'crossfade'}).errors.join('\n'), /avoid must be a list/);
 });
+
+test('feeling: one beat per section, in order, each carried by something that changes', () => {
+  const two = [{id: 'a'}, {id: 'b'}], beat = (at, light = 'cold') => ({at, feels: 'foolish', light, space: 'small', movement: 'slow', sound: 'a hum'});
+  const run = (feeling) => validateTreatment({feeling}, {sections: two}).errors.join('\n');
+  const good = {from: 'foolish', to: 'fond', turn: 'b', beats: [beat('a'), beat('b', 'warm')]};
+  assert.equal(run(good), '');
+  assert.match(run({...good, beats: [beat('a'), beat('b')]}), /looks, moves and sounds like the beat before/);
+  assert.match(run({...good, beats: [beat('a')]}), /one beat per section/);
+  assert.match(run({...good, turn: 'z'}), /feeling.turn/);
+  assert.match(run({...good, to: 'Foolish'}), /end somewhere else/);
+  assert.match(run({...good, beats: [beat('a'), {...beat('b'), sound: ''}]}), /missing sound/);
+});

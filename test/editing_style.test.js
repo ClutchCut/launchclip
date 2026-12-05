@@ -43,6 +43,10 @@ test("a named ready style the lane can carry is pinned; otherwise the default is
   assert.equal(chooseEditingStyle("bees", { lane: "footage-led" }).layout.id, "talking-head-edit");
   assert.equal(chooseEditingStyle("bees", { lane: "motion", animation: true }).layout.id, "animated-explainer");
   assert.equal(chooseEditingStyle("bees", { lane: "motion" }).layout.id, "motion-graphics");
+  // A chosen style pack that is a whole format brings the format; a plain look, or a recording, does not.
+  assert.equal(chooseEditingStyle("bees", { lane: "motion", style: "object-explainer" }).layout.id, "object-explainer");
+  assert.equal(chooseEditingStyle("bees", { lane: "motion", style: "signal-ui" }).layout.id, "motion-graphics");
+  assert.equal(chooseEditingStyle("bees", { lane: "footage-led", style: "object-explainer" }).layout.id, "talking-head-edit");
 });
 
 test("the style's own profile that fits the story's shape", () => {

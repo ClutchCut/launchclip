@@ -100,6 +100,8 @@ import { layerFilter, needsSubject, roomStateAt, sceneLayerOf, subjectCameraAt, 
 import { propsToStyle } from "@launchclip/core/catalog-b-view.mjs";
 // @ts-ignore plain ESM from kit/core
 import { storyCaptionZones } from "@launchclip/core/cast-captions.mjs";
+// @ts-ignore plain ESM core module
+import { PRESENTER, presenterModels, presenterTimeline, presenterView } from "@launchclip/core/presenter.mjs";
 // @ts-ignore plain ESM from kit/core
 import { breakoutNotch, layoutPlan, layoutStateAt, withLayoutCameras } from "@launchclip/core/footage-layout.mjs";
 // @ts-ignore plain ESM from kit/core
@@ -120,6 +122,7 @@ import { LIGHT_SWEEP, lightSweepCss, lightSweepDipHtml, lightSweepHtml, lightSwe
 import { LayoutFrame } from "./LayoutFrame";
 import { moduleComponent } from "./modules";
 import { baseCameraOps, cameraStyle } from "./catalog/CatalogC";
+import { PartsModule } from "./catalog/CatalogE";
 import { Placeholder } from "./Placeholder";
 import { WordCaptions } from "./captions/WordCaptions";
 import { BrandFrame } from "./frame/BrandFrame";
@@ -723,6 +726,13 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
     <Sequence key={wipe.id} name={`before-after → ${wipe.sceneId}`} from={frames(wipe.start)} durationInFrames={Math.max(1, frames(wipe.start + wipe.dur) - frames(wipe.start))}>
       <BeforeAfterLayer wipe={wipe} />
     </Sequence>, wipe.id
+  )));
+  // Presenters (kit/core/presenter.mjs): a drawn character over every scene, as the HyperFrames compiler.
+  const presenters = React.useMemo(() => presenterModels(story), [story]);
+  wipeLayers.push(...presenters.map((model: any) => picture(
+    <Sequence key={model.id} name={`presenter · ${model.content.actor.id}`} from={frames(model.start)} durationInFrames={Math.max(1, frames(model.end) - frames(model.start))} style={{ zIndex: PRESENTER.z.remotion }}>
+      <PartsModule model={model} viewOf={presenterView} timelineOf={presenterTimeline} />
+    </Sequence>, model.id
   )));
   const feelOn = Boolean(feel && !feel.idle);
   const feelWrap = (children: React.ReactNode) => (feelOn ? <FeelLayer plan={feel}>{children}</FeelLayer> : children);

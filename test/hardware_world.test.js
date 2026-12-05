@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { MODULES } from "@launchclip/core/catalog-h.mjs";
 import { MODULES as CHARACTER_MODULES } from "@launchclip/core/catalog-characters.mjs";
 import * as THREE from "three";
-import { WORLD_FALL, WORLD_MODULES, WORLD_RUNTIME, worldCameraAt, worldPortAt, worldSpan } from "@launchclip/core/world3d.mjs";
+import { WORLD_FALL, WORLD_MODULES, WORLD_RUNTIME, worldCameraAt, worldDriven, worldPortAt, worldShotCamera, worldSpan } from "@launchclip/core/world3d.mjs";
 import { captionPlan } from "@launchclip/core/captions.mjs";
 import { remotionGl } from "../src/renderers/remotion_segments.js";
 
@@ -147,4 +147,58 @@ test("each camera shot lands within a second of its own time and the camera neve
     if (last) assert.ok(pos.distanceTo(last) > 1e-4, `moving at frame ${frame}`);
     last = pos;
   }
+});
+
+const CINEMA = {
+  finish: "cinematic", devices: [{ id: "a", form: "laptop", sticker: "A-100" }, { id: "b", form: "laptop", x: 2.9, z: 0, sticker: "B-200", screen: { bar: [{ to: 0.25 }, { at: 11.5, to: 1 }] } }],
+  lanes: [{ id: "slow", count: 4 }, { id: "fast", count: 12 }],
+  camera: [{ at: 0 }, { at: 3, on: "b.sticker" }, { at: 5, on: "shop", travel: 1, through: "b" }, { at: 8, on: "fast", ride: 12 }, { at: 11, on: "wide", travel: 1, through: "b" }]
+};
+
+test("the cinematic camera lands each shot on its time and dives through a door with no jump", () => {
+  const plan = resolve(CINEMA).content.paint["world-world"], door = plan.camera[2].door;
+  // Everything in the shop's scale: a path that jumps nowhere is a dive with no cut.
+  const seen = t => { const view = worldShotCamera(plan, t), eye = view.eye ?? view; return { ...view, eye }; };
+  assert.ok(seen(4.1).through && !seen(4.1).inside, "still outside, looking through the door");
+  assert.equal(seen(5).inside, true);
+  assert.equal(seen(11).inside, false);
+  let crossings = 0;
+  for (let frame = 4 * 240 + 1; frame < 5 * 240; frame++) {
+    const a = seen(frame / 240), b = seen((frame + 1) / 240);
+    const step = Math.hypot(...a.eye.pos.map((v, k) => b.eye.pos[k] - v));
+    assert.ok(step < 0.06 * a.eye.near, `no jump at ${frame / 240}`);
+    if (a.inside !== b.inside) { crossings++; assert.ok(Math.abs(a.pos[2] - door.pos[2]) < 0.12, "it crosses at the door"); }
+  }
+  assert.equal(crossings, 1);
+  assert.throws(() => resolve({ ...CINEMA, camera: [{ at: 0 }, { at: 3, on: "shop" }] }), /name the laptop whose bar it goes through/);
+  assert.throws(() => resolve({ devices: [{ id: "a" }], lanes: [{ id: "r", count: 2 }] }), /needs finish "cinematic"/);
+});
+
+test("a lane's flow is the integral of its speed, and groups of checkouts never overlap", () => {
+  const speed = [{ t: 0, v: 10 }, { t: 2, v: 30 }];
+  let sum = 0;
+  for (let i = 0; i < 4000; i++) { const t = i / 1000; sum += 0.001 * (t < 2 ? 10 : 10 + 20 * Math.min(1, (t - 2) / 0.7)); }
+  assert.ok(Math.abs(worldDriven(speed, 4) - sum) < 0.05);
+  const [slow, fast] = resolve(CINEMA).content.paint["world-world"].lanes;
+  assert.ok(fast.pos[0] - slow.pos[0] > (4 + 12) * 1.5 / 2);
+});
+
+test("a stopped melon, a room and a plate resolve to film times, and refuse what they cannot draw", () => {
+  const shop = { melon: { lanes: "slow", lane: 3, at: 6 }, errand: { lanes: "slow", at: 8 } };
+  const plate = [{ at: 10, bars: [{ to: 0.25, tone: "primary" }] }];
+  const plan = resolve({ ...CINEMA, room: "table", shop, plate }).content.paint["world-world"];
+  assert.equal(plan.shop.melon.t, plan.start + 6);
+  assert.ok(plan.shop.melon.wrong > plan.shop.melon.t);
+  assert.equal(plan.plate[0].bars[0].main, true);
+  assert.throws(() => resolve({ ...CINEMA, shop: { melon: { lanes: "none", at: 6 } } }), /names no lanes/);
+  assert.equal(plan.shop.errand.wall < plan.shop.errand.z, true);
+  assert.throws(() => resolve({ devices: [{ id: "a" }], room: "table" }), /needs finish "cinematic"/);
+  const device = { id: "a", form: "laptop", screen: { bar: Array.from({ length: 24 }, (_, i) => ({ at: i / 4, to: 1 })), film: 1, done: 2 } };
+  const film = resolve({ finish: "cinematic", room: "table", devices: [device], camera: [{ at: 0 }, { at: 1 }] }).content.paint["world-world"];
+  assert.equal(film.devices[0].screen.done, film.start + 2);
+  const album = { finish: "cinematic", room: "table", devices: [device], photos: { at: 0.5 }, tokens: [{ id: "x", kind: "badge", on: "a", at: 0, lose: 1 }], camera: [{ at: 0 }, { at: 1 }] };
+  const wall = resolve(album).content.paint["world-world"];
+  assert.equal(wall.photos.lands, wall.devices[0].screen.film);
+  assert.equal(wall.tokens[0].lose, wall.start + 1);
+  assert.throws(() => resolve({ ...album, devices: [{ id: "a", form: "laptop" }] }), /bar opens into a film/);
 });

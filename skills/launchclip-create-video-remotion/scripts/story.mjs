@@ -9,6 +9,7 @@ import { BRAND_PALETTE_MODES, workingBrand } from "./palette.mjs";
 import { carouselProblems } from "./carousel.mjs";
 import { readingGradientErrors } from "./reading-gradient.mjs";
 import { hookErrors } from "./hook.mjs";
+import { presenterErrors, resolvePresenter } from "./presenter-story.mjs";
 
 export const STORY_SCHEMA = "launchclip.story.v1";
 // Non-additive changes made inside STORY_SCHEMA so far: a story's
@@ -678,6 +679,7 @@ export function validateStory(story, { modules, moduleParams } = {}) {
             if (!isObject(line) || !nonEmpty(line.text)) err(`audio.narration.lines[${i}] must be {speaker, text} with non-empty text`);
             else if (line.speaker !== undefined && !(typeof line.speaker === "string" && /^[a-z][a-z0-9-]{0,23}$/.test(line.speaker))) err(`audio.narration.lines[${i}].speaker must be a cast id or "narrator"`);
             if (isObject(line) && line.gap !== undefined && !(typeof line.gap === "number" && line.gap >= 0 && line.gap <= 3)) err(`audio.narration.lines[${i}].gap must be a number of seconds between 0 and 3 (the pause after this line)`);
+            if (isObject(line) && line.speed !== undefined && !(typeof line.speed === "number" && line.speed >= 0.5 && line.speed <= 2)) err(`audio.narration.lines[${i}].speed must be a number between 0.5 and 2`);
           });
         }
         // The pause between dialogue lines, last word to first word (default 0.3 s).
@@ -1076,6 +1078,11 @@ export function validateStory(story, { modules, moduleParams } = {}) {
       } else {
         for (const key of ["src", "hide", "zones"]) if (overlay[key] !== undefined) warn(`${path}.${key} is only read for captions overlays`);
       }
+      if (overlay.type === "presenter") {
+        for (const [at, message] of presenterErrors(overlay)) err(`${path}${at} ${message}`);
+        for (const key of ["from", "until"]) if (overlay[key] !== undefined) anchorField(overlay[key], `${path}.${key}`);
+        (Array.isArray(overlay.cues) ? overlay.cues : []).forEach((cue, c) => { if (cue?.at !== undefined) anchorField(cue.at, `${path}.cues[${c}].at`); });
+      }
       if (overlay.start !== undefined) anchorField(overlay.start, `${path}.start`);
       if (overlay.end !== undefined) anchorField(overlay.end, `${path}.end`);
     }
@@ -1272,6 +1279,7 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
   });
   if (Array.isArray(copy.overlays)) copy.overlays.forEach((overlay, index) => {
     if (!isObject(overlay)) return;
+    if (overlay.type === "presenter") copy.overlays[index] = resolvePresenter(overlay, { resolve: (value, key) => resolve(value, `overlays[${index}].${key}`), words, duration: storyFormat(copy).duration });
     if (overlay.start !== undefined) overlay.start = resolve(overlay.start, `overlays[${index}].start`);
     if (overlay.end !== undefined) overlay.end = resolve(overlay.end, `overlays[${index}].end`);
     if (Array.isArray(overlay.hide)) overlay.hide = overlay.hide.map((range, h) => Array.isArray(range)

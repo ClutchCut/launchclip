@@ -14,9 +14,11 @@
 import { TRANSITION_TYPES } from './transitions.mjs';
 import { storyBase } from './story.mjs';
 
-export const TREATMENT_FIELDS = Object.freeze(['concept', 'throughline', 'banned', 'locked_copy', 'guardrails', 'locked_example', 'transitions', 'signature']);
+export const TREATMENT_FIELDS = Object.freeze(['concept', 'throughline', 'banned', 'locked_copy', 'guardrails', 'locked_example', 'transitions', 'signature', 'feeling']);
 // The fields a bespoke plan must fill; the brief decides whether there is copy, a claim or an example to lock.
-export const BESPOKE_TREATMENT_FIELDS = Object.freeze(['concept', 'throughline', 'banned', 'transitions', 'signature']);
+export const BESPOKE_TREATMENT_FIELDS = Object.freeze(['concept', 'throughline', 'banned', 'transitions', 'signature', 'feeling']);
+/** What carries a feeling on screen and in the ear; each beat says what all of them do. */
+export const FEELING_CARRIERS = Object.freeze(['light', 'space', 'movement', 'sound']);
 export const CONCEPT_MAX_WORDS = 20;
 // The signature shot lands inside this share of the runtime.
 export const SIGNATURE_WINDOW = Object.freeze({ from: 0.25, to: 0.85 });
@@ -218,7 +220,28 @@ export function validateTreatment(treatment, { sections = [], story = null, word
       if (finite(start) && duration > 0 && (start < SIGNATURE_WINDOW.from * duration || start > SIGNATURE_WINDOW.to * duration)) err(`signature "${sig.at}" starts at ${round(start)} s (${Math.round((start / duration) * 100)}% of the runtime); the shot people remember lands between ${SIGNATURE_WINDOW.from * 100}% and ${SIGNATURE_WINDOW.to * 100}%`);
     }
   }
+  // feeling
+  if (t.feeling !== undefined) feelingFindings(t.feeling, { sectionIds, err });
+  else if (narration.length && tier !== 'bespoke') warn('feeling is missing: say what the viewer feels in each section and how light, space, movement and sound carry it');
   return { errors, warnings };
+}
+
+// One emotional line through the film: a beat per section, in order, each carried by something that changes.
+function feelingFindings(feeling, { sectionIds, err }) {
+  const fields = ['feels', ...FEELING_CARRIERS];
+  if (!isObject(feeling) || !nonEmpty(feeling.from) || !nonEmpty(feeling.to) || !Array.isArray(feeling.beats) || !feeling.beats.length) return err(`feeling must be {from, to, turn, beats: [{at, ${fields.join(', ')}}]}`);
+  for (const key of Object.keys(feeling)) if (!['from', 'to', 'turn', 'beats'].includes(key)) err(`feeling has unknown field "${key}"`);
+  if (plain(feeling.from) === plain(feeling.to)) err('feeling.from and feeling.to are the same; the viewer should end somewhere else');
+  const ids = feeling.beats.map((beat) => beat?.at), order = [...sectionIds];
+  feeling.beats.forEach((beat, i) => {
+    const where = `feeling.beats[${i}]`, missing = ['at', ...fields].filter((key) => !nonEmpty(beat?.[key]));
+    if (missing.length) return err(`${where} is missing ${missing.join(', ')}`);
+    for (const key of Object.keys(beat)) if (key !== 'at' && !fields.includes(key)) err(`${where} has unknown field "${key}"`);
+    const before = feeling.beats[i - 1];
+    if (before && FEELING_CARRIERS.every((key) => plain(before[key]) === plain(beat[key]))) err(`${where} looks, moves and sounds like the beat before it; change something the viewer can see or hear`);
+  });
+  if (order.length && order.join('|') !== ids.join('|')) err(`feeling.beats must have one beat per section, in order (${order.join(', ')})`);
+  if (!ids.includes(feeling.turn)) err('feeling.turn must name the section where the feeling changes');
 }
 
 // The start of a section (its first named scene) or a scene.

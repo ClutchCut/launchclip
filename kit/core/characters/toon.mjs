@@ -33,6 +33,7 @@ import {el} from '../catalog-b-view.mjs';
 import {mixColor} from '../catalog-b-base.mjs';
 import {expressionParts, rigGeometry} from './rig.mjs';
 import {GREY_HAIR} from './palette.mjs';
+import {drawHand} from './hands.mjs';
 import {asShadow} from './bounds.mjs';
 import {NEW_LONG_SLEEVES, aidSide, backpackBack, bagStraps, covers, faceExtras, headwear, heldAid, longHem, neckwear, newGlasses, newHairBack, newHairFront, newTop, overLayer, prostheticForearm, prostheticShin, wheelchair, wristWear} from './toon-wear.mjs';
 
@@ -66,6 +67,9 @@ export function joint(ctx, part, x, y, values, children, {mirror = false} = {}) 
 
 const LONG_SLEEVES = new Set(['shirt', 'hoodie', 'blazer', 'sweater']);
 
+// options.hands: the empty hand, then one under each thing it carries (hands.mjs); the op list shows one.
+const handShapes = (ctx, side) => [null, ...ctx.hands[side]].map((carried, n) => el('g', `${ctx.id}-hand-${side}-${n}`, {opacity: n ? 0 : 1}, [joint(ctx, null, 0, ctx.g.foreArm, {}, drawHand(ctx, side, n, carried, joint))]));
+
 function arm(ctx, side) {
   const {g, p, j, P} = ctx;
   const s = side === 'l' ? 'L' : 'R';
@@ -87,7 +91,7 @@ function arm(ctx, side) {
     ...(long ? [P.line(`M${r1(-g.armW * 0.45)} ${r1(g.foreArm - 6)}L${r1(g.armW * 0.45)} ${r1(g.foreArm - 6)}`, 'topShade', 6)] : []),
     ...wristWear(ctx, side),
     ...(fingerWrap ? [fingerWrap] : []),
-    P.ellipse(0, g.foreArm + hand * 0.35, hand, hand * 1.04, 'skin')
+    ...(ctx.hands ? handShapes(ctx, side) : [P.ellipse(0, g.foreArm + hand * 0.35, hand, hand * 1.04, 'skin')])
   ]).concat(
     aid ? [group(heldAid(ctx, aid, -g.foreArm * 0.5), {transform: `translate(0 ${r1(g.foreArm + hand * 0.35)})`})] : [],
     ctx.props?.[side] ? [group(ctx.props[side], {transform: `translate(0 ${r1(g.foreArm + hand * 0.35)})`})] : [],
@@ -143,9 +147,9 @@ function pin(ctx, colorKey, width) {
 
 export function torsoPath(g) {
   const {shoulder: S, waist: W, hip: H, torso: T} = g;
-  const r = 30;
+  const r = 30, top = -T + (g.slope ?? 0); // slope: how far the shoulders drop from the neck
   const belly = Math.max(0, W - S) + 6;
-  return `M${-S + r} ${-T}L${S - r} ${-T}Q${S} ${-T} ${S} ${-T + r}C${S + belly * 0.4} ${r1(-T * 0.62)} ${W + belly * 0.5} ${r1(-T * 0.3)} ${H} ${-8}L${H} 14Q${H} 22 ${H - 10} 22L${-H + 10} 22Q${-H} 22 ${-H} 14L${-H} -8C${-W - belly * 0.5} ${r1(-T * 0.3)} ${-S - belly * 0.4} ${r1(-T * 0.62)} ${-S} ${-T + r}Q${-S} ${-T} ${-S + r} ${-T}Z`;
+  return `M${-S + r} ${top}${g.slope ? `L-34 ${-T}L34 ${-T}` : ''}L${S - r} ${top}Q${S} ${top} ${S} ${top + r}C${S + belly * 0.4} ${r1(-T * 0.62)} ${W + belly * 0.5} ${r1(-T * 0.3)} ${H} ${-8}L${H} 14Q${H} 22 ${H - 10} 22L${-H + 10} 22Q${-H} 22 ${-H} 14L${-H} -8C${-W - belly * 0.5} ${r1(-T * 0.3)} ${-S - belly * 0.4} ${r1(-T * 0.62)} ${-S} ${top + r}Q${-S} ${top} ${-S + r} ${top}Z`;
 }
 
 export function outfit(ctx) {
@@ -553,14 +557,15 @@ export function toonColors(colors) {
  *   options.face        'cute': large glossy eyes set low, no nose, a small mouth, blushing cheeks
  *   options.headPen     (pen) → pen: the pen for everything drawn on the head
  *                       (a scaled head restates its line weights with it)
+ *   options.hands       {l: [props], r: [props]} carried: drawn hands (hands.mjs) in place of the round ones
  *   makePen     (colors, {id}) → pen
  * → node: a <g> with the feet at (0, 0).
  */
-export function drawToon(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false, geometry = null, headScale = 1, pins = false, eyeScale = 1, face: faceKind = null, headPen = null}, makePen) {
+export function drawToon(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false, geometry = null, headScale = 1, pins = false, eyeScale = 1, face: faceKind = null, headPen = null, hands = null}, makePen) {
   const g = geometry ?? rigGeometry(params);
   const c = toonColors(colors);
   const P = makePen(c, {id, light});
-  const ctx = {id, g, c, p: params, j: joints, expression, static: isStatic, props, P, facing, pins, eyeScale};
+  const ctx = {id, g, c, p: params, j: joints, expression, static: isStatic, props, P, facing, pins, eyeScale, hands};
   // The head's own context: the same character with the head's pen and face.
   const head = headPen || faceKind ? {...ctx, P: headPen ? headPen(P) : P, cute: faceKind === 'cute'} : ctx;
   const sized = parts => (headScale === 1 ? parts : [group(parts, {transform: `scale(${k3(headScale)})`})]);

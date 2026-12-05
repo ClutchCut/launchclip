@@ -135,7 +135,7 @@ export function checkLayout({ canvas, elements, safeZone, captionBand, profile, 
     const captionRect = caption.rect ?? band;
     if (!captionRect) continue;
     const visible = subtractWindows([caption.start, caption.end], caption.hide);
-    for (const item of keyed) {
+    for (const item of [...keyed, ...items.filter((one) => one.clearOfCaptions)]) {
       if (item.hidesCaptions || !(item.shownEnd - item.start > EPSILON)) continue;
       if (intersectionArea(item.rect, captionRect) <= EPSILON) continue;
       for (const clash of visible.map((window) => overlap(window, [item.start, item.shownEnd])).filter(Boolean)) {
@@ -335,7 +335,10 @@ export function layoutExtras(layout, { id, start, end, track, canvas, hidesCapti
 // and one more per footage layout caption zone (captionZones: [{section, start,
 // end, rect}], kit/core/footage-layout.mjs), where the captions sit on the
 // presenter's side instead of the band.
-export function elementsFromStory(resolvedStory, { moduleLayout, profile, captionBand, captionZones = [] } = {}) {
+// presenters: [{id, rect, start, end}], the bands of the story's presenter
+// overlays (kit/core/presenter.mjs presenterElements): text keeps clear of
+// them and so do the captions; a full picture may run behind.
+export function elementsFromStory(resolvedStory, { moduleLayout, profile, captionBand, captionZones = [], presenters = [] } = {}) {
   if (!resolvedStory || !Array.isArray(resolvedStory.scenes)) throw new Error("story must have scenes");
   if (typeof moduleLayout !== "function") throw new Error("moduleLayout callback is required");
   const format = resolvedStory.format ?? {};
@@ -355,6 +358,8 @@ export function elementsFromStory(resolvedStory, { moduleLayout, profile, captio
       });
     }
   }
+  const pictures = elements.filter((element) => element.role === "media").map((element) => element.id);
+  elements.push(...presenters.map((presenter) => ({ ...presenter, role: "media", clearOfCaptions: true, allowOcclusion: pictures })));
   const duration = Number(resolvedStory.resolved?.duration ?? format.duration ?? Math.max(0, ...elements.map((element) => element.end)));
   const overlays = Array.isArray(resolvedStory.overlays) ? resolvedStory.overlays : [];
   overlays.filter((overlay) => overlay?.type === "captions").forEach((overlay, index) => {
@@ -430,6 +435,7 @@ function normalizeElement(element, index) {
     textRole: element.textRole === "body" ? "body" : "key",
     allowOcclusion: Array.isArray(element.allowOcclusion) ? element.allowOcclusion.map(String) : [],
     hidesCaptions: element.hidesCaptions === true,
+    clearOfCaptions: element.clearOfCaptions === true,
     hide: Array.isArray(element.hide) ? element.hide.map(([a, b]) => [Number(a), Number(b)]) : [],
     fill: element.fill && typeof element.fill === "object" && element.fill.stage ? { group: String(element.fill.group ?? id), stage: validRect(element.fill.stage, `element ${id} fill.stage`) } : null
   };

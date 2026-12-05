@@ -291,6 +291,7 @@ function gestureOps(ops, cid, j, t0, t1) {
  * Ops for one actor.
  *   actor: {cid, id?, start, end, geometry, facing, seated, holds,
  *           acting?: an acting profile name (ACTING_PROFILES; default: default),
+ *           pace?: the profile's pace, replaced (over 1: pose changes longer than ACTING.poseTween, so its states must lie further apart),
  *           states: [{time, pose, expression}] (first at start),
  *           expressions: every expression drawn,
  *           speech: [{time, shape, open}] mouth changes (speechChanges)}
@@ -298,7 +299,7 @@ function gestureOps(ops, cid, j, t0, t1) {
 export function actingOps(ops, actor) {
   const {cid, start, end, states} = actor;
   const A = ACTING;
-  const P = actingProfile(actor.acting);
+  const P = {...actingProfile(actor.acting), ...(actor.pace ? {pace: actor.pace} : {})};
   const jointsAt = state => stateJoints(state, actor);
   // A state's look: its pose, facing and seat (a new look restarts the gesture loop).
   const lookOf = state => `${state.pose}|${state.facing ?? actor.facing}|${state.standing ? 1 : 0}`;

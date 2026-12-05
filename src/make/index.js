@@ -46,7 +46,7 @@ import { PLAN_STOP, approvals, makeSpeed, validateMakeOptions } from "./options.
 import { DRAFT_REASONING, DRAFT_VERSION, RULES_MODEL, applyDraftDirection, deadlineProvider, draftDirection, draftModelSpec, draftVoiceConcurrency, draftWaits, joinSentenceTakes, ruleClient, takeCached } from "./draft.js";
 import { draftStoryboard } from "./draft_plan.js";
 import { PLAYER_MANIFEST_FILE } from "../player_manifest.js";
-import { animationBrief, isAnimation, isLongForm, routeLane } from "./routing.js";
+import { animationBrief, aspectFromPrompt, isAnimation, isLongForm, routeLane } from "./routing.js";
 import { ANIMATION_PROFILE, checkAnimationScript, estimatedPace, repairScreenplay, standInCast, writersRoom } from "./animation.js";
 import { DEFAULT_DRAWING_STYLE, animationBriefLines, designBible, makeBible, savedForDesign } from "./show_bible.js";
 import { scriptShows, showsNotes } from "./drawable.js";
@@ -66,6 +66,7 @@ import { RESEARCH_PATHS } from "../research/schema.js";
 import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
+import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
 import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
 import { alternativeTransition, candidatesMode, comparisonEntry, designOpening, judgeCandidates, meanScore, openingScene, renderCandidate, rendererStill, riskyBoundary, sceneResolves, sceneTimes, selectCandidate, storyWith, transitionTimes, writeReceipt } from "./candidates.js";
@@ -362,7 +363,14 @@ async function stageModel(ctx) {
   if (adapters.client) {
     ctx.model = { ...adapters.client, spec: adapters.client.spec ?? `${adapters.client.provider}:${adapters.client.model}`, source: "adapter" };
   } else {
-    const { spec, source } = selectMakeModel(options.model, env);
+    // A plain yap that gives its own label asks no model anything, so it needs no key; stageRoute checks it stays one.
+    let picked;
+    try { picked = selectMakeModel(options.model, env); } catch (error) {
+      if (!needsNoModel(ctx.text)) throw error;
+      picked = { spec: "ollama:none", source: "none needed" };
+      ctx.noModel = error;
+    }
+    const { spec, source } = picked;
     ctx.model = { ...createMakeClient(spec, adapters.clientOptions ?? {}), spec, source };
   }
   ctx.model.client = ctx.gate.wrap(ctx.model.client);
@@ -548,13 +556,28 @@ async function brandEntries(ctx, dir) {
 }
 
 async function stageRoute(ctx) {
-  const { report, options, text } = ctx;
-  const routing = routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
+  const { report, text } = ctx;
+  const route = (options) => routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
+  let routing = route(ctx.options);
+  // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
+  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style, style: await requestedStyleName(ctx) });
+  ctx.editingStyle = editing.layout;
+  if (ctx.noModel && editing.layout?.id !== PLAIN_YAP) throw ctx.noModel;
+  // An editing style that is a whole kind of video (kit/layouts: skeleton, aspect, duration, pace) fills what was left open.
+  if (editing.layout?.skeleton && routing.lane === "motion") {
+    const { skeleton, duration, pace } = editing.layout, { options } = ctx;
+    ctx.options = {
+      ...options,
+      aspect: options.aspect ?? aspectFromPrompt(text) ?? editing.layout.aspect,
+      pace: options.pace ?? pace,
+      ...(routing.duration_source === "default" ? { duration } : {}),
+      // short-form is a length, not a structure.
+      ...(options.skeleton == null && (options.format == null || options.format === "short-form") ? { skeleton } : {})
+    };
+    routing = route(ctx.options);
+  }
   ctx.routing = routing;
   report.routing = routing;
-  // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
-  const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style });
-  ctx.editingStyle = editing.layout;
   ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
   if (editing.warning) report.warnings.push(editing.warning);
@@ -598,10 +621,25 @@ async function prepareFootage(ctx) {
   const source = path.join(project, "assets", entry.path);
   const enhancement = await audioEnhancementFeature();
   report.base_edit = { source: `assets/${entry.path}`, enhancement };
+  let transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
+  let spoken = null;
+  if (transcriptFile && ctx.editingStyle?.id === PLAIN_YAP) {
+    const { normalizeRecordingTranscript } = await import("../recording_edit.js");
+    spoken = normalizeRecordingTranscript(wordsWithTime(await readJson(transcriptFile)));
+    entry.transcript.words = spoken.map(({ word, start, end }) => ({ text: word, start, end }));
+  }
   // --base-edited: the app already cut this recording (bad takes, pauses)
   // and its edit stays canonical, so make mounts it as is.
   if (ctx.options.baseEdited || ctx.options.baseTranscript) return suppliedFootage(ctx, entry);
-  const transcriptFile = entry.transcript?.raw_file ? path.join(project, entry.transcript.raw_file) : null;
+  // A plain yap has nothing to cover a pause with, so every one is cut.
+  if (spoken) {
+    const { analyzeRecordingAudio } = await import("../recording_audio.js");
+    try {
+      spoken = wordsWithoutPauses(spoken, (await analyzeRecordingAudio(source, { durationSeconds: Number(entry.media.duration) })).silence_intervals);
+    } catch (error) { report.warnings.push(`pauses inside a word may stay (${String(error?.message ?? error).split("\n")[0]})`); }
+    transcriptFile = transcriptFile.replace(/\.json$/, ".words.json");
+    await writeJson(transcriptFile, { words: spoken });
+  }
   const { prepareRecording, recordingOptions } = await import("../recording_workflow.js");
   const recordingOpts = { ...recordingOptions({}), out: path.join(project, MAKE_PATHS.recording), aspect: routing.aspect, ...(transcriptFile ? { transcript: transcriptFile } : {}) };
   if (enhancement.available && typeof enhancement.default === "boolean") recordingOpts[enhancement.option] = true;
@@ -663,7 +701,7 @@ async function baseTranscriptWords(ctx) {
   const transcript = await readJson(file);
   if (!transcript) throw new Error(`--base-transcript ${file} is not readable JSON`);
   const { normalizeRecordingTranscript } = await import("../recording_edit.js");
-  return normalizeRecordingTranscript(transcript).map((word) => ({ text: word.word, start: word.start, end: word.end }));
+  return normalizeRecordingTranscript(ctx.editingStyle?.id === PLAIN_YAP ? wordsWithTime(transcript) : transcript).map((word) => ({ text: word.word, start: word.start, end: word.end }));
 }
 
 async function footageWords(ctx, entry, words, duration) {
@@ -1584,6 +1622,7 @@ async function stageStoryboard(ctx) {
 async function planStage(ctx) {
   await settleCaptures(ctx);
   if (ctx.longForm) return stageLongFormStoryboard(ctx);
+  if (ctx.editingStyle?.id === PLAIN_YAP) return planPlainYap(ctx);
   const { project, report, state, options, routing } = ctx;
   const style = await projectStyle(ctx);
   const brand = await loadBrand(ctx);
@@ -1787,6 +1826,26 @@ async function planStage(ctx) {
   if (history) await lintVariety(ctx, story, style, history, varied);
   report.direction = plan.direction ? { file: MAKE_PATHS.direction, source: plan.direction_source, ...(plan.cadence ? { coverage: plan.cadence.coverage, face_time: plan.cadence.face_time, longest_undressed_seconds: plan.cadence.longest_undressed_seconds } : {}) } : null;
   state.plan = { hash: planHash, repairs: report.repairs, direction: Boolean(plan.direction), ...(report.shot_counts ? { shot_counts: report.shot_counts } : {}), ...(history ? { variety: varied } : {}), ...(drafting ? { draft: report.draft.storyboard } : {}) };
+  return { status: "done" };
+}
+
+// A plain yap's storyboard (src/make/plain_yap.js): nothing is planned, and an unchanged one is kept.
+async function planPlainYap(ctx) {
+  const { project, report, state, options } = ctx;
+  const storyFile = path.join(project, MAKE_PATHS.story);
+  const hash = hashValue({ plain: 1, prompt: ctx.text, words: hashValue(ctx.words), format: ctx.format, base: ctx.base });
+  if (!options.replan && state.plan?.hash === hash && existsSync(storyFile)) return { status: "cached", reason: "plan inputs unchanged (pass --replan for a new storyboard)" };
+  let label = quotedLabel(ctx.text);
+  if (!label) {
+    const written = await writeLabel({ client: ctx.model.client, prompt: ctx.text, text: ctx.narrationText });
+    addCost(report, "label", ctx.model, written.result);
+    label = written.label;
+  }
+  const story = finalizeStory(plainYapStory({ label, words: ctx.words, format: ctx.format, base: ctx.base, audio: ctx.audio }), ctx);
+  const checked = checkStoryboard(story, { words: ctx.words, tier: "guided", bandErrors: false, constraints: ctx.constraints ?? null });
+  if (!checked.ok) throw new Error(`the plain yap's storyboard failed its checks:\n- ${checked.errors.slice(0, 10).join("\n- ")}`);
+  await writeJson(storyFile, story);
+  state.plan = { hash };
   return { status: "done" };
 }
 
@@ -2612,6 +2671,13 @@ function machineLine(concurrency) {
 
 async function stageCritic(ctx) {
   const { options } = ctx;
+  // A plain yap has no direction to judge: a critic could only ask for the movement and graphics it leaves out.
+  if (ctx.editingStyle?.id === PLAIN_YAP) {
+    const skipped = { status: "skipped", reason: "a plain yap is the recording as filmed" };
+    ctx.report.critic = skipped;
+    if (ctx.report.gates?.critic) ctx.report.gates.critic = skipped;
+    return skipped;
+  }
   if (options.critic === false) return criticPending(ctx, "--no-critic");
   if (!ctx.model.vision) {
     const why = ctx.report.model_access?.vision?.reason;
@@ -2975,7 +3041,7 @@ async function composeBrief(ctx, manifest) {
   // Titles best first (scored in the script pass): the cover echoes the first.
   if (lane === "motion" && ctx.script?.title_scores?.length) lines.push("## Titles (best first; the cover echoes the first)", "", ...ctx.script.title_options.map((title, index) => `${index + 1}. ${title}`), "");
   const angle = ctx.script?.angle;
-  if (lane === "motion" && angle) lines.push("## Angle (the script is written on it; the visuals follow it, never the crowded take)", "", `- Crowded take to avoid: ${angle.crowded}`, `- Angle: ${angle.angles[angle.chosen]?.angle ?? angle.angles[0].angle}`, ...(angle.inventory.length ? [`- What only this subject has (build scenes from these): ${angle.inventory.join("; ")}`] : []), "");
+  if (lane === "motion" && angle) lines.push("## Angle (the script is written on it; the visuals follow it, never the crowded take)", "", ...(angle.feeling ? [`- What the viewer feels: ${angle.feeling.who ?? ""}. It starts as "${angle.feeling.start ?? ""}", turns on "${angle.feeling.turn ?? ""}" and ends as "${angle.feeling.end ?? ""}". Scale, pace, light and sound follow it: the busiest frames build towards the turn, and the turn itself is the emptiest, stillest frame.`] : []), `- Crowded take to avoid: ${angle.crowded}`, `- Angle: ${angle.angles[angle.chosen]?.angle ?? angle.angles[0].angle}`, ...(angle.inventory.length ? [`- What only this subject has (build scenes from these): ${angle.inventory.join("; ")}`] : []), "");
   if (lane === "motion" && ctx.conceptStory) lines.push("## Concept (five were judged and this one won; the visuals follow its world, never a slideshow of its lines)", "", ...conceptLookLines(ctx.conceptStory), "");
   if (ctx.skeleton) lines.push(`## Skeleton: ${ctx.skeleton.title} (build every scene on it; the structure gate checks the opening image and the key shot)`, "", ...skeletonPlanLines(ctx.skeleton).map((line) => `- ${line}`), "");
   if (lane === "voiceover-motion") lines.push("## Voiceover transcript (the supplied voiceover; time scenes to its words)", "", ctx.narrationText, "");
@@ -3027,6 +3093,15 @@ async function projectStyle(ctx) {
   return ctx.loadedStyle;
 }
 
+const styleIsPath = (request) => request.includes("/") || request.endsWith(".json") || request.startsWith(".");
+const resolveStyleRequest = (ctx, request) => resolveStyleV2(styleIsPath(request) ? path.resolve(ctx.options.cwd ?? process.cwd(), request) : request, { projectDir: ctx.project });
+
+// The pack's own name: --style may be a file (a built-in with a brand's colours in it).
+async function requestedStyleName(ctx) {
+  const { style } = ctx.options;
+  return style && style !== true ? (await resolveStyleRequest(ctx, String(style))).name : null;
+}
+
 async function loadStyle(ctx) {
   const { options, routing, project, report } = ctx;
   let request = options.style && options.style !== true ? String(options.style) : null;
@@ -3035,14 +3110,14 @@ async function loadStyle(ctx) {
   let picked = null;
   if (!request) {
     // A seeded look only when asked for (--seed, "surprise me") or already the project's; else a designed theme that fits, used as if named.
-    if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || routing.brand || routing.logos?.length) return seededStyle(ctx);
+    if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || (!ctx.editingStyle?.style && (routing.brand || routing.logos?.length))) return seededStyle(ctx);
     picked = ctx.state.style?.theme ? { name: ctx.state.style.theme, reason: "this project's theme" } : pickTheme(ctx.text, { editingStyle: ctx.editingStyle });
     request = picked.name;
     ctx.state.style = { theme: picked.name };
     ctx.say(`style: ${picked.name} (${picked.reason}); say "surprise me" for a generated look`);
   }
-  const looksLikePath = request.includes("/") || request.endsWith(".json") || request.startsWith(".");
-  const loaded = await resolveStyleV2(looksLikePath ? path.resolve(ctx.options.cwd ?? process.cwd(), request) : request, { projectDir: project });
+  const looksLikePath = styleIsPath(request);
+  const loaded = await resolveStyleRequest(ctx, request);
   // finish resolves the style by name, so a pack loaded by path is copied
   // into the project's .launchclip/styles/<name>/.
   if (looksLikePath || fromAssets) {

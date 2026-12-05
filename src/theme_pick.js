@@ -67,8 +67,9 @@ export function themeFits(pack, layout) {
   return !Array.isArray(own) || !Array.isArray(motion.transitions) || own.some((name) => motion.transitions.includes(name));
 }
 
-/** The designed theme for a video: topic first, then tone, then a lively default, kept to those whose motion fits the editing style. */
+/** The designed theme for a video: the editing style's own look, else topic first, then tone, then a lively default, kept to those whose motion fits the editing style. */
 export function pickTheme(text, { editingStyle = null, tone = null } = {}) {
+  if (editingStyle?.style) return { name: editingStyle.style, reason: `the look of ${editingStyle.title}`, candidates: [editingStyle.style] };
   const value = String(text ?? "").toLowerCase();
   const matched = THEME_TOPICS.filter(([pattern]) => pattern.test(value));
   const toneName = tone ?? toneFromText(value);
