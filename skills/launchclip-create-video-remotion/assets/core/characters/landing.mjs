@@ -46,7 +46,9 @@ export function landingSubject(model, name, t) {
     // the body's drop (bodyY: a crouch, a slump) lowers the hips and the head's drop (headY) the head, both rig units down.
     const j = stateJoints(state, actor);
     const lean = ((j.lean ?? 0) * Math.PI) / 180;
-    const hip = actor.marks.hip - (j.bodyY ?? 0);
+    // Seated, the marks already sit one seat drop lower (framingMarks) and the pose's bodyY carries that drop again: count it once.
+    const seatDrop = j.lower === 'sit' && actor.seated && !state.standing ? (actor.geometry?.sitDrop ?? 0) : 0;
+    const hip = actor.marks.hip - ((j.bodyY ?? 0) - seatDrop);
     const x0 = actor.x + (state.x ?? 0);
     const at = mark => { const above = mark - actor.marks.hip - (j.headY ?? 0); return {x: x0 + Math.sin(lean) * above * actor.scale, y: actor.floor - (hip + Math.cos(lean) * above) * actor.scale}; };
     const top = at(actor.marks.top), chin = at(actor.marks.chin);
