@@ -35,3 +35,12 @@ test("a crowd walks in film time, and quiet letters rest dimmer", () => {
   assert.throws(() => resolve({ quiet: [5] }), /quiet\[0\]/);
   assert.throws(() => resolve({}, undefined, { crowd: [[]] }), /crowd\[0\]/);
 });
+
+test("letters keep the colour of what they mean, and a street can have its own sky, tram and back wall", () => {
+  const plan = resolve({ parts: [{ on: [3, 4], tone: "#ffd23f" }], look: "worn", back: { cables: 3, lamps: 20 } }, undefined, { sky: ["autumn", "morning"], tram: { at: 3, from: 0, to: 9, say: ["2017", "2018"] } }), [shop] = plan.street.shops;
+  assert.deepEqual(shop.hues, [null, null, null, "#ffd23f", "#ffd23f"]);
+  assert.deepEqual([shop.old, shop.worn, shop.back], [true, true, { cables: 3, lamps: 20 }]);
+  assert.deepEqual([plan.street.sky, plan.street.tram.t], [["autumn", "morning"], 13]);
+  assert.throws(() => resolve({ parts: [{ on: [5], tone: "accent" }] }), /parts\[0\]\.on\[0\]/);
+  assert.throws(() => resolve({}, undefined, { sky: ["dusk", "noon"] }), /sky\[1\]/);
+});
