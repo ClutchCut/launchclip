@@ -50,6 +50,9 @@ test("chooseScriptPlan picks a format from the brief, duration and aspect", () =
     [{ prompt: "A 30-second launch video for Ledgerly", duration: 30, aspect: "9:16" }, "promo"],
     [{ prompt: "Introducing our new feature", duration: 60, aspect: "16:9" }, "promo"],
     [{ prompt: "How does a heat pump work", duration: 90, aspect: "16:9" }, "explainer"],
+    // A how/why question keeps the explainer even portrait and short; "why my desk is a mess" (causes) stays short-form.
+    [{ prompt: "Why do we itch, and why does scratching feel so good? 9:16 Short, about 60 seconds", duration: 60, aspect: "9:16" }, "explainer"],
+    [{ prompt: "How does a heat pump work", duration: 45, aspect: "9:16" }, "explainer"],
     [{ prompt: "A deep dive on our roadmap", duration: 600, aspect: "16:9" }, "long-form"],
     [{ prompt: "A tour", duration: 120, aspect: "16:9", assets: [{ role: "screen-recording" }] }, "promo"],
     [{ prompt: "A tour", duration: 120, aspect: "16:9" }, "explainer"]
@@ -121,7 +124,10 @@ test("the plan and rule lines carry the format, goal, awareness, budget and the 
   assert.match(text, /4\. rehook — Pattern interrupt/);
   const rules = scriptRuleLines(plan).join("\n");
   assert.match(rules, /mostly 10–20 words/);
-  assert.match(rules, /"but", "so" or "therefore", never "and then"/);
+  assert.match(rules, /A few connectives a script at most/);
+  assert.match(rules, /A scenario is one kind among them, never the default/);
+  assert.match(rules, /the stakes rise there/);
+  assert.doesNotMatch(rules, /"but", "so" or "therefore"/);
   assert.match(rules, /4 in 10/);
   assert.match(rules, /Never invent facts/);
   assert.match(scriptRuleLines(chooseScriptPlan({ prompt: "How tides work", duration: 90 })).join("\n"), /mean at about 15 words/);
@@ -183,12 +189,32 @@ test("the short-video rules ask for specifics, an open loop with a re-hook, and 
   const rules = scriptRuleLines(chooseScriptPlan({ prompt: "x", duration: 45, aspect: "9:16" })).join("\n");
   assert.match(rules, /Specific, never hedged/);
   assert.match(rules, /never invent the figure/);
-  assert.match(rules, /open a loop in the first quarter/);
-  assert.match(rules, /pattern interrupt near the middle/);
+  assert.match(rules, /promise a payoff that comes later, in this subject's own words/);
+  assert.match(rules, /one line that changes what came before/);
   assert.match(rules, /Never promise to send something the brief does not offer/);
   const reference = scriptFormatsReference();
   assert.match(reference, /## Pace/);
   assert.match(reference, /`fast` \(215 words a minute, voice speed 1\.2/);
   assert.match(reference, /--cta-keyword WORD/);
   assert.equal(FAST_MAX_WORDS_PER_SECOND, 4.2);
+});
+
+test("one ANGLE.json shape in every step, with angles that differ in who, where and what they want", async () => {
+  const { skeletonLibraryReference } = await import("@launchclip/core/skeleton-library.mjs");
+  const { parseAngle } = await import("../src/make/script.js");
+  // The shape src/make/script.js parses: angles as {angle, differs}, chosen as an index.
+  for (const reference of [scriptFormatsReference(), skeletonLibraryReference()]) {
+    assert.match(reference, /`angles` \(three objects `\{angle, differs\}`/);
+    assert.match(reference, /`chosen` \(the index, 0-2/);
+    assert.match(reference, /differ\w* in who it happens to, where/);
+  }
+  assert.equal(parseAngle({ crowded: "c", inventory: [], angles: [{ angle: "a", differs: "d" }, { angle: "b", differs: "e" }], chosen: 1 }).chosen, 1);
+});
+
+test("a word is spelled for the captions and respelled for the voice in audio.narration.pronunciation", async () => {
+  const { dialogueRequests } = await import("../src/voice/dialogue.js");
+  assert.match(scriptRuleLines(null).join("\n"), /audio\.narration\.pronunciation/);
+  // The respelling reaches the voice line by line too; the line's text (the captions) is unchanged.
+  const [request] = dialogueRequests({ audio: { narration: { pronunciation: { staph: "staff" }, lines: [{ text: "Fewer staph bacteria." }] } } }).map((entry) => entry.request);
+  assert.deepEqual([request.text, request.pronunciation], ["Fewer staph bacteria.", { staph: "staff" }]);
 });

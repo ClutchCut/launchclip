@@ -75,10 +75,11 @@ export const SCRIPT_SCHEMA = Object.freeze({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["beat", "text"],
+        required: ["beat", "text", "reference_beat"],
         properties: {
           beat: { type: "string", description: "The beat id from the plan (hook, problem, cta, …)." },
-          text: { type: "string", description: "The exact narration sentences of this beat." }
+          text: { type: "string", description: "The exact narration sentences of this beat." },
+          reference_beat: { type: "string", description: "The reference beat these sentences fill (its role, as the rules list them); \"\" when there is no reference." }
         }
       }
     }
@@ -90,11 +91,19 @@ export const SCRIPT_SCHEMA = Object.freeze({
 const ANGLE_SCHEMA = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["feeling", "crowded", "inventory", "angles", "chosen"],
+  required: ["crowded", "inventory", "angles", "chosen", "feeling"],
   properties: {
+    crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
+    inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
+    angles: {
+      type: "array",
+      description: "Three fresh angles, each built from the inventory, that differ from each other in who it happens to, where and what they want, not only in which fact leads.",
+      items: { type: "object", additionalProperties: false, required: ["angle", "differs"], properties: { angle: { type: "string", description: "The angle in one sentence." }, differs: { type: "string", description: "How it differs from the crowded take." } } }
+    },
+    chosen: { type: "integer", description: "The index (0-2) of the angle the script is written on." },
     feeling: {
       type: "object",
-      description: "Decided before anything else: the change the viewer feels.",
+      description: "Decided for the chosen angle, before any line: the change the viewer feels.",
       additionalProperties: false,
       required: ["who", "start", "turn", "end"],
       properties: {
@@ -103,15 +112,7 @@ const ANGLE_SCHEMA = Object.freeze({
         turn: { type: "string", description: "The spoken line where that changes." },
         end: { type: "string", description: "What they feel at the end." }
       }
-    },
-    crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
-    inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
-    angles: {
-      type: "array",
-      description: "Three fresh angles, each built from the inventory.",
-      items: { type: "object", additionalProperties: false, required: ["angle", "differs"], properties: { angle: { type: "string", description: "The angle in one sentence." }, differs: { type: "string", description: "How it differs from the crowded take." } } }
-    },
-    chosen: { type: "integer", description: "The index (0-2) of the angle the script is written on." }
+    }
   }
 });
 const TITLE_SCORES_SCHEMA = Object.freeze({
@@ -193,10 +194,11 @@ const isShort = (plan) => Number(plan?.duration) <= SHORT_VIDEO_SECONDS;
 const ANGLE_LINES = [
   "## Angle (before you write)",
   "",
-  "- feeling: who it happens to and in what moment, what they feel at the start, the line where it turns and what they feel at the end. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten.",
   "- crowded: how this topic is usually done, in one sentence (the version the viewer has already scrolled past).",
   "- inventory: eight to twelve concrete things only this subject has (its place, its numbers, its constraint, the objects in its world), from the brief and the assets only.",
-  "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it."
+  "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. They differ from each other in who it happens to, where and what they want, not only in which fact leads; the first person and moment that come to mind are everyone's. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it.",
+  "- With a reference in the rules, its beats come first: choose the angles and the feeling to fit them, open with its hook kind, and split the beats so each entry fills one reference beat (reference_beat).",
+  "- feeling: for the chosen angle, who it happens to and in what moment, what they feel at the start, the line where it turns (the stakes rise there) and what they feel at the end. It plans the change, not the opening: open with the hook kind that fits (a bold claim, a curiosity gap, a personal stake, a contrast, a scenario); a scenario is never the default. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten."
 ];
 
 const TITLE_LINES = [
@@ -267,7 +269,8 @@ export function parseAngle(value) {
 // The plan's inputs the script checks read (src/script_check.js).
 const planChecks = (plan) => ({ format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace, ...(plan.cta?.keyword ? { ctaKeyword: plan.cta.keyword } : {}), ...(plan.series?.choices ? { choices: plan.series.choices } : {}) });
 const sentencesOf = (text) => splitSentences(String(text ?? "")).map((sentence) => sentence.text.trim()).filter(Boolean);
-const hasNoCta = (narration, plan) => checkScript({ narration, duration: plan.duration, ...planChecks(plan) }).errors.some((error) => error.id === "cta-missing");
+// A reach script's missing ask is only a note to a writer; make still ends every non-story script on one.
+const hasNoCta = (narration, plan) => { const report = checkScript({ narration, duration: plan.duration, ...planChecks(plan) }); return [...report.errors, ...report.notes].some((item) => item.id === "cta-missing"); };
 const joinOr = (items) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
 
 /** The plain call to action tooling ends a script on when the writer gave none the checks recognise. */
@@ -457,7 +460,7 @@ function parsePoints(value) {
 function parseBeats(value) {
   if (!Array.isArray(value)) return [];
   return value
-    .map((entry) => ({ beat: String(entry?.beat ?? "").trim().toLowerCase(), text: cleanNarration(entry?.text) }))
+    .map((entry) => ({ beat: String(entry?.beat ?? "").trim().toLowerCase(), text: cleanNarration(entry?.text), ...(String(entry?.reference_beat ?? "").trim() ? { reference_beat: String(entry.reference_beat).trim() } : {}) }))
     .filter((entry) => entry.beat && entry.text);
 }
 

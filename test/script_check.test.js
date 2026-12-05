@@ -2,6 +2,7 @@
 // and a failing script, and the fact-trace false-positive guards.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wordBudget } from "@launchclip/core/script-formats.mjs";
 import { checkScript, defaultFormat, formatCheckErrors, formatScriptCheck, numberClaims, splitSentences, syllableCount } from "../src/script_check.js";
 
 const BRIEF = {
@@ -46,6 +47,20 @@ test("fits-clock: more words than duration × 2.75 is an error; a slow read is a
   assert.ok(ids(slow, "warnings").includes("wpm-band"));
   assert.equal(slow.ok, true);
   assert.ok(ids(check(GOOD, { duration: null }), "warnings").includes("no-duration"));
+});
+
+test("one budget: the checker's target is the plan's, and a script that runs past the duration at its rate is told so", () => {
+  const narration = "Your own skin cells let out histamine when the bite lands. ".repeat(19).trim(); // 209 words
+  const at = (extra) => checkScript({ narration, duration: 60, format: "short-form", ...extra });
+  assert.equal(at({}).stats.word_target, wordBudget(60, "short-form").target);
+  assert.ok(!ids(at({}), "warnings").includes("reads-long"), "209 words at the fast pace's 215 a minute fit 60 s");
+  const paused = at({ pauses: 3 }).warnings.find((item) => item.id === "reads-long");
+  assert.match(paused.message, /plus 3 s of pauses, 209 words read in about 61\.3 s/);
+  assert.match(paused.fix, /the budget is 215 words/);
+  // At a reference's measured 191 words a minute the same script reads about 66 s.
+  assert.match(at({ wpm: 191 }).warnings.find((item) => item.id === "reads-long").message, /about 65\.7 s, 5\.7 s over 60 s/);
+  // Too many words is said once: no second budget from the rate band.
+  assert.ok(!ids(checkScript({ narration, duration: 60, format: "explainer" }), "warnings").includes("wpm-band"));
 });
 
 test("fact-trace: unsupported figures are errors; supported ones in any spelling pass", () => {
@@ -152,7 +167,7 @@ test("opener: greetings and filler are errors; so is a hook over budget", () => 
 });
 
 test("cta: exactly one, at the end; tutorial imperatives are not CTAs", () => {
-  assert.ok(ids(check(GOOD.replace(" Try Ledgerly free today.", ""))).includes("cta-missing"));
+  assert.ok(ids(check(GOOD.replace(" Try Ledgerly free today.", ""), { goal: "convert" })).includes("cta-missing"));
   const two = check(GOOD.replace("Try Ledgerly free today.", "Try Ledgerly free today, and follow us for more."));
   assert.ok(ids(two).includes("cta-multiple"));
   assert.ok(ids(check(GOOD.replace("Try Ledgerly free today.", "Download Ledgerly free today. Subscribe for more."))).includes("cta-multiple"));
@@ -285,23 +300,26 @@ test("hedging: two hedges in a short video are an error, one a warning; a long v
   assert.ok(!ids(once).includes("hedging"));
   assert.ok(ids(once, "warnings").includes("hedge"));
   assert.ok(!ids(checkScript({ narration: hedged, duration: 300, brief: DECK_BRIEF, format: "long-form" }), "warnings").includes("hedge"));
+  // A qualifier the source itself uses always wins: it is not counted.
+  const sourced = checkScript({ narration: hedged, duration: 45, brief: { prompt: `${DECK_BRIEF.prompt} Sealing can help water stay out; boards may need gaps.` }, ctaKeyword: "deck" });
+  assert.ok(!ids(sourced).includes("hedging") && !ids(sourced, "warnings").includes("hedge"));
 });
 
-test("a short video over 30 s should open a loop and re-hook mid-way (warnings)", () => {
+test("a short video's promise, turn and new question are notes on where they sit, never a wording to match", () => {
   const clean = checkScript({ narration: STAKES, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" });
   assert.deepEqual(ids(clean), [], formatScriptCheck(clean));
-  assert.ok(!ids(clean, "warnings").includes("open-loop"));
-  assert.ok(!ids(clean, "warnings").includes("rehook-missing"));
-  const flat = STAKES.replace(", and the last one is the one nobody checks", "").replace("Here's the catch. ", "").replace("Every cut end drinks water like a straw.", "Every cut end drinks water through the grain all year long.");
-  const report = checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF });
-  assert.ok(ids(report, "warnings").includes("open-loop"));
-  assert.ok(ids(report, "warnings").includes("rehook-missing"));
-});
-
-test("a short video over 30 s should open a new question between 50% and 80% (warning)", () => {
-  assert.ok(!ids(checkScript({ narration: STAKES, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" }), "warnings").includes("late-loop"));
-  const flat = STAKES.replace("Here's the catch. All three are invisible", "All three are invisible");
-  assert.ok(ids(checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" }), "warnings").includes("late-loop"));
+  // The same notes with or without the stock phrases: none is rewarded, none is required.
+  const flat = STAKES.replace(", and the last one is the one nobody checks", "").replace("Here's the catch. ", "");
+  const plain = checkScript({ narration: flat, duration: 45, brief: DECK_BRIEF, ctaKeyword: "deck" });
+  assert.deepEqual(ids(clean, "notes"), ["promise", "turn", "new-question"]);
+  assert.deepEqual(ids(plain, "notes"), ids(clean, "notes"));
+  assert.deepEqual(ids(plain, "warnings").filter((id) => ["open-loop", "rehook-missing", "late-loop"].includes(id)), []);
+  assert.match(clean.notes[0].message, /first 30% \(sentences 1–\d+\)/);
+  assert.match(formatScriptCheck(clean), /note: \[turn\]/);
+  // A reach video that asks nothing gets a note; one that must ask (convert, a keyword) gets the error.
+  const quiet = "Your deck can rot out before its fifth summer. Water wicks into joists on bare soil. Seal every cut end before the first board goes down.";
+  assert.deepEqual([ids(checkScript({ narration: quiet, duration: 12 })).includes("cta-missing"), ids(checkScript({ narration: quiet, duration: 12 }), "notes").includes("cta-missing")], [false, true]);
+  assert.ok(ids(checkScript({ narration: quiet, duration: 12, goal: "convert" })).includes("cta-missing"));
 });
 
 test("vague: a broad summary in a short video is a warning; a long video is not checked", () => {
@@ -404,4 +422,18 @@ test("point-fact: a list with no points warns; a script with no list is unaffect
 test("cta: a share line as the ending is a call to action", () => {
   const script = "Save a thousand dollars at sixteen and never touch it. Every year, your interest earns its own interest. Send this to a friend who's sixteen.";
   assert.ok(!ids(check(script), "errors").includes("cta-missing"), formatScriptCheck(check(script)));
+});
+
+test("plain sentences: caveats, chained steps, connectives and framing threads warn in a short script", () => {
+  const ids = (narration) => checkScript({ narration, duration: 60, format: "short-form" }).warnings.map((item) => item.id);
+  const argued = ids("Stop scratching, says your sister. Give me till the end, and I'll have her scratching too. In mice, scratching left fewer germs on the skin. Then your nails make a small pain, so the spine carries pain instead, and the itch goes quiet. In mice, the itch comes back, and scientists think we're the same. Your sister's half right, though, because it made swelling worse. So send this to her.");
+  for (const id of ["qualifiers", "steps-per-sentence", "connectives", "framing-threads"]) assert.ok(argued.includes(id), id);
+  const plain = ids("Itching is older than you think. Snakes itch. Fish itch. A bite on your ankle wakes a slow nerve. The message crawls to your spine. Your nails make a small pain. The itch goes quiet for a moment. In mice, the calm brings the itch back.");
+  for (const id of ["qualifiers", "steps-per-sentence", "connectives", "framing-threads"]) assert.ok(!plain.includes(id), id);
+});
+
+test("the turn note asks whether the stakes rise", () => {
+  const narration = Array.from({ length: 8 }, (_, index) => `Line ${index + 1} names a small red bite on the ankle.`).join(" ");
+  const turn = checkScript({ narration, duration: 40, format: "short-form" }).notes.find((item) => item.id === "turn");
+  assert.match(turn.message, /what is at stake/);
 });

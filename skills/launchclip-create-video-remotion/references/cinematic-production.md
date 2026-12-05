@@ -29,12 +29,22 @@ Inspect real source pixels and timing. Build an overview sheet, a dense first
 four-second strip, and cut/motion-boundary views for source or reference video.
 Do not let a reference support factual claims or become a shot-for-shot template.
 
-## Pick the skeleton and the angle
+## Find the angle, then pick the skeleton
 
-Before the concepts, pick the structure and find a fresh angle (details in
+Before the concepts, find a fresh angle, then pick the structure (details in
 [skeleton-library.md](skeleton-library.md)):
 
-1. **Skeleton.** Run `launchclip skeletons choose "<brief>" --medium
+1. **Angle.** Write `ANGLE.json` first, before the skeleton library:
+   `crowded` (how this topic is usually done, in one sentence), `inventory`
+   (eight to twelve concrete things only this subject has: its place,
+   numbers, constraint, the objects in its world), `angles` (three
+   `{angle, differs}` objects that differ from each other in who it happens
+   to, where and what they want), `chosen` (the index, 0-2) and `feeling`
+   for the chosen angle (script-formats.md, step 0). Spread the five
+   concepts across the angles, not five takes on the obvious one. With a
+   reference, read its beats first: the angle fits them, and its beats
+   replace the skeleton.
+2. **Skeleton.** Run `launchclip skeletons choose "<brief>" --medium
    motion|character|footage|demo --aspect <ratio> --duration <s>`. When a
    library skeleton fits, every concept is built on its beats, key shot and
    share line; never use one the command reports as blocked (the kit can't
@@ -43,12 +53,6 @@ Before the concepts, pick the structure and find a fresh angle (details in
    names ("motion graphics", "faceless animation", "greenscreen") is pinned;
    set `"editing_style": "<id>"` in `storyboard.json` and follow its `edit`
    block (pace, busyness, motion, sound).
-2. **Angle.** Write `ANGLE.json`: `crowded` (how this topic is usually done,
-   in one sentence), `inventory` (eight to twelve concrete things only this
-   subject has: its place, numbers, constraint, the objects in its world) and
-   `angles` (three fresh angles, each saying how it differs from `crowded`).
-   Spread the five concepts across the angles, not five takes on the obvious
-   one.
 
 Every video of 90 s or less also meets the short-video rules in
 [skeleton-library.md](skeleton-library.md): an image opens it, a spoken share
