@@ -200,11 +200,11 @@ export async function yourFormatItems(env = process.env) {
   const { listFormats } = await import("../format_library.js");
   return (await listFormats(env)).map((card) => {
     const { account, outlier, url } = card.provenance ?? {};
-    const from = `From ${account ? `${account}'s` : "a"} video${outlier ? `, ${Math.round(outlier * 10) / 10}× its account's normal` : ""}.`;
+    const from = `From ${account ? `${account}'s` : "a saved"} video${outlier ? `, ${Math.round(outlier * 10) / 10}× its account's normal` : ""}.`;
     return {
       id: `yours-${card.id}`, section: "Your formats", title: card.title,
       description: `${card.format} · ${card.layout}. Beats: ${card.beats.map((beat) => beat.role).join(" → ")}.`,
-      detail: [`${from}`, ...card.beats.map((beat) => `${beat.role}: ${beat.does}`)].join(" "),
+      detail: `${from} Beats: ${card.beats.map((beat) => `${beat.role}: ${beat.does.replace(/\.$/, "")}`).join("; ")}.`,
       tags: ["your format", `format: ${card.format}`, `editing style: ${card.layout}`],
       aliases: [card.id],
       prompt: card.prompt,
