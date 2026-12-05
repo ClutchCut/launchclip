@@ -31,7 +31,7 @@ import {EXPRESSIONS, HAIR_STYLES, POSES, normalizeRigParams, rigFingerprint} fro
 import {STARTER_IDS, characterLook, isStarterId, starterCharacter} from './cast.mjs';
 import {BRAND_ROLES, isColorName} from './palette.mjs';
 import {SEATED_SETS, SETS} from './sets.mjs';
-import {DRAWING_STYLES} from './styles.mjs';
+import {DEFAULT_DRAWING_STYLE, DRAWING_STYLES} from './styles.mjs';
 import {ACTING_PROFILE_NAMES} from './acting.mjs';
 import {isKind, kindPhrase} from './kinds.mjs';
 import {ACTIONS, TARGET_REQUIRED, targetError} from './actions.mjs';
@@ -143,7 +143,7 @@ export function resolveStoryCast(story) {
   const cast = story?.cast ?? null;
   const errors = storyCastErrors(cast);
   if (errors.length) throw new Error(errors.join('; '));
-  const style = isObj(cast) && cast.style ? cast.style : 'flat';
+  const style = isObj(cast) && cast.style ? cast.style : DEFAULT_DRAWING_STYLE;
   const mapping = isObj(cast) && isObj(cast.colors) ? cast.colors : null;
   const out = new Map();
   castEntries(cast).forEach((entry, i) => {

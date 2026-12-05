@@ -24,6 +24,10 @@
         "meta": "jetbrains-mono"
       }
     },
+    "cast": {
+      "style": "flat",
+      "characters": []
+    },
     "base": null,
     "scenes": [
       {

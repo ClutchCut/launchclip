@@ -68,6 +68,40 @@ your word.
 4. Run `launchclip research SCRIPT.md --claims claims.json --out research`,
    then `launchclip research capture research`.
 
+## With a reference: facts for each beat
+
+A video remade from a reference (`launchclip reference check`) follows its
+beats, so research them before the script, not after. Read the beats and the
+hook kind from `BREAKDOWN.json` (`analysis.script.beats`, `analysis.hook`).
+For each beat, find one to three facts about this video's subject that can
+carry it: a stakes fact for a bold-claim hook, a fact that widens the subject
+for a widen beat, the fact that makes the stakes rise at a turn. Take them
+from reputable sources (the paper, a university, a government or health
+body, the maker's own page), never from the reference's own claims or words.
+Put them in `claims.json` with the beat each carries, the beats themselves,
+and for each beat a substitute: an honest beat this subject can carry if
+none of its facts verifies.
+
+```json
+{
+  "hook": "bold-claim",
+  "beats": [
+    { "role": "widen", "does": "Shows other animals share it", "substitute": "Show the itch in the viewer's own body instead." }
+  ],
+  "claims": [
+    { "text": "Mice and monkeys scratch at an itch the way people do.", "source_url": "https://…", "passage": "…", "beat": "widen" }
+  ]
+}
+```
+
+Run `launchclip research "<the subject>" --claims claims.json --out research`.
+`research/evidence.json` gets `reference.beats`: each beat is `verified` with
+its facts and sources, or `none verified` with its substitute, and
+`RESEARCH.md` lists them under **Reference beats**. Write the script from
+that list: a beat marked none verified is a known gap. Fill it with its
+substitute and say so in `SCRIPT.md` beside that beat; never fill it with
+the reference's claim or a number nobody checked.
+
 Never write `research/evidence.json` or a capture request by hand, and
 never mark a claim verified yourself. The ledger is what the CLI could
 check against a frozen page.

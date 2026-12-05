@@ -171,7 +171,7 @@ function callRoom(t, s, c, i) {
  * sets bring into a landscape world (a racetrack has none).
  * → {back, front, screenRect | null, slots: [{x, floor, scale, facing}], seated, floor}
  */
-export function layoutSet(name, {canvas, colors, count, heights, screen = false, unit = 1, backdrop = 'room', floor: floorAt = null, grade = null, bare = false}) {
+export function layoutSet(name, {canvas, colors, count, heights, screen = false, unit = 1, backdrop = 'room', floor: floorAt = null, grade = null, bare = false, squeeze = 1, shrink = 1}) {
   if (!BACKDROPS.includes(backdrop)) throw new Error(`unknown set backdrop ${JSON.stringify(backdrop)} (${BACKDROPS.join(', ')})`);
   if (backdrop === 'world' && !SET_INFO[name]?.world) throw new Error(`the ${name} set has no furniture-only form; it cannot stand in a world (sets that can: ${WORLD_SETS.join(', ')})`);
   const own = setColors(colors);
@@ -193,8 +193,11 @@ export function layoutSet(name, {canvas, colors, count, heights, screen = false,
   let slots = [];
   // Character scale: the tallest character spans this share of the canvas height.
   const standShare = portrait ? 0.42 : 0.62;
-  const scaleFor = share => Math.round((H * share) / tallest * 1000) / 1000;
-  const spread = (from, to) => Array.from({length: count}, (_, i) => r1(count === 1 ? (from + to) / 2 : from + (i * (to - from)) / (count - 1)));
+  // squeeze and shrink (fitCast in catalog-characters.mjs): the slots drawn in toward the centre and the cast drawn
+  // smaller, only as far as a cast that does not fit at rest needs; 1 and 1 are the set's own layout.
+  const scaleFor = share => Math.round((H * share) / tallest * shrink * 1000) / 1000;
+  const inward = x => (squeeze === 1 ? x : W / 2 + (x - W / 2) * squeeze);
+  const spread = (from, to) => Array.from({length: count}, (_, i) => r1(inward(count === 1 ? (from + to) / 2 : from + (i * (to - from)) / (count - 1))));
 
   if (name === 'desk-laptop') {
     const scale = scaleFor(portrait ? 0.5 : 0.8);
@@ -251,13 +254,13 @@ export function layoutSet(name, {canvas, colors, count, heights, screen = false,
       if (!bare) back.push(...plant(W * 0.88, floor, s * 1.1, c));
     }
   }
-  else slots = newerSet(name, {canvas, c, count, s, floor, scenery, back, front, frontScenery, portrait, scaleFor, spread, standShare, W, H, tallest});
+  else slots = newerSet(name, {canvas, c, count, s, floor, scenery, back, front, frontScenery, portrait, scaleFor, spread, standShare, W, H, tallest, shrink});
   const inRoom = backdrop === 'room';
   return {back: inRoom ? [...scenery, ...back] : back, front: inRoom ? [...frontScenery, ...front] : front, screenRect, slots, seated: info.seated, floor, colors: c};
 }
 
 /** The newer sets: draws their scenery into back and front, returns their slots. */
-function newerSet(name, {canvas, c, count, s, floor, scenery, back, front, frontScenery, portrait, scaleFor, spread, standShare, W, H, tallest}) {
+function newerSet(name, {canvas, c, count, s, floor, scenery, back, front, frontScenery, portrait, scaleFor, spread, standShare, W, H, tallest, shrink}) {
   const facingOf = x => (x < W / 2 ? 'right' : 'left');
   const slotsAt = (xs, scale, y = floor) => xs.map((x, i) => ({x, floor: y, scale, facing: facingOf(x), index: i}));
   if (name === 'kitchen-counter') {
@@ -410,7 +413,7 @@ function newerSet(name, {canvas, c, count, s, floor, scenery, back, front, front
     // Seated at the desk: hips just under its edge, the head near the tile's top.
     return tiles.map((t, i) => {
       // Seated, a character is about 0.84 of its standing height; the feet stay inside the tile.
-      const scale = Math.round(Math.min((t.height * 0.8) / (tallest * 0.84), (t.width * 0.66) / (tallest * 0.5)) * 1000) / 1000;
+      const scale = Math.round(Math.min((t.height * 0.8) / (tallest * 0.84), (t.width * 0.66) / (tallest * 0.5)) * shrink * 1000) / 1000;
       const x = r1(t.x + t.width * 0.5);
       return {x, floor: r1(t.y + t.height - 4 * s), scale, facing: i % 2 ? 'left' : 'right', index: i};
     });

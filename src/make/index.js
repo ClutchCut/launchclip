@@ -854,7 +854,7 @@ async function prepareMotion(ctx) {
   const refine = Boolean(options.refine);
   if (refine && !(state.script?.draft && (await readJson(path.join(project, MAKE_PATHS.script)))?.narration)) throw new Error(`--refine continues a fast draft, and ${project} has no draft script (run launchclip make "<prompt>" --speed draft --out ${project} first)`);
   // --research on: the brief is checked against sources, and the script pass writes from what they state (src/research/make.js).
-  const research = refine ? null : await researchBrief(ctx, briefNotes);
+  const research = refine ? null : await researchBrief(ctx, briefNotes, { onCost: (result) => addCost(report, "research-beats", ctx.model, result) });
   if (research) startCaptures(ctx);
   const notes = research ? [...briefNotes, research.notes] : briefNotes;
   const rules = rulesText(ctx);
@@ -1318,7 +1318,7 @@ async function prepareLongForm(ctx) {
   const { project, routing, report, state, options, voiceProvider } = ctx;
   const target = routing.format.duration;
   const briefNotes = await notesText(ctx);
-  const research = await researchBrief(ctx, briefNotes);
+  const research = await researchBrief(ctx, briefNotes, { onCost: (result) => addCost(report, "research-beats", ctx.model, result) });
   if (research) startCaptures(ctx);
   const notes = research ? [...briefNotes, research.notes] : briefNotes;
   const rules = rulesText(ctx);

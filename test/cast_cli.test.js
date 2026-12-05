@@ -190,7 +190,7 @@ test("story validate checks a narrative map's cast cues with the character kit",
 test("the cast gate fails a limb off the canvas or out of the safe zone, and a couple swapping sides", async () => {
   const { castPlacement } = await import("@launchclip/core/characters/placement.mjs");
   const brand = example().brand;
-  const short = (scenes) => ({ schema: "launchclip.story.v1", lane: "motion", format: { width: 1080, height: 1920, fps: 30, duration: 8 }, brand, cast: { characters: [{ id: "maya" }, { id: "theo" }] }, scenes });
+  const short = (scenes) => ({ schema: "launchclip.story.v1", lane: "motion", format: { width: 1080, height: 1920, fps: 30, duration: 8 }, brand, cast: { style: "flat", characters: [{ id: "maya" }, { id: "theo" }] }, scenes });
   // The wide shot: the whole figure on the set's floor (a framed shot fits itself to the safe zone).
   const phone = (id, start, cast) => ({ id, module: "cast-scene", start, end: start + 4, params: { set: "phone", shot: "wide", cast } });
   // Facing outward, a lean on the right-hand character runs off a 9:16 canvas.
@@ -224,11 +224,27 @@ test("every starter character at rest passes the cast gate in every set and coun
   for (const [width, height] of [[1080, 1920], [1920, 1080]]) for (const set of ["desk-laptop", "phone", "meeting"]) for (const count of [1, 2, 3]) {
     for (let i = 0; i < STARTER_IDS.length; i++) {
       const ids = Array.from({ length: count }, (_, k) => STARTER_IDS[(i + k * 7) % STARTER_IDS.length]);
-      const story = { schema: "launchclip.story.v1", lane: "motion", format: { width, height, fps: 30, duration: 4 }, brand, cast: { characters: ids.map((id) => ({ id })) }, scenes: [{ id: "a", module: "cast-scene", start: 0, end: 4, params: { set, cast: ids.map((id) => ({ id })) } }] };
+      const story = { schema: "launchclip.story.v1", lane: "motion", format: { width, height, fps: 30, duration: 4 }, brand, cast: { style: "flat", characters: ids.map((id) => ({ id })) }, scenes: [{ id: "a", module: "cast-scene", start: 0, end: 4, params: { set, cast: ids.map((id) => ({ id })) } }] };
       failures.push(...castGate(resolveStory(story, { words: [] })).findings.map((f) => `${width}x${height} ${set}: ${f.detail}`));
     }
   }
   assert.deepEqual(failures, [], "a set's default slots must keep a resting cast inside the safe zone");
+});
+
+test("chibi starters at rest pass the cast gate in every set and count, in both orientations: the scene draws the cast in, then smaller, only as far as it needs", async () => {
+  const { STARTER_IDS } = await import("@launchclip/core/characters/cast.mjs");
+  const brand = example().brand;
+  // The widest heads and hair first (braids, locs, a big afro), then every eighth starter.
+  const starters = [...new Set(["amara", "priya", "lena", ...STARTER_IDS.filter((_, i) => i % 8 === 0)])];
+  const failures = [];
+  for (const [width, height] of [[1080, 1920], [1920, 1080]]) for (const set of ["desk-laptop", "phone", "meeting", "kitchen-counter", "sofa", "podium", "stage", "car", "park-bench", "video-call", "standing-desk", "standing"]) for (const count of [1, 2, 3]) {
+    for (let i = 0; i < starters.length; i++) {
+      const ids = Array.from({ length: count }, (_, k) => starters[(i + k * 5) % starters.length]);
+      const story = { schema: "launchclip.story.v1", lane: "motion", format: { width, height, fps: 30, duration: 4 }, brand, cast: { style: "chibi", characters: ids.map((id) => ({ id })) }, scenes: [{ id: "a", module: "cast-scene", start: 0, end: 4, params: { set, cast: ids.map((id) => ({ id })) } }] };
+      failures.push(...castGate(resolveStory(story, { words: [] })).findings.map((f) => `${width}x${height} ${set}: ${f.detail}`));
+    }
+  }
+  assert.deepEqual(failures, [], "a chibi cast at rest keeps inside the safe zone, as a flat one does");
 });
 
 test("cast show and sheet draw a styled story in its style pack's colours, as finish does", async () => {

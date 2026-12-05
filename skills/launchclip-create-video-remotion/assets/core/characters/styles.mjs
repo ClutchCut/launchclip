@@ -36,9 +36,9 @@ import {drawKind} from './kind-draw.mjs';
 import {HEAD} from './toon.mjs';
 import {pathBox, pathPairs} from './pens.mjs';
 
-// In order from the default to the newest; flat stays first.
+// In order from the first to the newest; flat stays first.
 const STYLES = {
-  flat: {draw: drawFlat, height: drawnHeight, geometry: rigGeometry, describe: 'flat fills, a dark outline and a friendly simple face (the default)'},
+  flat: {draw: drawFlat, height: drawnHeight, geometry: rigGeometry, describe: 'flat fills, a dark outline and a friendly simple face'},
   line,
   outlined,
   paper,
@@ -54,6 +54,12 @@ const STYLES = {
 };
 
 export const DRAWING_STYLES = Object.freeze(Object.keys(STYLES));
+/**
+ * The style a new cast or character is drawn in when nothing names one: last
+ * after the style the user or brief names, the style pack's cast style and the
+ * look's. A saved character or story that names a style keeps it.
+ */
+export const DEFAULT_DRAWING_STYLE = 'chibi';
 export const STYLE_INFO = Object.freeze(Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, Object.freeze({describe: style.describe})])));
 
 function styleOf(name) {

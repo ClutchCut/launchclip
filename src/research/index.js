@@ -13,7 +13,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { entityIndex, extractClaims, mergeClaims, modelClaims, splitSentences } from "./claims.js";
+import { beatCoverage, entityIndex, extractClaims, mergeClaims, modelClaims, splitSentences } from "./claims.js";
 import { createHttp } from "./http.js";
 import { findSources, webSearchProvider } from "./sources.js";
 import { buildLedger, keywordsFor, numberAppears, passagesOf } from "./verify.js";
@@ -34,7 +34,8 @@ export { RESEARCH_PATHS } from "./schema.js";
  * options: {out, cwd, urls[], claims (claims.json path or array), media (queries[] | "none"),
  *   people ("none" to skip), social ("none" to skip), handles ({entity: X handle}), maxPosts,
  *   logos ("none" to skip), logoDomains ({name: domain}), logoCache (dir; else LAUNCHCLIP_LOGO_CACHE),
- *   maxLogos, maxCaptures, maxTables, theme, now,
+ *   maxLogos, maxCaptures, maxTables, theme, now, beats ([{role, does, substitute?}]: a reference's beats, each
+ *   reported as verified or a known gap; claims tag theirs with `beat`), hook (the reference's hook kind),
  *   news ("none" to skip the keyless news sources), feeds (RSS or Atom urls), freshDays (a number; null for no
  *   limit; undefined reads the brief: "this week", "latest"), maxNewsLeads, maxStories}
  * adapters: {fetch, env, client ({client}: a make model for the claim pass), log}
@@ -90,6 +91,9 @@ export async function runResearch(input, options = {}, adapters = {}) {
   ledger.excerpts = keyExcerpts(snapshots);
   // Every claim carries the date its source was published; one older than the brief asks for is flagged.
   datedClaims(ledger, { now, window: asked });
+  // A reference's beats: which have a verified fact to carry them, and which are a known gap (claims.json beats fill in substitutes).
+  const beats = toBeats(options.beats ?? handed.beats, handed.beats);
+  if (beats.length) ledger.reference = beatCoverage(ledger.claims, beats, options.hook ?? handed.hook ?? null);
 
   // 4. Captures, 5. data.
   let { requests, byClaim } = buildCaptureRequests(ledger, { maxCaptures: options.maxCaptures, theme: options.theme });
@@ -214,7 +218,7 @@ export function researchNotes(ledger, snapshotsOrNull = null, options = {}) {
   // keeps to well-established general knowledge instead; the audit still
   // holds the research gate at pending for review. A story with no primary
   // source stays strict, so its "drop these stories" list still reaches it.
-  if (!Number(ledger?.summary?.sources_checked) || (evergreen && !verified.length && !excerpts.length)) return unresearchedNotes(ledger);
+  if (!Number(ledger?.summary?.sources_checked) || (evergreen && !verified.length && !excerpts.length)) return [unresearchedNotes(ledger), ...beatLines(ledger)].join("\n");
   const lines = evergreen
     ? ["## Research (launchclip research; state these facts as given, anything else only as well-established general knowledge)", "", ...SOURCE_RULES.slice(0, 2).map((rule) => `- ${rule}`), ...GENERAL_KNOWLEDGE_RULES.map((rule) => `- ${rule}`)]
     : ["## Research (launchclip research; state only facts listed here)", "", ...SOURCE_RULES.map((rule) => `- ${rule}`)];
@@ -245,7 +249,19 @@ export function researchNotes(ledger, snapshotsOrNull = null, options = {}) {
     lines.push("", "Do not state these as fact (cut, soften or attribute to the company):");
     for (const claim of flagged) lines.push(`- [${claim.status}] ${claim.text}: ${claim.flag?.message ?? ""}`);
   }
+  lines.push(...beatLines(ledger));
   return lines.join("\n");
+}
+
+/** The reference's beats for the script pass: the facts that carry each, or the gap and its substitute. */
+export function beatLines(ledger) {
+  const beats = ledger?.reference?.beats ?? [];
+  if (!beats.length) return [];
+  const lines = ["", `Reference beats${ledger.reference.hook ? ` (hook kind: ${ledger.reference.hook})` : ""}: carry each beat with its verified facts. A beat marked none verified is a known gap: use its substitute and say so in the beat notes, never a borrowed or made-up claim.`];
+  for (const beat of beats) lines.push(beat.status === "verified"
+    ? `- ${beat.role}: ${beat.facts.map((fact) => `[${fact.id}] ${fact.text}`).join(" ")}`
+    : `- ${beat.role}: none verified. Substitute: ${beat.substitute}`);
+  return lines;
 }
 
 // General knowledge the script may use without a source, and must use: an
@@ -344,6 +360,7 @@ export function renderDigest({ ledger, requests, data, assets, social = null, lo
     for (const claim of old) lines.push(`- [${claim.id}] ${claim.text}  `, `  ${claim.flag?.message ?? ""}`);
     lines.push("");
   }
+  if (ledger.reference?.beats?.length) lines.push("## Reference beats", ...beatLines(ledger).slice(1), "");
   lines.push("## Verified", "");
   for (const claim of ledger.claims.filter((entry) => entry.status === "verified")) {
     const best = claim.sources[0];
@@ -442,12 +459,12 @@ async function readInput(input, cwd) {
 /**
  * An agent's or a model's claims: an array, or a claims.json path.
  *
- *   {"claims": [{"text": "sentence, verbatim", "search"?: "query", "source_url"?: "https://…" | "sources"?: ["https://…"]}],
- *    "urls"?: ["https://…"]}
+ *   {"claims": [{"text": "sentence, verbatim", "search"?: "query", "source_url"?: "https://…" | "sources"?: ["https://…"], "beat"?: "role"}],
+ *    "urls"?: ["https://…"], "hook"?: "kind", "beats"?: [{"role", "does", "substitute"}]}
  *
  * A claim's sources and the file's urls are fetched, frozen and checked like
  * any --url: naming a source never verifies a claim by itself.
- * → {claims, urls}
+ * → {claims, urls, beats?, hook?}
  */
 export async function readClaims(value, cwd = process.cwd()) {
   if (!value) return { claims: [], urls: [] };
@@ -471,7 +488,15 @@ export async function readClaims(value, cwd = process.cwd()) {
     urls.push(...sources);
     claims.push({ ...claim, text: claim.text.trim(), origin: claim.origin ?? "agent" });
   });
-  return { claims, urls: [...new Set(urls)] };
+  const beats = Array.isArray(parsed?.beats) ? parsed.beats : null;
+  if (beats?.some((beat) => typeof beat?.role !== "string" || !beat.role.trim())) throw new Error("--claims: every entry in \"beats\" needs a \"role\" (the reference beat it is)");
+  return { claims, urls: [...new Set(urls)], ...(beats ? { beats } : {}), ...(typeof parsed?.hook === "string" ? { hook: parsed.hook } : {}) };
+}
+
+/** A reference's beats with the substitutes the claims file wrote for them. */
+function toBeats(beats, written = []) {
+  if (!Array.isArray(beats)) return [];
+  return beats.filter((beat) => beat?.role).map((beat) => ({ role: String(beat.role), does: beat.does ?? null, substitute: beat.substitute ?? written?.find((entry) => entry.role === beat.role)?.substitute ?? null }));
 }
 
 function mergeEntities(index, seeds) {

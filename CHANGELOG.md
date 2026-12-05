@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Research fills the reference's beats
+
+- With a reference, research looks for a verified, sourced fact for each of
+  its beats on this video's subject (never the reference's own claims or
+  words): `make` asks the model for candidates per beat and checks each
+  against the page it names; on the skill path `claims.json` carries the
+  beats, a `beat` on each claim and a substitute per beat.
+- `research/evidence.json` records `reference.beats`: each beat verified with
+  its facts and sources, or `none verified` with an honest substitute.
+  `RESEARCH.md` and the script notes list them, so a beat without a fact is a
+  known gap, and make warns about it.
+- `--research auto` turns on for an evergreen brief built on a reference.
+  Paper hosts (PubMed Central, PubMed, bioRxiv, medRxiv and a few paper-only
+  journals) count as primary sources, as arXiv does.
+
+### Chibi is the default character style
+
+- A new cast or character with no drawing style named is drawn `chibi`
+  (`DEFAULT_DRAWING_STYLE` in the characters kit, the one value make's show
+  bible also uses): `cast create`, a story cast with no `style`, a style
+  pack's cast with no `drawing_style` and a bible frozen with none. A style
+  the story, the brief, the look or the pack names still wins, and a saved
+  character or story that names `flat` keeps it.
+- A chibi cast now fits every set. A cast that reaches out of the safe zone
+  at rest is drawn in toward the middle first (faces stay whole, big hair may
+  overlap a neighbour) and drawn smaller only as far as that cast needs, so a
+  chibi pair in 9:16 keeps about 0.8–0.9 of a flat figure's height with faces
+  about half as big again. A medium or close shot is never framed wider than
+  the wide one, so a big-headed pair no longer sits small in the middle of
+  the frame. Resting starter casts of one to three pass the cast gate in
+  every set, in 9:16 and 16:9; a flat cast that fits is placed as before.
 ### Each channel sounds like its own
 
 - `make` gives a channel its own Kokoro narrator, from a shortlist of eight

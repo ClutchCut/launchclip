@@ -25,6 +25,7 @@ import { BIBLE_FILE, BIBLE_SCHEMA, BIBLE_SHEETS, bibleCast, bibleCastFindings, b
 import { savedCharacterRequests, withSavedCharacters } from "@launchclip/core/characters/character.mjs";
 import { starterCharacter } from "@launchclip/core/characters/cast.mjs";
 import { DRAWING_STYLES, resolveStoryCast, storyCastErrors } from "@launchclip/core/characters/cues.mjs";
+import { DEFAULT_DRAWING_STYLE } from "@launchclip/core/characters/styles.mjs";
 import { DIRECTION_FILE } from "@launchclip/core/direction.mjs";
 import { storyStyleRequest } from "@launchclip/core/style.mjs";
 import { applySavedCharacters, listCharacters, loadCharacter, projectCharacterRef, saveCharacter } from "./character_store.js";
@@ -124,7 +125,7 @@ export async function freezeBible(projectDir, options = {}, hooks = {}) {
 
   // One drawing style for the whole cast: the flag, the bible's, the
   // storyboard's, else the style the first saved character was designed in.
-  const style = text(options.style) ?? existing?.cast?.style ?? (isObj(storyCast) ? storyCast.style : undefined) ?? [...saved.values()][0]?.character.style ?? "flat";
+  const style = text(options.style) ?? existing?.cast?.style ?? (isObj(storyCast) ? storyCast.style : undefined) ?? [...saved.values()][0]?.character.style ?? DEFAULT_DRAWING_STYLE;
   if (!DRAWING_STYLES.includes(style)) throw new Error(`--style must be one of ${DRAWING_STYLES.join(", ")}; got ${JSON.stringify(style)}`);
   const colors = existing?.cast?.colors ?? (isObj(storyCast) ? storyCast.colors : undefined);
   const cast = { style, ...(isObj(colors) ? { colors } : {}), characters };

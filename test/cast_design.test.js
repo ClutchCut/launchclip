@@ -188,6 +188,10 @@ test("cast create saves a character from a description and set paths, and cast e
   assert.match(made.description, /^Nova is an adult with .* Signature item: round glasses\. Gesture: [a-z ]+\. Must keep: .*; (a sticking plaster|a small scar|two short scratches)[a-z ]+\. Flaw: [a-z ]+\.$/);
   assert.equal((await castCreate("nova", { project, describe: "A tall woman with silver locs, round glasses and a red blazer. British.", personality: "calm under pressure", set: ["accessories+=earrings", "colors.top=teal"], force: true, "no-sheet": true }, hooks)).description, made.description, "the same words every time");
   assert.equal((await castCreate("bolt", { project, set: ["kind=robot", "flaw=cheek-plaster"], "no-sheet": true }, hooks)).character.params.flaw, "cheek-plaster", "a flaw you set is kept");
+  // The drawing style: chibi when nothing names one, and a named one is kept.
+  assert.equal(made.character.style, "chibi");
+  assert.ok(made.assumed.includes("style=chibi"));
+  assert.equal((await castCreate("pip", { project, set: ["kind=robot"], style: "flat", "no-sheet": true }, hooks)).character.style, "flat", "a named style wins over the fallback");
   assert.equal(made.sheet, path.join(project, "cast", "nova.sheet.png"));
   for (const expression of EXPRESSIONS) assert.match(sheets[0].html, new RegExp(`<figcaption>${expression}</figcaption>`));
   const again = await castCreate("nova", { project, describe: "A tall woman with silver locs, round glasses and a red blazer. British.", personality: "calm under pressure", set: ["accessories+=earrings", "colors.top=teal"], force: true, "no-sheet": true }, hooks);

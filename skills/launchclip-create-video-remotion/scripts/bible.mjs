@@ -59,7 +59,7 @@ import {ACCESSORIES, FACIAL_HAIR, GLASSES} from './characters/rig.mjs';
 import {BRAND_ROLES} from './characters/palette.mjs';
 import {FLAWS, FLAW_WORDS, KINDS, isKind} from './characters/kinds.mjs';
 import {hashSeed} from './characters/generate.mjs';
-import {styleGeometry, styleHeight} from './characters/styles.mjs';
+import {DEFAULT_DRAWING_STYLE, styleGeometry, styleHeight} from './characters/styles.mjs';
 import {SETS} from './characters/sets.mjs';
 import {storyWorldErrors} from './worlds/index.mjs';
 
@@ -157,7 +157,7 @@ const SIGNATURE = ['scarf', 'tie', 'bowtie', 'stethoscope', 'backpack', 'crossbo
  * word for word, never paraphrased (docs/GENERATED_FOOTAGE_RFC.md §4, §8).
  */
 export function characterDescription(member) {
-  const p = member.params, c = member.colors ?? {}, style = member.style ?? 'flat';
+  const p = member.params, c = member.colors ?? {}, style = member.style ?? DEFAULT_DRAWING_STYLE;
   const name = member.name ?? member.id;
   const hex = slot => (typeof c[slot] === 'string' ? c[slot] : null);
   const parts = [];

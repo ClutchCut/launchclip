@@ -13,6 +13,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { autoResearch } from "./auto.js";
 import { auditScript, researchNotes, runResearch } from "./index.js";
+import { beatClaims } from "./claims.js";
 import { CAPTURE_STATUS_FILE, captureStatus, captureStatusLines, gateWithCaptures } from "./capture_status.js";
 import { RESEARCH_PATHS } from "./schema.js";
 import { researchMediaLines, stageResearchMedia } from "./stage_media.js";
@@ -44,7 +45,7 @@ export function researchDecision(ctx, briefNotes = []) {
   else if (lane !== "motion") decision = ctx.project && existsSync(path.join(ctx.project, RESEARCH_PATHS.dir, RESEARCH_PATHS.captures))
     ? { run: true, reason: `the project already holds ${RESEARCH_PATHS.dir}/${RESEARCH_PATHS.captures} (from launchclip research); its capture requests are recorded`, signals: [] }
     : { run: false, reason: `the ${lane} lane takes its words from the supplied recording, and research checks a script before it is written`, signals: [] };
-  else decision = autoResearch({ text: [ctx.text, ...briefNotes].map(withoutDirection).join("\n\n"), lane, media: ctx.routing?.media?.length ?? 0 });
+  else decision = autoResearch({ text: [ctx.text, ...briefNotes].map(withoutDirection).join("\n\n"), lane, media: ctx.routing?.media?.length ?? 0, reference: referenceBeats(ctx.reference).beats.length > 0 });
   ctx.researchDecision = { mode, ...decision };
   if (ctx.report) ctx.report.research_decision = ctx.researchDecision;
   ctx.say?.(`research: ${decision.run ? "on" : "off"}${mode === "auto" ? " (auto)" : ""}: ${decision.reason}`);
@@ -58,14 +59,19 @@ export function researchEnabled(ctx) {
 
 /**
  * Runs (or reuses) research for the brief. → {notes, ledger} or null when off.
- * ctx: make's context ({project, text, report, state, say, adapters, model}).
+ * ctx: make's context ({project, text, report, state, say, adapters, model, reference}).
+ * With a reference, a model pass first proposes facts for each of its beats
+ * (paid; onCost(result) records it), and the ledger reports each beat as
+ * verified or a known gap with a substitute.
  */
-export async function researchBrief(ctx, briefNotes = []) {
+export async function researchBrief(ctx, briefNotes = [], { onCost } = {}) {
   if (!researchDecision(ctx, briefNotes).run) return null;
   const { project, report, state } = ctx;
   const dir = path.join(project, RESEARCH_PATHS.dir);
   const brief = [`# Brief`, "", withoutDirection(ctx.text), ...briefNotes.map((note) => `\n${withoutDirection(note)}`)].join("\n");
-  const hash = createHash("sha256").update(brief).digest("hex").slice(0, 16);
+  const { beats, hook } = referenceBeats(ctx.reference);
+  // A reference's beats are part of what was researched; without one the hash is the brief's alone, as before.
+  const hash = createHash("sha256").update(brief).update(beats.length ? JSON.stringify({ beats, hook }) : "").digest("hex").slice(0, 16);
   const ledgerFile = path.join(dir, RESEARCH_PATHS.ledger);
   let summary;
   if (state.research?.hash === hash && existsSync(ledgerFile)) {
@@ -74,17 +80,33 @@ export async function researchBrief(ctx, briefNotes = []) {
     await mkdir(dir, { recursive: true });
     const briefFile = path.join(dir, "brief.md");
     await writeFile(briefFile, `${brief}\n`);
+    let proposed = null;
+    if (beats.length && ctx.model?.client) {
+      ctx.say(`model: PAID call to ${ctx.model.provider} ${ctx.model.model} (research: facts for the reference's ${beats.length} beats)`);
+      proposed = await beatClaims({ client: ctx.model.client, text: brief, beats, hook });
+      onCost?.(proposed);
+    }
     ctx.say("research: checking the brief's claims against primary sources (public APIs; web search only with a key)");
-    const result = await (ctx.adapters.research ?? runResearch)(briefFile, { out: dir, cwd: project }, { env: ctx.env, fetch: ctx.adapters.fetch, log: ctx.say });
+    const options = { out: dir, cwd: project, ...(beats.length ? { beats: beats.map((beat) => ({ ...beat, substitute: proposed?.beats.find((entry) => entry.role === beat.role)?.substitute ?? null })), hook, ...(proposed?.claims.length ? { claims: proposed.claims } : {}) } : {}) };
+    const result = await (ctx.adapters.research ?? runResearch)(briefFile, options, { env: ctx.env, fetch: ctx.adapters.fetch, log: ctx.say });
     summary = result.summary;
     state.research = { hash };
   }
   const ledger = JSON.parse(await readFile(ledgerFile, "utf8"));
-  report.research = { dir: RESEARCH_PATHS.dir, ledger: path.join(RESEARCH_PATHS.dir, RESEARCH_PATHS.ledger), summary: ledger.summary, reused: Boolean(summary.reused) };
+  report.research = { dir: RESEARCH_PATHS.dir, ledger: path.join(RESEARCH_PATHS.dir, RESEARCH_PATHS.ledger), summary: ledger.summary, reused: Boolean(summary.reused), ...(ledger.reference ? { beats: ledger.reference.beats.map((beat) => ({ role: beat.role, status: beat.status })) } : {}) };
+  for (const beat of ledger.reference?.beats ?? []) if (beat.status !== "verified") report.warnings.push(`research: the reference's ${beat.role} beat has no verified fact; the script uses its substitute (${beat.substitute})`);
   for (const claim of ledger.claims.filter((entry) => entry.status !== "verified")) report.warnings.push(`research: the brief's claim "${claim.text}" is ${claim.status}: ${claim.flag?.message ?? ""}`);
   // Old news in a brief that asks for the latest (the ledger's freshness window).
   for (const claim of ledger.claims.filter((entry) => entry.status === "verified" && (entry.stale || entry.undated) && !entry.headline)) report.warnings.push(`research: the brief's claim "${claim.text}" is ${claim.stale ? "old news" : "undated"}: ${claim.flag?.message ?? ""}`);
   return { notes: researchNotes(ledger), ledger };
+}
+
+/** A reference's beats as research reads them: role and what it does, never its words; the hook's kind. */
+export function referenceBeats(reference) {
+  const analysis = reference?.analysis;
+  const beats = (analysis?.script?.beats ?? []).filter((beat) => beat?.role).map((beat) => ({ role: String(beat.role), does: beat.does ?? null }));
+  const hook = analysis?.hook?.spoken?.kind ?? analysis?.hook?.visual?.kind ?? analysis?.hook?.text?.kind ?? null;
+  return { beats, hook: beats.length ? hook : null };
 }
 
 // A brief's direction sections ("## Direction", "## House style", "## Style",

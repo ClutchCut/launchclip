@@ -189,7 +189,7 @@ export function mergeClaims(base, extra = []) {
     if (!claim?.text) continue;
     const existing = merged.find((entry) => key(entry.text) === key(claim.text));
     if (existing) {
-      for (const field of ["search", "subject", "expect", "passage"]) if (claim[field] && !existing[field]) existing[field] = claim[field];
+      for (const field of ["search", "subject", "expect", "passage", "beat"]) if (claim[field] && !existing[field]) existing[field] = claim[field];
       continue;
     }
     const parsed = extractClaims(claim.text)[0];
@@ -205,6 +205,7 @@ export function mergeClaims(base, extra = []) {
       ...(claim.search ? { search: claim.search } : {}),
       ...(claim.subject ? { subject: claim.subject } : {}),
       ...(claim.passage ? { passage: String(claim.passage) } : {}),
+      ...(claim.beat ? { beat: String(claim.beat) } : {}),
       origin: claim.origin ?? "model"
     });
   }
@@ -246,4 +247,69 @@ export async function modelClaims({ client, text }) {
   });
   const value = result?.value ?? (() => { try { return JSON.parse(result?.text ?? "{}"); } catch { return {}; } })();
   return { claims: (value.claims ?? []).map((claim) => ({ ...claim, origin: "model" })), usage: result?.usage ?? null };
+}
+
+/**
+ * With a reference: the facts that could carry each of its beats, on this
+ * brief's subject. A model proposes them with the page that states each; the
+ * pipeline fetches and checks every one, so nothing is verified on its word.
+ * beats: [{role, does}] (never the reference's words); hook: its spoken hook kind.
+ * → {claims: [{text, search, source_url, passage?, beat}], beats: [{role, substitute}], usage}
+ */
+export async function beatClaims({ client, text, beats, hook = null }) {
+  const result = await client.runStructured({
+    instructions: [
+      "A video on the subject below follows another video's beats. For each beat, find one to three facts about THIS subject that can carry it: a stakes fact for a bold-claim hook, a fact that widens the subject for a widen beat, the fact that raises the stakes at a turn.",
+      "Each fact comes from a reputable source you can name by URL: a peer-reviewed paper, a university, a government or health body, the maker's own page. Give the URL, the passage on that page that states it, copied exactly, and the fact as one plain sentence that keeps every number and date in that passage. Never a roundup, forum, encyclopedia or video.",
+      "Never use the other video's claims or words; the beats say only what each part does.",
+      "For each beat also write substitute: an honest beat this subject can carry if none of its facts is confirmed (what to say instead, never a made-up number).",
+      hook ? `The hook kind is ${hook}.` : ""
+    ].filter(Boolean).join("\n"),
+    input: `Subject:\n${String(text)}\n\nBeats:\n${beats.map((beat) => `- ${beat.role}: ${beat.does ?? ""}`).join("\n")}`,
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["beats"],
+      properties: {
+        beats: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["role", "facts", "substitute"],
+            properties: {
+              role: { type: "string" },
+              substitute: { type: "string" },
+              facts: { type: "array", items: { type: "object", additionalProperties: false, required: ["text", "source_url", "passage", "search"], properties: { text: { type: "string" }, source_url: { type: "string" }, passage: { type: "string" }, search: { type: "string" } } } }
+            }
+          }
+        }
+      }
+    },
+    schemaName: "launchclip_research_beats",
+    maxOutputTokens: 4000
+  });
+  const value = result?.value ?? (() => { try { return JSON.parse(result?.text ?? "{}"); } catch { return {}; } })();
+  const roles = new Set(beats.map((beat) => beat.role));
+  const answered = (value.beats ?? []).filter((beat) => roles.has(beat?.role));
+  const claims = answered.flatMap((beat) => (beat.facts ?? []).filter((fact) => fact?.text && /^https?:\/\//.test(fact.source_url ?? "")).map((fact) => ({ text: fact.text, search: fact.search, source_url: fact.source_url, ...(fact.passage ? { passage: fact.passage } : {}), beat: beat.role, origin: "model" })));
+  return { claims, beats: answered.map((beat) => ({ role: beat.role, substitute: String(beat.substitute ?? "") })), usage: result?.usage ?? null };
+}
+
+const NO_SUBSTITUTE = "Carry this beat with a verified fact from another beat, or say only what is plainly true of the subject; never borrow the reference's claim or invent a number.";
+
+/**
+ * Per reference beat: the verified claims tagged with it, or "none verified"
+ * with an honest substitute, so a beat without a fact is a known gap.
+ * beats: [{role, does?, substitute?}]; claims: the ledger's.
+ * → {hook, beats: [{role, does, status, facts: [{id, text, source}], substitute?}]}
+ */
+export function beatCoverage(claims, beats, hook = null) {
+  return {
+    hook,
+    beats: beats.map((beat) => {
+      const facts = claims.filter((claim) => claim.beat === beat.role && claim.status === "verified" && !claim.stale).map((claim) => ({ id: claim.id, text: claim.text, source: (claim.sources.find((source) => source.supports) ?? claim.sources[0])?.url ?? null }));
+      return { role: beat.role, does: beat.does ?? null, status: facts.length ? "verified" : "none verified", facts, ...(facts.length ? {} : { substitute: beat.substitute?.trim() || NO_SUBSTITUTE }) };
+    })
+  };
 }

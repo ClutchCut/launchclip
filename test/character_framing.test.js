@@ -40,6 +40,14 @@ test('shot framing: medium and close keep every head inside the safe zone, every
   }
 });
 
+test('a big-headed cast is never framed wider than wide: a chibi pair in a 9:16 people set fills the frame, not a small card in its middle', () => {
+  for (const set of ['sofa', 'standing', 'park-bench']) {
+    const m = model(castScene({set, cast: [{id: 'maya'}, {id: 'lena'}]}), {style: 'chibi', ids: ['maya', 'lena']});
+    assert.equal(m.content.shot.name, 'medium', set);
+    assert.ok(m.content.shot.zoom >= 1, `${set}: zoom ${m.content.shot.zoom}`);
+  }
+});
+
 test('shot framing: a closer shot draws bigger faces, cut at the frame\'s bottom edge; 9:16 people sets default to medium', () => {
   const scale = shot => model(castScene({set: 'standing', shot, cast: [{id: 'maya'}, {id: 'theo'}]})).content.actors[0];
   const [wide, medium, close] = SHOTS.map(scale);
