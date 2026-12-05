@@ -75,20 +75,20 @@
               "at": 0,
               "enter": "cut",
               "props": {
-                "name": "milestones",
+                "name": "dial",
                 "levels": [
                   {
-                    "text": "1",
+                    "text": "8",
                     "tone": "#4f8cff",
                     "note": "2017"
                   },
                   {
-                    "text": "2"
+                    "text": "9"
                   },
                   {
-                    "text": "3",
+                    "text": "13",
                     "tone": "#ffb020",
-                    "litAt": 1
+                    "note": "2023"
                   }
                 ],
                 "travel": [
@@ -168,9 +168,9 @@
               "kind": "prop",
               "rect": {
                 "x": 40,
-                "y": 1130,
+                "y": 1120,
                 "width": 490,
-                "height": 400
+                "height": 310
               },
               "at": 0,
               "enter": "cut",
@@ -183,7 +183,7 @@
               "kind": "prop",
               "rect": {
                 "x": 550,
-                "y": 1130,
+                "y": 1120,
                 "width": 490,
                 "height": 180
               },
@@ -200,9 +200,9 @@
               "kind": "token",
               "rect": {
                 "x": 560,
-                "y": 1330,
+                "y": 1300,
                 "width": 400,
-                "height": 170
+                "height": 140
               },
               "at": 0,
               "enter": "cut",

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveModule } from "@launchclip/core/modules.mjs";
 import { uiCount, uiCountFormat } from "@launchclip/core/ui-objects.mjs";
+import { uiTravel } from "@launchclip/core/ui-scenery.mjs";
 import { paintUi } from "@launchclip/core/ui-runtime.mjs";
 
 const story = { schema: "launchclip.story.v1", lane: "motion", format: { width: 1080, height: 1920, fps: 30, duration: 10 }, brand: { colors: { bg: "#000000", primary: "#f6b21c", accent: "#2f7df0", ink: "#000000", paper: "#ffffff" } } };
@@ -43,14 +44,12 @@ test("a prop draws an icon or an illustration, loads its images first, and refus
   assert.throws(() => resolve([prop({ image: "https://x.test/a.png" })]), /assets\//);
 });
 
-test("the big drawings need their levels, and drive where they are told", () => {
+test("the big drawings need their levels, and a dial turns where it is told", () => {
   const prop = (props) => ({ kind: "prop", rect: { x: 40, y: 440, width: 1000, height: 840 }, at: 0, enter: "cut", props });
   const levels = ["1", "2", "3"].map((text) => ({ text }));
-  const drive = { name: "milestones", levels, travel: [{ at: 0, level: 0 }, { at: 1, level: 0 }, { at: 2, level: 2 }, { at: 3, level: 1 }] };
-  const model = resolve([prop(drive)]);
-  const sign = (t) => [...paint(model, t).matchAll(/font-size="([\d.]+)"[^>]*>(\d)</g)].sort((a, b) => b[1] - a[1])[0][2];
-  assert.deepEqual([sign(0.5), sign(2), sign(3)], ["1", "3", "2"]);
-  assert.throws(() => resolve([prop({ name: "milestones", levels })]), /travel/);
+  const travel = [{ at: 0, level: 0 }, { at: 1, level: 0 }, { at: 2, level: 2 }, { at: 3, level: 1 }];
+  assert.deepEqual([-1, 0.5, 2, 3, 9].map((t) => uiTravel(travel, t)), [0, 0, 2, 1, 1]);
+  assert.match(paint(resolve([prop({ name: "dial", levels, travel })]), 2), />3</);
   assert.throws(() => resolve([prop({ name: "burner" })]), /levels/);
   assert.throws(() => resolve([prop({ name: "steps", levels: [{ text: "1", at: 1 }, { text: "2", at: 1 }] })]), /after the level before/);
   assert.throws(() => resolve([prop({ name: "dial", levels: [{ text: "1", tone: '"><script>' }] })]), /tone/);

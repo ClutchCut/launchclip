@@ -8,7 +8,7 @@
 // ui-object-props.mjs. Contract: docs/KIT_CONTRACTS.md, "UI scenes".
 
 import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiGrad, uiSvgText, uiPoseAt} from './ui-paint.mjs';
-import {uiSteps, uiMilestones, uiDial, uiBurner, uiStopwatch, uiRender} from './ui-scenery.mjs';
+import {uiSteps, uiDial, uiBurner, uiStopwatch, uiRender} from './ui-scenery.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
@@ -20,7 +20,7 @@ function uiArtTable() {
   return {
     crown: {view: [200, 160], draw: uiCrown}, 'wedding-cake': {view: [300, 430], draw: uiCake}, croissant: {view: [300, 190], draw: uiCroissant},
     'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff},
-    steps: {view: [1080, 904], draw: uiSteps}, milestones: {view: [1080, 904], draw: uiMilestones}, dial: {view: [1080, 904], draw: uiDial}, burner: {view: [1080, 904], draw: uiBurner}, stopwatch: {view: [600, 620], draw: uiStopwatch}, render: {view: [1000, 360], draw: uiRender}
+    steps: {view: [1080, 904], draw: uiSteps}, dial: {view: [1080, 904], draw: uiDial}, burner: {view: [1080, 904], draw: uiBurner}, stopwatch: {view: [600, 620], draw: uiStopwatch}, render: {view: [1000, 360], draw: uiRender}
   };
 }
 
