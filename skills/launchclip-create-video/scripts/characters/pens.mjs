@@ -16,6 +16,8 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/;
 export const isHex = value => typeof value === 'string' && HEX6.test(value);
 export const mix = (toward, hex, amount) => (isHex(hex) && isHex(toward) ? mixColor(toward, hex, amount) : hex);
 export const darken = (hex, amount, ink = '#1c1820') => mix(ink, hex, amount);
+/** A colour under a coloured light. */
+export const mulHex = (hex, light) => (isHex(hex) ? `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * parseInt(light.slice(i, i + 2), 16) / 255).toString(16).padStart(2, '0')).join('')}` : hex);
 export const lighten = (hex, amount) => mix('#ffffff', hex, amount);
 
 /** Relative luminance 0..1 of a hex colour (sRGB, no gamma; enough to sort light from dark). */

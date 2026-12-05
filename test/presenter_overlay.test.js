@@ -47,6 +47,15 @@ test('gestures travel: no joint jumps, however close the cues; only a turn spins
   assert.equal(spins(timeline([{at: 0, pose: 'one'}, {at: 2, pose: 'two', turn: true}])), 2);
 });
 
+test('a listener keeps its mouth closed, and a second light moves exactly as the first', () => {
+  const out = resolveStory({...story, overlays: [{type: 'presenter', character: 'juno', from: 0, speaks: false, size: 0.6, light: [{color: '#7c9cdc', dir: 270}, {at: 'word:First', color: '#ffd9ae'}], cues: [{at: 0, pose: 'tired'}, {at: 6, pose: 'ease', nod: true}]}]}, {words});
+  const [model] = presenterModels(out.story ?? out), ops = presenterTimeline(model);
+  assert.equal(model.content.actor.speech.length, 0);
+  const of = cid => ops.filter(op => op.target.startsWith(`${cid}-`)).map(op => ({...op, target: op.target.slice(cid.length)}));
+  assert.deepEqual(of('lc-presenter-c1'), of('lc-presenter-c'));
+  assert.equal(ops.find(op => op.target === 'lc-presenter-lit1').start, words.find(w => w.text === 'First,').start);
+});
+
 test('every pose the story accepts is drawn; a bad prop or face is named', () => {
   const draw = cue => presenterModels({...resolved, overlays: [{type: 'presenter', character: 'juno', from: 0, until: 5, cues: [{at: 0, ...cue}]}]});
   for (const pose of PRESENTER_POSES) draw({pose, ...(pose === 'hold' ? {holds: 'cup'} : {})});
