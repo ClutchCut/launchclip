@@ -2875,7 +2875,8 @@ a pure function of time, in both renderers.
 - **Kinds** (`UI_KINDS`): headline, chip, waveform, window, timeline,
   lock-cards, stack (`kit/core/ui-paint.mjs`); meter, terminal, results,
   card-wall, downloads, comment, marker-snap, frame-ruler, pad-grid,
-  scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`).
+  scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`);
+  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`); reading (`kit/core/ui-scenery.mjs`).
   Props are listed in the planning prompt's "Interface scenes" section.
 - **Host**: a code-drawn pixel mascot (a 22 × 17 cell sprite in the accent
   or `props.tone`, drawn as crisp SVG rects, no external art). Poses
@@ -2892,6 +2893,18 @@ a pure function of time, in both renderers.
   102. A pose change pushes a `pose` event (hop and cheer span until the
   next change), which the holds and states gates count; other beats stay
   `beat` events.
+- **Objects** (`kit/core/ui-objects.mjs`; props checked in
+  `ui-object-props.mjs`): things on an empty ground instead of panels. `post`
+  and `laptop` run a count (`value`, `to`, `duration`, `suffix`) at a steady
+  rate from their entrance; a beat that sets `to` starts a new run from where
+  the number is (`uiCount`). The run is a `count` event that spans it. `prop`
+  draws a `name` from `uiArtTable`, an editorial object or an icon (both baked
+  to markup when the scene resolves, so the page carries no icon set), or an
+  `image`. `token` dims every part but `focus`.
+  `reading` keeps one bar at `line` px down its rect and moves between `views` over it. `leader` finds its `target` by
+  id and follows it as it moves. Images are asset paths: the view holds a
+  hidden `<img>` of each so they load before the first frame, and Remotion
+  passes the painter its resolver (`spec.asset`).
 - **Stage**: top-level rects sit inside x 40 to width − 40, from 40 px above
   the safe zone's top to its foot, clear of the caption band; `bleed: true`
   lifts that for decorative elements. The first element enters by 0.6 s. A
@@ -2917,6 +2930,20 @@ a pure function of time, in both renderers.
   on its own) and keeps the exit.
 - **Entrances**: `cut` puts an element on screen at `at` as it settles, so a
   scene that opens the video shows a built frame at frame 0.
+- **Moves**: a top-level element may travel. `moves: [{at, rect?, tilt?, dim?,
+  duration? (0.4), ease? (out, smooth, back)}]` takes it from layout to
+  layout, in order, and it stays where it lands: its drawing scales to fit
+  each rect. `dim` is how far it fades (0 none, 1 gone). `enter: "toss"`
+  throws it up from below with a slight turn, landing in about 0.3 s with no
+  bounce. `from: "<id>"` shoots it out of another element (a child too).
+  `becomes: "<id>"` on an element with an `out`: at that moment it turns into
+  the other element, which must enter at the same time and grows from its
+  box; on a child (a row in a panel) it grows out of the row. Elements that
+  turn into each other should share a `depth`. Everything that travels smears
+  along its path by its speed (`uiPoseAt`, `uiSmear`). The stage, text and
+  layout checks see every place it rests, and each move is a `move` event for
+  the pace and holds gates; a move to a rect of 20% of the canvas counts as a
+  visual change. A scene with a toss is not held to the stage-fill rule.
 - **Rich headlines**: a headline sets `props.lines` (1–4) instead of
   `text`: `[{text, size, accent, weight, tone, count, enter, at}]`. Sizes are
   `s` 52 px (tracked out, weight 700), `m` 76 (800), `l` 112 (default, 900),
@@ -3718,7 +3745,7 @@ full-canvas root. `layout.rect` is the occupied box.
 | `zoom-through` | `at` (the cut; default the base cut nearest the scene's middle, else the middle), `scale` 1.6–3.5 (2.6), `rush` 0.15–0.6 s (0.3), `burst` 0.2–0.8 s (0.4), `focus` (default the presenter's face), `blur` (default on, 24 px at 1080) | `rush` (whoosh), `cut` (impact) | Camera only: power3.in to `scale` at the cut, power3.out back after it, velocity-shaped blur either side; `camera.onCut` says whether it sits on a real base cut; ≥ 0.8 s |
 | `footage-callout` | `text` ≤ 42, `label` ≤ 24, `point {x,y}` 0.04–0.96, `side` auto/above/below/left/right, `tone` primary/paper/dark, `tilt` −6–6°, `at` | `point` (tick), `sticker` (pop) | The sticker sits inside the safe zone, above the caption band, and never covers the point. The leader line runs from the point to the rotated sticker edge. ≥ 1.5 s |
 | `lower-third` | `name` ≤ 32, `title` ≤ 48, `align` left/center, `tone` dark/primary/pill (the name in bold capitals in a glowing brand pill, the role on its own line under it; default: the variant's), `variant` bar/band/pill/outline (default: the style's `variants["lower-third"]`, else bar; outline rings the dark panel in primary and draws an underline across instead of the bar), `at` | `name` (whoosh), `title` | Bottom edge on the caption-band gap; ≥ 2 s |
-| `emphasis-caption` | `text` 1–3 words ≤ 24, `color` (≥ 3:1 on the bg outline), `position` center/upper/lower, `stagger`, `at` | `pop` (impact), `word-<i>` | `hidesCaptions`; 88% of the safe width; ≥ 0.8 s |
+| `emphasis-caption` | `text` 1–3 words ≤ 24, `color` (≥ 3:1 on the bg outline), `position` center/upper/lower, `stagger`, `at`; or `label: true` (the words on a still white label where the captions sit, no motion) | `pop` (impact), `word-<i>` | `hidesCaptions`; 88% of the safe width; ≥ 0.8 s |
 | `masthead` | `word` one word ≤ 12 (uppercased), `kicker` ≤ 32, `color` (paper default), `stagger` 0–0.12, `baseline` 0–0.35, `at` | `title` (whoosh) | Layer `behind`, needs the subject. Baseline `baseline` × the height of `ctx.subject.head` (or a default medium head) down the head; by default as deep as 0.35 while the head covers at most 30% of the cap height, never shrinking the letters below 150 px to get there. Letters up to 90% of the safe width, shrunk into the headroom; fails below 150 px, and fails when a measured head hides most of the word (more than half its letters under 60% visible, e.g. a short word inside the head's column on a close-up), so a re-resolve against the real framing refuses it early. `content.covered` is the share of cap height the head covers, `content.baseline` the depth used; `MODULES.masthead.glyphs(model)` gives the key glyph boxes; ≥ 1.5 s |
 | `dolly-zoom` | `direction` push/pull, `scale` 1.12–1.6 (1.3), `move` 1–2.5 s, `release` 0.3–1 s (push), `at` | `move` (riser), `release` | Layer `behind`, needs the subject. Scales the matte's room plate (`ctx.subject.plate`) about the head centre; `subjectCamera` holds the presenter at identity. Fails on a close-up; without a plate it draws nothing; ≥ 1.8 s |
 | `cinema-bars` | `title` ≤ 32 (uppercased), `counter` timecode/frame/none, `size` 0.06–0.16 of the height per bar (0.12), `slide` both/in/out/none, `variant` solid/rule/feather (default: the style's `variants["cinema-bars"]`, else solid), `at` | `bars` (whoosh-soft when the bars slide in) | Layout role `decor`: the bars sit on the frame edges, outside the safe zone by design. The label row (title left, counter right, meta size) is centred in the top bar where the bar holds it inside the safe zone (16:9), else on the picture at the top of the safe zone (9:16). The counter is one `text` set per frame from `counterText(kind, frame, fps)` on the story timeline (`HH:MM:SS:FF` or `F 00000`). `rule` draws a primary hairline along each bar's inner edge; `feather` fades each bar into the picture over 1.5 × its height. ≥ 2 s |
@@ -5213,6 +5240,26 @@ per frame keeps the op list and says why on `content.rigFallback` (a
 drawing style outside `RIG_FRAME_STYLES`, a seated set, an animal or
 object, a mobility aid, a held phone, or a character-cameo); `castGate`
 returns those as `warnings` and `story validate` prints them.
+
+### Presenter overlay (`kit/core/presenter.mjs`)
+
+`overlays[]`: `{type: "presenter", character, from, until?, cues?: [{at, pose,
+expression?, holds?, turn?, nod?}], speaks?, size?, light?}`. One cast character, chest up from 70% of the frame's
+height down, over every scene from `from` to `until` (default: the story's end);
+times are seconds or anchors. It rises in, sinks out, speaks the narration (its
+own lines in a dialogue) and travels from pose to pose in about 0.4 s; `turn: true`
+spins it there in three frames instead. Several overlays, one after another, let it
+leave and come back. Poses: `stand`,
+`open-hands`, `point`, `one` to `five`, `level`, `measure`, `hold` (with `holds`:
+a hand prop or an icon), `think`, `amazed`, `shrug`, and the slower feelings `tired`,
+`doubt`, `curious`, `realise`, `ease`, `look`, and `proud`. `speaks: false` is a
+listener with a closed mouth, `size` (0.4-1) a smaller figure, `nod: true` on a cue
+nods, and `light: [{color, dir?, intensity?}, {at, color, …}]` lights the figure,
+each later light spreading over it from its time. Without cues, gestures come from the words,
+each held 2-4 s. Captions with no position of their own move to the top of
+the frame, and the layout check measures the presenter's band. The drawn hands
+are for cartoon styles; animals, `lifelike`, `stick` and `rubber-hose` characters
+keep their own hands and show no held prop. Example: `examples/story/presenter-9x16`.
 
 ### Saved characters (`launchclip.character.v1`)
 
@@ -7745,13 +7792,50 @@ Motion, all closed-form in `t`:
   and at least 3.8 units back. The lens is 42° horizontal whatever the
   aspect.
 
+**Finish `cinematic`** (opt-in; without it nothing changes). The world is drawn
+in linear light through `lwFinish`: a frame is the average of up to 32 moments
+inside a 0.6-frame shutter (as many as the camera and the belts need), then
+a soft glow from what is brighter than white, the light cues and the ACES
+curve. It is several times the GPU work of the plain world; on software GL
+expect many seconds a frame. It adds:
+
+- `laptop` devices: a lid that opens, a live screen (a word, a value, a
+  progress `bar`, a home `film` marked DONE until
+  `done`), a sticker that can lift and fall off.
+- `room: table`: a kitchen table at night instead of the grid floor. It warms
+  with a screen's `warm`, and morning comes with its `film`.
+- `photos`: ten frames on the kitchen wall. A memory for each year lights up in
+  turn, and the film's own picture lands in the last frame when the bar is full.
+- `lanes`: checkouts that open one by one in a daylight shop inside the world,
+  with goods on their belts and queues that move up. How far the flow has come
+  is a closed form of the `speed` changes (`worldDriven`). `shop` adds the
+  lights coming on and going off, code lists by the tills, a `melon` that stops
+  everything while everyone leans out to look, and an errand to a
+  wall of melons with the queue waiting in a mirror.
+- `plate`: a flat plate of progress bars over the world, drawn after the grade
+  in exact colours, so a scene can start or end on another scene's frame.
+- `street` (`street-plan.mjs`, drawn by `world3d-street.mjs`): shops in the
+  evening instead of the grid floor; `devices` may then be left out. A shop's name stands in letters that light one by one
+  over a neon bar; the rest (the light inside, open tills, people pouring in, the
+  shutter, the dusk) are keys `{at, to, dur?}`. `crowd` gives people places to
+  walk to, and `dusk` runs from night (0) over the street's first sky (1) to its
+  second (2); `sky` names them. `parts` gives a letter the colour of what it means, `back`
+  shows the wall behind a shop where its power comes in, and `tram` carries a camera move. Seen whole (the camera on the shop's id), at angle 0 and height 0, its
+  bar covers x 140–940, y 1000–1016 of a portrait frame: the bar of a `plate`.
+- `figures` (numbers, optionally on a column of light), `tokens` (badges and
+  crowns that drop, hop and fall) and `light` cues.
+- A camera whose shots land at their `at` after `travel` seconds, with
+  `height`, `lens`, `roll`, `offset` and `ride`. A shot with `through` dives
+  through the progress bar on a laptop's screen: the shop is drawn first, from
+  where the camera would be in it (16 times the size), and shown in the bar, so the camera crosses with no cut. The other way out works too.
+
 Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 `swangle` (software, 0.5–3 s a frame) elsewhere; `LAUNCHCLIP_GL` overrides
 (`remotionGl` in `src/renderers/remotion_segments.js`).
 
 | Module | Params | Events | Motion |
 | --- | --- | --- | --- |
-| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable) | build (a landing), seat, plug | Above. Layout role `media`, `live`, occluded by anything |
+| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12 and the longer camera shots (above) | build (a landing), seat, plug, figure, dive | Above. Layout role `media`, `live`, occluded by anything |
 
 Card looks: a terminal is a shell (a `❯` prompt in the accent for lines
 starting `$ `, grey output, a glowing block cursor, scanlines); a window is

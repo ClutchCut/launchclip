@@ -24,6 +24,16 @@ You get the edited video, a transcript of what's left, and a report of every cut
 
 The full set of options (silence thresholds, retake windows, keeping fillers and more) is in the [advanced reference](advanced.md#recorded-video-edits-and-b-roll).
 
+## A plain yap
+
+Some of the best-performing talking videos are barely edited: one phone take, a short white label for the first seconds, then small plain captions. Ask for a *yap*, a *one-take video* or a *plain video* and that is all you get: the pauses and bad takes are cut, and there are no zooms, music, sound effects or cutaways. A [reference](references.md) filmed this way picks it too.
+
+```bash
+launchclip make 'plain yap, "film one idea"' --assets ./my-take
+```
+
+The two or three words in quotes are the label. With them, no model key is needed; leave them out and the model writes the label.
+
 ## Effects around you, not just over you
 
 When there's one person in the shot, LaunchClip can cut you out of the background (locally, on your machine) and put graphics behind you: your product's name behind your head like a magazine cover, your app sliding in over the top of the frame, cards circling you. `launchclip make` checks your framing and picks them from what you say; `launchclip fx` puts one on a clip yourself. See [Effects around you on camera](effects.md).

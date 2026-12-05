@@ -15,7 +15,9 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | animated-explainer-reel | motion | motion, voiceover-motion | 9:16 | 30–75 s | measured |
 | explainer-motion | motion | motion, voiceover-motion | any | 20–180 s | seed |
 | hardware-explainer | motion | voiceover-motion, motion | 9:16 | 15–90 s | measured |
+| object-explainer-reel | motion | voiceover-motion, motion | 9:16 | 45–120 s | measured |
 | paper-diorama | motion | style-named | 9:16 | 30–75 s | measured |
+| plain-yap | footage-led | plain-yap | 9:16 | 5–180 s | seed |
 | podcast-clip | footage-led | podcast-clip | 9:16 | 15–90 s | seed |
 | product-demo | demo-led | motion, voiceover-motion | any | 20–120 s | seed |
 | short-motion | motion | motion, voiceover-motion | 9:16 | 5–60 s | seed |
@@ -147,6 +149,34 @@ Hardware explainer
 | midtone_share | 11% | 11% | 11% |
 | burst_change_mean | 9.499 | 9.499 | 9.499 |
 
+## object-explainer-reel
+
+Object explainer reel
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| coverage | 100% | 100% | 100% |
+| longest_undressed_seconds | 0 | 0 | 0 |
+| first_visual_seconds | 0 | 0 | 0 |
+| flow_velocity_p90 | 8.0071 | 8.1466 | 8.296 |
+| hold_ratio | 65% | 66% | 67% |
+| motion_bursts_per_min | 30.697 | 40.8565 | 56.814 |
+| change_energy_p50 | 0.7066 | 1.1473 | 1.4749 |
+| first_motion_seconds | 0 | 0 | 0 |
+| hook_events | 2 | 3.5 | 4 |
+| hook_rate_ratio | 0.612 | 0.6915 | 0.759 |
+| max_event_gap_seconds | 3.2 | 5.1 | 10.1 |
+| still_share | 19% | 28% | 41% |
+| longest_still_seconds | 0.5 | 0.6335 | 0.9 |
+| camera_moves_per_min | 1.091 | 4.392 | 6.69 |
+| big_changes_per_second | 0.3 | 0.405 | 0.51 |
+| moving_sharpness_ratio | 0.8188 | 0.91 | 1.0493 |
+| soft_frame_share | 3% | 4% | 6% |
+| change_p99 | 13.697 | 16.1625 | 16.958 |
+| top_light_ratio | 0 | 0.0002 | 0.4315 |
+| midtone_share | 10% | 14% | 20% |
+| burst_change_mean | 5.776 | 6.2685 | 6.459 |
+
 ## paper-diorama
 
 A faceless reel staged as a printed paper diorama in real 3D: cut-outs and folds on a moving camera, the paper stepping like stop motion. A style names this profile; a story never lands on it by matching.
@@ -170,6 +200,27 @@ A faceless reel staged as a printed paper diorama in real 3D: cut-outs and folds
 | top_light_ratio | 0.3569 | 0.4759 | 0.5949 |
 | midtone_share | 18% | 24% | 30% |
 | burst_change_mean | 6.8918 | 9.189 | 11.4863 |
+
+## plain-yap
+
+One unbroken phone take to camera with a label and plain captions, for Shorts, Reels and TikTok.
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| coverage | 0% | — | 100% |
+| face_time | 0% | — | 100% |
+| longest_undressed_seconds | — | — | 600 |
+| first_visual_seconds | — | — | 600 |
+| visual_changes_per_min | 0 | — | 60 |
+| shot_seconds | 0 | — | 600 |
+| flow_velocity_p90 | 0 | — | — |
+| hold_ratio | — | — | 100% |
+| motion_bursts_per_min | 0 | — | — |
+| change_energy_p50 | 0 | — | — |
+| first_motion_seconds | — | — | 600 |
+| hook_events | 0 | — | — |
+| still_share | — | — | 100% |
+| longest_still_seconds | — | — | 600 |
 
 ## podcast-clip
 

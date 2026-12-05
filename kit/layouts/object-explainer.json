@@ -1,0 +1,103 @@
+{
+  "schema": "launchclip.layout.v1",
+  "id": "object-explainer",
+  "title": "Object explainer",
+  "definition": "Pictures of real things on a plain ground, each flying in as it is named, often with a drawn presenter low in the frame.",
+  "aliases": [
+    "objects on black",
+    "object explainer reel",
+    "black screen explainer"
+  ],
+  "needs": [],
+  "lanes": [
+    "motion",
+    "voiceover-motion"
+  ],
+  "status": "ready",
+  "style": "object-explainer",
+  "skeleton": "wrong-guess",
+  "aspect": "9:16",
+  "duration": 75,
+  "pace": "fast",
+  "scene_modules": [
+    "ui-scene"
+  ],
+  "profiles": [
+    "object-explainer-reel"
+  ],
+  "edit": {
+    "energy": "high",
+    "profile": "object-explainer-reel",
+    "pace": {
+      "per_min": {
+        "min": 28,
+        "target": 45,
+        "max": 70
+      },
+      "hook_window": 3,
+      "hook_events": 4,
+      "hook_ratio": 0.7,
+      "gap_warn": 2,
+      "gap_fail": 4,
+      "max_still": 0.9
+    },
+    "busyness": {
+      "min_elements": 2,
+      "type_sizes": 2,
+      "background": "flat"
+    },
+    "motion": {
+      "grammar": "snappy",
+      "grammars": [
+        "snappy"
+      ],
+      "feel": {
+        "preset": "steady",
+        "ambient": {
+          "scale": [
+            1.0,
+            1.02
+          ],
+          "shift": 0.004,
+          "period": [
+            5,
+            9
+          ]
+        },
+        "kicks": false
+      },
+      "camera": "cuts",
+      "transitions": [
+        "cut",
+        "push-blur",
+        "fade",
+        "zoom"
+      ],
+      "entrances": [
+        "spring-scale-in"
+      ]
+    },
+    "sound": {
+      "sfx": "every-hit",
+      "music": [
+        "acoustic-pluck",
+        "house"
+      ],
+      "duck": true
+    },
+    "render": {
+      "still_share": {
+        "max": 0.41
+      },
+      "longest_still": {
+        "max": 0.9
+      },
+      "camera_moves_per_min": {
+        "min": 1
+      },
+      "big_changes_per_second": {
+        "min": 0.3
+      }
+    }
+  }
+}

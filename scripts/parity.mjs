@@ -251,9 +251,12 @@ export async function remotionStills({entry, scene, story, samples, outDir, work
   // renderStill() that `remotion still` runs, without a launch per frame).
   const {openBrowser, selectComposition, renderStill} = await import('@remotion/renderer');
   const inputProps = {scene, story};
-  const browser = await openBrowser('chrome');
+  // A cinematic hardware-world frame averages up to 32 moments (two draws each through a door), which takes
+  // over Remotion's default 30 s per frame on a CI runner's software GL; the comparison itself is unchanged.
+  const timeoutInMilliseconds = 180_000;
+  const browser = await openBrowser('chrome', {browserExecutable: process.env.LAUNCHCLIP_REMOTION_BROWSER?.trim() || null});
   try {
-    const composition = await selectComposition({serveUrl: bundle, id: 'ModuleReview', inputProps, puppeteerInstance: browser, logLevel: 'error'});
+    const composition = await selectComposition({serveUrl: bundle, id: 'ModuleReview', inputProps, puppeteerInstance: browser, logLevel: 'error', timeoutInMilliseconds});
     // ModuleReview may span the scene (frame 0 = scene start) or the story.
     const fps = composition.fps;
     const base = composition.durationInFrames === Math.round(sceneDuration(scene) * fps) ? scene.start : 0;
@@ -261,7 +264,7 @@ export async function remotionStills({entry, scene, story, samples, outDir, work
     for (const sample of samples) {
       const frame = Math.min(Math.round((sample.time - base) * fps), composition.durationInFrames - 1);
       const target = path.join(outDir, `${sample.name}.remotion.png`);
-      await renderStill({serveUrl: bundle, composition, inputProps, frame, output: target, imageFormat: 'png', puppeteerInstance: browser, logLevel: 'error'});
+      await renderStill({serveUrl: bundle, composition, inputProps, frame, output: target, imageFormat: 'png', puppeteerInstance: browser, logLevel: 'error', timeoutInMilliseconds});
       outputs.push({file: target, frame});
     }
     return {outputs, frameBase: base, fps};

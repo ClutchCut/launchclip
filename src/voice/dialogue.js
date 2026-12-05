@@ -6,7 +6,8 @@
 // trimmed to its speech (the engine's lead and trail silence would otherwise
 // add about half a second a line), the takes are joined with a pause of
 // `gap` seconds from the end of one line's speech to the start of the next
-// (audio.narration.gap, or a line's own gap), and every word keeps its
+// (audio.narration.gap, or a line's own gap; a line's own speed sets its pace),
+// and every word keeps its
 // speaker (and its phonemes, when the voice gives them), so character scenes
 // can shape mouths on their own lines (`says: "auto"`).
 import { execFile } from "node:child_process";
@@ -38,7 +39,7 @@ export function dialogueRequests(story, overrides = {}) {
   return lines.map((line, i) => {
     const speaker = String(line?.speaker ?? "narrator");
     if (speaker !== "narrator" && !voices.has(speaker)) throw new Error(`audio.narration.lines[${i}].speaker "${speaker}" is not in the story cast (or "narrator")`);
-    const base = narrationRequest({ ...narration, text: line?.text }, overrides);
+    const base = narrationRequest({ ...narration, text: line?.text, speed: line?.speed ?? narration.speed }, overrides);
     const own = speaker === "narrator" ? null : voices.get(speaker);
     // A character's own voice: a Kokoro voice id (af_…, bm_…) under Kokoro, any
     // other voice id (an ElevenLabs voice) under another provider; else the

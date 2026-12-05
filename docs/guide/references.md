@@ -54,7 +54,7 @@ launchclip make "Why warm-ups matter for runners" --reference fitness
 
 `--reference` takes a breakdown's folder, or a niche's name to use one of its five best. Left out, `make` picks one of the best from every niche you follow. Your own flags, rules and prompt win over the reference.
 
-The reference sets the format, the pace and the editing style when your video can carry it, and guides the script, storyboard and sound. When both videos share an editing style, the render is measured against the reference, and the critic sees the gaps and can send the video back for repair. Find them in `MAKE.json` under `reference.gaps`, or compare any video yourself:
+The reference sets the format, the pace and the editing style when your video can carry it. An editing style with its own look, such as `object-explainer`, brings that too. The reference also guides the script, storyboard and sound. When both videos share an editing style, the render is measured against the reference, and the critic sees the gaps and can send the video back for repair. Find them in `MAKE.json` under `reference.gaps`, or compare any video yourself:
 
 ```bash
 launchclip reference compare <breakdown> --video final.mp4

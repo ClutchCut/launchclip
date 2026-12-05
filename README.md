@@ -69,7 +69,7 @@ A format is two things: the **editing style** (what is on screen: motion graphic
 | <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/reaction-myth.mp4"><img src="docs/images/formats/reaction-myth.jpg" width="110" alt="Reaction · Myth vs fact"></a> | **Reaction · Myth vs fact** | You, cut out, reacting to a clip that plays above you and pauses on your lines. Names a common belief, then corrects it. |
 | <a href="https://github.com/ClutchCut/launchclip/releases/download/examples-v1/story-podcast.mp4"><img src="docs/images/formats/story-podcast.jpg" width="110" alt="Podcast clip · Personal story"></a> | **Podcast clip · Personal story** | An excerpt of a conversation, the crop following who speaks. A first-person story with a turn. |
 
-The pace, motion and sound of each editing style are set and checked by LaunchClip, so the result does not depend on how you word the prompt. Draw any of them in one of nine themes (`comic-print`, `bold-creator`, `editorial-dark`, `glass-explainer`, `minimal-tech`, `neon-explainer`, `paper-collage`, `signal-ui`, `warm-documentary`): say `use <theme>`.
+The pace, motion and sound of each editing style are set and checked by LaunchClip, so the result does not depend on how you word the prompt. Draw any of them in one of ten themes (`comic-print`, `bold-creator`, `editorial-dark`, `glass-explainer`, `minimal-tech`, `neon-explainer`, `object-explainer`, `paper-collage`, `signal-ui`, `warm-documentary`): say `use <theme>`.
 
 ### Effects around you
 

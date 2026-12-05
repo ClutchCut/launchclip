@@ -99,8 +99,10 @@ const laneOf = (lane) => (lane === "footage-led" ? "footage" : lane);
  * Defaults (RFC §6 step 4): a recording → talking head edit; a character
  * story → animated explainer; nothing to film → motion graphics. `reference`:
  * the editing style of the video this one is built on (make --reference).
+ * `style`: the chosen style pack (make --style); one that shares its name with
+ * an editing style brings that whole format, not only its look.
  */
-export function chooseEditingStyle(prompt, { lane, animation = false, reference = null } = {}, layouts = editingStyles()) {
+export function chooseEditingStyle(prompt, { lane, animation = false, reference = null, style = null } = {}, layouts = editingStyles()) {
   const byId = (id) => layouts.find((layout) => layout.id === id) ?? null;
   const fallback = lane === "footage-led" ? "talking-head-edit" : animation ? "animated-explainer" : "motion-graphics";
   const named = namedEditingStyle(prompt, layouts);
@@ -110,6 +112,8 @@ export function chooseEditingStyle(prompt, { lane, animation = false, reference 
     else if (lane && !named.lanes.includes(laneOf(lane))) warning = `editing style ${named.title} ("${named.matched}") needs ${named.lanes.join(" or ")}, and this video is ${lane}; using ${byId(fallback)?.title}`;
     else return { layout: named, pinned: true, reason: `named in the prompt ("${named.matched}")` };
   }
+  const chosen = byId(style);
+  if (chosen?.style === style && chosen?.status === "ready" && (!lane || chosen.lanes.includes(laneOf(lane)))) return { layout: chosen, pinned: true, reason: `the ${chosen.title} style was chosen` };
   // The style of the video this one is built on, when this one can carry it.
   const like = byId(reference);
   if (!named && like?.status === "ready" && (!lane || like.lanes.includes(laneOf(lane)))) return { layout: like, pinned: false, reason: "the reference's editing style" };

@@ -7,7 +7,7 @@ import { applyStyle, moduleAllowedInTheme, stylePromptLines, themeTexture, valid
 import { stylePreviewStory } from "@launchclip/core/style-preview.mjs";
 import { resolveStory } from "@launchclip/core/story.mjs";
 
-const STARTERS = ["bold-creator", "comic-print", "editorial-dark", "glass-explainer", "minimal-tech", "neon-explainer", "paper-collage", "signal-ui", "warm-documentary"];
+const STARTERS = ["bold-creator", "comic-print", "editorial-dark", "glass-explainer", "minimal-tech", "neon-explainer", "object-explainer", "paper-collage", "signal-ui", "warm-documentary"];
 const starter = (name) => JSON.parse(readFileSync(new URL(`../kit/styles/${name}.json`, import.meta.url), "utf8"));
 const pack = (theme) => ({ schema: "launchclip.style.v3", name: "t", ...(theme === undefined ? {} : { theme }) });
 const story = (extra = {}) => ({

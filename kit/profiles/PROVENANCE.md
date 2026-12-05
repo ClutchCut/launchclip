@@ -39,6 +39,21 @@ Hardware explainer: motion, 15–90 s, 9:16.
 | --- | --- | --- | --- |
 | ref-01.mp4 | public-statistics | 69.632 s | `f70a88d89e4b` |
 
+## object-explainer-reel
+
+Object explainer reel: motion, 45–120 s, 9:16.
+
+- Provenance: measured (measured 2026-12-04T22:53:02.686Z)
+- References: 4
+- Note: Measured from 4 reference videos (public-statistics). Only statistics are stored; coverage is estimated from pixels. With fewer than 10 references, p10 and p90 are the smallest and largest reference values. Left out: face_time, text_hold_seconds, shot_seconds, visual_changes_per_min. Four public faceless explainer reels from one series (9:16, 63 to 131 s; the longest measured over its first 110 s): drawn and photographed objects on a plain black ground, each arriving on the word that names it, a drawn presenter low in the frame. face_time is left out because the face probe reads the drawn presenter as a person; text_hold_seconds because the captions are on screen the whole time; shot_seconds because objects become one another instead of cutting, so a whole video measures as one or two shots; visual_changes_per_min for the same reason (a storyboard's count is of scenes, and these change inside one); motion_bursts_per_min carries the pace.
+
+| Source | Rights | Duration | SHA-256 |
+| --- | --- | --- | --- |
+| ref-01.mp4 | public-statistics | 115.113 s | `6e7e83413cd9` |
+| ref-02.mp4 | public-statistics | 110.041 s | `dfe7d4b13088` |
+| ref-03.mp4 | public-statistics | 62.782 s | `4ad162bf2d2c` |
+| ref-04.mp4 | public-statistics | 87.956 s | `807805ec3ecc` |
+
 ## paper-diorama
 
 Paper diorama reel: motion, 30–75 s, 9:16.
@@ -50,6 +65,14 @@ Paper diorama reel: motion, 30–75 s, 9:16.
 | Source | Rights | Duration | SHA-256 |
 | --- | --- | --- | --- |
 | reel-c.mp4 | public-statistics | 33.451 s | `c02b1c914cb4` |
+
+## plain-yap
+
+Plain yap: footage-led, 5–180 s, 9:16.
+
+- Provenance: seed
+- References: 0
+- Note: Seed ranges. Picked by name only (the Plain yap editing style names it); its lane is no story lane, so it never replaces Short talking head for other footage. The floors are 0 and the ceilings open on purpose: the speaker's own movement is all the movement there is, so no band may ask for cuts, graphics, camera moves or time off the face.
 
 ## podcast-clip
 

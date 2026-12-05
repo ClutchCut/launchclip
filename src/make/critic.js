@@ -362,6 +362,9 @@ async function directionLines(project) {
   const out = [];
   if (story?.direction && typeof story.direction === "object") out.push("", "The art direction (the video should fit only this subject):", `  ${JSON.stringify(story.direction)}`);
   if (story?.motion?.thesis && typeof story.motion.thesis === "object") out.push("", "The motion thesis:", `  ${JSON.stringify(story.motion.thesis)}`);
+  let feeling = null;
+  try { feeling = JSON.parse(await readFile(path.join(project, "DIRECTION.json"), "utf8")).treatment?.feeling; } catch { /* no direction map */ }
+  if (feeling) out.push("", "What the viewer should feel, section by section, and what carries it. Say which frames do not carry their beat (a major finding at the turn or the end):", `  ${JSON.stringify(feeling)}`);
   return out;
 }
 

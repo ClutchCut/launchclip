@@ -31,6 +31,7 @@ import { captionZones } from './footage-layout.mjs';
 import { CAST_MODULES, isCharacterStory } from './character-story.mjs';
 import { captionBandAt, profileGeometry } from './layout-check.mjs';
 import { resolveModule } from './modules.mjs';
+import { presenterBand, presenterOverlays } from './presenter.mjs';
 
 export const CAST_CAPTION_POSITIONS = Object.freeze(['auto', 'low', 'middle', 'top']);
 // pad: a character's reach grows by this share of the canvas height before it
@@ -86,6 +87,8 @@ export function castCover(band, scenes, canvas) {
  * usual band is already the clearest.
  */
 export function castCaptionZones(story, { resolve = resolveModule } = {}) {
+  const presented = presenterCaptionZones(story);
+  if (presented.length) return presented;
   if (!isCharacterStory(story)) return [];
   const overlay = captionsOverlayOf(story);
   if (!overlay || overlay.rect || (overlay.position !== undefined && overlay.position !== 'auto')) return [];
@@ -148,6 +151,17 @@ export function withPlacedZones(story, zones) {
     pieces.forEach(([start, end], index) => out.push({ ...zone, start, end, ...(pieces.length > 1 ? { section: `${zone.section ?? 'zone'}#${index + 1}` } : {}) }));
   }
   return out.sort((a, b) => a.start - b.start);
+}
+
+/** Captions that name no place sit at the top for the whole of a story with a presenter (presenter.mjs), clear of its band. */
+function presenterCaptionZones(story) {
+  const overlay = captionsOverlayOf(story);
+  if (!presenterOverlays(story).length || !overlay || overlay.rect || (overlay.position !== undefined && overlay.position !== 'auto')) return [];
+  const canvas = { width: Number(story.format.width), height: Number(story.format.height) };
+  const usual = profileGeometry(canvas).captionBand;
+  if (!overlap(usual, presenterBand(canvas))) return [];
+  const { x, y, width, height } = captionBandAt(usual, canvas, 'top');
+  return [{ section: 'presenter', start: 0, end: Number(story.resolved?.duration ?? story.format.duration), rect: { x: round(x), y: round(y), width: round(width), height: round(height) }, position: 'top' }];
 }
 
 /** The caption zones a story is drawn with: its footage layout's (layoutPlan(story).captions) when it has them, else the cast's; the overlay's own over either. */

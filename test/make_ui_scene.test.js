@@ -147,3 +147,14 @@ test("make: the canned ui-scene plan renders a real Remotion draft", { skip: med
   const style = JSON.parse(await readFile(path.join(out, "qa/style-check.json"), "utf8"));
   for (const name of ["palette", "captions"]) assert.ok(style.checks.find((check) => check.check === name).ok, name);
 });
+
+test("make: a chosen style that is a whole format brings it, given as a file and with --format short-form", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-make-objects-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { boards, model } = cannedModel();
+  const style = path.resolve(import.meta.dirname, "../kit/styles/object-explainer.json");
+  const report = await runMake(PROMPT, { ...OPTIONS, style, format: "short-form", cwd, out: "reel" }, { env: {}, client: model, finish: fakeFinish([]), notice() {} });
+  assert.equal(report.editing_style.id, "object-explainer");
+  assert.equal(report.skeleton.id, "wrong-guess");
+  assert.match(boards[0].instructions, /Object explainers/);
+});

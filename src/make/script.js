@@ -90,8 +90,20 @@ export const SCRIPT_SCHEMA = Object.freeze({
 const ANGLE_SCHEMA = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["crowded", "inventory", "angles", "chosen"],
+  required: ["feeling", "crowded", "inventory", "angles", "chosen"],
   properties: {
+    feeling: {
+      type: "object",
+      description: "Decided before anything else: the change the viewer feels.",
+      additionalProperties: false,
+      required: ["who", "start", "turn", "end"],
+      properties: {
+        who: { type: "string", description: "The person it happens to, in one small moment the viewer has lived." },
+        start: { type: "string", description: "What they feel at the start, as they would admit it to a friend." },
+        turn: { type: "string", description: "The spoken line where that changes." },
+        end: { type: "string", description: "What they feel at the end." }
+      }
+    },
     crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
     inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
     angles: {
@@ -181,6 +193,7 @@ const isShort = (plan) => Number(plan?.duration) <= SHORT_VIDEO_SECONDS;
 const ANGLE_LINES = [
   "## Angle (before you write)",
   "",
+  "- feeling: who it happens to and in what moment, what they feel at the start, the line where it turns and what they feel at the end. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten.",
   "- crowded: how this topic is usually done, in one sentence (the version the viewer has already scrolled past).",
   "- inventory: eight to twelve concrete things only this subject has (its place, its numbers, its constraint, the objects in its world), from the brief and the assets only.",
   "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it."
@@ -247,7 +260,8 @@ export function parseAngle(value) {
   const angles = (Array.isArray(value.angles) ? value.angles : []).map((entry) => ({ angle: text(entry?.angle), differs: text(entry?.differs) })).filter((entry) => entry.angle).slice(0, 3);
   if (!text(value.crowded) || !angles.length) return null;
   const chosen = Number.isInteger(value.chosen) && value.chosen >= 0 && value.chosen < angles.length ? value.chosen : 0;
-  return { crowded: text(value.crowded), inventory: (Array.isArray(value.inventory) ? value.inventory : []).map(text).filter(Boolean).slice(0, 12), angles, chosen };
+  const feeling = Object.fromEntries(["who", "start", "turn", "end"].map((key) => [key, text(value.feeling?.[key])]).filter(([, said]) => said));
+  return { ...(Object.keys(feeling).length ? { feeling } : {}), crowded: text(value.crowded), inventory: (Array.isArray(value.inventory) ? value.inventory : []).map(text).filter(Boolean).slice(0, 12), angles, chosen };
 }
 
 // The plan's inputs the script checks read (src/script_check.js).
@@ -367,7 +381,7 @@ export async function writeScript(options = {}) {
   // A repair or resize keeps the angle the first pass chose.
   if (options.angle?.angles?.length) {
     const chosen = options.angle.angles[options.angle.chosen] ?? options.angle.angles[0];
-    lines.push("", "## Angle (keep it)", "", `Crowded take to avoid: ${options.angle.crowded}`, `The angle this script is written on: ${chosen.angle} (${chosen.differs})`, "Return the same angle object.");
+    lines.push("", "## Angle (keep it)", "", ...(options.angle.feeling ? [`Feeling: ${JSON.stringify(options.angle.feeling)}`] : []), `Crowded take to avoid: ${options.angle.crowded}`, `The angle this script is written on: ${chosen.angle} (${chosen.differs})`, "Return the same angle object.");
   }
   if (resize?.previous) {
     lines.push("", "## Resize", "", `Your previous narration (${resize.measured_words} words) measured ${resize.measured_seconds}s when spoken; the target is ${duration}s. Rewrite it to about ${words} words, keeping its beats, hook and call to action.`, "", resize.previous);
