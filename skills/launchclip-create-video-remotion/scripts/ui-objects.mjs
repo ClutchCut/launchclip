@@ -9,6 +9,7 @@
 
 import {uiClamp, uiP, uiLerp, uiOutExpo, uiOutCubic, uiHash, uiEsc, uiN, uiTone, uiDiv, uiPoseAt} from './ui-paint.mjs';
 import {uiReading} from './ui-scenery.mjs';
+import {uiItchSpark, uiSkinClose, uiLabMouse, uiSwollenSkin, uiRoomLight} from './ui-body.mjs';
 
 /** Kind → draw function for the object kinds. */
 function uiObjectTable() {
@@ -19,7 +20,11 @@ function uiObjectTable() {
 function uiArtTable() {
   return {
     crown: {view: [200, 160], draw: uiCrown}, 'wedding-cake': {view: [300, 430], draw: uiCake}, croissant: {view: [300, 190], draw: uiCroissant},
-    'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff}
+    'business-card': {view: [360, 250], draw: uiBusinessCard}, 'shop-front': {view: [1000, 700], draw: uiShopFront}, 'drop-off': {view: [900, 560], draw: uiDropOff},
+    // The body (ui-body.mjs). flat: drawn as is, no shadow under it (a full-frame drawing places its own things).
+    'itch-spark': {view: [1080, 1920], draw: uiItchSpark, flat: true}, 'skin-close': {view: [1080, 1920], draw: uiSkinClose, flat: true},
+    'lab-mouse': {view: [1080, 1920], draw: uiLabMouse, flat: true}, 'room-light': {view: [1080, 1920], draw: uiRoomLight, flat: true},
+    'swollen-skin': {view: [400, 470], draw: uiSwollenSkin}
   };
 }
 
@@ -339,6 +344,7 @@ function uiProp(el, t, ctx) {
     const k = Math.min(w / p.view[0], h / p.view[1]);
     inner = uiDiv('left:' + uiN((w - p.view[0] * k) / 2) + 'px;top:' + uiN(h - p.view[1] * k) + 'px;width:' + p.view[0] + 'px;height:' + p.view[1] + 'px;transform-origin:0 0;transform:scale(' + k.toFixed(4) + ')', p.markup);
   }
+  if (art && art.flat) return inner;
   return '<div style="position:absolute;inset:0;filter:drop-shadow(0 ' + uiN(h * 0.03) + 'px ' + uiN(h * 0.04) + 'px rgba(0,0,0,.55))">' + inner + '</div>';
 }
 
