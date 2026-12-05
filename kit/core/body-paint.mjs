@@ -710,7 +710,9 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
   for (let i = 0; i < 3; i++) p += Math.exp(-Math.pow((beat - 0.05 - i * 0.15) / 0.045, 2));
   const sleep = mood === 'sleep', lift = level > 1 ? Math.min(1, level - 1) : 0, dim = level < 1 ? 0.7 * (1 - Math.max(0, level)) : 0;
   const wig = sleep ? 0 : p, sx = 1 + 0.1 * wig, sy = 1 - 0.08 * wig + (sleep ? -0.08 : 0) + (mood === 'trudge' ? 0.04 * Math.sin(t * 9) : 0);
-  const mix = (a, b, s) => { const A = [parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16)], B = [parseInt(b.slice(1, 3), 16), parseInt(b.slice(3, 5), 16), parseInt(b.slice(5, 7), 16)]; return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * s)).join(',') + ')'; };
+  // Mixes nest (a mix of a mix), so a colour may come as #rrggbb or rgb(r,g,b).
+  const rgb = (c) => (c[0] === '#' ? [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)] : c.slice(c.indexOf('(') + 1, -1).split(',').map(Number));
+  const mix = (a, b, s) => { const A = rgb(a), B = rgb(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * s)).join(',') + ')'; };
   const body = mix(mix('#ff4b3e', '#7c3a52', dim * 0.75), '#ff7d5c', lift * 0.6), shade = mix(mix('#d8332c', '#5a2a40', dim * 0.75), '#ef5a3f', lift * 0.5);
   const gr = r * (40 / 14) * (1 + 0.15 * lift) * (0.35 + 0.65 * Math.max(0.15, Math.min(1, level)));
   const g = ctx.createRadialGradient(x, y, r * 0.4, x, y, gr);
