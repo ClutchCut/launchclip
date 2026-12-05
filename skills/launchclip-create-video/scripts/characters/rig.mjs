@@ -256,7 +256,8 @@ export const JOINTS = Object.freeze(['armL', 'foreL', 'armR', 'foreR', 'legL', '
  * → {armL, foreL, …, gesture: {joint: resolved joint name, …} | null}
  */
 export function poseJoints(name, {facing = 'right', seated = false, geometry} = {}) {
-  const pose = POSE_TABLE[name];
+  // A style may restate a pose's body for its proportions too (geometry.poseBody: lean, head, headY, shoulderY, bodyY).
+  const pose = POSE_TABLE[name] && {...POSE_TABLE[name], ...geometry?.poseBody?.[name]};
   if (!pose) throw new Error(`unknown pose ${JSON.stringify(name)} (poses: ${POSES.join(', ')})`);
   const a = facing === 'left' ? 'L' : 'R', o = a === 'L' ? 'R' : 'L';
   const upper = {};

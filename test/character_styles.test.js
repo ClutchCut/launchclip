@@ -239,6 +239,8 @@ test('chibi: big mitten hands, and in scratch-sneak only the far hand goes down 
       assert.ok(Math.abs(hand(o).y - knee) < g.thigh, `${id} ${facing}: the sneaking hand at ${Math.round(hand(o).y)}, the knee at ${Math.round(knee)}`);
       assert.ok(hand(a).y < knee - g.thigh, `${id} ${facing}: the facing hand at ${Math.round(hand(a).y)} is up off the knee`);
     }
+    // Bent over to scratch, the big head leans less than the rig's, so it stays clear of a sofa's arm.
+    assert.ok(Math.abs(poseJoints('scratch-ankle', {geometry: g}).lean) < Math.abs(poseJoints('scratch-ankle', {geometry: rigGeometry(params)}).lean) / 2);
   }
 });
 

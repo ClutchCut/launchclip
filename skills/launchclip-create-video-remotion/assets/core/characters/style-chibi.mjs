@@ -33,6 +33,11 @@ const POSES = Object.freeze({
   'scratch-sneak': {armA: 14, foreA: -104}
 });
 
+// The bent-over scratch leans less: the big head would swing out over a sofa's arm and hide the face behind it.
+const POSE_BODY = Object.freeze({
+  'scratch-ankle': {lean: 5, headY: 34, head: 12}
+});
+
 /** A pen whose outlines and lines are k times as heavy. */
 function weighted(pen, k) {
   const ink = BASE * k;
@@ -83,6 +88,7 @@ export function chibiBody(params) {
     head: {rx: Math.round(headR * 0.99), ry: Math.round(headR * 0.96), cy: -Math.round(headR * 0.96 * 0.9)},
     sitDrop: Math.round(thigh * 0.78),
     poses: POSES,
+    poseBody: POSE_BODY,
     height: -hipY + torso + neck + headR * 0.96 * 1.84 * HEAD_SCALE
   };
 }
