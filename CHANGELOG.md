@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Body world
+
+- **`body-world`**: a catalogue module for health explainers, the inside of
+  the body drawn flat and saturated and travelled through without a cut: a
+  dive through a bite into a coral skin landscape of cells, a long violet
+  nerve road, a teal switchboard at the spine, a magenta brain with a reward
+  bloom. Signals travel the routes (an itch spark, a pain call, a calming
+  signal), histamine and serotonin drift as particles, a walker overtakes a
+  crawling signal, a stopwatch ticks, a lab mouse marks a finding in mice and
+  a loop goes round. The itch spark can become a small creature with moods
+  (it trudges, sleeps, wakes delighted, rides the loop), shared with other
+  modules as `drawItchCritter`; giant nails rake the skin, the switchboard
+  sits in a column of vertebrae and the whole leg shows from far away.
+  `minPx` keeps the creature readable at any zoom; stops sweep in, and the
+  loop's stations are big pictures that light as the creature passes.
+  `cast-scene` takes a round `window` (a set seen small as an inset), and
+  characters gain a `blissful` expression. `place: "hall"` is a
+  lecture hall scratching in a wave, with big foreground people the camera
+  tracks to one by one.
+  One 2D painter draws it in both renderers.
+
 ### Plain yap
 
 - **`plain-yap` editing style**: ask for a yap, a one-take video or a plain
@@ -46,6 +67,11 @@
 - **`reference add` and `reference watch` break down long videos** (over about
   two minutes they failed with "stdout maxBuffer length exceeded"). A failed
   breakdown leaves no empty folder, and `reference watch` says why it failed.
+- **A reaction clip freezes on each pause in HyperFrames renders too.**
+  HyperFrames moves from 0.7.111 to 0.8.231: 0.7.111 drew a video's frames
+  at full speed whatever its playback rate, so the clip played on through
+  every pause. Compiled stories waive 0.8's new advice to split one file
+  into sub-compositions, as they already waive its other authoring advice.
 
 ## 0.4.2 - 2026-12-03
 

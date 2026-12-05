@@ -98,6 +98,8 @@ for (const [name, variants] of Object.entries(FAMILIES)) {
 Object.freeze(ease);
 
 export const DEFAULT_EASE = 'power1.out';
+// The one ease for anything that moves from place to place (a pose, the camera, a prop on a path): slow, fast, slow.
+export const SOFT_EASE = 'sine.inOut';
 
 /**
  * Resolve a GSAP-style ease name to a function of progress p ∈ [0, 1].

@@ -3,7 +3,8 @@
 // the key light (light.mjs) through its own colour to a deeper shade on the
 // far side, and edged with a thin line of its own darker tone, so pieces of
 // one colour still separate. Limbs are filled capsules shaded across their
-// width. The shadow under the feet is a soft radial falloff. The toon body
+// width; the forearm and thigh leave their joint end unedged, so a bent arm or
+// leg reads as one tube with no hinge. The shadow under the feet is a soft radial falloff. The toon body
 // (toon.mjs) lays out the shapes.
 //
 // Imports only sibling kit/core files.
@@ -11,7 +12,7 @@
 import {el} from '../catalog-b-view.mjs';
 import {drawToon, toonHeight} from './toon.mjs';
 import {rigGeometry} from './rig.mjs';
-import {capsulePath, darken, isHex, lighten, linearGradient, pathNode, penState, placedGroup, r1, radialGradient, resolver, strokeLine} from './pens.mjs';
+import {capsulePath, darken, openCapsuleEdge, isHex, lighten, linearGradient, pathNode, penState, placedGroup, r1, radialGradient, resolver, strokeLine} from './pens.mjs';
 
 export function softShadePen(c, {id, light}) {
   const col = resolver(c);
@@ -45,9 +46,14 @@ export function softShadePen(c, {id, light}) {
       return el('ellipse', null, null, [], {cx: r1(cx), cy: r1(cy), rx: r1(rx), ry: r1(ry), fill: plain ? hex : fillOf(hex, o), stroke: plain ? 'none' : o.fillOpacity !== undefined ? c.outline : edge(hex), strokeWidth: o.fillOpacity !== undefined ? 4.5 : 2.6, ...(o.fillOpacity === undefined && !plain ? {strokeOpacity: 0.7} : {}), ...common(o)});
     },
     line: (d, color, width) => strokeLine(d, col(color), color === 'outline' ? width * 0.9 : width),
-    limb(length, width, fill, from = 0, place = null) {
+    // open: the end ('from' or 'to') that lies on a joint over the limb it bends from keeps no edge, so the
+    // arm or leg bends as one rounded tube with no hinge line at the elbow or knee.
+    limb(length, width, fill, from = 0, place = null, {open} = {}) {
       const hex = col(fill);
-      const nodes = [pathNode(capsulePath(from, length, width), {fill: fillOf(hex, {}), stroke: isHex(hex) ? edge(hex) : 'none', strokeWidth: 2.6, strokeOpacity: 0.7})];
+      const line = {stroke: isHex(hex) ? edge(hex) : 'none', strokeWidth: 2.6, strokeOpacity: 0.7};
+      const nodes = open && isHex(hex)
+        ? [pathNode(capsulePath(from, length, width), {fill: fillOf(hex, {}), stroke: 'none'}), pathNode(openCapsuleEdge(from, length, width, open), {fill: 'none', ...line, strokeLinecap: 'round'})]
+        : [pathNode(capsulePath(from, length, width), {fill: fillOf(hex, {}), ...line})];
       return place ? [placedGroup(nodes, place)] : nodes;
     },
     strand(d, fill, width) {

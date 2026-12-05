@@ -3390,7 +3390,11 @@ anchors, as on any zoom.)
 - `land`: a character in the scene (its face: the head between crown and
   chin, in the pose and place it has once the move ends), or, in a world the
   scene draws itself, a world point (`far`, `window`, `horizon`, `street`,
-  `skyline`) or one of its props.
+  `skyline`) or one of its props, or a place on a character's body
+  (`<id>:knees`, `<id>:feet`: a push onto a shin; no face rules apply, so
+  give it a `scale`). With the story's captions overlay at the top, a face
+  keeps its crown under that band and its chin may come down to the safe
+  zone's foot, and framed shots stand the cast lower to match.
 - `move` (required): `reveal` travels across to the subject (lateral
   travel; default 1.4 s), `push` comes in on it for a reaction (depth;
   default 0.9 s), `cut` reframes at once (a jump between two frames, no
@@ -3421,11 +3425,11 @@ anchors, as on any zoom.)
   `LAND.follow.still` (4 %) of the frame's height is a gesture and the
   camera holds; a key cut short by the next move ends where it had reached,
   so the camera never jumps. The view stays inside the plate.
-- Feel: every travel is one key on `LAND.ease` (`power3.inOut`): zero speed
+- Feel: every travel is one key on `LAND.ease` (`SOFT_EASE`, `sine.inOut`): zero speed
   at both ends, fastest in the middle, never past its landing, whatever the
   grammar's camera ease. Under the world camera it carries velocity blur at
   `LAND.blur` (0.5 of a whip-pan's shutter, unless `camera.blur` forces it),
-  which is zero at the slow ends and shows only near peak speed. A story
+  which is under half a pixel at the slow ends and shows only near peak speed. A story
   with a landing takes no camera drift, so a landed subject stays put. In
   world mode a landing held to the shot's end is back at rest as it ends,
   as the default moves are.
@@ -3463,9 +3467,11 @@ never leaves it. The motion gate (`src/render_motion_analysis.js`) calls a
 frame pair still under 0.4 grey levels of mean change on a 72 px grid; on a
 flat drawn world a push alone changes too few pixels, which is why the move
 also travels. A slow move starts and ends on a cut, so it never stops: it
-climbs from 40% of its cruising speed in four even steps over 0.32 s,
-cruises, and comes back down the same way, all in linear keys (slow, fast,
-slow; no overshoot; the same frame whichever way the timeline is sought).
+climbs from 40% of its cruising speed in eight even steps over 0.32 s
+(about a frame each, so the speed changes every frame as a continuous ease
+would and no step is seen), cruises, and comes back down the same way, all
+in linear keys (slow, fast, slow; no overshoot; the same frame whichever
+way the timeline is sought).
 Only the punch-in is fast enough for the camera's velocity blur to show.
 In world mode the camera's drift is off while these moves are on, and when
 the next shot has no move of its own a last key puts the camera back at
@@ -4704,7 +4710,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
 
 | Module | Params | Events | Notes |
 | --- | --- | --- | --- |
-| `cast-scene` | `set` desk-laptop/phone/meeting/screen/kitchen-counter/sofa/podium/stage/car/park-bench/video-call/standing-desk, `screen` `{src, sourceStart?, fit?}` (required for screen, optional for meeting, refused elsewhere), `shot?` wide/medium/close, `cast` 1–3 `{id, position?, pose?, expression?, facing?, cues?: [{at, pose?, expression?, action?, target?, shot?, squash?}], says?: [{from, to, words?: [[start, end, text?]]}], holds?: phone or a hand prop}`, `objects?` `[{id, prop, at?}]`, `light?` `{dir?, color?, intensity?}` | `<character>-cue-<i>` | Fills the frame and fades in place. Framed by `shot` (see "Shot framing"). Seated sets (desk-laptop, meeting, sofa, car, park-bench, video-call) seat the cast and refuse `walk`; standing sets refuse `sit` (except for a wheelchair user). In `podium` the first character speaks at the lectern; in `car` the first drives; `video-call` gives each character a tile (a row in landscape, a column in portrait) and masks everything outside the tiles. The screen plays the supplied capture (an assets/ image, video or demo-autopilot recording) as media between the room and the cast; there is no screen without one |
+| `cast-scene` | `set` desk-laptop/phone/meeting/screen/kitchen-counter/sofa/podium/stage/car/park-bench/video-call/standing-desk, `screen` `{src, sourceStart?, fit?}` (required for screen, optional for meeting, refused elsewhere), `shot?` wide/medium/close, `together?` (at medium or close, the cast sits or stands shoulder to shoulder, bigger), `cast` 1–3 `{id, position?, pose?, expression?, facing?, cues?: [{at, pose?, expression?, action?, target?, shot?, squash?}], says?: [{from, to, words?: [[start, end, text?]]}], holds?: phone or a hand prop}`, `objects?` `[{id, prop, at?}]`, `light?` `{dir?, color?, intensity?}` | `<character>-cue-<i>` | Fills the frame and fades in place. Framed by `shot` (see "Shot framing"); at medium or close it takes `allowOcclusion: ["*"]`, like footage, so an inset may sit over it (keeping faces clear is the author's job). `window?` `{x, y, r, focus?, span?}` draws the whole set small inside a round window with a ring (an inset over another scene; `focus` is the full-frame point put at its centre, `span` the full-frame px across it). Seated sets (desk-laptop, meeting, sofa, car, park-bench, video-call) seat the cast and refuse `walk`; standing sets refuse `sit` (except for a wheelchair user). In `podium` the first character speaks at the lectern; in `car` the first drives; `video-call` gives each character a tile (a row in landscape, a column in portrait) and masks everything outside the tiles. The screen plays the supplied capture (an assets/ image, video or demo-autopilot recording) as media between the room and the cast; there is no screen without one |
 | `character-cameo` | `character`, `shot?` wide/medium/close, `pose?`, `expression?`, `facing?`, `cues?`, `says?`, `side` left/right, `card?` `{kicker? ≤ 32, title ≤ 64, body? ≤ 140}`, `panel?`, `light?` | `<character>-cue-<i>` | One character beside a card (landscape: a column; portrait: under the card), or alone on a panel. At medium or close its head sits at the top of its area and its body runs off the frame's bottom edge (no floor needed). `sit` is refused. Placed in the safe zone narrowed to the brand frame's safe area (`createBase(..., {frameSafe: true})`); `rect?` (guided and bespoke tiers) places it inside that |
 | `sprite-scene` | `plate` assets/ image, `move?` push-in/pull-out/pan-left/pan-right/none, `zoom?` 0.02–0.15, `cast` 1–3 `{id, art?, pose?, cues?: [{at, pose}], says?, talk?, blink?, position?, x?, height?, aspect?, facing?, depth?}`, `props?` 0–4 `{src, box, at?, from?}`, `card?` `{name ≤ 24, role? ≤ 32, at?, for?}`, `enter?`/`exit?` fade/cut | `cast`, `<character>-cue-<i>`, `prop-<i>`, `card` | Illustrated characters (`kit/core/catalog-sprites.mjs`): a painted plate on a slow move, each character a sprite folder (`<art>/<pose>.png`, `-talk.png` mouth open, `-blink.png` eyes closed; same size and framing). One sprite shows per character at a time: pose cues swap it, its spoken words show the talk sprite (a jaw bounce without one), blinks fall between words, a slow breath and parallax against the plate. `art` defaults to the story cast entry's. Opens on a cut when it is the video's first scene. Sprite casts are drawn by `launchclip cast sprites` (`src/sprite_cast.js`) |
 
@@ -4725,7 +4731,12 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   character in any set; a cane or crutch keeps its arm at rest
   (`acting.mjs sceneJoints`). body measurements (`rigGeometry`), the named poses
   (`stand point wave slump type think cheer shrug walk sit look stretch`, and
-  the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`)
+  the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`,
+  and the looping `scratch-ankle scratch-arm scratch-sneak`, eased strokes of 0.42–0.45 s; scratch-sneak
+  sits up with the far hand scratching the shin, for an itch that keeps coming back;
+  `show-arm` holds the far forearm out across the body, bare and still, with
+  scratch-arm's far arm, so a cut to scratch-arm only brings the hand in; and
+  `laugh`, hands at the belly, the shoulders bouncing in a loop)
   as joint angles (a style's geometry may seat the legs and arms its own way:
   `sitLegs`, `sitArms`),
   and the named expressions (`neutral happy delighted frustrated confused
@@ -4853,13 +4864,13 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   | `line` | `style-line.mjs` | single-weight line art: one ink, paper fills, dark hair and clothes inked in |
   | `outlined` | `style-outlined.mjs` | comic ink: a heavy outline and a hard cel shadow away from the key light |
   | `paper` | `style-paper.mjs` | cut paper: hand-cut edges, offset shadows, a fine grain, no outlines |
-  | `soft-shade` | `style-soft-shade.mjs` | gradients from the lit side to the shade, no hard outline |
+  | `soft-shade` | `style-soft-shade.mjs` | gradients from the lit side to the shade, no hard outline; the forearm and thigh leave their joint end unedged (`limb(…, {open})`, `openCapsuleEdge`), so a bent arm or leg reads as one tube with no hinge |
   | `stick` | `style-stick.mjs` | a stick figure: coloured lines, a round head with the character's own hair and face (hair framed around the face, locks showing under any headwear, facial hair in the hair's colour; seated legs apart with the shins down; idle arms) |
   | `stick-classic` | `style-stick.mjs` | the classic black-and-white stick figure: one ink line per limb, a white head, hair and face in line art |
   | `lifelike` | `style-lifelike.mjs` | realistic proportions (`real.mjs`), detailed faces, hair and hands, layered shading (`real-pen.mjs`) |
   | `cinematic` | `style-cinematic.mjs` | lifelike lit by the scene's light: warm highlights, cool shadows, a rim light, falloff and a cast shadow |
   | `avatar` | `style-avatar.mjs` | cute avatar proportions: the toon body with a head 1.7 times the rig's (hair, face and headwear with it), bigger eyes, a short chunky torso and limbs, soft shading, a pin at each shoulder, elbow and knee; raised arms (wave, cheer, stretch) restated wide of the head (`geometry.poses`) |
-  | `chibi` | `style-chibi.mjs` | the cute family: the toon body with a round head 2.1 times the rig's on a body about two heads tall (short legs, chunky limbs, half the rig's height range), the toon's cute face (`drawToon` `face: 'cute'`: large glossy eyes set low and wide, no nose, a small mouth, cheeks that always blush, glasses enlarged to the eyes), flat fills and one even heavy outline (`headPen` restates the scaled head's line weights); raised and face-touching arms restated wide of the head; a headscarf wraps close under the chin |
+  | `chibi` | `style-chibi.mjs` | the cute family: the toon body with a round head 2.1 times the rig's on a body about two heads tall (short legs, chunky limbs, half the rig's height range), the toon's cute face (`drawToon` `face: 'cute'`: large glossy eyes set low and wide, no nose, a small mouth, cheeks that always blush, glasses enlarged to the eyes), flat fills and one even heavy outline (`headPen` restates the scaled head's line weights); big round mitten hands (0.8 of the arm's width) so a hand's gesture reads at phone size; raised and face-touching arms restated wide of the head; in `scratch-sneak` the facing hand folds onto the tummy so the far hand alone goes down to the shin; bent over in `scratch-ankle` it leans 5° (the rig's 16° would swing the big head over a sofa's arm; a style restates a pose's body with `geometry.poseBody`); a headscarf wraps close under the chin |
   | `chibi-plain` | `style-chibi.mjs` | the chibi figure with no skin tone: skin drawn paper white, hair and clothes in their own colours, for a neutral cast |
   | `rubber-hose` | `style-rubber-hose.mjs` | early theatrical cartoon: a paper-white round head (radius 92, about a fifth of the figure) with the toon face in line art, pie eyes (tall black ovals with a cut wedge), arched tapered brows and two curved hair tufts (short hair; longer hair and headwear keep their line art), no clothes; the spine and each limb segment a `pens.mjs pressureStroke` bowed outward so a limb reads as one hose (one stroke per segment, since the renderers animate joint rotations only), four-fingered white gloves with a flared cuff and stitching (a pointing hand shows one gloved finger), short black curved shoes; standing on a line of action (a bowed spine, uneven arms, weight on one leg: `geometry.stance`, a style's own lower body by name in `rig.mjs poseJoints`); the arms are drawn behind the head (a hand at the head touches it, never strokes across the face); resting and side arms hang a little out and wave and cheer go wide of the head (`geometry.poses`); hair and a headscarf are line art over a light gray-taupe holding a trace of their colour, stubble left out; the face and ink are fixed colours, so no scene light or grade tints them |
 
@@ -4976,17 +4987,30 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   the safe zone; the state carries `aim: {side, arm, fore, tip}`.
 - **Acting** (`acting.mjs`). What turns cues into a performance:
   - **Pose changes.** A cue's change takes `ACTING.poseTween` (0.45 s) and
-    is at rest on the new pose when that ends; `CHARACTER_TIMING`, the cue
+    is at rest on the new pose when that ends; two pose changes sit at least
+    that far apart (an expression-only cue between them does not count, as it
+    moves no joint); `CHARACTER_TIMING`, the cue
     spacing rule and each cue event's `endTime` rest on this, and nothing
     below changes it. `poseTravel(from, to)` is the largest joint move in
     degrees (offsets and scales weighed in). Under `MOVE.small` (24) the
-    change is one `power2.inOut` tween per joint. Above it the change is
+    change is one `ACTING.poseEase` tween per joint. Above it the change is
     acted (`poseChangeOps`), at a strength that grows to full at `MOVE.full`
-    (140): the first 20 % of the window is anticipation (each joint moves
+    (140): the first 14 % of the window is anticipation (each joint moves
     against its travel by up to 10 % of it, capped at 7°, and the torso
-    squashes a little), then the travel (`power2.inOut`), then the last 22 %
-    settles from a small follow-through (up to 6 % past the pose) back onto
-    it. Finger opacity never leaves 0–1.
+    squashes a little), then the travel, then the last 26 % settles from a
+    small follow-through (up to 6 % past the pose) back onto it. Finger
+    opacity never leaves 0–1.
+  - **Soft motion.** Every place-to-place move (a pose change, an eye dart,
+    the camera's landings, a ui-body path) eases on the one `SOFT_EASE`
+    (`motion.mjs`, `sine.inOut`: slow, fast, slow, peak speed about 1.6× the
+    average, never linear, never a snap); `ACTING.poseEase` is it. A joint
+    turns the short way round (`nearest`), never the long way. A quick acting
+    profile shortens only moderate changes: a big one takes the whole
+    window. No pose change moves a joint more than 40° between frames at
+    30 fps (`test/character_acting.test.js`). Nothing squashes a character
+    below `SQUASH_FLOOR` (0.97, `rig.mjs`, clamped in `poseJoints`; a gag
+    `squash` cue is separate), and a looping gesture strokes at 0.35–0.5 s a
+    cycle (the scratches at 0.42–0.45 s), never faster.
   - **Overlap.** The head and the hair behind it (35 ms), the forearms and
     shins (45 ms) and the fingers (60 ms) start after the body, hold through
     the anticipation, and settle in what is left of the window; the head
@@ -7749,6 +7773,61 @@ hold, keeps the opening frame after beat 20):
 Parity fixtures: `test/fixtures/parity/h-layer-stack-default-*.json` (a
 storyboard, style and image stack in both aspects, sampled through the hook,
 the play, the explode, the snap and the seam).
+
+### Catalogue I: body world (`catalog-i-body.mjs`, `body-paint.mjs`)
+
+`body-world` is a full-frame world inside the body for health explainers,
+flat and saturated, that one scene holds through a whole stretch of
+narration. `resolve` writes a plan of kind `body` (`model.content.paint`);
+the frame-pure 2D painter `paintBody(ctx, plan, t)` in
+`kit/core/body-paint.mjs` draws it in both renderers. Remotion calls it from
+`catalog/PaintCanvas.tsx` (by the plan's kind); HyperFrames inlines it once
+per page as `BODY_RUNTIME` (`paintMotion` in `kit/hyperframes/catalog-h.mjs`).
+
+- **One world, one camera.** Places sit in one column: the bite at the
+  origin inside a coral skin landscape, the violet nerve road up to the teal
+  switchboard (its jack, sockets and a side line from the right), the cable
+  up to the magenta brain. The skin outside (`surface`) is drawn ten times
+  larger round the bite and lids the world near the ankle; it opens as the
+  camera dives in. The `ankle` shot is the hand-over frame: bite r 90 at
+  (540, 1150) on #f2a990, the spark r 14 with a glow r 40.
+- **Shots.** `camera` keys land at `at` after `travel` seconds. Between two
+  zooms the camera zooms about the one world point that sits still on screen
+  in both views, so a dive is one zoom; a shot may follow a signal.
+- **Stops.** Routes are measured once (`bodyGeometry()`); a signal key names
+  a stop (`bite`, `road:u`, `gate`, `spine`, `brain`, `side:u`, `site`) and moves along
+  the route (`smooth`, `linear`, `crawl` in little steps, `snap`).
+- **Time.** Everything is a closed-form function of `t`; `stops` freeze the
+  ambient clock (pulses, bobbing, camera creep) and grey the world while the
+  signals keep their colour.
+- **The itch creature.** A signal with `character: true` becomes a round
+  warm-red creature (eyes, mouth, tiny feet, about 85 px across, larger on
+  close framings) once the camera is close, and the plain spark from far
+  away. `mood` keys act it out (happy, trudge, startled, eager, sleep, peek,
+  delight); `flag` holds up a "you are here" flag; `loop.rider` sends it round
+  the loop ring. Other modules draw the same creature with `drawItchCritter`
+  (or inline `ITCH_CRITTER_RUNTIME`, which defines
+  `window.lcItchCritter(ctx, x, y, r, mood, t, face?, level?)`).
+  `minPx` keeps it at least that many pixels across at any zoom (it hands
+  over to the surface spark only on the way to or from the ankle shot); a
+  light rim and outlined Zs keep it readable when dimmed and asleep.
+- **Stops and the loop.** A stop's grey sweeps across left to right in
+  0.3 s behind a bright edge, so it reads as meant. The loop's four stations
+  (a spark, fingernails, the pain call, a blue drop) sit on the diagonals,
+  sized to the ring with a dark disc behind it, and a ring bursts from each
+  as the traveller reaches it.
+- **Spine and leg.** The switchboard sits in a column of vertebrae; `nails`
+  rake a patch of skin at the side line's start (stop `site`). From far away
+  the road widens to read on a phone and the leg (ankle, knee, hip) is drawn
+  round it as its landscape.
+- `place: "hall"` draws a lecture hall instead: a lecturer, a screen with a
+  mosquito, and four to eight rows of people seen from behind (the nearer, the
+  bigger), the scratching wave passing seat by seat with a whole arm going up;
+  `front` (default 3) big people in the foreground, cut off by the frame,
+  start one after another and the camera tracks to each.
+
+Parity: `h-body-world-*` fixtures (`scripts/element-samples.mjs`), including
+the switchboard (`body-world-spine`) and the hall.
 
 ### Catalogue I: hardware world (`catalog-i-hardware.mjs`, `world3d.mjs`)
 

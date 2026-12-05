@@ -18,8 +18,9 @@ const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('
 
 // Every starter character in every pose, both facings, static and animated,
 // with every expression's face: the flat drawing as it shipped. A change to
-// this hash changes how flat casts look in existing videos.
-const FLAT_SNAPSHOT = '0bf60bd3effcc7b0';
+// this hash changes how flat casts look in existing videos. (Changed once on purpose: slump's squash rose
+// from 0.955 to the rig's squash floor, 0.97, so no pose squashes a character.)
+const FLAT_SNAPSHOT = '6173399bca3116df';
 
 test('flat draws exactly as it did before the drawing styles', () => {
   const trees = [];
@@ -218,6 +219,28 @@ test('chibi: about two heads tall, the cute face, and the same parts as every to
     assert.deepEqual(ids(chibi), ids(flat));
     // No nose: the plain face draws one in the skin's shade.
     assert.ok(!chibi.includes('Q7 '), 'no nose line');
+  }
+});
+
+// The sneaking hand is the gag in a scratch-sneak: on the short chibi arm it must read at phone size, alone at the shin.
+test('chibi: big mitten hands, and in scratch-sneak only the far hand goes down to the shin', async () => {
+  const {shoulderAt, handAt} = await import('@launchclip/core/characters/aim.mjs');
+  for (const id of ['maya', 'theo']) {
+    const {params} = starterCharacter(id);
+    const g = styleGeometry('chibi', params);
+    assert.ok(g.hand >= g.armW * 0.75, `${id} hand ${g.hand} for an arm ${g.armW} wide`);
+    for (const facing of ['left', 'right']) {
+      const j = poseJoints('scratch-sneak', {facing, seated: true, geometry: g});
+      const actor = {geometry: g, scale: 1, x: 0, floor: 0};
+      const hand = side => handAt(shoulderAt(actor, side, j), side, j[`arm${side}`], j[`fore${side}`], g, 1, j.lean ?? 0);
+      const a = facing === 'left' ? 'L' : 'R', o = a === 'L' ? 'R' : 'L';
+      const knee = g.hipY + (j.bodyY ?? 0) + 10 + g.thigh * j.legScale;
+      // The far hand reaches the knee; the facing hand stays well above it, on the tummy.
+      assert.ok(Math.abs(hand(o).y - knee) < g.thigh, `${id} ${facing}: the sneaking hand at ${Math.round(hand(o).y)}, the knee at ${Math.round(knee)}`);
+      assert.ok(hand(a).y < knee - g.thigh, `${id} ${facing}: the facing hand at ${Math.round(hand(a).y)} is up off the knee`);
+    }
+    // Bent over to scratch, the big head leans less than the rig's, so it stays clear of a sofa's arm.
+    assert.ok(Math.abs(poseJoints('scratch-ankle', {geometry: g}).lean) < Math.abs(poseJoints('scratch-ankle', {geometry: rigGeometry(params)}).lean) / 2);
   }
 });
 

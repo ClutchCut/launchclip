@@ -30,6 +30,7 @@ import {UI_KINDS} from './ui-runtime.mjs';
 import {uiHostPoses} from './ui-host.mjs';
 import {uiDepthAt, uiHeadlineLines, uiHeadlinePlain, uiPoseAt, uiStageProject} from './ui-paint.mjs';
 import {uiCommentHeight} from './ui-components.mjs';
+import {uiArtTable} from './ui-objects.mjs';
 import {objectImages, objectNeeds, objectProps} from './ui-object-props.mjs';
 import {captionBandAt, profileGeometry} from './layout-check.mjs';
 import {ARRANGEMENTS, expandArrangements} from './ui-arrange.mjs';
@@ -431,7 +432,10 @@ function uiResolve(params, ctx) {
   const rigged = Boolean(stageView?.rig);
   // An element that moves is a part at each place it rests, for as long as it rests there.
   const parts = elements.flatMap((element, k) => uiStops(element).map((stop, i) => ({k: i ? `${k}-${i}` : k, element, text: TEXT_KINDS.has(element.kind), at: stop.start, out: stop.end, moved: Boolean(element.moves), rect: shown(stop.box, element.depth)}))
-    .filter(({element: {kind, screen}, text}) => !LIGHT_KINDS.has(kind) && !(rigged && !screen) && !(text && raws[k].bleed)));
+    .filter(({element: {kind, screen}, text}) => !LIGHT_KINDS.has(kind) && !(rigged && !screen) && !(text && raws[k].bleed)))
+    // A full-frame drawing that places its own things (a flat art: a spark on a path, a light over a room) lays over the
+    // scene beneath, as light does: it is no box of its own.
+    .filter(({element}) => !(element.kind === 'prop' && uiArtTable()[element.props?.name]?.flat));
   // The 3D world is one part to the checks: it fills the stage the camera moves over.
   if (rigged) parts.push({k: 'world', text: false, at: 0, rect: stage});
   model.layout.drift = false;
@@ -439,6 +443,8 @@ function uiResolve(params, ctx) {
   // stage-fill rule warns when a band of it stays empty (STAGE_FILL). Objects
   // tossed in stand in open space, which is the look, not a gap.
   if (b.portrait && !elements.some((element) => element.enter === 'toss')) model.layout.fill = {group: b.id, stage: scale(stage)};
+  // Only overlays: the scene draws over another and holds no place on its own.
+  if (!parts.length && elements.length) model.layout.role = 'decor';
   if (parts.length) {
     const area = (r) => r.width * r.height;
     const pool = parts.some((part) => part.text) ? parts.filter((part) => part.text) : parts;

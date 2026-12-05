@@ -354,3 +354,16 @@ test('a cast arrives and leaves with the world plate beneath it, never as a ghos
   assert.equal(opacityAt(ops(forced, [forced]), 2), 1);
   assert.throws(() => resolve({...desk(), params: {...desk().params, enter: 'wipe'}}), /params\.enter/);
 });
+
+test('cast-scene window: the set drawn small inside a round window, its rect the circle', () => {
+  const sofa = {id: 'w', module: 'cast-scene', start: 0, end: 4, params: {set: 'sofa', shot: 'close', window: {x: 960, y: 700, r: 180, focus: [960, 500], span: 1080}, cast: [{id: 'theo', pose: 'scratch-arm', expression: 'blissful'}]}};
+  const model = resolve(sofa);
+  const w = model.content.window;
+  assert.equal(w.k, Math.round(360 / 1080 * 10000) / 10000);
+  // The focus point lands on the window's centre.
+  assert.ok(Math.abs(w.tx + 960 * w.k - 960) < 0.01 && Math.abs(w.ty + 500 * w.k - 700) < 0.01);
+  assert.deepEqual(model.layout.rect, {x: 780, y: 520, width: 360, height: 360});
+  const root = charactersView(model).front;
+  assert.match(root.style.clipPath, /^circle\(180px at 960px 700px\)$/);
+  assert.throws(() => resolve({...sofa, params: {...sofa.params, window: {x: 50, y: 700, r: 180}}}), /params\.window\.x/);
+});

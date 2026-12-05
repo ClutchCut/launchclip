@@ -9,6 +9,7 @@ import {gsapOwnedTransforms, opsToGsap, renderNode} from './hyperframes-catalog-
 import {PARTICLE_RUNTIME} from './particles.mjs';
 import {WORLD_RUNTIME} from './world3d.mjs';
 import {UI_RUNTIME} from './ui-runtime.mjs';
+import {BODY_RUNTIME} from './body-paint.mjs';
 
 const num = value => Math.round(value * 1e4) / 1e4;
 
@@ -22,8 +23,18 @@ export function paintMotion(model) {
   const paint = model.content?.paint;
   if (!paint || !Object.keys(paint).length) return '';
   const worlds = Object.values(paint).some(plan => plan.kind === 'world');
-  const lines = worlds ? [WORLD_RUNTIME] : [PARTICLE_RUNTIME];
+  const bodies = Object.values(paint).some(plan => plan.kind === 'body');
+  const lines = worlds ? [WORLD_RUNTIME] : bodies ? [BODY_RUNTIME] : [PARTICLE_RUNTIME];
   for (const [canvasId, plan] of Object.entries(paint)) {
+    // A body world (kit/core/body-paint.mjs) has its own 2D painter.
+    if (plan.kind === 'body') {
+      lines.push(`(function () {
+  var canvas = document.getElementById(${JSON.stringify(canvasId)}), c2 = canvas.getContext('2d'), plan = ${JSON.stringify(plan).replace(/</g, '\\u003c')}, clock = {t: ${num(model.start)}};
+  window.lcPaintBody(c2, plan, clock.t);
+  tl.fromTo(clock, {t: ${num(model.start)}}, {t: ${num(model.end)}, duration: ${num(model.end - model.start)}, ease: 'none', immediateRender: false, onUpdate: function () { window.lcPaintBody(c2, plan, clock.t); }}, ${num(model.start)});
+})();`);
+      continue;
+    }
     // A hardware world (kit/core/world3d.mjs) is drawn in WebGL with the three.js the page head inlines.
     if (plan.kind === 'world') {
       lines.push(`(function () {

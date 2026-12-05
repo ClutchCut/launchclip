@@ -117,7 +117,7 @@ function uiPoseAt(el, t) {
  * less, and the phase follows its id, so a cut that carries it on does not jump.
  */
 function uiHang(el, T) {
-  if (el.kind !== 'post' && el.kind !== 'laptop' && el.kind !== 'prop') return null;
+  if (el.kind !== 'post' && el.kind !== 'laptop' && el.kind !== 'prop' || el.props.still) return null;
   let key = 0;
   const id = el.id || '', k = Math.min(1, 380 / el.rect.width);
   for (let i = 0; i < id.length; i++) key += id.charCodeAt(i);

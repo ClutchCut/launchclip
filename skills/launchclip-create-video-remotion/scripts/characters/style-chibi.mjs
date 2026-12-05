@@ -27,7 +27,15 @@ const POSES = Object.freeze({
   stretch: {armL: 110, foreL: 44, armR: 110, foreR: 44},
   look: {armA: 104, foreA: 96},
   think: {armA: 70, foreA: 118, armO: 10, foreO: -70},
-  facepalm: {armA: 86, foreA: 128}
+  facepalm: {armA: 86, foreA: 128},
+  // The sneaking hand is the gag, so it must read on a phone: the facing hand folds up onto the tummy, out of the
+  // way, and the far hand alone goes down to the shin (on the short chibi arm both would meet at the knees).
+  'scratch-sneak': {armA: 14, foreA: -104}
+});
+
+// The bent-over scratch leans less: the big head would swing out over a sofa's arm and hide the face behind it.
+const POSE_BODY = Object.freeze({
+  'scratch-ankle': {lean: 5, headY: 34, head: 12}
 });
 
 /** A pen whose outlines and lines are k times as heavy. */
@@ -71,7 +79,8 @@ export function chibiBody(params) {
     foot, thigh, shin, torso, neck, hipY,
     shoulderY: -torso,
     shoulder, waist, hip, armW, legW,
-    upperArm: Math.round(104 * k), foreArm: Math.round(92 * k), hand: Math.round(armW * 0.62),
+    // Big round mitten hands: at phone size a hand is a gesture's whole message (a scratch, a wave), so it reads like the head does.
+    upperArm: Math.round(104 * k), foreArm: Math.round(92 * k), hand: Math.round(armW * 0.8),
     armX: shoulder - armW * 0.42, armY: -torso + armW * 0.55,
     legX: hip - legW * 0.5,
     neckY: -torso - neck * 0.55,
@@ -79,6 +88,7 @@ export function chibiBody(params) {
     head: {rx: Math.round(headR * 0.99), ry: Math.round(headR * 0.96), cy: -Math.round(headR * 0.96 * 0.9)},
     sitDrop: Math.round(thigh * 0.78),
     poses: POSES,
+    poseBody: POSE_BODY,
     height: -hipY + torso + neck + headR * 0.96 * 1.84 * HEAD_SCALE
   };
 }

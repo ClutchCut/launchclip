@@ -224,8 +224,10 @@ const SINGLE_POSES = Object.freeze({
 // a foreleg toward the target with a nod; type taps a hoof; cheer lifts both
 // forelegs in a little prance; stretch reaches both forelegs forward;
 // hands-on-hips plants the forelegs apart; lean-in steps forward; point-self
-// lifts a hoof to the chest; walk trots. Seated (the sit pose, or any pose in
-// a seated set) it lies down: the legs fold under it (seatedArms, sitLegs).
+// lifts a hoof to the chest; walk trots. It takes no body lean or shoulder drop (on a
+// long body they drive the forelegs through the floor): it acts with the head. Seated
+// (the sit pose, or any pose in a seated set) it lies down: the legs fold
+// under it (seatedArms, sitLegs).
 const stood = (l = 0, r = 0) => ({armL: l, foreL: 0, armR: r, foreR: 0});
 const QUAD_POSES = Object.freeze({
   stand: stood(), slump: stood(-3, 3), think: {armA: 0, foreA: 0, armO: 0, foreO: 0}, look: {armA: 4, foreA: 0, armO: -4, foreO: 0}, shrug: stood(8, -6), 'arms-crossed': stood(8, -8), facepalm: {armA: 0, foreA: 0, armO: 0, foreO: 0},
@@ -271,7 +273,7 @@ export function kindGeometry(params, {stick = false} = {}) {
       sitDrop: Math.round(-hipY - rest), sitLegs: {legL: 0, shinL: 0, legR: 0, shinR: 0, legScale: Math.round((rest / -hipY) * 1000) / 1000}, seatedArms: QUAD_SEATED,
       torso, neck: 0, shoulderY: 0, shoulder: d.b / 2, waist: d.b / 2, hip: d.b / 2,
       armX: d.b / 2 - 54 * d.s, armY: 10 * d.s, legX: d.b / 2 - 54 * d.s,
-      neckY: -torso, head: {rx: d.rx, ry: d.ry, cy: -d.ry * 0.9, x: d.hx}, poses: QUAD_POSES, noAim: true,
+      neckY: -torso, head: {rx: d.rx, ry: d.ry, cy: -d.ry * 0.9, x: d.hx}, poses: QUAD_POSES, noAim: true, noLean: true,
       height: -hipY + d.h + d.rise + d.ry};
   }
   const limbs = {foot: d.foot, thigh: d.thigh, shin: d.shin, hipY, armW: d.armW, legW: d.legW, upperArm: d.upperArm, foreArm: d.foreArm, hand: d.hand, sitDrop: Math.round(d.thigh * 0.78), ...(d.limbs === 'thin' || stick ? {sitLegs: THIN_SIT} : {})};

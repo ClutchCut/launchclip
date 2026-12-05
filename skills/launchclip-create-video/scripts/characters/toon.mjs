@@ -87,7 +87,7 @@ function arm(ctx, side) {
     ...(fingerWrap ? [fingerWrap] : []),
     ...prostheticForearm(ctx)
   ] : [
-    ...P.limb(g.foreArm, g.armW * 0.9, long ? sleeve : 'skin'),
+    ...P.limb(g.foreArm, g.armW * 0.9, long ? sleeve : 'skin', 0, null, {open: 'from'}),
     ...(long ? [P.line(`M${r1(-g.armW * 0.45)} ${r1(g.foreArm - 6)}L${r1(g.armW * 0.45)} ${r1(g.foreArm - 6)}`, 'topShade', 6)] : []),
     ...wristWear(ctx, side),
     ...(fingerWrap ? [fingerWrap] : []),
@@ -122,8 +122,8 @@ function leg(ctx, side) {
     ...(prosthetic ? [] : pin(ctx, shorts || skirt ? 'skin' : legColor, g.legW))
   ]));
   const thigh = P.within({mirror}, () => (shorts
-    ? [...P.limb(g.thigh, g.legW * 0.94, 'skin'), ...P.limb(g.thigh * 0.62, g.legW + 4, legColor, -6), P.line(`M${r1(-g.legW * 0.5)} ${r1(g.thigh * 0.62)}L${r1(g.legW * 0.5)} ${r1(g.thigh * 0.62)}`, 'bottomShade', 6)]
-    : P.limb(g.thigh, bottom === 'leggings' ? g.legW * 0.94 : g.legW, legColor)));
+    ? [...P.limb(g.thigh, g.legW * 0.94, 'skin', 0, null, {open: 'to'}), ...P.limb(g.thigh * 0.62, g.legW + 4, legColor, -6), P.line(`M${r1(-g.legW * 0.5)} ${r1(g.thigh * 0.62)}L${r1(g.legW * 0.5)} ${r1(g.thigh * 0.62)}`, 'bottomShade', 6)]
+    : P.limb(g.thigh, bottom === 'leggings' ? g.legW * 0.94 : g.legW, legColor, 0, null, {open: 'to'})));
   return joint(ctx, `leg-${side}`, side === 'l' ? -g.legX : g.legX, g.hipY + 10, {rotation: j[`leg${s}`], scaleY: j.legScale}, [shin, ...thigh], {mirror});
 }
 

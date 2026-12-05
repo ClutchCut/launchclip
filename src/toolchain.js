@@ -1,9 +1,11 @@
 import { createRequire } from "node:module";
+import path from "node:path";
 import { hyperframesEnv } from "./renderers/hyperframes_env.js";
 
 const require = createRequire(import.meta.url);
-const HYPERFRAMES_CLI = require.resolve("hyperframes/dist/cli.js");
 const HYPERFRAMES_PACKAGE = require("hyperframes/package.json");
+// 0.8 exports only ./api, so the CLI is found through the package's bin.
+const HYPERFRAMES_CLI = path.join(path.dirname(require.resolve("hyperframes/package.json")), HYPERFRAMES_PACKAGE.bin.hyperframes);
 
 export function hyperframesInvocation(args = []) {
   return {

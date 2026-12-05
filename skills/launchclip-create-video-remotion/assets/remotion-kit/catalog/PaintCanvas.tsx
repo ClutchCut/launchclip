@@ -4,12 +4,15 @@
 import React, {useLayoutEffect, useRef} from 'react';
 // @ts-ignore plain ESM core module
 import {paintParticles} from '../../core/particles.mjs';
+// @ts-ignore plain ESM core module
+import {paintBody} from '../../core/body-paint.mjs';
 
 export const PaintCanvas: React.FC<{id: string; plan: unknown; t: number; style?: React.CSSProperties; attrs: Record<string, unknown>}> = ({id, plan, t, style, attrs}) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (ctx) paintParticles(ctx, plan, t);
+    // A body world (kit/core/body-paint.mjs) has its own painter.
+    if (ctx) ((plan as {kind?: string})?.kind === 'body' ? paintBody : paintParticles)(ctx, plan, t);
   }, [plan, t]);
   return <canvas ref={ref} id={id} style={style} {...attrs} />;
 };

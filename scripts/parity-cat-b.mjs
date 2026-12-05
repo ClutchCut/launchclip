@@ -29,7 +29,7 @@ const require = createRequire(import.meta.url);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FIXTURE_DIR = path.join(ROOT, 'test/fixtures/parity');
 const ENTRY = path.join(ROOT, 'test/fixtures/parity-entry-cat-b/entry.tsx');
-const HYPERFRAMES = require.resolve('hyperframes/dist/cli.js');
+const HYPERFRAMES = path.join(path.dirname(require.resolve('hyperframes/package.json')), require('hyperframes/package.json').bin.hyperframes);
 const GSAP = require.resolve('gsap/dist/gsap.min.js');
 
 export function sceneContext(story, scene) {

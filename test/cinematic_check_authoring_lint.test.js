@@ -87,7 +87,7 @@ test("a kinetic story's strict check with ambient blobs, dot wipes and a world p
     overflow("#lc-cam-pan", "#lc-cam-zoom", { code: "escaped_container" }),
     overflow("#lc-feel", "#launchclip-root")
   ];
-  assert.deepEqual(waiveEngineWarnings(report(authoring, { layout: section(layout, { truncated: false }) }), { scenes: ids }), { ok: true, waived: [...COMPILED_AUTHORING_LINT, "container_overflow", "escaped_container"], counts: { composition_file_too_large: 1, timeline_track_too_dense: 1, container_overflow: 7, escaped_container: 2 } });
+  assert.deepEqual(waiveEngineWarnings(report(authoring, { layout: section(layout, { truncated: false }) }), { scenes: ids }), { ok: true, waived: [...COMPILED_AUTHORING_LINT, "container_overflow", "escaped_container"], counts: { composition_file_too_large: 1, timeline_track_too_dense: 1, nested_structure_needs_subcomposition: 1, container_overflow: 7, escaped_container: 2 } });
   // A headline overflowing beside them still fails.
   assert.equal(waiveEngineWarnings(report(authoring, { layout: section([...layout, overflow("#s1-headline", "#lc-layer-s1")]) }), { scenes: ids }), null);
 });
@@ -95,7 +95,7 @@ test("a kinetic story's strict check with ambient blobs, dot wipes and a world p
 test("a strict check that fails only on engine-made warnings passes verification; anything else still fails", () => {
   const wrappers = [overflow("#lc-cam-drift", "#lc-camera"), overflow("#lc-par-s1-say", "#lc-scene-s1-say"), overflow("#s1-cast-cam", "#s1-cast")];
   const wrappersOnly = report(authoring, { layout: section(wrappers, { truncated: false }) });
-  assert.deepEqual(waiveEngineWarnings(wrappersOnly, { scenes }), { ok: true, waived: [...COMPILED_AUTHORING_LINT, "container_overflow"], counts: { composition_file_too_large: 1, timeline_track_too_dense: 1, container_overflow: 3 } });
+  assert.deepEqual(waiveEngineWarnings(wrappersOnly, { scenes }), { ok: true, waived: [...COMPILED_AUTHORING_LINT, "container_overflow"], counts: { composition_file_too_large: 1, timeline_track_too_dense: 1, nested_structure_needs_subcomposition: 1, container_overflow: 3 } });
   // Without the composition's scene ids, per-scene wrappers are not recognised.
   assert.equal(waiveEngineWarnings(wrappersOnly), null);
   // An author-caused overflow among them, a truncated list, an author's clip that does not fit its slot, or a tween overlap: all still fail.

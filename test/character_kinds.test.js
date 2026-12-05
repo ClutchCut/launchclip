@@ -358,7 +358,7 @@ test('every pose means something on four legs: no cue fails, the feet stay on th
       if (pose !== 'sit') for (const key of ['armL', 'armR']) assert.ok(joints[key] >= -15 && joints[key] <= 70, `${kind} ${pose}: a foreleg swings a little back or forward, never overhead (${joints[key]})`);
       const box = drawingBounds(drawn('chibi', params, pose));
       assert.ok(box.bottom < 40, `${kind} ${pose}: nothing goes under the floor (${box.bottom})`);
-      if (!['sit', 'slump', 'facepalm'].includes(pose)) assert.ok(box.top < standing.top + 40, `${kind} ${pose}: stands`);
+      if (!['sit', 'slump', 'facepalm', 'scratch-ankle'].includes(pose)) assert.ok(box.top < standing.top + 40, `${kind} ${pose}: stands`);
     }
     // Lying down: in the sit pose and in any pose of a seated set, the body is on the floor and much lower.
     for (const pose of ['sit', 'wave', 'cheer', 'point']) {
