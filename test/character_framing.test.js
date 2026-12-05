@@ -178,3 +178,17 @@ test('stick identity: hair shows under headwear and braids hang around the face'
   assert.ok(strands.length >= 6);
   assert.ok(strands.every(x => x >= rx * 0.6 - 0.5), `strand roots ${strands.join(', ')} clear of the face (rx ${rx})`);
 });
+
+test('captions at the top: a framed shot stands the cast lower, crowns under the caption band', () => {
+  const scene = castScene({set: 'sofa', shot: 'medium', cast: [{id: 'maya'}, {id: 'theo'}]});
+  const plain = resolveModule(scene, story([scene], {style: 'chibi'}));
+  const topStory = {...story([scene], {style: 'chibi'}), overlays: [{type: 'captions', position: 'top'}]};
+  const topped = resolveModule(scene, topStory);
+  const {safe} = frameGuides(PORTRAIT);
+  const lowest = m => Math.max(...m.content.actors.map(a => a.floor));
+  assert.ok(lowest(topped) > lowest(plain), 'the cast stands lower when the captions are at the top');
+  for (const actor of topped.content.actors) {
+    assert.ok(headTop(actor) >= 480, `crown ${headTop(actor)} under the top caption band`);
+    assert.ok(chin(actor) <= safe.y + safe.height, 'chin inside the safe zone');
+  }
+});

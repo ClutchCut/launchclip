@@ -671,7 +671,7 @@ function resolveCastScene(params, ctx) {
   const {safe} = frameGuides(canvas);
   const objects = sceneObjects(b, p.objects, p.cast);
   const place = (fit, shift) => {
-    const frame = frameCast(shot, {canvas, actors: resolved, floor: layout.floor, fit, shift, together: p.together === undefined ? false : check.bool(p.together, 'params.together')});
+    const frame = frameCast(shot, {canvas, actors: resolved, floor: layout.floor, fit, shift, together: p.together === undefined ? false : check.bool(p.together, 'params.together'), captions: ctx.captions});
     const placed = resolved.map((actor, i) => ({...actor, x: frame.xs[i], floor: frame.floor, scale: frame.scale, wideScale: actor.scale, ...(shot === 'wide' ? {} : {cut: canvas.height})}));
     // Props on the floor stand where the shot puts the set, at the cast's scale; a target {prop} finds them first.
     const k = frame.set;
@@ -713,7 +713,7 @@ function resolveCastScene(params, ctx) {
   const screenRect = sr && shot !== 'wide' ? {x: r2(sr.x * k.scale + k.x), y: r2(sr.y * k.scale + k.y), width: r2(sr.width * k.scale), height: r2(sr.height * k.scale)} : sr;
   b.model.layer = 'front';
   const content = {...passage, ...castDraw(ctx), follow: plateFollow(stage, ctx, canvas), set: setName, backdrop: stage.backdrop, world: stage.world, drawWorld: stage.draw, ...(stage.plate ? {plate: {src: stage.plate.src}} : {}), seated: layout.seated, back: layout.back, front: layout.front, screenRect, media: screen, actors, colors: layout.colors,
-    shot: {name: shot, zoom: frame.zoom, set: frame.set, punches}, ...(stage.cues?.length ? {propCues: stage.cues} : {}), ...contactContent(contact, b, actors[0]?.scale), ...rig};
+    shot: {name: shot, zoom: frame.zoom, set: frame.set, punches, captions: ctx.captions ?? 'auto'}, ...(stage.cues?.length ? {propCues: stage.cues} : {}), ...contactContent(contact, b, actors[0]?.scale), ...rig};
   // window: the whole set seen small through a round window (an inset over another scene).
   if (p.window !== undefined) {
     const w = check.obj(p.window, 'params.window', ['x', 'y', 'r', 'focus', 'span'], ['x', 'y', 'r']);
@@ -752,7 +752,8 @@ function castSceneView(model) {
   const k = c.shot?.set ?? {x: 0, y: 0, scale: 1};
   const framed = k.scale !== 1;
   const furniture = list => (framed ? [el('g', null, null, list, {transform: `translate(${k.x} ${k.y}) scale(${k.scale})`})] : list);
-  const kw = r2(1 + (k.scale - 1) * 0.35);
+  // Never smaller than the frame: a shot that draws the cast smaller still fills the frame with its world.
+  const kw = r2(Math.max(1, 1 + (k.scale - 1) * 0.35));
   const worldNodes = framed && world.length ? [el('div', `${id}-shot-world`, abs(0, 0, W, H, {transform: `scale(${kw})`, transformOrigin: '50% 50%'}), world)] : world;
   const back = svgRoot(W, H, furniture(c.back));
   // The per-frame rig (content.rigScene) draws the cast and its props in its own layer, where the actors stand.

@@ -1965,7 +1965,7 @@ function validateZooms(scene, { path, label, start, end, track, err, anchorField
 function validateLanding(scene, zoom, zoomPath, { err, anchorField }) {
   for (const key of Object.keys(zoom)) if (!LAND_KEYS.includes(key)) err(`${zoomPath}.${key} is not supported on a landing (allowed: ${LAND_KEYS.join(", ")})`);
   if (scene.module !== "cast-scene") err(`${zoomPath}.land is for cast-scene shots (this is ${scene.module}); zoom on a box, target or object`);
-  if (!(typeof zoom.land === "string" && /^[A-Za-z0-9_-]+$/.test(zoom.land))) err(`${zoomPath}.land must name a character in the scene, a world point (far, window, horizon, street, skyline) or a prop`);
+  if (!(typeof zoom.land === "string" && /^[A-Za-z0-9_-]+(:(knees|feet))?$/.test(zoom.land))) err(`${zoomPath}.land must name a character in the scene, a place on one (<id>:knees, <id>:feet), a world point (far, window, horizon, street, skyline) or a prop`);
   for (const key of ["box", "target", "object"]) if (zoom[key] !== undefined) err(`${zoomPath} lands on its subject; drop ${key}`);
   if (!STORY_LAND.moves.includes(zoom.move)) err(`${zoomPath}.move must be one of ${STORY_LAND.moves.join(", ")} (reveal: travel across to it; push: in on it, for a reaction; cut: an instant reframe)`);
   // The purpose is review metadata: why the camera moves, in words.

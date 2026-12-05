@@ -3390,7 +3390,11 @@ anchors, as on any zoom.)
 - `land`: a character in the scene (its face: the head between crown and
   chin, in the pose and place it has once the move ends), or, in a world the
   scene draws itself, a world point (`far`, `window`, `horizon`, `street`,
-  `skyline`) or one of its props.
+  `skyline`) or one of its props, or a place on a character's body
+  (`<id>:knees`, `<id>:feet`: a push onto a shin; no face rules apply, so
+  give it a `scale`). With the story's captions overlay at the top, a face
+  keeps its crown under that band and its chin may come down to the safe
+  zone's foot, and framed shots stand the cast lower to match.
 - `move` (required): `reveal` travels across to the subject (lateral
   travel; default 1.4 s), `push` comes in on it for a reaction (depth;
   default 0.9 s), `cut` reframes at once (a jump between two frames, no

@@ -273,3 +273,15 @@ test("seated: a landed head is the drawn head; together sits the pair closer and
   const gap = (m) => m.content.actors[1].x - m.content.actors[0].x;
   assert.ok(gap(close) < gap(apart) && close.content.actors[0].scale > apart.content.actors[0].scale, "together: closer and bigger");
 });
+
+test("a body place (<id>:knees, <id>:feet) lands without face rules, at the scale given", () => {
+  const story = resolved({ zooms: [{ at: 1, land: "sam:knees", scale: 3, screen: "center", move: "push", dur: 0.9, purpose: "dive in on Sam's knees" }] });
+  assert.equal(validateStory(landingStory({ zooms: story.scenes[0].zooms })).errors.join("\n"), "");
+  const { model, zooms } = solved(story);
+  const subject = landingSubject(model, "sam:knees", 2);
+  assert.equal(subject.head, null);
+  const sam = model.content.actors.find((one) => one.id === "sam");
+  assert.ok(subject.point.y < sam.floor && subject.point.y > sam.floor - sam.marks.hip * sam.scale, "the knees sit between floor and hips");
+  assert.equal(zooms[0].scale, 3);
+  assert.match(errorsOf({ zooms: [{ at: 1, land: "sam:elbow", scale: 3, move: "push", purpose: "dive in on Sam's elbow" }] }), /a place on one/);
+});

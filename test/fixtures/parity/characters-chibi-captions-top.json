@@ -1,0 +1,107 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "lane": "motion",
+    "brand": {
+      "colors": {
+        "bg": "#2a1d2e",
+        "primary": "#e07a5f",
+        "accent": "#3f8f9c",
+        "ink": "#2a1d17",
+        "paper": "#fff6ec"
+      },
+      "fonts": {
+        "display": "anton",
+        "body": "space-grotesk",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 6,
+      "platform": "youtube-shorts"
+    },
+    "cast": {
+      "style": "chibi",
+      "characters": [
+        {
+          "id": "maya"
+        },
+        {
+          "id": "theo"
+        }
+      ]
+    },
+    "scenes": [
+      {
+        "id": "c",
+        "module": "cast-scene",
+        "start": 0,
+        "end": 6,
+        "params": {
+          "set": "sofa",
+          "backdrop": "room",
+          "cast": [
+            {
+              "id": "theo",
+              "pose": "scratch-ankle",
+              "expression": "focused",
+              "facing": "left",
+              "cues": [
+                {
+                  "at": 1.5,
+                  "pose": "scratch-sneak",
+                  "expression": "sheepish",
+                  "facing": "right"
+                },
+                {
+                  "at": 4,
+                  "pose": "sit",
+                  "expression": "happy"
+                }
+              ]
+            },
+            {
+              "id": "maya",
+              "pose": "arms-crossed",
+              "expression": "deadpan",
+              "facing": "left",
+              "cues": [
+                {
+                  "at": 2,
+                  "pose": "show-arm",
+                  "expression": "surprised"
+                },
+                {
+                  "at": 3.5,
+                  "pose": "scratch-arm",
+                  "expression": "sheepish"
+                },
+                {
+                  "at": 5,
+                  "pose": "laugh",
+                  "expression": "laughing"
+                }
+              ]
+            }
+          ],
+          "shot": "medium",
+          "together": true
+        }
+      }
+    ],
+    "title": "Character parity: chibi on the sofa with the captions at the top (shot medium: the pair framed low, the room above them)",
+    "overlays": [
+      {
+        "type": "captions",
+        "position": "top"
+      }
+    ]
+  },
+  "sceneId": "c",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

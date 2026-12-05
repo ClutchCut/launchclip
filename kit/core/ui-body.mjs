@@ -81,40 +81,35 @@ function uiSparkFace(x, y, r, a) {
 /**
  * skin-close: bare lower-leg skin filling the frame, a soft highlight top
  * left, one raised bite (r 90 at 540, 1150) and the spark at its centre.
- * dive {at, dur, x, y, k, w, h, dy, out}: the camera dives in from the bite
- * seen at (x, y) at size k: the shin round it (a band of skin w by h px, its
- * centre dy below the bite) widens until it fills the frame. With out: true
- * it runs back: the bite shrinks onto its place on the shin (x, y at k) over
- * the whole skin, then the skin melts away onto the scene beneath (no band:
- * a band wider than the leg would sit over the body). Without a dive it is the close-up.
+ * dive {at, dur, x, y, k, w, out}: the camera travels into the shin from the
+ * bite seen at (x, y) at size k: a soft-edged disc of skin the shin's width
+ * (w px) opens round the bite and grows, eased slow-fast-slow, until it fills
+ * the frame, while the bite grows on into the close-up (no box, no outline:
+ * the feathered edge melts into the shin under it). With out: true it is the
+ * same travel backwards, closing onto the bite's place on the shin.
+ * Without a dive it is the close-up.
  */
 function uiSkinClose(p, t) {
   const d = p.dive, B = [540, 1150];
   let e = 1;
   if (d) { e = uiInOut(uiP(t, d.at, d.dur)); if (d.out) e = 1 - e; }
   if (d && e <= 0.0005) return '';
-  // Out: the bite shrinks over the first 60% (e 1 → 0.4), the skin melts away after.
-  const melt = d && d.out ? uiClamp(e / 0.4) : 1, eb = d && d.out ? uiClamp((e - 0.4) / 0.6) : e;
-  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - eb * eb);
+  const s0 = d ? d.k : 1, s = Math.pow(s0, 1 - e * e);
   // A zoom about the fixed point F that carries the bite from (x, y) at s0 to B at 1.
   const F = d && s0 < 1 ? [(d.x - s0 * B[0]) / (1 - s0), (d.y - s0 * B[1]) / (1 - s0)] : B;
   const tx = (1 - s) * F[0], ty = (1 - s) * F[1], bx = tx + s * B[0], by = ty + s * B[1];
   let skin = '<rect x="-40000" y="-40000" width="81080" height="81920" fill="#f2a990"/><ellipse cx="290" cy="420" rx="760" ry="900" fill="url(#lcbSkinHi)"/>' + uiBiteMarks(B[0], B[1], 90, 1);
   skin = '<g transform="translate(' + uiN(tx) + ' ' + uiN(ty) + ') scale(' + s.toFixed(5) + ')">' + skin + '</g>';
-  let leg = '', defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]);
-  if (e < 1 && !d.out) {
-    // The shin itself, seen closer: a band of skin the shin's size (w, h, its centre dy below the bite) widening until it fills the frame.
-    // The shin fills the frame in the first 60% (the push), the bite grows on into the close-up after.
-    const g = Math.min(1, e / 0.6), w0 = d.w || 260 * s0, h0 = d.h || 900 * s0, w = w0 * Math.pow(2600 / w0, g), h = h0 * Math.pow(4400 / h0, g);
-    // It drifts to the frame's centre as it grows, so it covers the whole frame by the end of the push.
-    const cx = uiLerp(bx, 540, g), cy = uiLerp(by + (d.dy || 0), 960, g), rx = Math.min(w, h) * 0.3 * (1 - g);
-    const box = 'x="' + uiN(cx - w / 2) + '" y="' + uiN(cy - h / 2) + '" width="' + uiN(w) + '" height="' + uiN(h) + '" rx="' + uiN(rx) + '"';
-    const cid = 'lcbSkinLeg' + Math.round(d.x) + '_' + Math.round(d.y);
-    defs += '<clipPath id="' + cid + '"><rect ' + box + '/></clipPath>';
-    skin = '<g clip-path="url(#' + cid + ')">' + skin + '</g>';
-    leg = '<rect ' + box + ' fill="none" stroke="#3a2a2e" stroke-width="' + uiN(7 * Math.pow(w / w0, 0.5)) + '" opacity="' + uiN(1 - g) + '"/>';
+  let defs = '<defs>' + uiGrad('lcbSkinHi', '#f7c2ad 0 .95,#f7c2ad .55 .4,#f7c2ad 1 0', [0.5, 0.5, 0.5]);
+  if (e < 1) {
+    // The disc fills the frame over the first 70% of the travel (its solid core past every corner), drifting to the centre.
+    const g = Math.min(1, e / 0.7), r0 = (d.w || 260 * s0) * 0.7, r = r0 * Math.pow(1600 / r0, g);
+    const cx = uiLerp(bx, 540, g), cy = uiLerp(by, 960, g), id = 'lcbSkinDisc' + (d.out ? 'O' : 'I') + Math.round(d.x) + '_' + Math.round(d.y);
+    defs += '<radialGradient id="' + id + 'G"><stop offset="0" stop-color="#fff"/><stop offset=".74" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'
+      + '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="-40000" y="-40000" width="81080" height="81920"><circle cx="' + uiN(cx) + '" cy="' + uiN(cy) + '" r="' + uiN(r) + '" fill="url(#' + id + 'G)"/></mask>';
+    skin = '<g mask="url(#' + id + ')">' + skin + '</g>';
   }
-  return uiBodyDefs() + defs + '</defs><g opacity="' + uiN(d ? (d.out ? uiInOut(melt) : uiClamp(e / 0.04)) : 1) + '">' + skin + leg + uiSparkMarks(bx, by, s, t, 1) + '</g>';
+  return uiBodyDefs() + defs + '</defs><g opacity="' + uiN(d ? uiInOut(uiClamp(e / 0.12)) : 1) + '">' + skin + uiSparkMarks(bx, by, s, t, 1) + '</g>';
 }
 
 /** One staph cluster (a few golden balls, two dot eyes) at (x, y), size r. */
@@ -285,7 +280,7 @@ function uiSvgCanvas(id) {
 /**
  * itch-critter: the itch creature (body-paint.mjs lcItchCritter, the same
  * drawing as inside the body) on its path {path (k: 1 is 120 px across),
- * mood [{at, to}] (its mood from each time on), face (0–1, default 1)}.
+ * mood [{at, to}] (its mood from each time on), face (0–1, default 1), glow (its halo's strength, 0–1, default 1)}.
  * Full frame; the path places it.
  */
 function uiItchCritter(p, t) {
@@ -294,7 +289,7 @@ function uiItchCritter(p, t) {
   let mood = 'happy';
   for (const k of p.mood || []) if (t >= k.at) mood = k.to;
   const ctx = uiSvgCanvas('lcic');
-  lcItchCritter(ctx, at.x, at.y, 60 * at.k, mood, t, p.face === undefined ? 1 : p.face, 1);
+  lcItchCritter(ctx, at.x, at.y, 60 * at.k, mood, t, p.face === undefined ? 1 : p.face, 1, p.glow === undefined ? 1 : p.glow);
   return '<g opacity="' + uiN(at.a) + '">' + ctx.svg() + '</g>';
 }
 

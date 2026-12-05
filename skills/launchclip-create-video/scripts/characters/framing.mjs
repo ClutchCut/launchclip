@@ -14,7 +14,7 @@
 //
 // Imports only kit/core files.
 
-import {profileGeometry} from '../layout-check.mjs';
+import {captionBandAt, profileGeometry} from '../layout-check.mjs';
 
 export const SHOTS = Object.freeze(['wide', 'medium', 'close']);
 const RANK = Object.freeze({wide: 0, medium: 1, close: 2});
@@ -73,11 +73,12 @@ export function frameGuides(canvas) {
  *            (default: the safe zone)
  *   fit      a factor under 1 to shrink the shot (the fit loop's retries)
  *   shift    px to move each character across (the fit loop keeps a gesture inside the safe zone)
+ *   captions the story's caption position: top keeps the heads below the top band, not above the bottom one
  * → {shot, scale, floor, xs, zoom (scale over wide), top (head-top y), set:
  *    {x, y, scale} (the transform, origin 0 0, that carries the wide set's
  *    furniture into the shot)}
  */
-export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shift = null, together = false}) {
+export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shift = null, together = false, captions = 'auto'}) {
   const W = canvas.width, H = canvas.height;
   const s0 = actors[0].scale;
   // Wide: the set's own layout; `shift` moves a character across (fitShot's wideShift, a set with no furniture).
@@ -92,8 +93,11 @@ export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shi
   // Two heads never crowd: each face fits its share of the width.
   // Side by side (together): the heads may share the whole width, almost touching.
   s = Math.min(s, ((together && n > 1 ? 0.94 : HEAD_SHARE[shot]) * area.width) / n / headW) * fit;
-  const minTop = Math.max(safe.y, area.y) + H * 0.035;
-  const maxChin = band.y - H * 0.015;
+  // Captions at the top (the story's captions overlay, position top): the heads sit below that band and the faces
+  // may come down to the safe zone's foot, so the cast stands lower and fills the lower part of the frame.
+  const top = captions === 'top' ? captionBandAt(band, canvas, 'top') : null;
+  const minTop = Math.max(safe.y, area.y, top ? top.y + top.height : 0) + H * 0.035;
+  const maxChin = top ? safe.y + safe.height - H * 0.015 : band.y - H * 0.015;
   // Medium: the knees on the frame's bottom edge; close: the head a little
   // below the top of the safe zone, the chest running out of frame.
   let f1 = shot === 'medium' ? H + Math.max(...actors.map(a => a.marks.knee)) * s : minTop + H * 0.09 + T * s;

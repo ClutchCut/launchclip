@@ -19,9 +19,9 @@ test('the itch arts: a path is interpolated, the skin close-up is the ankle fram
   const dived = art['skin-close'].draw({dive: {at: 0, dur: 1, x: 300, y: 1500, k: 0.2}}, 1);
   assert.ok(dived.includes('r="90"') && dived.includes('cy="1150"'), 'a finished dive lands on the ankle frame');
   assert.equal(art['skin-close'].draw({dive: {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, out: true}}, 1), '', 'a finished pull-out leaves nothing');
-  // Mid-dive the shin band is widening: a clipped skin band, no soft blob stage.
-  const mid = art['skin-close'].draw({dive: {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, w: 60, h: 90, dy: 10}}, 0.3);
-  assert.ok(mid.includes('clipPath') && !mid.includes('NaN'), 'the shin band widens');
+  // Mid-dive a soft-edged disc of skin opens round the bite: a feathered mask, never a box or an outline.
+  const mid = art['skin-close'].draw({dive: {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, w: 60}}, 0.3);
+  assert.ok(mid.includes('<mask') && !mid.includes('clipPath') && !mid.includes('stroke="#3a2a2e"') && !mid.includes('NaN'), 'a feathered disc, no box');
   const spark = {path: [{at: 0, x: 500, y: 500, k: 1, a: 1}], face: 1};
   assert.ok(!art['itch-spark'].draw(spark, 0.5).includes('<path'));
   assert.ok(art['itch-spark'].draw(spark, 1.5).includes('<path'), 'a grin after face');
@@ -34,12 +34,18 @@ test('the scratch poses loop', () => {
   }
 });
 
-test('the pull-out never lays a band over the scene: the bite shrinks onto the shin, then the skin melts away', () => {
-  const draw = uiArtTable()['skin-close'].draw, dive = {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, w: 60, h: 90, dy: 10, out: true};
-  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) assert.ok(!draw({dive}, t).includes('clipPath'), `no band at ${t}`);
-  const late = draw({dive}, 0.7);
-  assert.ok(/cx="(299|300)\.\d+" cy="1499\.\d+"/.test(late), 'the spark sits on the bite\'s place on the shin');
-  assert.ok(Number(/<g opacity="([\d.]+)"/.exec(late)[1]) < 1, 'the skin is melting');
+test('the pull-out mirrors the dive: the same frames backwards, no box', () => {
+  const draw = uiArtTable()['skin-close'].draw, dive = {at: 0, dur: 1, x: 300, y: 1500, k: 0.2, w: 60};
+  const plain = svg => svg.replace(/lcbSkinDisc[IO]/g, 'lcbSkinDisc');
+  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const back = draw({dive: {...dive, out: true}}, t);
+    assert.ok(!back.includes('clipPath'), `no box at ${t}`);
+    // Spark marks pulse with time, so compare the skin and bite only.
+    const skin = svg => plain(svg).split('<circle cx').slice(0, 3).join('');
+    assert.equal(skin(back), skin(draw({dive}, 1 - t)), `out at ${t} is in at ${1 - t}`);
+  }
+  const late = draw({dive: {...dive, out: true}}, 0.9);
+  assert.ok(Number(/<g opacity="([\d.]+)"/.exec(late)[1]) < 1, 'the skin fades onto the shin at the end');
 });
 
 test('room light: the window sun glows at its path and breathes', () => {

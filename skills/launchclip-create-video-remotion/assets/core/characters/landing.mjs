@@ -24,9 +24,11 @@
 import {LAND, landingMinScale, landingScreen, landingState} from '../zooms.mjs';
 import {ACTING, stateJoints} from './acting.mjs';
 import {frameCast, frameGuides} from './framing.mjs';
+import {captionBandAt} from '../layout-check.mjs';
 import {worldFocus} from '../worlds/index.mjs';
 
 export const WORLD_POINTS = Object.freeze(['far', 'window', 'horizon', 'street', 'skyline']);
+export const BODY_POINTS = Object.freeze(['knees', 'feet']);
 const r2 = value => Math.round(value * 100) / 100;
 const round = (value, digits = 6) => { const f = 10 ** digits; return Math.round(value * f) / f + 0; };
 
@@ -39,6 +41,15 @@ const round = (value, digits = 6) => { const f = 10 ** digits; return Math.round
 export function landingSubject(model, name, t) {
   const c = model.content;
   const canvas = model.canvas;
+  // "<id>:knees" or "<id>:feet": a place on a character's body, not its face (a dive onto a shin, a close look at
+  // the feet): no face rules apply, so give it a scale.
+  if (typeof name === 'string' && name.includes(':')) {
+    const [who, part] = name.split(':'), actor = c.actors.find(one => one.id === who);
+    if (!actor || !BODY_POINTS.includes(part)) throw new Error(`names nothing in this scene: ${JSON.stringify(name)} (a body place is <character id>:${BODY_POINTS.join('|')})`);
+    const state = [...actor.states].reverse().find(one => one.time <= t + 1e-6) ?? actor.states[0];
+    const above = part === 'knees' ? actor.marks.knee : 0;
+    return {point: {x: actor.x + (state.x ?? 0), y: actor.floor - above * actor.scale}, head: null, shotScale: () => null, actor};
+  }
   const actor = c.actors.find(one => one.id === name);
   if (actor) {
     const state = [...actor.states].reverse().find(one => one.time <= t + 1e-6) ?? actor.states[0];
@@ -69,7 +80,7 @@ export function landingSubject(model, name, t) {
   const found = WORLD_POINTS.includes(name) ? focus[name] : focus.props.find(entry => entry.id === name);
   if (!found) throw new Error(`the ${world.kind} world has no ${name} to land on`);
   // A framed shot brings the world it draws closer by less than the set (catalog-characters.mjs castSceneView).
-  const kw = 1 + ((c.shot?.set?.scale ?? 1) - 1) * 0.35;
+  const kw = Math.max(1, 1 + ((c.shot?.set?.scale ?? 1) - 1) * 0.35);
   const W = canvas.width, H = canvas.height;
   return {point: {x: W / 2 + kw * ((found.x ?? W / 2) - W / 2), y: H / 2 + kw * (found.y - H / 2)}, head: null, shotScale: () => null};
 }
@@ -103,14 +114,17 @@ export function solveLanding(model, zoom, {until = null, cues = null} = {}) {
   else if (subject.head && H > W) s = Math.min(LAND.scale.max, Math.max(least, subject.shotScale('medium')));
   if (least > LAND.scale.max + 1e-6) throw new Error(`landing ${zoom.land} at ${JSON.stringify(zoom.screen ?? 'center')} needs a scale of ${r2(least)}, past the most (${LAND.scale.max}); pick a screen anchor on the subject's side of the frame`);
   if (s < least - 1e-6) throw new Error(`at ${r2(s)}× the view would leave the plate to put ${zoom.land} at ${JSON.stringify(zoom.screen ?? 'center')}: land at a scale of at least ${r2(least)} (a closer shot), or pick a screen anchor on the subject's side of the frame`);
-  const {safe, band} = frameGuides(canvas);
+  const guides = frameGuides(canvas), safe = guides.safe;
+  // With the captions at the top the crown stays under that band and the chin may come down to the safe zone's foot.
+  const top = model.content.shot?.captions === 'top' ? captionBandAt(guides.band, canvas, 'top') : null;
+  const band = top ? {y: safe.y + safe.height} : guides.band, ceiling = top ? top.y + top.height : safe.y;
   // Why a face (head: {x, width, top, chin}) breaks the frame with the camera at `state`, or null.
   const misfit = (head, state) => {
     const screen = (x, y) => ({x: W / 2 + state.s * (x - state.x), y: H / 2 + state.s * (y - state.y)});
-    const top = screen(head.x, head.top), chin = screen(head.x + head.width, head.chin), tol = 0.5;
-    if (top.y < safe.y - tol) return `puts the crown at y ${r2(top.y)}, above the safe zone (${r2(safe.y)}): land the face lower on screen or frame it wider`;
-    if (chin.y > band.y + tol) return `puts the chin at y ${r2(chin.y)}, inside the caption band (from ${r2(band.y)}): land the face higher on screen or frame it wider`;
-    if (top.x < safe.x - tol || chin.x > safe.x + safe.width + tol) return `puts the head (x ${r2(top.x)}–${r2(chin.x)}) past the safe zone's sides (${r2(safe.x)}–${r2(safe.x + safe.width)}): pick a screen anchor nearer the middle or frame it wider`;
+    const crown = screen(head.x, head.top), chin = screen(head.x + head.width, head.chin), tol = 0.5;
+    if (crown.y < ceiling - tol) return `puts the crown at y ${r2(crown.y)}, above ${top ? 'the caption band' : 'the safe zone'} (${r2(ceiling)}): land the face lower on screen or frame it wider`;
+    if (chin.y > band.y + tol) return `puts the chin at y ${r2(chin.y)}, inside ${top ? 'the bottom of the safe zone' : 'the caption band'} (from ${r2(band.y)}): land the face higher on screen or frame it wider`;
+    if (crown.x < safe.x - tol || chin.x > safe.x + safe.width + tol) return `puts the head (x ${r2(crown.x)}–${r2(chin.x)}) past the safe zone's sides (${r2(safe.x)}–${r2(safe.x + safe.width)}): pick a screen anchor nearer the middle or frame it wider`;
     return null;
   };
   const landing = landingState(subject.point, target, s, canvas);

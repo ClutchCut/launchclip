@@ -713,8 +713,10 @@ function lcBLoop(ctx, G, plan, t) {
  * happy, trudge, startled, eager, sleep, peek, delight; t is seconds (it
  * drives the wiggle, the feet and the extras).
  */
-function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
+function lcItchCritter(ctx, x, y, r, mood, t, face, level, glow) {
   if (face === undefined) face = 1;
+  // glow: its halo's strength (1 the full spark glow; less where it passes close to a face).
+  if (glow === undefined) glow = 1;
   if (level === undefined) level = 1;
   const beat = ((t % 1.4) + 1.4) % 1.4;
   let p = 0;
@@ -728,7 +730,7 @@ function lcItchCritter(ctx, x, y, r, mood, t, face, level) {
   const body = mix(mix('#ff4b3e', '#7c3a52', dim * 0.75), '#ff7d5c', lift * 0.6), shade = mix(mix('#d8332c', '#5a2a40', dim * 0.75), '#ef5a3f', lift * 0.5);
   const gr = r * (40 / 14) * (1 + 0.15 * lift) * (0.35 + 0.65 * Math.max(0.15, Math.min(1, level)));
   const g = ctx.createRadialGradient(x, y, r * 0.4, x, y, gr);
-  g.addColorStop(0, 'rgba(255,210,196,' + (0.95 * Math.max(0.2, Math.min(1, level))) + ')'); g.addColorStop(1, 'rgba(255,210,196,0)');
+  g.addColorStop(0, 'rgba(255,210,196,' + (0.95 * glow * Math.max(0.2, Math.min(1, level))) + ')'); g.addColorStop(1, 'rgba(255,210,196,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, Math.PI * 2); ctx.fill();
   ctx.save(); ctx.translate(x, y - bob);
   if (face > 0.01) {
