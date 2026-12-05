@@ -151,13 +151,13 @@ test("each camera shot lands within a second of its own time and the camera neve
 
 const CINEMA = {
   finish: "cinematic", devices: [{ id: "a", form: "laptop", sticker: "A-100" }, { id: "b", form: "laptop", x: 2.9, z: 0, sticker: "B-200" }],
-  roads: [{ id: "slow", lanes: 4 }, { id: "fast", lanes: 12 }, { id: "out", lanes: 4, from: "a", at: 9 }],
-  camera: [{ at: 0 }, { at: 3, on: "b.sticker" }, { at: 5, on: "city", travel: 1, through: "b" }, { at: 8, on: "fast", ride: 12 }, { at: 11, on: "wide", travel: 1, through: "b" }]
+  lanes: [{ id: "slow", count: 4 }, { id: "fast", count: 12 }, { id: "out", count: 4, from: "a", at: 9 }],
+  camera: [{ at: 0 }, { at: 3, on: "b.sticker" }, { at: 5, on: "shop", travel: 1, through: "b" }, { at: 8, on: "fast", ride: 12 }, { at: 11, on: "wide", travel: 1, through: "b" }]
 };
 
 test("the cinematic camera lands each shot on its time and dives through a door with no jump", () => {
   const plan = resolve(CINEMA).content.paint["world-world"], door = plan.camera[2].door;
-  // Everything in the city's scale: a path that jumps nowhere is a dive with no cut.
+  // Everything in the shop's scale: a path that jumps nowhere is a dive with no cut.
   const seen = t => { const view = worldShotCamera(plan, t), eye = view.eye ?? view; return { ...view, eye }; };
   assert.ok(seen(4.1).through && !seen(4.1).inside, "still outside, looking through the door");
   assert.equal(seen(5).inside, true);
@@ -170,15 +170,15 @@ test("the cinematic camera lands each shot on its time and dives through a door 
     if (a.inside !== b.inside) { crossings++; assert.ok(Math.abs(a.pos[1] - door.pos[1]) < 0.12, "it crosses at the door"); }
   }
   assert.equal(crossings, 1);
-  assert.throws(() => resolve({ ...CINEMA, camera: [{ at: 0 }, { at: 3, on: "city" }] }), /name the laptop it goes through/);
-  assert.throws(() => resolve({ devices: [{ id: "a" }], roads: [{ id: "r", lanes: 2 }] }), /needs finish "cinematic"/);
+  assert.throws(() => resolve({ ...CINEMA, camera: [{ at: 0 }, { at: 3, on: "shop" }] }), /name the laptop it goes through/);
+  assert.throws(() => resolve({ devices: [{ id: "a" }], lanes: [{ id: "r", count: 2 }] }), /needs finish "cinematic"/);
 });
 
-test("traffic's distance is the integral of its speed, and city roads never overlap", () => {
+test("a lane's flow is the integral of its speed, and groups of checkouts never overlap", () => {
   const speed = [{ t: 0, v: 10 }, { t: 2, v: 30 }];
   let sum = 0;
   for (let i = 0; i < 4000; i++) { const t = i / 1000; sum += 0.001 * (t < 2 ? 10 : 10 + 20 * Math.min(1, (t - 2) / 0.7)); }
   assert.ok(Math.abs(worldDriven(speed, 4) - sum) < 0.05);
-  const [slow, fast] = resolve(CINEMA).content.paint["world-world"].roads;
-  assert.ok(fast.pos[0] - slow.pos[0] > (4 + 12) * 0.8 / 2);
+  const [slow, fast] = resolve(CINEMA).content.paint["world-world"].lanes;
+  assert.ok(fast.pos[0] - slow.pos[0] > (4 + 12) * 1.5 / 2);
 });

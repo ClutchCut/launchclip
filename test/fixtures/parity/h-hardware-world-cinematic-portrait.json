@@ -84,35 +84,6 @@
               "tone": "primary"
             }
           ],
-          "roads": [
-            {
-              "id": "slow",
-              "lanes": 2,
-              "at": 0,
-              "lanesAt": 0.2,
-              "tone": "accent"
-            },
-            {
-              "id": "fast",
-              "lanes": 5,
-              "at": 0,
-              "lanesAt": 0.2,
-              "tone": "primary"
-            }
-          ],
-          "city": {
-            "depots": [
-              {
-                "id": "store",
-                "road": "slow",
-                "shelves": 6,
-                "at": 1
-              }
-            ],
-            "town": {
-              "at": 1
-            }
-          },
           "camera": [
             {
               "at": 0,
@@ -126,11 +97,36 @@
             },
             {
               "at": 3,
-              "on": "city",
+              "on": "shop",
               "travel": 0.8,
-              "through": "b"
+              "through": "b",
+              "distance": 20
             }
-          ]
+          ],
+          "lanes": [
+            {
+              "id": "slow",
+              "count": 2,
+              "opens": 0.2,
+              "tone": "accent"
+            },
+            {
+              "id": "fast",
+              "count": 5,
+              "opens": 0.2,
+              "tone": "primary"
+            }
+          ],
+          "shop": {
+            "lists": [
+              {
+                "id": "codes",
+                "lanes": "slow",
+                "rows": 6,
+                "at": 1
+              }
+            ]
+          }
         }
       }
     ]

@@ -468,19 +468,19 @@ function lwLaptop(THREE, g, dv, font, mono) {
   return {hinge, face, sticker, ctx: sc.getContext('2d'), tex, key: null};
 }
 
-/** The laptop's screen at t: its value counting up over a progress bar, or (with a road) a glowing way in. */
+/** The laptop's screen at t: its value counting up over a progress bar, or (with lanes pouring out) a glowing way in. */
 function lwDrawScreen(ctx, dv, t, font, mono) {
-  const s = dv.screen, u = s.to === undefined ? 0 : lwSpan(t, s.at, s.dur), text = s.to === undefined ? (s.text || '') : lwNumber((s.to) * u);
-  const road = s.road === undefined ? 0 : lwOut(lwSpan(t, s.road, 0.5)), on = lwSpan(t, dv.at + 0.35, 0.3), key = `${text}|${Math.round(road * 12)}|${Math.round(on * 10)}`;
+  const s = dv.screen, u = s.to === undefined ? 0 : lwSpan(t, s.at, s.dur), text = s.to === undefined ? (s.text || '') : lwNumber(s.to * u) + (s.suffix || '');
+  const way = s.pour === undefined ? 0 : lwOut(lwSpan(t, s.pour, 0.5)), on = lwSpan(t, dv.at + 0.35, 0.3), key = `${text}|${Math.round(way * 12)}|${Math.round(on * 10)}`;
   if (dv.key === key) return key;
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#04060a'; ctx.fillRect(0, 0, 1024, 640);
   ctx.globalAlpha = on;
   const g = ctx.createRadialGradient(512, 640, 30, 512, 640, 900);
-  g.addColorStop(0, lwRgba(s.glow, 0.5 + 0.5 * road)); g.addColorStop(0.55 + 0.2 * road, lwRgba(s.glow, 0.12 + 0.2 * road)); g.addColorStop(1, lwRgba(s.glow, 0.03));
+  g.addColorStop(0, lwRgba(s.glow, 0.5 + 0.5 * way)); g.addColorStop(0.55 + 0.2 * way, lwRgba(s.glow, 0.12 + 0.2 * way)); g.addColorStop(1, lwRgba(s.glow, 0.03));
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 640);
-  if (road < 1) {
-    ctx.globalAlpha = on * (1 - road);
+  if (way < 1) {
+    ctx.globalAlpha = on * (1 - way);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff'; ctx.font = `800 ${text.length > 5 ? 250 : 280}px ${font}`; ctx.fillText(text, 512, 290, 920);
     if (s.label) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 50px ${mono}`; ctx.fillText(s.label, 512, 90, 900); }
@@ -493,10 +493,10 @@ function lwDrawScreen(ctx, dv, t, font, mono) {
   return key;
 }
 
-/** A road's height s units along it: it can start on top of something (rise) and run down to the floor. */
-function lwRoadY(rd, s) { return 0.05 + rd.rise * (1 - lwInOut(lwSpan(s, rd.hold, 5))); }
+/** A lane's height s units along it: it starts on top of something (rise) and runs down to the floor. */
+function lwLaneY(rd, s) { return 0.05 + rd.rise * (1 - lwInOut(lwSpan(s, rd.hold, 5))); }
 
-/** How far traffic has driven by t, from speed changes [{t, v}]; each change takes 0.7 s. */
+/** How far a lane's flow has come by t, from speed changes [{t, v}]; each change takes 0.7 s. */
 function lwDriven(speed, t) {
   let d = 0, last = 0;
   for (const k of speed) {
@@ -508,11 +508,11 @@ function lwDriven(speed, t) {
   return d;
 }
 
-/** A flat strip following the road, from x0 to x1 across it; v runs along it. */
+/** A flat strip following a lane, from x0 to x1 across it; v runs along it. */
 function lwStrip(THREE, rd, x0, x1, lift, repeat) {
   const n = 120, pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4), index = [];
   for (let i = 0; i <= n; i++) {
-    const s = Math.pow(i / n, 1.5) * rd.length, y = lwRoadY(rd, s) + lift;
+    const s = Math.pow(i / n, 1.5) * rd.length, y = lwLaneY(rd, s) + lift;
     pos.set([x0, y, -s, x1, y, -s], i * 6); uv.set([0, (s / rd.length) * repeat, 1, (s / rd.length) * repeat], i * 4);
     if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
@@ -523,180 +523,203 @@ function lwStrip(THREE, rd, x0, x1, lift, repeat) {
 }
 
 /**
- * Roads: lanes that switch on one by one and carry traffic. A road belongs to
- * the city, or pours out of a laptop's screen toward the viewer. Returns an
- * update(t, dark) that places every car.
+ * Lanes pouring out of a laptop's screen toward the viewer: moving belts of
+ * goods that run over the keyboard and down to the floor.
  */
-function lwRoads(THREE, parent, roads) {
-  const glow = (w, h, draw) => { const c = lwCanvas(w, h); draw(c.getContext('2d')); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex; };
-  const lane = glow(64, 4, x => { const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, '#000'); g.addColorStop(0.5, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 4); });
-  // A light streak: thin and hot at the car, fading to nothing behind it.
-  const streak = glow(32, 256, x => { const d = x.createImageData(32, 256); for (let j = 0; j < 256; j++) for (let i = 0; i < 32; i++) { const a = Math.pow(j / 255, 2.2) * Math.exp(-Math.pow((i - 15.5) / 6, 2)) * 255, k = (j * 32 + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = a; d.data[k + 3] = 255; } x.putImageData(d, 0, 0); });
-  const beam = glow(64, 128, x => { const d = x.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const v = j / 127, a = Math.pow(v, 1.6) * Math.min(1, (1 - v) * 12) * Math.exp(-Math.pow((i - 31.5) / (9 + 20 * (1 - v)), 2)) * 255, k = (j * 64 + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = a; d.data[k + 3] = 255; } x.putImageData(d, 0, 0); });
-  const dash = glow(4, 64, x => { x.clearRect(0, 0, 4, 64); x.fillStyle = '#fff'; x.fillRect(0, 0, 4, 22); });
-  dash.wrapT = THREE.RepeatWrapping;
-  const add = (o) => new THREE.MeshBasicMaterial({transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, ...o});
-  const D = new THREE.Object3D(), white = new THREE.Color(0xffffff), W = 0.8;
-  const built = roads.map((rd) => {
-    const g = new THREE.Group(), tone = new THREE.Color(rd.color), half = rd.lanes * W / 2;
-    g.position.fromArray(rd.pos); g.rotation.y = rd.turn ? Math.PI : 0; g.scale.setScalar(rd.scale); parent.add(g);
-    const deck = new THREE.Mesh(lwStrip(THREE, rd, -half - 0.3, half + 0.3, 0, 1), new THREE.MeshStandardMaterial({color: 0x0a0d12, roughness: 0.42, metalness: 0.35, side: THREE.DoubleSide}));
-    const edges = [-1, 1].map(s => new THREE.Mesh(lwStrip(THREE, rd, s * (half + 0.16) - 0.045, s * (half + 0.16) + 0.045, 0.02, 1), new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(1.5), side: THREE.DoubleSide})));
-    const lanes = [], lines = [];
-    for (let k = 0; k < rd.lanes; k++) {
-      const x = (k + 0.5) * W - half;
-      lanes.push(new THREE.Mesh(lwStrip(THREE, rd, x - W * 0.5, x + W * 0.5, 0.01, 1), add({map: lane, color: tone})));
-      if (k) lines.push(new THREE.Mesh(lwStrip(THREE, rd, x - W / 2 - 0.022, x - W / 2 + 0.022, 0.015, rd.length / 3), new THREE.MeshBasicMaterial({map: dash, color: 0x9aa4b2, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide})));
-    }
-    g.add(deck, ...edges, ...lanes, ...lines);
-    const per = Math.round(rd.length / 5.2), n = per * rd.lanes, inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; g.add(m); return m; };
-    const flat = (w, l, shift) => { const p = new THREE.PlaneGeometry(w, l); p.rotateX(-Math.PI / 2); p.translate(0, 0, shift); return p; };
-    const cars = {
-      body: inst(lwRoundedBox(THREE, 0.42, 0.15, 0.98, 0.06), new THREE.MeshPhysicalMaterial({color: tone.clone().lerp(white, 0.25).multiplyScalar(0.55), metalness: 0.5, roughness: 0.28, clearcoat: 0.8})),
-      cabin: inst(lwRoundedBox(THREE, 0.34, 0.13, 0.5, 0.06), new THREE.MeshStandardMaterial({color: 0x05070a, metalness: 0.8, roughness: 0.12})),
-      tail: inst(new THREE.BoxGeometry(0.36, 0.022, 0.02), new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(2.2)})),
-      head: inst(new THREE.BoxGeometry(0.34, 0.03, 0.02), new THREE.MeshBasicMaterial({color: tone.clone().lerp(white, 0.7).multiplyScalar(2.6)})),
-      beam: inst(flat(0.7, 3, -1.5), add({map: beam, color: tone.clone().lerp(white, 0.45), opacity: 0.42})),
-      streak: inst(flat(0.3, 1, 0.5), add({map: streak, color: tone.clone().multiplyScalar(1.1), opacity: 0.8}))
-    };
-    // The plane's v runs toward −z: the streak is hottest at the car, the beam at the bumper.
-    // Gates: frames of light over the road that spring up one after another, so speed has something to rush past.
-    const gates = rd.gates === undefined ? [] : Array.from({length: Math.floor(rd.length / 8)}, (_, i) => {
-      const f = new THREE.Group(), mat = new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(i % 4 ? 0.7 : 1.7)}), H = 4.6;
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, 0.1), mat); p.position.set(s * (half + 0.5), H / 2, 0); f.add(p); }
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 1.1, 0.1, 0.1), mat); bar.position.y = H; f.add(bar);
-      f.position.z = -(i + 1) * 8; g.add(f);
-      return f;
+function lwBelts(THREE, scene, lanes) {
+  const D = new THREE.Object3D(), K = new THREE.Color(), white = new THREE.Color(0xffffff);
+  const built = lanes.map((ln) => {
+    const g = new THREE.Group(), tone = new THREE.Color(ln.color), W = 0.8, half = ln.count * W / 2;
+    g.position.fromArray(ln.pos); g.rotation.y = Math.PI; g.scale.setScalar(ln.scale); scene.add(g);
+    const belts = Array.from({length: ln.count}, (_, k) => {
+      const x = (k + 0.5) * W - half, rib = lwCanvas(4, 64), c = rib.getContext('2d');
+      c.fillStyle = '#10141b'; c.fillRect(0, 0, 4, 64); c.fillStyle = '#2b3442'; c.fillRect(0, 0, 4, 5);
+      const map = new THREE.CanvasTexture(rib); map.colorSpace = THREE.SRGBColorSpace; map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+      const m = new THREE.Mesh(lwStrip(THREE, ln, x - W * 0.43, x + W * 0.43, 0.02, ln.length * 1.4), new THREE.MeshStandardMaterial({map, emissive: tone, emissiveIntensity: 0, roughness: 0.5, side: THREE.DoubleSide}));
+      const e = [-1, 1].map(s => new THREE.Mesh(lwStrip(THREE, ln, x + s * W * 0.45 - 0.025, x + s * W * 0.45 + 0.025, 0.05, 1), new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(1.4), side: THREE.DoubleSide})));
+      g.add(m, ...e);
+      return {m, e, map};
     });
-    return {rd, g, edges, lanes, lines, cars, gates, per, n};
+    const per = Math.round(ln.length / 1.5), n = per * ln.count, goods = new THREE.InstancedMesh(lwRoundedBox(THREE, 0.42, 0.42, 0.42, 0.06), new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.4, clearcoat: 0.5}), n);
+    for (let i = 0; i < n; i++) goods.setColorAt(i, K.copy(tone).lerp(white, 0.75 * lwHash(i, 3)).multiplyScalar(0.55 + 0.45 * lwHash(i, 4)));
+    goods.frustumCulled = false; g.add(goods);
+    return {ln, g, belts, goods, per, n, half, W};
   });
-  return (t, dark) => {
-    for (const {rd, g, edges, lanes, lines, cars, gates, per, n} of built) {
-      const laid = lwOut(lwSpan(t, rd.at, 0.9)), seg = v => Math.floor(120 * v) * 6, left = rd.out === undefined ? 0 : lwSpan(t, rd.out + 0.6, 2), lit = dark * (1 - 0.6 * left);
-      g.visible = laid > 0;
+  return (t) => {
+    for (const {ln, g, belts, goods, per, n, half, W} of built) {
+      g.visible = t >= ln.at;
       if (!g.visible) continue;
-      for (const e of edges) { e.geometry.setDrawRange(0, seg(laid)); e.material.color.set(rd.color).multiplyScalar(1.5 * lit); }
-      for (const l of lines) { l.geometry.setDrawRange(0, seg(laid)); l.material.opacity = 0.55 * lit; }
-      lanes.forEach((m, k) => {
-        const since = t - rd.lanesAt - k * rd.step, u = lwSpan(since, 0, 0.45);
-        m.visible = since > 0;
-        m.geometry.setDrawRange(0, seg(lwOut(u)));
-        m.material.opacity = (0.13 + 0.75 * Math.exp(-3.2 * Math.max(0, since))) * lit;
+      const run = lwDriven(ln.speed, t) * 0.5;
+      belts.forEach(({m, e, map}, k) => {
+        const u = lwOut(lwSpan(t, ln.opens + k * ln.step, 0.5)), seg = Math.floor(120 * u) * 6;
+        for (const x of [m, ...e]) x.geometry.setDrawRange(0, seg);
+        m.material.emissiveIntensity = 0.04 + 0.5 * Math.exp(-4 * Math.max(0, t - ln.opens - k * ln.step));
+        map.offset.y = -run * 1.4 % 1;
       });
-      gates.forEach((f, i) => { const u = lwBack(lwSpan(t, rd.gates + i * 0.04, 0.3)) * (rd.gatesOut === undefined ? 1 : 1 - lwInOut(lwSpan(t, rd.gatesOut, 0.3))); f.visible = u > 0.01 && dark > 0.05; f.scale.y = Math.max(0.001, u); });
-      const L = rd.length, now = lwDriven(rd.speed, t), began = lwDriven(rd.speed, rd.cars), ended = rd.out === undefined ? null : lwDriven(rd.speed, rd.out);
-      const speed = (lwDriven(rd.speed, t + 0.02) - lwDriven(rd.speed, t - 0.02)) / 0.04, trail = Math.min(9, 0.6 + speed * 0.14);
       for (let i = 0; i < n; i++) {
-        const k = i % rd.lanes, j = Math.floor(i / rd.lanes), v = 0.86 + 0.28 * lwHash(k, rd.lanes + 3), start = ((j + 0.75 * lwHash(i, 5)) / per) * L;
-        const q = start + (now - began) * v, s = ((q % L) + L) % L;
-        // Traffic pours in from the near end once it starts, and after out nobody new turns up.
-        const shown = t >= rd.cars && (rd.full || q >= L) && (ended === null || Math.floor(q / L) <= Math.floor((start + (ended - began) * v) / L)) && s < L * 0.995;
-        const y = lwRoadY(rd, s), slope = Math.atan2(lwRoadY(rd, s + 0.4) - y, 0.4), x = (k + 0.5 - rd.lanes / 2) * W;
-        const near = Math.min(1, s / 1.2);
-        for (const name in cars) {
-          D.scale.setScalar(shown ? Math.max(0.001, near) : 0);
-          D.position.set(x, y + (name === 'body' ? 0.05 : name === 'cabin' ? 0.17 : name === 'tail' || name === 'head' ? 0.14 : 0.035), -s);
-          D.rotation.set(slope, 0, 0);
-          if (name === 'tail') D.position.z += 0.5; else if (name === 'head' || name === 'beam') D.position.z -= 0.5; else if (name === 'cabin') D.position.z += 0.06;
-          else if (name === 'streak') { D.position.z += 0.45; D.position.y += 0.08; D.scale.z *= Math.min(trail, s + 0.1); }
-          D.updateMatrix(); cars[name].setMatrixAt(i, D.matrix);
-        }
+        const k = i % ln.count, start = ((Math.floor(i / ln.count) + 0.6 * lwHash(i, 5)) / per) * ln.length, q = start + run - lwDriven(ln.speed, ln.opens) * 0.5, s = ((q % ln.length) + ln.length) % ln.length, y = lwLaneY(ln, s);
+        // Goods come out of the screen once the lane is open; nothing is on the belt before.
+        D.scale.setScalar(t >= ln.opens + k * ln.step && q >= ln.length * 0.0 && s < (run - lwDriven(ln.speed, ln.opens + k * ln.step) * 0.5) + 0.01 ? Math.min(1, s + 0.2) : 0);
+        D.scale.y *= 0.5 + 0.8 * lwHash(i, 6);
+        D.position.set((k + 0.5) * W - half + 0.08 * (lwHash(i, 7) - 0.5), y + 0.03, -s); D.rotation.set(Math.atan2(lwLaneY(ln, s + 0.4) - y, 0.4), lwHash(i, 8) - 0.5, 0);
+        D.updateMatrix(); goods.setMatrixAt(i, D.matrix);
       }
-      for (const name in cars) cars[name].instanceMatrix.needsUpdate = true;
+      goods.instanceMatrix.needsUpdate = true;
     }
   };
 }
 
+/** One colour-in-the-round person: a lathed body and a head, drawn as instances. */
+function lwPeople(THREE, parent, n) {
+  const pts = [[0, 0], [0.15, 0], [0.16, 0.06], [0.13, 0.5], [0.2, 0.78], [0.21, 0.98], [0.15, 1.1], [0.06, 1.15], [0, 1.16]].map(p => new THREE.Vector2(...p));
+  const body = new THREE.InstancedMesh(new THREE.LatheGeometry(pts, 20), new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.7}), n), head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, 18, 14), new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.6}), n);
+  const K = new THREE.Color();
+  for (let i = 0; i < n; i++) { body.setColorAt(i, K.set(['#5b6b82', '#7d4f4a', '#55705a', '#8a7a5c', '#3f4757', '#8f97a3', '#6a5278'][Math.floor(lwHash(i, 1) * 7)]).multiplyScalar(0.6 + 0.6 * lwHash(i, 3))); head.setColorAt(i, K.set(['#e8b990', '#c98f63', '#8d5a3b', '#f0cba8', '#6b4430'][Math.floor(lwHash(i, 4) * 5)])); }
+  body.frustumCulled = head.frustumCulled = false; parent.add(body, head);
+  const D = new THREE.Object3D();
+  return {body, head, put: (i, x, z, scale, walk) => {
+    // A walker bobs and leans a little from side to side.
+    D.rotation.set(0, 0, 0.05 * Math.sin(walk * 9)); D.scale.setScalar(Math.max(0, scale)); D.position.set(x, 0.03 * Math.abs(Math.sin(walk * 9)), z); D.updateMatrix(); body.setMatrixAt(i, D.matrix);
+    D.position.y += 1.27 * scale; D.updateMatrix(); head.setMatrixAt(i, D.matrix);
+  }, done: () => { body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true; }};
+}
+
 /**
- * The city inside a device: a night town built from circuits. Chips and
- * capacitors for buildings, traces for streets, the story's roads running
- * through it, depots (shelves that fill) beside them and a town at the far end.
+ * The shop inside a device: groups of checkouts that open one by one, goods
+ * moving on their belts, queues moving up as people are served, code lists by
+ * the tills, and long aisles behind that someone may have to walk to.
  */
-function lwCity(THREE, scene, plan) {
-  const city = plan.city, g = new THREE.Group();
-  g.position.fromArray(city.origin); scene.add(g);
-  const tex = (w, h, draw, rep) => { const c = lwCanvas(w, h); draw(c.getContext('2d'), w, h); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; if (rep) { m.wrapS = m.wrapT = THREE.RepeatWrapping; m.repeat.set(rep, rep); } return m; };
-  const cool = plan.glow, warm = city.warm;
-  // The ground: the world's grid, with circuit traces etched into it.
-  const ground = tex(1024, 1024, (x, w) => {
-    x.fillStyle = '#000'; x.fillRect(0, 0, w, w);
-    x.strokeStyle = lwRgba(cool, 0.1); x.lineWidth = 2;
-    for (let i = 0; i <= 16; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, w); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); }
-    for (let i = 0; i < 46; i++) {
-      const col = lwHash(i, 2) < 0.75 ? cool : warm, gx = Math.round(lwHash(i, 3) * 64) * 16, gy = Math.round(lwHash(i, 4) * 64) * 16, a = (2 + Math.round(lwHash(i, 5) * 14)) * 16, b = (1 + Math.round(lwHash(i, 6) * 5)) * 16, s = lwHash(i, 7) < 0.5 ? 1 : -1;
-      x.strokeStyle = lwRgba(col, 0.35 + 0.4 * lwHash(i, 8)); x.fillStyle = x.strokeStyle; x.lineWidth = 4;
-      x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx, gy + a); x.lineTo(gx + s * b, gy + a + b); x.lineTo(gx + s * b, gy + 2 * a + b); x.stroke();
-      for (const [px, py] of [[gx, gy], [gx + s * b, gy + 2 * a + b]]) { x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill(); }
-    }
-  }, 12);
-  const groundMat = new THREE.MeshStandardMaterial({color: 0x05080c, roughness: 0.55, metalness: 0.4, emissiveMap: ground, emissive: 0xffffff, emissiveIntensity: 0.9});
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), groundMat);
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.02, -70); g.add(floor);
+function lwShop(THREE, scene, plan) {
+  const shop = plan.shop, g = new THREE.Group(), D = new THREE.Object3D(), K = new THREE.Color(), white = new THREE.Color(0xffffff), W = shop.pitch, Q = 13;
+  g.position.fromArray(shop.origin); scene.add(g);
+  const tex = (w, h, draw) => { const c = lwCanvas(w, h); draw(c.getContext('2d')); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; return m; };
+  const inst = (geo, mat, n, to = g) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; to.add(m); return m; };
+  const tile = tex(512, 512, x => { x.fillStyle = '#05070a'; x.fillRect(0, 0, 512, 512); x.fillStyle = plan.grid; for (let i = 0; i < 4; i++) { x.fillRect(i * 128, 0, 3, 512); x.fillRect(0, i * 128, 512, 3); } x.fillStyle = plan.gridMajor; x.fillRect(0, 0, 6, 512); x.fillRect(0, 0, 512, 6); });
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.repeat.set(50, 50);
+  const floorMat = new THREE.MeshStandardMaterial({color: 0x10151c, roughness: 0.32, metalness: 0.25, emissiveMap: tile, emissive: 0xffffff, emissiveIntensity: 0.5});
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), floorMat);
+  floor.rotation.x = -Math.PI / 2; floor.position.z = -60; g.add(floor);
 
-  // Buildings. The lit face of each is a second, additive box in its own colour, so a block can go dark by itself.
-  const side = tex(128, 128, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 128, 128); for (let r = 0; r < 9; r++) for (let k = 0; k < 12; k++) { x.fillStyle = `rgba(255,255,255,${lwHash(r, k + 20) < 0.5 ? 0.04 : 0.3 + 0.7 * lwHash(k, r)})`; x.fillRect(6 + k * 10, 8 + r * 13, 6, 4); } });
-  const roof = tex(128, 128, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 3; x.strokeRect(5, 5, 118, 118); x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,0.4)'; x.strokeRect(40, 40, 48, 48); for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(44 + i * 8, 40); x.lineTo(44 + i * 8, 14); x.moveTo(44 + i * 8, 88); x.lineTo(44 + i * 8, 114); x.moveTo(40, 44 + i * 8); x.lineTo(14, 44 + i * 8); x.moveTo(88, 44 + i * 8); x.lineTo(114, 44 + i * 8); x.stroke(); } });
-  const blocks = [];
-  const clear = (x, z, w, d) => !city.keep.some(k => Math.abs(x - k[0]) < (w + k[2]) / 2 && Math.abs(z - k[1]) < (d + k[3]) / 2);
-  for (let i = 0; blocks.length < 420 && i < 1400; i++) {
-    const w = 1.2 + 2.4 * lwHash(i, 12), d = 1.2 + 3 * lwHash(i, 13), x = (lwHash(i, 14) - 0.5) * 74, z = 14 - lwHash(i, 16) * 150;
-    if (!clear(x, z, w + 0.5, d + 0.5) || blocks.some(b => Math.abs(b.x - x) < (b.w + w) / 2 + 0.25 && Math.abs(b.z - z) < (b.d + d) / 2 + 0.25)) continue;
-    const far = Math.max(0, Math.min(1, (Math.abs(x) - 7) / 20));
-    blocks.push({x, z, w, d, h: 0.35 + Math.pow(lwHash(i, 15), 2.2) * (2 + 9 * far), warm: lwHash(i, 17) < 0.14, k: 0.35 + 0.65 * lwHash(i, 18), off: lwHash(i, 19)});
-  }
-  // The town at the end of the road: tall, warm and close together.
-  const town = [];
-  if (city.town) for (let i = 0; i < 110; i++) { const x = (lwHash(i, 32) + lwHash(i, 33) - 1) * 46, h = 3 + 17 * Math.pow(lwHash(i, 34), 1.5) * Math.exp(-Math.pow(x / 20, 2)); town.push({x, z: -city.length - 4 - 16 * lwHash(i, 35), w: 1.4 + 1.8 * lwHash(i, 36), d: 2, h, warm: lwHash(i, 37) < 0.85, k: 0.9, off: 0.97, town: true}); }
-  const all = [...blocks, ...town], D = new THREE.Object3D(), K = new THREE.Color();
-  const solid = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({color: 0x10161f, metalness: 0.55, roughness: 0.36}), all.length);
-  const wall = new THREE.MeshBasicMaterial({map: side, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}), top = new THREE.MeshBasicMaterial({map: roof, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false});
-  const shell = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), [wall, wall, top, top, wall, wall], all.length);
-  all.forEach((b, i) => {
-    D.position.set(b.x, b.h / 2, b.z); D.scale.set(b.w, b.h, b.d); D.updateMatrix(); solid.setMatrixAt(i, D.matrix);
-    D.scale.set(b.w + 0.02, b.h + 0.02, b.d + 0.02); D.updateMatrix(); shell.setMatrixAt(i, D.matrix); shell.setColorAt(i, K.set(0xffffff));
-  });
-  solid.frustumCulled = shell.frustumCulled = false;
-  g.add(solid, shell);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(110, 40), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, lwRgba(warm, 0.55)], [0.5, lwRgba(warm, 0.14)], [1, lwRgba(warm, 0)]]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
-  halo.position.set(0, 4, -city.length - 24); halo.visible = Boolean(city.town); g.add(halo);
-
-  const roads = lwRoads(THREE, g, plan.roads.filter(r => !r.turn));
-
-  // Depots: a frame of shelves and the crates that fill them.
-  const depots = city.depots.map((dp) => {
-    const dg = new THREE.Group(); dg.position.set(dp.x, 0, dp.z); g.add(dg);
-    const metal = new THREE.MeshStandardMaterial({color: 0x39424f, metalness: 0.7, roughness: 0.35}), H = dp.shelves * dp.pitch;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, H + 0.1, 0.07), metal); p.position.set(sx * dp.w / 2, H / 2, sz * 0.5); dg.add(p); }
-    for (let i = 0; i <= dp.shelves; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(dp.w + 0.1, 0.05, 1.1), metal); p.position.y = i * dp.pitch; dg.add(p); }
-    const n = dp.shelves * 3, crates = new THREE.InstancedMesh(lwRoundedBox(THREE, dp.w / 3 - 0.08, dp.pitch - 0.14, 0.8, 0.04), new THREE.MeshStandardMaterial({color: 0xffffff, metalness: 0.2, roughness: 0.35}), n);
-    const faces = new THREE.InstancedMesh(new THREE.PlaneGeometry(dp.w / 3 - 0.16, dp.pitch - 0.24), new THREE.MeshBasicMaterial({color: 0xffffff}), n);
-    for (let i = 0; i < n; i++) { crates.setColorAt(i, K.set(dp.color).multiplyScalar(0.35)); faces.setColorAt(i, K.set(dp.color)); }
-    crates.frustumCulled = faces.frustumCulled = false;
-    dg.add(crates, faces);
-    return {dp, dg, crates, faces, n};
-  });
-  return {g, update: (t) => {
-    const dk = city.dark, dim = dk ? 1 - lwSpan(t, dk.t, dk.dur) : 1;
-    all.forEach((b, i) => {
-      const gone = dk ? lwSpan(t, dk.t + dk.dur * b.off * 0.9, 0.12) : 0, up = b.town ? 0.35 + 0.9 * lwOut(lwSpan(t, city.town.t, 0.8)) : 1;
-      shell.setColorAt(i, K.set(b.warm ? warm : cool).multiplyScalar(1.5 * b.k * up * (1 - gone)));
-    });
-    shell.instanceColor.needsUpdate = true;
-    groundMat.emissiveIntensity = 0.9 * dim;
-    halo.material.opacity = (city.town ? 0.25 + 0.75 * lwOut(lwSpan(t, city.town.t, 0.8)) : 0) * dim;
-    roads(t, dim);
-    for (const {dp, dg, crates, faces, n} of depots) {
-      dg.visible = t >= dp.t;
-      const up = lwBack(lwSpan(t, dp.t, 0.45));
-      dg.scale.set(1, Math.max(0.001, up), 1);
-      for (let i = 0; i < n; i++) {
-        const row = Math.floor(i / 3), at = dp.fill + (row + (i % 3) * 0.3) * dp.dur / dp.shelves, u = lwSpan(t, at, 0.22), gone = dp.out === undefined ? 0 : lwSpan(t, dp.out + (dp.shelves - row) * 0.6 / dp.shelves, 0.15), s = u * (1 - gone);
-        D.rotation.set(0, 0, 0); D.scale.setScalar(Math.max(0, s));
-        D.position.set(((i % 3) - 1) * dp.w / 3, row * dp.pitch + 0.05, (1 - lwOut(u)) * 2.5); D.updateMatrix(); crates.setMatrixAt(i, D.matrix);
-        D.position.y += dp.pitch / 2 - 0.05; D.position.z += 0.42; D.updateMatrix(); faces.setMatrixAt(i, D.matrix);
-        faces.setColorAt(i, K.set(dp.color).multiplyScalar((0.7 + 1.6 * Math.exp(-5 * Math.max(0, t - at))) * dim));
+  // Aisles: shelving in blocks, packed with goods, a strip light over each.
+  const goodsTex = tex(512, 256, x => {
+    x.fillStyle = '#080a0e'; x.fillRect(0, 0, 512, 256);
+    for (let r = 0; r < 4; r++) {
+      let px = 4;
+      for (let k = 0; px < 504; k++) {
+        const w = 12 + Math.floor(lwHash(k, r) * 20), h = 30 + lwHash(k, r + 9) * 20, run = Math.floor(k / 3);
+        x.fillStyle = ['#d8dde4', '#7fb7c9', '#c9a56a', '#b4584a', '#6f9c62', '#8a93a3', '#dfd3b4'][Math.floor(lwHash(run, r + 40) * 7)];
+        x.fillRect(px, 58 + r * 64 - h, w - 2, h); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(px, 58 + r * 64 - h * 0.55, w - 2, h * 0.2); px += w;
       }
-      crates.instanceMatrix.needsUpdate = faces.instanceMatrix.needsUpdate = faces.instanceColor.needsUpdate = true;
+      x.fillStyle = '#e9eef5'; x.fillRect(0, 58 + r * 64, 512, 3);
+    }
+  });
+  const units = [];
+  for (let a = -9; a <= 9; a++) for (let k = 0; k < 14; k++) units.push({x: a * 4.2, z: shop.aisles - 2 - k * 4.6 - (k > 6 ? 5 : 0), off: lwHash(a + 20, k)});
+  const side = new THREE.MeshBasicMaterial({map: goodsTex}), dull = new THREE.MeshBasicMaterial({color: 0x1a212b});
+  const shelves = inst(new THREE.BoxGeometry(1, 2.5, 4.4).translate(0, 1.25, 0), [side, side, dull, dull, dull, dull], units.length), tubes = inst(new THREE.BoxGeometry(0.1, 0.05, 3.8), new THREE.MeshBasicMaterial({color: 0xffffff}), units.length);
+  units.forEach((u, i) => { D.position.set(u.x, 0, u.z); D.updateMatrix(); shelves.setMatrixAt(i, D.matrix); D.position.set(u.x + 2.1, 4.6, u.z); D.updateMatrix(); tubes.setMatrixAt(i, D.matrix); shelves.setColorAt(i, white); tubes.setColorAt(i, white); });
+
+  const pools = inst(new THREE.PlaneGeometry(3.4, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}), units.length), shoppers = lwPeople(THREE, g, 90);
+  units.forEach((u, i) => { D.position.set(u.x + 2.1, 0.015, u.z); D.updateMatrix(); pools.setMatrixAt(i, D.matrix); pools.setColorAt(i, white); });
+
+  const groups = plan.lanes.filter(l => !l.turn).map((ln) => {
+    const lg = new THREE.Group(), tone = new THREE.Color(ln.color), n = ln.count; lg.position.fromArray(ln.pos); g.add(lg);
+    const at = k => (k + 0.5 - n / 2) * W;
+    const counter = inst(lwRoundedBox(THREE, 0.62, 0.78, 4.6, 0.06).translate(0, 0, -1.6), new THREE.MeshPhysicalMaterial({color: 0x2a323e, metalness: 0.4, roughness: 0.35, clearcoat: 0.5}), n);
+    const trim = inst(new THREE.BoxGeometry(0.66, 0.04, 4.62).translate(0, 0.7, -1.6), new THREE.MeshBasicMaterial({color: 0xffffff}), n);
+    const rib = tex(4, 32, x => { x.fillStyle = '#0c1016'; x.fillRect(0, 0, 4, 32); x.fillStyle = '#39465a'; x.fillRect(0, 0, 4, 4); });
+    rib.wrapT = THREE.RepeatWrapping; rib.repeat.y = 22;
+    const belt = inst(new THREE.PlaneGeometry(0.46, 4.4).rotateX(-Math.PI / 2).translate(0, 0.79, -1.55), new THREE.MeshStandardMaterial({map: rib, roughness: 0.5}), n);
+    const scan = inst(new THREE.BoxGeometry(0.46, 0.015, 0.05).translate(0, 0.8, -0.55), new THREE.MeshBasicMaterial({color: 0xffffff}), n);
+    const beam = inst(new THREE.PlaneGeometry(0.5, 0.75).translate(0, 1.16, -0.55), new THREE.MeshBasicMaterial({map: tex(4, 64, x => { const k = x.createLinearGradient(0, 64, 0, 0); k.addColorStop(0, '#fff'); k.addColorStop(1, '#000'); x.fillStyle = k; x.fillRect(0, 0, 4, 64); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}), n);
+    const post = inst(new THREE.BoxGeometry(0.05, 2.3, 0.05).translate(-0.24, 1.15, 0.5), dull, n), glow = inst(new THREE.PlaneGeometry(W * 0.96, 22).rotateX(-Math.PI / 2).translate(0.1, 0.012, -9), new THREE.MeshBasicMaterial({map: tex(64, 64, x => { const d = x.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const a = Math.exp(-Math.pow((i - 32) / 15, 2)) * Math.pow(j / 63, 1.4) * 255, q = (j * 64 + i) * 4; d.data[q] = d.data[q + 1] = d.data[q + 2] = a; d.data[q + 3] = 255; } x.putImageData(d, 0, 0); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}), n);
+    for (let k = 0; k < n; k++) { D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.position.set(at(k) - 0.35, 0, 0); D.updateMatrix(); for (const m of [counter, trim, belt, scan, beam, post]) m.setMatrixAt(k, D.matrix); D.position.x = at(k); D.updateMatrix(); glow.setMatrixAt(k, D.matrix); }
+    // The lit number over each till: it lights when the checkout opens.
+    const signs = Array.from({length: n}, (_, k) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({transparent: true, side: THREE.DoubleSide, map: tex(128, 128, x => { x.fillStyle = '#fff'; lwRound(x, 4, 4, 120, 120, 22); x.fill(); x.fillStyle = '#05070a'; x.font = `800 84px ${plan.display}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(k + 1), 64, 70); })}));
+      m.position.set(at(k) - 0.59, 2.5, 0.5); lg.add(m); return m;
+    });
+    for (const m of [counter, trim, belt, scan, beam, post, glow]) lg.add(m);
+    const staff = lwPeople(THREE, lg, n), crowd = lwPeople(THREE, lg, n * Q);
+    for (let k = 0; k < n; k++) staff.body.setColorAt(k, K.copy(tone).multiplyScalar(0.8));
+    const wire = tex(64, 64, x => { x.clearRect(0, 0, 64, 64); x.strokeStyle = '#c4ccd8'; x.lineWidth = 4; x.strokeRect(0, 0, 64, 64); x.lineWidth = 2; for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(i * 11, 0); x.lineTo(i * 11, 64); x.moveTo(0, i * 11); x.lineTo(64, i * 11); x.stroke(); } });
+    const cart = inst(new THREE.BoxGeometry(0.36, 0.34, 0.5).translate(0, 0.62, 0), new THREE.MeshBasicMaterial({map: wire, color: 0x8b95a5, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide}), n * Q, lg);
+    const load = inst(lwRoundedBox(THREE, 0.28, 0.26, 0.4, 0.05).translate(0, 0.48, 0), new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.6}), n * Q, lg);
+    for (let i = 0; i < n * Q; i++) load.setColorAt(i, K.copy(tone).lerp(white, lwHash(i, 8)).multiplyScalar(0.6));
+    const G = 13, goods = inst(lwRoundedBox(THREE, 0.2, 0.2, 0.2, 0.03), new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.4, clearcoat: 0.6}), n * G, lg);
+    for (let i = 0; i < n * G; i++) goods.setColorAt(i, K.copy(tone).lerp(white, 0.8 * lwHash(i, 9)).multiplyScalar(0.5 + 0.5 * lwHash(i, 10)));
+    return {ln, at, n, tone, trim, scan, beam, glow, signs, staff, crowd, cart, load, goods, rib, G};
+  });
+
+  // The code list by the till: a board whose rows light up as they are written in.
+  const lists = shop.lists.map((ls) => {
+    const b = new THREE.Group(); b.position.set(ls.x, 0, ls.z); g.add(b);
+    const H = ls.rows * ls.pitch + 0.2, back = new THREE.Mesh(lwRoundedBox(THREE, ls.w + 0.2, H, 0.12, 0.04), new THREE.MeshPhysicalMaterial({color: 0x10151d, roughness: 0.3, clearcoat: 0.8}));
+    back.position.set(0, 0.6, -0.08); b.add(back);
+    for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.7, 0.07), dull); leg.position.set(s * ls.w * 0.4, 0.3, -0.06); b.add(leg); }
+    const rows = Array.from({length: ls.rows}, (_, i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(ls.w, ls.pitch * 0.82), new THREE.MeshBasicMaterial({transparent: true, map: tex(512, 112, x => {
+        x.fillStyle = lwRgba(ls.color, 0.9); lwRound(x, 2, 2, 508, 108, 16); x.fill(); x.fillStyle = '#05070a';
+        let px = 26; for (let k = 0; px < 220; k++) { const w = 3 + Math.floor(lwHash(i, k) * 4) * 3; if (k % 2 === 0) x.fillRect(px, 22, w, 68); px += w + 2; }
+        x.font = `800 66px ${plan.display}`; x.textBaseline = 'middle'; x.fillText(String(1000 + Math.floor(lwHash(i, 77) * 8999)), 262, 60);
+      })}));
+      m.position.set(0, 0.72 + (i + 0.5) * ls.pitch, 0.07); b.add(m); return m;
+    });
+    return {ls, b, rows};
+  });
+
+  // The errand: someone leaves the till for a far aisle, a line of light marking how far they have to go.
+  const er = shop.errand, walker = er ? lwPeople(THREE, g, 1) : null, steps = er ? inst(new THREE.CircleGeometry(0.12, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: er.color}), 90) : null;
+  if (walker) walker.body.setColorAt(0, K.set(er.color).multiplyScalar(1.3));
+  const leg = er ? er.path.slice(1).map((p, i) => Math.hypot(p[0] - er.path[i][0], p[1] - er.path[i][1])) : [], total = leg.reduce((a, b) => a + b, 0);
+  const along = d => { let i = 0; while (i < leg.length - 1 && d > leg[i]) d -= leg[i++]; const f = Math.min(1, d / leg[i]), a = er.path[i], b = er.path[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+
+  return {g, update: (t) => {
+    const dk = shop.dark, dim = dk ? 1 - lwSpan(t, dk.t, dk.dur) : 1;
+    units.forEach((u, i) => { const k = dk ? 1 - lwSpan(t, dk.t + dk.dur * 0.9 * u.off, 0.1) : 1; shelves.setColorAt(i, K.setScalar(0.62 * k)); tubes.setColorAt(i, K.set(0xcfe6ff).multiplyScalar(1.15 * k)); pools.setColorAt(i, K.set(0xa9c8e6).multiplyScalar(0.3 * k)); });
+    for (let i = 0; i < 90; i++) { const a = Math.floor(lwHash(i, 51) * 18) - 9, v = (0.4 + 0.8 * lwHash(i, 52)) * (lwHash(i, 53) < 0.5 ? 1 : -1), z = (((lwHash(i, 54) * 34 + v * t) % 34) + 34) % 34; shoppers.put(i, a * 4.2 + 2.1 + 1.4 * (lwHash(i, 55) - 0.5), shop.aisles - 1 - z, Math.min(1, z * 2, (34 - z) * 2) * dim, t * 0.8 + i); }
+    shoppers.done();
+    pools.instanceColor.needsUpdate = shelves.instanceColor.needsUpdate = tubes.instanceColor.needsUpdate = true;
+    floorMat.emissiveIntensity = 0.5 * dim;
+    for (const {ln, at, n, tone, trim, scan, beam, glow, signs, staff, crowd, cart, load, goods, rib, G} of groups) {
+      const run = lwDriven(ln.speed, t), pace = Math.max(0, lwDriven(ln.speed, t + 0.02) - lwDriven(ln.speed, t - 0.02)) / 0.04;
+      rib.offset.y = (run * 0.3 * 5) % 1;
+      for (let k = 0; k < n; k++) {
+        const open = ln.opens + k * ln.step, u = lwSpan(t, open, 0.25), flash = Math.exp(-4 * Math.max(0, t - open)) * (t >= open ? 1 : 0), lit = u * dim, x = at(k);
+        trim.setColorAt(k, K.copy(tone).multiplyScalar(0.06 + lit * (0.9 + 2 * flash)));
+        glow.setColorAt(k, K.copy(tone).multiplyScalar(lit * (0.16 + 0.9 * flash)));
+        signs[k].material.color.copy(tone).multiplyScalar(0.07 + lit * (1.1 + 1.2 * flash));
+        signs[k].scale.setScalar(1 + 0.5 * flash);
+        // Every item that crosses the scanner blinks it.
+        const blink = u > 0 && pace > 0.2 ? Math.exp(-5 * ((run * 0.3 + lwHash(k, 6) * 0.35) / 0.35 % 1)) : 0;
+        scan.setColorAt(k, K.copy(tone).lerp(white, 0.5).multiplyScalar(0.2 + lit * 3 * blink)); beam.setColorAt(k, K.copy(tone).multiplyScalar(lit * 0.9 * blink));
+        staff.put(k, x - 0.95 + 0.0, -0.5, u * 0.98, pace > 0.2 ? t * 0.8 + k : 0);
+        for (let i = 0; i < G; i++) {
+          const s = ((i * 0.35 + lwHash(k, 6) * 0.35 + run * 0.3) % (G * 0.35)), id = k * G + i;
+          D.rotation.set(0, 2 * lwHash(id, 2), 0); D.position.set(x - 0.35 + 0.16 * (lwHash(id, 3) - 0.5), 0.8, -3.75 + s); D.scale.set(0.8 + 0.5 * lwHash(id, 4), 0.6 + 1.3 * lwHash(id, 5), 0.8 + 0.5 * lwHash(id, 6)).multiplyScalar(u * Math.min(1, s * 5, (G * 0.35 - s) * 6)); D.updateMatrix(); goods.setMatrixAt(id, D.matrix);
+        }
+        // The queue shuffles up one place each time someone has been served; they leave past the viewer.
+        const m = run * 0.11 + lwHash(k, 12), done = Math.floor(m) + lwInOut(lwSpan(m % 1, 0.5, 0.5));
+        for (let i = 0; i < Q; i++) {
+          const id = k * Q + i, slot = (((i - done) % Q) + Q) % Q, q = slot > Q - 2.5 ? slot - Q : slot, come = lwOut(lwSpan(t, open + 0.05 * Math.max(0, q), 0.55)), moving = (m % 1) > 0.5 && pace > 0.2 ? t : 0;
+          const px = x + 0.3 + 0.07 * (lwHash(id, 13) - 0.5), pz = (q < 0 ? -q * 2.6 - 0.8 : -0.8 - q * 1.42) - (1 - come) * 9, size = come * Math.min(1, (Q - 2.5 - q) * 2, 2 * (q + 2.5)) * (0.92 + 0.16 * lwHash(id, 14));
+          crowd.put(id, px, pz, size, moving + id);
+          D.rotation.set(0, 0, 0); D.scale.setScalar(Math.max(0, size)); D.position.set(px, 0, pz + 0.55); D.updateMatrix(); cart.setMatrixAt(id, D.matrix); load.setMatrixAt(id, D.matrix);
+        }
+      }
+      for (const m of [trim, glow, scan, beam]) m.instanceColor.needsUpdate = true;
+      for (const m of [cart, load, goods]) m.instanceMatrix.needsUpdate = true;
+      staff.done(); crowd.done();
+    }
+    for (const {ls, b, rows} of lists) {
+      b.visible = t >= ls.t; b.scale.y = Math.max(0.001, lwBack(lwSpan(t, ls.t, 0.4)));
+      rows.forEach((m, i) => { const on = ls.fill + i * ls.dur / ls.rows, u = lwOut(lwSpan(t, on, 0.2)); m.visible = u > 0; m.scale.x = Math.max(0.001, u); m.material.color.setScalar((0.85 + 1.1 * Math.exp(-6 * Math.max(0, t - on))) * dim); });
+    }
+    if (er) {
+      const u = lwSpan(t, er.t, er.dur), d = u * total, p = along(d);
+      walker.put(0, p[0], p[1], t >= er.t ? 1.05 : 0, u < 1 ? t : 0); walker.done();
+      for (let i = 0; i < 90; i++) { const s = i * 0.9, q = along(Math.min(s, total)); D.rotation.set(0, 0, 0); D.position.set(q[0], 0.02, q[1]); D.scale.setScalar(t >= er.t && s < d ? 1 : 0); D.updateMatrix(); steps.setMatrixAt(i, D.matrix); }
+      steps.instanceMatrix.needsUpdate = true;
     }
   }};
 }
@@ -797,7 +820,7 @@ function lwTokenAt(tk, t) {
   return {pos: [0, 1, 2].map(k => from[k] + (to[k] - from[k]) * u + (k === 1 ? up : 0)), rot: [0, sway + Math.PI * 2 * u, 0], pop: 1 - 0.16 * lwSettle(t, b.t + 0.5)};
 }
 
-/** A shot's pose at t. It never rests: it creeps in and round, and a ride keeps driving down the road. */
+/** A shot's pose at t. It never rests: it creeps in and round, and a ride keeps travelling down the lane. */
 function lwShotAt(k, t) {
   const since = t - k.t, grow = k.grow ? k.grow.h * lwOut(lwSpan(t, k.grow.t, k.grow.dur)) : 0;
   return {look: [k.look[0], k.look[1] + grow, k.look[2] - (k.ride || 0) * since], yaw: k.yaw + 0.014 * since, rise: k.rise, dist: k.dist * Math.exp(-0.014 * Math.max(-2, since)), fov: k.fov, roll: k.roll, inside: k.inside, door: k.door};
@@ -806,8 +829,8 @@ function lwShotAt(k, t) {
 /**
  * The cinematic camera: every move eases in, travels fast and lands on its
  * shot's own time. A move between the two sides of a door (a device's sticker)
- * is flown in the city's scale, so it passes through the door with no cut.
- * → {pos, look, fov, roll, inside, through?: the door, eye: the city-side camera while outside}
+ * is flown in the shop's scale, so it passes through the door with no cut.
+ * → {pos, look, fov, roll, inside, through?: the door, eye: the shop-side camera while outside}
  */
 function lwShotCamera(plan, t) {
   const keys = plan.camera;
@@ -1055,14 +1078,14 @@ function lwBuild(THREE, canvas, plan) {
     cards.push({def: cd, group: g, mesh, ctx, tex, key: null});
   }
 
-  const city = plan.city ? lwCity(THREE, scene, plan) : null;
-  const poured = plan.roads?.some(r => r.turn) ? lwRoads(THREE, scene, plan.roads.filter(r => r.turn)) : null;
+  const shop = plan.shop ? lwShop(THREE, scene, plan) : null;
+  const poured = plan.lanes?.some(l => l.turn) ? lwBelts(THREE, scene, plan.lanes.filter(l => l.turn)) : null;
   const figures = (plan.figures || []).map(f => lwFigure(THREE, scene, f, plan.display, mono));
   const tokens = (plan.tokens || []).map(k => lwToken(THREE, scene, k, plan.display));
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, city, poured, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, shop, poured, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1229,13 +1252,13 @@ function lwPose(THREE, state, plan, t) {
   }
 }
 
-/** The cinematic half of a pose: its camera, the city, roads, figures and tokens. */
+/** The cinematic half of a pose: its camera, the shop, lanes, figures and tokens. */
 function lwPoseParts(THREE, state, plan, t, shake) {
   const cam = state.camera, view = lwShotCamera(plan, t);
   state.view = view;
   lwAim(state, plan, cam, view, shake);
-  if (state.city) { state.city.g.visible = view.inside || Boolean(view.through); if (state.city.g.visible) state.city.update(t); }
-  if (state.poured) state.poured(t, 1);
+  if (state.shop) { state.shop.g.visible = view.inside || Boolean(view.through); if (state.shop.g.visible) state.shop.update(t); }
+  if (state.poured) state.poured(t);
   for (const f of state.figures) {
     const d = f.def, gone = d.out === undefined ? 0 : lwInOut(lwSpan(t, d.out, 0.2)), land = lwOut(lwSpan(t, d.t, 0.3)), h = d.column ? d.column * lwOut(lwSpan(t, d.t, d.dur)) : 0;
     f.g.visible = t >= d.t && gone < 1;
@@ -1267,7 +1290,7 @@ function lwPoseParts(THREE, state, plan, t, shake) {
 
 /** Point a camera at a view, and set the air of the side it is on. */
 function lwAim(state, plan, cam, view, shake) {
-  const o = view.inside && plan.city ? plan.city.origin : [0, 0, 0], fog = state.scene.fog;
+  const o = view.inside && plan.shop ? plan.shop.origin : [0, 0, 0], fog = state.scene.fog;
   cam.position.set(view.pos[0] + o[0], view.pos[1] + o[1] + shake, view.pos[2] + o[2]);
   cam.fov = view.fov; cam.near = view.inside ? 0.08 : 0.02; cam.far = view.inside ? 420 : 160; cam.updateProjectionMatrix();
   cam.lookAt(view.look[0] + o[0], view.look[1] + o[1] + shake * 0.5, view.look[2] + o[2]);
@@ -1275,7 +1298,7 @@ function lwAim(state, plan, cam, view, shake) {
   cam.updateMatrixWorld();
   state.dome.position.copy(cam.position);
   const up = Math.max(0, view.pos[1]);
-  if (view.inside) { fog.color.set(plan.city.haze); fog.near = 30 + up * 1.2; fog.far = 135 + up * 2.2; } else { fog.color.set(plan.haze); fog.near = 12; fog.far = 40; }
+  if (view.inside) { fog.color.set(plan.shop.haze); fog.near = 26 + up * 1.2; fog.far = 95 + up * 2.2; } else { fog.color.set(plan.haze); fog.near = 12; fog.far = 40; }
   state.dome.material.color.set(view.inside ? 0x8899aa : 0xffffff);
   state.scene.environmentIntensity = view.inside ? 0.45 : 1;
 }
@@ -1288,7 +1311,7 @@ function lwAim(state, plan, cam, view, shake) {
  */
 function lwFinish(THREE, renderer, plan) {
   const W = plan.width, H = plan.height, target = (w, h, o) => new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o});
-  const shot = target(W, H, {samples: 4, depthBuffer: true}), sum = target(W, H, {type: THREE.FloatType}), far = plan.city ? target(W, H, {samples: 4, depthBuffer: true}) : null;
+  const shot = target(W, H, {samples: 4, depthBuffer: true}), sum = target(W, H, {type: THREE.FloatType}), far = plan.shop ? target(W, H, {samples: 4, depthBuffer: true}) : null;
   const glow = [4, 10].map(k => [0, 1].map(() => target(Math.round(W / k), Math.round(H / k))));
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.Scene();
   quad.frustumCulled = false; flat.add(quad);
@@ -1324,7 +1347,7 @@ ${body}`});
     // How far the picture moves while the shutter is open decides how many moments it takes.
     const p = lwShotCamera(plan, t), q = lwShotCamera(plan, t + shutter);
     const angle = Math.hypot(...p.pos.map((x, k) => (q.pos[k] - q.look[k]) / q.near - (x - p.look[k]) / p.near)), move = p.inside === q.inside ? Math.hypot(...p.pos.map((x, k) => q.pos[k] - x)) / Math.max(0.05, Math.min(p.near, Math.abs(p.pos[1]) + 0.4)) : 1;
-    const cars = (plan.roads || []).filter(r => Boolean(r.turn) !== p.inside && t > r.cars).reduce((m, r) => Math.max(m, (lwDriven(r.speed, t + shutter) - lwDriven(r.speed, t)) * r.scale), 0);
+    const cars = (plan.lanes || []).filter(r => Boolean(r.turn) !== p.inside && t > r.opens).reduce((m, r) => Math.max(m, (lwDriven(r.speed, t + shutter) - lwDriven(r.speed, t)) * (r.turn ? 0.5 * r.scale : 0.3)), 0);
     const n = Math.min(32, 1 + Math.ceil((angle + move) * H / 14 + cars * H / 3 / Math.max(2, Math.abs(p.pos[1]))));
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.setRenderTarget(sum); renderer.setClearColor(0, 1); renderer.clear();
@@ -1346,7 +1369,7 @@ ${body}`});
         hole.position.set(dr.pos[0], dr.pos[1] + 0.02, dr.pos[2]); 
         // It opens wider as the camera reaches it, so it fills the frame by the time it is crossed.
         hole.scale.setScalar(dr.w * Math.max(0.02, open) * (1 + 14 * lwInOut(lwSpan(0.75 - camera.position.y + dr.pos[1], 0, 0.6))));
-        state.city.g.visible = false;
+        state.shop.g.visible = false;
       }
       renderer.setRenderTarget(shot); renderer.render(scene, camera);
       renderer.autoClear = false; add.uniforms.k.value = 1 / n; draw(add, shot.texture, sum); renderer.autoClear = true;
@@ -1372,7 +1395,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwRoadY, lwDriven, lwStrip, lwRoads, lwCity, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwLaneY, lwDriven, lwStrip, lwBelts, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;
