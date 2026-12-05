@@ -2876,7 +2876,7 @@ a pure function of time, in both renderers.
   lock-cards, stack (`kit/core/ui-paint.mjs`); meter, terminal, results,
   card-wall, downloads, comment, marker-snap, frame-ruler, pad-grid,
   scan-plane, bloom, burst (`kit/core/ui-components.mjs`); host (`kit/core/ui-host.mjs`);
-  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`).
+  post, laptop, prop, token, leader (`kit/core/ui-objects.mjs`); reading, tills (`kit/core/ui-scenery.mjs`).
   Props are listed in the planning prompt's "Interface scenes" section.
 - **Host**: a code-drawn pixel mascot (a 22 × 17 cell sprite in the accent
   or `props.tone`, drawn as crisp SVG rects, no external art). Poses
@@ -2900,9 +2900,8 @@ a pure function of time, in both renderers.
   the number is (`uiCount`). The run is a `count` event that spans it. `prop`
   draws a `name` from `uiArtTable`, an editorial object or an icon (both baked
   to markup when the scene resolves, so the page carries no icon set), or an
-  `image`. The stage-filling drawings (`steps`, `dial`, `burner`, `stopwatch`,
-  `render`) are in `kit/core/ui-scenery.mjs`; they share one
-  checked prop, `levels`. `token` dims every part but `focus`. `leader` finds its `target` by
+  `image`. `token` dims every part but `focus`.
+  `reading` keeps one bar at `line` px down its rect and moves between `views` over it. `leader` finds its `target` by
   id and follows it as it moves. Images are asset paths: the view holds a
   hidden `<img>` of each so they load before the first frame, and Remotion
   passes the painter its resolver (`spec.asset`).

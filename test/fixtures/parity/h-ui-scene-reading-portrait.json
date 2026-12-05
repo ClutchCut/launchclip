@@ -1,0 +1,118 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "title": "Catalogue H parity: h-ui-scene-reading-portrait",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 4,
+      "platform": "youtube-shorts"
+    },
+    "brand": {
+      "colors": {
+        "bg": "#000000",
+        "primary": "#f6b21c",
+        "accent": "#2f7df0",
+        "ink": "#06070d",
+        "paper": "#ffffff"
+      },
+      "fonts": {
+        "display": "inter",
+        "body": "inter",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "base": null,
+    "scenes": [
+      {
+        "id": "el",
+        "module": "ui-scene",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "elements": [
+            {
+              "kind": "tills",
+              "rect": {
+                "x": 40,
+                "y": 560,
+                "width": 1000,
+                "height": 280
+              },
+              "at": 0,
+              "enter": "cut",
+              "bleed": true,
+              "props": {
+                "to": 12,
+                "duration": 3,
+                "faint": 0.4
+              }
+            },
+            {
+              "kind": "reading",
+              "rect": {
+                "x": 140,
+                "y": 560,
+                "width": 800,
+                "height": 780
+              },
+              "at": 0,
+              "enter": "cut",
+              "bleed": true,
+              "props": {
+                "line": 440,
+                "peel": {
+                  "under": 1,
+                  "at": 1.2,
+                  "shineAt": 0.2
+                },
+                "views": [
+                  {
+                    "at": 0,
+                    "text": "i7-8550U",
+                    "lit": [
+                      1
+                    ],
+                    "grow": 3,
+                    "tone": "#4f8cff"
+                  },
+                  {
+                    "at": 2.2,
+                    "text": "i7-8550U",
+                    "lit": [
+                      7
+                    ],
+                    "grow": 4,
+                    "tone": "#4f8cff",
+                    "notes": [
+                      {
+                        "under": 7,
+                        "text": "15 W"
+                      }
+                    ]
+                  },
+                  {
+                    "at": 3.2,
+                    "text": "i5-13500H",
+                    "lit": [
+                      8
+                    ],
+                    "grow": 6,
+                    "tone": "#f4f8ff"
+                  }
+                ]
+              }
+            }
+          ],
+          "variant": "default"
+        }
+      }
+    ]
+  },
+  "sceneId": "el",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

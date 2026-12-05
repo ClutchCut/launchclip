@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveModule } from "@launchclip/core/modules.mjs";
 import { uiCount, uiCountFormat } from "@launchclip/core/ui-objects.mjs";
-import { uiTravel } from "@launchclip/core/ui-scenery.mjs";
 import { paintUi } from "@launchclip/core/ui-runtime.mjs";
 
 const story = { schema: "launchclip.story.v1", lane: "motion", format: { width: 1080, height: 1920, fps: 30, duration: 10 }, brand: { colors: { bg: "#000000", primary: "#f6b21c", accent: "#2f7df0", ink: "#000000", paper: "#ffffff" } } };
@@ -44,20 +43,22 @@ test("a prop draws an icon or an illustration, loads its images first, and refus
   assert.throws(() => resolve([prop({ image: "https://x.test/a.png" })]), /assets\//);
 });
 
-test("the big drawings need their levels, and a dial turns where it is told", () => {
-  const prop = (props) => ({ kind: "prop", rect: { x: 40, y: 440, width: 1000, height: 840 }, at: 0, enter: "cut", props });
-  const levels = ["1", "2", "3"].map((text) => ({ text }));
-  const travel = [{ at: 0, level: 0 }, { at: 1, level: 0 }, { at: 2, level: 2 }, { at: 3, level: 1 }];
-  assert.deepEqual([-1, 0.5, 2, 3, 9].map((t) => uiTravel(travel, t)), [0, 0, 2, 1, 1]);
-  assert.match(paint(resolve([prop({ name: "dial", levels, travel })]), 2), />3</);
-  assert.throws(() => resolve([prop({ name: "burner" })]), /levels/);
-  assert.throws(() => resolve([prop({ name: "steps", levels: [{ text: "1", at: 1 }, { text: "2", at: 1 }] })]), /after the level before/);
-  assert.throws(() => resolve([prop({ name: "dial", levels: [{ text: "1", tone: '"><script>' }] })]), /tone/);
+test("a reading lights the bar under what is read, and its sticker falls off", () => {
+  const reading = (props) => resolve([{ kind: "reading", rect: { x: 140, y: 560, width: 800, height: 780 }, at: 0, enter: "cut", props: { line: 440, ...props } }]);
+  const views = [{ at: 0, text: "i7-U", rest: 0, fill: [0, 0.25], tone: "#4f8cff" }, { at: 1, text: "i7-U", lit: [1], tone: "#4f8cff" }, { at: 3.3, text: "i7-U", lit: [3], notes: [{ under: 3, text: "15 W" }] }];
+  const model = reading({ views, peel: { under: 1, at: 2 } });
+  assert.match(paint(model, 0.5), /<rect x="0" y="440" width="200" height="16"/);
+  assert.match(paint(model, 1.9), /<rect x="200" y="440" width="200" height="16"/);
+  assert.doesNotMatch(paint(model, 1.9), /perspective\(1600px\)/);
+  assert.match(paint(model, 2.5), /perspective\(1600px\)/);
+  assert.match(paint(model, 3.95), />15 W</);
+  assert.throws(() => reading({}), /views/);
+  assert.throws(() => reading({ views: [{ at: 0, text: "i7", lit: [2] }] }), /places of characters/);
+  assert.throws(() => reading({ views, peel: { under: 9, at: 2 } }), /under/);
 });
 
-test("a token zooms to a part, and drops a struck one", () => {
-  const model = resolve([{ kind: "token", rect: { x: 100, y: 400, width: 800, height: 400 }, at: 0, props: { parts: [{ text: "i" }, { text: "7", dropAt: 1 }, { text: "U" }] }, beats: [{ at: 3, set: { focus: 2, zoom: 0.8, faint: 0 } }] }]);
-  assert.match(paint(model, 0.5), />7</);
-  assert.doesNotMatch(paint(model, 2.5), />7</);
-  assert.match(paint(model, 3.9), /scale\([2-9]/);
+test("tills open as they are counted", () => {
+  const model = resolve([{ kind: "tills", rect: { x: 40, y: 560, width: 1000, height: 280 }, at: 0, enter: "cut", props: { to: 12, duration: 2 } }]);
+  assert.doesNotMatch(paint(model, 1), />12</);
+  assert.match(paint(model, 3), />12</);
 });

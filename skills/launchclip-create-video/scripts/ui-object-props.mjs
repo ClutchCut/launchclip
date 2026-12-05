@@ -9,9 +9,7 @@ import {UNITLESS} from './catalog-b-view.mjs';
 import {uiArtTable} from './ui-objects.mjs';
 
 const ART = Object.freeze(Object.keys(uiArtTable()));
-const OBJECT_KINDS = new Set(['post', 'laptop', 'prop', 'token', 'leader']);
-// The drawings told in levels (ui-scenery.mjs).
-const LEVELLED = new Set(['steps', 'dial', 'burner']);
+const OBJECT_KINDS = new Set(['post', 'laptop', 'prop', 'token', 'leader', 'reading', 'tills']);
 const STATS = ['likes', 'comments', 'saves', 'shares'];
 const kebab = (key) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -44,35 +42,42 @@ export function objectProps(check, kind, props, path, colors) {
   if (props.parts !== undefined) {
     if (!Array.isArray(props.parts) || !props.parts.length || props.parts.length > 12) check.fail(`${path}.parts`, 'must be 1–12 parts [{text, tone, label, at}]');
     props.parts.forEach((part, k) => {
-      check.obj(part, `${path}.parts[${k}]`, ['text', 'tone', 'label', 'at', 'dropAt'], ['text']);
+      check.obj(part, `${path}.parts[${k}]`, ['text', 'tone', 'label', 'at'], ['text']);
       if (typeof part.text !== 'string' || !part.text.length || part.text.length > 40) check.fail(`${path}.parts[${k}].text`, 'must be 1–40 characters');
       if (part.label !== undefined) check.str(part.label, `${path}.parts[${k}].label`, 32);
     });
   }
-  num('zoom', 0, 1);
+  if (props.views !== undefined) {
+    if (!Array.isArray(props.views) || !props.views.length || props.views.length > 24) check.fail(`${path}.views`, 'must be 1–24 views [{at, text, lit, grow, rest, fill, notes, glow, tone, bar, duration}]');
+    props.views.forEach((view, k) => {
+      const at = `${path}.views[${k}]`;
+      check.obj(view, at, ['at', 'text', 'lit', 'grow', 'rest', 'fill', 'notes', 'glow', 'tone', 'bar', 'duration'], ['at']);
+      if (check.num(view.at, `${at}.at`, 0, 600) <= props.views[k - 1]?.at) check.fail(`${at}.at`, 'must be after the view before it');
+      if (view.text !== undefined) check.str(view.text, `${at}.text`, 16);
+      const size = Array.from(view.text ?? '').length;
+      for (const [key, min, max] of [['grow', 1, 12], ['rest', 0, 1], ['glow', 0, 1], ['bar', 0, 1], ['duration', 0.05, 5]]) if (view[key] !== undefined) check.num(view[key], `${at}.${key}`, min, max);
+      if (view.tone !== undefined && !/^(ink|muted|accent|alert|#[0-9a-fA-F]{6})$/.test(view.tone)) check.fail(`${at}.tone`, 'must be ink, muted, accent, alert or #rrggbb');
+      if (view.lit !== undefined && !(Array.isArray(view.lit) && view.lit.every((i) => Number.isInteger(i) && i >= 0 && i < size))) check.fail(`${at}.lit`, 'must be places of characters in its text, from 0');
+      if (view.fill !== undefined && !(Array.isArray(view.fill) && view.fill.length === 2 && view.fill.every((v) => v >= 0 && v <= 1))) check.fail(`${at}.fill`, 'must be [from, to], 0–1 along the bar');
+      (view.notes ?? []).forEach((note, j) => {
+        check.obj(note, `${at}.notes[${j}]`, ['under', 'text', 'at', 'size'], ['under', 'text']);
+        check.int(note.under, `${at}.notes[${j}].under`, 0, size - 1);
+        check.str(note.text, `${at}.notes[${j}].text`, 16);
+        if (note.at !== undefined) check.num(note.at, `${at}.notes[${j}].at`, 0, 600);
+        if (note.size !== undefined) check.num(note.size, `${at}.notes[${j}].size`, 40, 300);
+      });
+    });
+  }
+  num('line', 100, 1600);
+  if (props.peel !== undefined) {
+    check.obj(props.peel, `${path}.peel`, ['under', 'at', 'shineAt'], ['under', 'at']);
+    check.num(props.peel.at, `${path}.peel.at`, 0, 600);
+    if (props.peel.shineAt !== undefined) check.num(props.peel.shineAt, `${path}.peel.shineAt`, 0, 600);
+    const named = props.views?.filter((view) => view.at <= props.peel.at).pop()?.text ?? '';
+    check.int(props.peel.under, `${path}.peel.under`, 0, Array.from(named).length - 1);
+  }
+  if (kind === 'tills' && props.count !== undefined) check.int(props.count, `${path}.count`, 1, 16);
   num('faint', 0, 1);
-  if (props.levels !== undefined) {
-    if (!Array.isArray(props.levels) || !props.levels.length || props.levels.length > 8) check.fail(`${path}.levels`, 'must be 1–8 levels [{text, at, note, noteAt, tone, size}]');
-    props.levels.forEach((level, k) => {
-      const at = `${path}.levels[${k}]`;
-      check.obj(level, at, ['text', 'at', 'note', 'noteAt', 'tone', 'size'], ['text', ...(props.name === 'dial' ? [] : ['at']), ...(props.name === 'burner' ? ['size'] : [])]);
-      check.str(level.text, `${at}.text`, 8);
-      if (level.note !== undefined) check.str(level.note, `${at}.note`, 12);
-      if (level.tone !== undefined && !/^(ink|muted|accent|alert|#[0-9a-fA-F]{6})$/.test(level.tone)) check.fail(`${at}.tone`, 'must be ink, muted, accent, alert or #rrggbb');
-      if (level.size !== undefined) check.num(level.size, `${at}.size`, 0.05, 1);
-      for (const key of ['at', 'noteAt']) if (level[key] !== undefined) check.num(level[key], `${at}.${key}`, -60, 600);
-      if (k && level.at <= props.levels[k - 1].at) check.fail(`${at}.at`, 'must be after the level before it');
-    });
-  }
-  if (props.travel !== undefined) {
-    if (!Array.isArray(props.travel) || props.travel.length < 2 || props.travel.length > 12) check.fail(`${path}.travel`, 'must be 2–12 stops [{at, level}]');
-    props.travel.forEach((stop, k) => {
-      const at = `${path}.travel[${k}]`;
-      check.obj(stop, at, ['at', 'level'], ['at', 'level']);
-      check.num(stop.level, `${at}.level`, 0, 8);
-      if (check.num(stop.at, `${at}.at`, -60, 600) <= props.travel[k - 1]?.at) check.fail(`${at}.at`, 'must be after the stop before it');
-    });
-  }
   if (props.points !== undefined) {
     if (!Array.isArray(props.points) || props.points.length < 2 || props.points.length > 60) check.fail(`${path}.points`, 'must be 2–60 percentages');
     props.points.forEach((v, k) => check.num(v, `${path}.points[${k}]`, 0, 100));
@@ -91,9 +96,9 @@ export function objectProps(check, kind, props, path, colors) {
 /** What an object kind cannot draw without. */
 export function objectNeeds(check, kind, props, path) {
   if (kind === 'token' && props.parts === undefined) check.fail(`${path}.props.parts`, 'is required: [{text, tone, label, at}]');
+  if (kind === 'reading' && props.views === undefined) check.fail(`${path}.props.views`, 'is required: what is read, [{at, text, lit, notes}]');
   if (kind === 'leader') check.str(props.text, `${path}.props.text`, 40);
   if ((kind === 'prop' || kind === 'post') && props.name === undefined && props.image === undefined) check.fail(`${path}.props`, `needs a name (${ART.join(', ')}${kind === 'prop' ? `, ${EDITORIAL_OBJECTS.join(', ')} or an icon` : ''}) or an image`);
-  if (kind === 'prop' && LEVELLED.has(props.name) && props.levels === undefined) check.fail(`${path}.props.levels`, `is required: what the ${props.name} shows, [{text, at, note, tone, size}]`);
 }
 
 /** Every image the scene's elements show, so the page can load them before the first frame. */
