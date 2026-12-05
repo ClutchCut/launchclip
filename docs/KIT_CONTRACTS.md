@@ -4725,7 +4725,8 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   character in any set; a cane or crutch keeps its arm at rest
   (`acting.mjs sceneJoints`). body measurements (`rigGeometry`), the named poses
   (`stand point wave slump type think cheer shrug walk sit look stretch`, and
-  the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`)
+  the acting poses `arms-crossed hands-on-hips facepalm lean-in point-self`,
+  and the looping `scratch-ankle scratch-arm`)
   as joint angles (a style's geometry may seat the legs and arms its own way:
   `sitLegs`, `sitArms`),
   and the named expressions (`neutral happy delighted frustrated confused
