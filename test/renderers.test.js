@@ -17,7 +17,7 @@ import { mediaSkip } from "./helpers/media.js";
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, "..");
 const FIXTURE_ENTRY = path.join(ROOT, "test", "fixtures", "remotion-entry", "entry.tsx");
-const HYPERFRAMES_CLI = require.resolve("hyperframes/dist/cli.js");
+const HYPERFRAMES_CLI = path.join(path.dirname(require.resolve("hyperframes/package.json")), require("hyperframes/package.json").bin.hyperframes);
 const REMOTION_CLI = path.join(path.dirname(require.resolve("@remotion/cli/package.json")), "remotion-cli.js");
 
 function story(overrides = {}) {
