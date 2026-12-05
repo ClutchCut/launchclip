@@ -25,6 +25,14 @@
   pack's cast with no `drawing_style` and a bible frozen with none. A style
   the story, the brief, the look or the pack names still wins, and a saved
   character or story that names `flat` keeps it.
+- A chibi cast now fits every set. A cast that reaches out of the safe zone
+  at rest is drawn in toward the middle first (faces stay whole, big hair may
+  overlap a neighbour) and drawn smaller only as far as that cast needs, so a
+  chibi pair in 9:16 keeps about 0.8–0.9 of a flat figure's height with faces
+  about half as big again. A medium or close shot is never framed wider than
+  the wide one, so a big-headed pair no longer sits small in the middle of
+  the frame. Resting starter casts of one to three pass the cast gate in
+  every set, in 9:16 and 16:9; a flat cast that fits is placed as before.
 
 ### Scripts follow the reference's beats
 

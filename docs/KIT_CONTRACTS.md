@@ -4918,7 +4918,13 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   sky, trees, curtains) with its furniture; `world` draws the furniture and
   props alone, on `floor` (a world's ground line), every colour passed
   through `grade` (the world's time-of-day grade). Every set but video-call
-  has a furniture-only form (`WORLD_SETS`).
+  has a furniture-only form (`WORLD_SETS`). `squeeze` (under 1 draws the
+  slots toward the middle) and `shrink` (under 1 draws the cast smaller) are
+  the cast-scene's fit: when a cast reaches out of the safe zone at rest
+  (chibi's big head and hair, say), `fitCast` (catalog-characters.mjs) draws
+  the slots in first, as far as each face stays whole (neighbours at least a
+  face apart; hair may overlap), then shrinks only as far as that cast needs.
+  A cast that fits as laid out is placed exactly as before.
 - **cast-scene in a world.** `params.backdrop` room | world picks the form.
   It defaults to `world` whenever there is a world and the set has a
   furniture-only form: the track-0 world scene beneath (the plate shows
@@ -4963,7 +4969,8 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   (cast-scene and character-cameo): wide is the set's layout; medium (knees
   up) and close (chest up) are the wide layout seen closer with no camera
   move. `frameCast` scales the cast (capped so each head fits its share of
-  the safe width), re-spaces it inside the safe zone, keeps the head tops
+  the safe width, but never below the wide layout's scale: a big-headed cast
+  is not framed wider than wide), re-spaces it inside the safe zone, keeps the head tops
   inside the safe zone and every face above the caption band, and carries
   the set's furniture by the same zoom (`content.shot.set`, a transform with
   origin 0 0; a world the scene draws itself comes closer by a third of

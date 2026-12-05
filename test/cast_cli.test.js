@@ -231,6 +231,22 @@ test("every starter character at rest passes the cast gate in every set and coun
   assert.deepEqual(failures, [], "a set's default slots must keep a resting cast inside the safe zone");
 });
 
+test("chibi starters at rest pass the cast gate in every set and count, in both orientations: the scene draws the cast in, then smaller, only as far as it needs", async () => {
+  const { STARTER_IDS } = await import("@launchclip/core/characters/cast.mjs");
+  const brand = example().brand;
+  // The widest heads and hair first (braids, locs, a big afro), then every eighth starter.
+  const starters = [...new Set(["amara", "priya", "lena", ...STARTER_IDS.filter((_, i) => i % 8 === 0)])];
+  const failures = [];
+  for (const [width, height] of [[1080, 1920], [1920, 1080]]) for (const set of ["desk-laptop", "phone", "meeting", "kitchen-counter", "sofa", "podium", "stage", "car", "park-bench", "video-call", "standing-desk", "standing"]) for (const count of [1, 2, 3]) {
+    for (let i = 0; i < starters.length; i++) {
+      const ids = Array.from({ length: count }, (_, k) => starters[(i + k * 5) % starters.length]);
+      const story = { schema: "launchclip.story.v1", lane: "motion", format: { width, height, fps: 30, duration: 4 }, brand, cast: { style: "chibi", characters: ids.map((id) => ({ id })) }, scenes: [{ id: "a", module: "cast-scene", start: 0, end: 4, params: { set, cast: ids.map((id) => ({ id })) } }] };
+      failures.push(...castGate(resolveStory(story, { words: [] })).findings.map((f) => `${width}x${height} ${set}: ${f.detail}`));
+    }
+  }
+  assert.deepEqual(failures, [], "a chibi cast at rest keeps inside the safe zone, as a flat one does");
+});
+
 test("cast show and sheet draw a styled story in its style pack's colours, as finish does", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-cast-style-"));
   try {
