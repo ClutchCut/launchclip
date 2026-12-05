@@ -271,6 +271,37 @@ test("pronunciation.json and voice.json in --assets shape the narration take, no
   }
 });
 
+test("new projects take the channel's Kokoro voice and sound, the same for each, and keep them on a re-run", async () => {
+  const assets = await assetsDir();
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-make-identity-"));
+  try {
+    const { model } = fakeModel();
+    const spoken = [];
+    const testVoice = (await import("../src/voice/index.js")).createTestVoiceProvider();
+    const voiceProvider = (name) => ({ name, synthesize: (request) => { spoken.push(request); return testVoice.synthesize(request); } });
+    const identityFile = path.join(cwd, "home", "identity.json");
+    const run = (out) => runMake(PROMPT, { assets, voice: "kokoro", music: "synth", cwd, out }, { env: { LAUNCHCLIP_IDENTITY_FILE: identityFile }, client: model, inventory: fakeInventory, finish: fakeFinish([]), voiceProvider, notice() {} });
+    const report = await run("one");
+    assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
+    const { seed } = JSON.parse(await readFile(identityFile, "utf8"));
+    const state = async (out) => JSON.parse(await readFile(path.join(cwd, out, ".launchclip", "make-state.json"), "utf8")).identity;
+    assert.deepEqual(await state("one"), { seed, from: "user" });
+    const { identityVoice } = await import("../src/project_identity.js");
+    assert.equal(spoken[0].voice, identityVoice(seed));
+    const story = JSON.parse(await readFile(path.join(cwd, "one", "storyboard.json"), "utf8"));
+    assert.equal(story.audio.narration.voice, identityVoice(seed));
+    assert.equal(story.audio.sound.seed, seed);
+    await run("two");
+    assert.equal((await state("two")).seed, seed, "a second video of the channel sounds like the first");
+    await writeFile(identityFile, JSON.stringify({ seed: "00000000" }));
+    await run("one");
+    assert.equal((await state("one")).seed, seed, "a begun project keeps its seed");
+  } finally {
+    await rm(assets, { recursive: true, force: true });
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
 test("an ElevenLabs voice that fails (out of credits) voices the narration with Kokoro instead, with a warning", async () => {
   const assets = await assetsDir();
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-make-voice-fallback-"));

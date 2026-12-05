@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -237,6 +237,10 @@ test("under Kokoro each character gets a voice of its own for its lines", async 
     // The Kokoro provider is stood in for by the test tone; the voices asked for are what is checked.
     const { createTestVoiceProvider } = await import("../src/voice/index.js");
     t.adapters.voiceProvider = () => ({ ...createTestVoiceProvider(), name: "kokoro" });
+    // A channel whose narrator is af_heart (src/project_identity.js), so the stand-ins are the first of their pools.
+    const identity = path.join(t.cwd, "identity.json");
+    await writeFile(identity, JSON.stringify({ seed: "00000009" }));
+    t.adapters.env = { ...t.adapters.env, LAUNCHCLIP_IDENTITY_FILE: identity };
     const report = await t.make({ voice: "kokoro" });
     assert.deepEqual(report.script.voices, { narrator: "af_heart", maya: "af_bella", sam: "am_michael" });
     const narration = await t.read("NARRATION.json");
