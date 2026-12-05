@@ -41,6 +41,9 @@ const WATCH_FILE = "watch.json";
 const REFRESH_DAYS = 7;
 // What the person changed or said about past scripts, one line each, kept by the agent: their taste, which no analysis has.
 const TASTE_FILE = "TASTE.md";
+// The angle comes before any structure (the script formats reference, step 0), so the reference's beats and
+// the skeleton library cannot pick the person, the place and the want for the writer.
+const ANGLE_FIRST = "First write ANGLE.json (the script formats reference, step 0): crowded, inventory, three {angle, differs} that differ in who it happens to, where and what they want, chosen (the index) and the feeling for it. Only then take this reference's structure; the skeleton library (launchclip skeletons choose) comes after the angle, if at all.";
 const SCRIPT_STOP = "Stop at the script, unless told to just make it: show the person the reference's link and evidence, three opening lines (one of them plain), and the whole script, and say which parts are your guess. Ask for their version of the opening and any line that doesn't sound like them; \"go\" accepts it. Then add one line for each thing they changed, with the reason if they gave one, to";
 const MIN_ENGAGEMENT = 0.02;
 
@@ -492,7 +495,7 @@ async function autoReference(flags, io) {
   const next = !doc && !waiting.length
     ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
     : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`
-      : waiting.length ? "Build on this reference now. Fill in the waiting analyses while the video renders." : "Build on this reference.";
+      : waiting.length ? `Build on this reference now. ${ANGLE_FIRST} Fill in the waiting analyses while the video renders.` : `Build on this reference. ${ANGLE_FIRST}`;
   const taste = await readTaste(root);
   return {
     next, ...(doc ? { script_stop: `${SCRIPT_STOP} ${path.join(root, TASTE_FILE)}.` } : {}), ...(taste ? { taste: taste.split("\n") } : {}), ...(refreshing.length ? { refreshing } : {}), waiting: waiting.slice(0, 3),
@@ -553,7 +556,7 @@ export async function runReferenceCommand(action, target, flags = {}, io = {}) {
     return { action, ...report, new_winners: winners.length, winners: picked };
   }
   const doc = await resolveReference(target, { prompt: String(flags.prompt ?? ""), dir: nichesDir(flags) });
-  if (action === "check") return { action, status: "ready", id: doc.id, format: doc.analysis.format, editing_style: doc.analysis.editing_style, settings: referenceSettings(doc), rules: referenceRules(doc).split("\n") };
+  if (action === "check") return { action, status: "ready", id: doc.id, next: ANGLE_FIRST, format: doc.analysis.format, editing_style: doc.analysis.editing_style, settings: referenceSettings(doc), rules: referenceRules(doc).split("\n") };
   if (!flags.video) throw new Error("usage: launchclip reference compare <breakdown> --video <video>");
   const { measures } = await (io.measure ?? measureReference)(String(flags.video));
   const gaps = referenceGaps(doc, measures);

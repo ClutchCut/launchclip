@@ -37,7 +37,11 @@ test("a breakdown is made, waits for its analysis, and a model can fill it in", 
   const client = { runStructured: async ({ images }) => { assert.equal(images.length, 2); return { value: ANALYSIS }; } };
   const filled = await runReferenceCommand("add", "https://example.com/v", { dir, niche: "hooks" }, { adapters: adapters(), client });
   assert.equal(filled.status, "ready");
-  assert.equal((await runReferenceCommand("check", made.folder, {})).settings.pace, "calm");
+  const checked = await runReferenceCommand("check", made.folder, {});
+  assert.equal(checked.settings.pace, "calm");
+  // The angle step comes first, before the structure and the skeleton library.
+  assert.deepEqual(Object.keys(checked).slice(0, 4), ["action", "status", "id", "next"]);
+  assert.match(checked.next, /^First write ANGLE\.json.*\{angle, differs\}.*skeleton library .* after the angle/);
 });
 
 test("problems name each wrong part", () => {
