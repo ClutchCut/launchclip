@@ -41,7 +41,7 @@ export const MOBILITY = Object.freeze(['wheelchair', 'cane', 'white-cane', 'fore
 export const HELD_AIDS = Object.freeze(['cane', 'white-cane', 'forearm-crutch']);
 
 export const POSES = Object.freeze(['stand', 'point', 'wave', 'slump', 'type', 'think', 'cheer', 'shrug', 'walk', 'sit', 'look', 'stretch',
-  'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self', 'scratch-ankle', 'scratch-arm']);
+  'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self', 'scratch-ankle', 'scratch-arm', 'scratch-sneak']);
 // The first seven shipped with the rig; the rest let a character act a story.
 export const EXPRESSIONS = Object.freeze(['neutral', 'happy', 'delighted', 'frustrated', 'confused', 'surprised', 'focused',
   'sad', 'crying', 'worried', 'scared', 'angry', 'deadpan', 'side-eye', 'smirk', 'sheepish', 'in-love', 'excited', 'laughing', 'wink', 'thinking']);
@@ -230,7 +230,9 @@ export const POSE_TABLE = Object.freeze({
   // Bent over, the facing hand down at the shin, scratching in a quick loop: an itch winning.
   'scratch-ankle': {lower: 'stand', side: true, upper: {armA: -3, foreA: 10, armO: 16, foreO: -34}, head: 12, headY: 40, lean: 16, shoulderY: 34, squash: 0.6, bodyY: 4, gesture: {joint: 'foreA', amount: 14, period: 0.16}},
   // One arm across the body, the facing hand scratching its forearm in a quick loop: caught itching.
-  'scratch-arm': {lower: 'stand', side: true, upper: {armA: 20, foreA: -116, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4, gesture: {joint: 'foreA', amount: 12, period: 0.16}}
+  'scratch-arm': {lower: 'stand', side: true, upper: {armA: 20, foreA: -116, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4, gesture: {joint: 'foreA', amount: 12, period: 0.16}},
+  // Sitting up, face to the facing side, the far hand sneaking down to the shin and scratching in a quick loop: the itch sneaking back.
+  'scratch-sneak': {lower: 'stand', side: true, upper: {armA: 8, foreA: -36, armO: -12, foreO: 6}, head: 6, shoulderY: 20, gesture: {joint: 'foreO', amount: 14, period: 0.16}}
 });
 
 const LOWER = {
@@ -273,7 +275,8 @@ export function poseJoints(name, {facing = 'right', seated = false, geometry} = 
   };
   let gesture = null;
   if (pose.gesture && !(seated && pose.gesture.joint === 'walk')) {
-    const joint = pose.gesture.joint.replace(/A$/, a);
+    // A: the facing side's joint; O: the other side's.
+    const joint = pose.gesture.joint.replace(/A$/, a).replace(/O$/, o);
     gesture = {...pose.gesture, joint};
   }
   return {...joints, lower: lowerName, gesture};

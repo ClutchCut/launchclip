@@ -77,7 +77,7 @@ export function frameGuides(canvas) {
  *    {x, y, scale} (the transform, origin 0 0, that carries the wide set's
  *    furniture into the shot)}
  */
-export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shift = null}) {
+export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shift = null, together = false}) {
   const W = canvas.width, H = canvas.height;
   const s0 = actors[0].scale;
   // Wide: the set's own layout; `shift` moves a character across (fitShot's wideShift, a set with no furniture).
@@ -90,7 +90,8 @@ export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shi
   const headW = Math.max(...actors.map(a => a.marks.headW));
   let s = s0 * SHOT_ZOOM[shot];
   // Two heads never crowd: each face fits its share of the width.
-  s = Math.min(s, (HEAD_SHARE[shot] * area.width) / n / headW) * fit;
+  // Side by side (together): the heads may share the whole width, almost touching.
+  s = Math.min(s, ((together && n > 1 ? 0.94 : HEAD_SHARE[shot]) * area.width) / n / headW) * fit;
   const minTop = Math.max(safe.y, area.y) + H * 0.035;
   const maxChin = band.y - H * 0.015;
   // Medium: the knees on the frame's bottom edge; close: the head a little
@@ -108,7 +109,9 @@ export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shi
   const cx = actors.reduce((sum, a) => sum + a.x, 0) / n;
   const mid = area.x + area.width / 2;
   const far = Math.max(1e-6, ...actors.map(a => Math.abs(a.x - cx)));
-  const spread = n === 1 ? 0 : Math.max(0, Math.min(zoom, (area.width / 2 - (headW / 2) * s) / far));
+  let spread = n === 1 ? 0 : Math.max(0, Math.min(zoom, (area.width / 2 - (headW / 2) * s) / far));
+  // Shoulder to shoulder: neighbouring heads a little more than a head apart, not the seats' spacing.
+  if (together && n > 1) spread = Math.min(spread, (headW * s * 1.1 * (n - 1)) / (2 * far));
   const xs = actors.map((a, i) => r2(mid + (a.x - cx) * spread + (shift?.[i] ?? 0)));
   // The set's furniture: scaled by the zoom about the cast's centre and floor.
   const set = {x: r2(mid - cx * zoom), y: r2(f1 - floor * zoom), scale: Math.round(zoom * 10000) / 10000};
@@ -151,7 +154,7 @@ export function punchIn(shot, sceneShot, {canvas, actor, lean = 0}) {
  * that does not bring every reach inside (a walk to the frame's edge) is not
  * kept: the placement is the set's own, and the cast gate says what is out.
  */
-export function fitShot(shot, place, {canvas, count, wideShift = false}) {
+export function fitShot(shot, place, {canvas, count, wideShift = false, together = false}) {
   let fit = 1, shift = new Array(count).fill(0);
   let placed = place(fit, shift);
   if (shot === 'wide' && !wideShift) return placed;
@@ -174,7 +177,8 @@ export function fitShot(shot, place, {canvas, count, wideShift = false}) {
   for (let tries = 0; tries < 12; tries++) {
     const off = placed.actors.map(a => ({under: safe.x + inset - a.reach.left, over: a.reach.right - (right - inset), top: safe.y + inset - a.reach.top}));
     if (off.every(o => o.under <= 0 && o.over <= 0 && o.top <= 0)) break;
-    if (off.some(o => o.top > 0 || (o.under > 0 && o.over > 0)) || tries >= 6) fit *= 0.93;
+    // Side by side (together) keeps its spacing: it frames wider rather than sliding anyone across.
+    if (together || off.some(o => o.top > 0 || (o.under > 0 && o.over > 0)) || tries >= 6) fit *= 0.93;
     else shift = shift.map((dx, i) => dx + (off[i].under > 0 ? off[i].under + 1 : 0) - (off[i].over > 0 ? off[i].over + 1 : 0));
     placed = place(fit, shift);
   }
@@ -187,7 +191,7 @@ export function framingPromptLines() {
     `Shot framing (cast-scene params.shot, character-cameo params.shot): ${SHOTS.join(' | ')}. wide shows whole figures on the set's floor; medium is knees up and close is chest up, with faces big enough to read on a phone. A 9:16 cast-scene in ${PORTRAIT_MEDIUM_SETS.join(', ')} defaults to medium (wide when someone walks); others default to wide. The kit keeps every framing inside the safe zone and every face above the caption band, so frame closer with shot, not with zooms. A cameo with shot medium or close puts the head at the top of its rect and runs the body off the frame's bottom edge, so it needs no floor.`,
     'Vary the framing like an animated short: open wide to set the place, play the exchange at medium, and cut close on the reaction. A cue {at, shot: "close"} on one character cuts in on them (a hard cut, no camera move) and {at, shot: "medium"} (the scene\'s own shot) cuts back.',
     'Camera landings (a cast-scene\'s zooms: {at, land, move, purpose, screen?, shot?}): land puts one character\'s face (or a world point or prop) on a screen anchor (center, left-third, right-third) and holds it there. move reveal travels across to someone not yet framed, push comes in on a reaction, cut reframes at once. purpose says why, in words; move the camera only for a reveal, a reaction or a change of subject, never to keep it busy, and never both a landing and a cue shot in one scene.',
-    'Acting poses for arguments and reactions: arms-crossed (unconvinced), hands-on-hips (indignant), facepalm (exasperated), lean-in (making the point), point-self ("me?", "I do"), scratch-ankle (bent over, scratching a shin: an itch winning), scratch-arm (scratching a forearm), shrug, think, slump, cheer. Change pose on the words that carry the feeling.',
+    'Acting poses for arguments and reactions: arms-crossed (unconvinced), hands-on-hips (indignant), facepalm (exasperated), lean-in (making the point), point-self ("me?", "I do"), scratch-ankle (bent over, scratching a shin: an itch winning), scratch-arm (scratching a forearm), scratch-sneak (sitting up, one hand sneaking down to scratch the shin: the itch coming back), shrug, think, slump, cheer. Change pose on the words that carry the feeling.',
     'Positions (cast-scene cast[].position): a character alone in a scene stands in the centre, so leave position out (left and right are for two or three characters, and fail for one); two take left and right, three take left, centre and right. A character keeps the side the story cast gives it from shot to shot.',
     'Cut on the speaker: while a character speaks, a scene with that character in it is on screen for every word of their line, the first one included. Start the speaker\'s shot on the first word they say (a scene start may be a word anchor, "word:Not") and end the shot before it on that same word; a two-word reply ("Not quite.") whose shot starts one word late fails. Scenes on one track never overlap: each ends where the next starts.',
     'Cue times count from the scene\'s start and the last one lands 0.45 s before the scene ends (a pose change needs that long). A {character: id} target names a character in the same scene; to look at someone who is not in the shot, target the side they stand on (left | right).',

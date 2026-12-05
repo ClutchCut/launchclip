@@ -249,3 +249,26 @@ test("9:16: a character landed with no shot of its own lands at least at medium"
   const subject = landingSubject(model, "maya", 2.4);
   assert.ok(model.zoomRects[0].landing.s >= subject.shotScale("medium") - 1e-6);
 });
+
+// A seated pair on a sofa: the landing's head is where the drawing puts it (the seat drop counted once), and
+// together:true sits them shoulder to shoulder, bigger, the set taking an inset over it like footage.
+test("seated: a landed head is the drawn head; together sits the pair closer and bigger", () => {
+  const sofa = (together) => {
+    const story = resolveStory(landingStory({ zooms: [], mutate: (s) => {
+      s.scenes[0].params = { set: "sofa", shot: "close", ...(together ? { together: true } : {}), cast: [{ id: "maya" }, { id: "sam" }] };
+      return s;
+    } }));
+    return resolveModule(story.scenes[0], story);
+  };
+  const apart = sofa(false), close = sofa(true);
+  for (const model of [apart, close]) {
+    for (const [i, id] of ["maya", "sam"].entries()) {
+      const actor = model.content.actors[i];
+      const drawnTop = actor.floor - (actor.height - actor.geometry.sitDrop) * actor.scale;
+      assert.ok(Math.abs(landingSubject(model, id, 1).head.top - drawnTop) < 0.5, `${id}: head top ${landingSubject(model, id, 1).head.top} vs drawn ${drawnTop}`);
+    }
+    assert.deepEqual(model.layout.allowOcclusion, ["*"], "a close set takes an inset over it");
+  }
+  const gap = (m) => m.content.actors[1].x - m.content.actors[0].x;
+  assert.ok(gap(close) < gap(apart) && close.content.actors[0].scale > apart.content.actors[0].scale, "together: closer and bigger");
+});
