@@ -249,6 +249,9 @@ const DATA_WORDS = /\b(stud(?:y|ies)|research|researchers|survey|statistics?|dat
 const PROMO_WORDS = /\b(launch\w*|introduc\w*|announc\w*|product|release|new feature|promo|free trial|sign ?ups?|pre-?order|waitlist)\b/i;
 const STORY_SOFT_WORDS = /\b(story|tale)\b/i;
 const EXPLAIN_WORDS = /\b(explain\w*|how (?:it|does|do|to)|why\b|what is|walkthrough)\b/i;
+// A how or why question about how something works ("why do we itch", "how does a heat pump work"): an
+// explainer even portrait and short. "Why your sourdough is flat" (causes to list) is not one.
+const HOW_WHY_QUESTION = /\b(?:why (?:do|does|did|is|are|can|can't|don't|doesn't)|how (?:do|does|did|is|are|can)\b[^.?!]*\bwork)\b/i;
 const CONVERT_WORDS = /\b(sign ?ups?|free trial|buy|purchase|pre-?order|book a (?:demo|call)|conver(?:t|sions?)|ads?|retarget\w*)\b/i;
 const MOST_AWARE_WORDS = /\b(retarget\w*|existing customers|customers who|offer ends|last chance|discount|coupon|% off|sale ends)\b/i;
 const PRODUCT_MEDIA_ROLES = new Set(['screen-recording', 'screenshot', 'product-demo']);
@@ -315,6 +318,7 @@ function guessFormat({ prompt, duration, aspect, assets }) {
   if (DATA_WORDS.test(text)) return ['data-explainer', 'the brief is about a study, research or data'];
   if (PROMO_WORDS.test(text)) return ['promo', 'the brief launches or introduces a product'];
   if (STORY_SOFT_WORDS.test(text)) return ['story', 'the brief asks for a story'];
+  if (HOW_WHY_QUESTION.test(text)) return ['explainer', 'the brief asks how or why something works'];
   if (isPortrait(aspect) && duration <= SHORT_FORM_MAX_SECONDS) return ['short-form', `portrait and ${SHORT_FORM_MAX_SECONDS}s or less`];
   if (EXPLAIN_WORDS.test(text)) return ['explainer', 'the brief explains how or why something works'];
   if (hasProductMedia(assets)) return ['promo', 'the assets show a product'];
@@ -520,7 +524,7 @@ export function scriptFormatsReference() {
     '## Steps',
     '',
     '0. **Feeling and angle, written down first.** Before you open the skeleton library, write `ANGLE.json`: `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after}, `crowded` (how everyone tells this), `inventory` (eight to twelve concrete things only this subject has), three `angles` and the `chosen` one. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.',
-    '1. **Format.** Use the user\'s words if they name one; otherwise: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; portrait and 90 s or less → `short-form`; "how/why it works" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product).',
+    '1. **Format.** Use the user\'s words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference\'s `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer keeps its own skeleton (or the reference\'s beats); a numbered list is short-form\'s default, not a how/why answer\'s.',
     '2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.',
     '3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.',
     `4. **Budget.** One number: words = duration × the pace's words a minute ÷ 60 (${PACE_IDS.map((id) => `${id} ${PACES[id].wpm}`).join(', ')}; 60 s at the fast pace is ${wordBudget(60, 'short-form').target} words). Pauses come out of the same seconds, so a script with long gaps needs fewer words. \`launchclip script check\` estimates the read (words at the pace, or \`--wpm\` the reference's or your voice's measured rate, plus the lines' gaps) and warns \`reads-long\` when it runs past the duration; it fails \`fits-clock\` only past the pace's ceiling (${PACE_IDS.map((id) => `${id} ${PACES[id].ceiling}`).join(', ')} words a second), where no voice can read it in time. Then measure the real take with \`launchclip voice\`.`,

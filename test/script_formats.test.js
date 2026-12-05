@@ -50,6 +50,9 @@ test("chooseScriptPlan picks a format from the brief, duration and aspect", () =
     [{ prompt: "A 30-second launch video for Ledgerly", duration: 30, aspect: "9:16" }, "promo"],
     [{ prompt: "Introducing our new feature", duration: 60, aspect: "16:9" }, "promo"],
     [{ prompt: "How does a heat pump work", duration: 90, aspect: "16:9" }, "explainer"],
+    // A how/why question keeps the explainer even portrait and short; "why my desk is a mess" (causes) stays short-form.
+    [{ prompt: "Why do we itch, and why does scratching feel so good? 9:16 Short, about 60 seconds", duration: 60, aspect: "9:16" }, "explainer"],
+    [{ prompt: "How does a heat pump work", duration: 45, aspect: "9:16" }, "explainer"],
     [{ prompt: "A deep dive on our roadmap", duration: 600, aspect: "16:9" }, "long-form"],
     [{ prompt: "A tour", duration: 120, aspect: "16:9", assets: [{ role: "screen-recording" }] }, "promo"],
     [{ prompt: "A tour", duration: 120, aspect: "16:9" }, "explainer"]
