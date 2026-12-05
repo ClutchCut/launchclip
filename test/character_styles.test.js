@@ -222,6 +222,26 @@ test('chibi: about two heads tall, the cute face, and the same parts as every to
   }
 });
 
+// The sneaking hand is the gag in a scratch-sneak: on the short chibi arm it must read at phone size, alone at the shin.
+test('chibi: big mitten hands, and in scratch-sneak only the far hand goes down to the shin', async () => {
+  const {shoulderAt, handAt} = await import('@launchclip/core/characters/aim.mjs');
+  for (const id of ['maya', 'theo']) {
+    const {params} = starterCharacter(id);
+    const g = styleGeometry('chibi', params);
+    assert.ok(g.hand >= g.armW * 0.75, `${id} hand ${g.hand} for an arm ${g.armW} wide`);
+    for (const facing of ['left', 'right']) {
+      const j = poseJoints('scratch-sneak', {facing, seated: true, geometry: g});
+      const actor = {geometry: g, scale: 1, x: 0, floor: 0};
+      const hand = side => handAt(shoulderAt(actor, side, j), side, j[`arm${side}`], j[`fore${side}`], g, 1, j.lean ?? 0);
+      const a = facing === 'left' ? 'L' : 'R', o = a === 'L' ? 'R' : 'L';
+      const knee = g.hipY + (j.bodyY ?? 0) + 10 + g.thigh * j.legScale;
+      // The far hand reaches the knee; the facing hand stays well above it, on the tummy.
+      assert.ok(Math.abs(hand(o).y - knee) < g.thigh, `${id} ${facing}: the sneaking hand at ${Math.round(hand(o).y)}, the knee at ${Math.round(knee)}`);
+      assert.ok(hand(a).y < knee - g.thigh, `${id} ${facing}: the facing hand at ${Math.round(hand(a).y)} is up off the knee`);
+    }
+  }
+});
+
 test('chibi-plain: the chibi figure with no skin tone', () => {
   for (const id of ['maya', 'theo', 'kwame']) {
     const {params} = starterCharacter(id);
