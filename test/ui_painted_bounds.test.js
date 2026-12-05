@@ -41,11 +41,13 @@ const PROPS = {
   post: { name: "wedding-cake", title: "How to pick a wedding cake size for your day", handle: "@flourandfig", to: 40000, stats: { likes: 2100, saves: 140 } },
   laptop: { title: "Test", value: 90, to: 100, duration: 1, suffix: "%" },
   prop: { name: "crown" },
-  token: { parts: [{ text: "900 " }, { text: "views", tone: "accent", label: "walked past" }], focus: 1 }
+  token: { parts: [{ text: "900 " }, { text: "views", tone: "accent", label: "walked past" }], focus: 1 },
+  reading: { views: [{ at: 0, text: "AB-12X" }, { at: 3, text: "AB-12X", lit: [3, 4], grow: 1.6, notes: [{ under: 3, text: "12", size: 60 }] }] }
 };
 // Light and groups: a bloom and a burst swell past their rect by design and are not layout parts; a stack draws only its children.
 // Paper runs in 3D: a fold's panels turn out of the plane, a limb sways, a pin's line reaches its target, and so does a leader's.
 const EXEMPT = new Set(["bloom", "burst", "stack", "paper-fold", "paper-sheet", "limb", "callout-pin", "leader"]);
+const FLOATS = new Set(["post", "laptop", "prop", "token", "reading"]);
 // Kinds without a smallest size, measured at a typical one.
 const TYPICAL = { "pad-grid": { width: 490, height: 430 }, headline: { width: 900, height: 120 }, chip: { width: 320, height: 64 }, waveform: { width: 900, height: 220 }, window: { width: 740, height: 440 }, "card-wall": { width: 900, height: 900 } };
 // Settled, mid-change (an unlock, the scan running) and late; no part is mid-entrance.
@@ -93,7 +95,8 @@ test("ui-scene: every kind paints inside its rect, at its smallest legible size 
         }, [spec, time]);
         const over = { left: rect.x - box.x0, top: rect.y - box.y0, right: box.x1 - rect.x - rect.width, bottom: box.y1 - rect.y - rect.height };
         // A host jumps and throws sparkles as it reacts: it may reach a third of its height above its rect and a sixth of its width to each side, and its contact shadow sits just under its feet.
-        const room = kind === "host" ? { left: size.width / 6, top: size.height / 3, right: size.width / 6, bottom: 6 } : { left: 2, top: 2, right: 2, bottom: 2 };
+        // Objects (a post, a laptop, a prop) float gently in their world: up to 14 px off their rect, and their drop shadow under them.
+        const room = kind === "host" ? { left: size.width / 6, top: size.height / 3, right: size.width / 6, bottom: 6 } : FLOATS.has(kind) ? { left: 14, top: 14, right: 14, bottom: 16 } : { left: 2, top: 2, right: 2, bottom: 2 };
         if (Object.entries(over).some(([side, v]) => v > room[side] && v > 2)) failures.push(`${kind} ${size.width}×${size.height} at ${time} s paints past its rect by ${JSON.stringify(Object.fromEntries(Object.entries(over).map(([k, v]) => [k, Math.round(v)])))}`);
       }
     }
