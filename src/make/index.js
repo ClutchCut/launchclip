@@ -37,6 +37,7 @@ import { gapFindings, referenceGaps, referenceRules, referenceSettings, readTast
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { asksForNewLook, pickTheme } from "../theme_pick.js";
+import { channelSeed, identityFile, identitySound, identityVoice, librarySeed } from "../project_identity.js";
 import { getVoiceProvider } from "../voice/index.js";
 import { VOICE_SETTINGS, narrationCacheKey, narrationDocument, narrationRequest, normalizeVoiceSettings, storeNarrationTake, synthesizeNarration, voiceCacheDir } from "../voice/narrate.js";
 import { normalizePronunciation } from "../voice/pronunciation.js";
@@ -245,6 +246,11 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   };
   const say = (line) => { report.notices.push(line); notice(line); };
   const state = { ...previousState, assets_dir: assetsDir, ...(taste ? { taste } : {}), reference: reference ? { given: wanted, doc: reference } : undefined };
+  // A new project takes its channel's voice and sound (src/project_identity.js); one begun before keeps how it sounded.
+  if (!begun && !state.identity) {
+    const seed = await channelSeed(identityFile({ env }));
+    state.identity = library ? { seed: librarySeed(seed, library), from: "library" } : { seed, from: "user" };
+  }
   if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
@@ -535,7 +541,7 @@ function scriptCraftOptions(options) {
 // An ElevenLabs voice with no speed of its own speaks at the script plan's pace (--pace).
 function narrationVoice(ctx) {
   const inputs = ctx.voiceInputs ?? {};
-  const voice = ctx.options.voiceId ? String(ctx.options.voiceId) : inputs.voice;
+  const voice = ctx.options.voiceId ? String(ctx.options.voiceId) : inputs.voice ?? (ctx.voiceProvider === "kokoro" && ctx.state?.identity ? identityVoice(ctx.state.identity.seed) : undefined);
   const speed = planVoiceSpeed(ctx.voiceProvider, ctx.scriptPlan, inputs.speed);
   return { provider: ctx.voiceProvider, ...(voice ? { voice } : {}), ...(speed !== undefined ? { speed } : {}), ...(inputs.pronunciation ? { pronunciation: inputs.pronunciation } : {}), ...(inputs.settings ? { settings: inputs.settings } : {}) };
 }
@@ -2014,6 +2020,8 @@ export function finalizeStory(storyboard, ctx) {
   // A music track in the assets is the bed unless --music says otherwise.
   if (ctx.routing.music && ctx.options.music == null) story.audio.music = `assets/${ctx.routing.music.path}`;
   else if (typeof story.audio.music === "string" && story.audio.music.startsWith("assets/") && !ctx.routing.music) delete story.audio.music;
+  // On a designed theme, or a brand with no style pack, the project's own sound fills what is left open (a generated or own style already has its own).
+  if (ctx.state?.identity && (ctx.loadedStyle === null || ctx.loadedStyle?.source === "builtin")) story.audio.sound = identitySound(ctx.state.identity.seed, { sound: story.audio.sound ?? {}, pack: ctx.loadedStyle?.pack ?? null, layout: ctx.editingStyle, text: ctx.text });
   if (!story.title && ctx.script?.title) story.title = ctx.script.title;
   // The library skeleton the story is built on: finish's structure gate checks its key shot.
   if (ctx.skeleton) story.skeleton = { id: ctx.skeleton.id, version: ctx.skeleton.version };

@@ -19,7 +19,7 @@ export function runTests(args, env = process.env) {
       stdio: 'inherit',
       // The machine queue too, so tests never wait on (or block) real jobs; and the
       // asset description cache, so tests never write to the user's.
-      env: {...env, TMPDIR: temporary, TMP: temporary, TEMP: temporary, LAUNCHCLIP_QUEUE_DIR: path.join(temporary, 'queue'), LAUNCHCLIP_AGENT_FILE: path.join(temporary, 'agent.json'), LAUNCHCLIP_ASSET_DESCRIPTIONS_DIR: path.join(temporary, 'asset-descriptions')}
+      env: {...env, TMPDIR: temporary, TMP: temporary, TEMP: temporary, LAUNCHCLIP_QUEUE_DIR: path.join(temporary, 'queue'), LAUNCHCLIP_IDENTITY_FILE: path.join(temporary, 'identity.json'), LAUNCHCLIP_AGENT_FILE: path.join(temporary, 'agent.json'), LAUNCHCLIP_ASSET_DESCRIPTIONS_DIR: path.join(temporary, 'asset-descriptions')}
     });
     return result.status ?? 1;
   } finally {
