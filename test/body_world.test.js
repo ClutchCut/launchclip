@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MODULES } from "@launchclip/core/catalog-h.mjs";
+import { BODY_RUNTIME, bodyCameraAt, bodyGeometry, bodySignalAt } from "@launchclip/core/body-paint.mjs";
+
+const brand = { colors: { bg: "#1a1240", primary: "#ff4b3e", accent: "#7ff5e6", ink: "#1a1240", paper: "#fdf8f2" }, fonts: {} };
+const ctx = { id: "b", format: { width: 1080, height: 1920, fps: 30 }, start: 10, duration: 12, brand };
+const resolve = (params) => MODULES["body-world"].resolve(params, ctx);
+const G = bodyGeometry();
+
+test("body-world resolves a full-frame plan with no fade, times made absolute", () => {
+  const model = resolve({ camera: [{ at: 0, on: "ankle" }, { at: 2, on: "skin", travel: 1 }, { at: 5, on: "spark" }], signals: [{ id: "spark", path: [{ at: 0, to: "bite" }, { at: 6, to: "road:0.1", ease: "crawl" }] }],
+    clock: { at: 7, ticks: [8, 9], ding: 9.5 }, chemicals: [{ kind: "serotonin", at: 3, from: "brain", to: "spine" }] });
+  const plan = model.content.paint["b-body"];
+  assert.equal(plan.kind, "body");
+  assert.deepEqual(model.layout.rect, { x: 0, y: 0, width: 1080, height: 1920 });
+  assert.equal(model.motion.enterFrom.opacity, 1);
+  assert.deepEqual(plan.clock.ticks, [18, 19]);
+  assert.deepEqual(model.events.filter((e) => e.name === "tick").map((e) => e.time), [18, 19]);
+  // The followed signal is the same object the camera reads.
+  assert.equal(plan.camera[2].signal, plan.signals[0]);
+});
+
+test("the ankle shot puts the bite at (540, 1150) at a tenth of the inside scale, and the dive is one zoom", () => {
+  const plan = resolve({ camera: [{ at: 0, on: "ankle" }, { at: 2, on: "skin", travel: 1 }] }).content.plan;
+  const cam = bodyCameraAt(G, plan, 10, 10);
+  assert.equal(cam.z, 0.1);
+  assert.equal(Math.round((0 - cam.y) * cam.z + 960), 1150);
+  // Mid-dive the zoom sits between, geometric, and lands exactly.
+  const mid = bodyCameraAt(G, plan, 11.5, 11.5);
+  assert.ok(mid.z > 0.1 && mid.z < 1);
+  assert.equal(bodyCameraAt(G, plan, 12, 12).z, 1);
+});
+
+test("signals move along the routes: snap jumps at its key, crawl ends where linear would", () => {
+  const plan = resolve({ signals: [{ id: "s", path: [{ at: 0, to: "bite" }, { at: 2, to: "road:0.5", ease: "snap" }, { at: 4, to: "gate", ease: "crawl" }] }] }).content.plan;
+  const s = plan.signals[0];
+  assert.deepEqual(bodySignalAt(G, s, 11.9), [0, 0]);
+  assert.notDeepEqual(bodySignalAt(G, s, 12), [0, 0]);
+  assert.deepEqual(bodySignalAt(G, s, 14).map(Math.round), [0, -G.R - 70]);
+});
+
+test("body-world refuses what it cannot draw, naming the path", () => {
+  assert.throws(() => resolve({ signals: [{ id: "s", path: [{ at: 0, to: "elbow" }] }] }), /params\.signals\[0\]\.path\[0\]\.to must be a stop/);
+  assert.throws(() => resolve({ signals: [{ id: "s", path: [{ at: 0, to: "road:2" }] }] }), /needs u from 0 to 1/);
+  assert.throws(() => resolve({ chemicals: [{ kind: "histamine", at: 0, from: "cells", to: "bite" }] }), /needs params\.cells/);
+  assert.throws(() => resolve({ place: "hall", camera: [{ at: 0, on: "ankle" }] }), /is for place "inside"/);
+  assert.throws(() => resolve({ camera: [{ at: 1, on: "skin" }, { at: 1.1, on: "spine" }] }), /0\.2 s after/);
+});
+
+test("the inlined painter is self-contained and defines window.lcPaintBody", () => {
+  const window = {};
+  new Function("window", BODY_RUNTIME)(window);
+  assert.equal(typeof window.lcPaintBody, "function");
+  // A stub 2D context: every method a no-op, gradients included, so a reference to module scope would throw.
+  const gradient = { addColorStop() {} };
+  const stub = new Proxy({ canvas: {} }, { get: (target, key) => key in target ? target[key] : key.startsWith("create") ? () => gradient : () => {}, set: (target, key, value) => { target[key] = value; return true; } });
+  const journey = resolve({ camera: [{ at: 0, on: "ankle" }, { at: 2, on: "skin" }, { at: 6, on: "spine" }, { at: 9, on: "brain" }], cells: [{ at: 1, count: 6 }], signals: [{ id: "s", path: [{ at: 0, to: "bite" }, { at: 6, to: "spine" }] }],
+    chemicals: [{ kind: "histamine", at: 1, from: "cells", to: "bite" }], walkers: [{ at: 3, from: "road:0", to: "road:0.1" }], clock: { at: 5, ticks: [6] }, loop: { at: 6 }, mice: [{ at: 6 }], bloom: [{ at: 9, to: 1 }], stops: [{ at: 7, out: 8 }], sockets: [{ at: 6, count: 9 }] }).content.plan;
+  const hall = resolve({ place: "hall" }).content.plan;
+  for (let t = 10; t <= 22; t += 0.5) { window.lcPaintBody(stub, journey, t); window.lcPaintBody(stub, hall, t); }
+});

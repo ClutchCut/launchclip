@@ -7750,6 +7750,38 @@ Parity fixtures: `test/fixtures/parity/h-layer-stack-default-*.json` (a
 storyboard, style and image stack in both aspects, sampled through the hook,
 the play, the explode, the snap and the seam).
 
+### Catalogue I: body world (`catalog-i-body.mjs`, `body-paint.mjs`)
+
+`body-world` is a full-frame world inside the body for health explainers,
+flat and saturated, that one scene holds through a whole stretch of
+narration. `resolve` writes a plan of kind `body` (`model.content.paint`);
+the frame-pure 2D painter `paintBody(ctx, plan, t)` in
+`kit/core/body-paint.mjs` draws it in both renderers. Remotion calls it from
+`catalog/PaintCanvas.tsx` (by the plan's kind); HyperFrames inlines it once
+per page as `BODY_RUNTIME` (`paintMotion` in `kit/hyperframes/catalog-h.mjs`).
+
+- **One world, one camera.** Places sit in one column: the bite at the
+  origin inside a coral skin landscape, the violet nerve road up to the teal
+  switchboard (its jack, sockets and a side line from the right), the cable
+  up to the magenta brain. The skin outside (`surface`) is drawn ten times
+  larger round the bite and lids the world near the ankle; it opens as the
+  camera dives in. The `ankle` shot is the hand-over frame: bite r 90 at
+  (540, 1150) on #f2a990, the spark r 14 with a glow r 40.
+- **Shots.** `camera` keys land at `at` after `travel` seconds. Between two
+  zooms the camera zooms about the one world point that sits still on screen
+  in both views, so a dive is one zoom; a shot may follow a signal.
+- **Stops.** Routes are measured once (`bodyGeometry()`); a signal key names
+  a stop (`bite`, `road:u`, `gate`, `spine`, `brain`, `side:u`) and moves along
+  the route (`smooth`, `linear`, `crawl` in little steps, `snap`).
+- **Time.** Everything is a closed-form function of `t`; `stops` freeze the
+  ambient clock (pulses, bobbing, camera creep) and grey the world while the
+  signals keep their colour.
+- `place: "hall"` draws a lecture hall instead: rows of people who start
+  scratching in a wave spreading from one seat, a spark at each as it starts.
+
+Parity: `h-body-world-*` fixtures (`scripts/element-samples.mjs`), including
+the switchboard (`body-world-spine`) and the hall.
+
 ### Catalogue I: hardware world (`catalog-i-hardware.mjs`, `world3d.mjs`)
 
 `hardware-world` is the one WebGL module (`WEBGL_MODULES`): a full-frame lit
