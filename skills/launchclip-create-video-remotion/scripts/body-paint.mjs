@@ -146,22 +146,24 @@ function lcBShotView(G, plan, shot, t, ta) {
   return {x: p[0] - (shot.fx - 0.5) * plan.width / z, y: p[1] - (shot.fy - 0.5) * plan.height / z, z};
 }
 
-/** The camera at t: {x, y, z} (the world point at the frame centre and the zoom). */
+/** The camera at t: {x, y, z, out} (the world point at the frame centre, the zoom, and 1 when the skin outside may show). */
 function lcBCamera(G, plan, t, ta) {
   const shots = plan.camera;
   let k = 0;
   while (k + 1 < shots.length && shots[k + 1].go <= t) k++;
   const shot = shots[k];
-  if (k === 0 || t >= shot.t) return lcBShotView(G, plan, shot, t, ta);
+  if (k === 0 || t >= shot.t) { const v = lcBShotView(G, plan, shot, t, ta); v.out = shot.outside ? 1 : 0; return v; }
   const prev = shots[k - 1];
   const v0 = lcBShotView(G, plan, prev, shot.go, lcBAmbient(plan, shot.go));
   const v1 = lcBShotView(G, plan, shot, shot.t, shot.ta);
   const s = lcBEase((t - shot.go) / (shot.t - shot.go || 1));
   const z = Math.exp(Math.log(v0.z) + (Math.log(v1.z) - Math.log(v0.z)) * s);
-  if (Math.abs(Math.log(v1.z / v0.z)) < 0.12) return {x: v0.x + (v1.x - v0.x) * s, y: v0.y + (v1.y - v0.y) * s, z};
+  // The skin outside shows only on the way to or from a shot outside it.
+  const out = prev.outside || shot.outside ? 1 : 0;
+  if (Math.abs(Math.log(v1.z / v0.z)) < 0.12) return {x: v0.x + (v1.x - v0.x) * s, y: v0.y + (v1.y - v0.y) * s, z, out};
   // Zoom about the one world point that sits at the same place on screen in both views.
   const px = (v0.x * v0.z - v1.x * v1.z) / (v0.z - v1.z), py = (v0.y * v0.z - v1.y * v1.z) / (v0.z - v1.z);
-  return {x: px - (px - v0.x) * v0.z / z, y: py - (py - v0.y) * v0.z / z, z};
+  return {x: px - (px - v0.x) * v0.z / z, y: py - (py - v0.y) * v0.z / z, z, out};
 }
 
 /** The colour of the inside world at height y: coral skin, violet night, teal spine, magenta brain. */
@@ -645,8 +647,7 @@ function lcBSignals(ctx, G, plan, t, ta, cam, onlyBite) {
 /** The skin outside (the ankle with its bite), ten times the scale of the world inside; opens as the camera dives in. */
 function lcBSurface(ctx, G, plan, cam) {
   const W = plan.width, H = plan.height, k = G.S * cam.z;
-  // The surface lids the world only near the ankle: a wide look up the leg from inside never shows it.
-  const alpha = (1 - lcBSmooth(0.3, 0.55, cam.z)) * (1 - lcBSmooth(1500, 3000, Math.hypot(cam.x, cam.y + 190 * G.S)));
+  const alpha = (1 - lcBSmooth(0.3, 0.55, cam.z)) * cam.out;
   if (alpha <= 0.001) return;
   const bx = (0 - cam.x) * cam.z + W / 2, by = (0 - cam.y) * cam.z + H / 2;
   const sx = (u) => bx + (u - 540) * k, sy = (v) => by + (v - 1150) * k;
@@ -785,7 +786,7 @@ function paintBody(ctx, plan, t) {
   if (plan.hall) { lcBHall(ctx, plan, t, ta); return; }
   const cam = lcBCamera(G, plan, t, ta);
   // Inside the skin only once the bite has started to open.
-  if (cam.z > 0.12 || Math.hypot(cam.x, cam.y + 190 * G.S) > 1500) lcBInside(ctx, G, plan, t, ta, cam);
+  if (cam.z > 0.12 || !cam.out) lcBInside(ctx, G, plan, t, ta, cam);
   const stop = lcBStopped(plan, t);
   if (stop > 0.01) {
     ctx.globalCompositeOperation = 'saturation';
@@ -795,7 +796,7 @@ function paintBody(ctx, plan, t) {
   }
   lcBSignals(ctx, G, plan, t, ta, cam, false);
   lcBSurface(ctx, G, plan, cam);
-  if (cam.z < 0.55 && Math.hypot(cam.x, cam.y + 190 * G.S) < 3000) lcBSignals(ctx, G, plan, t, ta, cam, true);
+  if (cam.z < 0.55 && cam.out) lcBSignals(ctx, G, plan, t, ta, cam, true);
 }
 
 const RUNTIME_FUNCTIONS = [lcBGeo, lcBHash, lcBClamp, lcBSmooth, lcBEase, lcBBack, lcBRgb, lcBMix, lcBA, lcBAt, lcBKeys, lcBAmbient, lcBStopped, lcBSignalAt, lcBTarget, lcBShotView, lcBCamera, lcBSky, lcBRibbon, lcBLine, lcBBlob, lcBSkin, lcBRoad, lcBSpine, lcBBrain,

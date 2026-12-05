@@ -170,6 +170,7 @@ function bodyResolve(params, ctx) {
       const frame = raw.frame === undefined ? named.frame ?? [0.5, 0.58] : check.arr(raw.frame, `${path}.frame`, 2, 2).map((v, j) => check.num(v, `${path}.frame[${j}]`, 0, 1));
       const shot = {t, go, zoom: raw.zoom === undefined ? named.zoom ?? 0.9 : check.num(raw.zoom, `${path}.zoom`, 0.05, 4), fx: frame[0], fy: frame[1],
         creep: raw.creep === undefined ? named.creep ?? 0.012 : check.num(raw.creep, `${path}.creep`, 0, 0.1)};
+      if (on === 'ankle') shot.outside = true;
       if (byId[on]) shot.signal = byId[on];
       else if (on === 'ankle' || on === 'skin') [shot.x, shot.y] = [0, 0];
       else if (on === 'wide') [shot.x, shot.y] = [0, rt(G.brain[1] / 2)];

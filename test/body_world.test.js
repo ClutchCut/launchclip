@@ -30,6 +30,10 @@ test("the ankle shot puts the bite at (540, 1150) at a tenth of the inside scale
   const mid = bodyCameraAt(G, plan, 11.5, 11.5);
   assert.ok(mid.z > 0.1 && mid.z < 1);
   assert.equal(bodyCameraAt(G, plan, 12, 12).z, 1);
+  // The skin outside belongs to the ankle shot: a zoom out between two inside shots never shows it.
+  assert.equal(mid.out, 1);
+  const wide = resolve({ camera: [{ at: 0, on: "road:0.02", zoom: 1 }, { at: 2, on: "wide", travel: 1 }] }).content.plan;
+  assert.equal(bodyCameraAt(G, wide, 11.5, 11.5).out, 0);
 });
 
 test("signals move along the routes: snap jumps at its key, crawl ends where linear would", () => {
