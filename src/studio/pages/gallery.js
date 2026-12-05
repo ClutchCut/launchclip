@@ -321,6 +321,7 @@ function open(item) {
       item.detail ? h("p", { class: "more" }, item.detail) : null,
       item.targets ? h("p", { class: "more" }, item.targets) : null,
       item.prompt ? h("p", { class: "more" }, h("code", {}, item.prompt)) : null,
+      item.source ? h("p", { class: "more" }, "Source: ", h("a", { href: item.source, target: "_blank", rel: "noopener noreferrer" }, item.source)) : null,
       h("div", { class: "actions" }, item.sample.type === "frame" ? restart : null, copy),
       item.sample.type === "frame" ? h("p", { class: "more" }, `${clock(item.sample.duration)} long. Play, pause and scrub under the picture.`) : null,
       item.colors ? [h("h4", {}, "Colours"), h("div", { class: "chips" }, COLOR_ROLES.map((role) => h("span", { class: "chip swatch" }, h("i", { style: { background: item.colors[role] } }), `${role} ${item.colors[role]}`)))] : null,
@@ -352,8 +353,11 @@ function render() {
   const rows = !group.items.some((item) => ["frame", "strip", "video", "image"].includes(item.sample.type));
   // Whole videos get bigger tiles than the pieces they are made of.
   const grid = h("div", { class: rows ? "grid rows" : `grid${group.id === "formats" ? " big" : ""} ${group.items.some((item) => item.sample.type === "video") ? "tall" : group.items.some((item) => item.sample.type === "frame") ? (prefs.aspect === "l" ? "wide" : "tall") : "fx"}` });
+  let section = null;
   for (const item of shown) {
     if (rows) { grid.append(row(item)); continue; }
+    // The Formats tab lists your saved formats, then the starters, each under its own heading.
+    if (item.section && item.section !== section) grid.append(h("h3", { class: "section-head" }, section = item.section));
     const entry = card(item);
     cards.set(item.id, entry);
     grid.append(entry.el);

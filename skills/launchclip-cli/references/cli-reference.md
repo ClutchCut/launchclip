@@ -1387,6 +1387,24 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip reference compare <breakdown> --video <video>
   ```
 
+- `format save`: Save a checked breakdown (its folder, BREAKDOWN.json or id) as <LAUNCHCLIP_HOME>/formats/<id>/card.json: format, editing style, hook kinds, beats, measured pace, borrow notes and where it came from. Never the video, transcript, captions, pictures or its words. The default id is format-editing style-niche.
+
+  ```text
+  launchclip format save <breakdown folder|id> [--id <name>] [--title "..."] [--dir <niches>] # keep a checked reference as a format card of yours
+  ```
+
+- `format list`: List your format cards, the highest outlier first, each with the prompt to copy.
+
+  ```text
+  launchclip format list                             # your format cards, most proven first
+  ```
+
+- `format show`: Print one format card and its prompt.
+
+  ```text
+  launchclip format show <id>
+  ```
+
 - `profile list`: List the shipped cadence profiles with their format, aspects, duration range and provenance (seed or measured).
 
   ```text

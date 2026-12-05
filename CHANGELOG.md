@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Format cards from references
+
+- `launchclip format save <breakdown>` keeps a checked reference as a format
+  card of your own in `$LAUNCHCLIP_HOME/formats/<id>/card.json`: format,
+  editing style, hook kinds, beats, measured pace, borrow notes and where it
+  came from, never the video, transcript, captions, pictures or its words.
+  `format list` and `format show <id>` print them.
+- A prompt with "(format card: <id>)" finds your cards as well as the
+  starters (yours win on the same id). It pins what a starter pins and builds
+  on the card's beats exactly as `--reference` does, without the original
+  folder.
+- The studio's Formats tab lists your formats first, the most proven on top,
+  with their beats, source link and copyable prompt.
+
 ### Each channel sounds like its own
 
 - `make` gives a channel its own Kokoro narrator, from a shortlist of eight

@@ -192,11 +192,36 @@ async function formatItems() {
   return items;
 }
 
+/**
+ * "Your formats": the cards saved from references (src/format_library.js),
+ * the most proven first. No example video: the source is the reference's own link.
+ */
+export async function yourFormatItems(env = process.env) {
+  const { listFormats } = await import("../format_library.js");
+  return (await listFormats(env)).map((card) => {
+    const { account, outlier, url } = card.provenance ?? {};
+    const from = `From ${account ? `${account}'s` : "a"} video${outlier ? `, ${Math.round(outlier * 10) / 10}× its account's normal` : ""}.`;
+    return {
+      id: `yours-${card.id}`, section: "Your formats", title: card.title,
+      description: `${card.format} · ${card.layout}. Beats: ${card.beats.map((beat) => beat.role).join(" → ")}.`,
+      detail: [`${from}`, ...card.beats.map((beat) => `${beat.role}: ${beat.does}`)].join(" "),
+      tags: ["your format", `format: ${card.format}`, `editing style: ${card.layout}`],
+      aliases: [card.id],
+      prompt: card.prompt,
+      // Only a web link is shown: a card is a file the person can edit.
+      ...(/^https?:\/\//i.test(url ?? "") ? { source: url } : {}),
+      sample: missing(from)
+    };
+  });
+}
+
 let built = null;
-/** Everything the gallery lists: {groups: [{id, title, blurb, items}], controls}. Built once. */
-export function catalogue() {
+/** Everything the gallery lists: {groups: [{id, title, blurb, items}], controls}. Built once; your formats are read on every call. */
+export async function catalogue() {
   built ??= build();
-  return built;
+  const all = await built, yours = await yourFormatItems().catch(() => []);
+  if (!yours.length) return all;
+  return { ...all, groups: all.groups.map((group) => (group.id === "formats" ? { ...group, items: [...yours, ...group.items.map((item) => ({ ...item, section: "Starters" }))] } : group)) };
 }
 
 async function build() {

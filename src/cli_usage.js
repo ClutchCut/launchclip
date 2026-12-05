@@ -42,6 +42,9 @@ export const USAGE = Object.freeze([
   ["reference check", "reference check <breakdown|niche> [--prompt \"...\"]"],
   ["reference watch", "reference watch <niche> [--accounts <name,youtube:name>] [--mine <name>] [--platform tiktok|instagram|youtube] [--free] [--per-creator <n>] [--days <n>] [--top <n>] [--model provider:model]", {comment: "new winners from the creators you follow"}],
   ["reference compare", "reference compare <breakdown> --video <video>"],
+  ["format save", "format save <breakdown folder|id> [--id <name>] [--title \"...\"] [--dir <niches>]", {comment: "keep a checked reference as a format card of yours"}],
+  ["format list", "format list", {comment: "your format cards, most proven first"}],
+  ["format show", "format show <id>"],
   ["profile list", "profile list", {comment: "the shipped cadence profiles"}],
   ["profile show", "profile show <id|profile.json>"],
   ["profile measure", "profile measure <folder> --rights own|licensed|public-statistics (--id <new-id> | --replace <shipped-id>) [--out profile.json] [--title \"…\"] [--fps 1] [--drop measure,…] [--note \"…\"]"],
@@ -266,6 +269,10 @@ export const SUMMARIES = Object.freeze({
   "reference check": "Check that a breakdown is filled in, and print the make settings it pins and the rules a video built on it follows. A niche's name picks one of its best, by --prompt.",
   "reference watch": "List the niche's creators again, keep each post's views by date, and break down the new posts doing at least twice their account's normal (the best --top, 5 by default). TikTok and YouTube are listed free with yt-dlp; Instagram is charged by Apify, and --free leaves it out. --mine names the person's own accounts: what worked there counts double.",
   "reference compare": "Measure a video against a breakdown and list where it differs, widest first.",
+  format: "Your format cards: proven structures saved from references, named in any prompt with \"(format card: <id>)\". A card of yours wins over a starter with the same id.",
+  "format save": "Save a checked breakdown (its folder, BREAKDOWN.json or id) as <LAUNCHCLIP_HOME>/formats/<id>/card.json: format, editing style, hook kinds, beats, measured pace, borrow notes and where it came from. Never the video, transcript, captions, pictures or its words. The default id is format-editing style-niche.",
+  "format list": "List your format cards, the highest outlier first, each with the prompt to copy.",
+  "format show": "Print one format card and its prompt.",
   profile: "List, show or measure cadence profiles: what a strong video of one format measures like (coverage, face time, pacing, motion), as ranges the planner plans to and the gates check.",
   "profile list": "List the shipped cadence profiles with their format, aspects, duration range and provenance (seed or measured).",
   "profile show": "Show one cadence profile (a shipped id or a profile file), validated.",
@@ -428,7 +435,7 @@ export const SUMMARIES = Object.freeze({
   direct: "Direct a talking-head or TTS video from a creative prompt."
 });
 
-export const USAGE_GROUPS = Object.freeze(["shoot", "library", "skills", "style", "collection", "recipe", "profile", "reference", "skeletons", "cast", "bible", "handin", "generate", "presenter", "carousel", "approval", "notes", "story", "sfx", "sound", "module", "subject", "demo", "evidence", "script", "history", "review-motion"]);
+export const USAGE_GROUPS = Object.freeze(["shoot", "library", "skills", "style", "collection", "recipe", "profile", "reference", "format", "skeletons", "cast", "bible", "handin", "generate", "presenter", "carousel", "approval", "notes", "story", "sfx", "sound", "module", "subject", "demo", "evidence", "script", "history", "review-motion"]);
 const GROUPS = new Set(USAGE_GROUPS);
 const COMMENT_COLUMN = 52;
 

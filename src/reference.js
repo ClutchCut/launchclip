@@ -325,9 +325,10 @@ export function referenceRules(doc, { sameStyle = true } = {}) {
     "Build this video the way a proven one was built, about this brief's own subject. Take its structure only. Never reuse its words, claims, names, footage or look, and take no fact from here.",
     `Hook, in parts that agree: ${hook.join("; ")}.`,
     ...(text(a.hook.formula) ? [`Spoken hook pattern to fill with this subject: ${short(a.hook.formula)}`] : []),
-    `Script strategy: ${short(a.script.strategy)}`,
+    // A saved format card (src/format_card.js cardReference) keeps no strategy, descriptions or "leave" notes: those lines drop out.
+    ...(text(a.script.strategy) ? [`Script strategy: ${short(a.script.strategy)}`] : []),
     `Write the script on these beats, in this order, one or more sentences each, and say which beat each sentence fills; choose the angle and the feeling to fit them: ${a.script.beats.slice(0, 10).map((beat) => `${short(beat.role)} (${short(beat.does)})`).join("; ")}.`,
-    ...[...(sameStyle ? [["Visuals", a.visuals], ["Motion", a.motion], ["Captions", a.captions]] : []), ["Voice", a.voice], ["Music", a.music], ["Sound effects", a.effects]].filter(([, value]) => !/^not heard/i.test(text(value))).map(([name, value]) => `${name}: ${short(value)}`),
+    ...[...(sameStyle ? [["Visuals", a.visuals], ["Motion", a.motion], ["Captions", a.captions]] : []), ["Voice", a.voice], ["Music", a.music], ["Sound effects", a.effects]].filter(([, value]) => text(value) && !/^not heard/i.test(text(value))).map(([name, value]) => `${name}: ${short(value)}`),
     ...(sameStyle && measured.shot_seconds ? [`Pace: a new shot about every ${round2(measured.shot_seconds)} s.`] : []),
     ...a.borrow.slice(0, 5).map((item) => `Repeat: ${short(item)}`),
     ...a.leave.slice(0, 5).map((item) => `Leave out: ${short(item)}`)
