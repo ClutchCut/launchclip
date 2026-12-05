@@ -1,0 +1,142 @@
+{
+  "story": {
+    "schema": "launchclip.story.v1",
+    "title": "Catalogue H parity: h-hardware-world-cinematic-portrait",
+    "lane": "motion",
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 4,
+      "platform": "youtube-shorts"
+    },
+    "brand": {
+      "colors": {
+        "bg": "#06070d",
+        "primary": "#fdb022",
+        "accent": "#46d4ff",
+        "ink": "#06070d",
+        "paper": "#f2eee6"
+      },
+      "fonts": {
+        "display": "anton",
+        "body": "space-grotesk",
+        "meta": "jetbrains-mono"
+      }
+    },
+    "base": null,
+    "scenes": [
+      {
+        "id": "el",
+        "module": "hardware-world",
+        "start": 0,
+        "end": 4,
+        "params": {
+          "finish": "cinematic",
+          "devices": [
+            {
+              "id": "a",
+              "form": "laptop",
+              "x": -1.45,
+              "z": 0,
+              "at": 0,
+              "sticker": "A-100",
+              "screen": {
+                "to": 40,
+                "label": "speed test"
+              }
+            },
+            {
+              "id": "b",
+              "form": "laptop",
+              "x": 1.45,
+              "z": 0,
+              "at": 0.1,
+              "sticker": "B-200",
+              "screen": {
+                "text": "B",
+                "tone": "primary"
+              }
+            }
+          ],
+          "tokens": [
+            {
+              "id": "crown",
+              "kind": "crown",
+              "on": "a",
+              "at": 0.4,
+              "moves": [
+                {
+                  "at": 1,
+                  "on": "score"
+                }
+              ]
+            }
+          ],
+          "figures": [
+            {
+              "id": "score",
+              "on": "b",
+              "to": 400,
+              "at": 0.8,
+              "dur": 0.5,
+              "column": 2,
+              "tone": "primary"
+            }
+          ],
+          "roads": [
+            {
+              "id": "slow",
+              "lanes": 2,
+              "at": 0,
+              "lanesAt": 0.2,
+              "tone": "accent"
+            },
+            {
+              "id": "fast",
+              "lanes": 5,
+              "at": 0,
+              "lanesAt": 0.2,
+              "tone": "primary"
+            }
+          ],
+          "city": {
+            "depots": [
+              {
+                "id": "store",
+                "road": "slow",
+                "shelves": 6,
+                "at": 1
+              }
+            ],
+            "town": {
+              "at": 1
+            }
+          },
+          "camera": [
+            {
+              "at": 0,
+              "distance": 9
+            },
+            {
+              "at": 2,
+              "on": "b.sticker",
+              "travel": 0.5,
+              "height": 55
+            },
+            {
+              "at": 3,
+              "on": "city",
+              "travel": 0.8,
+              "through": "b"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "sceneId": "el",
+  "threshold": {
+    "ssim": 0.97
+  }
+}

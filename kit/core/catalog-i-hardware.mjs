@@ -37,7 +37,7 @@ const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 function deviceOf(b, raw, i, ids) {
   const {check} = b, path = `params.devices[${i}]`;
-  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'screen', 'sticker', 'open', 'at', 'x', 'z'], ['id']);
+  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'screen', 'sticker', 'open', 'landed', 'at', 'x', 'z'], ['id']);
   const id = check.str(raw.id, `${path}.id`, 24);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) check.fail(`${path}.id`, 'must be lowercase letters, digits and hyphens');
   if (ids.has(id)) check.fail(`${path}.id`, `repeats "${id}"`);
@@ -71,7 +71,7 @@ function deviceOf(b, raw, i, ids) {
   }
   const device = {id, form, ...dims, x: raw.x === undefined ? slot[0] : check.num(raw.x, `${path}.x`, -12, 12), z: raw.z === undefined ? slot[1] : check.num(raw.z, `${path}.z`, -12, 6),
     body, ports: raw.ports === undefined ? dims.ports : check.int(raw.ports, `${path}.ports`, 0, form === 'rack' ? dims.units : 6), portGlow: LEGACY.color, led: b.colors.accent,
-    at: rt(b.start + (raw.at === undefined ? Math.min(0.2 + i * 0.5, b.duration / 3) : check.num(raw.at, `${path}.at`, 0, b.duration))),
+    at: raw.landed !== undefined && check.bool(raw.landed, `${path}.landed`) ? rt(b.start - 3) : rt(b.start + (raw.at === undefined ? Math.min(0.2 + i * 0.5, b.duration / 3) : check.num(raw.at, `${path}.at`, 0, b.duration))),
     ...(raw.label === undefined ? {} : {label: check.str(raw.label, `${path}.label`, 18)}), ...(logo ? {logo} : {}), ...(socket ? {socket} : {})};
   if (form === 'laptop') Object.assign(device, laptopOf(b, raw, path, device));
   return device;
@@ -83,7 +83,7 @@ function laptopOf(b, raw, path, dv) {
   const screen = {glow: toneColor(b, s.tone, `${path}.screen.tone`, 'accent'), text: s.text === undefined ? '' : check.str(s.text, `${path}.screen.text`, 10), ...(s.label === undefined ? {} : {label: check.str(s.label, `${path}.screen.label`, 24)}),
     ...(s.to === undefined ? {} : {to: check.num(s.to, `${path}.screen.to`, 0, 1e12), at: at(s.at, 'screen.at', dv.at - b.start + 0.6), dur: s.dur === undefined ? 1.6 : check.num(s.dur, `${path}.screen.dur`, 0.2, 10), fill: s.fill === undefined ? 1 : check.num(s.fill, `${path}.screen.fill`, 0, 1)})};
   const sticker = raw.sticker === undefined ? null : check.str(raw.sticker, `${path}.sticker`, 14).split('-');
-  return {...LAPTOP, screen, led: screen.glow, open: at(raw.open, 'open', Math.min(b.duration, dv.at - b.start + 0.15)),
+  return {...LAPTOP, screen, led: screen.glow, open: raw.open === undefined ? rt(dv.at + 0.15) : at(raw.open, 'open'),
     door: {x: r2(dv.x + dv.w * 0.32), y: dv.h, z: r2(dv.z + dv.d * 0.27), w: 0.52}, ...(sticker ? {sticker: [sticker[0], sticker.slice(1).join('-')]} : {})};
 }
 
@@ -95,19 +95,26 @@ function seconds(b, path) {
 /** The middle of a laptop lid's top edge, where crowns sit and columns of light start. */
 function lidTop(d) { return [d.x, d.h + d.lid * Math.sin(d.lean), d.z - d.d / 2 + d.lid * Math.cos(d.lean)]; }
 
+/** When a road's gates of light spring up, and when they fold away: [from, to?]. */
+function gatesOf(r, at, check, path) {
+  if (r.gates === undefined) return {};
+  const [up, down] = check.arr(r.gates, `${path}.gates`, 1, 2);
+  return {gates: at(up, 'gates[0]'), ...(down === undefined ? {} : {gatesOut: at(down, 'gates[1]')})};
+}
+
 /** Roads: side by side in the city, or pouring out of a laptop's screen toward the viewer. */
 function roadsOf(b, raw, devices, depots) {
   const {check} = b, gap = depots ? 5.6 : 2.6;
   const roads = raw.map((r, i) => {
     const path = `params.roads[${i}]`, at = seconds(b, path);
-    check.obj(r, path, ['id', 'lanes', 'tone', 'from', 'at', 'lanesAt', 'step', 'cars', 'full', 'speed', 'out'], ['id', 'lanes']);
+    check.obj(r, path, ['id', 'lanes', 'tone', 'from', 'at', 'lanesAt', 'step', 'cars', 'full', 'speed', 'gates', 'out'], ['id', 'lanes']);
     const lanes = check.int(r.lanes, `${path}.lanes`, 1, 16), first = r.at === undefined ? 0 : check.num(r.at, `${path}.at`, 0, b.duration), on = r.lanesAt === undefined ? Math.min(b.duration, first + 0.5) : r.lanesAt;
     const speed = (r.speed === undefined ? [{at: 0, to: 10}] : check.arr(r.speed, `${path}.speed`, 1, 8)).map((k, j) => {
       check.obj(k, `${path}.speed[${j}]`, ['at', 'to'], ['at', 'to']);
       return {t: at(k.at, `speed[${j}].at`), v: check.num(k.to, `${path}.speed[${j}].to`, 0, 60)};
     });
     const road = {id: check.str(r.id, `${path}.id`, 24), lanes, color: toneColor(b, r.tone, `${path}.tone`, i % 2 ? 'accent' : 'primary'), at: at(r.at, 'at', 0), lanesAt: at(on, 'lanesAt'), step: r.step === undefined ? 0.1 : check.num(r.step, `${path}.step`, 0, 1),
-      cars: at(r.cars, 'cars', on), full: r.full === undefined ? true : check.bool(r.full, `${path}.full`), speed, length: ROAD_LENGTH, rise: 0, hold: 0, scale: 1, pos: [0, 0, 8], ...(r.out === undefined ? {} : {out: at(r.out, 'out')})};
+      cars: at(r.cars, 'cars', on), full: r.full === undefined ? true : check.bool(r.full, `${path}.full`), speed, length: ROAD_LENGTH, rise: 0, hold: 0, scale: 1, pos: [0, 0, 8], ...(r.out === undefined ? {} : {out: at(r.out, 'out')}), ...gatesOf(r, at, check, path)};
     if (r.from === undefined) return road;
     const d = devices.find(x => x.id === r.from && x.form === 'laptop');
     if (!d) check.fail(`${path}.from`, 'names no laptop');
@@ -150,7 +157,7 @@ function seatOf(id, kind, {devices, roads, city}) {
     return kind === 'badge' ? [r2(d.x - d.w * 0.33), r2(top[1] - 0.5), r2(top[2] + 0.28)] : top.map(r2);
   }
   const r = roads.find(x => x.id === id);
-  if (r) return r.turn ? [r.pos[0], 1.1, 2.4] : [CITY[0] + r.pos[0], 2.6, -12];
+  if (r) return r.turn ? [r.pos[0], 1.1, 2.4] : [CITY[0] + r.pos[0], 4, -12];
   const dp = city?.depots.find(x => x.id === id);
   return dp ? [CITY[0] + dp.x, r2(dp.shelves * dp.pitch + 0.9), dp.z] : null;
 }
@@ -185,7 +192,7 @@ function tokenOf(b, raw, i, world, figures) {
   (raw.moves === undefined ? [] : check.arr(raw.moves, `${path}.moves`, 1, 6)).forEach((m, k) => {
     check.obj(m, `${path}.moves[${k}]`, ['at', 'on'], ['at', 'on']);
     const t = at(m.at, `moves[${k}].at`), last = spots[spots.length - 1].pos;
-    spots.push(m.on === 'floor' ? {t, floor: true, spin: kind === 'crown' ? 4.9 : 1.571 + Math.PI * 2, pos: [r2(last[0] - 0.15), kind === 'crown' ? 0.42 * size : 0.08, r2(last[2] + 2.6)]} : spot(m.on, `moves[${k}].on`, t));
+    spots.push(m.on === 'floor' ? {t, floor: true, spin: kind === 'crown' ? 4.9 : 4.21, pos: [r2(last[0] - 0.15), kind === 'crown' ? 0.42 * size : 0.08, r2(last[2] + (kind === 'crown' ? 2.6 : 1.5))]} : spot(m.on, `moves[${k}].on`, t));
   });
   return {id: check.str(raw.id, `${path}.id`, 24), kind, size, text: raw.text === undefined ? '' : check.str(raw.text, `${path}.text`, 4), color: toneColor(b, raw.tone, `${path}.tone`, 'accent'), spots, ...(raw.out === undefined ? {} : {out: at(raw.out, 'out')})};
 }
@@ -455,7 +462,7 @@ function worldResolve(params, ctx) {
   const cinema = finish ? cinemaOf(b, p, devices) : {camera: cameraOf(b, p.camera, devices, cables, cards)};
   if (!finish) for (const key of ['roads', 'city', 'figures', 'tokens', 'light']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
 
-  for (const d of devices) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
+  for (const d of devices) if (d.at >= b.start) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
   junctions.forEach((j, i) => b.events.push({id: `${b.id}-junction-${i}-land`, name: 'build', time: rt(j.at + WORLD_FALL), endTime: rt(j.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'}));
   for (const d of devices) if (d.socket) b.events.push({id: `${b.id}-${d.id}-seat`, name: 'seat', time: rt(d.socket.at + 0.45), endTime: rt(d.socket.at + 0.8), role: 'emphasis', cue: 'hit-soft'});
   cables.forEach((c, i) => b.events.push({id: `${b.id}-plug-${i}`, name: 'plug', time: rt(c.at + c.dur), endTime: rt(c.at + c.dur + 0.3), role: 'emphasis', cue: 'hit-soft'}));
@@ -493,14 +500,20 @@ export const hardwareWorld = {
   id: 'hardware-world',
   describe: 'A full-frame lit 3D world for hardware explainers: devices on a dark grid floor under a lit horizon (a rounded box with ports and an optional socket on top, a small aluminium mini, or a rack of units with status lights) that fall in under gravity and send a luminous wave across the grid; cables that run in along a curve and plug into a port with a burst of sparks (legacy ones copper; live ones in the accent, primary ones in the brand primary, power ones amber, all glowing with beads of light running in the direction of flow); trunk cables that split at a junction into a branch per device; a module that drops into a socket; UI cut-out cards standing in the world (a glossy window of rows, a terminal typing, an odometer counter, a document with a highlighted clause, a cutaway of a device\'s insides with data flowing between its parts); and a camera that travels between them without ever stopping. Built to run one scene for a whole short, captions on top.',
   params: {
-    devices: '[{id, form?: box | mini | rack, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, at?: seconds, x?, z?}] 1–10, required: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack\'s height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it',
+    devices: '[{id, form?: box | mini | rack | laptop, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, screen?: {text?, to?, at?, dur?, fill?, label?, tone?}, sticker?: string ≤ 14, open?: seconds, landed?: boolean, at?: seconds, x?, z?}] 1–10, required: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack\'s height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it; laptop only: screen (text, or to: a value counting up over a progress bar), sticker ("name-model" on the palm rest) and open (when the lid opens); landed: already standing when the scene starts',
     cables: '[{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device\'s socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it',
     trunks: '[{to: [device id or {device, port?}] 1–8, kind?: legacy | live | primary | power, from?: left | right | front, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, split?: {x, z}}] up to 4: one thick cable runs in to a junction (dropped in front of the devices at at, or at split) and splits into a branch per device, each plugging in after the trunk lands (default kind primary)',
     cards: '[{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)',
-    camera: '[{at: seconds, on?, distance?: close | mid | wide, angle?: number −75–75}] 2–16: shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
+    finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); roads, city, figures, tokens and light need it",
+    roads: '[{id, lanes: integer 1–16, tone?, from?: laptop id, at?: seconds, lanesAt?: seconds, step?: seconds, cars?: seconds, full?: boolean, speed?: [{at, to: 0–60}], gates?: [up, down?], out?: seconds}] up to 4: lanes that switch on one by one (from lanesAt, step apart) and carry traffic from cars; roads lie side by side in a night city made of circuits, or (from) pour out of a laptop\'s screen toward the viewer; full false lets traffic fill the road from its start; gates are frames of light to rush under; out: the last cars drive away and the road empties',
+    city: '{depots?: [{id, road, shelves: integer 1–24, at, fill?, dur?, out?}] up to 2, town?: {at}, dark?: {at, dur?}}: beside the roads: shelves that fill with crates and empty at out; a town at the far end that lights up at at; the lights going off block by block',
+    figures: '[{id?, on | pin: [x, y] 0–1, text | to, from?, prefix?, suffix?, label?, tone?, size?, column?: height, at: seconds, dur?, even?, out?}] up to 16: big numbers or words standing on something (a device, road or depot id) or pinned to the lens; to counts up (even: at a steady rate); column lifts it on a growing column of light',
+    tokens: '[{id, kind: badge | crown, text?: string ≤ 4, tone?, size?, on, at: seconds, moves?: [{at, on: id or "floor"}], out?}] up to 6: small things that drop onto a device or a figure\'s column, hop to another, or tip off and fall to the floor',
+    light: '[{at: seconds, to: 0–1.5, dur?, on?: token id, radius?}] up to 12: the light of the whole world, keeping a pool round one token; to 0 with on leaves that token alone in the dark',
+    camera: '[{at: seconds, on?, distance?: close | mid | wide, angle?: number −75–75}] 2–16 (cinematic: 2–32, also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the road, and through: the laptop whose sticker it dives through between the world and the city; on may also be "city", "town", "laptop.sticker", or a road, depot, figure or token): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
   },
   events: ['build', 'seat', 'plug', 'figure', 'dive'],
-  timing: timingRules({rules: ['a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid', 'a socket module seats 0.45 s after its at', 'a cable plugs in at at + dur, with sparks', 'a trunk\'s branches plug in one after another once the trunk lands', 'the camera never rests: between shots it keeps moving, and after the last it creeps forward']}),
+  timing: timingRules({rules: ['a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid', 'a socket module seats 0.45 s after its at', 'a cable plugs in at at + dur, with sparks', 'a trunk\'s branches plug in one after another once the trunk lands', 'the camera never rests: between shots it keeps moving, and after the last it creeps forward', 'with finish cinematic a shot lands at its at, travel seconds after it sets off']}),
   variants: ['default'],
   resolve: worldResolve, view: worldView, timeline: worldTimeline
 };

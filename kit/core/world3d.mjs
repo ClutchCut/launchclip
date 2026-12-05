@@ -452,7 +452,7 @@ function lwLaptop(THREE, g, dv, font, mono) {
     const tex = new THREE.CanvasTexture(sc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     sticker = new THREE.Mesh(new THREE.PlaneGeometry(dv.door.w, dv.door.w), new THREE.MeshBasicMaterial({map: tex, transparent: true}));
     sticker.rotation.x = -Math.PI / 2;
-    sticker.position.set(dv.door.x - dv.x, dv.door.y + 0.004, dv.door.z - dv.z);
+    sticker.position.set(dv.door.x - dv.x, dv.door.y + 0.012, dv.door.z - dv.z);
     g.add(sticker);
   }
   const hinge = new THREE.Group();
@@ -554,16 +554,24 @@ function lwRoads(THREE, parent, roads) {
     const cars = {
       body: inst(lwRoundedBox(THREE, 0.42, 0.15, 0.98, 0.06), new THREE.MeshPhysicalMaterial({color: tone.clone().lerp(white, 0.25).multiplyScalar(0.55), metalness: 0.5, roughness: 0.28, clearcoat: 0.8})),
       cabin: inst(lwRoundedBox(THREE, 0.34, 0.13, 0.5, 0.06), new THREE.MeshStandardMaterial({color: 0x05070a, metalness: 0.8, roughness: 0.12})),
-      tail: inst(new THREE.BoxGeometry(0.36, 0.035, 0.02), new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(3.2)})),
+      tail: inst(new THREE.BoxGeometry(0.36, 0.022, 0.02), new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(2.2)})),
       head: inst(new THREE.BoxGeometry(0.34, 0.03, 0.02), new THREE.MeshBasicMaterial({color: tone.clone().lerp(white, 0.7).multiplyScalar(2.6)})),
       beam: inst(flat(0.7, 3, -1.5), add({map: beam, color: tone.clone().lerp(white, 0.45), opacity: 0.42})),
       streak: inst(flat(0.3, 1, 0.5), add({map: streak, color: tone.clone().multiplyScalar(1.1), opacity: 0.8}))
     };
     // The plane's v runs toward −z: the streak is hottest at the car, the beam at the bumper.
-    return {rd, g, edges, lanes, lines, cars, per, n};
+    // Gates: frames of light over the road that spring up one after another, so speed has something to rush past.
+    const gates = rd.gates === undefined ? [] : Array.from({length: Math.floor(rd.length / 8)}, (_, i) => {
+      const f = new THREE.Group(), mat = new THREE.MeshBasicMaterial({color: tone.clone().multiplyScalar(i % 4 ? 0.7 : 1.7)}), H = 4.6;
+      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, 0.1), mat); p.position.set(s * (half + 0.5), H / 2, 0); f.add(p); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 1.1, 0.1, 0.1), mat); bar.position.y = H; f.add(bar);
+      f.position.z = -(i + 1) * 8; g.add(f);
+      return f;
+    });
+    return {rd, g, edges, lanes, lines, cars, gates, per, n};
   });
   return (t, dark) => {
-    for (const {rd, g, edges, lanes, lines, cars, per, n} of built) {
+    for (const {rd, g, edges, lanes, lines, cars, gates, per, n} of built) {
       const laid = lwOut(lwSpan(t, rd.at, 0.9)), seg = v => Math.floor(120 * v) * 6, left = rd.out === undefined ? 0 : lwSpan(t, rd.out + 0.6, 2), lit = dark * (1 - 0.6 * left);
       g.visible = laid > 0;
       if (!g.visible) continue;
@@ -575,6 +583,7 @@ function lwRoads(THREE, parent, roads) {
         m.geometry.setDrawRange(0, seg(lwOut(u)));
         m.material.opacity = (0.13 + 0.75 * Math.exp(-3.2 * Math.max(0, since))) * lit;
       });
+      gates.forEach((f, i) => { const u = lwBack(lwSpan(t, rd.gates + i * 0.04, 0.3)) * (rd.gatesOut === undefined ? 1 : 1 - lwInOut(lwSpan(t, rd.gatesOut, 0.3))); f.visible = u > 0.01 && dark > 0.05; f.scale.y = Math.max(0.001, u); });
       const L = rd.length, now = lwDriven(rd.speed, t), began = lwDriven(rd.speed, rd.cars), ended = rd.out === undefined ? null : lwDriven(rd.speed, rd.out);
       const speed = (lwDriven(rd.speed, t + 0.02) - lwDriven(rd.speed, t - 0.02)) / 0.04, trail = Math.min(9, 0.6 + speed * 0.14);
       for (let i = 0; i < n; i++) {
@@ -620,7 +629,7 @@ function lwCity(THREE, scene, plan) {
       for (const [px, py] of [[gx, gy], [gx + s * b, gy + 2 * a + b]]) { x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill(); }
     }
   }, 12);
-  const groundMat = new THREE.MeshStandardMaterial({color: 0x05080c, roughness: 0.55, metalness: 0.4, emissiveMap: ground, emissive: 0xffffff, emissiveIntensity: 0.6});
+  const groundMat = new THREE.MeshStandardMaterial({color: 0x05080c, roughness: 0.55, metalness: 0.4, emissiveMap: ground, emissive: 0xffffff, emissiveIntensity: 0.9});
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), groundMat);
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.02, -70); g.add(floor);
 
@@ -632,8 +641,8 @@ function lwCity(THREE, scene, plan) {
   for (let i = 0; blocks.length < 420 && i < 1400; i++) {
     const w = 1.2 + 2.4 * lwHash(i, 12), d = 1.2 + 3 * lwHash(i, 13), x = (lwHash(i, 14) - 0.5) * 74, z = 14 - lwHash(i, 16) * 150;
     if (!clear(x, z, w + 0.5, d + 0.5) || blocks.some(b => Math.abs(b.x - x) < (b.w + w) / 2 + 0.25 && Math.abs(b.z - z) < (b.d + d) / 2 + 0.25)) continue;
-    const far = Math.max(0, Math.min(1, (Math.abs(x) - 10) / 22));
-    blocks.push({x, z, w, d, h: 0.35 + Math.pow(lwHash(i, 15), 2.2) * (2 + 9 * far), warm: lwHash(i, 17) < 0.3, k: 0.35 + 0.65 * lwHash(i, 18), off: lwHash(i, 19)});
+    const far = Math.max(0, Math.min(1, (Math.abs(x) - 7) / 20));
+    blocks.push({x, z, w, d, h: 0.35 + Math.pow(lwHash(i, 15), 2.2) * (2 + 9 * far), warm: lwHash(i, 17) < 0.14, k: 0.35 + 0.65 * lwHash(i, 18), off: lwHash(i, 19)});
   }
   // The town at the end of the road: tall, warm and close together.
   const town = [];
@@ -670,10 +679,10 @@ function lwCity(THREE, scene, plan) {
     const dk = city.dark, dim = dk ? 1 - lwSpan(t, dk.t, dk.dur) : 1;
     all.forEach((b, i) => {
       const gone = dk ? lwSpan(t, dk.t + dk.dur * b.off * 0.9, 0.12) : 0, up = b.town ? 0.35 + 0.9 * lwOut(lwSpan(t, city.town.t, 0.8)) : 1;
-      shell.setColorAt(i, K.set(b.warm ? warm : cool).multiplyScalar(b.k * up * (1 - gone)));
+      shell.setColorAt(i, K.set(b.warm ? warm : cool).multiplyScalar(1.5 * b.k * up * (1 - gone)));
     });
     shell.instanceColor.needsUpdate = true;
-    groundMat.emissiveIntensity = 0.6 * dim;
+    groundMat.emissiveIntensity = 0.9 * dim;
     halo.material.opacity = (city.town ? 0.25 + 0.75 * lwOut(lwSpan(t, city.town.t, 0.8)) : 0) * dim;
     roads(t, dim);
     for (const {dp, dg, crates, faces, n} of depots) {
@@ -730,7 +739,7 @@ function lwDrawFigure(f, t) {
   x.font = `800 ${(fg.label ? 400 : 480) * fit}px ${f.font}`;
   x.lineWidth = 26; x.lineJoin = 'round'; x.strokeStyle = 'rgba(3,5,9,0.55)'; x.strokeText(text, 800, fg.label ? 250 : 320);
   x.fillStyle = fg.color; x.fillText(text, 800, fg.label ? 250 : 320);
-  if (fg.label) { x.font = `700 84px ${f.mono}`; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText(fg.label, 800, 545, 1500); }
+  if (fg.label) { x.font = `700 92px ${f.font}`; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText(fg.label, 800, 545, 1500); }
 }
 
 /** A badge (a glass tile with a word on it) or a crown: a small thing that sits on others, hops between them or falls off. */
@@ -750,8 +759,8 @@ function lwToken(THREE, scene, tk, font) {
     for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * Math.PI * 2, s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), gold); s.position.set(Math.sin(a) * 0.53, 0.59, Math.cos(a) * 0.53); g.add(s); }
     for (const c of g.children) c.position.y -= 0.05;
   } else {
-    const body = new THREE.Mesh(lwRoundedBox(THREE, 1, 0.14, 1, 0.065), new THREE.MeshPhysicalMaterial({color: 0x11161f, metalness: 0.5, roughness: 0.2, clearcoat: 1}));
-    body.rotation.x = Math.PI / 2; body.position.set(0, 0.5, -0.07);
+    const body = new THREE.Mesh(lwRoundedBox(THREE, 0.86, 0.14, 0.86, 0.065), new THREE.MeshPhysicalMaterial({color: 0x11161f, metalness: 0.5, roughness: 0.2, clearcoat: 1}));
+    body.rotation.x = Math.PI / 2; body.position.set(0, 0.5, -0.075);
     const c = lwCanvas(512, 512), x = c.getContext('2d'), grad = x.createLinearGradient(0, 0, 400, 512);
     grad.addColorStop(0, tk.color); grad.addColorStop(1, lwRgba(tk.color, 0.55));
     x.fillStyle = '#05070b'; lwRound(x, 10, 10, 492, 492, 70); x.fill();
@@ -763,6 +772,8 @@ function lwToken(THREE, scene, tk, font) {
     face.position.set(0, 0.5, 0.073);
     g.add(body, face);
   }
+  // Layer 1 is what stays when a light cue leaves one thing alone in the dark.
+  g.traverse(o => o.layers.enable(1));
   scene.add(g);
   return {def: tk, g};
 }
@@ -811,7 +822,10 @@ function lwShotCamera(plan, t) {
       open = b.inside ? lwSpan(w, 0, 0.3) : 1 - lwSpan(w, 0.65, 0.3);
       for (const s of [a, b]) if (!s.inside) { s.look = s.look.map((v, k) => door.to[k] + (v - door.pos[k]) * door.scale); s.dist *= door.scale; }
     }
-    p = {look: a.look.map((v, k) => mix(v, b.look[k])), yaw: mix(a.yaw, b.yaw), rise: mix(a.rise, b.rise) + (door ? 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.02)) : 0), dist: Math.exp(mix(Math.log(a.dist), Math.log(b.dist))), fov: mix(a.fov, b.fov), roll: mix(a.roll, b.roll), inside: b.inside};
+    const dist = Math.exp(mix(Math.log(a.dist), Math.log(b.dist)));
+    // Through a door the aim follows the distance, so the camera goes out or in by the middle of it.
+    const aim = door ? (dist - a.dist) / (b.dist - a.dist || 1) : u;
+    p = {look: a.look.map((v, k) => v + (b.look[k] - v) * aim), yaw: mix(a.yaw, b.yaw), rise: mix(a.rise, b.rise) + (door ? 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.02)) : 0), dist, fov: mix(a.fov, b.fov), roll: mix(a.roll, b.roll), inside: b.inside};
     p.rise = Math.min(1.52, p.rise);
   }
   const d = plan.drift ?? 1, sway = door || keys[i].ride ? 0 : 0.012 * p.dist * d, c = Math.cos(p.rise) * p.dist;
@@ -846,13 +860,15 @@ function lwBuild(THREE, canvas, plan) {
   scene.environment = lwEnvironment(THREE, renderer);
   const key = new THREE.DirectionalLight(0xffffff, 1.4);
   key.position.set(-4, 9, 6);
-  scene.add(key, new THREE.HemisphereLight(0x9fb4c8, 0x050607, 0.35));
+  const fill = new THREE.HemisphereLight(0x9fb4c8, 0x050607, 0.35);
+  key.layers.enable(1); fill.layers.enable(1);
+  scene.add(key, fill);
 
   // Floor, a two-weight grid (fine lines every half unit, brighter ones every four) and a pool of light under the action.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color: plan.floor, roughness: 0.82, metalness: 0.0}));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color: new THREE.Color(plan.floor).multiplyScalar(plan.finish ? 0.3 : 1), roughness: plan.finish ? 0.95 : 0.82, metalness: 0.0}));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.13)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false}));
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, `rgba(255,255,255,${plan.finish ? 0.016 : 0.13})`], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false}));
   pool.rotation.x = -Math.PI / 2; pool.position.y = 0.001;
   scene.add(pool);
   // The grid is a mipmapped texture, not GL lines: one-pixel lines vanish at video sizes and shimmer as the camera moves.
@@ -1238,7 +1254,7 @@ function lwPoseParts(THREE, state, plan, t, shake) {
       f.g.scale.multiplyScalar(k * cam.aspect / 2.5 * d.wide / d.size);
       f.g.quaternion.copy(cam.quaternion);
     } else {
-      f.g.position.set(d.pos[0], d.pos[1] + h + (d.column ? d.size * 0.5 + 0.1 : 0), d.pos[2]);
+      f.g.position.set(d.pos[0], d.pos[1] + h + (d.pos[0] < 300 ? d.size * 0.5 + 0.1 : 0), d.pos[2]);
       f.g.quaternion.copy(cam.quaternion);
     }
   }
@@ -1308,15 +1324,18 @@ ${body}`});
     // How far the picture moves while the shutter is open decides how many moments it takes.
     const p = lwShotCamera(plan, t), q = lwShotCamera(plan, t + shutter);
     const angle = Math.hypot(...p.pos.map((x, k) => (q.pos[k] - q.look[k]) / q.near - (x - p.look[k]) / p.near)), move = p.inside === q.inside ? Math.hypot(...p.pos.map((x, k) => q.pos[k] - x)) / Math.max(0.05, Math.min(p.near, Math.abs(p.pos[1]) + 0.4)) : 1;
-    const cars = (plan.roads || []).some(r => Boolean(r.turn) !== p.inside && t > r.cars) ? 5 : 1;
-    const n = Math.max(cars, Math.min(20, 1 + Math.ceil((angle + move) * H / 14)));
+    const cars = (plan.roads || []).filter(r => Boolean(r.turn) !== p.inside && t > r.cars).reduce((m, r) => Math.max(m, (lwDriven(r.speed, t + shutter) - lwDriven(r.speed, t)) * r.scale), 0);
+    const n = Math.min(32, 1 + Math.ceil((angle + move) * H / 14 + cars * H / 3 / Math.max(2, Math.abs(p.pos[1]))));
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.setRenderTarget(sum); renderer.setClearColor(0, 1); renderer.clear();
+    // A cue that takes the light to nothing but one token leaves only that token.
+    const cue = (plan.light || []).filter(c => t >= c.t).pop(), alone = cue && cue.to === 0 && cue.on !== undefined;
     for (let i = 0; i < n; i++) {
       const at = t + (shutter * i) / n;
       lwPose(THREE, state, plan, at);
       for (const f of state.figures) if (i === 0 && f.g.visible) lwDrawFigure(f, t);
       const view = state.view;
+      if (alone) { camera.layers.set(1); state.tokens.forEach((k, j) => { k.g.visible = k.g.visible && j === cue.on; }); } else camera.layers.set(0);
       if (hole) hole.visible = false;
       if (view.through) {
         const dr = view.through, open = lwOut(view.open);
@@ -1324,7 +1343,9 @@ ${body}`});
         renderer.setRenderTarget(far); renderer.autoClear = true; renderer.render(scene, eye);
         lwAim(state, plan, camera, view, 0);
         hole.visible = true; hole.material.uniforms.rim.value.set(dr.color);
-        hole.position.set(dr.pos[0], dr.pos[1] + 0.006, dr.pos[2]); hole.scale.setScalar(dr.w * Math.max(0.02, open));
+        hole.position.set(dr.pos[0], dr.pos[1] + 0.02, dr.pos[2]); 
+        // It opens wider as the camera reaches it, so it fills the frame by the time it is crossed.
+        hole.scale.setScalar(dr.w * Math.max(0.02, open) * (1 + 14 * lwInOut(lwSpan(0.75 - camera.position.y + dr.pos[1], 0, 0.6))));
         state.city.g.visible = false;
       }
       renderer.setRenderTarget(shot); renderer.render(scene, camera);
@@ -1345,6 +1366,7 @@ ${body}`});
       if (tk) { v.copy(tk.g.position).setY(tk.g.position.y + 0.4 * tk.def.size).project(camera); pool.set(v.x / 2 + 0.5, v.y / 2 + 0.5, c.r); } else pool.z = 0;
     }
     Object.assign(grade.uniforms.a, {value: glow[0][0].texture}); Object.assign(grade.uniforms.b, {value: glow[1][0].texture});
+    if (alone) light = 1;
     grade.uniforms.light.value = light; grade.uniforms.seed.value = Math.round(t * 30) % 97;
     draw(grade, sum.texture, null);
   };
