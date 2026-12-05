@@ -7804,6 +7804,8 @@ expect many seconds a frame. It adds:
   `done`), a sticker that can lift and fall off.
 - `room: table`: a kitchen table at night instead of the grid floor. It warms
   with a screen's `warm`, and morning comes with its `film`.
+- `photos`: ten frames on the kitchen wall. A memory for each year lights up in
+  turn, and the film's own picture lands in the last frame when the bar is full.
 - `lanes`: checkouts that open one by one in a daylight shop inside the world,
   with goods on their belts and queues that move up. How far the flow has come
   is a closed form of the `speed` changes (`worldDriven`). `shop` adds the

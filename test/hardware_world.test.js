@@ -196,4 +196,9 @@ test("a stopped melon, a room and a plate resolve to film times, and refuse what
   const device = { id: "a", form: "laptop", screen: { bar: Array.from({ length: 24 }, (_, i) => ({ at: i / 4, to: 1 })), film: 1, done: 2 } };
   const film = resolve({ finish: "cinematic", room: "table", devices: [device], camera: [{ at: 0 }, { at: 1 }] }).content.paint["world-world"];
   assert.equal(film.devices[0].screen.done, film.start + 2);
+  const album = { finish: "cinematic", room: "table", devices: [device], photos: { at: 0.5 }, tokens: [{ id: "x", kind: "badge", on: "a", at: 0, lose: 1 }], camera: [{ at: 0 }, { at: 1 }] };
+  const wall = resolve(album).content.paint["world-world"];
+  assert.equal(wall.photos.lands, wall.devices[0].screen.film);
+  assert.equal(wall.tokens[0].lose, wall.start + 1);
+  assert.throws(() => resolve({ ...album, devices: [{ id: "a", form: "laptop" }] }), /bar opens into a film/);
 });
