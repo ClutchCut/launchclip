@@ -38,7 +38,7 @@ const require = createRequire(import.meta.url);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const FIXTURE_DIR = path.join(ROOT, 'test/fixtures/parity-footage');
 const ENTRY = path.join(ROOT, 'kit/remotion/entry.tsx');
-const HYPERFRAMES = require.resolve('hyperframes/dist/cli.js');
+const HYPERFRAMES = path.join(path.dirname(require.resolve('hyperframes/package.json')), require('hyperframes/package.json').bin.hyperframes);
 
 export function moduleTimes(model, fps) {
   const m = model.motion;

@@ -39,7 +39,7 @@ test("runs lint, transition-aware browser checks, and exact temporal snapshots",
   };
   const result = await verifyProduction(workspace, { inspectSamples: 17, snapshotFrames: 9 }, { run });
   assert.equal(result.status, "ready");
-  assert.ok(commands.every(([command, args]) => command === process.execPath && args[0].endsWith("hyperframes/dist/cli.js")));
+  assert.ok(commands.every(([command, args]) => command === process.execPath && args[0].endsWith("hyperframes/bin/hyperframes.mjs")));
   assert.deepEqual(commands.map((entry) => entry[1][1]), ["lint", "check", "snapshot"]);
   assert.ok(commands[1][1].includes("--at-transitions"));
   assert.ok(commands[1][1].includes("--timeout"));

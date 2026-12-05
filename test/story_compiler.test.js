@@ -16,13 +16,14 @@ import { EDITORIAL_KINDS } from "@launchclip/core/editorial-core.mjs";
 import { brandFontStacks, fontFaceRule, fontFamilyName, projectFontFamilies, registryFontFaces } from "@launchclip/core/fonts.mjs";
 import { deriveBoundaries, resolveStory, validateStory } from "@launchclip/core/story.mjs";
 import { parseDeclaredSequenceBoundaries } from "../src/cinematic_evidence.js";
+import { COMPILED_AUTHORING_LINT } from "../src/cinematic_check.js";
 import { runCli } from "../src/cli.js";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MINIMAL = path.join(ROOT, "examples/story/minimal");
-const HYPERFRAMES_CLI = require.resolve("hyperframes/dist/cli.js");
+const HYPERFRAMES_CLI = path.join(path.dirname(require.resolve("hyperframes/package.json")), require("hyperframes/package.json").bin.hyperframes);
 
 async function minimalStory(mutate = (story) => story) {
   const story = JSON.parse(await readFile(path.join(MINIMAL, "storyboard.json"), "utf8"));
@@ -108,7 +109,8 @@ test("the compiled minimal project passes hyperframes lint", async () => {
     const report = parseOutput(stdout);
     assert.equal(report?.ok, true, stdout);
     assert.equal(report.errorCount, 0);
-    assert.equal(report.warningCount, 0, stdout);
+    // Advice to split one hand-written file into sub-compositions is waived on compiled output (cinematic_check).
+    assert.deepEqual(report.findings.filter((finding) => !COMPILED_AUTHORING_LINT.includes(finding.code)), [], stdout);
   } finally {
     await rm(out, { recursive: true, force: true });
   }
