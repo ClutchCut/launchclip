@@ -71,9 +71,6 @@ function loadFace(key: string, face: Face, url: string) {
   started.set(key, promise);
 }
 
-/** Resolves once every face asked for so far has loaded, for canvases that draw text once. */
-export const fontsLoaded = () => Promise.all(started.values());
-
 /**
  * Starts loading every project family once (kit/core/fonts.mjs
  * projectFontFamilies: role defaults, the symbol fallback and brand.fonts)
