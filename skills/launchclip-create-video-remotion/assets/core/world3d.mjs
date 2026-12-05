@@ -477,6 +477,20 @@ function lwLaptop(THREE, g, dv, font, mono) {
 /** A progress bar's fill (0–1) at t, from its keys [{t, v, dur}]. */
 function lwProgress(keys, t) { let v = keys[0].v; for (const k of keys.slice(1)) v += (k.v - v) * lwInOut(lwSpan(t, k.t, k.dur)); return v; }
 
+/** A small drawn person standing at (px, y), 205 px tall at k = 1. Each arm is the points it passes through. */
+function lwPerson(x, px, y, k, top, legs, arms, bend = 0) {
+  const h = 205 * k, hip = y - h * 0.42, neck = y - h * 0.76;
+  const line = (w, col, ...p) => { x.strokeStyle = col; x.lineWidth = w * k; x.beginPath(); x.moveTo(p[0], p[1]); for (let j = 2; j < p.length; j += 2) x.lineTo(p[j], p[j + 1]); x.stroke(); };
+  x.lineCap = x.lineJoin = 'round';
+  for (const side of [-1, 1]) line(17, '#c98e63', px + side * 12 * k, hip, px + side * (17 * k + bend), y - h * 0.2, px + side * 15 * k, y);
+  for (const side of [-1, 1]) line(27, legs, px + side * 10 * k, hip, px + side * 13 * k, hip + 30 * k);
+  line(46, top, px, hip - 8, px, neck + 18 * k);
+  for (const a of arms) line(14, '#d99f73', px + Math.sign(a[0] - px) * 20 * k, neck + 12 * k, ...a);
+  x.fillStyle = '#d99f73'; x.beginPath(); x.arc(px, neck - 22 * k, 25 * k, 0, 7); x.fill();
+  x.fillStyle = '#3a2418'; x.beginPath(); x.arc(px, neck - 28 * k, 26 * k, Math.PI * 0.98, Math.PI * 2.02); x.fill();
+  x.strokeStyle = '#5a2e1c'; x.lineWidth = 3.5 * k; x.beginPath(); x.arc(px, neck - 19 * k, 10 * k, 0.25, Math.PI - 0.25); x.stroke();
+}
+
 /** A home film: two small figures on a beach, the sea running up to their feet. */
 function lwFilm(x, W, H, s) {
   const sky = x.createLinearGradient(0, 0, 0, H * 0.52);
@@ -498,20 +512,10 @@ function lwFilm(x, W, H, s) {
   const hop = Math.pow(Math.max(0, Math.sin(s * 1.5 - 0.5)), 3);
   x.lineCap = x.lineJoin = 'round';
   [[0.36, 1, '#3f6fd8', '#24304a', 0], [0.49, 0.86, '#e2574c', '#f3efe4', 0.5]].forEach(([fx, k, top, legs, lag], i) => {
-    const up = 44 * hop * (1 + 0.2 * i), h = 205 * k, px = W * fx, ground = H * 0.93, y = ground - up, arm = Math.sin(s * 7 + lag);
+    const up = 44 * hop * (1 + 0.2 * i), px = W * fx, ground = H * 0.93, neck = ground - up - 156 * k, arm = Math.sin(s * 7 + lag), out = i ? 1 : -1;
     x.fillStyle = 'rgba(90,55,30,0.28)'; x.beginPath(); x.ellipse(px + 14, ground + 4, 46 * k * (1 - 0.3 * hop), 9, 0, 0, 7); x.fill();
-    const line = (w, col, ...p) => { x.strokeStyle = col; x.lineWidth = w * k; x.beginPath(); x.moveTo(p[0], p[1]); for (let j = 2; j < p.length; j += 2) x.lineTo(p[j], p[j + 1]); x.stroke(); };
-    const hip = y - h * 0.42, neck = y - h * 0.76, bend = 18 * hop;
-    line(17, '#c98e63', px - 12 * k, hip, px - 17 * k - bend, y - h * 0.2, px - 15 * k, y); line(17, '#c98e63', px + 12 * k, hip, px + 17 * k + bend, y - h * 0.2, px + 15 * k, y);
-    line(27, legs, px - 10 * k, hip, px - 13 * k, hip + 30 * k); line(27, legs, px + 10 * k, hip, px + 13 * k, hip + 30 * k);
-    line(46, top, px, hip - 8, px, neck + 18 * k);
     // The outside arm waves at the camera; the inside ones meet.
-    const out = i ? 1 : -1, meet = W * 0.428;
-    line(14, '#d99f73', px + out * 20 * k, neck + 12 * k, px + out * 50 * k, neck - 14 * k, px + out * (54 + 15 * arm) * k, neck - 62 * k);
-    line(14, '#d99f73', px - out * 20 * k, neck + 12 * k, meet, hip - 6 - 14 * hop);
-    x.fillStyle = '#d99f73'; x.beginPath(); x.arc(px, neck - 22 * k, 25 * k, 0, 7); x.fill();
-    x.fillStyle = '#3a2418'; x.beginPath(); x.arc(px, neck - 28 * k, 26 * k, Math.PI * 0.98, Math.PI * 2.02); x.fill();
-    x.strokeStyle = '#5a2e1c'; x.lineWidth = 3.5 * k; x.beginPath(); x.arc(px, neck - 19 * k, 10 * k, 0.25, Math.PI - 0.25); x.stroke();
+    lwPerson(x, px, ground - up, k, top, legs, [[px + out * 50 * k, neck - 14 * k, px + out * (54 + 15 * arm) * k, neck - 62 * k], [W * 0.428, ground - up - 86 * k - 6 - 14 * hop]], 18 * hop);
   });
 }
 
@@ -537,7 +541,7 @@ function lwDrawScreen(ctx, dv, t, font, mono) {
     if (s.to !== undefined || s.bar) {
       const w = s.bar ? (p > 0 ? Math.max(84, 800 * p) : 0) : Math.max(46, 844 * u * (s.fill ?? 1));
       ctx.fillStyle = '#1b2230'; s.bar ? lwRound(ctx, 112, 278, 800, 84, 42) : lwRound(ctx, 90, 490, 844, 46, 23); ctx.fill();
-      ctx.fillStyle = mixed(s.glow, '#ffb020'); s.bar ? lwRound(ctx, 112, 278, w, 84, 42) : lwRound(ctx, 90, 490, w, 46, 23); ctx.fill();
+      ctx.fillStyle = mixed(s.glow, '#ffb020'); s.bar ? lwRound(ctx, 112, 278, w, 84, 42) : lwRound(ctx, 90, 490, w, 46, 23); if (w) ctx.fill();
     }
   }
   if (film > 0) {
@@ -593,8 +597,67 @@ function lwPeople(THREE, parent, n) {
   }, done: () => { body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true; }};
 }
 
+/** One year's memory, 512 px square: the same two people, a little taller each year. */
+function lwMemory(x, i) {
+  const poly = (col, ...p) => { x.fillStyle = col; x.beginPath(); for (let j = 0; j < p.length; j += 2) x.lineTo(p[j], p[j + 1]); x.fill(); };
+  const box = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); }, disc = (col, a, b, r, ry = r) => { x.fillStyle = col; x.beginPath(); x.ellipse(a, b, r, ry, 0, 0, 7); x.fill(); };
+  const stroke = (col, w, ...p) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); for (let j = 0; j < p.length; j += 2) x.lineTo(p[j], p[j + 1]); x.stroke(); };
+  const [sky, ground] = [['#a9dcf7', '#86b862'], ['#ffc2cf', '#c98d6a'], ['#ffe08a', '#7dbb5c'], ['#8fb9ea', '#ffffff'], ['#26336b', '#4a6b4c'], ['#8ad4f0', '#55a552'], ['#ffb37a', '#a9764f'], ['#7d2f3f', '#b07c4e'], ['#cdbdf5', '#8674c4']][i];
+  box(sky, 0, 0, 512, 512); box(ground, 0, 400, 512, 112); x.lineCap = x.lineJoin = 'round';
+  // Behind them: school, bunting, the sun, a snowman, a tent, a goal, a big wheel, a tree, balloons.
+  if (i === 0) { box('#c8573f', 76, 150, 360, 260); poly('#8d3a2c', 50, 156, 256, 30, 462, 156); disc('#fff6dd', 256, 108, 30); for (const a of [106, 346]) box('#ffe9a8', a, 190, 60, 60); box('#5a2c22', 212, 270, 88, 140); }
+  if (i === 1) for (let k = 0; k < 7; k++) poly(['#3f6fd8', '#ffd04f', '#ffffff'][k % 3], k * 74, 20, k * 74 + 66, 20, k * 74 + 33, 92);
+  if (i === 2) disc('#fff6cf', 410, 90, 52);
+  if (i === 3) { for (const [y, r] of [[380, 74], [270, 54], [186, 38]]) disc('#ffffff', 256, y, r); disc('#22262e', 243, 178, 6); disc('#22262e', 269, 178, 6); poly('#ff8a2b', 256, 188, 256, 202, 300, 196); box('#e2574c', 216, 216, 80, 18); box('#22262e', 222, 96, 68, 58); }
+  if (i === 4) { poly('#ff9d3d', 256, 90, 20, 430, 492, 430); poly('#ffd98a', 256, 150, 176, 430, 336, 430); disc('#fff6d8', 440, 76, 32); for (let k = 0; k < 9; k++) disc('#ffffff', 30 + lwHash(k, 1) * 380, 20 + lwHash(k, 2) * 110, 5); }
+  if (i === 5) { for (let k = 1; k < 9; k++) { stroke('rgba(255,255,255,0.5)', 4, 50 + k * 46, 130, 50 + k * 46, 410); stroke('rgba(255,255,255,0.5)', 4, 50, 130 + k * 32, 462, 130 + k * 32); } stroke('#ffffff', 18, 50, 420, 50, 130, 462, 130, 462, 420); }
+  if (i === 6) { x.strokeStyle = '#ffffff'; x.lineWidth = 12; x.beginPath(); x.arc(256, 190, 150, 0, 7); x.stroke(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, px = 256 + 150 * Math.cos(a), py = 190 + 150 * Math.sin(a); stroke('#ffffff', 6, 256, 190, px, py); disc(['#e2574c', '#3f6fd8', '#ffd04f', '#4fb08a'][k % 4], px, py, 26); } }
+  if (i === 7) { for (const [y, w] of [[60, 90], [140, 130], [230, 170]]) poly('#2f8f5b', 256, y, 256 - w, y + 160, 256 + w, y + 160); disc('#ffd04f', 256, 56, 26); for (let k = 0; k < 8; k++) disc(['#ffd04f', '#ff6f61', '#ffffff'][k % 3], 190 + (k * 53) % 140, 170 + k * 25, 11); }
+  if (i === 8) [['#ffd04f', 80, 90], ['#ff6f61', 256, 60], ['#3fb8a8', 432, 90]].forEach(([col, a, b]) => { stroke('#ffffff', 4, a, b, 256, 400); disc(col, a, b, 44, 52); });
+  const k = 1.05 + 0.065 * i, apart = i === 3 ? 160 : 118;
+  [[-1, k, '#3f6fd8', '#24304a'], [1, k * 0.86, '#e2574c', '#f3efe4']].forEach(([side, n, top, legs]) => {
+    const px = 256 + side * apart, y = 492, neck = y - 156 * n, crown = neck - 48 * n;
+    if (i === 0) disc(side < 0 ? '#ffd04f' : '#4fb08a', px, neck + 46 * n, 40 * n, 46 * n);
+    lwPerson(x, px, y, n, top, legs, [[px + side * 46 * n, neck - 8 * n, px + side * 50 * n, neck - 56 * n], [px - side * 46 * n, neck + 54 * n]]);
+    if (i === 1) poly('#ffd04f', px - 24 * n, crown + 8, px + 24 * n, crown + 8, px, crown - 50);
+    if (i === 8) { poly('#221b3a', px - 50 * n, crown + 2, px, crown - 22, px + 50 * n, crown + 2, px, crown + 26); stroke('#ffd04f', 6, px, crown, px + 44 * n, crown + 6, px + 44 * n, crown + 40); }
+  });
+  // Between them: a cake, a dog, a ball.
+  if (i === 1) { box('#ffffff', 186, 380, 140, 90); box('#e2574c', 186, 380, 140, 24); for (let c = 0; c < 4; c++) { box('#3f6fd8', 204 + c * 32, 340, 9, 40); disc('#ffb020', 208 + c * 32, 330, 9, 13); } }
+  if (i === 2) { stroke('#8a5230', 20, 322, 400, 350, 350); disc('#a8673c', 262, 418, 66, 42); for (const a of [216, 246, 284, 314]) stroke('#a8673c', 20, a, 430, a, 492); disc('#a8673c', 206, 360, 42); disc('#6d3f22', 172, 366, 15, 34); disc('#6d3f22', 240, 366, 15, 34); disc('#22160f', 194, 352, 6); disc('#22160f', 218, 352, 6); disc('#22160f', 206, 374, 11, 8); }
+  if (i === 5) { disc('#ffffff', 256, 460, 38); disc('#22262e', 256, 460, 13); for (let c = 0; c < 5; c++) disc('#22262e', 256 + 30 * Math.cos(c * 1.257), 460 + 30 * Math.sin(c * 1.257), 7); }
+}
+
+/** Ten frames on the wall: a memory for each year lights up in turn, and the film's own picture flies into the last. */
+function lwPhotos(THREE, scene, ph, font) {
+  const texture = (w, h, draw) => { const c = lwCanvas(w, h); draw(c.getContext('2d')); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex; };
+  const plane = (w, h, map) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map, transparent: true, fog: false})); scene.add(m); return m; };
+  const spot = i => [(i % 5 - 2) * ph.pitch, ph.y + (i < 5 ? ph.pitch * 1.12 : 0), -5.8], w = ph.pitch * 0.94, n = 9;
+  const frames = Array.from({length: n + 1}, (_, i) => plane(w, w * 1.14, texture(600, 684, x => {
+    x.fillStyle = '#6b4226'; lwRound(x, 0, 0, 600, 684, 22); x.fill(); x.fillStyle = '#fff8ea'; x.fillRect(22, 22, 556, 640);
+    x.save(); x.translate(44, 44); x.beginPath(); x.rect(0, 0, 512, 512); x.clip();
+    if (i < n) lwMemory(x, i); else { x.fillStyle = '#d9c8ab'; x.fillRect(0, 0, 512, 512); }
+    x.restore();
+    if (i < n) { x.fillStyle = '#4a2f1d'; x.font = `800 88px ${font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(2017 + i), 300, 612); }
+  })));
+  const print = plane(w * 512 / 600, w * 512 / 600, texture(512, 512, x => { x.scale(1.35, 1.35); x.translate(-248, -255); lwFilm(x, 1024, 640, 1.2); }));
+  print.material.depthTest = false; print.renderOrder = 6;
+  return (t) => {
+    frames.forEach((m, i) => {
+      const at = i < n ? ph.t + ph.dur * i / (n - 1) : ph.t, lit = lwInOut(lwSpan(t, at, 0.45)), swell = i < n ? Math.sin(Math.PI * lwSpan(t, at, 0.8)) : 0.7 * lwSettle(t, ph.lands);
+      m.position.set(...spot(i)); m.position.z += 0.02 * i * swell + 0.1 * swell; m.renderOrder = swell > 0 ? 4 : 3;
+      m.scale.setScalar(1 + 0.2 * swell); m.material.color.setScalar(0.012 + 0.058 * lwSpan(t, ph.t - 0.6, 0.6) + (i < n ? 0.86 : 0.3 + 0.56 * lwSpan(t, ph.lands - 0.1, 0.2)) * lit);
+    });
+    // It lifts off the laptop's screen and lands exactly on the last note.
+    const u = lwSpan(t, ph.lands - 0.6, 0.6), go = u * u * (3 - 2 * u), to = spot(n);
+    print.visible = u > 0; to[1] += w * 0.083;
+    print.position.set(...to.map((v, k) => ph.from[k] + (v - ph.from[k]) * go)); print.position.y += 0.9 * Math.sin(Math.PI * go);
+    print.scale.setScalar((0.35 + 0.65 * go) * (1 + 0.14 * lwSettle(t, ph.lands))); print.material.opacity = lwSpan(u, 0, 0.2);
+  };
+}
+
 /** A kitchen table at night: the table top, a dark wall and a window behind it, and a mug. */
-function lwRoom(THREE, scene, floor) {
+function lwRoom(THREE, scene, floor, lift) {
   for (const m of floor) m.visible = false;
   const c = lwCanvas(1024, 512), x = c.getContext('2d');
   x.fillStyle = '#6b452b'; x.fillRect(0, 0, 1024, 512);
@@ -609,16 +672,16 @@ function lwRoom(THREE, scene, floor) {
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({color: 0x27313f, roughness: 0.95, emissive: 0x111d33})); wall.position.set(0, 2, -6);
   scene.add(top, grain, wall);
   const panes = [];
-  for (let i = 0; i < 6; i++) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), new THREE.MeshBasicMaterial({color: new THREE.Color(0x16243a).multiplyScalar(1.5 + 0.5 * (i >> 1)), fog: false})); pane.userData.night = pane.material.color.clone(); pane.position.set(-0.55 + (i % 2) * 1.06, 2.9 + (i >> 1) * 1.06, -5.97); panes.push(pane); scene.add(pane); }
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.21, 40), new THREE.MeshBasicMaterial({color: 0xd9e4f5, transparent: true, fog: false})); moon.position.set(0.62, 5.1, -5.96); scene.add(moon);
+  for (let i = 0; i < 6; i++) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), new THREE.MeshBasicMaterial({color: new THREE.Color(0x16243a).multiplyScalar(1.5 + 0.5 * (i >> 1)), fog: false})); pane.userData.night = pane.material.color.clone(); pane.position.set(-0.55 + (i % 2) * 1.06, lift + 2.9 + (i >> 1) * 1.06, -5.97); panes.push(pane); scene.add(pane); }
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.21, 40), new THREE.MeshBasicMaterial({color: 0xd9e4f5, transparent: true, fog: false})); moon.position.set(0.62, lift + 5.1, -5.96); scene.add(moon);
   // Curtains: cloth in folds, hung from a rail.
   for (const side of [-1, 1]) {
     const cloth = new THREE.PlaneGeometry(1.15, 4.1, 48, 1), at = cloth.attributes.position;
     for (let i = 0; i < at.count; i++) at.setZ(i, 0.09 * Math.sin(at.getX(i) * 21 + side));
     cloth.computeVertexNormals();
-    const curtain = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({color: 0x8c4a3c, roughness: 0.95, side: THREE.DoubleSide})); curtain.position.set(-0.02 + side * 1.48, 3.85, -5.8); scene.add(curtain);
+    const curtain = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({color: 0x8c4a3c, roughness: 0.95, side: THREE.DoubleSide})); curtain.position.set(-0.02 + side * 1.48, lift + 3.85, -5.8); scene.add(curtain);
   }
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: 0.6})); rail.position.set(-0.02, 5.95, -5.75); scene.add(rail);
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: 0.6})); rail.position.set(-0.02, lift + 5.95, -5.75); scene.add(rail);
   // Moonlight through it, lying across the wall.
   const beam = lwCanvas(256, 384), bx = beam.getContext('2d'); bx.filter = 'blur(7px)'; bx.fillStyle = '#fff';
   for (let i = 0; i < 6; i++) bx.fillRect(34 + (i % 2) * 98, 36 + (i >> 1) * 106, 86, 94);
@@ -764,8 +827,8 @@ function lwShop(THREE, scene, plan) {
   })}), melon = ml ? new THREE.Mesh(new THREE.SphereGeometry(ml.r, 48, 32), rind) : null;
   if (melon) { melon.geometry.rotateZ(Math.PI / 2); g.add(melon); }
   // The errand: someone walks off towards a wall of melons, with a progress bar at their feet.
-  const er = shop.errand, walker = er ? lwPeople(THREE, g, 1) : null, strip = (color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.057, 0.04).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({color, fog: false})); g.add(m); return m; };
-  const track = er ? strip('#1b2230') : null, come = er ? strip(er.color) : null, queue = er ? new THREE.Group() : null, waiting = er ? lwPeople(THREE, queue, 40) : null;
+  const er = shop.errand, walker = er ? lwPeople(THREE, g, 1) : null, strip = (color) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.057).translate(0.5, 0, 0.02), new THREE.MeshBasicMaterial({color, fog: false})); g.add(m); return m; };
+  const track = er ? strip('#1b2230') : null, come = er ? strip(er.color) : null, queue = er ? new THREE.Group() : null, waiting = er ? lwPeople(THREE, queue, 40) : null, behind = er ? lwPeople(THREE, g, 36) : null;
   let glass = null;
   const fruit = new THREE.Group(); g.add(fruit);
   if (er) {
@@ -855,7 +918,11 @@ function lwShop(THREE, scene, plan) {
       const at = er.z - er.speed * Math.max(0, t - er.t), shown = t >= er.t - 0.1, half = er.length / 2;
       for (const m of [track, come]) { m.visible = shown; m.position.set(er.x - half, 0.03, at + (m === come ? 0.005 : 0)); }
       track.scale.x = er.length; come.scale.x = er.length / 4;
-      walker.put(0, er.x - half / 2 + 0.25, at - 0.25, shown ? 1.15 : 0, t * 1.5, 0.05, Math.PI); walker.done();
+      // They hurry off, glancing back over a shoulder at a queue that keeps growing and leaning out to see.
+      const since = t - er.t, glance = [0.35, 1.75].reduce((v, from) => v + lwInOut(lwSpan(since, from, 0.18)) * (1 - lwInOut(lwSpan(since, from + 0.55, 0.2))), 0);
+      walker.put(0, er.x - half / 2 + 0.25, at - 0.25, shown ? 1.15 : 0, t * 1.9, 0.05, Math.PI * (1 - 0.82 * glance)); walker.done();
+      for (let i = 0; i < 36; i++) { const r = Math.floor(i / 3), c = i % 3 - 1; behind.put(i, er.x + c * 0.95 + 0.2 * Math.sin(r * 2.1), er.z + 1.5 + r * 0.85 - 2.6 * Math.max(0, since), shown ? 1.1 * lwOut(lwSpan(since, -0.3 + i * 0.045, 0.2)) : 0, t, 0.24 * Math.sin(i * 2.4 + 5 * t), Math.PI + 0.3 * Math.sin(i + 3 * t)); }
+      behind.done();
       queue.visible = fruit.visible = shown;
       glass.material.color.set(0xcdbb98).multiplyScalar(0.7 * on + 0.01);
       for (let i = 0; i < 40; i++) { const r = Math.floor(i / 5), far = Math.pow(0.8, r), px = (i % 5 - 2) * 0.4 * far, py = 0.4 - 1.2 * far; waiting.put(i, px, -py, Math.hypot(px, py) > 0.84 ? 0 : 0.5 * far, 0, 0.22 * Math.sin(i * 2.4 + 0.8 * t), 0.4 * Math.sin(i + t)); }
@@ -1220,14 +1287,14 @@ function lwBuild(THREE, canvas, plan) {
   }
 
   const shop = plan.shop ? lwShop(THREE, scene, plan) : null;
-  const room = plan.room ? lwRoom(THREE, scene, [floor, pool, grid, dome]) : null;
+  const room = plan.room ? lwRoom(THREE, scene, [floor, pool, grid, dome], plan.photos?.lift ?? 0) : null, photos = plan.photos ? lwPhotos(THREE, scene, plan.photos, plan.display) : null;
   const street = plan.street ? lwStreet(THREE, scene, plan, [floor, pool, grid, dome]) : null;
   const figures = (plan.figures || []).map(f => lwFigure(THREE, scene, f, plan.display, mono));
   const tokens = (plan.tokens || []).map(k => lwToken(THREE, scene, k, plan.display));
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, sun, room, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, sun, room, photos, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1417,14 +1484,15 @@ function lwPoseParts(THREE, state, plan, t, shake) {
     const dawn = plan.devices.reduce((m, d) => Math.max(m, d.screen?.film === undefined || d.screen.film < plan.start ? 0 : lwInOut(lwSpan(t, d.screen.film, 3.5))), 0);
     state.room.panes.forEach((p, i) => p.material.color.copy(p.userData.night).lerp(state.sunrise[i >> 1], dawn));
     state.room.wall.material.color.copy(state.room.paint).lerp(state.warm, 0.05 * lamp + 0.3 * dawn);
-    state.room.rim.intensity = 2.2 * (1 - lamp); state.room.wall.material.emissiveIntensity = 1 - lamp;
+    state.room.wall.material.emissiveIntensity = 1 - lamp;
     state.room.moon.material.opacity = 1 - dawn;
     // The last cold patch slides off the wall while the room warms.
     const turn = Math.min(...plan.devices.map(d => (d.screen?.warm ?? -1) < plan.start ? Infinity : d.screen.warm)), left = lwSpan(t, turn + 0.4, 6.4);
-    state.room.cold.position.set(-2.5 - 1.5 * left, 3.3 - 0.9 * left, -5.94); state.room.cold.material.color.set(0x5f8fd8).multiplyScalar(0.16 * (1 - left) * (1 + 0.6 * lamp));
+    state.room.cold.visible = !state.photos; state.room.cold.position.set(-2.5 - 1.5 * left, 3.3 - 0.9 * left, -5.94); state.room.cold.material.color.set(0x5f8fd8).multiplyScalar(0.16 * (1 - left) * (1 + 0.6 * lamp));
     // The light spreads out from behind the laptop, breathing with its fan.
     state.room.wash.scale.setScalar(4 + 16 * lamp + 4 * dawn); state.room.wash.material.color.set(0xff9a3d).multiplyScalar((0.3 * lamp + 0.16 * dawn) * (1 + 0.07 * Math.sin(t * 2.1)));
   }
+  if (state.photos) state.photos(t);
   const cam = state.camera, view = lwShotCamera(plan, t);
   state.view = view;
   if (state.shop) { state.shop.g.visible = view.inside || Boolean(view.through); if (state.shop.g.visible) state.shop.update(t); }
@@ -1456,6 +1524,12 @@ function lwPoseParts(THREE, state, plan, t, shake) {
     const at = lwTokenAt(k.def, t);
     k.g.visible = t >= k.def.spots[0].t && (k.def.out === undefined || t < k.def.out);
     k.g.position.fromArray(at.pos); k.g.rotation.set(...at.rot); k.g.scale.set(k.def.size / Math.sqrt(at.pop), k.def.size * at.pop, k.def.size / Math.sqrt(at.pop));
+    if (k.def.lose !== undefined) {
+      // It tips over on its corner, swings, and its light goes out.
+      const since = Math.max(0, t - k.def.lose), down = 1 - Math.exp(-2.4 * since) * Math.cos(8 * since);
+      k.g.rotation.z += 0.42 * down; k.g.position.y -= 0.12 * down;
+      k.g.traverse(o => { if (o.material?.map) o.material.color.setScalar(1 - 0.68 * lwSpan(t, k.def.lose, 0.5)); });
+    }
   }
 }
 
@@ -1474,7 +1548,8 @@ function lwAim(state, plan, cam, view, shake) {
   const noon = view.inside ? state.shop.lv.noon : 0, night = !view.inside && plan.room;
   state.sun.key.intensity = view.inside ? 0.15 + 1.5 * noon : night ? 0.05 + 1.5 * state.home : 1.4;
   state.sun.key.color.set(night || view.inside ? 0xffe3bd : 0xffffff);
-  state.sun.fill.intensity = view.inside ? 0.15 + 1.5 * noon : night ? 0.12 + 0.2 * state.room.rim.intensity + 0.9 * state.home : 0.35;
+  state.sun.fill.intensity = view.inside ? 0.15 + 1.5 * noon : night ? 0.56 + 0.46 * state.home : 0.35;
+  if (state.room) state.room.rim.intensity = view.inside ? 0 : 2.2 * (1 - state.home);
   state.dome.material.color.set(view.inside ? 0x8899aa : 0xffffff);
   state.scene.environmentIntensity = view.inside ? 0.15 + 0.5 * noon : night ? 0.2 + 0.2 * state.home : 1;
 }
@@ -1578,7 +1653,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwStreet, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwFilm, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;

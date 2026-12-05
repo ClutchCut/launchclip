@@ -151,7 +151,7 @@ function shopOf(b, raw, lanes) {
     melon.melon = {x: r2(l.pos[0] + (lane - 0.5 - l.count / 2) * CHECKOUT - 0.35), r: 0.33, t: at(raw.melon.at, 'melon.at'), wrong: at(raw.melon.wrong, 'melon.wrong', raw.melon.at + 0.7), dur: raw.melon.dur === undefined ? 1.1 : check.num(raw.melon.dur, `${path}.melon.dur`, 0.3, 4)};
   }
   if (errand.errand) {
-    Object.assign(errand.errand, {x: r2(8 * 4.2 + 2.1), z: AISLES - 20, length: 1.9, speed: 2.2, wall: AISLES - 29.5, color: group(raw.errand.lanes, `${path}.errand.lanes`).color});
+    Object.assign(errand.errand, {x: r2(8 * 4.2 + 2.1), z: AISLES - 4, length: 1.9, speed: 4.8, wall: AISLES - 21, color: group(raw.errand.lanes, `${path}.errand.lanes`).color});
   }
   return {origin: SHOP, pitch: CHECKOUT, aisles: AISLES, lists, ...melon, ...errand, ...span('lights', 0.8), ...span('dark', 1.2)};
 }
@@ -162,7 +162,7 @@ function seatOf(id, kind, {devices, lanes, shop}) {
   if (d) {
     if (d.form !== 'laptop') return [d.x, d.h, d.z];
     const top = lidTop(d);
-    return kind === 'badge' ? [r2(d.x - d.w * 0.33), r2(top[1] - 0.5), r2(top[2] + 0.28)] : top.map(r2);
+    return kind === 'badge' ? [r2(d.x - d.w * 0.3), r2(top[1] + 0.06), r2(top[2])] : top.map(r2);
   }
   const l = lanes.find(x => x.id === id);
   if (l) return [SHOP[0] + l.pos[0], 4.4, -1];
@@ -187,7 +187,7 @@ function figureOf(b, raw, i, world) {
 
 function tokenOf(b, raw, i, world, figures) {
   const {check} = b, path = `params.tokens[${i}]`, at = seconds(b, path);
-  check.obj(raw, path, ['id', 'kind', 'text', 'tone', 'size', 'on', 'at', 'moves', 'out'], ['id', 'kind', 'on', 'at']);
+  check.obj(raw, path, ['id', 'kind', 'text', 'tone', 'size', 'on', 'at', 'moves', 'lose', 'out'], ['id', 'kind', 'on', 'at']);
   const kind = check.oneOf(raw.kind, `${path}.kind`, ['badge', 'crown']), size = raw.size === undefined ? 0.8 : check.num(raw.size, `${path}.size`, 0.2, 4);
   const spot = (id, name, t) => {
     const f = figures.find(x => x.id === id && x.column);
@@ -202,7 +202,7 @@ function tokenOf(b, raw, i, world, figures) {
     const t = at(m.at, `moves[${k}].at`), last = spots[spots.length - 1].pos;
     spots.push(m.on === 'floor' ? {t, floor: true, spin: kind === 'crown' ? 4.9 : 4.21, pos: [r2(last[0] - 0.15), kind === 'crown' ? 0.42 * size : 0.08, r2(last[2] + (kind === 'crown' ? 2.6 : 1.5))]} : spot(m.on, `moves[${k}].on`, t));
   });
-  return {id: check.str(raw.id, `${path}.id`, 24), kind, size, text: raw.text === undefined ? '' : check.str(raw.text, `${path}.text`, 4), color: toneColor(b, raw.tone, `${path}.tone`, 'accent'), spots, ...(raw.out === undefined ? {} : {out: at(raw.out, 'out')})};
+  return {id: check.str(raw.id, `${path}.id`, 24), kind, size, text: raw.text === undefined ? '' : check.str(raw.text, `${path}.text`, 4), color: toneColor(b, raw.tone, `${path}.tone`, 'accent'), spots, ...(raw.lose === undefined ? {} : {lose: at(raw.lose, 'lose')}), ...(raw.out === undefined ? {} : {out: at(raw.out, 'out')})};
 }
 
 /** The cinematic camera's shots: each names what it looks at, from where, and lands on its own time. */
@@ -470,11 +470,18 @@ function cinemaOf(b, p, devices) {
       })};
   });
   const room = p.room === undefined ? {} : {room: check.oneOf(p.room, 'params.room', ['table'])};
-  return {finish: true, start: b.start, ...room, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), ...(street ? {street} : {}), figures, tokens, light, camera};
+  let photos = {};
+  if (p.photos !== undefined) {
+    if (!p.room) check.fail('params.photos', 'needs room "table"');
+    const ph = check.obj(p.photos, 'params.photos', ['at', 'dur'], ['at']), d = devices.find(x => x.screen?.film !== undefined && x.screen.bar);
+    if (!d) check.fail('params.photos', 'needs a laptop whose bar opens into a film: its picture fills the last frame');
+    photos = {photos: {t: rt(b.start + check.num(ph.at, 'params.photos.at', 0, b.duration)), dur: ph.dur === undefined ? 4 : check.num(ph.dur, 'params.photos.dur', 1, 30), lands: d.screen.film, from: barOf(d).pos, pitch: 1.96, y: 1.95, lift: 3.6}};
+  }
+  return {finish: true, start: b.start, ...room, ...photos, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), ...(street ? {street} : {}), figures, tokens, light, camera};
 }
 
 function worldResolve(params, ctx) {
-  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street'], required: params?.street === undefined ? ['devices'] : []});
+  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street'], required: params?.street === undefined ? ['devices'] : []});
   const {check} = b, p = b.params;
   const ids = new Set();
   const devices = (p.devices === undefined ? [] : check.arr(p.devices, 'params.devices', 1, SLOTS.length)).map((raw, i) => deviceOf(b, raw, i, ids));
@@ -489,7 +496,7 @@ function worldResolve(params, ctx) {
   const cards = (p.cards === undefined ? [] : check.arr(p.cards, 'params.cards', 0, 6)).map((raw, i) => cardOf(b, raw, i, devices, ids));
   const finish = p.finish === undefined ? null : check.oneOf(p.finish, 'params.finish', ['cinematic']);
   const cinema = finish ? cinemaOf(b, p, devices) : {camera: cameraOf(b, p.camera, devices, cables, cards)};
-  if (!finish) for (const key of ['room', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
+  if (!finish) for (const key of ['room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
 
   for (const d of devices) if (d.at >= b.start) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
   junctions.forEach((j, i) => b.events.push({id: `${b.id}-junction-${i}-land`, name: 'build', time: rt(j.at + WORLD_FALL), endTime: rt(j.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'}));
@@ -533,14 +540,15 @@ export const hardwareWorld = {
     cables: '[{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device\'s socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it',
     trunks: '[{to: [device id or {device, port?}] 1–8, kind?: legacy | live | primary | power, from?: left | right | front, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, split?: {x, z}}] up to 4: one thick cable runs in to a junction (dropped in front of the devices at at, or at split) and splits into a branch per device, each plugging in after the trunk lands (default kind primary)',
     cards: '[{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)',
-    finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); room, lanes, shop, figures, tokens, light, plate and street need it",
+    finish: "cinematic: true motion blur, a restrained glow, one grade, and shots that travel fast and land on their own time (camera is then required); room, photos, lanes, shop, figures, tokens, light, plate and street need it",
     room: 'table: a wooden kitchen table at night instead of the grid floor; it warms with a screen\'s warm, and morning comes with its film (finish cinematic)',
+    photos: '{at: seconds, dur?: seconds}: ten framed photos on the kitchen wall, a memory for each year from 2017 lighting up in turn over dur; the last frame stays empty until the laptop\'s film starts and its picture lands there (room table)',
     lanes: '[{id, count: integer 1–16, tone?, queue?: integer 1–10, opens?: seconds, step?: seconds, call?: seconds, speed?: [{at, to: 0–60}]}] up to 4: groups of checkouts side by side in a daylight shop inside the world, that open one by one (from opens, step apart) with goods on their belts and queues that move up as people are served; their numbers light up again one by one at call; speed is how fast they work (0: everything stands still)',
     shop: '{lights?: {at, dur?}, lists?: [{id, lanes, rows: integer 1–24, at, fill?, dur?}] up to 2, melon?: {lanes, lane?, at, dur?, wrong?}, errand?: {lanes, at}, dark?: {at, dur?}}: the lights bang on aisle by aisle; code lists beside the checkouts that fill row by row; a melon that rolls up to the scanner and stops at at, so everyone leans out to look, and the till turns red at wrong; someone on a long walk down an aisle to a wall of melons, the queue waiting in a round mirror, with a progress bar at their feet that stays a quarter full (camera on errand keeps up with them); the lights going out',
     street: '{shops: [{id, sign, x, width?, signWidth?, look?: old | new | worn, tills?: integer 1–16, tone?, since?, sinceAt?, sinceOut?, house?, open?, rush?, shutter?, neon?, letters?, bar?, tags?, missing?, lamp?, star?, quiet?, party?, parts?, bulbs?, back?, sinceTone?}] 1–6, dusk?, people?, crowd?, joy?, sky?, tram?}: a street of shops in the evening, each with its name in lit letters over a neon bar, tills and people inside. Everything that changes is keys [{at, to, dur?}]: dusk the sky (0 night, 1 its first sky, 2 its second; sky names them, each dusk, golden, autumn or morning, default dusk then golden), people how many pass by, joy how high the crowd jumps; per shop house the light inside, open how many tills are open, rush people pouring in, shutter 0–1 closed, neon the bar; letters [{at, on: letter indexes, to?, rest?, dur?}] lights letters of the name and bar [{at, from, to}] a stretch of the neon; tags [{letter, text ≤ 8, at, out?, size?, step?, shift?, tone?}] small plates under letters, step 1–9 a large number over the word; parts [{on: [letter indexes], tone}] the colour of what each letter means, the same wherever it lights; look worn is an old shop in autumn rain; bulbs a row of bulbs; back {cables: 1–4, lamps: 1–80} its wall behind, where cables come into the last letter (rush is their current) and feed lamps (house); since a year on a board outside; missing {letter, back?, gone?} leaves the outline of one letter until someone puts it back; lamp {letter, reach?, light: keys} makes a letter light the pavement; star the letter that shines as a big sticker; quiet [letter indexes] letters that rest dimmer than the others; party the time the ribbon is cut at its grand opening (with bunting). crowd [[{at, x, z, dur?, in?}] 1–12] 1–60: one person each, the places they walk to, in: through a door and out of sight. tram {at, dur?, from, to, say: [texts ≤ 6], tone?} rides along with a camera move of the same at and dur, between two x, its texts changing on the way. The camera takes a shop id, or "id.2" for a letter',
     plate: '[{at: seconds, out?, fadeIn?, fadeOut?, swell?, bars: [{to: 0–1, tone, y?, at?, grow?, say?, out?, value?, label?, size?}] 1–3}] up to 4: a flat near-black plate over the world with progress bars in exact colours (the first has a track and is always there), to start or end on the same frame as another scene; swell thickens the first bar until it matches the one on a laptop the camera faces',
     figures: '[{id?, on | pin: [x, y] 0–1, text | to, from?, prefix?, suffix?, label?, tone?, size?, column?: height, at: seconds, dur?, even?, out?}] up to 16: big numbers or words standing on something (a device, lanes or list id) or pinned to the lens; to counts up (even: at a steady rate); column lifts it on a growing column of light',
-    tokens: '[{id, kind: badge | crown, text?: string ≤ 4, tone?, size?, on, at: seconds, moves?: [{at, on: id or "floor"}], out?}] up to 6: small things that drop onto a device or a figure\'s column, hop to another, or tip off and fall to the floor',
+    tokens: '[{id, kind: badge | crown, text?: string ≤ 4, tone?, size?, on, at: seconds, moves?: [{at, on: id or "floor"}], lose?, out?}] up to 6: small things that drop onto a device or a figure\'s column, hop to another, tip off and fall to the floor, or droop and go dark at lose',
     light: '[{at: seconds, to: 0–1.5, dur?, on?: token id, radius?}] up to 12: the light of the whole world, keeping a pool round one token; to 0 with on leaves that token alone in the dark',
     camera: '[{at: seconds, on?, distance?: close | mid | wide | number, angle?: number −180–180}] 2–32 (without finish cinematic: 2–16, distance a word, angle −75–75; with it also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the lane, creep: the share of its distance it comes closer each second (0.014), and through: the laptop whose progress bar it dives through between the world and the shop; on may also be "shop", "aisles", "melon", "errand", "laptop.bar", "laptop.sticker", or a lanes, list, figure or token id): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
   },
