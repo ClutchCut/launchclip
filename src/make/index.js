@@ -37,7 +37,7 @@ import { gapFindings, referenceGaps, referenceRules, referenceSettings, readTast
 import { resolveStyleV2 } from "../style_store.js";
 import { generateProjectStyle, projectSeedStyle, promptConstraints, promptTone, adoptStyleLook } from "../style_seed_store.js";
 import { asksForNewLook, pickTheme } from "../theme_pick.js";
-import { identitySound, identityVoice, newProjectSeed } from "../project_identity.js";
+import { channelSeed, identityFile, identitySound, identityVoice, librarySeed } from "../project_identity.js";
 import { getVoiceProvider } from "../voice/index.js";
 import { VOICE_SETTINGS, narrationCacheKey, narrationDocument, narrationRequest, normalizeVoiceSettings, storeNarrationTake, synthesizeNarration, voiceCacheDir } from "../voice/narrate.js";
 import { normalizePronunciation } from "../voice/pronunciation.js";
@@ -246,8 +246,11 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   };
   const say = (line) => { report.notices.push(line); notice(line); };
   const state = { ...previousState, assets_dir: assetsDir, ...(taste ? { taste } : {}), reference: reference ? { given: wanted, doc: reference } : undefined };
-  // A new project draws its own voice and sound (src/project_identity.js); one begun before keeps how it sounded.
-  if (!begun && !state.identity) state.identity = { seed: newProjectSeed() };
+  // A new project takes its channel's voice and sound (src/project_identity.js); one begun before keeps how it sounded.
+  if (!begun && !state.identity) {
+    const seed = await channelSeed(identityFile({ env }));
+    state.identity = library ? { seed: librarySeed(seed, library), from: "library" } : { seed, from: "user" };
+  }
   if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });

@@ -271,7 +271,7 @@ test("pronunciation.json and voice.json in --assets shape the narration take, no
   }
 });
 
-test("a new project narrates in its own Kokoro voice over its own sound, and keeps both on a re-run", async () => {
+test("new projects take the channel's Kokoro voice and sound, the same for each, and keep them on a re-run", async () => {
   const assets = await assetsDir();
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-make-identity-"));
   try {
@@ -279,20 +279,23 @@ test("a new project narrates in its own Kokoro voice over its own sound, and kee
     const spoken = [];
     const testVoice = (await import("../src/voice/index.js")).createTestVoiceProvider();
     const voiceProvider = (name) => ({ name, synthesize: (request) => { spoken.push(request); return testVoice.synthesize(request); } });
-    const run = () => runMake(PROMPT, { assets, voice: "kokoro", music: "synth", cwd }, { env: {}, client: model, inventory: fakeInventory, finish: fakeFinish([]), voiceProvider, notice() {} });
-    const report = await run();
+    const identityFile = path.join(cwd, "home", "identity.json");
+    const run = (out) => runMake(PROMPT, { assets, voice: "kokoro", music: "synth", cwd, out }, { env: { LAUNCHCLIP_IDENTITY_FILE: identityFile }, client: model, inventory: fakeInventory, finish: fakeFinish([]), voiceProvider, notice() {} });
+    const report = await run("one");
     assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
-    const project = path.join(cwd, `launchclip-${slugify(PROMPT)}`);
-    const { identity } = JSON.parse(await readFile(path.join(project, ".launchclip", "make-state.json"), "utf8"));
-    assert.match(identity.seed, /^[0-9a-f]{8}$/);
+    const { seed } = JSON.parse(await readFile(identityFile, "utf8"));
+    const state = async (out) => JSON.parse(await readFile(path.join(cwd, out, ".launchclip", "make-state.json"), "utf8")).identity;
+    assert.deepEqual(await state("one"), { seed, from: "user" });
     const { identityVoice } = await import("../src/project_identity.js");
-    assert.equal(spoken[0].voice, identityVoice(identity.seed));
-    const story = JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8"));
-    assert.equal(story.audio.narration.voice, identityVoice(identity.seed));
-    assert.equal(story.audio.sound.seed, identity.seed);
-    await run();
-    const again = JSON.parse(await readFile(path.join(project, ".launchclip", "make-state.json"), "utf8"));
-    assert.equal(again.identity.seed, identity.seed);
+    assert.equal(spoken[0].voice, identityVoice(seed));
+    const story = JSON.parse(await readFile(path.join(cwd, "one", "storyboard.json"), "utf8"));
+    assert.equal(story.audio.narration.voice, identityVoice(seed));
+    assert.equal(story.audio.sound.seed, seed);
+    await run("two");
+    assert.equal((await state("two")).seed, seed, "a second video of the channel sounds like the first");
+    await writeFile(identityFile, JSON.stringify({ seed: "00000000" }));
+    await run("one");
+    assert.equal((await state("one")).seed, seed, "a begun project keeps its seed");
   } finally {
     await rm(assets, { recursive: true, force: true });
     await rm(cwd, { recursive: true, force: true });

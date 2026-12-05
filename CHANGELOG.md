@@ -2,18 +2,23 @@
 
 ## Unreleased
 
-### Each project sounds like its own
+### Each channel sounds like its own
 
-- A new `make` project draws a seed once (kept in `.launchclip/make-state.json`)
-  and narrates in its own Kokoro voice from a shortlist of eight narrator
-  voices, instead of every project using `af_heart`. `--voice-id` or
-  `assets/voice.json` still wins.
+- `make` gives a channel its own Kokoro narrator, from a shortlist of eight
+  narrator voices, instead of every video using `af_heart`. The channel is the
+  user: a seed drawn once into `$LAUNCHCLIP_HOME/identity.json` (or
+  `LAUNCHCLIP_IDENTITY_FILE`). Inside a library the seed is joined with the
+  library's name, so each library is a channel of its own; nothing is written
+  into the library. One channel's videos sound alike and unlike everyone else's.
+  A new project copies the seed into `.launchclip/make-state.json`.
+  `--voice-id`, `assets/voice.json` or an ElevenLabs voice still wins.
 - On a designed theme, or a brand with no style pack, the seed also picks a
   sound palette and music genre that fit the tone, and seeds the bed's tempo,
   key and progression. Before this, every such video had the same pad-and-kick
-  bed in A and the same 35 sound effects. Whatever the theme, editing style or
-  story sets still wins.
-- Projects begun before this keep how they sounded.
+  bed in A and the same 35 sound effects. Whatever the style pack, editing
+  style or story sets still wins.
+- Projects begun before this keep how they sounded. Delete `identity.json`
+  for a fresh channel sound; run several channels as several libraries.
 
 ### Scripts follow the reference's beats
 

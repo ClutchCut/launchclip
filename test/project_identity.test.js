@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NARRATOR_VOICES, identitySound, identityVoice, newProjectSeed } from "../src/project_identity.js";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { NARRATOR_VOICES, channelSeed, identityFile, identitySound, identityVoice, librarySeed, newProjectSeed } from "../src/project_identity.js";
+import { withStateDirs } from "../src/state_dirs.js";
 import { KOKORO_VOICES } from "@launchclip/core/characters/cues.mjs";
 import { TONE_SOUND } from "@launchclip/core/sound/options.mjs";
 import { themeTone } from "../src/theme_pick.js";
@@ -36,4 +40,32 @@ test("the theme, editing style and story keep what they set", () => {
   assert.deepEqual(sound, { seed: "mine" });
   const own = identitySound("7f3a91c2", { pack: { name: "x", sound: { seed: "s", music: { genre: "ambient" } } }, sound: { palette: "lofi" } });
   assert.deepEqual(own, { palette: "lofi" });
+});
+
+test("each library is a channel of its own, stable for its name", () => {
+  assert.equal(librarySeed("7f3a91c2", { name: "cooking" }), librarySeed("7f3a91c2", { name: "cooking" }));
+  assert.notEqual(librarySeed("7f3a91c2", { name: "cooking" }), librarySeed("7f3a91c2", { name: "travel" }));
+  assert.notEqual(librarySeed("7f3a91c2", { name: "cooking" }), librarySeed("0badcafe", { name: "cooking" }));
+  assert.match(librarySeed("7f3a91c2", { name: "cooking" }), /^[0-9a-f]{8}$/);
+});
+
+test("the user's seed lives in an embedding app's home, else LAUNCHCLIP_IDENTITY_FILE", () => {
+  assert.equal(withStateDirs({ home: "/app", cache: "/cache" }, () => identityFile({ env: { LAUNCHCLIP_IDENTITY_FILE: "/x.json" } })), path.join("/app", "identity.json"));
+  assert.equal(identityFile({ env: { LAUNCHCLIP_IDENTITY_FILE: "/x.json" } }), path.resolve("/x.json"));
+});
+
+test("the channel seed is drawn once, and parallel jobs all get the same one", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-identity-"));
+  try {
+    const file = path.join(dir, "nested", "identity.json");
+    const seeds = await Promise.all(Array.from({ length: 8 }, () => channelSeed(file)));
+    assert.equal(new Set(seeds).size, 1);
+    assert.match(seeds[0], /^[0-9a-f]{8}$/);
+    assert.equal(JSON.parse(await readFile(file, "utf8")).seed, seeds[0]);
+    assert.equal(await channelSeed(file), seeds[0]);
+    await writeFile(file, "{}");
+    await assert.rejects(channelSeed(file), /must hold/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
