@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Each project sounds like its own
+
+- A new `make` project draws a seed once (kept in `.launchclip/make-state.json`)
+  and narrates in its own Kokoro voice from a shortlist of eight narrator
+  voices, instead of every project using `af_heart`. `--voice-id` or
+  `assets/voice.json` still wins.
+- On a designed theme, or a brand with no style pack, the seed also picks a
+  sound palette and music genre that fit the tone, and seeds the bed's tempo,
+  key and progression. Before this, every such video had the same pad-and-kick
+  bed in A and the same 35 sound effects. Whatever the theme, editing style or
+  story sets still wins.
+- Projects begun before this keep how they sounded.
+
 ### Scripts follow the reference's beats
 
 - With a reference, its beats drive the script: the angle and the feeling are

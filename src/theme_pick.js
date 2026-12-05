@@ -37,6 +37,11 @@ const TONE_THEMES = Object.freeze({
 });
 const DEFAULT_THEMES = Object.freeze(["bold-creator", "neon-explainer", "signal-ui"]);
 
+/** The tone a designed theme was made for (its first in TONE_THEMES), or null. */
+export function themeTone(name) {
+  return Object.keys(TONE_THEMES).find((tone) => TONE_THEMES[tone].includes(name)) ?? null;
+}
+
 const NEW_LOOK = /\b(surprise me|(new|fresh|different|random|unique|original|another) (look|style)|reroll)\b/i;
 /** The prompt asks for a generated look rather than a designed theme. */
 export const asksForNewLook = (text) => NEW_LOOK.test(String(text ?? ""));
