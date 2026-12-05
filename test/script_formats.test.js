@@ -195,3 +195,15 @@ test("the short-video rules ask for specifics, an open loop with a re-hook, and 
   assert.match(reference, /--cta-keyword WORD/);
   assert.equal(FAST_MAX_WORDS_PER_SECOND, 4.2);
 });
+
+test("one ANGLE.json shape in every step, with angles that differ in who, where and what they want", async () => {
+  const { skeletonLibraryReference } = await import("@launchclip/core/skeleton-library.mjs");
+  const { parseAngle } = await import("../src/make/script.js");
+  // The shape src/make/script.js parses: angles as {angle, differs}, chosen as an index.
+  for (const reference of [scriptFormatsReference(), skeletonLibraryReference()]) {
+    assert.match(reference, /`angles` \(three objects `\{angle, differs\}`/);
+    assert.match(reference, /`chosen` \(the index, 0-2/);
+    assert.match(reference, /differ\w* in who it happens to, where/);
+  }
+  assert.equal(parseAngle({ crowded: "c", inventory: [], angles: [{ angle: "a", differs: "d" }, { angle: "b", differs: "e" }], chosen: 1 }).chosen, 1);
+});

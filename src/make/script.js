@@ -90,11 +90,19 @@ export const SCRIPT_SCHEMA = Object.freeze({
 const ANGLE_SCHEMA = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["feeling", "crowded", "inventory", "angles", "chosen"],
+  required: ["crowded", "inventory", "angles", "chosen", "feeling"],
   properties: {
+    crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
+    inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
+    angles: {
+      type: "array",
+      description: "Three fresh angles, each built from the inventory, that differ from each other in who it happens to, where and what they want, not only in which fact leads.",
+      items: { type: "object", additionalProperties: false, required: ["angle", "differs"], properties: { angle: { type: "string", description: "The angle in one sentence." }, differs: { type: "string", description: "How it differs from the crowded take." } } }
+    },
+    chosen: { type: "integer", description: "The index (0-2) of the angle the script is written on." },
     feeling: {
       type: "object",
-      description: "Decided before anything else: the change the viewer feels.",
+      description: "Decided for the chosen angle, before any line: the change the viewer feels.",
       additionalProperties: false,
       required: ["who", "start", "turn", "end"],
       properties: {
@@ -103,15 +111,7 @@ const ANGLE_SCHEMA = Object.freeze({
         turn: { type: "string", description: "The spoken line where that changes." },
         end: { type: "string", description: "What they feel at the end." }
       }
-    },
-    crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
-    inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
-    angles: {
-      type: "array",
-      description: "Three fresh angles, each built from the inventory.",
-      items: { type: "object", additionalProperties: false, required: ["angle", "differs"], properties: { angle: { type: "string", description: "The angle in one sentence." }, differs: { type: "string", description: "How it differs from the crowded take." } } }
-    },
-    chosen: { type: "integer", description: "The index (0-2) of the angle the script is written on." }
+    }
   }
 });
 const TITLE_SCORES_SCHEMA = Object.freeze({
@@ -193,10 +193,10 @@ const isShort = (plan) => Number(plan?.duration) <= SHORT_VIDEO_SECONDS;
 const ANGLE_LINES = [
   "## Angle (before you write)",
   "",
-  "- feeling: who it happens to and in what moment, what they feel at the start, the line where it turns and what they feel at the end. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten.",
   "- crowded: how this topic is usually done, in one sentence (the version the viewer has already scrolled past).",
   "- inventory: eight to twelve concrete things only this subject has (its place, its numbers, its constraint, the objects in its world), from the brief and the assets only.",
-  "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it."
+  "- angles: three fresh angles built from the inventory, each saying how it differs from the crowded take. They differ from each other in who it happens to, where and what they want, not only in which fact leads; the first person and moment that come to mind are everyone's. chosen: the strongest one's index. Write the script on it; the hook and the share line come from it.",
+  "- feeling: for the chosen angle, who it happens to and in what moment, what they feel at the start, the line where it turns and what they feel at the end. The skeleton gives the order of ideas; its template and examples are never your words. An opening that would fit another subject gets rewritten."
 ];
 
 const TITLE_LINES = [
