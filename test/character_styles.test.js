@@ -18,8 +18,9 @@ const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('
 
 // Every starter character in every pose, both facings, static and animated,
 // with every expression's face: the flat drawing as it shipped. A change to
-// this hash changes how flat casts look in existing videos.
-const FLAT_SNAPSHOT = '0bf60bd3effcc7b0';
+// this hash changes how flat casts look in existing videos. (Changed once on purpose: slump's squash rose
+// from 0.955 to the rig's squash floor, 0.97, so no pose squashes a character.)
+const FLAT_SNAPSHOT = '6173399bca3116df';
 
 test('flat draws exactly as it did before the drawing styles', () => {
   const trees = [];

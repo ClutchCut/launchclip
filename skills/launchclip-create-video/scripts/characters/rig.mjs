@@ -205,7 +205,7 @@ export const POSE_TABLE = Object.freeze({
   stand: {lower: 'stand', upper: {armL: 6, foreL: 4, armR: 6, foreR: 4}},
   point: {lower: 'stand', side: true, upper: {armA: 92, foreA: 4, armO: 6, foreO: 4}, head: 5, lean: -2, finger: 'a'},
   wave: {lower: 'stand', side: true, upper: {armA: 148, foreA: 26, armO: 6, foreO: 4}, head: 4, gesture: {joint: 'foreA', amount: 34, period: 0.42}},
-  slump: {lower: 'stand', upper: {armL: 2, foreL: 0, armR: 2, foreR: 0}, head: 7, headY: 16, shoulderY: 10, squash: 0.955, bodyY: 6},
+  slump: {lower: 'stand', upper: {armL: 2, foreL: 0, armR: 2, foreR: 0}, head: 7, headY: 16, shoulderY: 10, squash: 0.97, bodyY: 6},
   type: {lower: 'stand', upper: {armL: 18, foreL: -100, armR: 18, foreR: -100}, headY: 6, gesture: {joint: 'fore', amount: 5, period: 0.16, alternate: true}},
   think: {lower: 'stand', side: true, upper: {armA: 122, foreA: 128, armO: 10, foreO: -92}, head: 6, gesture: {joint: 'foreA', amount: 8, period: 0.3}},
   cheer: {lower: 'stand', upper: {armL: 154, foreL: 18, armR: 154, foreR: 18}, head: 0, bodyY: -6, gesture: {joint: 'bodyY', amount: -16, period: 0.36}},
@@ -228,11 +228,11 @@ export const POSE_TABLE = Object.freeze({
   // The facing hand points back at the chest: "me?" / "I do".
   'point-self': {lower: 'stand', side: true, upper: {armA: 46, foreA: -160, armO: 6, foreO: 4}, head: -4, lean: -2, finger: 'a'},
   // Bent over, the facing hand down at the shin, scratching in a quick loop: an itch winning.
-  'scratch-ankle': {lower: 'stand', side: true, upper: {armA: -3, foreA: 10, armO: 16, foreO: -34}, head: 12, headY: 40, lean: 16, shoulderY: 34, squash: 0.6, bodyY: 4, gesture: {joint: 'foreA', amount: 14, period: 0.16}},
+  'scratch-ankle': {lower: 'stand', side: true, upper: {armA: -3, foreA: 10, armO: 16, foreO: -34}, head: 12, headY: 40, lean: 16, shoulderY: 34, bodyY: 4, gesture: {joint: 'foreA', amount: 14, period: 0.42}},
   // One arm across the body, the facing hand scratching its forearm in a quick loop: caught itching.
-  'scratch-arm': {lower: 'stand', side: true, upper: {armA: 20, foreA: -116, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4, gesture: {joint: 'foreA', amount: 30, period: 0.2}},
+  'scratch-arm': {lower: 'stand', side: true, upper: {armA: 20, foreA: -116, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4, gesture: {joint: 'foreA', amount: 30, period: 0.45}},
   // Sitting up, face to the facing side, the far hand sneaking down to the shin and scratching in a quick loop: the itch sneaking back.
-  'scratch-sneak': {lower: 'stand', side: true, upper: {armA: 8, foreA: -36, armO: -12, foreO: 6}, head: 6, shoulderY: 20, gesture: {joint: 'foreO', amount: 14, period: 0.16}},
+  'scratch-sneak': {lower: 'stand', side: true, upper: {armA: 8, foreA: -36, armO: -12, foreO: 6}, head: 6, shoulderY: 20, gesture: {joint: 'foreO', amount: 14, period: 0.42}},
   // The far forearm held out across the body, bare and still, the facing hand down: something on that arm. Its far arm
   // is scratch-arm's, so a cut from one to the other only brings the scratching hand in.
   'show-arm': {lower: 'stand', side: true, upper: {armA: -2, foreA: 8, armO: 12, foreO: -118}, head: 8, headY: 6, lean: 4, shoulderY: 4},
@@ -247,6 +247,7 @@ const LOWER = {
 };
 
 /** The joints every pose sets, in a fixed order. */
+export const SQUASH_FLOOR = 0.97;
 export const JOINTS = Object.freeze(['armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR', 'head', 'lean', 'headY', 'shoulderY', 'squash', 'bodyY', 'legScale', 'fingerL', 'fingerR']);
 
 /**
@@ -273,8 +274,9 @@ export function poseJoints(name, {facing = 'right', seated = false, geometry} = 
   const joints = {
     armL: upper.armL, foreL: upper.foreL, armR: upper.armR, foreR: upper.foreR,
     legL: lower.legL, shinL: lower.shinL, legR: lower.legR, shinR: lower.shinR,
-    head: (pose.head ?? 0) * (pose.side && facing === 'left' ? -1 : 1), lean: (pose.lean ?? 0) * (facing === 'left' ? -1 : 1),
-    headY: pose.headY ?? 0, shoulderY: pose.shoulderY ?? 0, squash: pose.squash ?? 1,
+    head: (pose.head ?? 0) * (pose.side && facing === 'left' ? -1 : 1), lean: geometry?.noLean ? 0 : (pose.lean ?? 0) * (facing === 'left' ? -1 : 1),
+    // A pose never squashes the body more than SQUASH_FLOOR: beyond it a character reads as crushed.
+    headY: pose.headY ?? 0, shoulderY: geometry?.noLean ? 0 : pose.shoulderY ?? 0, squash: Math.max(SQUASH_FLOOR, pose.squash ?? 1),
     bodyY: (pose.bodyY ?? 0) + drop, legScale: lower.legScale,
     fingerL: pose.finger === 'a' && a === 'L' ? 1 : 0, fingerR: pose.finger === 'a' && a === 'R' ? 1 : 0
   };

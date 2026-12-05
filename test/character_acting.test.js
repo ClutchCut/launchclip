@@ -100,11 +100,14 @@ test('seek-safe: any frame of an acted scene reads the same in any order, and a 
   assert.doesNotMatch(JSON.stringify(ops), /NaN|null/);
 });
 
-test('profiles scale the move: bouncy swings wider, calm less, nervous is quicker; all land on the pose in the window', () => {
+test('profiles scale the move: bouncy swings wider, calm less, nervous is quicker on moderate changes; all land on the pose in the window', () => {
   const swing = name => { const {ops} = change('stand', 'cheer', ACTING_PROFILES[name]); const arm = ops.filter(op => op.target === 'c-arm-r'); return {back: Math.abs(arm[0].to.rotation - arm[0].from.rotation), done: Math.max(...ops.map(op => op.start + op.duration)), ops}; };
   const calm = swing('calm'), plain = swing('default'), bouncy = swing('bouncy'), nervous = swing('nervous');
   assert.ok(calm.back < plain.back && plain.back < bouncy.back);
-  assert.ok(nervous.done < plain.done - 0.05);
+  // A quick profile quickens a moderate change; a big one (stand → cheer) takes the whole window, so it never whips.
+  assert.ok(Math.abs(nervous.done - plain.done) < 1e-6);
+  const lean = name => { const ops = []; poseChangeOps(ops, targets('stand'), targets('lean-in'), 2, ACTING_PROFILES[name]); return Math.max(...ops.map(op => op.start + op.duration)); };
+  assert.ok(lean('nervous') < lean('default') - 0.04);
   assert.ok(Math.abs(plain.done - (2 + ACTING.poseTween)) < 1e-6);
   for (const one of [calm, bouncy, nervous]) {
     assert.ok(one.done <= 2 + ACTING.poseTween + 1e-6);
@@ -287,4 +290,32 @@ test('lively doubles the idle sway; a group of characters sways out of step', ()
   const [a, b, c] = ['g-c0', 'g-c1', 'g-c2'].map(sway);
   assert.equal(new Set([a.duration, b.duration, c.duration]).size, 3);
   assert.ok(Math.abs(a.start - b.start) > 0.05 || Math.abs(b.start - c.start) > 0.05);
+});
+
+// Fluid pose changes: every change between any two poses, in every profile, seated or standing, moves each joint at
+// most JUMP degrees from one 30 fps frame to the next (a joint turns the short way; a big move is never quickened).
+// 40° is a 180° arm swing inside the 0.45 s pose window on the shared sine ease.
+test('no pose change jumps a joint more than 40 degrees between frames at 30 fps', async () => {
+  const {POSES} = await import('@launchclip/core/characters/rig.mjs');
+  const JUMP = 40;
+  for (const acting of [undefined, ...Object.keys(ACTING_PROFILES)]) for (const seated of [false, true]) for (const a of POSES) for (const b of POSES) {
+    if (a === b || a === 'walk' || b === 'walk') continue;
+    const ops = acted([{time: 0, pose: a, expression: 'happy'}, {time: 1, pose: b, expression: 'happy'}], {acting, seated, end: 3});
+    let prev = frameState(ops, 29 / 30);
+    for (let f = 30; f <= 52; f++) {
+      const cur = frameState(ops, f / 30);
+      for (const [target, v] of cur) {
+        if (!/-(arm|fore|leg|shin)-[lr]$|-(head|torso)$/.test(target) || v.rotation === undefined || prev.get(target)?.rotation === undefined) continue;
+        const d = Math.abs(v.rotation - prev.get(target).rotation) % 360;
+        assert.ok(Math.min(d, 360 - d) <= JUMP, `${acting ?? 'default'}${seated ? ' seated' : ''} ${a} → ${b}: ${target} jumps ${Math.min(d, 360 - d).toFixed(1)}° at frame ${f}`);
+      }
+      prev = cur;
+    }
+  }
+});
+
+test('the scratch loops are slow eased strokes, and no pose squashes the body past 0.97', async () => {
+  const {POSES, POSE_TABLE, SQUASH_FLOOR, poseJoints: joints} = await import('@launchclip/core/characters/rig.mjs');
+  for (const pose of ['scratch-ankle', 'scratch-arm', 'scratch-sneak']) assert.ok(POSE_TABLE[pose].gesture.period >= 0.35 && POSE_TABLE[pose].gesture.period <= 0.5, pose);
+  for (const pose of POSES) assert.ok(joints(pose, {geometry}).squash >= SQUASH_FLOOR, pose);
 });

@@ -138,8 +138,12 @@ function resolveActor(b, raw, path, {cast, seated, slot, setName, enter, light, 
       // A contact action aims at its own cue's target (characters/contact.mjs), not one held over from an earlier cue.
       ...(cue.target !== undefined ? {cueTarget: cue.target} : {}), ...(cue.squash ? {squash: cue.squash} : {}), ...(cue.pose ? {posed: true} : {})};
     if (Math.abs(cue.time - prev.time) < 1e-6) Object.assign(prev, next, {time: prev.time});
-    else if (cue.time - prev.time < ACTING.poseTween - 1e-6 && next.pose !== prev.pose && states.length > 1) check.fail(`${path}.cues`, `pose changes at ${r2(prev.time - b.start)} s and ${r2(cue.time - b.start)} s are closer than ${ACTING.poseTween} s; space them out`);
-    else states.push(next);
+    else {
+      // A pose change waits for the last one to finish its tween (an expression cue between them changes no joints).
+      const last = states.findLastIndex((state, i) => i > 0 && state.pose !== states[i - 1].pose);
+      if (next.pose !== prev.pose && last > 0 && cue.time - states[last].time < ACTING.poseTween - 1e-6) check.fail(`${path}.cues`, `pose changes at ${r2(states[last].time - b.start)} s and ${r2(cue.time - b.start)} s are closer than ${ACTING.poseTween} s; space them out`);
+      states.push(next);
+    }
   });
   // says "auto", or left out, resolves to the character's own dialogue words in the story resolver; without words it stays silent.
   const says = raw.says === undefined || raw.says === 'auto' ? [] : check.arr(raw.says, `${path}.says`, 0, 40).map((range, i) => {

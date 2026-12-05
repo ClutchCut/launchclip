@@ -26,11 +26,12 @@
 // Imports only sibling kit/core files.
 
 import {set, tw} from '../catalog-b-view.mjs';
+import {SOFT_EASE} from '../motion.mjs';
 import {HELD_AIDS, poseJoints} from './rig.mjs';
 
 // A walk eases in and out (slow, then at pace, then slow) rather than starting and stopping dead; what it carries goes with it on the same curve.
 export const WALK_EASE = 'sine.inOut';
-export const ACTING = Object.freeze({turn: 0.12, poseTween: 0.45, poseEase: 'power2.inOut', faceFade: 0.16, breath: 1.7, breathDepth: 0.012, sway: 2.6, swayDeg: 1.4, blinkEvery: 3.4, blinkDown: 0.06, blinkUp: 0.09,
+export const ACTING = Object.freeze({turn: 0.12, poseTween: 0.45, poseEase: SOFT_EASE, faceFade: 0.16, breath: 1.7, breathDepth: 0.012, sway: 2.6, swayDeg: 1.4, blinkEvery: 3.4, blinkDown: 0.06, blinkUp: 0.09,
   // Idle arms (styles whose geometry sets idleArms): a slow swing at the shoulder and a give at the elbow, and a slight sway of the body.
   armSway: 2.9, armDeg: 3, foreSway: 2.3, foreDeg: 7, bodySway: 3.7, bodyDeg: 0.9,
   // Life while holding: eye darts (rig units aside and up or down, seconds out and back) and weight shifts (degrees).
@@ -99,12 +100,21 @@ const same = (a, b) => Object.keys(a).every(key => Math.abs(a[key] - b[key]) < 1
 // anticipation, the travel and the settle. `back` and `over` are the shares
 // of a joint's travel it moves against first and past afterwards, capped per
 // prop (degrees, rig units, scale) so nothing swings wide of the pose.
-export const MOVE = Object.freeze({small: 24, full: 140, anticipate: 0.2, settle: 0.22, back: 0.1, over: 0.06,
+export const MOVE = Object.freeze({small: 24, full: 140, anticipate: 0.14, settle: 0.26, back: 0.1, over: 0.06,
   cap: Object.freeze({rotation: 7, x: 6, y: 10, scaleY: 0.03}),
   // The torso dips before a big move and stretches a touch past it; the head nods as the move lands.
   squash: 0.018, stretch: 0.01, nod: 5,
   // Seconds each trailing part starts after the body.
   lag: Object.freeze({head: 0.035, fore: 0.045, hand: 0.06})});
+
+/** to with each rotation turned by whole turns to lie within 180° of from's: a joint turns the short way, never spins. */
+function nearest(from, to) {
+  return Object.fromEntries(Object.entries(to).map(([target, props]) => {
+    const r = from[target]?.rotation;
+    if (props.rotation === undefined || r === undefined) return [target, props];
+    return [target, {...props, rotation: rt(props.rotation - 360 * Math.round((props.rotation - r) / 360))}];
+  }));
+}
 
 // A prop's change in degrees-equivalent (offsets and scales weighed in; opacity is not travel).
 const TRAVEL_WEIGHT = {rotation: 1, x: 0.5, y: 0.5, scaleX: 200, scaleY: 200, opacity: 0};
@@ -128,6 +138,7 @@ const leads = target => /-(turn|gaze)$/.test(target);
  */
 export function poseChangeOps(ops, from, to, time, P = ACTING_PROFILES.default) {
   const A = ACTING;
+  to = nearest(from, to);
   const changed = Object.keys(to).filter(target => !same(from[target], to[target]));
   if (!changed.length) return 0;
   const travel = poseTravel(from, to);
@@ -136,7 +147,8 @@ export function poseChangeOps(ops, from, to, time, P = ACTING_PROFILES.default) 
     return 0;
   }
   const k = 0.35 + 0.65 * Math.min(1, (travel - MOVE.small) / (MOVE.full - MOVE.small));
-  const window = A.poseTween * P.pace, ant = window * MOVE.anticipate, rest = window * MOVE.settle;
+  // A quick profile quickens only small changes; a big move takes the whole window, so it never whips.
+  const window = A.poseTween * (P.pace < 1 ? P.pace + (1 - P.pace) * k : P.pace), ant = window * MOVE.anticipate, rest = window * MOVE.settle;
   // A joint's values moved by a share of its travel (capped), along `sign`.
   const shifted = (target, base, share, scale, sign) => Object.fromEntries(Object.keys(base).map(prop => {
     const delta = to[target][prop] - from[target][prop];
@@ -316,7 +328,8 @@ export function actingOps(ops, actor) {
     const from = jointTargets(cid, current), to = jointTargets(cid, next);
     if (i > 0 && state.tween) {
       // A timed phase of a contact action (characters/contact.mjs): its own length and ease, already acted.
-      for (const target of Object.keys(to)) if (!same(from[target], to[target])) tw(ops, target, rt(state.time), state.tween, state.ease ?? A.poseEase, from[target], to[target]);
+      const near = nearest(from, to);
+      for (const target of Object.keys(near)) if (!same(from[target], near[target])) tw(ops, target, rt(state.time), state.tween, state.ease ?? A.poseEase, from[target], near[target]);
       settle = rt(state.time + state.tween);
     } else if (i > 0 && Object.keys(to).some(target => !same(from[target], to[target]))) {
       // The eyes close as a big move starts.
@@ -397,8 +410,8 @@ export function actingOps(ops, actor) {
     for (const dart of dartTimes(seed, start, end, P)) {
       const aside = {x: dart.x, y: dart.y};
       for (const name of actor.expressions) {
-        tw(ops, `${cid}-eyes-${name}`, rt(dart.time), A.dartOut, 'power2.out', {x: 0, y: 0}, aside);
-        tw(ops, `${cid}-eyes-${name}`, rt(dart.time + A.dartOut + dart.hold), A.dartBack, 'power2.inOut', aside, {x: 0, y: 0});
+        tw(ops, `${cid}-eyes-${name}`, rt(dart.time), A.dartOut, A.poseEase, {x: 0, y: 0}, aside);
+        tw(ops, `${cid}-eyes-${name}`, rt(dart.time + A.dartOut + dart.hold), A.dartBack, A.poseEase, aside, {x: 0, y: 0});
       }
     }
   }
