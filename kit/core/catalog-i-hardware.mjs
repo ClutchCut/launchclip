@@ -20,8 +20,11 @@ import {WORLD_FALL, worldPortAt} from './world3d.mjs';
 const FORMS = Object.freeze({
   box: {sizes: {hero: {w: 2.4, h: 0.85, d: 1.7, ports: 4}, small: {w: 1.8, h: 0.7, d: 1.3, ports: 3}}, body: '#f1f1ec'},
   mini: {w: 0.95, h: 0.36, d: 0.95, ports: 2, body: '#c9ccd1'},
-  rack: {w: 1.7, d: 1.3, unit: 0.26, units: 4, body: '#2a2f35'}
+  rack: {w: 1.7, d: 1.3, unit: 0.26, units: 4, body: '#2a2f35'},
+  laptop: {w: 2.5, h: 0.14, d: 1.75, ports: 0, body: '#aab2bd'}
 });
+const LAPTOP = {lid: 1.62, lean: 1.83};
+const LANE = 0.8, ROAD_LENGTH = 120, CITY = [600, 0, 0];
 // Auto layout: the first device at the centre, the rest staggered behind it, left and right, then in front.
 const SLOTS = Object.freeze([[0, 0], [3.4, -1.6], [-3.4, -1.8], [6.4, -3.4], [-6.4, -3.6], [0, -4.4], [3.2, 2.6], [-3.2, 2.6], [9, -1.2], [-9, -1.2]]);
 const CARD_SIZE = Object.freeze({window: [2.2, 1.4], terminal: [2.3, 1.35], counter: [1.9, 1.25], document: [2, 2.3], cutaway: [2.4, 2.1]});
@@ -34,7 +37,7 @@ const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 function deviceOf(b, raw, i, ids) {
   const {check} = b, path = `params.devices[${i}]`;
-  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'at', 'x', 'z'], ['id']);
+  check.obj(raw, path, ['id', 'form', 'size', 'units', 'tone', 'ports', 'label', 'logo', 'socket', 'screen', 'sticker', 'open', 'at', 'x', 'z'], ['id']);
   const id = check.str(raw.id, `${path}.id`, 24);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) check.fail(`${path}.id`, 'must be lowercase letters, digits and hyphens');
   if (ids.has(id)) check.fail(`${path}.id`, `repeats "${id}"`);
@@ -42,9 +45,11 @@ function deviceOf(b, raw, i, ids) {
   const form = raw.form === undefined ? 'box' : check.oneOf(raw.form, `${path}.form`, Object.keys(FORMS));
   if (form !== 'box' && raw.size !== undefined) check.fail(`${path}.size`, 'is for form "box" only');
   if (form !== 'rack' && raw.units !== undefined) check.fail(`${path}.units`, 'is for form "rack" only');
-  if (form === 'rack' && raw.socket !== undefined) check.fail(`${path}.socket`, 'a rack has no socket on top');
+  if ((form === 'rack' || form === 'laptop') && raw.socket !== undefined) check.fail(`${path}.socket`, `a ${form} has no socket on top`);
+  if (form !== 'laptop') for (const k of ['screen', 'sticker', 'open']) if (raw[k] !== undefined) check.fail(`${path}.${k}`, 'is for form "laptop" only');
   let dims;
   if (form === 'box') dims = FORMS.box.sizes[raw.size === undefined ? (i === 0 ? 'hero' : 'small') : check.oneOf(raw.size, `${path}.size`, Object.keys(FORMS.box.sizes))];
+  else if (form === 'laptop') dims = {w: FORMS.laptop.w, h: FORMS.laptop.h, d: FORMS.laptop.d, ports: 0};
   else if (form === 'mini') dims = {w: FORMS.mini.w, h: FORMS.mini.h, d: FORMS.mini.d, ports: FORMS.mini.ports};
   else {
     const units = raw.units === undefined ? FORMS.rack.units : check.int(raw.units, `${path}.units`, 1, 8);
@@ -64,10 +69,165 @@ function deviceOf(b, raw, i, ids) {
     socket = {at: rt(b.start + check.num(raw.socket.at, `${path}.socket.at`, 0, b.duration)), glow: b.colors.accent,
       ...(raw.socket.host === undefined ? {} : {host: check.str(raw.socket.host, `${path}.socket.host`, 32)})};
   }
-  return {id, form, ...dims, x: raw.x === undefined ? slot[0] : check.num(raw.x, `${path}.x`, -12, 12), z: raw.z === undefined ? slot[1] : check.num(raw.z, `${path}.z`, -12, 6),
+  const device = {id, form, ...dims, x: raw.x === undefined ? slot[0] : check.num(raw.x, `${path}.x`, -12, 12), z: raw.z === undefined ? slot[1] : check.num(raw.z, `${path}.z`, -12, 6),
     body, ports: raw.ports === undefined ? dims.ports : check.int(raw.ports, `${path}.ports`, 0, form === 'rack' ? dims.units : 6), portGlow: LEGACY.color, led: b.colors.accent,
     at: rt(b.start + (raw.at === undefined ? Math.min(0.2 + i * 0.5, b.duration / 3) : check.num(raw.at, `${path}.at`, 0, b.duration))),
     ...(raw.label === undefined ? {} : {label: check.str(raw.label, `${path}.label`, 18)}), ...(logo ? {logo} : {}), ...(socket ? {socket} : {})};
+  if (form === 'laptop') Object.assign(device, laptopOf(b, raw, path, device));
+  return device;
+}
+
+/** What a laptop adds: a lid that opens on a live screen, and a sticker on the palm rest the camera can dive through. */
+function laptopOf(b, raw, path, dv) {
+  const {check} = b, at = seconds(b, path), s = raw.screen === undefined ? {} : check.obj(raw.screen, `${path}.screen`, ['text', 'to', 'at', 'dur', 'fill', 'label', 'tone']);
+  const screen = {glow: toneColor(b, s.tone, `${path}.screen.tone`, 'accent'), text: s.text === undefined ? '' : check.str(s.text, `${path}.screen.text`, 10), ...(s.label === undefined ? {} : {label: check.str(s.label, `${path}.screen.label`, 24)}),
+    ...(s.to === undefined ? {} : {to: check.num(s.to, `${path}.screen.to`, 0, 1e12), at: at(s.at, 'screen.at', dv.at - b.start + 0.6), dur: s.dur === undefined ? 1.6 : check.num(s.dur, `${path}.screen.dur`, 0.2, 10), fill: s.fill === undefined ? 1 : check.num(s.fill, `${path}.screen.fill`, 0, 1)})};
+  const sticker = raw.sticker === undefined ? null : check.str(raw.sticker, `${path}.sticker`, 14).split('-');
+  return {...LAPTOP, screen, led: screen.glow, open: at(raw.open, 'open', Math.min(b.duration, dv.at - b.start + 0.15)),
+    door: {x: r2(dv.x + dv.w * 0.32), y: dv.h, z: r2(dv.z + dv.d * 0.27), w: 0.52}, ...(sticker ? {sticker: [sticker[0], sticker.slice(1).join('-')]} : {})};
+}
+
+/** Reads a scene-relative time under path into an absolute one. */
+function seconds(b, path) {
+  return (value, name, fallback) => rt(b.start + (value === undefined ? fallback : b.check.num(value, `${path}.${name}`, 0, b.duration)));
+}
+
+/** The middle of a laptop lid's top edge, where crowns sit and columns of light start. */
+function lidTop(d) { return [d.x, d.h + d.lid * Math.sin(d.lean), d.z - d.d / 2 + d.lid * Math.cos(d.lean)]; }
+
+/** Roads: side by side in the city, or pouring out of a laptop's screen toward the viewer. */
+function roadsOf(b, raw, devices, depots) {
+  const {check} = b, gap = depots ? 5.6 : 2.6;
+  const roads = raw.map((r, i) => {
+    const path = `params.roads[${i}]`, at = seconds(b, path);
+    check.obj(r, path, ['id', 'lanes', 'tone', 'from', 'at', 'lanesAt', 'step', 'cars', 'full', 'speed', 'out'], ['id', 'lanes']);
+    const lanes = check.int(r.lanes, `${path}.lanes`, 1, 16), first = r.at === undefined ? 0 : check.num(r.at, `${path}.at`, 0, b.duration), on = r.lanesAt === undefined ? Math.min(b.duration, first + 0.5) : r.lanesAt;
+    const speed = (r.speed === undefined ? [{at: 0, to: 10}] : check.arr(r.speed, `${path}.speed`, 1, 8)).map((k, j) => {
+      check.obj(k, `${path}.speed[${j}]`, ['at', 'to'], ['at', 'to']);
+      return {t: at(k.at, `speed[${j}].at`), v: check.num(k.to, `${path}.speed[${j}].to`, 0, 60)};
+    });
+    const road = {id: check.str(r.id, `${path}.id`, 24), lanes, color: toneColor(b, r.tone, `${path}.tone`, i % 2 ? 'accent' : 'primary'), at: at(r.at, 'at', 0), lanesAt: at(on, 'lanesAt'), step: r.step === undefined ? 0.1 : check.num(r.step, `${path}.step`, 0, 1),
+      cars: at(r.cars, 'cars', on), full: r.full === undefined ? true : check.bool(r.full, `${path}.full`), speed, length: ROAD_LENGTH, rise: 0, hold: 0, scale: 1, pos: [0, 0, 8], ...(r.out === undefined ? {} : {out: at(r.out, 'out')})};
+    if (r.from === undefined) return road;
+    const d = devices.find(x => x.id === r.from && x.form === 'laptop');
+    if (!d) check.fail(`${path}.from`, 'names no laptop');
+    d.screen.road = road.at;
+    const scale = r2(d.w * 0.92 / (12 * LANE));
+    return {...road, turn: true, scale, length: 60, rise: (d.h + 0.02) / scale, hold: (d.d - 0.1) / scale, pos: [d.x, 0, r2(d.z - d.d / 2 + 0.06)]};
+  });
+  const city = roads.filter(r => !r.turn), width = city.reduce((w, r) => w + r.lanes * LANE, 0) + gap * (city.length - 1);
+  let x = -width / 2;
+  for (const r of city) { r.pos = [r2(x + r.lanes * LANE / 2), 0, 8]; x += r.lanes * LANE + gap; }
+  return roads;
+}
+
+/** What stands beside the roads: depots that fill, a town at the far end, and the lights going out. */
+function cityOf(b, raw, roads) {
+  const {check} = b, path = 'params.city', at = seconds(b, path), inner = roads.filter(r => !r.turn);
+  if (!inner.length) check.fail(path, 'needs a road that does not start in a laptop');
+  check.obj(raw, path, ['depots', 'town', 'dark'], []);
+  const depots = (raw.depots === undefined ? [] : check.arr(raw.depots, `${path}.depots`, 1, 2)).map((d, i) => {
+    const dp = `depots[${i}]`;
+    check.obj(d, `${path}.${dp}`, ['id', 'road', 'shelves', 'at', 'fill', 'dur', 'out'], ['id', 'road', 'shelves', 'at']);
+    const k = inner.findIndex(r => r.id === d.road), r = inner[k];
+    if (!r) check.fail(`${path}.${dp}.road`, 'names no city road');
+    const side = k < inner.length - 1 ? 1 : -1;
+    return {id: check.str(d.id, `${path}.${dp}.id`, 24), x: r2(r.pos[0] + side * (r.lanes * LANE / 2 + 1.35)), z: -34, w: 1.9, pitch: 0.55, shelves: check.int(d.shelves, `${path}.${dp}.shelves`, 1, 24), color: r.color,
+      t: at(d.at, `${dp}.at`), fill: at(d.fill, `${dp}.fill`, d.at + 0.4), dur: d.dur === undefined ? 1 : check.num(d.dur, `${path}.${dp}.dur`, 0.2, 6), ...(d.out === undefined ? {} : {out: at(d.out, `${dp}.out`)})};
+  });
+  const part = (key, allowed) => { check.obj(raw[key], `${path}.${key}`, allowed, ['at']); return at(raw[key].at, `${key}.at`); };
+  return {origin: CITY, length: ROAD_LENGTH - 8, haze: mixColor(mixColor(b.colors.accent, b.colors.primary, 0.5), '#000000', 0.07), warm: POWER, depots,
+    keep: [...inner.map(r => [r.pos[0], 8 - ROAD_LENGTH / 2, r.lanes * LANE + 1.2, ROAD_LENGTH + 20]), ...depots.map(d => [d.x, d.z, 3.4, 26])],
+    ...(raw.town === undefined ? {} : {town: {t: part('town', ['at'])}}), ...(raw.dark === undefined ? {} : {dark: {t: part('dark', ['at', 'dur']), dur: raw.dark.dur === undefined ? 1.2 : check.num(raw.dark.dur, `${path}.dark.dur`, 0.2, 6)}})};
+}
+
+/** Where a figure or token stands on something named, else null. */
+function seatOf(id, kind, {devices, roads, city}) {
+  const d = devices.find(x => x.id === id);
+  if (d) {
+    if (d.form !== 'laptop') return [d.x, d.h, d.z];
+    const top = lidTop(d);
+    return kind === 'badge' ? [r2(d.x - d.w * 0.33), r2(top[1] - 0.5), r2(top[2] + 0.28)] : top.map(r2);
+  }
+  const r = roads.find(x => x.id === id);
+  if (r) return r.turn ? [r.pos[0], 1.1, 2.4] : [CITY[0] + r.pos[0], 2.6, -12];
+  const dp = city?.depots.find(x => x.id === id);
+  return dp ? [CITY[0] + dp.x, r2(dp.shelves * dp.pitch + 0.9), dp.z] : null;
+}
+
+function figureOf(b, raw, i, world) {
+  const {check} = b, path = `params.figures[${i}]`, at = seconds(b, path);
+  check.obj(raw, path, ['id', 'on', 'pin', 'text', 'from', 'to', 'prefix', 'suffix', 'label', 'tone', 'size', 'column', 'at', 'dur', 'even', 'out'], ['at']);
+  if ((raw.text === undefined) === (raw.to === undefined)) check.fail(path, 'needs either text or to (a number to count up to)');
+  if ((raw.on === undefined) === (raw.pin === undefined)) check.fail(path, 'needs either on (what it stands on) or pin ([x, y] in the frame, 0–1)');
+  const pos = raw.pin ? [0, 0, 0] : seatOf(raw.on, 'figure', world);
+  if (!pos) check.fail(`${path}.on`, `names nothing to stand on; got "${raw.on}"`);
+  const size = raw.size === undefined ? (raw.pin ? 0.8 : 1) : check.num(raw.size, `${path}.size`, 0.1, 8);
+  const word = key => (raw[key] === undefined ? {} : {[key]: (check.str(raw[key], `${path}.${key}`, 24), raw[key])});
+  return {id: raw.id === undefined ? `figure-${i}` : check.str(raw.id, `${path}.id`, 24), pos, size, color: raw.tone === undefined ? '#ffffff' : toneColor(b, raw.tone, `${path}.tone`), ...word('text'), ...word('prefix'), ...word('suffix'), ...word('label'),
+    ...(raw.to === undefined ? {} : {to: check.num(raw.to, `${path}.to`, 0, 1e12), from: raw.from === undefined ? 0 : check.num(raw.from, `${path}.from`, 0, 1e12), even: raw.even === undefined ? false : check.bool(raw.even, `${path}.even`)}),
+    ...(raw.pin === undefined ? {} : {pin: check.arr(raw.pin, `${path}.pin`, 2, 2).map((v, k) => check.num(v, `${path}.pin[${k}]`, 0, 1)), wide: size}),
+    ...(raw.column === undefined ? {} : {column: check.num(raw.column, `${path}.column`, 0.2, 20), width: 0.55}), t: at(raw.at, 'at'), dur: raw.dur === undefined ? 1 : check.num(raw.dur, `${path}.dur`, 0.1, 12), ...(raw.out === undefined ? {} : {out: at(raw.out, 'out')})};
+}
+
+function tokenOf(b, raw, i, world, figures) {
+  const {check} = b, path = `params.tokens[${i}]`, at = seconds(b, path);
+  check.obj(raw, path, ['id', 'kind', 'text', 'tone', 'size', 'on', 'at', 'moves', 'out'], ['id', 'kind', 'on', 'at']);
+  const kind = check.oneOf(raw.kind, `${path}.kind`, ['badge', 'crown']), size = raw.size === undefined ? 0.8 : check.num(raw.size, `${path}.size`, 0.2, 4);
+  const spot = (id, name, t) => {
+    const f = figures.find(x => x.id === id && x.column);
+    if (f) return {t, pos: [f.pos[0], r2(f.pos[1] + f.size * 1.15 + 0.1), f.pos[2]], grow: {t: f.t, dur: f.dur, h: f.column}};
+    const pos = seatOf(id, kind, world);
+    if (!pos) check.fail(`${path}.${name}`, `names nothing to sit on; got "${id}"`);
+    return {t, pos};
+  };
+  const spots = [spot(raw.on, 'on', at(raw.at, 'at'))];
+  (raw.moves === undefined ? [] : check.arr(raw.moves, `${path}.moves`, 1, 6)).forEach((m, k) => {
+    check.obj(m, `${path}.moves[${k}]`, ['at', 'on'], ['at', 'on']);
+    const t = at(m.at, `moves[${k}].at`), last = spots[spots.length - 1].pos;
+    spots.push(m.on === 'floor' ? {t, floor: true, spin: kind === 'crown' ? 4.9 : 1.571 + Math.PI * 2, pos: [r2(last[0] - 0.15), kind === 'crown' ? 0.42 * size : 0.08, r2(last[2] + 2.6)]} : spot(m.on, `moves[${k}].on`, t));
+  });
+  return {id: check.str(raw.id, `${path}.id`, 24), kind, size, text: raw.text === undefined ? '' : check.str(raw.text, `${path}.text`, 4), color: toneColor(b, raw.tone, `${path}.tone`, 'accent'), spots, ...(raw.out === undefined ? {} : {out: at(raw.out, 'out')})};
+}
+
+/** The cinematic camera's shots: each names what it looks at, from where, and lands on its own time. */
+function shotsOf(b, raw, world, figures, tokens) {
+  const {check} = b, {devices, roads, city} = world, fov = lensFov(b.canvas), deg = Math.PI / 180;
+  const target = (on, path) => {
+    const [id, part] = on.split('.'), d = devices.find(x => x.id === id), r = roads.find(x => x.id === id), f = figures.find(x => x.id === id), k = tokens.find(x => x.id === id), dp = city?.depots.find(x => x.id === id), local = p => [r2(p[0] - CITY[0]), p[1], p[2]];
+    if (on === 'wide') return {look: targetOf('wide', devices, []).map((v, i) => (i === 1 ? 1 : v)), dist: 8};
+    if (city && on === 'city') return {look: [0, 0, -14], dist: 30, inside: true};
+    if (city && on === 'town') return {look: [0, 6, -ROAD_LENGTH + 8], dist: 60, inside: true};
+    if (d && part === 'sticker') return d.sticker ? {look: [d.door.x, d.door.y, d.door.z], dist: 1.3} : check.fail(path, `device "${id}" has no sticker`);
+    if (d) return {look: [d.x, d.form === 'laptop' ? 0.9 : d.h * 0.7, d.z], dist: 4.4};
+    if (r) return {look: r.turn ? [r.pos[0], 0.2, 2] : [r.pos[0], 0, -10], dist: r.turn ? 5 : 16, inside: !r.turn};
+    if (dp) return {look: [dp.x, r2(dp.shelves * dp.pitch / 2), dp.z], dist: 14, inside: true};
+    if (f) return f.pos[0] > CITY[0] / 2 ? {look: local(f.pos), dist: 10, inside: true} : {look: f.pos, dist: 6, ...(f.column ? {grow: {t: f.t, dur: f.dur, h: f.column}} : {})};
+    if (k) return {look: k.spots[0].pos, dist: 3};
+    return check.fail(path, `names nothing in the world; got "${on}"`);
+  };
+  const keys = raw.map((s, i) => {
+    const path = `params.camera[${i}]`;
+    check.obj(s, path, ['at', 'on', 'distance', 'angle', 'height', 'lens', 'roll', 'offset', 'travel', 'ride', 'through'], ['at']);
+    const on = s.on === undefined ? 'wide' : check.str(s.on, `${path}.on`, 32), to = target(on, `${path}.on`), o = s.offset === undefined ? [0, 0, 0] : check.arr(s.offset, `${path}.offset`, 3, 3).map((v, k) => check.num(v, `${path}.offset[${k}]`, -80, 80));
+    const num = (key, lo, hi, d) => (s[key] === undefined ? d : check.num(s[key], `${path}.${key}`, lo, hi));
+    const lens = num('lens', 12, 110, 42), t = rt(b.start + check.num(s.at, `${path}.at`, 0, b.duration));
+    return {t, travel: i ? num('travel', 0.1, 4, 0.8) : 0.001, look: to.look.map((v, k) => r2(v + o[k])), dist: typeof s.distance === 'string' ? DISTANCE[check.oneOf(s.distance, `${path}.distance`, Object.keys(DISTANCE))] : num('distance', 0.3, 120, to.dist),
+      yaw: num('angle', -180, 180, i % 2 ? 16 : -14) * deg, rise: num('height', -20, 88, 18) * deg, fov: lens === 42 ? fov : r2(2 * Math.atan(Math.tan(lens * deg / 2) * b.canvas.height / b.canvas.width) / deg), roll: num('roll', -90, 90, 0) * deg, ride: num('ride', -60, 60, 0), inside: Boolean(to.inside),
+      ...(to.grow ? {grow: to.grow} : {}), ...(s.through === undefined ? {} : {through: check.str(s.through, `${path}.through`, 24)})};
+  });
+  keys.sort((x, y) => x.t - y.t);
+  keys.forEach((k, i) => {
+    if (!i) return;
+    k.travel = Math.min(k.travel, r2(k.t - keys[i - 1].t));
+    if (k.travel < 0.1) check.fail('params.camera', `two shots land at ${r2(k.t - b.start)} s`);
+    if (k.inside === keys[i - 1].inside) return;
+    const d = devices.find(x => x.id === k.through && x.door), inner = k.inside ? k : keys[i - 1];
+    if (!d) check.fail('params.camera', `the shot at ${r2(k.t - b.start)} s moves ${k.inside ? 'into' : 'out of'} the city: name the laptop it goes through (through)`);
+    k.door = {pos: [d.door.x, d.door.y, d.door.z], w: d.door.w, color: d.screen.glow, scale: 90, to: [inner.look[0], 46, inner.look[2]]};
+    b.events.push({id: `${b.id}-dive-${i}`, name: 'dive', time: rt(k.t - k.travel), endTime: k.t, role: 'emphasis', cue: 'whoosh'});
+  });
+  return keys;
 }
 
 /** A cable kind's look: copper legacy, or a glowing live (accent), primary (brand primary) or power (amber) line. */
@@ -259,8 +419,26 @@ function cameraOf(b, raw, devices, cables, cards) {
   return keys;
 }
 
+/** Everything the cinematic finish adds to the plan. */
+function cinemaOf(b, p, devices) {
+  const {check} = b, list = (key, max) => (p[key] === undefined ? [] : check.arr(p[key], `params.${key}`, 1, max));
+  const roads = roadsOf(b, list('roads', 4), devices, Boolean(p.city?.depots));
+  const inner = roads.some(r => !r.turn), city = inner || p.city !== undefined ? cityOf(b, p.city ?? {}, roads) : undefined, world = {devices, roads, city};
+  const figures = list('figures', 16).map((f, i) => figureOf(b, f, i, world)), tokens = list('tokens', 6).map((k, i) => tokenOf(b, k, i, world, figures));
+  const light = list('light', 12).map((c, i) => {
+    const path = `params.light[${i}]`;
+    check.obj(c, path, ['at', 'to', 'dur', 'on', 'radius'], ['at', 'to']);
+    const on = c.on === undefined ? undefined : tokens.findIndex(k => k.id === c.on);
+    if (on === -1) check.fail(`${path}.on`, 'names no token');
+    return {t: seconds(b, path)(c.at, 'at'), to: check.num(c.to, `${path}.to`, 0, 1.5), dur: c.dur === undefined ? 0.25 : check.num(c.dur, `${path}.dur`, 0.03, 4), ...(on === undefined ? {} : {on, r: c.radius === undefined ? 0.3 : check.num(c.radius, `${path}.radius`, 0.05, 2)})};
+  });
+  figures.forEach((f, i) => b.events.push({id: `${b.id}-figure-${i}`, name: 'figure', time: f.t, endTime: rt(f.t + 0.3), role: 'emphasis', cue: 'hit-soft'}));
+  const camera = shotsOf(b, check.arr(p.camera, 'params.camera', 2, 32), world, figures, tokens);
+  return {finish: true, display: b.fonts.display, roads, ...(city ? {city} : {}), figures, tokens, light, camera};
+}
+
 function worldResolve(params, ctx) {
-  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera'], required: ['devices']});
+  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'roads', 'city', 'figures', 'tokens', 'light'], required: ['devices']});
   const {check} = b, p = b.params;
   const ids = new Set();
   const devices = check.arr(p.devices, 'params.devices', 1, SLOTS.length).map((raw, i) => deviceOf(b, raw, i, ids));
@@ -273,7 +451,9 @@ function worldResolve(params, ctx) {
   });
   if (cables.length > 40) check.fail('params.trunks', `make ${cables.length} cables with params.cables; keep it to 40`);
   const cards = (p.cards === undefined ? [] : check.arr(p.cards, 'params.cards', 0, 6)).map((raw, i) => cardOf(b, raw, i, devices, ids));
-  const camera = cameraOf(b, p.camera, devices, cables, cards);
+  const finish = p.finish === undefined ? null : check.oneOf(p.finish, 'params.finish', ['cinematic']);
+  const cinema = finish ? cinemaOf(b, p, devices) : {camera: cameraOf(b, p.camera, devices, cables, cards)};
+  if (!finish) for (const key of ['roads', 'city', 'figures', 'tokens', 'light']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
 
   for (const d of devices) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
   junctions.forEach((j, i) => b.events.push({id: `${b.id}-junction-${i}-land`, name: 'build', time: rt(j.at + WORLD_FALL), endTime: rt(j.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'}));
@@ -287,7 +467,7 @@ function worldResolve(params, ctx) {
   const bg = b.colors.bg;
   const plan = {kind: 'world', width, height, bg: mixColor('#000000', bg, 0.2), haze: mixColor(b.colors.paper, bg, 0.08), horizon: mixColor(mixColor(b.colors.accent, b.colors.paper, 0.35), bg, 0.32),
     floor: mixColor('#ffffff', bg, 0.07), grid: mixColor(b.colors.paper, bg, 0.2), gridMajor: mixColor(b.colors.accent, bg, 0.3), glow: b.colors.accent,
-    font: b.fonts.body, mono: MONO, devices, junctions, cables, cards, camera};
+    font: b.fonts.body, mono: MONO, devices, junctions, cables, cards, ...cinema};
   const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}});
   // Full-frame media, like footage: captions and overlays may sit on it, and
   // the camera never rests, so it counts as moving on its own.
@@ -319,7 +499,7 @@ export const hardwareWorld = {
     cards: '[{id?, kind: window | terminal | counter | document | cutaway, title?: string ≤ 28, theme?: dark | light, lines?, parts?, counter?: {to, from?, label?, at?, dur?}, near?, side?: left | right | above | front, at: seconds, out?: seconds}] up to 6: UI cut-outs that drop in beside a device (near, default the first); lines (window, terminal, document) 1–7 of {text ≤ 44, at?, tone?: ok | error | muted, highlight?, bold?}; a terminal types its lines (start a command with "$ "); a window shows rows and is dark and glossy unless theme is light; a highlight glows; a cutaway shows parts 2–5 of {label ≤ 16, tone?, highlight?} as chips on a board with data flowing between them, and stands in front of its device (side front)',
     camera: '[{at: seconds, on?, distance?: close | mid | wide, angle?: number −75–75}] 2–16: shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
   },
-  events: ['build', 'seat', 'plug'],
+  events: ['build', 'seat', 'plug', 'figure', 'dive'],
   timing: timingRules({rules: ['a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid', 'a socket module seats 0.45 s after its at', 'a cable plugs in at at + dur, with sparks', 'a trunk\'s branches plug in one after another once the trunk lands', 'the camera never rests: between shots it keeps moving, and after the last it creeps forward']}),
   variants: ['default'],
   resolve: worldResolve, view: worldView, timeline: worldTimeline
