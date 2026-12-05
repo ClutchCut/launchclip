@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Body world
+
+- **`body-world`**: a catalogue module for health explainers, the inside of
+  the body drawn flat and saturated and travelled through without a cut: a
+  dive through a bite into a coral skin landscape of cells, a long violet
+  nerve road, a teal switchboard at the spine, a magenta brain with a reward
+  bloom. Signals travel the routes (an itch spark, a pain call, a calming
+  signal), histamine and serotonin drift as particles, a walker overtakes a
+  crawling signal, a stopwatch ticks, a lab mouse marks a finding in mice and
+  a loop goes round. The itch spark can become a small creature with moods
+  (it trudges, sleeps, wakes delighted, rides the loop), shared with other
+  modules as `drawItchCritter`; giant nails rake the skin, the switchboard
+  sits in a column of vertebrae and the whole leg shows from far away.
+  `place: "hall"` is a lecture hall scratching in a wave, the camera tracking
+  along the rows.
+  One 2D painter draws it in both renderers.
+
 ### Plain yap
 
 - **`plain-yap` editing style**: ask for a yap, a one-take video or a plain
