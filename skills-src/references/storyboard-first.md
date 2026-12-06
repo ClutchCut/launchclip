@@ -122,6 +122,7 @@ approval.
 |---|---|---|
 | check a change: validation, anchors, the plan checks | `launchclip finish <project> --plan-only --music synth` | about 8 s |
 | see frames: your own review of the layout, text, overlaps | `launchclip stills <project>` (a contact sheet every 2 s in `qa/stills.jpg`; `--at 1,3.5` for chosen moments, `--out <folder>` for PNGs) | about 6 s for 15 frames |
+| what is off and where: stillness, camera moves, look and the style, measured on the live page; one scene (`--scene <id>`) or a stretch (`--window 4-9`) | `launchclip stills <project> --measure` (`qa/feedback/summary.md`; see `fast-feedback.md`) | seconds; a scene again only when it changed |
 | watch it move, with the voice and music | the studio storyboard, or `launchclip preview <project>` | live |
 | pace numbers (still frames, camera moves) when a gate asks | `launchclip measure <project>` (a silent 1/5-size render) | about a minute |
 | the video, once approved | `launchclip finish <project>` | minutes |

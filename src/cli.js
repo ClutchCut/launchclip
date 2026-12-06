@@ -508,9 +508,16 @@ export async function runCli(argv, io = {}) {
       }
       return;
     } else if (command === "stills") {
-      const { takeStills } = await import("./stills.js");
-      result = await takeStills(required(firstArg, "project path"), { at: flags.at, every: flags.every, out: flags.out, width: flags.width });
-      if (!flags.json) { stdout.write(`${result.files.length === 1 ? result.files[0] : result.out}: ${result.times.length} frames (${result.times.join(", ")} s) in ${result.seconds} s\n`); return; }
+      // --measure, or a video file: the fast feedback loop (src/feedback.js).
+      if (flags.measure || /\.(mp4|mov|m4v|webm|mkv)$/i.test(String(firstArg ?? ""))) {
+        const { measureFeedback, feedbackSummary } = await import("./feedback.js");
+        result = await measureFeedback(required(firstArg, "project path or video"), { window: flags.window, scene: flags.scene, against: flags.against, out: flags.out });
+        if (!flags.json) { stdout.write(`${feedbackSummary(result)}${path.join(result.out, "feedback.json")}\n`); return; }
+      } else {
+        const { takeStills } = await import("./stills.js");
+        result = await takeStills(required(firstArg, "project path"), { at: flags.at, every: flags.every, out: flags.out, width: flags.width });
+        if (!flags.json) { stdout.write(`${result.files.length === 1 ? result.files[0] : result.out}: ${result.times.length} frames (${result.times.join(", ")} s) in ${result.seconds} s\n`); return; }
+      }
     } else if (command === "screen-camera") {
       const { runScreenCamera } = await import("./screen_camera.js");
       result = await runScreenCamera(required(firstArg, "screen recording"), flags);
@@ -787,11 +794,22 @@ async function finishReview(report, flags, { env, hooks = {}, finishAdapters = {
   const retakes = await runRetakes({
     project, review: staging ? "animatic" : "final", critique: first.critique, rounds: criticRepairBudget(flags["critic-repairs"]), client: model.client, model: model.model, provider: model.provider,
     finish: { renderer: report.renderer, quality: report.quality, ...(flags.music != null ? { music: flags.music } : {}), ...(flags.voice != null ? { voice: flags.voice } : {}), ...(flags.sfx != null ? { sfx: flags.sfx } : {}), ...(flags.concurrency != null ? { concurrency: flags.concurrency } : {}) },
-    finishAdapters, say, critic, ...(hooks.redirect ? { redirect: hooks.redirect } : {}), ...(hooks.render ? { render: hooks.render } : {})
+    finishAdapters, say, critic, ...(hooks.redirect ? { redirect: hooks.redirect } : {}), ...(hooks.render ? { render: hooks.render } : {}),
+    // The fast check on the live page before each retake renders (src/feedback.js); with the real finish only.
+    ...(hooks.feedback ? { feedback: hooks.feedback } : hooks.render || Object.keys(finishAdapters).length ? {} : { feedback: fastRetakeCheck(project, { renderer: report.renderer, ...(flags.music != null ? { music: flags.music } : {}), ...(flags.voice != null ? { voice: flags.voice } : {}), ...(flags.sfx != null ? { sfx: flags.sfx } : {}) }, finishAdapters) })
   });
   for (const round of retakes.rounds) lines.push(`retake ${round.round}: ${round.step ?? "none"} ${round.shots.join(", ")}: ${round.kept ? `kept (${round.verdict_before} → ${round.verdict_after}; rendered ${round.rendered.join(", ")})` : `undone (${round.error ?? `no better: ${round.verdict_after}`})`}`);
   lines.push(`retakes: ${retakes.status} after ${retakes.rounds.length} round${retakes.rounds.length === 1 ? "" : "s"} (${path.relative(project, retakes.file)})`);
   return { review: { ...review, verdict: retakes.verdict }, retakes: { file: path.relative(project, retakes.file), status: retakes.status, verdict: retakes.verdict, rounds: retakes.rounds } };
+}
+
+// A retake round's fast check: plan the storyboard as it is now (the run's own finish options), then measure the scenes on the live page.
+function fastRetakeCheck(project, finishOptions, finishAdapters) {
+  return async ({ scenes }) => {
+    const { sceneFindings } = await import("./feedback.js");
+    const { runFinish } = await import("./finish.js");
+    return sceneFindings(project, scenes, { plan: () => runFinish(project, { ...finishOptions, planOnly: true }, finishAdapters) });
+  };
 }
 
 function throwIfCostLimited(tracker) {
@@ -949,7 +967,7 @@ export function parseFlags(args) {
       index += 1;
       continue;
     }
-    if (name === "keep-fillers" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "keep-video" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop" || name === "lan" || name === "tailscale" || name === "separate" || name === "again" || name === "write" || name === "prepare") {
+    if (name === "keep-fillers" || name === "measure" || name === "slack" || name === "no-audio-silence" || name === "edit-recording" || name === "dry-run" || name === "submit" || name === "no-render" || name === "force" || name === "approve" || name === "review" || name === "critic-pro" || name === "transcribe-all" || name === "allow-placeholder-sfx" || name === "allow-frame-fallback" || name === "repair-text-only" || name === "repair-scoped-source" || name === "refresh-free-models" || name === "no-music" || name === "no-voice" || name === "no-sfx" || name === "no-audio" || name === "no-open" || name === "allow-timing-drift" || name === "foreground" || name === "fast-eval" || name === "no-trim-silence" || name === "skip-quality-gates" || name === "skip-hyperframes-quality" || name === "strict" || name === "strict-all" || name === "pro" || name === "expect-audio" || name === "json" || name === "absolute" || name === "undo" || name === "music-regenerate" || name === "missing" || name === "comfy-allow-remote" || name === "no-seed" || name === "no-start" || name === "plan-only" || name === "headed" || name === "reject" || name === "replan" || name === "allow-needs-repair" || name === "critic" || name === "no-critic" || name === "approve-demo" || name === "base-edited" || name === "redemo" || name === "no-download" || name === "no-subject" || name === "face-track" || name === "no-direction" || name === "prototype" || name === "overshoot" || name === "off" || name === "refresh-free-vision-models" || name === "capacity" || name === "still" || name === "models" || name === "no-sheet" || name === "no-pin" || name === "animatic" || name === "retake" || name === "comps" || name === "own" || name === "render" || name === "widen" || name === "text-only" || name === "with-video" || name === "no-transcribe" || name === "formats-only" || name === "free" || name === "keep-video" || name === "generate-continuity" || name === "generate-sound-effects" || name === "all" || name === "stop" || name === "lan" || name === "tailscale" || name === "separate" || name === "again" || name === "write" || name === "prepare") {
       flags[name] = true;
       continue;
     }

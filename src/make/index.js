@@ -2481,7 +2481,15 @@ async function retakeRounds(ctx, { review, critique, rounds, label = "", render,
       return answer;
     },
     render,
-    critic
+    critic,
+    // The fast check on the live page before a retake renders (src/feedback.js), with make's own plan; not with a stand-in finish.
+    ...(ctx.adapters.feedback !== undefined ? { feedback: ctx.adapters.feedback } : ctx.adapters.finish || ctx.adapters.finishAdapters ? {} : {
+      feedback: async ({ scenes }) => {
+        const { sceneFindings } = await import("../feedback.js");
+        const { finishOptions, finishAdapters, run } = await finishInputs(ctx, "plan");
+        return sceneFindings(project, scenes, { plan: () => run(project, { ...finishOptions, planOnly: true }, finishAdapters) });
+      }
+    })
   });
   const last = result.rounds.at(-1);
   if (held && last?.round === held.round && !last.kept) {

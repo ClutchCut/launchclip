@@ -63,6 +63,7 @@ const SHARED_REFERENCES = [
   'cinematic-production.md',
   'demo-setup.md',
   'editorial-ui-modules.md',
+  'fast-feedback.md',
   'finishing-in-an-nle.md',
   'frame-faults.md',
   'look-defaults.md',
