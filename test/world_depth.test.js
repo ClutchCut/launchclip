@@ -118,3 +118,30 @@ test('a cast scene with its own params.world can ask for depth', () => {
   const bad = own({kind: 'parlour', depth: 'yes'});
   assert.throws(() => resolveModule(bad.scenes[0], bad), /params\.world\.depth/);
 });
+
+// Look defaults a kit sets (docs/LEARNED_STYLES_RFC.md §10.3): the shadow
+// colour (pure black at night by default) and the wall-floor occlusion.
+test('story.world.shadow and occlusion change the drawing only when set, through the world module and cast scenes', () => {
+  const base = renderWorld({kind: 'parlour', time: 'night', colors: dark, depth: true});
+  assert.equal(base.palette.shadow, '#000000', 'night shades with pure black by default');
+  const painted = renderWorld({kind: 'parlour', time: 'night', colors: dark, depth: true, shadow: '#2a1f4a'});
+  assert.equal(painted.palette.shadow, '#2a1f4a');
+  assert.notEqual(json([painted.layers, painted.defs]), json([base.layers, base.defs]));
+  const open = renderWorld({kind: 'parlour', time: 'night', colors: dark, depth: true, occlusion: false});
+  assert.ok(json(open.layers.mid).length < json(base.layers.mid).length, 'no wall-floor occlusion band');
+  assert.equal(json(renderWorld({kind: 'parlour', time: 'night', colors: dark, depth: true, occlusion: true}).layers), json(base.layers), 'the defaults draw as before');
+
+  const scene = {id: 'w', module: 'world', start: 0, end: 6, params: {kind: 'parlour', time: 'night', depth: true}};
+  const plain = resolveModule(scene, story([scene]));
+  assert.equal('shadow' in plain.content.render || 'occlusion' in plain.content.render, false, 'a story without them keeps its model');
+  const kit = story([scene], {world: {kind: 'parlour', shadow: '#2A1F4A', occlusion: false}});
+  assert.deepEqual(validateStory(kit).errors.filter(message => message.startsWith('world')), []);
+  const model = resolveModule(scene, kit);
+  assert.deepEqual([model.content.render.shadow, model.content.render.occlusion], ['#2a1f4a', false]);
+  assert.notEqual(json(worldView(model)), json(worldView(plain)));
+  assert.match(storyWorldErrors({kind: 'park', shadow: 'black', occlusion: 'no'}).join(), /shadow must be a #rrggbb colour.*occlusion must be true or false/);
+  assert.ok(validateStory(story([scene], {world: {kind: 'parlour', shadow: 'black'}})).errors.some(message => message.startsWith('world.shadow')));
+  const cast = {id: 'c', module: 'cast-scene', start: 0, end: 6, params: {set: 'desk-laptop', cast: [{id: 'maya', pose: 'type'}]}};
+  const castModel = resolveModule(cast, story([cast], {cast: {characters: [{id: 'maya'}]}, world: {kind: 'parlour', time: 'night', shadow: '#2a1f4a'}}));
+  assert.equal(castModel.content.drawWorld.shadow, '#2a1f4a');
+});

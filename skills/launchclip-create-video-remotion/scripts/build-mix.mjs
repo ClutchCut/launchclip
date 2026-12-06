@@ -12,6 +12,15 @@
 // pauses (0–1; 1 = no ducking). Unset: MUSIC_DUCK.
 // --key: speech that plays outside this mix (a talking-head recording's own
 // audio): it ducks the bed and ambience like --voice but is not mixed in.
+// --stems <dir>: also write the stems at mix gain (voice.wav, music.wav with
+// the ambience, effects.wav), each after its level, duck and reverb, before
+// the master limiter. --words NARRATION.json --story story.resolved.json:
+// duck the bed from the word times (a level curve) instead of the sidechain,
+// at a level per section solved against the voice (or --music-duck's share),
+// with sound.music "out" sections silent; with --stems, measure the
+// voice-over-bed margin per section and exit 1 on a buried line. --story with
+// --sfx-manifest records the story's picture lock; --verify-lock checks a
+// manifest's lock against --story and exits 1 when the sound plan is stale.
 // cues.json: [{ "cue": "whoosh", "at": 5.72, "volume": 0.5, "shot": "B1", "intent": "pan" }]
 // A cue may name a file instead: { "file": "assets/audio/hit.wav", "at": 1.2 }.
 import { execFileSync } from 'node:child_process';
@@ -19,6 +28,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { directSound } from './sound/directing.mjs';
+import { checkPictureLock, pictureLock, solveSectionLevels, soundSections, voiceMargins, wordDuck } from './sound/levels.mjs';
 
 export function normalizeCues(cues, sfxDir) {
   if (!Array.isArray(cues)) throw new Error('cues must be an array');
@@ -48,7 +59,7 @@ function keySource(index, segments) {
 export const MUSIC_DUCK = Object.freeze({ threshold: 0.1, ratio: 3, attack: 30, release: 400 });
 export const AMBIENCE_DUCK = Object.freeze({ threshold: 0.1, ratio: 2.5, attack: 40, release: 600 });
 
-function duck({ threshold, ratio, attack, release }) {
+function sidechain({ threshold, ratio, attack, release }) {
   return `sidechaincompress=threshold=${threshold}:ratio=${ratio}:attack=${attack}:release=${release}:makeup=1`;
 }
 
@@ -69,15 +80,17 @@ export function duckSettings(depth) {
   return Object.freeze({ threshold, ratio: DUCK_RATIO, attack: MUSIC_DUCK.attack, release: MUSIC_DUCK.release });
 }
 
-export function mixGraph({ cues, duration, hasVoice, hasMusic, musicVolume = 0.42, musicDuck = null, hasAmbience = false, ambienceVolume = 0.5, hasKey = false, keySegments = null, mono = [], direct = null }) {
+export function mixGraph({ cues, duration, hasVoice, hasMusic, musicVolume = 0.42, musicDuck = null, hasAmbience = false, ambienceVolume = 0.5, hasKey = false, keySegments = null, mono = [], direct = null, duck = null, stems = false }) {
   const parts = [];
-  const { beds, gate, wet } = directFilters(direct);
+  const { beds, gate, wet, music } = directFilters(direct);
+  // A word-keyed duck (a level curve from the word times) replaces the bed's sidechain.
+  const curve = duck?.length ? directFilters({ levels: duck }).beds : '';
   const mixInputs = [];
   let index = 0;
   const keys = (hasMusic ? 1 : 0) + (hasAmbience ? 1 : 0);
   if (hasVoice) {
     parts.push(keys === 2 ? `[${index}]asplit=3[vo][key][akey]` : keys === 1 ? `[${index}]asplit=2[vo][${hasMusic ? 'key' : 'akey'}]` : `[${index}]anull[vo]`);
-    mixInputs.push({ label: '[vo]', input: index });
+    mixInputs.push({ label: '[vo]', input: index, role: 'voice' });
     index += 1;
   }
   // A key without a voice: the speech is heard elsewhere, so it only feeds
@@ -90,34 +103,34 @@ export function mixGraph({ cues, duration, hasVoice, hasMusic, musicVolume = 0.4
     index += 1;
   }
   if (hasMusic) {
-    parts.push(`[${index}]volume=${musicVolume}${beds}[bedraw]`);
+    parts.push(`[${index}]volume=${musicVolume}${beds}${music}${curve}[bedraw]`);
     // Duck the bed under speech; with no voice the bed plays as is. The key is
     // padded to the full duration because sidechaincompress stops when its
     // sidechain ends, which would cut the bed off after the last word.
     const settings = duckSettings(musicDuck);
     // --music-duck 1: the key still has to be read, so it feeds a null sink.
-    parts.push(!keyed ? '[bedraw]anull[bed]' : settings ? `[key]apad=whole_dur=${duration}[keypad];[bedraw][keypad]${duck(settings)}[bed]` : '[key]anullsink;[bedraw]anull[bed]');
-    mixInputs.push({ label: '[bed]', input: index });
+    parts.push(!keyed ? '[bedraw]anull[bed]' : settings && !curve ? `[key]apad=whole_dur=${duration}[keypad];[bedraw][keypad]${sidechain(settings)}[bed]` : '[key]anullsink;[bedraw]anull[bed]');
+    mixInputs.push({ label: '[bed]', input: index, role: 'music' });
     index += 1;
   }
   if (hasAmbience) {
     // The loop arrives endless (-stream_loop -1): cut it to length first.
     parts.push(`[${index}]atrim=0:${duration},asetpts=PTS-STARTPTS,afade=t=in:d=1,volume=${ambienceVolume}${beds}[ambraw]`);
-    parts.push(keyed ? `[akey]apad=whole_dur=${duration}[akeypad];[ambraw][akeypad]${duck(AMBIENCE_DUCK)}[amb]` : '[ambraw]anull[amb]');
-    mixInputs.push({ label: '[amb]', input: index });
+    parts.push(keyed ? `[akey]apad=whole_dur=${duration}[akeypad];[ambraw][akeypad]${sidechain(AMBIENCE_DUCK)}[amb]` : '[ambraw]anull[amb]');
+    mixInputs.push({ label: '[amb]', input: index, role: 'music' });
     index += 1;
   }
   cues.forEach((cue, i) => {
     const trim = cue.offset > 0 ? `atrim=start=${cue.offset},asetpts=PTS-STARTPTS,afade=t=in:d=0.004,` : '';
     parts.push(`[${index + i}]${trim}adelay=${Math.round(cue.at * 1000)}:all=1,volume=${cue.volume}${gate}[s${i}]`);
-    if (!wet) mixInputs.push({ label: `[s${i}]`, input: index + i });
+    if (!wet) mixInputs.push({ label: `[s${i}]`, input: index + i, role: 'effects' });
   });
   // A hall (sound.space) adds the room the kit's cues lack: the cues share one reverb send.
   // shortcut: "dry" can't strip the room a palette bakes into its files; it only adds none.
   if (wet && cues.length) {
     cues.forEach((_, i) => parts.push(`[s${i}]${mono.includes(index + i) ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo'}[st${i}]`));
     parts.push(`${cues.map((_, i) => `[st${i}]`).join('')}amix=inputs=${cues.length}:normalize=0,asplit=2[cuedry][cuewetin]`, ...roomIr('cue'), `[cuewetin][cueir]afir=dry=0:wet=1:gtype=none,volume='0.07*max(0,${wet}-1)':eval=frame[cuewet]`);
-    mixInputs.push({ label: '[cuedry]', input: -1 }, { label: '[cuewet]', input: -1 });
+    mixInputs.push({ label: '[cuedry]', input: -1, role: 'effects' }, { label: '[cuewet]', input: -1, role: 'effects' });
   }
   if (!mixInputs.length) throw new Error('nothing to mix: pass --voice, --music or cues');
   const fadeStart = Math.max(0, duration - 0.25);
@@ -126,9 +139,33 @@ export function mixGraph({ cues, duration, hasVoice, hasMusic, musicVolume = 0.4
   // input goes in as stereo. A mono one is copied to both sides at full level,
   // because aformat's upmix would drop it 3 dB against the stereo inputs.
   mixInputs.forEach(({ label, input }, i) => parts.push(`${label}${mono.includes(input) ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo'}[mix${i}]`));
-  parts.push(`${mixInputs.map((_, i) => `[mix${i}]`).join('')}amix=inputs=${mixInputs.length}:normalize=0,apad=whole_dur=${duration},atrim=0:${duration},afade=t=out:st=${fadeStart}:d=0.25,alimiter=limit=0.89:level=0[out]`);
+  const labels = stems ? stemTaps(parts, mixInputs.map(({ role }, i) => ({ label: `[mix${i}]`, role })), duration) : mixInputs.map((_, i) => `[mix${i}]`);
+  parts.push(`${labels.join('')}amix=inputs=${mixInputs.length}:normalize=0,apad=whole_dur=${duration},atrim=0:${duration},afade=t=out:st=${fadeStart}:d=0.25,alimiter=limit=0.89:level=0[out]`);
   return parts.join(';');
 }
+
+export const STEM_ROLES = Object.freeze(['voice', 'music', 'effects']);
+
+/**
+ * Stems at mix gain: each input is split before the final sum, and each
+ * role's share is summed to [stem_<role>] (padded to the video's length).
+ * Pushes the filters to parts and returns the labels the final mix takes.
+ */
+function stemTaps(parts, inputs, duration) {
+  const labels = inputs.map(({ label }, i) => {
+    parts.push(`${label}asplit=2[mt${i}][tap${i}]`);
+    return `[mt${i}]`;
+  });
+  for (const role of STEM_ROLES) {
+    const taps = inputs.flatMap((input, i) => (input.role === role ? [`[tap${i}]`] : []));
+    if (!taps.length) continue;
+    parts.push(`${taps.join('')}${taps.length > 1 ? `amix=inputs=${taps.length}:normalize=0,` : ''}apad=whole_dur=${duration},atrim=0:${duration}[stem_${role}]`);
+  }
+  return labels;
+}
+
+/** The roles a graph writes stems for. */
+export const stemRoles = (graph) => STEM_ROLES.filter((role) => graph.includes(`[stem_${role}]`));
 
 /** A short decaying stereo room (two noise tails), labelled [<tag>ir]. */
 function roomIr(tag) {
@@ -142,7 +179,7 @@ function roomIr(tag) {
  */
 export function directFilters(direct) {
   const level = (points) => (points?.length ? `,asetnsamples=n=480:p=0,volume='${levelExpression(points)}':eval=frame` : '');
-  return { beds: level(direct?.levels), gate: level(direct?.gate), wet: direct?.wet?.length ? `(${levelExpression(direct.wet)})` : null };
+  return { beds: level(direct?.levels), gate: level(direct?.gate), music: level(direct?.music), wet: direct?.wet?.length ? `(${levelExpression(direct.wet)})` : null };
 }
 
 /** A level over time as an ffmpeg expression: straight lines between [seconds, level] points. */
@@ -173,9 +210,10 @@ export function levelExpression(points) {
  * different noise in each ear follows the score's levels. The voice stays
  * centred and on top: it ducks everything but never moves.
  */
-export function scoreGraph({ cues, duration, hasVoice, hasMusic = false, musicVolume = 0.42, room = [], mono = [], direct = null }) {
+export function scoreGraph({ cues, duration, hasVoice, hasMusic = false, musicVolume = 0.42, room = [], mono = [], direct = null, duck = null, stems = false }) {
   const parts = [];
-  const { beds, gate, wet } = directFilters(direct);
+  const { beds, gate, wet, music } = directFilters(direct);
+  const curve = duck?.length ? directFilters({ levels: duck }).beds : '';
   let index = 0;
   const voiceInput = hasVoice ? index++ : null;
   const musicInput = hasMusic ? index++ : null;
@@ -226,14 +264,16 @@ export function scoreGraph({ cues, duration, hasVoice, hasMusic = false, musicVo
     mixed.push('[fx]', '[room]');
   }
   if (hasMusic) {
-    parts.push(`[${musicInput}]aformat=channel_layouts=stereo,volume=${musicVolume}${beds}[bedraw]`);
-    parts.push(hasVoice ? `[bedraw][k2]${duck(duckSettings(null))}[bed]` : '[bedraw]anull[bed]');
+    parts.push(`[${musicInput}]aformat=channel_layouts=stereo,volume=${musicVolume}${beds}${music}${curve}[bedraw]`);
+    parts.push(!hasVoice ? '[bedraw]anull[bed]' : curve ? '[k2]anullsink;[bedraw]anull[bed]' : `[bedraw][k2]${sidechain(duckSettings(null))}[bed]`);
     mixed.push('[bed]');
   }
   const fadeStart = Math.max(0, duration - 0.25);
   // One gain would keep the dips and the hits apart; the master's loudnorm then
   // only has to level the whole, and the limiter takes the very tops of the kicks.
-  parts.push(`${mixed.join('')}amix=inputs=${mixed.length}:normalize=0:duration=longest,atrim=0:${duration},afade=t=out:st=${fadeStart}:d=0.25,alimiter=limit=0.89:level=0[out]`);
+  const roles = { '[voice]': 'voice', '[fx]': 'effects', '[room]': 'music', '[bed]': 'music' };
+  const summed = stems ? stemTaps(parts, mixed.map((label) => ({ label, role: roles[label] })), duration) : mixed;
+  parts.push(`${summed.join('')}amix=inputs=${mixed.length}:normalize=0:duration=longest,atrim=0:${duration},afade=t=out:st=${fadeStart}:d=0.25,alimiter=limit=0.89:level=0[out]`);
   return parts.join(';');
 }
 
@@ -246,22 +286,69 @@ export function graphFileOption(version = execFileSync('ffmpeg', ['-version'], {
 }
 
 /** The score's mix: too many inputs for a command line's filter, so the graph goes in a file. */
-function buildScoreMix({ voice, music, cues, duration, out, musicVolume, room, direct }) {
+function buildScoreMix({ voice, music, cues, duration, out, musicVolume, room, direct, duck, stems }) {
   const inputs = [];
   if (voice) inputs.push('-i', voice);
   if (music) inputs.push('-i', music);
   for (const cue of cues) inputs.push('-i', cue.file);
   const files = inputs.flatMap((value, i) => (inputs[i - 1] === '-i' ? [value] : []));
-  const filter = scoreGraph({ cues, duration, hasVoice: Boolean(voice), hasMusic: Boolean(music), musicVolume, room, mono: monoInputs(files), direct });
+  const filter = scoreGraph({ cues, duration, hasVoice: Boolean(voice), hasMusic: Boolean(music), musicVolume, room, mono: monoInputs(files), direct, duck, stems: Boolean(stems) });
   mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const dir = mkdtempSync(path.join(os.tmpdir(), 'score-mix-'));
   try {
     const script = path.join(dir, 'graph.txt');
     writeFileSync(script, filter);
-    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, graphFileOption(), script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
+    const written = stemOutputs(filter, stems);
+    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, graphFileOption(), script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out, ...written.args], mixTimeoutMs(duration));
+    return { stems: written.files };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The extra outputs for the stems a graph writes: {args, files: {role: path}} (none without a stems dir). */
+function stemOutputs(filter, dir) {
+  if (!dir) return { args: [], files: null };
+  mkdirSync(dir, { recursive: true });
+  const files = Object.fromEntries(stemRoles(filter).map((role) => [role, path.join(dir, `${role}.wav`)]));
+  return { args: Object.entries(files).flatMap(([role, file]) => ['-map', `[stem_${role}]`, '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', file]), files };
+}
+
+/** A file as mono float samples at `rate` (ffmpeg decodes). */
+export function decodeMono(file, rate = 24000) {
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(rate), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  return new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length - (raw.length % 4)));
+}
+
+/**
+ * The voice-over-bed margin per section, measured from the stems at mix
+ * gain (kit/core/sound/levels.mjs voiceMargins): the bed is the music and
+ * effects stems summed. Null without a voice stem or words.
+ */
+export function measureStemMargins({ stems, words, story, duration, rate = 24000 }) {
+  if (!stems?.voice || !words?.length) return null;
+  const voice = decodeMono(stems.voice, rate);
+  const bed = new Float32Array(voice.length);
+  for (const role of ['music', 'effects']) {
+    if (!stems[role]) continue;
+    const part = decodeMono(stems[role], rate);
+    for (let i = 0; i < bed.length && i < part.length; i += 1) bed[i] += part[i];
+  }
+  return voiceMargins({ voice, bed, rate, words, sections: soundSections(story, duration) });
+}
+
+/**
+ * The bed's word-keyed duck: a level per section solved against the voice
+ * (or one fixed share, depth: --music-duck), as a curve for the mix's duck.
+ * {points, levels}; points is empty when nothing ducks.
+ */
+export function solveDuck({ voice, music, musicVolume = 0.42, words, story, duration, depth = null, rate = 24000 }) {
+  const sections = soundSections(story, duration);
+  if (depth !== null && depth !== undefined) return { points: Number(depth) >= 1 ? [] : wordDuck(words, { sections, depth, duration }), levels: null };
+  const raw = decodeMono(music, rate);
+  const bed = raw.map((sample) => sample * musicVolume);
+  const levels = solveSectionLevels({ voice: decodeMono(voice, rate), music: bed, rate, words, sections });
+  return { points: wordDuck(words, { sections, levels, duration }), levels };
 }
 
 /** The indexes of the inputs with one channel. An input that can't be read is left for ffmpeg to report. */
@@ -280,8 +367,8 @@ function monoInputs(files) {
   return files.flatMap((file, index) => (channelsOf(file) === 1 ? [index] : []));
 }
 
-export function buildMix({ voice, music, ambience = null, cues = [], duration, out, musicVolume = 0.42, musicDuck = null, ambienceVolume = 0.5, key = null, keySegments = null, score = null, direct = null }) {
-  if (score) return buildScoreMix({ voice, music, cues, duration, out, musicVolume, room: score.room ?? [], direct });
+export function buildMix({ voice, music, ambience = null, cues = [], duration, out, musicVolume = 0.42, musicDuck = null, ambienceVolume = 0.5, key = null, keySegments = null, score = null, direct = null, duck = null, stems = null }) {
+  if (score) return buildScoreMix({ voice, music, cues, duration, out, musicVolume, room: score.room ?? [], direct, duck, stems });
   const inputs = [];
   const useKey = Boolean(key) && !voice && Boolean(music || ambience);
   if (voice) inputs.push('-i', voice);
@@ -290,9 +377,19 @@ export function buildMix({ voice, music, ambience = null, cues = [], duration, o
   if (ambience) inputs.push('-stream_loop', '-1', '-i', ambience);
   for (const cue of cues) inputs.push('-i', cue.file);
   const files = inputs.flatMap((value, i) => (inputs[i - 1] === '-i' ? [value] : []));
-  const filter = mixGraph({ mono: monoInputs(files), cues, duration, hasVoice: Boolean(voice), hasMusic: Boolean(music), musicVolume, musicDuck, hasAmbience: Boolean(ambience), ambienceVolume, hasKey: useKey, keySegments, direct });
+  const filter = mixGraph({ mono: monoInputs(files), cues, duration, hasVoice: Boolean(voice), hasMusic: Boolean(music), musicVolume, musicDuck, hasAmbience: Boolean(ambience), ambienceVolume, hasKey: useKey, keySegments, direct, duck, stems: Boolean(stems) });
   mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex', filter, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out], mixTimeoutMs(duration));
+  const written = stemOutputs(filter, stems);
+  // A word-keyed duck's expression can outgrow a command line: the graph goes in a file then.
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'mix-'));
+  try {
+    const script = path.join(dir, 'graph.txt');
+    writeFileSync(script, filter);
+    runMixFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...inputs, graphFileOption(), script, '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', out, ...written.args], mixTimeoutMs(duration));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return { stems: written.files };
 }
 
 /** Three times the video's length, at least a minute: a mix takes seconds. */
@@ -323,19 +420,51 @@ export function runMixFfmpeg(args, timeoutMs) {
 
 async function main(argv) {
   const flag = (name, fallback) => { const index = argv.indexOf(name); return index >= 0 ? argv[index + 1] : fallback; };
+  const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+  const storyFile = flag('--story');
+  const story = storyFile ? readJson(storyFile) : null;
+  const manifest = flag('--sfx-manifest');
+  if (argv.includes('--verify-lock')) {
+    if (!story || !manifest) throw new Error('usage: build-mix.mjs --verify-lock --story <story.resolved.json> --sfx-manifest <qa/sfx.json>');
+    checkPictureLock(story, readJson(manifest).picture_lock, { what: `the sound plan in ${manifest}` });
+    console.log(JSON.stringify({ picture_lock: pictureLock(story), fresh: true }));
+    return;
+  }
   const out = flag('--out');
   const duration = Number(flag('--duration'));
-  if (!out || !Number.isFinite(duration) || duration <= 0) throw new Error('usage: build-mix.mjs --cues <cues.json> --out <mix.wav> --duration <s> [--voice v.wav] [--music bed.wav] [--sfx-dir dir] [--music-volume 0.42] [--ambience loop.wav] [--ambience-volume 0.5] [--sfx-manifest qa/sfx.json] [--key footage.mp4] [--music-duck 0-1]');
+  if (!out || !Number.isFinite(duration) || duration <= 0) throw new Error('usage: build-mix.mjs --cues <cues.json> --out <mix.wav> --duration <s> [--voice v.wav] [--music bed.wav] [--sfx-dir dir] [--music-volume 0.42] [--ambience loop.wav] [--ambience-volume 0.5] [--sfx-manifest qa/sfx.json] [--key footage.mp4] [--music-duck 0-1] [--stems dir] [--words NARRATION.json --story story.resolved.json]');
   const cuesPath = flag('--cues');
   const cues = cuesPath ? normalizeCues(JSON.parse(readFileSync(cuesPath, 'utf8')), flag('--sfx-dir', 'assets/audio/sfx')) : [];
-  buildMix({ voice: flag('--voice'), music: flag('--music'), ambience: flag('--ambience'), cues, duration, out, musicVolume: Number(flag('--music-volume', 0.42)), musicDuck: flag('--music-duck') == null ? null : Number(flag('--music-duck')), ambienceVolume: Number(flag('--ambience-volume', 0.5)), key: flag('--key') });
-  const manifest = flag('--sfx-manifest');
+  const voice = flag('--voice');
+  const music = flag('--music');
+  const musicVolume = Number(flag('--music-volume', 0.42));
+  const musicDuck = flag('--music-duck') == null ? null : Number(flag('--music-duck'));
+  const wordsFile = flag('--words');
+  const words = wordsFile ? narrationWordList(readJson(wordsFile)) : [];
+  const sectioned = story ?? { scenes: [] };
+  // Words and a voice: the bed ducks from the word times, at a level per section solved against the voice.
+  const solved = voice && music && words.length ? solveDuck({ voice, music, musicVolume, words, story: sectioned, duration, depth: musicDuck }) : null;
+  // sound.music "out" sections drop the bed (the story's sound directing).
+  const direct = story ? directSound(story, { fps: story.resolved?.fps ?? story.format?.fps ?? 30 }) : null;
+  const stems = flag('--stems');
+  const mixed = buildMix({ voice, music, ambience: flag('--ambience'), cues, duration, out, musicVolume, musicDuck, ambienceVolume: Number(flag('--ambience-volume', 0.5)), key: flag('--key'), direct, duck: solved?.points ?? null, stems });
+  const margins = stems ? measureStemMargins({ stems: mixed.stems, words, story: sectioned, duration }) : null;
   if (manifest) {
     mkdirSync(path.dirname(path.resolve(manifest)), { recursive: true });
     // Same shape cinematic-check reads through AUDIO-MANIFEST.json → sfx_manifest.
-    writeFileSync(manifest, `${JSON.stringify({ cues: cues.map((cue, i) => ({ id: `sfx-${String(i + 1).padStart(2, '0')}-${cue.cue}`, cue: cue.cue, shot_id: cue.shot, at_seconds: cue.at, volume: cue.volume, intent: cue.intent, file: cue.file })) }, null, 2)}\n`);
+    writeFileSync(manifest, `${JSON.stringify({ cues: cues.map((cue, i) => ({ id: `sfx-${String(i + 1).padStart(2, '0')}-${cue.cue}`, cue: cue.cue, shot_id: cue.shot, at_seconds: cue.at, volume: cue.volume, intent: cue.intent, file: cue.file })), ...(story ? { picture_lock: pictureLock(story) } : {}), ...(mixed.stems ? { stems: mixed.stems } : {}), ...(solved?.levels ? { music_levels: solved.levels } : {}), ...(margins ? { voice_margin: margins } : {}) }, null, 2)}\n`);
   }
-  console.log(JSON.stringify({ out, cues: cues.length, voice: Boolean(flag('--voice')), music: Boolean(flag('--music')) }));
+  console.log(JSON.stringify({ out, cues: cues.length, voice: Boolean(voice), music: Boolean(music), ...(mixed.stems ? { stems: mixed.stems } : {}), ...(solved ? { ducking: 'word-keyed', music_levels: solved.levels } : {}), ...(margins ? { voice_margin: margins } : {}) }));
+  if (margins?.errors.length) {
+    for (const error of margins.errors) console.error(error);
+    process.exitCode = 1;
+  }
+}
+
+/** NARRATION.json's words: {words: [...]}, {segments: [{words}]} or a bare list. */
+function narrationWordList(doc) {
+  const list = Array.isArray(doc) ? doc : Array.isArray(doc?.words) ? doc.words : (doc?.segments ?? []).flatMap((segment) => segment.words ?? []);
+  return list.map((word) => ({ text: String(word.text ?? word.word ?? ''), start: Number(word.start), end: Number(word.end) }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((error) => { console.error(error.message); process.exit(1); });

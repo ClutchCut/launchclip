@@ -22,7 +22,7 @@ function renderNode(node: ViewNode | string, state: Map<string, FrameProps>, key
   const style = props ? {...(node.style ?? {}), ...catalogHStyle(props)} : node.style;
   const attrs: Record<string, unknown> = {...(node.attrs ?? {})};
   // A canvas with a paint plan (kit/core/particles.mjs) is drawn by the painter.
-  // A hardware-world plan (kit/core/world3d.mjs) is drawn in WebGL.
+  // A 3D world plan (hardware-world, toon-world: kit/core/world3d.mjs) is drawn in WebGL.
   if (node.tag === 'canvas' && node.id && (paint?.plans[node.id] as {kind?: string} | undefined)?.kind === 'world') return <WorldCanvas key={key} id={node.id} plan={paint!.plans[node.id]} t={paint!.t} style={style as React.CSSProperties} attrs={attrs} />;
   if (node.tag === 'canvas' && node.id && paint?.plans[node.id]) return <PaintCanvas key={key} id={node.id} plan={paint.plans[node.id]} t={paint.t} style={style as React.CSSProperties} attrs={attrs} />;
   // A ui-scene host (kit/core/ui-runtime.mjs) is drawn by the UI painter.

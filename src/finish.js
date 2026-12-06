@@ -18,7 +18,7 @@
 // .launchclip/finish/story.resolved.json), which is what gets rendered.
 import { applyProjectEditingStyle } from "./editing_style.js";
 import { motionBlurOptions } from "./motion_blur.js";
-import { gradeWarnings, storyGradeCube } from "./grade.js";
+import { grainWarnings, gradeWarnings, sceneGradeCubes, storyGradeCube } from "./grade.js";
 import { applyFinish } from "./finish_pass.js";
 import { resolveFinish } from "@launchclip/core/finish.mjs";
 import { execFile } from "node:child_process";
@@ -36,6 +36,7 @@ import { audioFeatureNeeds, pickAudioFeatures } from "@launchclip/core/audio-rea
 import { customModuleProblems } from "../kit/hyperframes/custom-module.mjs";
 import { LOOK_MEASURES } from "@launchclip/core/profiles.mjs";
 import { useProjectTemp } from "./render_temp.js";
+import { exportPath, exportPreset, writeExport } from "./export_preset.js";
 import { checkStorage, interruptedByStorage } from "./storage_check.js";
 import { buildTemporalEvidenceSchedule, validateTemporalEvidenceManifest } from "./cinematic_evidence.js";
 import { COMPILED_HYPERFRAMES, applySubjectFallback, cinematicMotionExpectations, resolveMusicMix, subjectFallbackLines, subjectMatteGate } from "./cinematic_check.js";
@@ -60,6 +61,7 @@ import { vfxSounds } from "@launchclip/core/vfx/plan.mjs";
 import { VFX_EFFECTS } from "@launchclip/core/vfx/catalog.mjs";
 import { pairsCheck, storyVisuals } from "@launchclip/core/sound/pairs.mjs";
 import { directCues, directSound, measureDirecting, storySoundWarnings } from "@launchclip/core/sound/directing.mjs";
+import { LEVELS, checkPictureLock, pictureLock } from "@launchclip/core/sound/levels.mjs";
 import { decodeAudio } from "./music/beats.js";
 import { ffmetadataChapters, youtubeChapterProblems, youtubeChapters } from "@launchclip/core/long-form.mjs";
 import { creditsText } from "@launchclip/core/sound/sampler.mjs";
@@ -180,6 +182,8 @@ export const PATHS = Object.freeze({
   style: "qa/style-check.json",
   chapters: "renders/chapters.txt",
   credits: "renders/credits.txt",
+  stems: "assets/audio/stems",
+  voiceMargin: "qa/finish/voice-margin.json",
   chaptersMeta: ".launchclip/finish/chapters.ffmetadata",
   report: "finish.json"
 });
@@ -193,12 +197,14 @@ export const CUE_LEVELS = Object.freeze({
   impact: 0.55, subdrop: 0.5, whoosh: 0.4, riser: 0.35, shimmer: 0.35, pop: 0.35, tick: 0.3, click: 0.3, keystroke: 0.3, "keystroke-space": 0.34, "keystroke-enter": 0.36,
   // The palette families (kit/core/sound/families.mjs).
   tally: 0.16, swipe: 0.35, slide: 0.35, snap: 0.32, thud: 0.45, chime: 0.3, ding: 0.3, ping: 0.28, glitch: 0.3, "tape-stop": 0.35, "page-turn": 0.35,
-  "pen-scribble": 0.3, "camera-shutter": 0.32, cash: 0.3, notification: 0.3, "error-buzz": 0.28, success: 0.32, boing: 0.32, sparkle: 0.28, footstep: 0.35, door: 0.4
+  "pen-scribble": 0.3, "camera-shutter": 0.32, cash: 0.3, notification: 0.3, "error-buzz": 0.28, success: 0.32, boing: 0.32, sparkle: 0.28, footstep: 0.35, door: 0.4,
+  creak: 0.32, water: 0.3, break: 0.45, crowd: 0.3, reaction: 0.35
 });
 export const CUE_DURATIONS = Object.freeze({
   whoosh: 0.62, impact: 1.3, riser: 1.4, tick: 0.14, pop: 0.2, shimmer: 1.6, subdrop: 1.8, click: 0.06, keystroke: 0.11, "keystroke-space": 0.16, "keystroke-enter": 0.15,
   tally: TALLY_LANDS_AT + 0.22, swipe: 0.3, slide: 0.5, snap: 0.16, thud: 0.5, chime: 1.6, ding: 1.3, ping: 0.8, glitch: 0.4, "tape-stop": 0.7, "page-turn": 0.6,
-  "pen-scribble": 0.9, "camera-shutter": 0.42, cash: 1.3, notification: 0.9, "error-buzz": 0.6, success: 1.4, boing: 0.8, sparkle: 1.2, footstep: 0.32, door: 1
+  "pen-scribble": 0.9, "camera-shutter": 0.42, cash: 1.3, notification: 0.9, "error-buzz": 0.6, success: 1.4, boing: 0.8, sparkle: 1.2, footstep: 0.32, door: 1,
+  creak: 1.2, water: 0.9, break: 1.4, crowd: 1.8, reaction: 0.8
 });
 const CUE_SPACING = 0.12;
 // Short, quiet cues (clicks, keys, ticks, pops) may repeat freely; a long,
@@ -244,6 +250,12 @@ const PALETTE_EVENT_CUES = [
   [/(^|-)(idea|chime|welcome)(-|$)/, "chime"],
   [/(^|-)(ding|bell)(-|$)/, "ding"],
   [/(^|-)ping(-|$)|sonar|locate/, "ping"],
+  // The synthesis families first: "door-creak" is a creak, not the door closing.
+  [/(^|-)(creak|creaks|groan|squeak|hinge)(-|$)/, "creak"],
+  [/(^|-)(splash|drip|bubble|bubbles|pour|gurgle|water)(-|$)/, "water"],
+  [/(^|-)(break|breaks|crack|shatter|smash)(-|$)/, "break"],
+  [/(^|-)(cheer|applause|crowd|audience|laugh|laughter)(-|$)/, "crowd"],
+  [/(^|-)(gasp|wow|ooh|aah|huh|uh-oh|reaction|surprise)(-|$)/, "reaction"],
   [/footstep|(^|-)walk(-|$)/, "footstep"],
   [/(^|-)(door|exit)(-|$)/, "door"]
 ];
@@ -417,7 +429,7 @@ async function checkDirecting(file, direct) {
 // fills its window.
 const PACE_EXEMPT = new Set(["keystroke", "keystroke-space", "keystroke-enter", "click"]);
 // Families that read as the same sound: bright noise and air sweeps; weight.
-const CUE_GROUPS = Object.freeze({ whoosh: "air", shimmer: "air", swipe: "air", slide: "air", sparkle: "air", riser: "air", impact: "weight", subdrop: "weight", thud: "weight" });
+const CUE_GROUPS = Object.freeze({ whoosh: "air", shimmer: "air", swipe: "air", slide: "air", sparkle: "air", riser: "air", impact: "weight", subdrop: "weight", thud: "weight", break: "weight" });
 // A group may not sound again within this many seconds (start to start).
 const GROUP_GAPS = Object.freeze({ air: 4, weight: 8 });
 // What a repeated cue becomes, in order of preference (the pick among the
@@ -790,7 +802,7 @@ export function defaultAdapters() {
     renderer: (name) => getRenderer(name),
     // The finish over a finished render: the story's shader chain (src/finish_pass.js),
     // else the colour grade alone (src/grade.js); null when the story has neither.
-    grade: (project, story, file) => applyFinish(project, story, file, { format: storyFrames(story), protect: () => storyFinishProtect(project, story) }),
+    grade: (project, story, file, { offset = 0 } = {}) => applyFinish(project, story, file, { format: storyFrames(story), protect: () => storyFinishProtect(project, story), offset }),
     // Cores for this render: the machine's cores split across the render slots.
     renderShare: () => renderShare(),
     withSlot: (kind, options, fn) => withSlot(kind, options, fn),
@@ -823,10 +835,14 @@ export function defaultAdapters() {
     },
     renderTyping: (schedule, banks, options) => renderTypingTrack(schedule, banks, options),
     async buildMix(options) {
-      const { buildMix, normalizeCues } = await import("./scripts/build-mix.mjs");
+      const { buildMix, measureStemMargins, normalizeCues, solveDuck } = await import("./scripts/build-mix.mjs");
       const cues = normalizeCues(options.cues, options.sfxDir).map((cue, i) => (options.score ? { ...cue, pan: options.cues[i].pan, sweep: options.cues[i].sweep, ...(options.cues[i].take?.dur ? { sweep_seconds: options.cues[i].take.dur } : {}) } : cue));
-      buildMix({ score: options.score ?? null, voice: options.voice, music: options.music, ambience: options.ambience, cues, duration: options.duration, out: options.out, musicVolume: options.musicVolume, musicDuck: options.musicDuck ?? null, ambienceVolume: options.ambienceVolume, key: options.key, keySegments: options.keySegments, direct: options.direct ?? null });
-      return { cues };
+      // A voice with words: the bed ducks from the word times at a level per section solved against the voice.
+      const words = options.voice && options.music ? options.words ?? [] : [];
+      const solved = words.length ? solveDuck({ voice: options.voice, music: options.music, musicVolume: options.musicVolume ?? 0.42, words, story: options.story, duration: options.duration, depth: options.musicDuck ?? null }) : null;
+      const mixed = buildMix({ score: options.score ?? null, voice: options.voice, music: options.music, ambience: options.ambience, cues, duration: options.duration, out: options.out, musicVolume: options.musicVolume, musicDuck: options.musicDuck ?? null, ambienceVolume: options.ambienceVolume, key: options.key, keySegments: options.keySegments, direct: options.direct ?? null, duck: solved?.points ?? null, stems: options.stems ?? null });
+      const margins = options.voice ? measureStemMargins({ stems: mixed?.stems, words: options.words ?? [], story: options.story, duration: options.duration }) : null;
+      return { cues, stems: mixed?.stems ?? null, ...(solved ? { duck: { mode: "word-keyed", levels: solved.levels, depth: options.musicDuck ?? null } } : {}), margins };
     },
     async audioFeatures(out, buses, options) {
       const { writeAudioFeatures } = await import("./scripts/audio-features.mjs");
@@ -964,6 +980,8 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
     state: await readState(project),
     warnings: [...(styled.style?.warnings ?? []), ...candidateNotes],
     candidate,
+    // --export 2k (or story.format.export): a larger copy of the delivery video beside it (src/export_preset.js).
+    exportPreset: candidate || prototype || animatic ? null : exportPreset(options.export, story),
     style: styled.style,
     words: null,
     resolved: null,
@@ -1379,7 +1397,12 @@ const STAGES = [
   {
     name: "sound",
     async plan(ctx) {
-      if (ctx.story.audio?.mix) return { skip: `audio.mix is supplied (${ctx.story.audio.mix})` };
+      if (ctx.story.audio?.mix) {
+        // Picture lock: a mix finish made for another cut is refused, not mounted out of sync.
+        const made = await readOptionalJson(path.join(ctx.project, PATHS.audioManifest));
+        if (made?.mix?.path && path.resolve(ctx.project, made.mix.path) === path.resolve(ctx.project, ctx.story.audio.mix)) checkPictureLock(ctx.resolved, made.picture_lock, { what: `the sound plan for ${ctx.story.audio.mix} (${PATHS.audioManifest})` });
+        return { skip: `audio.mix is supplied (${ctx.story.audio.mix})` };
+      }
       const audio = ctx.copy.audio ?? {};
       // --sfx generated|kit|off|earshot (finish defaults to kit; make passes generated with a key).
       const sfxChoice = resolveSfxMode(ctx.options.sfx, ctx.adapters.env ?? process.env);
@@ -1597,7 +1620,13 @@ const STAGES = [
       }
       cues = directCues(cues, direct);
       await writeJson(path.join(ctx.project, PATHS.cues), cues);
-      const mixed = await ctx.adapters.buildMix({ voice: voiceFile, music: musicFile, ambience: ambienceFile, cues, sfxDir: path.join(kitDir, "sfx"), duration, out: mixFile, musicVolume: plan.bed?.volume ?? 0.42, ...(plan.music.duck != null ? { musicDuck: plan.music.duck } : {}), ...(ambienceFile ? { ambienceVolume: AMBIENCE_VOLUME } : {}), ...(speechKey ? { key: speechKey.file, keySegments: speechKey.segments } : {}), ...(scorePlan ? { score: { room: scorePlan.room } } : {}), ...(direct ? { direct } : {}) });
+      // Stems at mix gain beside the mix; with a voice and its words the bed ducks from the word times.
+      const mixed = await ctx.adapters.buildMix({ voice: voiceFile, music: musicFile, ambience: ambienceFile, cues, sfxDir: path.join(kitDir, "sfx"), duration, out: mixFile, musicVolume: plan.bed?.volume ?? 0.42, ...(plan.music.duck != null ? { musicDuck: plan.music.duck } : {}), ...(ambienceFile ? { ambienceVolume: AMBIENCE_VOLUME } : {}), ...(speechKey ? { key: speechKey.file, keySegments: speechKey.segments } : {}), ...(scorePlan ? { score: { room: scorePlan.room } } : {}), ...(direct ? { direct } : {}), words: voiceFile ? ctx.words ?? [] : [], story: ctx.resolved, stems: path.join(ctx.project, PATHS.stems) });
+      // The voice-over-bed margin per section, from the stems (the voice_margin gate reads it).
+      const voiceMargin = mixed?.margins ? { status: mixed.margins.errors.length ? "failed" : "passed", report: PATHS.voiceMargin, buried_lu: LEVELS.buriedLu, sections: mixed.margins.sections, errors: mixed.margins.errors } : null;
+      if (voiceMargin) await writeJson(path.join(ctx.project, PATHS.voiceMargin), voiceMargin);
+      else await rm(path.join(ctx.project, PATHS.voiceMargin), { force: true });
+      const lock = pictureLock(ctx.resolved);
       // The mix check: each hush quiet with its hit on the end, each prelap or tail where it was planned.
       const directing = direct ? await checkDirecting(mixFile, direct) : null;
       if (directing) ctx.warnings.push(...directing.errors.map((error) => `sound: ${error}`));
@@ -1621,17 +1650,22 @@ const STAGES = [
         ...(scorePlan ? { score: { key: scorePlan.key, source: scoreSounds.source, room: scorePlan.room, silences: scorePlan.silences } } : {}),
         ...(direct ? { directing: { into: direct.into, hushes: direct.hushes, cuts: direct.cuts, measured: directing } } : {}),
         timbre_refused: guarded.findings,
+        picture_lock: lock,
         libraries: plan.libraries.map((library) => ({ scope: library.scope, manifest: library.file }))
       });
       const origins = new Set(cues.map((cue) => cue.sfx_origin).filter(Boolean));
       const generated = new Set(cues.map((cue) => cue.sfx_generated).filter(Boolean));
       if (typing) for (const kind of Object.values(typingBanks(plan.libraries, kit))) for (const entry of kind) { origins.add(entry.source); if (entry.generated) generated.add(entry.generated); }
       if (generated.size) ctx.warnings.push(`sfx licence: some SFX were generated with ComfyUI under ${[...generated].join(", ")}; check your use is within those terms`);
-      const ducking = voiceFile ? "sidechain under voice" : speechKey ? "sidechain under footage speech" : null;
+      const ducking = voiceFile ? (mixed?.duck ? "word-keyed under voice" : "sidechain under voice") : speechKey ? "sidechain under footage speech" : null;
+      const stems = mixed?.stems ? Object.fromEntries(Object.entries(mixed.stems).map(([role, file]) => [role, rel(ctx.project, file)])) : null;
       await writeJson(path.join(ctx.project, PATHS.audioManifest), {
         schema_version: "launchclip.audio-manifest.v1",
         generated_by: "launchclip finish",
-        mix: { path: mixFile, duration_seconds: duration, ducking: musicFile ? ducking : null, ...(speechKey ? { ducking_key: rel(ctx.project, speechKey.file) } : {}) },
+        // The cut this sound was made for: a supplied mix whose lock differs from the story's is refused.
+        picture_lock: lock,
+        mix: { path: mixFile, duration_seconds: duration, ducking: musicFile ? ducking : null, ...(speechKey ? { ducking_key: rel(ctx.project, speechKey.file) } : {}), ...(mixed?.duck?.levels ? { music_levels: mixed.duck.levels } : {}) },
+        ...(stems ? { stems } : {}),
         voiceover: voiceFile ? { path: voiceFile, provider: ctx.state.stages?.voice?.details?.provider ?? "supplied" } : null,
         music: musicFile ? {
           path: musicFile,
@@ -1672,6 +1706,9 @@ const STAGES = [
         beats_file: synced?.beats_file ?? null,
         voice: Boolean(voiceFile),
         ducking: musicFile || ambienceFile ? ducking : null,
+        ...(stems ? { stems } : {}),
+        ...(voiceMargin ? { voice_margin: { status: voiceMargin.status, report: PATHS.voiceMargin, sections: voiceMargin.sections.length, errors: voiceMargin.errors, findings: voiceMargin.sections.filter((section) => !section.ok).map((section) => ({ rule: "voice-buried", severity: "error", at: section.buried.from, shot: section.id, detail: `"${section.buried.text}" ${section.buried.from}–${section.buried.to} s: p10 ${section.p10_lu} LU over the bed` })) } } : {}),
+        picture_lock: lock,
         kit_key: kitKey,
         kit_reused: kitReused,
         sfx_density: plan.density,
@@ -1713,7 +1750,12 @@ const STAGES = [
       // The grade inside story.finish wins over story.grade (kit/core/finish.mjs).
       const graded = await storyGradeCube(ctx.project, resolved, resolveFinish(resolved)?.find((entry) => entry.pass === "grade")?.params ?? resolved.grade);
       if (graded) ctx.warnings.push(...gradeWarnings(resolved, graded.cube));
-      const inputHash = hashValue({ renderer: ctx.rendererName, quality: ctx.quality, story: resolved, assets, words: ctx.words, grade: graded?.grade.cube ? await fileHash(path.resolve(ctx.project, graded.grade.cube)) : graded?.grade ?? null, version: VERSION, kit: await treeFingerprint(path.join(ROOT, "kit")), projectEntry: await fileHash(path.join(ctx.project, "remotion", "entry.tsx")) });
+      // Per-scene grades (scene.grade): their cubes' contents join the hash like story.grade's.
+      const sceneGrades = await sceneGradeCubes(ctx.project, resolved);
+      for (const entry of sceneGrades) if (entry.cube) ctx.warnings.push(...gradeWarnings(resolved, entry.cube).map((line) => line.replace(/^grade:/, `scene ${entry.scene} grade:`)));
+      ctx.warnings.push(...grainWarnings(resolveFinish(resolved)));
+      const sceneGradeHash = await Promise.all(sceneGrades.map(async (entry) => (entry.grade?.cube ? fileHash(path.resolve(ctx.project, entry.grade.cube)) : entry.grade)));
+      const inputHash = hashValue({ renderer: ctx.rendererName, quality: ctx.quality, story: resolved, assets, words: ctx.words, grade: graded?.grade.cube ? await fileHash(path.resolve(ctx.project, graded.grade.cube)) : graded?.grade ?? null, ...(sceneGrades.length ? { sceneGrades: sceneGradeHash } : {}), version: VERSION, kit: await treeFingerprint(path.join(ROOT, "kit")), projectEntry: await fileHash(path.join(ctx.project, "remotion", "entry.tsx")) });
       return { inputHash, outputs: [rel(ctx.project, ctx.raw)] };
     },
     // One render slot of the machine queue (src/queue.js) for the whole stage.
@@ -1726,7 +1768,8 @@ const STAGES = [
     name: "master",
     async plan(ctx) {
       const chapters = deliveryChapters(ctx);
-      return { inputHash: hashValue({ raw: await fileHash(ctx.raw), target: LOUDNESS_TARGET, script: await fileHash(SCRIPT.master), chapters: chapters.length ? chapters : undefined }), outputs: [rel(ctx.project, ctx.out), ...(chapters.length ? [PATHS.chapters] : [])] };
+      const exported = ctx.exportPreset && !ctx.options.previewScene ? exportPath(ctx.out, ctx.exportPreset) : null;
+      return { inputHash: hashValue({ raw: await fileHash(ctx.raw), target: LOUDNESS_TARGET, script: await fileHash(SCRIPT.master), chapters: chapters.length ? chapters : undefined, export: exported ? ctx.exportPreset : undefined }), outputs: [rel(ctx.project, ctx.out), ...(chapters.length ? [PATHS.chapters] : []), ...(exported ? [rel(ctx.project, exported)] : [])] };
     },
     async run(ctx) {
       await mkdir(path.dirname(ctx.out), { recursive: true });
@@ -1739,7 +1782,9 @@ const STAGES = [
         await ctx.adapters.cutChapter(ctx.out, output, { start: ctx.chapter.start, end: ctx.chapter.end });
         ctx.chapter.output = chapterPath(ctx.chapter.id);
       }
-      return { ...details, ...(chapters ? { chapters } : {}), ...(ctx.chapter?.output ? { chapter: ctx.chapter } : {}) };
+      // The export preset's copy (src/export_preset.js), from the mastered file so it carries the loudness and chapters.
+      const exported = ctx.exportPreset && !ctx.options.previewScene ? await (ctx.adapters.writeExport ?? writeExport)(ctx.out, ctx.exportPreset, storyFormat(ctx.resolved)) : null;
+      return { ...details, ...(chapters ? { chapters } : {}), ...(ctx.chapter?.output ? { chapter: ctx.chapter } : {}), ...(exported ? { export: { ...exported, file: rel(ctx.project, exported.file) } } : {}) };
     },
     restore(ctx, details) {
       ctx.chapters = details.chapters ?? null;
@@ -2119,8 +2164,10 @@ async function renderStory(ctx, adapter, options) {
   const segments = await renderUngraded(ctx, adapter, options);
   // The finish (story.finish and story.grade; src/finish_pass.js) goes over the
   // finished picture, so the caption legibility pass that follows measures the
-  // finished frames.
-  await ctx.adapters.grade(ctx.project, ctx.resolved, options.output);
+  // finished frames. A preview starts at its scene's first frame, where its
+  // per-scene grade windows (scene.grade) are measured from.
+  const fps = Number(ctx.resolved?.resolved?.fps ?? ctx.resolved?.format?.fps ?? 30);
+  await ctx.adapters.grade(ctx.project, ctx.resolved, options.output, { offset: options.previewScene ? (segments?.frames?.start ?? 0) / fps : 0 });
   return segments;
 }
 
@@ -2332,10 +2379,17 @@ async function runGates(ctx, { pixels = true } = {}) {
     const { manifest, mixSettings, audio } = await measures.audio;
     if (audio && typeof audio === "object") audio.mix_settings = mixSettings;
     await writeJson(path.join(ctx.project, PATHS.audio), audio);
-    gates.audio = { status: audio?.quality?.ok ? "passed" : "failed", report: PATHS.audio, manifest: manifest ? PATHS.audioManifest : null, findings: (audio?.quality?.findings ?? []).slice(0, 12) };
+    // The stems' per-section margin replaces the audio report's single voice-to-music estimate (it leaves effects out).
+    const measured = Boolean(ctx.state.stages?.sound?.details?.voice_margin);
+    const findings = (audio?.quality?.findings ?? []).filter((entry) => !(measured && entry.category === "masking"));
+    const ok = measured ? !findings.some((entry) => entry.severity === "blocking" || entry.severity === "major") : audio?.quality?.ok;
+    gates.audio = { status: ok ? "passed" : "failed", report: PATHS.audio, manifest: manifest ? PATHS.audioManifest : null, findings: findings.slice(0, 12) };
   } catch (error) {
     gates.audio = { status: "failed", error: error.message };
   }
+  // The voice-over-bed margin per section, from the stems at mix gain (the sound stage measures it; no pixels).
+  const voiceMargin = ctx.state.stages?.sound?.details?.voice_margin;
+  if (voiceMargin) gates.voice_margin = voiceMargin;
 
   // qa/shots.json is written on every run, so a plan can be checked against a render made elsewhere (launchclip frame-faults).
   await writeJson(path.join(ctx.project, PATHS.shots), shotEvents(ctx.resolved, { media: ctx.layout?.media ?? {} }));

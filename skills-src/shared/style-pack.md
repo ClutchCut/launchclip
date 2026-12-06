@@ -15,7 +15,9 @@ music hints, preferred and avoided modules with per-module param defaults,
 layout rules, an optional intro, outro and loop, and (v3) footage layouts per
 intent and section (`layouts`), vocabulary choices, a cadence `profile`, a
 `cast`, the `brand_frame` and the four `dials` (energy, density, playfulness,
-polish; 0-1, moving targets inside the profile band only).
+polish; 0-1, moving targets inside the profile band only). Look defaults a
+measured style changes (the world's shadow colour and wall-floor occlusion,
+the cinematic rim's side) and a grade per scene: references/look-defaults.md.
 
 - Select it in `storyboard.json` with `"style": "<name>"` (or a path to a
   `style.json`). Names resolve in the project's `.launchclip/styles`, then

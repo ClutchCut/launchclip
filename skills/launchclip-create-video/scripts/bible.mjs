@@ -369,7 +369,7 @@ export function validateBible(bible, {script = null, exists = null} = {}) {
     if (!isObj(bible.world)) err('world must be {kind, time?, props?, detail?, depth?, sets?, shows?}');
     else {
       const {sets, shows, ...world} = bible.world;
-      errors.push(...storyWorldErrors(world).map(message => message.replace('(kind, time, props, detail, depth)', '(kind, time, props, detail, depth, sets, shows)')));
+      errors.push(...storyWorldErrors(world).map(message => message.replace('(kind, time, props, detail, depth, shadow, occlusion)', '(kind, time, props, detail, depth, shadow, occlusion, sets, shows)')));
       if (!nonEmpty(world.kind)) err('world.kind must name a world');
       if (sets !== undefined) {
         if (!Array.isArray(sets)) err('world.sets must be a list of sets');

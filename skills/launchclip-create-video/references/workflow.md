@@ -100,7 +100,9 @@ music hints, preferred and avoided modules with per-module param defaults,
 layout rules, an optional intro, outro and loop, and (v3) footage layouts per
 intent and section (`layouts`), vocabulary choices, a cadence `profile`, a
 `cast`, the `brand_frame` and the four `dials` (energy, density, playfulness,
-polish; 0-1, moving targets inside the profile band only).
+polish; 0-1, moving targets inside the profile band only). Look defaults a
+measured style changes (the world's shadow colour and wall-floor occlusion,
+the cinematic rim's side) and a grade per scene: references/look-defaults.md.
 
 - Select it in `storyboard.json` with `"style": "<name>"` (or a path to a
   `style.json`). Names resolve in the project's `.launchclip/styles`, then
@@ -362,8 +364,8 @@ audio.
   OpenAI key for subscription-mode orchestration or music.
 - **Sound effects:** support none, authorized local files, the locked SFX
   library, or the original procedural kit from `scripts/synth-audio-kit.mjs`
-  (local FFmpeg, no samples, no cost; 31 families with several seeded variants
-  each, UI clicks and mechanical keystrokes). When the style pack has a
+  (local FFmpeg, no samples, no cost; 36 families with several seeded variants
+  each, friction, water, breaks, crowds and voice reactions among them, UI clicks and mechanical keystrokes). When the style pack has a
   `sound` block, pass its palette and the style's seed (`--palette <id>
   --seed <seed>`), its genre for the bed (`--genre <id> --key <k>
   --progression <n>`) and its ambience bed (`--ambience <bed>`; for `auto`
@@ -389,6 +391,11 @@ audio.
 - Start a music bed around 10-18% under supplied speech and SFX around 20-35%,
   then audition the mix. Fade or duck the bed around dense speech and the final
   spoken line. Keep every resolved file local and deterministic.
+- Mix with `scripts/build-mix.mjs --words --story --stems`: the bed ducks
+  from the word times at a level solved per scene, the stems are written at
+  mix gain and a buried line fails with its time; `--verify-lock` refuses a
+  mix made for another cut. See the mix section of
+  [references/sfx-library.md](sfx-library.md).
 
 ## Freeze the brief and evidence
 

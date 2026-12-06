@@ -59,6 +59,7 @@ export const SAMPLES = Object.freeze({
     trunks: [{to: ['m1', 'm2', 'm3'], kind: 'power', at: 0.3, dur: 0.8}],
     cables: [{device: 'rack', port: 1, kind: 'primary', from: 'right', flow: 'out', at: 0.4, dur: 1}],
     cards: [{id: 'term', kind: 'terminal', title: 'ops', near: 'rack', side: 'right', at: 1.2, lines: [{text: '$ agent send'}, {text: '403 unsigned', tone: 'error', highlight: true, at: 2}]}]},
+  'toon-world': {cast: [{id: 'maya'}, {id: 'theo'}], camera: [{at: 0}, {at: 1.6, on: 'maya'}, {at: 2.8, on: 'theo'}]},
   // Code evidence: real public changes in rogerchappel/launchclip, mapped by src/evidence/github.js.
   'repo-pr-card': {repo: 'rogerchappel/launchclip', number: 88, title: 'feat: select and rotate fit-for-purpose free OpenRouter models', state: 'merged', author: {login: 'rogerchappel', avatar: 'assets/evidence/avatars/rogerchappel.jpg'}, date: '2026-07-17', file: 'src/intake.js', additions: 6, deletions: 5,
     lines: ['-  const model = String(flags.model ?? env.OPENAI_VIDEO_MODEL ?? (modelPolicy === "quality" ? "gpt-5.6" : "gpt-5.6-terra")).trim();', '+  const modelProvider = modelPolicy === "free" ? "openrouter" : "openai";', '+  const model = String(flags.model ?? (modelPolicy === "free" ? "openrouter/free" : env.OPENAI_VIDEO_MODEL ?? (modelPolicy === "quality" ? "gpt-5.6" : "gpt-5.6-terra"))).trim();', '   const resources = [];'],

@@ -1777,3 +1777,45 @@ test("repairAim moves the level by the miss and lowers the ceiling by the oversh
   assert.equal(loudnessCompliant({ integrated_lufs: -14, true_peak_dbtp: -0.9 }), false);
   assert.equal(loudnessCompliant({}), false);
 });
+
+test("finish mixes stems with the words and the story, gates a buried line by section and locks the sound to the cut", async () => {
+  const project = await narratedProject({ mutate: (story) => { story.audio.music = { provider: "synth" }; } });
+  try {
+    const adapters = fakeAdapters();
+    const mix = adapters.buildMix;
+    adapters.buildMix = async (options) => {
+      const result = await mix(options);
+      const stems = Object.fromEntries(["voice", "music", "effects"].map((role) => [role, path.join(options.stems, `${role}.wav`)]));
+      const buried = { from: 3.4, to: 3.9, text: "Three changes" };
+      return { ...result, stems, duck: { mode: "word-keyed", levels: [{ id: "s1", level: 0.3 }, { id: "s2", level: 0.32 }] }, margins: { sections: [{ id: "s1", ok: true, p10_lu: 9 }, { id: "s2", ok: false, p10_lu: 1.2, buried }], errors: ["voice buried at 3.4–3.9 s (\"Three changes\") in s2"] } };
+    };
+    const report = await runFinish(project, { renderer: "remotion" }, adapters);
+    assert.ok(adapters.lastMix.words.length > 3, "the mix gets the narration's words");
+    assert.equal(adapters.lastMix.stems, path.join(project, PATHS.stems));
+    assert.ok(adapters.lastMix.story.scenes.length, "and the resolved story's sections");
+    assert.equal(report.gates.voice_margin.status, "failed");
+    assert.deepEqual(report.gates.voice_margin.findings.map((finding) => [finding.at, finding.shot]), [[3.4, "s2"]]);
+    assert.match(report.gates.voice_margin.summary, /voice is buried .*\(0:03\)/);
+    const manifest = JSON.parse(await readFile(path.join(project, PATHS.audioManifest), "utf8"));
+    assert.equal(manifest.mix.ducking, "word-keyed under voice");
+    assert.deepEqual(Object.keys(manifest.stems), ["voice", "music", "effects"]);
+    assert.match(manifest.picture_lock, /^[0-9a-f]{16}$/);
+    assert.equal(JSON.parse(await readFile(path.join(project, PATHS.sfxManifest), "utf8")).picture_lock, manifest.picture_lock);
+    assert.equal(JSON.parse(await readFile(path.join(project, PATHS.voiceMargin), "utf8")).sections.length, 2);
+
+    // The mix supplied back to the story is mounted only for the cut it was made for.
+    const story = JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8"));
+    story.audio.mix = PATHS.mix;
+    await writeFile(path.join(project, "storyboard.json"), JSON.stringify(story));
+    const same = await runFinish(project, { renderer: "remotion" }, adapters);
+    assert.match(same.stages.find((stage) => stage.name === "sound").reason, /audio\.mix is supplied/);
+    story.scenes[0].end = 2.5;
+    story.scenes[1].start = 2.5;
+    await writeFile(path.join(project, "storyboard.json"), JSON.stringify(story));
+    const moved = (await runFinish(project, { renderer: "remotion" }, adapters)).stages.find((stage) => stage.name === "sound");
+    assert.equal(moved.status, "failed");
+    assert.match(moved.error, /the sound plan for assets\/audio\/mix\.wav \(AUDIO-MANIFEST\.json\) is stale: it was made for picture lock [0-9a-f]{16}/);
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});

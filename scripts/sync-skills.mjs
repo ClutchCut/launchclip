@@ -63,8 +63,10 @@ const SHARED_REFERENCES = [
   'cinematic-production.md',
   'demo-setup.md',
   'editorial-ui-modules.md',
+  'fast-feedback.md',
   'finishing-in-an-nle.md',
   'frame-faults.md',
+  'look-defaults.md',
   'measure-calibration.md',
   'recorded-treatment-check.md',
   'recorded-video.md',
@@ -72,6 +74,7 @@ const SHARED_REFERENCES = [
   'sfx-library.md',
   'shorts-delivery.md',
   'storyboard-first.md',
+  'toon-world.md',
   'workflow.md'
 ];
 

@@ -14,8 +14,8 @@ audio.
   OpenAI key for subscription-mode orchestration or music.
 - **Sound effects:** support none, authorized local files, the locked SFX
   library, or the original procedural kit from `scripts/synth-audio-kit.mjs`
-  (local FFmpeg, no samples, no cost; 31 families with several seeded variants
-  each, UI clicks and mechanical keystrokes). When the style pack has a
+  (local FFmpeg, no samples, no cost; 36 families with several seeded variants
+  each, friction, water, breaks, crowds and voice reactions among them, UI clicks and mechanical keystrokes). When the style pack has a
   `sound` block, pass its palette and the style's seed (`--palette <id>
   --seed <seed>`), its genre for the bed (`--genre <id> --key <k>
   --progression <n>`) and its ambience bed (`--ambience <bed>`; for `auto`
@@ -41,3 +41,8 @@ audio.
 - Start a music bed around 10-18% under supplied speech and SFX around 20-35%,
   then audition the mix. Fade or duck the bed around dense speech and the final
   spoken line. Keep every resolved file local and deterministic.
+- Mix with `scripts/build-mix.mjs --words --story --stems`: the bed ducks
+  from the word times at a level solved per scene, the stems are written at
+  mix gain and a buried line fails with its time; `--verify-lock` refuses a
+  mix made for another cut. See the mix section of
+  [references/sfx-library.md](references/sfx-library.md).

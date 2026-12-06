@@ -50,7 +50,7 @@ test("hardware-world refuses params it cannot draw, naming the path", () => {
 });
 
 test("the painter inlines as one self-contained script and its spans are frame-pure", () => {
-  assert.deepEqual([...WORLD_MODULES], ["hardware-world"]);
+  assert.deepEqual([...WORLD_MODULES], ["hardware-world", "toon-world"]);
   const window = {};
   new Function("window", WORLD_RUNTIME)(window);
   assert.equal(typeof window.lcPaintWorld, "function");

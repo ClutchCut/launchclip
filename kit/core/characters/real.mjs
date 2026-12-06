@@ -533,13 +533,14 @@ function hips(ctx) {
 
 /**
  * Draw one lifelike character (options as toon.mjs drawToon, plus light).
- * style options: {cinematic, falloff: {torso, legs}}.
+ * style options: {cinematic, falloff: {torso, legs}}. options.rim: the
+ * cinematic rim's side (real-pen.mjs RIM_SIDES; story.cast.rim).
  */
-export function drawReal(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false}, {cinematic = false, falloff = {torso: 0, legs: 0}} = {}) {
+export function drawReal(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false, rim = 'lit'}, {cinematic = false, falloff = {torso: 0, legs: 0}} = {}) {
   const g = realGeometry(params);
   const toonG = rigGeometry(params);
   const c = toonColors(colors);
-  const P = realPen(c, {id, light, cinematic});
+  const P = realPen(c, {id, light, cinematic, rimSide: rim});
   const lx = light?.x ?? -0.57;
   const {rx, ry, cy} = g.head;
   const ew = rx * 0.36, eh = ew * 0.42;

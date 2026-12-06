@@ -1,4 +1,4 @@
-// A hardware-world canvas (kit/core/world3d.mjs): the same frame-pure three.js
+// A 3D world canvas (hardware-world, toon-world: kit/core/world3d.mjs): the same frame-pure three.js
 // painter HyperFrames inlines, called with the absolute scene time in a layout
 // effect, so the frame is drawn before it is captured. WebGL: listed in
 // WEBGL_MODULES (kit/remotion/webgl.ts).

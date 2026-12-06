@@ -40,11 +40,11 @@ test('kit/remotion imports only React, Remotion, @launchclip/core, @fontsource a
   assert.deepEqual(offenders, []);
 });
 
-test('only the hardware world needs WebGL, and the gate lists it', () => {
+test('only the 3D worlds need WebGL, and the gate lists it', () => {
   const webgl = kitFiles().filter((file) => importsOf(file).some((specifier) => /^(three|@remotion\/three|@react-three\/)/.test(specifier)));
   const source = readFileSync(path.join(KIT, 'webgl.ts'), 'utf8');
   assert.deepEqual(webgl, ['catalog/WorldCanvas.tsx'], 'a kit file imports three.js: list its modules in WEBGL_MODULES (kit/remotion/webgl.ts)');
-  assert.match(source, /WEBGL_MODULES: readonly string\[\] = Object\.freeze\(\['hardware-world'\]\)/);
+  assert.match(source, /WEBGL_MODULES: readonly string\[\] = Object\.freeze\(\['hardware-world', 'toon-world'\]\)/);
   assert.equal(json(path.join(KIT, 'package.json')).dependencies.three, json(path.join(ROOT, 'package.json')).dependencies.three);
 });
 

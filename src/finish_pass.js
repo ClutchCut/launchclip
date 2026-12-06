@@ -259,11 +259,19 @@ export async function finishChain(project, story, chain) {
  * Finish `file` in place: the story's shader chain when it lists one (the
  * grade inside it), else the grade alone through ffmpeg lut3d (src/grade.js).
  * `protect` → the protect mask's rects (kit/core/finish.mjs protectRects).
+ * offset: the story second `file` starts at (a --preview-scene render).
  * → {passes, grade} or the grade-only result (null when nothing applies)
  */
-export async function applyFinish(project, story, file, { format, protect = async () => [], grade = applyGrade } = {}) {
-  const resolved = resolveFinish(story);
-  if (!resolved) return grade(project, story, file);
+export async function applyFinish(project, story, file, { format, protect = async () => [], grade = applyGrade, offset = 0 } = {}) {
+  let resolved = resolveFinish(story);
+  if (!resolved) return grade(project, story, file, { offset });
+  // shortcut: with per-scene grades (scene.grade) the whole grade runs first through
+  // lut3d windows, not at its place in the chain; move it into the shader when a
+  // chain pass that reads colour (bloom's threshold) needs the grade before it.
+  if ((story?.scenes ?? []).some((scene) => scene?.grade !== undefined && (scene.track ?? 0) === 0)) {
+    await grade(project, story, file, { value: resolved.find((entry) => entry.pass === "grade")?.params ?? null, offset });
+    resolved = resolved.filter((entry) => entry.pass !== "grade");
+  }
   const { chain, cube } = await finishChain(project, story, resolved);
   const temporary = path.join(path.dirname(file), `.${path.basename(file, path.extname(file))}.finishing${path.extname(file) || ".mp4"}`);
   try {

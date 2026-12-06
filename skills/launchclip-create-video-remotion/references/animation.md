@@ -263,8 +263,9 @@ There is no shot-list file. A shot is a character scene in
 `storyboard.json`, and `DIRECTION.json` says why each one exists. Write the map
 first, then the storyboard against it. [direction-map.md](direction-map.md)
 ("Narrative maps") and [storyboard-modules.md](storyboard-modules.md)
-(`cast-scene`, `character-cameo`) hold every field; the rules that matter
-here:
+(`cast-scene`, `character-cameo`) hold every field. For the cast drawn
+standing in a lit 3D town, see [toon-world.md](toon-world.md). The rules that
+matter here:
 
 **The map.** `"profile": "story-characters"`, one section per story beat, one line
 per spoken script line:

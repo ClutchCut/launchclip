@@ -47,7 +47,9 @@ export const FAMILY_TYPE = Object.freeze({
   ding: "ding", chime: "ding", ping: "ding", notification: "ding", success: "ding", cash: "ding", shimmer: "ding", sparkle: "ding",
   click: "click", tick: "click", keystroke: "click", "keystroke-space": "click", "keystroke-enter": "click", snap: "click", "camera-shutter": "click",
   pop: "pop", boing: "pop",
-  riser: null, tally: null, "tape-stop": null, glitch: null, "error-buzz": null, "pen-scribble": null
+  riser: null, tally: null, "tape-stop": null, glitch: null, "error-buzz": null, "pen-scribble": null,
+  // The synthesis families: sustained or several events each, no single type.
+  creak: null, water: null, break: null, crowd: null, reaction: null
 });
 
 /** type → our families (FAMILY_TYPE by row; typing is a run of clicks, not a family). */

@@ -39,7 +39,7 @@ export const STORY_VFX_MASKED = ["electrified", "glitch", "scanner", "halo", "hi
 export const STORY_MOMENTS = ["letdown", "promise", "reveal", "impact", "crystallise", "wonder", "miss", "resolve"];
 
 // A scene's sound block (docs/IMMERSIVE_SOUND_RFC.md §2): kit/core/sound/directing.mjs carries it out.
-export const SCENE_SOUND_FIELDS = ["hush", "prelap", "tail", "into", "space", "focus"];
+export const SCENE_SOUND_FIELDS = ["hush", "prelap", "tail", "into", "space", "focus", "music"];
 export const SOUND_INTO = ["riser", "swell", "tape-stop", "hit", "silence"];
 export const SOUND_SPACES = ["dry", "room", "hall"];
 export const SOUND_FOCUSES = ["voice", "music", "fx"];
@@ -84,6 +84,7 @@ export function sceneSoundProblems(sound, { path = "sound", first = false, last 
   }
   if (sound.space !== undefined && !SOUND_SPACES.includes(sound.space)) err(`.space must be one of ${SOUND_SPACES.join(", ")}`);
   if (sound.focus !== undefined && !SOUND_FOCUSES.includes(sound.focus)) err(`.focus must be one of ${SOUND_FOCUSES.join(", ")}`);
+  if (sound.music !== undefined && sound.music !== "out") err('.music must be "out" (the music drops out for this scene: a joke, the turn)');
   return { errors, warnings };
 }
 
@@ -161,6 +162,7 @@ export const STORY_LOOK_KEYS = ["name", "strength", "step", "furniture", "palett
 // test/grade.test.js, which also runs gradeErrors against validateGrade).
 export const STORY_GRADE_PRESETS = ["clean", "warm-film", "teal-amber", "cool-tech", "neon-crush", "bleach", "ink-mono"];
 export const STORY_GRADE_KEYS = ["preset", "cube", "strength", "tint"];
+export const STORY_EXPORT_PRESETS = ["2k", "none"];
 // story.finish passes in chain order (optical first, film last) and their
 // params (docs/FINISHING_AND_ELEMENTS_RFC.md §E.1; kit/core/finish.mjs reads
 // this table): [min, max, default] for a number ([min, max, [x, y]] for a
@@ -627,6 +629,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
       err(`format aspect ${width}x${height} is not supported; use 9:16, 16:9, 1:1 or 4:5`);
     }
     if (story.format.platform !== undefined && !nonEmpty(story.format.platform)) err("format.platform must be a non-empty string");
+    // format.export: a larger delivery copy beside the video (src/export_preset.js EXPORT_PRESET_NAMES; kept in step by test/export_preset.test.js).
+    if (story.format.export !== undefined && !STORY_EXPORT_PRESETS.includes(story.format.export)) err(`format.export must be one of ${STORY_EXPORT_PRESETS.join(", ")}`);
     // format.kind "carousel": the scenes are slides (kit/core/carousel.mjs, docs/CAROUSELS_RFC.md).
     for (const problem of carouselProblems(story)) err(problem);
   }
@@ -732,8 +736,11 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   if (story.world !== undefined && story.world !== null) {
     if (!isObject(story.world)) err("world must be {kind, time?, props?, detail?, depth?}");
     else {
-      for (const key of Object.keys(story.world)) if (!["kind", "time", "props", "detail", "depth"].includes(key)) err(`world.${key} is not a world field (kind, time, props, detail, depth)`);
+      for (const key of Object.keys(story.world)) if (!["kind", "time", "props", "detail", "depth", "shadow", "occlusion"].includes(key)) err(`world.${key} is not a world field (kind, time, props, detail, depth, shadow, occlusion)`);
       if (story.world.depth !== undefined && typeof story.world.depth !== "boolean") err("world.depth must be true or false");
+      // Look defaults a kit sets (kit/core/worlds/index.mjs worldLookOf): the shadow colour, and the depth pass's wall-floor occlusion.
+      if (story.world.shadow !== undefined && !(typeof story.world.shadow === "string" && HEX.test(story.world.shadow))) err("world.shadow must be a #rrggbb colour");
+      if (story.world.occlusion !== undefined && typeof story.world.occlusion !== "boolean") err("world.occlusion must be true or false");
       for (const key of ["kind", "time", "detail"]) if (story.world[key] !== undefined && !nonEmpty(story.world[key])) err(`world.${key} must be a name`);
       if (story.world.props !== undefined && !Array.isArray(story.world.props)) err("world.props must be a list of props");
     }
@@ -832,6 +839,11 @@ export function validateStory(story, { modules, moduleParams } = {}) {
       if (scene.source !== undefined) err(`${path}.source is only allowed with module "custom"`);
     }
     if (scene.params !== undefined && !isObject(scene.params)) err(`${path}.params must be an object`);
+    // grade: this scene's own colour grade (a kit's grade-<class>.cube for its light class), over story.grade for its window (src/grade.js).
+    if (scene.grade !== undefined) {
+      validateGrade(scene.grade, err, `${path}.grade`);
+      if ((scene.track ?? 0) !== 0) err(`${path}.grade: a grade belongs on a track-0 scene (it grades the whole frame for that scene's time)`);
+    }
     // A world scene's kind names its environment (kit/core/catalog-world.mjs), not an editorial kind.
     if (isObject(scene.params)) for (const key of ["id", "kind", "aspect", "start", "duration"]) if (key in scene.params && !(key === "kind" && scene.module === "world")) err(`${path}.params.${key} is not allowed; it comes from the scene and the format`);
     // Module param schemas (kit/core/module-schemas.mjs), when the caller passes them.

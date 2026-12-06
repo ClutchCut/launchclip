@@ -63,8 +63,8 @@ rules in docs/CAROUSELS_RFC.md.
    reference says how to put it in); change the storyboard, run
    `--plan-only` again (the page plays the new plan), answer each with
    `launchclip notes done <id> --reply "..."`, and stop again. Before the
-   approval nothing renders: look with `launchclip stills <project>` ("Iterate
-   without a render" in the storyboard-first reference).
+   approval nothing renders: `launchclip stills <project> --measure` checks
+   it ("Iterate without a render", storyboard-first reference).
 8. **On approval** (the approval note, or "render it" in chat):
 <!-- renderer: hyperframes -->
    `launchclip finish <project> --renderer hyperframes`

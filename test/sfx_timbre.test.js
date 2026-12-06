@@ -98,6 +98,34 @@ test("rendered: the kit's tonal families pass the timbre guard in every palette"
   }
 });
 
+test("rendered: the synthesis families (creak, water, break, crowd, reaction) pass the timbre guard in every palette", { skip: mediaSkip(), timeout: 600_000 }, async () => {
+  const { decodeAudio } = await import("../src/sfx/process.js");
+  const families = ["creak", "water", "break", "crowd", "reaction"];
+  const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-synthesis-"));
+  try {
+    const kit = path.join(ROOT, "src/scripts/synth-audio-kit.mjs");
+    for (const palette of [null, "cinematic", "glassy", "retro-8bit", "industrial"]) {
+      const out = path.join(dir, palette ?? "neutral");
+      await execFileAsync(process.execPath, [kit, out, ...(palette ? ["--palette", palette, "--seed", "s1", "--only", families.join(",")] : ["--with", families.join(",")])], { maxBuffer: 1 << 26 });
+      const manifest = JSON.parse(await readFile(path.join(out, "AUDIO-KIT.json"), "utf8"));
+      const cues = manifest.sfx.filter((entry) => families.includes(entry.family));
+      assert.equal(cues.length, 15);
+      for (const cue of cues) {
+        const { channels, sampleRate } = await decodeAudio(cue.file);
+        assert.equal(timbreProblem(cue.family, measureTimbre(channels, sampleRate)), null, `${palette ?? "neutral"} ${cue.name}`);
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("event names reach the synthesis families with a palette", () => {
+  const cases = { "door-creak": "creak", "hull-groan": "creak", splash: "water", "bubbles-rise": "water", "glass-shatter": "break", "plate-break": "break", "crowd-cheer": "crowd", laugh: "crowd", gasp: "reaction", "uh-oh": "reaction" };
+  for (const [event, family] of Object.entries(cases)) assert.equal(defaultCueFor(event, { palette: true }), family, event);
+  assert.equal(defaultCueFor("drop"), "subdrop", "without a palette the historic table decides");
+});
+
 test("a count cues once, repeats keep their distance and take the variants in turn", () => {
   const story = { format: { width: 1080, height: 1920, fps: 30, duration: 20 }, resolved: { duration: 20, fps: 30, frames: 600 }, scenes: [
     // The hit names the module's count: one tally, timed by the hit.
