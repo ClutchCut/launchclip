@@ -13,6 +13,32 @@ styles from references, gates against profiles),
 
 ## 1. Summary
 
+### 1.1 The goal
+
+LaunchClip is a swiss army knife for any style. Its job is to recreate a
+style authentically, including one nobody has programmed yet, not to fit
+every video into the elements already built. Concretely:
+
+1. **From a link, another video in that style.** Given a link to a video that
+   did well, make a new one in the same style that can do as well, for any
+   format: faceless animation, faceless explainers, talking heads with a
+   generated presenter (UGC), guided talking heads where the person films the
+   real scenes through the studio, and every other format.
+2. **From a niche, what to make.** Research a niche, find the formats that
+   are working in it, recommend what to make, or make it from the brand's
+   context.
+3. **New formats as they surface.** Notice a format that is new, and capture
+   accurately what makes it work, so it can be replicated.
+4. **From a creator, their style.** Analyse 10–20 of one creator's videos
+   frame by frame (script, sound design, visuals, voice, pacing) and keep
+   what makes them work.
+
+All four rest on the same engine: measure a set, keep the result as a kit,
+build what the kit needs, and close the gap in measured rounds. This RFC
+designs that engine; §2.1 shows how each goal uses it.
+
+### 1.2 The engine
+
 LaunchClip can study a video that did well and remake its structure. It
 cannot yet learn a *style*: the script formula, look, motion, acting and sound
 that a whole set of videos shares, measured closely enough to rebuild it and
@@ -46,8 +72,10 @@ matter change. This RFC makes it LaunchClip's way to learn any style:
    acting and sound settings) and every fix and corrected belief (§6).
 5. **Close the gap in rounds** with one owner per area, measured fixes and a
    stop rule (§8), judged by gates that read the kit's ranges (§9).
-6. **Build what the kit asks for.** Where LaunchClip cannot yet build a
-   style's parts, the kit says so, and §10 lists what has to be built.
+6. **Build what the kit asks for, even when nothing is programmed for it.**
+   Where no module draws a style's parts, the style gets its own build,
+   written for it and measured against its references, and kept with the kit
+   (§10.0). Parts that several kits need are promoted into the catalogue.
 
 ## 2. What exists, and what is missing
 
@@ -61,6 +89,16 @@ matter change. This RFC makes it LaunchClip's way to learn any style:
 | Before building | Research, the prototype step (`finish --prototype`), `stills` | Novelty against the set's topics; how the reference was built |
 | Checks on the render | Stillness, single-frame jump ceiling, loudness, one voice-to-music margin estimate | Black, white, frozen and pop frames with planned-event exemptions; voice-over-bed margin per section |
 | Keep what was learned | Format cards, style packs, the look precedence | One kit holding formula, ranges, template and fixes |
+| Build an unbuilt style | Catalogue modules; bespoke TSX modules on the Remotion skill path for flagship work | A build written for the style, kept in its kit, held to its references, in both renderers (§10.0) |
+
+### 2.1 How each goal uses the engine
+
+| Goal | Exists today | This RFC adds |
+|---|---|---|
+| 1. From a link | `reference add <link>` breaks down one video; format cards build on its beats | `style learn --from <link>`: the link's creator becomes the set (their 10–20 best, with rights stated), the kit is learned, and the new video is built and closed against it. The format decides the route: drawn or 3D animation and explainers by code (§10.0, §10.4); a generated presenter for UGC ([GENERATED_PRESENTER_RFC.md](GENERATED_PRESENTER_RFC.md)); a guided talking head through the shoot plan and the studio's filming pages (`launchclip shoot`), edited to the kit's cut rhythm, captions, grade and sound |
+| 2. From a niche | `reference watch <niche>` follows creators and keeps winners; `score library discover` finds a niche's creators (paid search); format cards ranked by proof; viral-format skeletons ([VIRAL_FORMATS_RFC.md](VIRAL_FORMATS_RFC.md)) | `style discover <niche>`: the niche's winners grouped by style (their measures cluster), one kit per cluster, each ranked by how far its videos outperform their channels; a recommendation per brand from its context, or a video made from the top kit |
+| 3. New formats | `reference watch` flags outliers | A new outlier whose measures fall outside every known kit's ranges is flagged as a new format and gets a draft kit from it and its nearest look-alikes; the kit library grows by itself |
+| 4. From a creator | `reference watch --accounts` collects a creator's posts | `style learn` on the creator's 10–20 videos, every layer of §4 |
 
 ## 3. Goals and non-goals
 
@@ -77,8 +115,10 @@ Non-goals:
 
 - Copying. A kit never holds a reference's frames, audio, words, characters
   or shots; only measurements, counts and structure (VIDEO_QUALITY_RFC §5.4).
-- Pretending. When the set is built a way no module supports, `style learn`
-  says so and names the gap (§4.7) instead of approximating.
+- Pigeonholing. A style is never forced into the nearest built-in module.
+  When the set is built a way no module supports, the kit records what is
+  missing and the style gets its own build (§10.0); a stand-in from the
+  catalogue is allowed only as a labelled draft while that build is made.
 - Downloading. References come from the person, or from `reference watch`
   with their consent and rights stated, as today. Nothing a kit builds with is
   downloaded: models, textures and sounds are drawn or synthesised in code.
@@ -246,10 +286,10 @@ then as ranges:
 From the frames, the set is classed by how it is built: footage, footage with
 graphics, flat 2D, drawn figures on 2D sets, a 3D world, drawn figures lit in
 a 3D world, UI or screen capture, or mixed. The kit records the class and the
-LaunchClip route that builds it (renderer, modules, cast style), or
-`unsupported` with what is missing (§10). The tutorial found its route only
-after guessing how the references were made; this makes the guess a measured
-step.
+LaunchClip route that builds it (renderer, modules, cast style), or the parts
+no module draws, which become the kit's own build (§10.0). The tutorial found
+its route only after guessing how the references were made; this makes the
+guess a measured step.
 
 ### 4.7 Contradictions
 
@@ -453,9 +493,48 @@ For every story, kit or not, two checks are added:
 
 ## 10. Building what a kit asks for
 
-A kit is only as good as LaunchClip's ability to build what it measured. The
-audit of the tutorial's skill found these gaps on the build side. Each is
-independent of `style learn` and useful on its own.
+A kit is only as good as LaunchClip's ability to build what it measured.
+
+### 10.0 Building what no module draws
+
+The tutorial's agent did not pick from a catalogue: it wrote the world, the
+characters, the outline pass and the score for that one style, then measured
+them against the references until they matched. LaunchClip does the same
+whenever a kit needs something its catalogue cannot draw.
+
+- **Where it lives.** The build is part of the kit: `template/modules/<name>/`
+  holds its code, its params schema and a fixture, written to the kit's
+  contracts (frame-pure, a function of the plan and time, both renderers, no
+  downloaded assets; drawn, painted or synthesised in code). A story using the
+  kit can use its modules like catalogue modules.
+- **Who writes it.** On the skill path, the agent writes it (as the
+  Remotion skill's bespoke modules are written today), one owner per part as
+  in §8. On the make path, a code model writes it under the same contracts,
+  validated by the same fixtures; a build that fails its contracts is not
+  used.
+- **How it is judged.** Like everything else in the kit: rendered, measured
+  against `look.json`, and closed in gap rounds. A build that cannot reach the
+  kit's ranges is reported with its gaps, never passed off as the style.
+- **Both renderers.** A kit module renders in HyperFrames and Remotion with a
+  parity fixture. Where a part cannot be drawn the same in both yet (for
+  example a three.js scene before §10.4's parity is measured), the kit names
+  its renderer and the other one refuses it with that reason.
+- **Generated footage as a route.** Some styles are footage, not drawing: a
+  person talking to a phone, a realistic 3D render. When the construction
+  class is footage, the kit's route is generation (a generated presenter, a
+  generated shot) or the person's own filming, guided by a shoot plan built
+  from the kit, and the gap loop measures the result the same way. Paid
+  generation keeps today's money gate.
+- **Promotion.** When two or more kits carry the same kind of module, it is
+  promoted into the catalogue (`kit/core`), with the kits' fixtures as its
+  tests, so the catalogue grows from real styles rather than ahead of them.
+- **Not a dead end.** A stand-in from the catalogue is allowed only as a
+  labelled draft while the kit's own build is made; the finish report says
+  which parts are stand-ins.
+
+The audit of the tutorial's skill found these further gaps on the build side.
+Each is independent of `style learn` and useful on its own, and each is a
+candidate for promotion once kits need it.
 
 ### 10.1 Camera grammar
 
@@ -598,6 +677,8 @@ The loop is the same; the areas that decide it shift.
 | Command | Does |
 |---|---|
 | `style learn <folder>` | Measures a set and writes a kit (§4, §6) |
+| `style learn --from <link>` | Takes the link's creator's 10–20 best videos as the set, rights stated (§2.1) |
+| `style discover <niche>` | Groups a niche's winners into styles, one kit each, ranked by outperformance; flags new formats (§2.1) |
 | `style calibrate` | Runs the calibration clips and marks measures (§5) |
 | `style gap <project> --against <kit>` | One round of the gap report (§8) |
 | `format show <id>` | Shows a kit's card, ranges, construction and fixes |
@@ -625,10 +706,12 @@ SKILL.md stays under its size limit; the page carries the owner workflow of
 | 10 | Novelty, topic fit and the kit look test in both paths | A topic already in the set is caught before the script |
 | 11 | Build side: camera grammar (§10.1), acting (§10.2), look defaults and per-scene grade (§10.3), sound (§10.5), export (§10.6) | Each lands with its own tests and parity fixtures; a kit that sets drift to none renders with no float |
 | 12 | Drawn figures in a lit 3D world (§10.4) | A two-character story in a code-built town renders in both renderers within parity, with ink, lens blur and lit cards |
+| 13 | Kit builds (§10.0): kit modules, contracts and fixtures, writing them on both paths, stand-in labelling, promotion | A kit whose style no catalogue module draws gets its own module, which passes its fixture and closes to within the kit's ranges |
+| 14 | The goals' entry points: `style learn --from <link>`, `style discover <niche>`, new-format flagging, recommendations from brand context, the footage routes (generated presenter, guided filming) driven by a kit | From one link, a new video in that creator's style; from one niche, ranked kits and a recommendation for a brand |
 
 Phases 3–6 can run side by side after phase 1. Phase 8 needs 4 and 5. Phase
 2 and the parts of phase 11 can start at any time; phase 12 can start beside
-phase 1 and is the longest.
+phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13.
 
 ## 14. Open questions
 
@@ -643,8 +726,11 @@ phase 1 and is the longest.
    four gap rounds are four renders. `--from-plan` makes early rounds cheap;
    should later rounds render only the shots an area's gap touches?
 4. **Order.** Does §10.4 (drawn figures in a lit 3D world) come before
-   `style learn`, or does `style learn` ship first and report it as
-   `unsupported`?
+   `style learn`, or does `style learn` ship first, with kits building their
+   own world (§10.0) until §10.4 is promoted into the catalogue?
+7. **Code models on the make path.** Writing a kit module needs a strong code
+   model and costs money on the metered path. Should kit builds be skill-path
+   only at first, with the make path using a kit's modules once written?
 5. **Sets of one creator.** A set from one creator teaches their habits as
    rules. Should a kit warn when a set comes from fewer than three creators?
 6. **Reference stems.** The sound margin needs speech separated from the bed
