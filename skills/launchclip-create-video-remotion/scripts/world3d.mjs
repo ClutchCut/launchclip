@@ -4,7 +4,8 @@
 // paintWorld(THREE, canvas, plan, t) with the absolute composition time on
 // every frame, the way the particle engine is called (docs/KIT_CONTRACTS.md,
 // "Hardware world"). THREE is handed in, so HyperFrames can inline
-// it as a string (WORLD_RUNTIME), the street's half (world3d-street.mjs) included.
+// it as a string (WORLD_RUNTIME), the street's half (world3d-street.mjs) and the
+// toon world (world3d-toon.mjs) included.
 //
 // Frame-pure: every animated value is a closed-form function of (plan, t),
 // sparks included (their randomness is a hash of the event and the spark).
@@ -28,6 +29,7 @@ function lwRgba(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16); retur
 
 // Gravity: a thing falls from `height` and hits the floor at at + fall (accelerating, no ease-in cheat).
 import {lwStreet} from './world3d-street.mjs';
+import {lwToonHold, lwToonCamera, lwToonCard, lwToonBuild, lwToonPaint} from './world3d-toon.mjs';
 
 const LW_FALL = 0.5;
 function lwDrop(t, at, fall, height) {
@@ -1299,6 +1301,8 @@ function lwBuild(THREE, canvas, plan) {
 
 /** Paint the hardware world at absolute time t onto canvas. */
 function paintWorld(THREE, canvas, plan, t) {
+  // A toon world (catalog-i-toon.mjs) has its own build and passes (world3d-toon.mjs).
+  if (plan.toon) return lwToonPaint(THREE, canvas, plan, t);
   const cache = paintWorld.cache || (paintWorld.cache = new WeakMap());
   let state = cache.get(canvas);
   // A plan equal to the cached one keeps the built scene: rebuilding costs a WebGL context and an environment map.
@@ -1653,13 +1657,13 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwStreet, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwToonHold, lwToonCamera, lwToonCard, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;
 
 /** Modules drawn by this painter: they need WebGL (kit/remotion/webgl.ts lists the same). */
-export const WORLD_MODULES = Object.freeze(['hardware-world']);
+export const WORLD_MODULES = Object.freeze(['hardware-world', 'toon-world']);
 
 /** How long a dropped thing falls before it hits the floor (resolve times events by it). */
 export const WORLD_FALL = LW_FALL;

@@ -72,6 +72,7 @@ const SHARED_REFERENCES = [
   'sfx-library.md',
   'shorts-delivery.md',
   'storyboard-first.md',
+  'toon-world.md',
   'workflow.md'
 ];
 
