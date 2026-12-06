@@ -38,7 +38,7 @@ import { SCRIPT_FORMAT_IDS, SHORT_VIDEO_SECONDS, chooseScriptPlan } from './scri
 import { coverFrame, storyBase } from './story.mjs';
 
 export const SKELETON_SCHEMA = 'launchclip.skeleton.v1';
-export const SKELETON_FAMILIES = Object.freeze(['scale', 'last-time', 'versus', 'if-were', 'nobody-tells', 'countdown', 'before-after', 'myth', 'pov', 'process', 'tutorial', 'case-study', 'levels', 'qa', 'challenge', 'reaction']);
+export const SKELETON_FAMILIES = Object.freeze(['scale', 'last-time', 'versus', 'if-were', 'nobody-tells', 'countdown', 'before-after', 'myth', 'pov', 'process', 'tutorial', 'case-study', 'levels', 'qa', 'challenge', 'reaction', 'story']);
 export const SKELETON_MEDIA = Object.freeze(['motion', 'character', 'footage', 'demo']);
 export const SHARE_KINDS = Object.freeze(['surprise', 'identity', 'act', 'debate', 'useful']);
 export const VOICE_TIERS = Object.freeze(['free', 'better', 'human-or-premium']);
@@ -571,6 +571,38 @@ export const LIBRARY_SKELETONS = Object.freeze([
     packaging: Object.freeze({ titles: Object.freeze(['How to read {the label}', '{better-sounding one} or {worse-sounding one}? Look again', 'The part of {the name} that matters most']), cover: 'the two things side by side, the crown on the wrong one' }),
     examples: Object.freeze(['Which sunscreen protects you longer']),
     notes: 'Any subject with a name, label, number or sign people misread. Find a true pair where the better-sounding one loses, and a race that shows it. With no figure, race something countable and mark it illustrative.'
+  }),
+  Object.freeze({
+    schema: SKELETON_SCHEMA,
+    id: 'true-absurd-story',
+    title: 'The true absurd story',
+    version: '2026-12',
+    family: 'story',
+    fits: Object.freeze(['\\b(true story|really happened|actually happened|absurd|ridiculous|bizarre)\\b', '\\b(once|one day|in \\d{4}|a (man|woman|farmer|town|city)|why|how)\\b']),
+    media: Object.freeze(['character', 'motion']),
+    aspects: Object.freeze(['9:16']),
+    duration: Object.freeze({ min: 30, target: 45, max: 60 }),
+    script_format: 'story',
+    hook: Object.freeze({ template: '{Something ordinary} {did something impossible}, and it was {plainly true}.', rule: 'A paradox stated as plain fact: a true event that sounds impossible, with a visible physical cause the video will explain.' }),
+    beats: Object.freeze([
+      beat('paradox', 'hook', 'Paradox hook', 0.08, 'The impossible-sounding true event, in one plain sentence.'),
+      beat('setting', 'proof', 'Setting', 0.12, 'Who, where and when, in a few concrete pictures: an ordinary person on an ordinary day.'),
+      beat('escalation', 'escalation', 'Escalation', 0.18, 'It gets worse in two or three steps, each bigger than the last.'),
+      beat('snap', 'escalation', 'Snap', 0.08, 'The moment it breaks: one short sentence, one picture.'),
+      beat('double', 'rehook', 'Deadpan double', 0.06, 'The same plain line said twice, flatter the second time, before the turn.'),
+      beat('pivot', 'mechanism', 'Pivot, one analogy', 0.24, 'A short pivot into the explanation, then the physical cause through one everyday analogy, and only one.'),
+      beat('consequence', 'share', 'Consequence', 0.14, 'What changed because of it, true and worth repeating.'),
+      beat('callback', 'closing_reframe', 'Callback', 0.1, 'The last line comes back to the opening picture, now understood.')
+    ]),
+    key_shot: Object.freeze({ describe: 'the snap: the ordinary thing failing in the one picture the hook promised', beats: Object.freeze(['escalation', 'snap']), modules: Object.freeze(['cast-scene', 'photo-scene']) }),
+    first_frame: Object.freeze({ describe: 'the ordinary thing in its ordinary place, a beat before it goes wrong, never a title card', modules: Object.freeze(['cast-scene', 'photo-scene', 'object-card']) }),
+    avoid: Object.freeze(['a title card as the hook', 'a second analogy', 'a story that is not true or not checked', 'a joke that explains itself', 'the wording or pictures of any video it was modelled on']),
+    share: Object.freeze({ kind: 'surprise', rule: 'The true consequence, short enough to tell at dinner.' }),
+    voice: Object.freeze({ tier: 'better', delivery: 'deadpan and unhurried, a short pause before the doubled line' }),
+    sound: Object.freeze({ density: 'normal', long_cues: 'rare' }),
+    packaging: Object.freeze({ titles: Object.freeze(['The {thing} that {did the impossible}', 'Why {impossible event} really happened', '{ordinary person} vs {physics}']), cover: 'the ordinary thing at the moment it breaks' }),
+    examples: Object.freeze(['Why a whole town once ran out of sand']),
+    notes: 'Written from the general pattern, not from any reference. The story must be true and checked; the analogy is one everyday thing that holds the whole cause.'
   })
 ]);
 

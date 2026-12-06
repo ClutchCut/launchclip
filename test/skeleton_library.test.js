@@ -177,7 +177,11 @@ test("launchclip skeletons list, show and choose", async () => {
   const list = await runSkeletonsCommand("list", null, {});
   assert.equal(list.skeletons.find((entry) => entry.id === "last-time").status, "blocked");
   assert.ok(list.script_skeletons.includes("call-out-pas"));
-  assert.deepEqual((await runSkeletonsCommand("list", null, { medium: "character" })).skeletons.map((entry) => entry.id), ["last-time", "pov", "question-answer", "challenge"]);
+  assert.deepEqual((await runSkeletonsCommand("list", null, { medium: "character" })).skeletons.map((entry) => entry.id), ["last-time", "pov", "question-answer", "challenge", "true-absurd-story"]);
+  // The true absurd story (docs/LEARNED_STYLES_RFC.md §4.1): ready, picked by its own cue, its eight beats in order.
+  assert.equal((await runSkeletonsCommand("show", "true-absurd-story", {})).status, "ready");
+  assert.equal((await runSkeletonsCommand("choose", "The true story of why a town ran out of sand", { medium: "character" })).skeleton, "true-absurd-story");
+  assert.deepEqual(skeletonById("true-absurd-story").beats.map((entry) => entry.id), ["paradox", "setting", "escalation", "snap", "double", "pivot", "consequence", "callback"]);
   assert.equal((await runSkeletonsCommand("show", "versus", {})).status, "ready");
   assert.equal((await runSkeletonsCommand("show", "call-out-pas", {})).kind, "script-format skeleton");
   await assert.rejects(runSkeletonsCommand("show", "kazoo", {}), /unknown skeleton kazoo/);
