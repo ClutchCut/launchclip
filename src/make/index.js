@@ -181,7 +181,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const clock = adapters.clock ?? (() => new Date().toISOString());
   if (!String(prompt ?? "").trim()) throw new Error("launchclip make needs a prompt: launchclip make \"A 30-second launch video for …\" [--assets ./assets]");
   // A copied format card ("(format card: <id>)") or a named format ("in the Case study format") pins settings the flags leave unset (src/format_card.js).
-  const pinned = promptSettings(String(prompt).trim());
+  const pinned = promptSettings(String(prompt).trim(), { env });
   for (const [key, value] of Object.entries(pinned.settings)) if (options[key] == null) options = { ...options, [key]: value };
   const text = pinned.text;
   const cwd = path.resolve(options.cwd ?? process.cwd());
@@ -192,13 +192,16 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const previousState = await readJson(path.join(project, MAKE_PATHS.state)) ?? {};
   // --reference (or LAUNCHCLIP_REFERENCE): the video that did well this one is built on. A re-run keeps the one it started with.
   // Left unset it is "auto": one of the best breakdowns there are, or none. A project begun without one stays without.
-  const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE ?? "auto";
+  // A saved format card of yours (src/format_card.js cardReference) is the reference unless one is given.
+  const fromCard = pinned.reference ? `format card: ${pinned.card.id}` : null;
+  const wanted = options.reference ?? env.LAUNCHCLIP_REFERENCE ?? fromCard ?? "auto";
   const nichesFolder = env.LAUNCHCLIP_NICHES ?? path.join(cwd, "niches");
   const begun = Object.keys(previousState).length > 0;
   // The person's own edits to past scripts; a re-run keeps the ones it started with, so an approved script is not rewritten.
   const taste = begun ? previousState.taste ?? null : await readTaste(nichesFolder);
   const reference = wanted === "none" ? null
     : previousState.reference?.given === wanted ? previousState.reference.doc
+      : wanted === fromCard ? pinned.reference
       : wanted === "auto" && begun ? null
         : await resolveReference(wanted, { prompt: text, dir: nichesFolder, footage: Boolean(options.assets) });
   if (wanted !== "none") await refreshStale(nichesFolder, adapters.refreshReferences).catch(() => {});
@@ -226,7 +229,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
-    options: { ...(reference && wanted !== "auto" ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
+    options: { ...(reference && wanted !== "auto" && wanted !== fromCard ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
     model: null,
     model_access: null,
     routing: null,

@@ -190,7 +190,12 @@ on a palette nobody would pick for the topic.
    `edit.motion.transitions`. For `motion-graphics` (the faceless default)
    that is bold-creator, comic-print, neon-explainer, paper-collage or
    signal-ui; editorial-dark and warm-documentary fit only `talking-head`
-   or none, so skip them for a fast faceless Short.
+   or none, so skip them for a fast faceless Short. The theme's transitions
+   win: any other, the editing style's included, plays the theme's first
+   transition (with a warning). When the editing style's own transitions
+   matter (`animated-explainer`'s whip-pan and push-blur), take the next
+   theme in the row that lists them (signal-ui, paper-collage and
+   bold-creator play whip-pan; glass-explainer and object-explainer push-blur).
 3. Use it as a named style: `"style": "<theme>"` in `storyboard.json`, no
    `brand`. Record the theme and why in `BRIEF.md` under "Style", and tell the
    user in one line, adding that "surprise me" gives a generated look.

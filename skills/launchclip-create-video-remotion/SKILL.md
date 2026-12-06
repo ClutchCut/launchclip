@@ -26,10 +26,13 @@ storyboard with an API model and runs finish ("Make a video headlessly" in the
 launchclip-cli reference). In a session with no key, run the steps below and
 go straight from 5 to the render.
 
-**Characters telling a story** (an animated short, a skit) take the animation
-branch: [references/animation.md](references/animation.md) (`SCRIPT.json` with
+**Characters acting out a story** take the animation branch; a
+narrated explainer with drawn characters stays here (`animated-explainer`). See [references/animation.md](references/animation.md) (`SCRIPT.json` with
 speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
 after the animatic). Headless: `launchclip make "<prompt>" --animation`.
+**A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
+on its beats, hook and pace (`script check --wpm <its rate>`;
+[references/skeleton-library.md](references/skeleton-library.md) step 2).
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 
@@ -56,7 +59,8 @@ rules in docs/CAROUSELS_RFC.md.
 5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a
    beat ([references/storyboard-modules.md](references/storyboard-modules.md)),
    `editing_style` set (it brings the pace, motion and sound), starts anchored
-   to words (`word:<text>`, `word:<text>#2` for a repeat). Run
+   to words (`word:<text>`, `word:<text>#2` for a repeat). Write
+   `DIRECTION.json` ([direction-map.md](references/direction-map.md)). Run
    `launchclip finish <project> --plan-only --music synth` (voice, captions,
    music bed and SFX, the player; seconds, no render). It records the storyboard time.
 6. **Hand over, then stop.** Run `launchclip studio .` in the background:
@@ -155,27 +159,23 @@ Read a reference when its step comes up, not all at once.
   `DIRECTION.json` you write before the storyboard: an intent and a treatment
   for every narration line, the shared intent rules, and what `story validate`
   checks.
+- [references/research.md](references/research.md): sourcing facts.
 - [references/animation.md](references/animation.md): the animation branch:
   script, show bible, shot list, animatic, retakes and the approval stops.
 - [references/profiles.md](references/profiles.md): the cadence profiles
   (coverage, face time, pacing and motion bands per format) that the map and
   the gates measure against.
 - [references/long-form.md](references/long-form.md): videos of five minutes
-  or more: chapters and section cards (`launchclip story long-form`),
-  attention resets, recurring segment formats, re-rendering one chapter
-  (`finish --chapter`) and cutting Shorts from a section (`launchclip cutdown`).
+  or more: chapters (`launchclip story long-form`), attention resets,
+  `finish --chapter` and Shorts from a section (`launchclip cutdown`).
 - [references/subject-effects.md](references/subject-effects.md): effects that
   use the presenter cut out of a recording (a word behind their head, a dolly
   zoom): probing and matting the recording, the behind layer and its rules.
 - [references/shorts-delivery.md](references/shorts-delivery.md): the
-  delivery floor for portrait videos of 60 seconds or less: default
-  word-highlight captions, the Shorts safe zone, −14 LUFS / −1 dBTP mastering,
-  a local synthesized SFX/music kit, grain and vignette texture, and loop
-  endings.
-- [references/demo-setup.md](references/demo-setup.md): writing a SaaS
-  repo's demo recipe with `launchclip demo doctor`. It covers the setup ladder
-  (a plan only, a test session, or fixtures reused from e2e mocks), what to
-  show the person, the check loop and flows drafted from docs placeholders.
+  delivery floor for portrait videos of 60 s or less: captions, safe zone,
+  −14 LUFS master, local SFX/music kit, texture and loop endings.
+- [references/demo-setup.md](references/demo-setup.md): a SaaS repo's demo
+  recipe (`launchclip demo doctor`): the setup ladder and the check loop.
 - [references/sfx-library.md](references/sfx-library.md),
   [references/editorial-ui-modules.md](references/editorial-ui-modules.md),
   [references/recorded-video.md](references/recorded-video.md),

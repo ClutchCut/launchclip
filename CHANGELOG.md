@@ -33,6 +33,48 @@
   the wide one, so a big-headed pair no longer sits small in the middle of
   the frame. Resting starter casts of one to three pass the cast gate in
   every set, in 9:16 and 16:9; a flat cast that fits is placed as before.
+
+### Gates that misread drawn stories
+
+- The visual density gate no longer scores a story drawn with `body-world`,
+  `hardware-world` or `hand-drawn` as footage, so its drawn scenes are not
+  failed as flat surface.
+- The style palette gate reads the storyboard's own colours, not the
+  render's pixels, when the world, `body-world` or the cast cover half the
+  video or more: those modules fix their own colours, which the theme cannot
+  change.
+- Research counts government and national health bodies (nhs.uk, `.gov`,
+  gov.uk, who.int and the like) as primary sources.
+- Eight starter styles no longer set the cast's drawing style to `flat`, so a
+  story's cast keeps the kit's default; comic-print and object-explainer keep
+  `flat`, which their look is drawn in.
+- The quick path says to write `DIRECTION.json`; the style guide says the
+  theme's transitions win over the editing style's; the storyboard reference
+  says `sound.hush.at` and `frame.sources` take video seconds; the
+  `set-fades` error names its fix.
+
+### Format cards from references
+
+- `launchclip format save <breakdown>` keeps a checked reference as a format
+  card of your own in `$LAUNCHCLIP_HOME/formats/<id>/card.json`: format,
+  editing style, hook kinds, beats, measured pace, borrow notes and where it
+  came from, never the video, transcript, captions, pictures or its words.
+  `format list` and `format show <id>` print them.
+- A prompt with "(format card: <id>)" finds your cards as well as the
+  starters (yours win on the same id). It pins what a starter pins and builds
+  on the card's beats exactly as `--reference` does, without the original
+  folder.
+- The studio's Formats tab lists your formats first, the most proven on top,
+  with their beats, source link and copyable prompt.
+- `reference auto --prompt` builds on the saved card a prompt names instead
+  of asking you to follow creators, and the structure gate accepts a saved
+  card's id in `storyboard.json` `skeleton.id`.
+- `script check --wpm` lifts the word ceiling and the rate band to a measured
+  rate above the pace's, so a fast card's pace fits; a rat or a mouse in the
+  story no longer counts as a research caveat ("in mice" still does).
+- The create-video skills explain format cards, link the research reference,
+  and keep a narrated explainer with drawn characters on the quick path.
+
 ### Each channel sounds like its own
 
 - `make` gives a channel its own Kokoro narrator, from a shortlist of eight

@@ -24,7 +24,7 @@ import { promisify } from "node:util";
 import { HOOK_KINDS, hookErrors } from "@launchclip/core/hook.mjs";
 import { measureReference } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
-import { HOOK_WORDS, formatNames, formatSettings } from "./format_card.js";
+import { HOOK_WORDS, cardReference, formatNames, formatSettings, promptCard } from "./format_card.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { discover } from "./scoring/discover.js";
 import { HIT_OUTLIER, mergeLibrary, withOutliers } from "./scoring/library.js";
@@ -325,9 +325,10 @@ export function referenceRules(doc, { sameStyle = true } = {}) {
     "Build this video the way a proven one was built, about this brief's own subject. Take its structure only. Never reuse its words, claims, names, footage or look, and take no fact from here.",
     `Hook, in parts that agree: ${hook.join("; ")}.`,
     ...(text(a.hook.formula) ? [`Spoken hook pattern to fill with this subject: ${short(a.hook.formula)}`] : []),
-    `Script strategy: ${short(a.script.strategy)}`,
+    // A saved format card (src/format_card.js cardReference) keeps no strategy, descriptions or "leave" notes: those lines drop out.
+    ...(text(a.script.strategy) ? [`Script strategy: ${short(a.script.strategy)}`] : []),
     `Write the script on these beats, in this order, one or more sentences each, and say which beat each sentence fills; choose the angle and the feeling to fit them: ${a.script.beats.slice(0, 10).map((beat) => `${short(beat.role)} (${short(beat.does)})`).join("; ")}.`,
-    ...[...(sameStyle ? [["Visuals", a.visuals], ["Motion", a.motion], ["Captions", a.captions]] : []), ["Voice", a.voice], ["Music", a.music], ["Sound effects", a.effects]].filter(([, value]) => !/^not heard/i.test(text(value))).map(([name, value]) => `${name}: ${short(value)}`),
+    ...[...(sameStyle ? [["Visuals", a.visuals], ["Motion", a.motion], ["Captions", a.captions]] : []), ["Voice", a.voice], ["Music", a.music], ["Sound effects", a.effects]].filter(([, value]) => text(value) && !/^not heard/i.test(text(value))).map(([name, value]) => `${name}: ${short(value)}`),
     ...(sameStyle && measured.shot_seconds ? [`Pace: a new shot about every ${round2(measured.shot_seconds)} s.`] : []),
     ...a.borrow.slice(0, 5).map((item) => `Repeat: ${short(item)}`),
     ...a.leave.slice(0, 5).map((item) => `Leave out: ${short(item)}`)
@@ -490,7 +491,9 @@ async function autoReference(flags, io) {
     ready.push(...await readyBreakdowns(folder));
     for (const id of existsSync(folder) ? await readdir(folder) : []) if (existsSync(path.join(folder, id, "ANALYSE.md")) && !(await readJson(path.join(folder, id, BREAKDOWN_FILE))).analysis) waiting.push(path.join(folder, id));
   }
-  const doc = await resolveReference("auto", { prompt: String(flags.prompt ?? ""), dir: root });
+  const prompt = String(flags.prompt ?? "");
+  // A saved format card the prompt names already is a checked reference: build on it, not on a followed creator.
+  const doc = cardReference(promptCard(prompt, { env: io.env })) ?? await resolveReference("auto", { prompt, dir: root });
   const next = !doc && !waiting.length
     ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
     : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`

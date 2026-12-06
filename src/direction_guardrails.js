@@ -147,7 +147,7 @@ export function physicsGate(story) {
       if (!faded && Number.isFinite(opacity) && opacity > PHYSICS.fadeLow && opacity < PHYSICS.fadeHigh && !inPassage(t)) faded = { t, opacity: round(opacity, 2) };
     }
     if (moved) findings.push({ rule: "anchored-moves", severity: "error", at: moved.t, ids: [id, beneath], detail: `${id}'s ${c.set} slides ${moved.dx} px (scale ${moved.ds}) against the plate ${beneath}'s front layer; an anchored set moves only with the plate camera` });
-    if (faded) findings.push({ rule: "set-fades", severity: "error", at: faded.t, ids: [id, beneath], detail: `${id}'s ${c.set} is at ${faded.opacity} opacity over the plate ${beneath}, which is already there; it should arrive and leave with the plate (a cut, or the plate's own transition)` });
+    if (faded) findings.push({ rule: "set-fades", severity: "error", at: faded.t, ids: [id, beneath], detail: `${id}'s ${c.set} is at ${faded.opacity} opacity over the plate ${beneath}, which is already there; it should arrive and leave with the plate: set the scene's params.enter and params.exit to "cut", or start and end it with the plate so it takes the plate's own transition` });
   }
   return gateResult(findings);
 }

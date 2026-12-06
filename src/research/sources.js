@@ -223,7 +223,9 @@ function looseIn(text, name) {
  * account, the paper, the code host), "aggregator" (a roundup, digest or
  * listing of other people's news) or "secondary" (anything else: a rewrite,
  * a third-party page). The rule is structural, not an allowlist: a page on the
- * domain of an entity it names is that entity's own word. classifySnapshot
+ * domain of an entity it names is that entity's own word (a record-keeping body
+ * counts for its own records when the claim names it), and a government or
+ * national health body's page (PUBLIC_BODY_HOST) is the official word. classifySnapshot
  * refines it with the page's text (an outlet's original report is primary).
  */
 export function classifyUrl(url, names = []) {
@@ -247,7 +249,7 @@ export function classifyUrl(url, names = []) {
   const official = !SOCIAL_HOST.test(host) && officialHost(host, words);
   const roundup = ROUNDUP_URL.test(pathname.toLowerCase()) || ROUNDUP_HOST.test(host);
   // Even on an owner's domain, a roundup page is a roundup.
-  const primary = codeHost || officialPost || (official && !roundup);
+  const primary = codeHost || officialPost || ((official || PUBLIC_BODY_HOST.test(host)) && !roundup);
   const source_class = primary ? "primary" : roundup ? "aggregator" : "secondary";
   return { kind, primary, source_class };
 }
@@ -298,6 +300,8 @@ function ownsLabel(label, word) {
   return label === word || (label.startsWith(word) && OWNER_SUFFIX.test(label.slice(word.length)));
 }
 
+// Government and international health bodies: their own pages are the official word (nhs.uk, cdc.gov, nih.gov, who.int, gov.uk, gouv.fr).
+const PUBLIC_BODY_HOST = /(^|\.)(gov|mil|gov\.[a-z]{2}|gouv\.[a-z]{2}|gob\.[a-z]{2}|govt\.nz|gc\.ca|nhs\.uk|nhs\.net|who\.int|europa\.eu)$/;
 const SOCIAL_HOST = /(^|\.)(x\.com|twitter\.com|bsky\.app|threads\.net|mastodon\.social)$/;
 // What may follow an owner's name in its own domain label or handle: nimbusai, nimbuslabs, nimbushq.
 const OWNER_SUFFIX = /^(?:ai|labs?|hq|inc|app|io|corp|co|research|tech|dev|official|team)$/;
