@@ -64,6 +64,7 @@ const SHARED_REFERENCES = [
   'demo-setup.md',
   'editorial-ui-modules.md',
   'finishing-in-an-nle.md',
+  'measure-calibration.md',
   'recorded-treatment-check.md',
   'recorded-video.md',
   'research.md',

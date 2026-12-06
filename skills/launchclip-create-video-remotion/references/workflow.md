@@ -289,7 +289,8 @@ To iterate, run `launchclip style compare my-channel [--out qa/style-compare.jso
 it renders a short sample in the pack, measures it the same way and reports
 the distance to the reference per trait with the field to change. Edit
 `style.json`, compare again, and stop when the traits that have a dial are
-within 0.25.
+within 0.25. Trust only measures that pass `launchclip style calibrate`
+([references/measure-calibration.md](measure-calibration.md)).
 
 Numbers do not show everything. Once a draft is rendered, put it beside the
 reference: `launchclip review-motion <project> --reference ep1.mp4
