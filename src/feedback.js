@@ -26,6 +26,7 @@ import { STILLNESS, analyzeRenderMotion, evaluateMotionQuality } from "./render_
 import { gateProfile, readProjectDirection } from "./quality_gates.js";
 import { analyzeReference, compareToStyle } from "./style_reference.js";
 import { checkStyleCommand } from "./style_commands.js";
+import { frameFaults } from "./frame_faults.js";
 import { styleProfile } from "./style_adherence.js";
 import { resolveStyleV2 } from "./style_store.js";
 import { captureFrames, currentPreview } from "./stills.js";
@@ -52,7 +53,7 @@ const FEEDBACK_WORKERS = 4;
 export const LIVE_PAGE_TRUST = Object.freeze({
   trusted: ["camera moves", "cuts and scene boundaries", "palette", "layouts", "captions (position, case)", "change energy", "flow velocity", "top light"],
   approximate: ["still share and still spans (read up to 0.09 less still)", "midtone share", "change p99"],
-  needs_render: ["motion blur and the sharpness it moves (moving_sharpness_ratio, soft_frame_share)", "motion bursts a minute", "the finish pass: grade and shader looks", "audio: loudness, voice-over-bed margin, beat sync", "encode artefacts", "footage clips that seek slowly"]
+  needs_render: ["frame faults (black, white, frozen, pops): the live page showed a black first frame the renders do not, and missed a frozen run both renders have", "motion blur and the sharpness it moves (moving_sharpness_ratio, soft_frame_share)", "motion bursts a minute", "the finish pass: grade and shader looks", "audio: loudness, voice-over-bed margin, beat sync", "encode artefacts", "footage clips that seek slowly"]
 });
 
 const run = promisify(execFile);
@@ -197,7 +198,7 @@ async function contactSheet(strip, file, seconds, portrait, adapters) {
 
 /**
  * options: {window "a-b", scene, against (style name|path), out}
- * adapters: {capture, buildPreview, run, motion(video) → metrics, style(video, metrics) → style result}
+ * adapters: {capture, buildPreview, run, motion(video) → metrics, style(video, metrics) → style result, faults(video, {shots}) → frame-faults report}
  * → the report (also written to <out>/feedback.json and <out>/summary.md)
  */
 export async function measureFeedback(target, options = {}, adapters = {}) {
@@ -234,6 +235,9 @@ export async function measureFeedback(target, options = {}, adapters = {}) {
   const measured = existsSync(strip) ? strip : resolved;
   const metrics = await motion(measured);
   const quality = evaluateMotionQuality(metrics, windowExpectations(profile, format, window));
+  // Frame faults (src/frame_faults.js) on a video's own frames only (LIVE_PAGE_TRUST); a bare file has no planned events to exempt.
+  const faults = isProject ? null : await (adapters.faults ?? frameFaults)(measured, { shots: null });
+  const faultFindings = (faults?.faults ?? []).map((entry) => ({ category: "frame-fault", severity: "major", message: `${entry.kind}: ${entry.detail}`, start_seconds: entry.start, end_seconds: entry.end }));
   let style = null;
   if (styleName) {
     // The style check reads the same strip; the motion pass is not run twice.
@@ -250,8 +254,8 @@ export async function measureFeedback(target, options = {}, adapters = {}) {
     source: isProject ? "live-page" : "video",
     ...(isProject ? { project: resolved, fps: FEEDBACK_FPS, width: FEEDBACK_WIDTH, scenes } : { video }),
     window: { start: round(window.start), end: round(window.end), ...(window.scene ? { scene: window.scene } : {}) },
-    ok: quality.ok && style?.status !== "drift",
-    findings: placeFindings(quality.findings, window, scenes ?? []),
+    ok: quality.ok && !faultFindings.length && style?.status !== "drift",
+    findings: placeFindings([...quality.findings, ...faultFindings], window, scenes ?? []),
     measures: {
       still_share: metrics.motion?.still_share ?? null,
       longest_still_seconds: metrics.motion?.longest_still_seconds ?? null,

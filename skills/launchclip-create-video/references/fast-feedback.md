@@ -43,7 +43,9 @@ Measured on three example stories against both renders:
 - Close: still share and still spans (up to 0.09 less still than a render;
   the two renderers differ from each other by as much), midtone share,
   change p99.
-- Needs a render: motion blur and the sharpness it moves, motion bursts a
+- Needs a render: frame faults (black, white, frozen, pops: checked on video
+  files only; the live page showed a false black first frame and missed a
+  frozen run), motion blur and the sharpness it moves, motion bursts a
   minute, the finish pass (grade, shader looks), audio (loudness,
   voice-over-bed margin, beat sync), encode artefacts, footage that seeks
   slowly.

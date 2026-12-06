@@ -94,6 +94,8 @@ test("a plan's report: frames from the live page cached by scene, measured, writ
   assert.ok(first.findings.some((entry) => entry.category === "stillness" && entry.scene === "a"), "the still span from 0.1 s is in scene a");
   assert.equal(first.ok, false);
   assert.ok(first.trust.needs_render.some((entry) => /motion blur/.test(entry)));
+  assert.ok(first.trust.needs_render.some((entry) => /frame faults/.test(entry)), "the live page is not checked for frame faults");
+  assert.ok(!first.findings.some((entry) => entry.category === "frame-fault"));
   for (const file of ["feedback.json", "summary.md"]) assert.ok(existsSync(path.join(project, "qa/feedback", file)));
   assert.match(await readFile(path.join(project, "qa/feedback/summary.md"), "utf8"), /## What is off[\s\S]*\(a\), stillness/);
   // Packed losslessly at 30 fps; the sheet tiles the strip.
@@ -118,7 +120,13 @@ test("a video file: a window is cut losslessly and measured; the whole video is 
   const video = path.join(project, "clip.mp4");
   await writeFile(video, "");
   const probe = { ...adapters, run: async (command, args) => (command === "ffprobe" ? { stdout: JSON.stringify({ streams: [{ width: 1080, height: 1920 }], format: { duration: "8" } }) } : adapters.run(command, args)) };
+  let faultsAsked = 0;
+  probe.faults = async (file, { shots }) => { faultsAsked += 1; assert.equal(shots, null); return { faults: [{ kind: "frozen", start: 0.5, end: 1, detail: "no change for 15 frames (0.5 s)" }] }; };
   const cut = await measureFeedback(video, { window: "2-4" }, probe);
+  const frozen = cut.findings.find((entry) => entry.category === "frame-fault");
+  assert.deepEqual([frozen.at, frozen.message], [[2.5, 3], "frozen: no change for 15 frames (0.5 s)"], "on the video's clock");
+  assert.equal(cut.ok, false);
+  assert.equal(faultsAsked, 1);
   assert.equal(cut.source, "video");
   assert.deepEqual(cut.window, { start: 2, end: 4 });
   assert.ok(commands.some((command) => command.includes("-ss") && command.includes("2") && command.includes("-t")));
