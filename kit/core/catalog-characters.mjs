@@ -35,7 +35,7 @@ import {ACTIONS, ACTION_INFO, CONTACT_ACTIONS, GAZE, NAMED_TARGETS, TARGET_REQUI
 import {GAG, planContacts, squashError, standOff} from './characters/contact.mjs';
 import {HAND_PROPS, HAND_PROP_NAMES, drawHandProp} from './characters/props.mjs';
 import {anchorOf, isAnchorTarget} from './anchors.mjs';
-import {WORLD_KINDS, WORLD_TIMES, renderWorld, worldAnchors, worldFocus, worldGrade, worldLight} from './worlds/index.mjs';
+import {WORLD_KINDS, WORLD_TIMES, renderWorld, worldAnchors, worldFocus, worldGrade, worldLight, worldLookOf} from './worlds/index.mjs';
 import {worldLayerNodes} from './worlds/view.mjs';
 import {propCueOps, sceneProps, withoutForeground, worldCameraStates} from './catalog-world.mjs';
 import {PROP_STATES, RACING_WORLDS, STORY_PROP_IDS} from './worlds/index.mjs';
@@ -261,7 +261,8 @@ function inWorld(actor, world) {
 // A held phone sits in the hand away from the facing side (in the facing hand when the other holds a cane).
 
 // What the story's look asks of the cast's drawing (kit/core/look.mjs lookCastOptions: pin joints for paper cutout); nothing without a look.
-const castDraw = ctx => { const options = lookCastOptions(ctx.look); return options ? {castDraw: options} : {}; };
+// The cast's drawing options: the look's (pins, face) and story.cast.rim (the cinematic rim's side, when not the default).
+const castDraw = ctx => { const options = {...lookCastOptions(ctx.look), ...(ctx.cast?.rim && ctx.cast.rim !== 'lit' ? {rim: ctx.cast.rim} : {})}; return Object.keys(options).length ? {castDraw: options} : {}; };
 
 function actorNode(model, actor, index) {
   const cid = `${model.id}-c${index}`;
@@ -556,7 +557,7 @@ function castStage(b, ctx, setName) {
   // story.world.depth: the depth pass (worlds/depth.mjs) on a world the scene draws itself.
   // params.world.depth: the same pass on the scene's own world.
   const depth = p.world === undefined ? !beneath && ctx.world?.depth === true : named.depth === true;
-  return {backdrop, world, cues: placed.cues, draw: beneath ? null : {kind: world.kind, time: world.time, props: placed.props, detail, style: ctx.cast?.style ?? ctx.cast?.drawing_style ?? null, ...(depth ? {depth} : {})}};
+  return {backdrop, world, cues: placed.cues, draw: beneath ? null : {kind: world.kind, time: world.time, props: placed.props, detail, style: ctx.cast?.style ?? ctx.cast?.drawing_style ?? null, ...(depth ? {depth} : {}), ...worldLookOf(ctx.world)}};
 }
 
 /**

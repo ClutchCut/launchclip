@@ -732,8 +732,11 @@ export function validateStory(story, { modules, moduleParams } = {}) {
   if (story.world !== undefined && story.world !== null) {
     if (!isObject(story.world)) err("world must be {kind, time?, props?, detail?, depth?}");
     else {
-      for (const key of Object.keys(story.world)) if (!["kind", "time", "props", "detail", "depth"].includes(key)) err(`world.${key} is not a world field (kind, time, props, detail, depth)`);
+      for (const key of Object.keys(story.world)) if (!["kind", "time", "props", "detail", "depth", "shadow", "occlusion"].includes(key)) err(`world.${key} is not a world field (kind, time, props, detail, depth, shadow, occlusion)`);
       if (story.world.depth !== undefined && typeof story.world.depth !== "boolean") err("world.depth must be true or false");
+      // Look defaults a kit sets (kit/core/worlds/index.mjs worldLookOf): the shadow colour, and the depth pass's wall-floor occlusion.
+      if (story.world.shadow !== undefined && !(typeof story.world.shadow === "string" && HEX.test(story.world.shadow))) err("world.shadow must be a #rrggbb colour");
+      if (story.world.occlusion !== undefined && typeof story.world.occlusion !== "boolean") err("world.occlusion must be true or false");
       for (const key of ["kind", "time", "detail"]) if (story.world[key] !== undefined && !nonEmpty(story.world[key])) err(`world.${key} must be a name`);
       if (story.world.props !== undefined && !Array.isArray(story.world.props)) err("world.props must be a list of props");
     }

@@ -25,7 +25,7 @@
 import {createBase, r2, rt} from './catalog-b-base.mjs';
 import {abs, el, set, tw} from './catalog-b-view.mjs';
 import {PARALLAX} from './camera-world.mjs';
-import {WORLD_KINDS, WORLD_TIMES, DETAIL_LEVELS, PROP_IDS, PROP_STATES, renderWorld} from './worlds/index.mjs';
+import {WORLD_KINDS, WORLD_TIMES, DETAIL_LEVELS, PROP_IDS, PROP_STATES, renderWorld, worldLookOf} from './worlds/index.mjs';
 import {propEntry} from './worlds/props.mjs';
 import {worldLayerNodes, WORLD_LAYERS} from './worlds/view.mjs';
 import {SCRIM_SIDES, scrimFor} from './worlds/readable.mjs';
@@ -173,7 +173,8 @@ function settings(b, ctx) {
   const {props, cues} = sceneProps(check, p.props === undefined ? {base: rawProps, start: b.start, duration: b.duration, states: ctx.propStates ?? {}} : {own: rawProps, start: b.start, duration: b.duration, states: ctx.propStates ?? {}});
   const detail = p.detail === undefined ? (base.detail ?? null) : check.oneOf(p.detail, 'params.detail', DETAIL_LEVELS);
   const depth = p.depth === undefined ? base.depth === true : check.bool(p.depth, 'params.depth');
-  return {kind, time, props, detail, depth, cues};
+  // story.world.shadow / occlusion: look defaults a kit sets (worlds/index.mjs worldLookOf).
+  return {kind, time, props, detail, depth, cues, look: worldLookOf(base)};
 }
 
 /**
@@ -274,7 +275,7 @@ export function worldCameraStates(camera, {overscan, grammar = null}) {
 function resolveWorld(params, ctx) {
   const b = createBase('world', params, ctx, {allowed: ['kind', 'time', 'props', 'camera', 'detail', 'scrim', 'foreground', 'depth'], required: [], hidesCaptions: false});
   const {check, canvas, colors} = b;
-  const {kind, time, props, detail, depth, cues} = settings(b, ctx);
+  const {kind, time, props, detail, depth, cues, look} = settings(b, ctx);
   const foreground = b.params.foreground === undefined ? !ctx.castAbove : check.bool(b.params.foreground, 'params.foreground');
   const camera = cameraOf(b);
   const scrimSide = b.params.scrim === undefined ? 'none' : (b.params.scrim === true ? 'auto' : b.params.scrim === false ? 'none' : check.oneOf(b.params.scrim, 'params.scrim', SCRIM_SIDES));
@@ -283,7 +284,7 @@ function resolveWorld(params, ctx) {
   // plateBleed) on a canvas that much larger, centred on the frame.
   const bleed = (ctx.layer ?? 0) === 0 && ctx.bleed ? {x: ctx.bleed.x ?? 0, y: ctx.bleed.y ?? 0} : {x: 0, y: 0};
   const drawn = {width: canvas.width + 2 * bleed.x, height: canvas.height + 2 * bleed.y};
-  const world = renderWorld({id: b.id, kind, time, colors, canvas: drawn, style, detail, props, depth, seed: `${kind}|${time}|${drawn.width}x${drawn.height}`});
+  const world = renderWorld({id: b.id, kind, time, colors, canvas: drawn, style, detail, props, depth, ...look, seed: `${kind}|${time}|${drawn.width}x${drawn.height}`});
   const scrim = scrimFor(world, {text: colors.paper, bg: colors.bg, side: scrimSide === 'none' ? 'auto' : scrimSide});
   const content = {
     kind, time, group: world.group, label: world.label, detail: world.detail.level, style: world.detail.style, foreground, depth: world.depth,
@@ -304,7 +305,7 @@ function resolveWorld(params, ctx) {
   model.minTextPx = null;
   // The drawing itself is rebuilt by the view from these inputs (pure), so
   // the model stays small and JSON-safe.
-  model.content.render = {kind, time, style, detail: world.detail.level, props: props.map(prop => ({...prop})), seed: `${kind}|${time}|${drawn.width}x${drawn.height}`, foreground, bleed, ...(depth ? {depth} : {})};
+  model.content.render = {kind, time, style, detail: world.detail.level, props: props.map(prop => ({...prop})), seed: `${kind}|${time}|${drawn.width}x${drawn.height}`, foreground, bleed, ...(depth ? {depth} : {}), ...look};
   return model;
 }
 
@@ -313,7 +314,7 @@ export function worldOfModel(model) {
   const r = model.content.render;
   const bleed = r.bleed ?? {x: 0, y: 0};
   const world = renderWorld({id: model.id, kind: r.kind, time: r.time, colors: model.theme ? {bg: model.theme.bg, primary: model.theme.primary, accent: model.theme.accent, ink: model.theme.ink, paper: model.theme.paper} : {}, canvas: {width: model.canvas.width + 2 * bleed.x, height: model.canvas.height + 2 * bleed.y},
-    style: r.style, detail: r.detail, props: r.props, seed: r.seed, depth: r.depth === true});
+    style: r.style, detail: r.detail, props: r.props, seed: r.seed, depth: r.depth === true, shadow: r.shadow ?? null, occlusion: r.occlusion !== false});
   return r.foreground === false ? withoutForeground(world) : world;
 }
 
