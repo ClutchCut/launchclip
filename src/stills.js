@@ -30,7 +30,7 @@ export function stillTimes(duration, { at, every } = {}) {
 }
 
 /** The preview folder of the plan as it is now: built again only when the plan changed. → {dir, format} */
-async function currentPreview(project, adapters) {
+export async function currentPreview(project, adapters = {}) {
   const manifestFile = path.join(project, "PLAYER-MANIFEST.json");
   if (!existsSync(manifestFile)) throw new Error(`${project} is not planned yet: run launchclip finish ${project} --plan-only first`);
   const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
@@ -82,7 +82,7 @@ export function seekVideos(t) {
 }
 
 /** The real capture: Chromium on the compiled page. → [{t, png: Buffer}] and, for a sheet, the sheet's bytes. */
-async function captureFrames({ dir, format, times, width, sheet }) {
+export async function captureFrames({ dir, format, times, width, sheet }) {
   const { chromiumSearch, loadPlaywright } = await import("./demo/record.js");
   const chromium = await loadPlaywright();
   if (!chromium) throw new Error("launchclip stills needs the optional dependency playwright");
