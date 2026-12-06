@@ -161,6 +161,7 @@ export const STORY_LOOK_KEYS = ["name", "strength", "step", "furniture", "palett
 // test/grade.test.js, which also runs gradeErrors against validateGrade).
 export const STORY_GRADE_PRESETS = ["clean", "warm-film", "teal-amber", "cool-tech", "neon-crush", "bleach", "ink-mono"];
 export const STORY_GRADE_KEYS = ["preset", "cube", "strength", "tint"];
+export const STORY_EXPORT_PRESETS = ["2k", "none"];
 // story.finish passes in chain order (optical first, film last) and their
 // params (docs/FINISHING_AND_ELEMENTS_RFC.md §E.1; kit/core/finish.mjs reads
 // this table): [min, max, default] for a number ([min, max, [x, y]] for a
@@ -627,6 +628,8 @@ export function validateStory(story, { modules, moduleParams } = {}) {
       err(`format aspect ${width}x${height} is not supported; use 9:16, 16:9, 1:1 or 4:5`);
     }
     if (story.format.platform !== undefined && !nonEmpty(story.format.platform)) err("format.platform must be a non-empty string");
+    // format.export: a larger delivery copy beside the video (src/export_preset.js EXPORT_PRESET_NAMES; kept in step by test/export_preset.test.js).
+    if (story.format.export !== undefined && !STORY_EXPORT_PRESETS.includes(story.format.export)) err(`format.export must be one of ${STORY_EXPORT_PRESETS.join(", ")}`);
     // format.kind "carousel": the scenes are slides (kit/core/carousel.mjs, docs/CAROUSELS_RFC.md).
     for (const problem of carouselProblems(story)) err(problem);
   }

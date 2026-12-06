@@ -17,6 +17,7 @@ import { makeGenerateSpecs, parseMaxGenerations } from "./generate.js";
 import { parseBudget, parseKeyframeCandidates } from "../generate/generator.js";
 import { parseSfxMode } from "../sfx/event_sounds.js";
 import { talkingHeadLayoutError } from "../talking_head_layout.js";
+import { exportPreset } from "../export_preset.js";
 
 export const MAKE_RENDERERS = Object.freeze(["remotion", "hyperframes"]);
 export const MAKE_VOICES = Object.freeze(["kokoro", "elevenlabs", "test"]);
@@ -99,6 +100,8 @@ export const MAKE_FLAGS = Object.freeze([
   // Model calls in flight at once (default 4, or LAUNCHCLIP_MODEL_CONCURRENCY): a property of the provider's rate limit, not of a recipe.
   ["model-concurrency", {}],
   ["out", {}],
+  // A larger copy of the delivery video beside it (src/export_preset.js): 2k is 1440×2560 from 1080×1920.
+  ["export", {}],
   // A fast draft (src/make/draft.js): one streamed script call, the voice a sentence at a time, a rule-made storyboard, no render.
   ["speed", {}],
   // The model the draft's calls use (provider:model[@effort]); unset: the run's model at low reasoning.
@@ -234,6 +237,7 @@ export function makeOptionsFromFlags(flags = {}) {
     episode: flags.episode,
     choices: flags.choices,
     out: flags.out,
+    ...(flags.export != null ? { export: flags.export } : {}),
     speed: flags.speed,
     draftModel: flags["draft-model"],
     scriptModel: flags["script-model"],
@@ -290,6 +294,7 @@ export function validateMakeOptions(options = {}) {
   if (!MAKE_RENDERERS.includes(renderer)) throw new Error(`--renderer must be remotion or hyperframes; got ${options.renderer}`);
   const quality = String(options.quality ?? "draft").toLowerCase();
   if (!MAKE_QUALITIES.includes(quality)) throw new Error(`--quality must be draft or high; got ${options.quality}`);
+  if (options.export != null) exportPreset(options.export);
   if (options.aspect != null) resolveAspect(options.aspect, null);
   if (options.duration != null) resolveDuration({ duration: options.duration }, {});
   if (options.density != null && !(options.density !== true && options.density !== "" && Number(options.density) >= 0 && Number(options.density) <= 1)) throw new Error(`--density must be a number from 0 to 1; got ${options.density}`);

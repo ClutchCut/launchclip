@@ -36,6 +36,7 @@ import { audioFeatureNeeds, pickAudioFeatures } from "@launchclip/core/audio-rea
 import { customModuleProblems } from "../kit/hyperframes/custom-module.mjs";
 import { LOOK_MEASURES } from "@launchclip/core/profiles.mjs";
 import { useProjectTemp } from "./render_temp.js";
+import { exportPath, exportPreset, writeExport } from "./export_preset.js";
 import { checkStorage, interruptedByStorage } from "./storage_check.js";
 import { buildTemporalEvidenceSchedule, validateTemporalEvidenceManifest } from "./cinematic_evidence.js";
 import { COMPILED_HYPERFRAMES, applySubjectFallback, cinematicMotionExpectations, resolveMusicMix, subjectFallbackLines, subjectMatteGate } from "./cinematic_check.js";
@@ -959,6 +960,8 @@ export async function runFinish(projectPath, options = {}, adapterOverrides = {}
     state: await readState(project),
     warnings: [...(styled.style?.warnings ?? []), ...candidateNotes],
     candidate,
+    // --export 2k (or story.format.export): a larger copy of the delivery video beside it (src/export_preset.js).
+    exportPreset: candidate || prototype || animatic ? null : exportPreset(options.export, story),
     style: styled.style,
     words: null,
     resolved: null,
@@ -1726,7 +1729,8 @@ const STAGES = [
     name: "master",
     async plan(ctx) {
       const chapters = deliveryChapters(ctx);
-      return { inputHash: hashValue({ raw: await fileHash(ctx.raw), target: LOUDNESS_TARGET, script: await fileHash(SCRIPT.master), chapters: chapters.length ? chapters : undefined }), outputs: [rel(ctx.project, ctx.out), ...(chapters.length ? [PATHS.chapters] : [])] };
+      const exported = ctx.exportPreset && !ctx.options.previewScene ? exportPath(ctx.out, ctx.exportPreset) : null;
+      return { inputHash: hashValue({ raw: await fileHash(ctx.raw), target: LOUDNESS_TARGET, script: await fileHash(SCRIPT.master), chapters: chapters.length ? chapters : undefined, export: exported ? ctx.exportPreset : undefined }), outputs: [rel(ctx.project, ctx.out), ...(chapters.length ? [PATHS.chapters] : []), ...(exported ? [rel(ctx.project, exported)] : [])] };
     },
     async run(ctx) {
       await mkdir(path.dirname(ctx.out), { recursive: true });
@@ -1739,7 +1743,9 @@ const STAGES = [
         await ctx.adapters.cutChapter(ctx.out, output, { start: ctx.chapter.start, end: ctx.chapter.end });
         ctx.chapter.output = chapterPath(ctx.chapter.id);
       }
-      return { ...details, ...(chapters ? { chapters } : {}), ...(ctx.chapter?.output ? { chapter: ctx.chapter } : {}) };
+      // The export preset's copy (src/export_preset.js), from the mastered file so it carries the loudness and chapters.
+      const exported = ctx.exportPreset && !ctx.options.previewScene ? await (ctx.adapters.writeExport ?? writeExport)(ctx.out, ctx.exportPreset, storyFormat(ctx.resolved)) : null;
+      return { ...details, ...(chapters ? { chapters } : {}), ...(ctx.chapter?.output ? { chapter: ctx.chapter } : {}), ...(exported ? { export: { ...exported, file: rel(ctx.project, exported.file) } } : {}) };
     },
     restore(ctx, details) {
       ctx.chapters = details.chapters ?? null;
