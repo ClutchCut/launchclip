@@ -90,6 +90,7 @@ function adapters(seen) {
     async hasAudio() { return true; },
     async master(input, output, target) { await touch(output, await readFile(input)); return { target: { integrated_lufs: target.lufs, true_peak_dbtp: target.tp }, output: { integrated_lufs: -14, true_peak_dbtp: -1.2 }, compliant: true }; },
     async buildEvidence() { seen.evidence += 1; return {}; },
+    async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
     async motion(video, out) { await touch(out, "{}"); return { quality: { ok: true, findings: [] } }; },
     async audio() { return { quality: { ok: true, findings: [] } }; },
     recordCandidate: (options) => recordCandidate({ ...options, extract: fakeExtract })

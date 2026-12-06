@@ -86,6 +86,8 @@ function storyMotionOf(motion) {
   if (typeof motion.feel === 'string') out.feel = motion.feel;
   if (motion.blur !== undefined) out.blur = motion.blur;
   if (motion.flow !== undefined) out.flow = motion.flow;
+  // A learned style's acting (story.motion.acting: profile, blink range, reaction lead) rides with its camera grammar.
+  if (motion.acting !== undefined) out.acting = motion.acting;
   return Object.keys(out).length ? out : null;
 }
 

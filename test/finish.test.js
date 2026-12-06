@@ -96,6 +96,7 @@ function fakeAdapters({ renderError } = {}) {
       await touch(path.join(project, PATHS.evidence), JSON.stringify({ schema_version: "launchclip.subscription-temporal-evidence.v1", entries: [] }));
       return { samples: 0, artifacts: 0, sheets: [] };
     },
+    async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
     async motion(video, out) {
       count("motion");
       await touch(out, "{}");
@@ -253,7 +254,8 @@ test("runFinish runs every stage, writes the resolved copy and report, then reus
     assert.equal(report.quality, "draft");
     assert.equal(report.voice, "test");
     assert.equal(report.final, path.join(project, "renders/draft.mp4"));
-    assert.deepEqual(Object.keys(report.gates), ["placeholders", "layout", "physics", "ghosting", "density", "variety", "tells", "holds", "states", "choreography", "captions", "loudness", "motion", "audio", "temporal_evidence", "direction", "acting", "coverage", "structure", "hook", "pace", "critic"]);
+    assert.deepEqual(Object.keys(report.gates), ["placeholders", "layout", "physics", "ghosting", "density", "variety", "tells", "holds", "states", "choreography", "captions", "loudness", "motion", "audio", "frame_faults", "temporal_evidence", "direction", "acting", "coverage", "structure", "hook", "pace", "critic"]);
+    assert.ok(existsSync(path.join(project, PATHS.shots)), "qa/shots.json is written from the resolved story");
     assert.equal(report.gates.placeholders.status, "passed");
     assert.equal(report.gates.direction.status, "passed");
     assert.equal(report.gates.coverage.status, "passed");

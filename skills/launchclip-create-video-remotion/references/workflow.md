@@ -1115,6 +1115,9 @@ After approval:
    −1 dBTP).
 2. Confirm the file exists and is non-empty.
 3. Probe its duration, dimensions, video codec, and audio presence.
+   Run `launchclip frame-faults <video> --project <project>` (black, white,
+   frozen and single-frame faults, planned events exempt;
+   `references/frame-faults.md`) and repair any fault before delivery.
 4. If a final render is visually different from the reviewed stills, repair,
    recheck, obtain fresh approval, and rerender.
 5. Return the project path, planning artifacts, QA result, and final media path.

@@ -16,7 +16,7 @@ import {iconNode, isIcon} from './icons.mjs';
 import {graphicSpec} from './graphic.mjs';
 import {SET_MEMBER_PARAM, memberFace, memberHeight, memberNodes, memberOf, memberOps, memberWidth} from './members.mjs';
 import {AT, RECT, r2, revealId, rt} from './catalog-i-base.mjs';
-import {beatGrid, fitBpm, flockOps, hashUnit, idleAmplitude, idleOps, shakeOps, waveOps} from './fluid-motion.mjs';
+import {beatGrid, fitBpm, flockOps, hashUnit, idleAmplitude, idleOps, kickShape, shakeOps, waveOps} from './fluid-motion.mjs';
 import {loopHome} from './loop.mjs';
 import {anchorOf} from './anchors.mjs';
 
@@ -148,7 +148,7 @@ function graphResolve(params, ctx) {
   const hubColor = color, ink = inkOn(b.colors, hubColor);
   b.requireContrast('hub/label', ink, hubColor, 'params.hub.label on its pill');
   const content = {variant: b.variant, title: tb.title, align: 'center', nodes, hub: {...hub, x: hx, y: hy, r: L.hubR, size: hubSize, pillW: hubPillW, pillH: hubPillH, color: hubColor, ink},
-    card: {width: L.cardW, height: L.cardH, icon: L.icon, labelSize: L.labelSize}, pulses, travel, buildAt, convergeAt, beat, bpm, idle: idleAmplitude(ctx?.grammar ?? null, b.unit),
+    card: {width: L.cardW, height: L.cardH, icon: L.icon, labelSize: L.labelSize}, pulses, travel, buildAt, convergeAt, beat, bpm, idle: idleAmplitude(ctx?.grammar ?? null, b.unit), ...(kickShape(ctx) ? {kick: kickShape(ctx)} : {}),
     buildEnd: rt(convergeAt + 0.6), fg: b.theme.foreground, panel: b.theme.panel, bg: b.theme.bg};
   return b.finish(content, {minTextPx: Math.min(hubSize, tb.title ? tb.title.size : Infinity)});
 }
@@ -237,7 +237,7 @@ function graphTimeline(model, ops) {
   // Camera: one slow push into the hub over the scene, and a shake on converge.
   set(ops, `${id}-cam`, start, {x: 0, y: 0, scaleX: 1, scaleY: 1});
   tw(ops, `${id}-cam`, c.buildAt, rt(settle - c.buildAt), 'power1.inOut', {scaleX: 1, scaleY: 1}, {scaleX: 1.05, scaleY: 1.05});
-  shakeOps(ops, `${id}-cam`, c.convergeAt, r2(14 * u));
+  shakeOps(ops, `${id}-cam`, c.convergeAt, r2(14 * u), c.kick);
   // Hub: pops in, breathes, its orbits turn; punches on converge.
   popOps(ops, `${id}-hub`, start, c.buildAt, {from: 0.3, duration: 0.55, ease: 'power3.out', fade: 0.2});
   tw(ops, `${id}-hub`, c.convergeAt, 0.5, 'power3.out', {scaleX: 1.2, scaleY: 1.2}, {scaleX: 1, scaleY: 1});

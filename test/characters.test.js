@@ -202,12 +202,12 @@ test('sets lay out every count in both orientations, inside the frame', () => {
 });
 
 test('acting profiles: named, validated on the story cast, carried to the actor; the default is today\'s feel', () => {
-  assert.deepEqual(ACTING_PROFILE_NAMES, ['default', 'calm', 'bouncy', 'nervous', 'lively']);
+  assert.deepEqual(ACTING_PROFILE_NAMES, ['default', 'calm', 'bouncy', 'nervous', 'lively', 'still']);
   assert.equal(actingProfile(undefined), ACTING_PROFILES.default);
   for (const value of Object.values(ACTING_PROFILES.default)) assert.equal(value, 1);
   // No profile stretches a pose change past the timing contract's window.
   for (const name of ACTING_PROFILE_NAMES) assert.ok(ACTING_PROFILES[name].pace > 0.5 && ACTING_PROFILES[name].pace <= 1, name);
-  assert.throws(() => actingProfile('wild'), /unknown acting profile "wild" \(profiles: default, calm, bouncy, nervous, lively\)/);
+  assert.throws(() => actingProfile('wild'), /unknown acting profile "wild" \(profiles: default, calm, bouncy, nervous, lively, still\)/);
   assert.match(storyCastErrors({characters: [{id: 'maya', acting: 'wild'}]}).join(), /acting must be one of default, calm, bouncy, nervous/);
   assert.deepEqual(storyCastErrors({characters: [{id: 'maya', acting: 'bouncy'}]}), []);
   const cast = resolveStoryCast({brand, cast: {characters: [{id: 'maya', acting: 'bouncy'}, {id: 'theo'}]}});

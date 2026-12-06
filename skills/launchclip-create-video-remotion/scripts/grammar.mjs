@@ -157,7 +157,37 @@ export const PARALLAX_DEPTHS = Object.freeze(['foreground', 'mid', 'background']
 const TOKEN_RANGE = Object.freeze({ travel: [0, 0.5], exitRatio: [0.4, 1], followThrough: [0, 0.3], heroDim: [0, 0.8] });
 const PARALLAX_RANGE = Object.freeze({ foreground: [1, 1.5], mid: [0.3, 1], background: [0, 1] });
 const within = (value, [min, max]) => typeof value === 'number' && value >= min && value <= max;
-const CAMERA_KEYS = ['style', 'drift', 'driftPeriod', 'breathe', 'whip', 'anticipation', 'moveBlur'];
+const CAMERA_KEYS = ['style', 'drift', 'driftPeriod', 'breathe', 'whip', 'anticipation', 'moveBlur', 'creep', 'glide', 'cut', 'kick', 'lens'];
+
+// Camera grammar a learned style (a kit, docs/LEARNED_STYLES_RFC.md §10.1)
+// sets on top of a preset's camera. Every key is optional; left out, the
+// camera moves exactly as before.
+//   drift   px of hand-held float (0 or "none": no float anywhere: the world
+//           camera's drift and breathing, the 3D worlds' sway, a feel's ambient float)
+//   creep   push-in during a held character shot, share of scale a frame (0.0015 = 0.15%)
+//   glide   {min, max} frames a camera move between plates takes; with it, a move's
+//           peak speed is capped (frames ≥ GLIDE_CAP × its distance in px at 720p)
+//   cut     {frame, zoom}: a reframe longer than this share of the frame, or a zoom
+//           change larger than this share, cuts instead of moving
+//   kick    {frames, roll}: an impact shake flips sign every frame and decays over
+//           `frames`, with `roll` degrees of roll (fluid-motion.mjs shakeOps)
+//   lens    {wide, medium, close}: background blur (px at 1080) behind a cast by shot size
+export const GLIDE_CAP = 0.075;
+export const LENS_SHOTS = Object.freeze(['wide', 'medium', 'close']);
+const isPair = (value, keys, [min, max]) => isObject(value) && Object.keys(value).every((key) => keys.includes(key)) && keys.some((key) => value[key] !== undefined) && Object.values(value).every((v) => within(v, [min, max]));
+
+/** Validation messages for the camera grammar keys a kit sets (drift, creep, glide, cut, kick, lens). */
+export function cameraGrammarErrors(camera, path = 'motion.grammar.camera') {
+  if (!isObject(camera)) return [];
+  const errors = [];
+  if (camera.drift !== undefined && camera.drift !== 'none' && !within(camera.drift, [0, 40])) errors.push(`${path}.drift must be px between 0 and 40, or "none"`);
+  if (camera.creep !== undefined && !within(camera.creep, [0, 0.01])) errors.push(`${path}.creep must be a push-in per frame between 0 and 0.01 (0.0015 = 0.15% a frame)`);
+  if (camera.glide !== undefined && !(isPair(camera.glide, ['min', 'max'], [1, 240]) && !(camera.glide.min > camera.glide.max))) errors.push(`${path}.glide must be {min, max} frames between 1 and 240, min ≤ max`);
+  if (camera.cut !== undefined && !isPair(camera.cut, ['frame', 'zoom'], [0.05, 4])) errors.push(`${path}.cut must be {frame?, zoom?}: shares between 0.05 and 4 (0.5 = half a frame, 0.4 = 40% zoom)`);
+  if (camera.kick !== undefined && !(isObject(camera.kick) && Number.isInteger(camera.kick.frames) && within(camera.kick.frames, [3, 9]) && (camera.kick.roll === undefined || within(camera.kick.roll, [0, 6])) && Object.keys(camera.kick).every((key) => ['frames', 'roll'].includes(key)))) errors.push(`${path}.kick must be {frames: 3–9 (an impact shake is over in 0.3 s, motion-check.mjs), roll?: 0–6 degrees}`);
+  if (camera.lens !== undefined && !isPair(camera.lens, LENS_SHOTS, [0, 40])) errors.push(`${path}.lens must be {wide?, medium?, close?}: background blur px (at 1080) between 0 and 40`);
+  return errors;
+}
 
 /**
  * Validation messages for story.motion.grammar (empty = valid): a preset name
@@ -194,6 +224,7 @@ export function grammarErrors(value, path = 'motion.grammar') {
       for (const key of Object.keys(value.camera)) if (!CAMERA_KEYS.includes(key)) errors.push(`${path}.camera.${key} is not supported (allowed: ${CAMERA_KEYS.join(', ')})`);
       const blur = value.camera.moveBlur;
       if (blur !== undefined && !(typeof blur === 'number' && blur >= 0 && blur <= 1)) errors.push(`${path}.camera.moveBlur must be a strength between 0 and 1`);
+      errors.push(...cameraGrammarErrors(value.camera, `${path}.camera`));
     }
   }
   for (const [key, range] of Object.entries(TOKEN_RANGE)) if (value[key] !== undefined && !within(value[key], range)) errors.push(`${path}.${key} must be between ${range[0]} and ${range[1]}`);
@@ -241,11 +272,25 @@ export function resolveGrammar(story) {
     heroDim: own.heroDim ?? preset.heroDim,
     stagger: own.stagger ?? preset.stagger,
     defaultTransition: { cuts: { ...preset.defaultTransition.cuts }, world: { ...preset.defaultTransition.world }, ...(feel.defaultTransition ?? {}), ...(own.defaultTransition ?? {}) },
-    camera: { ...preset.camera, ...(feel.camera ?? {}), ...(own.camera ?? {}) },
+    camera: noneDrift({ ...preset.camera, ...(feel.camera ?? {}), ...(own.camera ?? {}) }),
     ambient: own.ambient ?? feel.ambient ?? preset.ambient,
     panelEnter: preset.panelEnter ?? PANEL_ENTER,
     hold: feel.hold ? { ...feel.hold } : preset.hold ? { ...preset.hold } : null
   };
+}
+
+// "none" is a kit's way to write no float: 0 px.
+const noneDrift = (camera) => (camera.drift === 'none' ? { ...camera, drift: 0 } : camera);
+
+/**
+ * How much hand-held float the grammar keeps, as a share of its base preset's
+ * drift: 1 for every preset (today's float), 0 for a kit with no drift. The 3D
+ * worlds scale their camera sway by it.
+ */
+export function driftShare(grammar) {
+  const base = GRAMMARS[grammar?.base]?.camera.drift ?? EDITORIAL.camera.drift;
+  const drift = Number(grammar?.camera?.drift ?? base);
+  return Number.isFinite(drift) ? round(Math.max(0, drift) / base, 4) : 1;
 }
 
 /** True when the grammar moves exactly like editorial (every mapping is the identity). */
@@ -340,6 +385,23 @@ export function grammarTravel(grammar, seconds, distance, reference, { min = TRA
   const power = grammar?.travel ?? 0;
   if (!power || !(distance > 0) || !(reference > 0)) return seconds;
   return round(seconds * Math.min(max, Math.max(min, (distance / reference) ** power)), 4);
+}
+
+/**
+ * A camera move between plates under the kit's camera grammar (camera.glide,
+ * camera.cut). px: its travel in screen px; zoom: the larger zoom over the
+ * smaller (1 = none); short: the canvas's short side. → {seconds, cut}: a cut
+ * (one frame) when the reframe passes camera.cut, else the move held to
+ * glide.min–max frames and to the peak-speed cap. Without either key the
+ * seconds come back unchanged.
+ */
+export function grammarGlide(grammar, seconds, { px = 0, zoom = 1, short, fps = 30 }) {
+  const { glide, cut } = grammar?.camera ?? {};
+  if (cut && ((cut.frame !== undefined && px > cut.frame * short) || (cut.zoom !== undefined && zoom - 1 > cut.zoom))) return { seconds: round(1 / fps, 6), cut: true };
+  if (!glide) return { seconds, cut: false };
+  let frames = Math.min(glide.max ?? Infinity, Math.max(glide.min ?? 0, seconds * fps));
+  frames = Math.max(frames, GLIDE_CAP * px * (720 / short));
+  return { seconds: round(frames / fps, 6), cut: false };
 }
 
 /** Seconds a child at `depth` levels below its parent trails it (0 for editorial). */
