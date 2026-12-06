@@ -122,6 +122,7 @@ main.gallery { padding: 8px 20px 80px; max-width: 1760px; margin: 0 auto; }
 .grid.big.tall { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .grid.rows { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 8px; }
+.grid .section-head { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; }
 
 .tile { display: flex; flex-direction: column; min-width: 0; padding: 0; text-align: left; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; transition: border-color 0.15s, translate 0.15s; }
 .tile:hover { border-color: #3d4353; translate: 0 -1px; }

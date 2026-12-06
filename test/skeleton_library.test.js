@@ -155,6 +155,16 @@ test("the structure gate reads STORY.json's beats (else SCRIPT.json's) and the t
     // --prototype judges the opening only; an unknown skeleton fails.
     assert.deepEqual(Object.keys((await structureGate({ project, story: built, words, prototype: true })).checks), ["first_frame"]);
     assert.equal((await structureGate({ project, story: { ...built, skeleton: { id: "kazoo" } } })).status, "failed");
+    // A saved format card's id is accepted: its beats replace the library's skeleton.
+    const home = process.env.LAUNCHCLIP_HOME;
+    process.env.LAUNCHCLIP_HOME = path.join(project, "home");
+    try {
+      await mkdir(path.join(project, "home", "formats", "kazoo-card"), { recursive: true });
+      await writeFile(path.join(project, "home", "formats", "kazoo-card", "card.json"), "{}");
+      assert.doesNotMatch((await structureGate({ project, story: { ...built, skeleton: { id: "kazoo-card" } }, words, duration: 30 })).findings.join(), /not in the skeleton library/);
+    } finally {
+      if (home === undefined) delete process.env.LAUNCHCLIP_HOME; else process.env.LAUNCHCLIP_HOME = home;
+    }
     // On no library skeleton, a story receipt still needs its share beat.
     const plain = story([scene("s1", "count-up", 0, 30)]);
     assert.match((await structureGate({ project, story: plain, words })).findings.join(), /share_beat: no share beat/);

@@ -14,6 +14,7 @@ import { SCRIPT_SKELETONS } from "@launchclip/core/script-formats.mjs";
 import { readProjectScript } from "./publish_manifest.js";
 import { chooseEditingStyle } from "./editing_style.js";
 import { pinnedHome } from "./state_dirs.js";
+import { formatsDir } from "./format_card.js";
 
 /** Where skeletons are read from, in override order: the user's, then the project's. */
 export function skeletonDirs({ project = null, home = os.homedir(), env = process.env } = {}) {
@@ -46,7 +47,8 @@ export function loadSkeletonLibrary(options = {}) {
 export async function structureGate({ project, story, words = [], prototype = false, duration = null, video = null, pixels = openingPixels }) {
   const id = story?.skeleton?.id;
   const skeleton = id ? skeletonById(id, loadSkeletonLibrary({ project }).skeletons) : null;
-  if (id && !skeleton) return { status: "failed", checks: {}, findings: [`skeleton ${id} is not in the skeleton library (launchclip skeletons list)`] };
+  // A saved format card's beats replace the library's skeleton, so its id gets the short-video rules only.
+  if (id && !skeleton && !existsSync(path.join(formatsDir(), String(id).toLowerCase(), "card.json"))) return { status: "failed", checks: {}, findings: [`skeleton ${id} is not in the skeleton library (launchclip skeletons list)`] };
   const storyReceipt = await readJson(path.join(project, "STORY.json"));
   // SCRIPT.json (make) or SCRIPT.md's Titles section (the agent path): the packaging check runs on both.
   const script = await readProjectScript(project);
