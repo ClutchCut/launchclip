@@ -53,6 +53,9 @@ export const CAMERA_PARITY = Object.freeze([
   // drift at rest, inside both kicks, mid whip-pan and through the dot wipe
   // (cover, full cover before the swap, reveal). Measured 0.980–0.996.
   {id: 'kinetic-feel-9x16', threshold: 0.97, times: [1.0, 2.0, 2.1, 4.1, 6.2, 8.1, 8.2, 8.4, 11.0]},
+  // A learned style's camera grammar (grammar.mjs camera: drift "none", glide, cut): at rest with no
+  // float, mid-glide on the capped pan, either side of the cut down and the cut into the gauge, mid-orbit.
+  {id: 'camera-grammar-9x16', threshold: 0.97, times: [1.2, 3.7, 9.0, 9.2, 15.4, 15.6, 21.4]},
   // Light and camera transitions (kit/core/light-sweep.mjs, transitions.mjs):
   // through the light-sweep (streaks over the veiled outgoing scene, the cut,
   // the incoming one rising) and the push-blur (smeared push, the cut, the

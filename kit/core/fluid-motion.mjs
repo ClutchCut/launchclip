@@ -111,13 +111,37 @@ export function waveOps(ops, members, at, amp, {span = 0.35} = {}) {
  * time and end at rest, 0.06 s each; no step goes further than the one before.
  */
 export const SHAKE_STEPS = Object.freeze([[1, -0.6], [-0.5, 0.35], [0.25, -0.15], [0, 0]]);
-export function shakeOps(ops, target, at, amp) {
+export function shakeOps(ops, target, at, amp, kick = null) {
+  if (kick) return kickOps(ops, target, at, amp, kick);
   let prev = {x: 0, y: 0}, t = at;
   for (const [kx, ky] of SHAKE_STEPS) {
     const next = {x: r2(amp * kx), y: r2(amp * ky)};
     tw(ops, target, rt(t), 0.06, 'power1.inOut', prev, next);
     prev = next; t += 0.06;
   }
+}
+
+/**
+ * A kit's impact shake (grammar camera.kick, docs/LEARNED_STYLES_RFC.md
+ * §10.1): one step a frame, flipping sign every frame and decaying
+ * linearly to rest over kick.frames, with kick.roll degrees of roll on the
+ * same decay. kick: {frames, roll?, fps}.
+ */
+export function kickOps(ops, target, at, amp, {frames, roll = 0, fps = 30}) {
+  const step = 1 / fps;
+  let prev = {x: 0, y: 0, ...(roll ? {rotation: 0} : {})}, t = at;
+  for (let k = 0; k < frames; k++) {
+    const left = k === frames - 1 ? 0 : (k % 2 ? -1 : 1) * (1 - k / (frames - 1));
+    const next = {x: r2(amp * left) + 0, y: r2(-0.6 * amp * left) + 0, ...(roll ? {rotation: r2(roll * left) + 0} : {})};
+    tw(ops, target, rt(t), rt(step), 'power1.inOut', prev, next);
+    prev = next; t += step;
+  }
+}
+
+/** The kit's kick shape for a module (ctx.grammar.camera.kick with the story's fps), or null: today's shake. */
+export function kickShape(ctx) {
+  const kick = ctx?.grammar?.camera?.kick;
+  return kick ? {frames: kick.frames, roll: kick.roll ?? 0, fps: Number(ctx?.format?.fps) || 30} : null;
 }
 
 /** The beat grid (RFC §8): {beat (s), snap(t) → the first beat at or after t, counted from `origin`}. */

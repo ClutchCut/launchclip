@@ -5,7 +5,7 @@ import {fitText, r2, rt, textWidth} from './catalog-b-base.mjs';
 import {abs, el, hex2, set, tw} from './catalog-b-view.mjs';
 import {CARD_PARAMS, cardTiming, column, createCardBase, flow, flowText, iconParam, pick, pop, rise, solidFill, spread, tintBehind} from './catalog-g-base.mjs';
 import {iconNode} from './icons.mjs';
-import {beatGrid, driftOps, idleAmplitude, idleOps, shakeOps} from './fluid-motion.mjs';
+import {beatGrid, driftOps, idleAmplitude, idleOps, kickShape, shakeOps} from './fluid-motion.mjs';
 import {loopHome} from './loop.mjs';
 
 const hidden = {opacity: 0};
@@ -166,7 +166,7 @@ function resolveCompare(params, ctx) {
   if (fresh) {
     const R = b.model.rect;
     // The frame relative to the box, for the halves' washes and the divider that cross the whole frame.
-    Object.assign(content, {frame: {x: r2(-R.x - box.x), y: r2(-R.y - box.y), width: b.canvas.width, height: b.canvas.height}, footage: ctx?.footage === true, idle: idleAmplitude(ctx?.grammar ?? null, b.unit)});
+    Object.assign(content, {frame: {x: r2(-R.x - box.x), y: r2(-R.y - box.y), width: b.canvas.width, height: b.canvas.height}, footage: ctx?.footage === true, idle: idleAmplitude(ctx?.grammar ?? null, b.unit), ...(kickShape(ctx) ? {kick: kickShape(ctx)} : {})});
   }
   const sizes = L.mode === 'table' ? [L.size, ...L.heads.map(h => h.size)] : L.mode === 'cards' ? [L.size] : L.mode === 'verdict' ? [L.size, L.head.size, L.stamp.size] : L.parts.flatMap(part => [part.size, part.head.size]);
   return b.finish(content, {minTextPx: Math.min(...sizes)});
@@ -381,7 +381,7 @@ const FREE_TIMELINES = {
     tw(ops, `${id}-vs`, at, 0.1, 'power1.out', {opacity: 0}, {opacity: 1});
     tw(ops, `${id}-vs`, at, 0.28, 'power3.in', {scaleX: 2.4, scaleY: 2.4}, {scaleX: 1, scaleY: 1});
     set(ops, `${id}-vs-shake`, start, {x: 0, y: 0, rotation: 0});
-    shakeOps(ops, `${id}-vs-shake`, rt(at + 0.28), r2(16 * unit));
+    shakeOps(ops, `${id}-vs-shake`, rt(at + 0.28), r2(16 * unit), c.kick);
     idleOps(ops, `${id}-vs-shake`, start, rt(at + 0.8), settle, {bob: c.idle.bob, tilt: c.idle.tilt}, loopHome(model));
     driftOps(ops, `${id}-vs-shake`, rt(at + 0.8), settle, {loop: loopHome(model)});
   },
@@ -399,7 +399,7 @@ const FREE_TIMELINES = {
     tw(ops, S, at, 0.1, 'power1.out', {opacity: 0}, {opacity: 1});
     tw(ops, S, at, 0.3, 'power3.in', {scaleX: 1.9, scaleY: 1.9, rotation: -12}, {scaleX: 1, scaleY: 1, rotation: -4});
     set(ops, `${S}-shake`, start, {x: 0, y: 0});
-    shakeOps(ops, `${S}-shake`, rt(at + 0.3), r2(14 * unit));
+    shakeOps(ops, `${S}-shake`, rt(at + 0.3), r2(14 * unit), c.kick);
     idleOps(ops, `${id}-side-0-idle`, start, rt(c.leftAt + 0.7), settle, {bob: c.idle.bob, tilt: r2(c.idle.tilt * 0.3)}, loopHome(model));
     driftOps(ops, `${id}-side-0-idle`, rt(c.leftAt + 0.7), settle, {loop: loopHome(model)});
     idleOps(ops, `${id}-pick-idle`, start, rt(at + 0.9), settle, {bob: c.idle.bob, tilt: r2(c.idle.tilt * 0.3)}, loopHome(model));

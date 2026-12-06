@@ -526,6 +526,21 @@ breathing-scale amplitude, the whip-pan ease). `overshoot` is the measured
 peak overshoot of the enter and emphasis eases; `stagger` multiplies every
 module's default stagger.
 
+A learned style's camera grammar (docs/LEARNED_STYLES_RFC.md §10.1) adds
+optional `camera` keys no preset sets, so a story without them moves as
+before: `drift` may be `"none"` (0: no world-camera drift or breathing, no
+3D-world sway, no floating feel camera); `creep` (push-in a frame on a held
+character shot), `glide` (`{min, max}` frames for a camera move between
+plates, with the peak-speed cap `GLIDE_CAP` frames a px at 720p), `cut`
+(`{frame, zoom}`: a bigger reframe cuts in one frame), `kick` (`{frames,
+roll}`: impact shakes flip every frame and decay, `kickOps`) and `lens`
+(`{wide, medium, close}`: blur px at 1080 on the set behind a cast). Acting
+rides beside it as `story.motion.acting` `{profile, blink, lead}`: an acting
+profile for every character (`still` has no idle life), a blink range in
+seconds (a blink then covers every expression change) and a reaction lead
+in frames for word-anchored cast cues. Both pass through a style pack's
+`motion`.
+
 Each grammar also sets five tokens, all overridable:
 
 | Grammar | `travel` | `exitRatio` | `followThrough` | `parallax` (foreground, mid, background) | `heroDim` |

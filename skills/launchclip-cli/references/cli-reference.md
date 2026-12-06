@@ -1846,6 +1846,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip layouts [--json]
   ```
 
+- `frame-faults`: Check any video for frame faults: black frames, white frames, frozen runs (no change for 12 frames or more) and pops (one frame unlike both its neighbours), each with its time and frame numbers. --project writes the project's qa/shots.json from its story (cuts, transitions, flashes, kicks, fades and holds it plans) and exempts those; --shots reads one already written. finish runs the same check as its frame_faults gate. Exits 1 when a fault is found.
+
+  ```text
+  launchclip frame-faults <video> [--project <dir> | --shots qa/shots.json] [--json] # black, white, frozen and single-frame pops in any video, planned events exempt
+  ```
+
 - `measure`: Measure a storyboard's pace from a fast silent render at a third of the size: still frames, longest still, camera moves, big changes and the render pace check, against its editing style's targets. Iterate with this; finish makes the video once. Exits 1 when it fails.
 
   ```text

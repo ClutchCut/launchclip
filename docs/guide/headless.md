@@ -376,8 +376,10 @@ pixels, so a host can show a problem before anyone pays for a render:
   failing check does not fail the run or change its status: it is reported
   (and warned about), because the render's gate would fail the same way.
 - `needs_render`: the gates that read the rendered video and so have not
-  run: `loudness`, `motion`, `audio`, `temporal_evidence`, `style` and
-  `critic`. Two parts of plan-time gates wait as well: the layout gate's
+  run: `loudness`, `motion`, `audio`, `frame_faults` (black, white, frozen
+  and single-frame faults, with the planned events in `qa/shots.json`
+  exempt; `launchclip frame-faults` runs it on any video), `temporal_evidence`,
+  `style` and `critic`. Two parts of plan-time gates wait as well: the layout gate's
   caption legibility (measured on frames) and the structure gate's check of
   the opening's pixels.
 

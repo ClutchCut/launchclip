@@ -43,6 +43,7 @@
 
 import { getEase, springEase } from './motion.mjs';
 import { resolveFeel } from './feel.mjs';
+import { resolveGrammar } from './grammar.mjs';
 import { captionEmphasis } from './captions.mjs';
 import { ZOOM } from './zooms.mjs';
 import { profileGeometry } from './layout-check.mjs';
@@ -360,7 +361,9 @@ export function feelPlan(story, { windows, camera = null, words = [] } = {}) {
   const duration = Number(story?.resolved?.duration ?? story.format.duration);
   const frames = Number(story?.resolved?.frames ?? Math.round(duration * fps));
   // World mode keeps its own drift (camera-world.mjs); kicks still apply.
-  const ambient = feel.ambient && !camera?.drift ? ambientWaves(feel.ambient, { width, height, duration }) : null;
+  // A kit's camera grammar with no drift (drift 0 or "none") turns the floating ambient off; a step camera holds still between snaps, so it stays.
+  const float = feel.ambient?.mode === 'step' || resolveGrammar(story).camera.drift > 0;
+  const ambient = feel.ambient && float && !camera?.drift ? ambientWaves(feel.ambient, { width, height, duration }) : null;
   const busy = feelBusy(story, windows, camera);
   const found = feelKicks(story, feel, { busy, words });
   const safe = feelSafeArea({ width, height });

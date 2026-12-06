@@ -49,6 +49,7 @@ export function animaticAdapters() {
       await touch(path.join(project, "qa/critic-sheets/overview-every-1.5s.jpg"), "strip");
       return { samples: shots.length, artifacts: entries.length, sheets: ["sheet-01.jpg"] };
     },
+    async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
     async motion(video, out) { await touch(out, "{}"); return { quality: { ok: true, findings: [] } }; },
     async audio() { return { quality: { ok: true, findings: [] } }; }
   };
