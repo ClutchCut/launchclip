@@ -192,12 +192,14 @@ export const CUE_LEVELS = Object.freeze({
   impact: 0.55, subdrop: 0.5, whoosh: 0.4, riser: 0.35, shimmer: 0.35, pop: 0.35, tick: 0.3, click: 0.3, keystroke: 0.3, "keystroke-space": 0.34, "keystroke-enter": 0.36,
   // The palette families (kit/core/sound/families.mjs).
   tally: 0.16, swipe: 0.35, slide: 0.35, snap: 0.32, thud: 0.45, chime: 0.3, ding: 0.3, ping: 0.28, glitch: 0.3, "tape-stop": 0.35, "page-turn": 0.35,
-  "pen-scribble": 0.3, "camera-shutter": 0.32, cash: 0.3, notification: 0.3, "error-buzz": 0.28, success: 0.32, boing: 0.32, sparkle: 0.28, footstep: 0.35, door: 0.4
+  "pen-scribble": 0.3, "camera-shutter": 0.32, cash: 0.3, notification: 0.3, "error-buzz": 0.28, success: 0.32, boing: 0.32, sparkle: 0.28, footstep: 0.35, door: 0.4,
+  creak: 0.32, water: 0.3, break: 0.45, crowd: 0.3, reaction: 0.35
 });
 export const CUE_DURATIONS = Object.freeze({
   whoosh: 0.62, impact: 1.3, riser: 1.4, tick: 0.14, pop: 0.2, shimmer: 1.6, subdrop: 1.8, click: 0.06, keystroke: 0.11, "keystroke-space": 0.16, "keystroke-enter": 0.15,
   tally: TALLY_LANDS_AT + 0.22, swipe: 0.3, slide: 0.5, snap: 0.16, thud: 0.5, chime: 1.6, ding: 1.3, ping: 0.8, glitch: 0.4, "tape-stop": 0.7, "page-turn": 0.6,
-  "pen-scribble": 0.9, "camera-shutter": 0.42, cash: 1.3, notification: 0.9, "error-buzz": 0.6, success: 1.4, boing: 0.8, sparkle: 1.2, footstep: 0.32, door: 1
+  "pen-scribble": 0.9, "camera-shutter": 0.42, cash: 1.3, notification: 0.9, "error-buzz": 0.6, success: 1.4, boing: 0.8, sparkle: 1.2, footstep: 0.32, door: 1,
+  creak: 1.2, water: 0.9, break: 1.4, crowd: 1.8, reaction: 0.8
 });
 const CUE_SPACING = 0.12;
 // Short, quiet cues (clicks, keys, ticks, pops) may repeat freely; a long,
@@ -243,6 +245,12 @@ const PALETTE_EVENT_CUES = [
   [/(^|-)(idea|chime|welcome)(-|$)/, "chime"],
   [/(^|-)(ding|bell)(-|$)/, "ding"],
   [/(^|-)ping(-|$)|sonar|locate/, "ping"],
+  // The synthesis families first: "door-creak" is a creak, not the door closing.
+  [/(^|-)(creak|creaks|groan|squeak|hinge)(-|$)/, "creak"],
+  [/(^|-)(splash|drip|bubble|bubbles|pour|gurgle|water)(-|$)/, "water"],
+  [/(^|-)(break|breaks|crack|shatter|smash)(-|$)/, "break"],
+  [/(^|-)(cheer|applause|crowd|audience|laugh|laughter)(-|$)/, "crowd"],
+  [/(^|-)(gasp|wow|ooh|aah|huh|uh-oh|reaction|surprise)(-|$)/, "reaction"],
   [/footstep|(^|-)walk(-|$)/, "footstep"],
   [/(^|-)(door|exit)(-|$)/, "door"]
 ];
@@ -416,7 +424,7 @@ async function checkDirecting(file, direct) {
 // fills its window.
 const PACE_EXEMPT = new Set(["keystroke", "keystroke-space", "keystroke-enter", "click"]);
 // Families that read as the same sound: bright noise and air sweeps; weight.
-const CUE_GROUPS = Object.freeze({ whoosh: "air", shimmer: "air", swipe: "air", slide: "air", sparkle: "air", riser: "air", impact: "weight", subdrop: "weight", thud: "weight" });
+const CUE_GROUPS = Object.freeze({ whoosh: "air", shimmer: "air", swipe: "air", slide: "air", sparkle: "air", riser: "air", impact: "weight", subdrop: "weight", thud: "weight", break: "weight" });
 // A group may not sound again within this many seconds (start to start).
 const GROUP_GAPS = Object.freeze({ air: 4, weight: 8 });
 // What a repeated cue becomes, in order of preference (the pick among the

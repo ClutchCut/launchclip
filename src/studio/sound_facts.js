@@ -255,7 +255,12 @@ export const FAMILY_CLAIMS = Object.freeze({
   boing: [tonal, short(1.2)],
   sparkle: [bright(0.5), ["is several small sounds", (s) => s.onsets >= 3 || s.notes >= 3, (s) => `${s.onsets} hit(s), ${s.notes} pitch(es)`], ["is light (nothing low)", (s) => s.low < 0.1, (s) => `${Math.round(s.low * 100)}% under 200 Hz`]],
   footstep: [short(0.4), fastAttack(25), ["is a dull knock (low to mid)", (s) => s.centroid_hz <= 1500, (s) => `centre ${s.centroid_hz} Hz`], oneHit],
-  door: [lowHeavy(0.25), fastAttack(40), ["has a body or a latch after the hit", (s) => s.active >= 0.25, (s) => `over in ${s.active.toFixed(2)} s`]]
+  door: [lowHeavy(0.25), fastAttack(40), ["has a body or a latch after the hit", (s) => s.active >= 0.25, (s) => `over in ${s.active.toFixed(2)} s`]],
+  creak: [["lasts (a rub, not a tap)", (s) => s.active >= 0.2, (s) => `sounds for ${s.active.toFixed(2)} s`], ["has no hard hit at the start", (s) => s.attack_ms >= 60, (s) => `hits full level in ${ms(s.attack_ms)}`]],
+  water: [["is bubbly, not noise", (s) => s.noisy < 0.05, (s) => `noise ${s.noisy}`], ["is not low", (s) => s.low < 0.2, (s) => `${Math.round(s.low * 100)}% of its energy is under 200 Hz`]],
+  break: [["is a crack and pieces (several hits)", (s) => s.onsets >= 2, (s) => `has ${s.onsets} hit`], ["lasts while the pieces settle", (s) => s.active >= 0.4, (s) => `over in ${s.active.toFixed(2)} s`]],
+  crowd: [["lasts like a crowd", (s) => s.active >= 0.8, (s) => `sounds for ${s.active.toFixed(2)} s`], ["sits where voices do", (s) => s.centroid_hz >= 300 && s.centroid_hz <= 1500, (s) => `centre ${s.centroid_hz} Hz`]],
+  reaction: [["sits where a voice does", (s) => s.centroid_hz >= 250 && s.centroid_hz <= 1200, (s) => `centre ${s.centroid_hz} Hz`], ["swells in (no hard hit)", (s) => s.attack_ms >= 60, (s) => `hits full level in ${ms(s.attack_ms)}`], short(1.6)]
 });
 
 /** Every sound of one kind shares these. */

@@ -48,3 +48,20 @@ test("every kit ffmpeg runs on one thread", async () => {
   assert.equal(args[args.indexOf("-filter_threads") + 1], "1");
   assert.equal(args[args.indexOf("-filter_complex_threads") + 1], "1");
 });
+
+const SYNTHESIS = ["creak", "water", "break", "crowd", "reaction"];
+
+test("the synthesis families: seeded and repeatable, varied in construction, in every palette", () => {
+  for (const id of ["default", "organic", "cinematic", "retro-8bit"]) {
+    for (const family of SYNTHESIS) {
+      const spec = (seed) => JSON.stringify(familySpec(family, palette(id), rng(`${seed}|${id}|${family}|1`)));
+      assert.equal(spec("a"), spec("a"), `${id}/${family} is deterministic`);
+      assert.equal(new Set(seeds.map(spec)).size, seeds.length, `${id}/${family}`);
+      const shapes = new Set(seeds.map((seed) => { const built = familySpec(family, palette(id), rng(`${seed}|${id}|${family}|1`)); return `${built.layers.length}|${built.master}`; }));
+      assert.ok(shapes.size >= 2, `${id}/${family}: ${shapes.size} construction(s)`);
+    }
+  }
+  // Each comes with its variants, in the neutral kit too.
+  const entries = kitVariants({ families: SYNTHESIS });
+  assert.deepEqual(SYNTHESIS.map((family) => entries.filter((entry) => entry.family === family).length), [3, 3, 3, 3, 3]);
+});
