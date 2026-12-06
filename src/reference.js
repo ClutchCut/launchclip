@@ -24,7 +24,7 @@ import { promisify } from "node:util";
 import { HOOK_KINDS, hookErrors } from "@launchclip/core/hook.mjs";
 import { measureReference } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
-import { HOOK_WORDS, formatNames, formatSettings } from "./format_card.js";
+import { HOOK_WORDS, cardReference, formatNames, formatSettings, promptCard } from "./format_card.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { discover } from "./scoring/discover.js";
 import { HIT_OUTLIER, mergeLibrary, withOutliers } from "./scoring/library.js";
@@ -491,7 +491,9 @@ async function autoReference(flags, io) {
     ready.push(...await readyBreakdowns(folder));
     for (const id of existsSync(folder) ? await readdir(folder) : []) if (existsSync(path.join(folder, id, "ANALYSE.md")) && !(await readJson(path.join(folder, id, BREAKDOWN_FILE))).analysis) waiting.push(path.join(folder, id));
   }
-  const doc = await resolveReference("auto", { prompt: String(flags.prompt ?? ""), dir: root });
+  const prompt = String(flags.prompt ?? "");
+  // A saved format card the prompt names already is a checked reference: build on it, not on a followed creator.
+  const doc = cardReference(promptCard(prompt, { env: io.env })) ?? await resolveReference("auto", { prompt, dir: root });
   const next = !doc && !waiting.length
     ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
     : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`

@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { promptSettings } from "../src/format_card.js";
 import { listFormats, runFormatCommand, saveFormat } from "../src/format_library.js";
-import { referenceRules } from "../src/reference.js";
+import { referenceRules, runReferenceCommand } from "../src/reference.js";
 import { yourFormatItems } from "../src/studio/catalogue.js";
 import { runMake } from "../src/make/index.js";
 import { PROMPT, assetsDir, fakeFinish, fakeInventory, fakeModel } from "./helpers/make_fakes.js";
@@ -64,6 +64,17 @@ test("a prompt naming a saved card pins its settings and carries its beats, as -
   assert.match(rules, /hook \(states the mistake\); point \(names the first cause\); payoff \(shows the fix working\)/);
   assert.match(rules, /Repeat: One object a point/);
   assert.doesNotMatch(rules, /Script strategy|Visuals:|SECRET/);
+});
+
+test("reference auto builds on the saved card a prompt names, with no creators followed", async (t) => {
+  const { root, folder, env, flags } = await setUp(t);
+  const { prompt } = await saveFormat(folder, flags, env);
+  await rm(path.join(root, "niches"), { recursive: true });
+  const auto = await runReferenceCommand("auto", null, { ...flags, prompt: `${prompt}why we get hiccups` }, { env });
+  assert.match(auto.next, /^Build on this reference/);
+  assert.equal(auto.reference.id, "pan-cook-123");
+  assert.equal(auto.reference.settings.pace, "fast");
+  assert.doesNotMatch(JSON.stringify(auto), /SECRET/);
 });
 
 test("make builds on a saved card's beats without the reference folder", async (t) => {
