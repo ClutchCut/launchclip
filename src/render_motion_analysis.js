@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { frameArgs, frameFilter } from "./frame_read.js";
 import { LOOK, lookAccumulator, lookFrameArgs, lookGrid, streamRawFrames } from "./render_look_analysis.js";
 
 const execFileAsync = promisify(execFile);
@@ -21,7 +22,7 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
   const fps = parseRate(video.avg_frame_rate || video.r_frame_rate);
   const diffResult = await run("ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-i", resolved,
-    "-vf", "scale=160:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-",
+    "-vf", `${frameFilter({ width: 160, height: -2, format: "gray" })},tblend=all_mode=difference,signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-`,
     "-an", "-f", "null", "-"
   ]);
   const sceneResult = await run("ffmpeg", [
@@ -47,32 +48,24 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
   // threshold means the same at any resolution and frame rate.
   const stillGrid = stillnessGrid(Number(video.width), Number(video.height));
   const still = stillnessAccumulator(stillGrid.width, stillGrid.height, STILLNESS.fps, options);
-  await readFrames("ffmpeg", [
-    "-hide_banner", "-loglevel", "error", "-i", resolved,
-    "-vf", `fps=${STILLNESS.fps},scale=${stillGrid.width}:${stillGrid.height},format=gray`,
-    "-an", "-f", "rawvideo", "pipe:1"
-  ], stillGrid.width * stillGrid.height, still.push);
+  await readFrames("ffmpeg", frameArgs(resolved, { fps: STILLNESS.fps, ...stillGrid, format: "gray" }), stillGrid.width * stillGrid.height, still.push);
   const flow = blockMotionAccumulator(grid.width, grid.height, flowFps, { ...options, cutTimes: cuts, velocityScale: grid.velocityScale });
-  await readFrames("ffmpeg", [
-    "-hide_banner", "-loglevel", "error", "-i", resolved,
-    "-vf", `fps=${flowFps},scale=${grid.width}:${grid.height}:flags=area,format=gray`,
-    "-an", "-f", "rawvideo", "pipe:1"
-  ], grid.width * grid.height, flow.push);
+  await readFrames("ffmpeg", frameArgs(resolved, { fps: flowFps, width: grid.width, height: grid.height, format: "gray" }), grid.width * grid.height, flow.push);
   // Zoom kicks are too quick for the 10 fps flow (a 0.12 s punch carries
   // edge blocks past its search radius) and a centred one has no shift for
   // phase correlation: a third pass reads every frame at 30 fps and fits a
   // scale about the centre (analyzeZoom).
   const zoomGrid = zoomDetectGrid(Number(video.width), Number(video.height));
   const zooms = zoomAccumulator(zoomGrid.width, zoomGrid.height, ZOOM_DETECT.fps, { cutTimes: cuts });
-  await readFrames("ffmpeg", [
-    "-hide_banner", "-loglevel", "error", "-i", resolved,
-    "-vf", `fps=${ZOOM_DETECT.fps},scale=${zoomGrid.width}:${zoomGrid.height}:flags=area,format=gray`,
-    "-an", "-f", "rawvideo", "pipe:1"
-  ], zoomGrid.width * zoomGrid.height, zooms.push);
+  // The same frames feed the slow camera track (CAMERA_TRACK): push-ins and drifts under a kick.
+  const track = cameraTrackAccumulator(zoomGrid.width, zoomGrid.height, ZOOM_DETECT.fps, { cutTimes: cuts });
+  await readFrames("ffmpeg", frameArgs(resolved, { fps: ZOOM_DETECT.fps, ...zoomGrid, format: "gray" }), zoomGrid.width * zoomGrid.height, (frame) => { zooms.push(frame); track.push(frame); });
   const opticalFlow = flow.finish();
-  const stillness = still.finish();
   const zoom = zooms.finish();
-  const camera = cameraMoves({ ...stillness, zoom_times: zoom.zoom_times }, opticalFlow);
+  const tracked = track.finish();
+  // A pair the camera track sees moving is not still, however soft the picture.
+  const stillness = still.finish(ZOOM_DETECT.fps === STILLNESS.fps ? tracked.moving : null);
+  const camera = cameraMoves({ ...stillness, zoom_times: zoom.zoom_times, track_moves: tracked.moves }, opticalFlow);
   // A fourth pass reads the look (src/render_look_analysis.js): sharpness,
   // light and mid-tones on a 360-px-short-side grid.
   const lookSize = lookGrid(Number(video.width), Number(video.height));
@@ -105,6 +98,9 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
       camera_moves_per_minute: camera.count == null ? null : rate(camera.count, duration),
       camera_move_events: camera.events,
       zoom_events: zoom.events,
+      camera_moving_share: tracked.moving_share,
+      camera_track_moves: tracked.moves,
+      camera_track: tracked.method,
       energy_per_second: stillness.energy_per_second,
       stillness: stillness.method,
       zoom: zoom.method
@@ -324,6 +320,9 @@ function blockSad(buffer, previousOffset, currentOffset, width, x, y, dx, dy, bl
 //     the last frame (an end card may hold)
 // bigChange: a pair whose mean change is over 12 grey levels is a hard change
 // (a cut, a whip, a slam); the short reels we rate highly land about 3 a second.
+// shiftPixels is whole grid px (about 30 px at 1080): the phase correlation
+// catches quick shifts only; slow drifts and push-ins come from the camera
+// track (CAMERA_TRACK), which also marks those pairs not still.
 export const STILLNESS = Object.freeze({ fps: 30, shortSide: 72, longSide: 128, threshold: 0.4, bigChange: 12, minSpanSeconds: 0.3, closingTailSeconds: 0.5, shiftEnergy: 3, shiftPixels: 2, shiftResidual: 1 });
 
 /** The stillness grid for a width × height video: 72×128 portrait, 128×72 landscape, 72×72 square. */
@@ -370,15 +369,16 @@ function stillnessAccumulator(width, height, fps, options = {}) {
     const residual = shiftedDifference(rawFrames, a, b, width, height, shift);
     if (residual <= change * Number(options.shiftResidual ?? STILLNESS.shiftResidual)) shifts.push(round(frame / fps, 4));
   };
-  return { push, finish: () => ({ ...stillnessFromEnergy(energy, fps, { threshold, minSpan }), shift_times: shifts, method }) };
+  return { push, finish: (moving = null) => ({ ...stillnessFromEnergy(energy, fps, { threshold, minSpan, moving }), shift_times: shifts, method: moving ? { ...method, camera_track: true } : method }) };
 }
 
 /**
  * Stillness from a per-pair energy series (mean |Δ| grey levels per pixel)
  * sampled at fps. Pair i spans frames i and i + 1.
  */
-export function stillnessFromEnergy(values, fps, { threshold = STILLNESS.threshold, minSpan = STILLNESS.minSpanSeconds, closingTail = STILLNESS.closingTailSeconds, bigChange = STILLNESS.bigChange } = {}) {
-  const energy = Array.from(values, Number);
+export function stillnessFromEnergy(values, fps, { threshold = STILLNESS.threshold, minSpan = STILLNESS.minSpanSeconds, closingTail = STILLNESS.closingTailSeconds, bigChange = STILLNESS.bigChange, moving = null } = {}) {
+  // moving: per pair, true where the camera track sees the camera move (a slow push-in under the threshold).
+  const energy = Array.from(values, (value, i) => (moving?.[i] ? Math.max(Number(value), threshold) : Number(value)));
   const n = energy.length;
   if (!n) return { still_share: null, longest_still_seconds: null, closing_hold_seconds: null, big_changes_per_second: null, still_spans: [], energy_per_second: [] };
   const runs = [];
@@ -467,6 +467,8 @@ export function globalMotion(moving, tracked, width, height) {
 // presenter layer still counts (the references zoom their illustration under
 // a fixed headline); a figure moving under a held title does not fit one
 // scale that well.
+// minScale makes this a kick detector: push-ins slower than about 0.4% a
+// frame are the camera track's (CAMERA_TRACK, analyzeCameraTrack).
 export const ZOOM_DETECT = Object.freeze({ fps: 30, shortSide: 144, block: 8, stride: 12, searchRadius: 4, texture: 6, residualPerPixel: 24, outlier: 1, residual: 0.6, minBlocks: 16, minShare: 0.5, minQuadrants: 3, window: 0.2, minScale: 0.025,
   verifyRadius: 10, verifyOutlier: 1.5, verifyResidual: 0.8, verifyShare: 0.45, farShare: 0.3 });
 
@@ -600,6 +602,144 @@ function zoomAccumulator(width, height, fps, options = {}) {
   return { push, finish };
 }
 
+// Camera tracking (docs/LEARNED_STYLES_RFC.md §4.3, §5.1): slow push-ins,
+// pull-outs, drifts and rolls that the kick detector (ZOOM_DETECT.minScale,
+// about 0.4% a frame over 0.2 s) and the stillness shift (STILLNESS.shiftPixels,
+// whole grid px, about 30 px at 1080) cannot see. Every frame on the zoom grid
+// is compared with the frame `baseline` frames before it: a sub-pixel
+// Lucas–Kanade translation per tile of a 3×3 grid, placed at the tile's
+// gradient-weighted centre, then one similarity (shift, zoom, roll) fitted to
+// the tiles (fitSimilarity). A window moves when its zoom, shift or roll rate
+// a frame clears the floors below; the floors sit over a still's grain and
+// encoding noise and under a 0.15%-a-frame push-in (src/style_calibrate.js).
+// Each window is credited to the frame pair at its centre.
+export const CAMERA_TRACK = Object.freeze({ baseline: 6, tiles: 3, iterations: 6, minTexture: 1, maxResidual: 6, minTiles: 6, outlier: 0.5,
+  zoomRate: 0.0005, shiftRate: 0.3, rollRate: 0.02, minSeconds: 0.3 });
+
+/**
+ * Camera track of raw grey frames (width × height bytes each, sampled at
+ * fps). → {moving_share, tracked_share, moves: [{start, end, kind, rate}],
+ * moving (per frame pair: true, false or null when untracked), method}
+ * (rate: % zoom a frame for push-in and pull-out, px a frame at 1080 for a
+ * pan, degrees a frame for a roll).
+ */
+export function analyzeCameraTrack(rawFrames, width, height, fps = ZOOM_DETECT.fps, options = {}) {
+  return accumulate(rawFrames, width * height, cameraTrackAccumulator(width, height, fps, options));
+}
+
+function cameraTrackAccumulator(width, height, fps, options = {}) {
+  const C = { ...CAMERA_TRACK, ...(options.track ?? {}) };
+  const B = C.baseline, frameSize = width * height;
+  const ring = frameRing(frameSize, B + 1), buffer = ring.buffer;
+  const cutTimes = options.cutTimes ?? [];
+  const toHd = 1080 / Math.min(width, height);
+  const windows = []; // by the window's last frame
+  const tileW = Math.floor(width / C.tiles), tileH = Math.floor(height / C.tiles), margin = 3;
+  const push = (data) => {
+    const frame = ring.push(data);
+    if (frame < B) return;
+    const from = (frame - B) / fps, to = frame / fps;
+    if (cutTimes.some((time) => time > from - 0.5 / fps && time <= to + 0.5 / fps)) { windows[frame] = null; return; }
+    const a = ring.offset(frame - B), b = ring.offset(frame);
+    const tiles = [];
+    for (let ty = 0; ty < C.tiles; ty += 1) for (let tx = 0; tx < C.tiles; tx += 1) {
+      const fit = tileShift(buffer, a, b, width, height, tx * tileW + margin, ty * tileH + margin, tileW - 2 * margin, tileH - 2 * margin, C);
+      if (fit) tiles.push(fit);
+    }
+    if (tiles.length < C.minTiles) { windows[frame] = null; return; }
+    const fit = fitSimilarity(tiles, width / 2, height / 2, C.outlier, C.minTiles);
+    // A figure moving across held tiles fits no one camera: untracked, not a move.
+    const t = fit.scale * Math.cos(fit.angle) - 1, r = fit.scale * Math.sin(fit.angle), cx = width / 2, cy = height / 2;
+    const inliers = tiles.filter((m) => Math.hypot(m.dx - fit.tx - t * (m.x - cx) + r * (m.y - cy), m.dy - fit.ty - r * (m.x - cx) - t * (m.y - cy)) <= C.outlier).length;
+    if (inliers < C.minTiles) { windows[frame] = null; return; }
+    windows[frame] = { zoom: Math.log(fit.scale) / B, shift: Math.hypot(fit.tx, fit.ty) * toHd / B, roll: Math.abs(fit.angle * 180 / Math.PI) / B, dx: fit.tx, dy: fit.ty };
+  };
+  const finish = () => {
+    const pairs = Math.max(0, windows.length - 1);
+    const moving = Array.from({ length: pairs }, () => null);
+    const rates = Array.from({ length: pairs }, () => null);
+    const centre = Math.floor(B / 2);
+    for (let p = 0; p < pairs; p += 1) {
+      // The window centred on pair p ends at frame p + B − centre; the ends take the nearest window.
+      const end = Math.min(windows.length - 1, Math.max(B, p + B - centre));
+      const w = windows[end];
+      if (!w) continue;
+      rates[p] = w;
+      moving[p] = Math.abs(w.zoom) >= C.zoomRate || w.shift >= C.shiftRate || w.roll >= C.rollRate;
+    }
+    const tracked = moving.filter((value) => value !== null);
+    const moves = [];
+    let start = -1;
+    for (let p = 0; p <= pairs; p += 1) {
+      if (p < pairs && moving[p]) { if (start < 0) start = p; continue; }
+      if (start < 0) continue;
+      if ((p - start) / fps >= C.minSeconds - 1e-9) moves.push(describeMove(rates.slice(start, p), start, p, fps, C));
+      start = -1;
+    }
+    return {
+      moving_share: tracked.length ? round(tracked.filter(Boolean).length / tracked.length, 4) : null,
+      tracked_share: pairs ? round(tracked.length / pairs, 4) : null,
+      moves,
+      moving,
+      method: { method: "tile-similarity", subpixel: "lucas-kanade", sample_fps: fps, grid: { width, height }, tiles: C.tiles, baseline_frames: B, floors: { zoom_per_frame: C.zoomRate, shift_px_per_frame_at_1080: C.shiftRate, roll_degrees_per_frame: C.rollRate } }
+    };
+  };
+  return { push, finish };
+}
+
+// A run of moving pairs → {start, end, kind, rate}: zoom when its median zoom
+// rate clears the floor, then roll, else a pan with its direction of travel.
+function describeMove(rates, first, last, fps, C) {
+  const med = (key) => median(rates.map((r) => r[key]));
+  const zoom = med("zoom"), roll = med("roll"), shift = med("shift");
+  const span = { start: round(first / fps, 3), end: round(last / fps, 3) };
+  if (Math.abs(zoom) >= C.zoomRate) return { ...span, kind: zoom > 0 ? "push-in" : "pull-out", rate: round(100 * Math.expm1(Math.abs(zoom)), 4), units: "% a frame" };
+  if (roll >= C.rollRate) return { ...span, kind: "roll", rate: round(roll, 4), units: "degrees a frame" };
+  const dx = med("dx"), dy = med("dy");
+  return { ...span, kind: "pan", direction: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"), rate: round(shift, 4), units: "px a frame at 1080" };
+}
+
+// Sub-pixel translation of one tile (x0, y0, w × h) from frame a to frame b:
+// Lucas–Kanade with b resampled bilinearly, iterated to convergence.
+// → {x, y, dx, dy} at the tile's gradient-weighted centre, or null when the
+// tile is flat or the match leaves more than maxResidual grey levels.
+function tileShift(buffer, a, b, width, height, x0, y0, w, h, C) {
+  let gxx = 0, gxy = 0, gyy = 0, cx = 0, cy = 0;
+  const n = w * h, ix = new Float32Array(n), iy = new Float32Array(n);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const p = a + (y0 + y) * width + x0 + x;
+    const gx = (buffer[p + 1] - buffer[p - 1]) / 2, gy = (buffer[p + width] - buffer[p - width]) / 2;
+    ix[y * w + x] = gx; iy[y * w + x] = gy;
+    gxx += gx * gx; gxy += gx * gy; gyy += gy * gy;
+    const e = gx * gx + gy * gy; cx += e * x; cy += e * y;
+  }
+  const energy = gxx + gyy;
+  const det = gxx * gyy - gxy * gxy;
+  // Both directions must carry texture: the smaller eigenvalue, per pixel.
+  const minEig = (energy - Math.sqrt((gxx - gyy) ** 2 + 4 * gxy * gxy)) / 2;
+  if (!(det > 0) || minEig / n < C.minTexture) return null;
+  let dx = 0, dy = 0, residual = Infinity;
+  for (let it = 0; it < C.iterations; it += 1) {
+    let bx = 0, by = 0, err = 0;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const sx = x0 + x + dx, sy = y0 + y + dy;
+      const fx = Math.floor(sx), fy = Math.floor(sy);
+      if (fx < 0 || fy < 0 || fx + 1 >= width || fy + 1 >= height) return null;
+      const u = sx - fx, v = sy - fy, q = b + fy * width + fx;
+      const value = (buffer[q] * (1 - u) + buffer[q + 1] * u) * (1 - v) + (buffer[q + width] * (1 - u) + buffer[q + width + 1] * u) * v;
+      const e = value - buffer[a + (y0 + y) * width + x0 + x];
+      bx += ix[y * w + x] * e; by += iy[y * w + x] * e; err += Math.abs(e);
+    }
+    residual = err / n;
+    const sx = -(gyy * bx - gxy * by) / det, sy = -(gxx * by - gxy * bx) / det;
+    dx += sx; dy += sy;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) return null;
+    if (Math.hypot(sx, sy) < 0.002) break;
+  }
+  if (residual > C.maxResidual) return null;
+  return { x: x0 + cx / energy, y: y0 + cy / energy, dx, dy };
+}
+
 /**
  * The scale about the centre between two frames (offsets a, b), or null when
  * no single shift-plus-scale explains at least verifyShare of the textured
@@ -631,21 +771,23 @@ function verifyZoom(buffer, width, height, a, b, Z) {
 /**
  * Camera moves: whole-frame shifts from phase correlation on the stillness
  * grid, pans or zooms from the optical flow and zooms from the 30 fps scale
- * fit (stillness.zoom_times, analyzeZoom), merged into events that are at
- * least 0.25 s apart. → {count, events: [{at, kind}]}
+ * fit (stillness.zoom_times, analyzeZoom) and slow moves from the camera
+ * track (stillness.track_moves, analyzeCameraTrack, each spanning its run),
+ * merged into events that are at least 0.25 s apart. → {count, events: [{at, kind}]}
  */
 export function cameraMoves(stillness, flow, mergeSeconds = 0.25) {
-  if (stillness?.still_share == null && !(flow?.samples ?? []).length && !(stillness?.zoom_times ?? []).length) return { count: null, events: [] };
+  if (stillness?.still_share == null && !(flow?.samples ?? []).length && !(stillness?.zoom_times ?? []).length && !(stillness?.track_moves ?? []).length) return { count: null, events: [] };
   const raw = [
     ...(stillness?.shift_times ?? []).map((at) => ({ at: Number(at), kind: "shift" })),
     ...(stillness?.zoom_times ?? []).map((at) => ({ at: Number(at), kind: "zoom" })),
+    ...(stillness?.track_moves ?? []).map((move) => ({ at: Number(move.start), until: Number(move.end), kind: move.kind })),
     ...(flow?.samples ?? []).filter((sample) => sample.camera).map((sample) => ({ at: Number(sample.at_seconds), kind: sample.camera.kind }))
   ].filter((entry) => Number.isFinite(entry.at)).sort((a, b) => a.at - b.at);
   const events = [];
   for (const entry of raw) {
     const last = events.at(-1);
-    if (last && entry.at - last.until <= mergeSeconds) { last.until = entry.at; if (entry.kind === "zoom") last.kind = "zoom"; continue; }
-    events.push({ at: entry.at, until: entry.at, kind: entry.kind });
+    if (last && entry.at - last.until <= mergeSeconds) { last.until = Math.max(last.until, entry.until ?? entry.at); if (entry.kind === "zoom") last.kind = "zoom"; continue; }
+    events.push({ at: entry.at, until: entry.until ?? entry.at, kind: entry.kind });
   }
   return { count: events.length, events: events.map((entry) => ({ at: round(entry.at, 3), kind: entry.kind })) };
 }
@@ -1227,7 +1369,8 @@ export const TRANSITION_CLASSIFY = Object.freeze({
   progressBefore: 0.3, progressAfter: 0.7, tightenLow: 0.12, tightenHigh: 0.88,
   cutSpan: 0.25, // a hard cut whose span is under this is a cut
   dip: Object.freeze({ flatStd: 8, dark: 45, light: 210, cover: 1.2 }), // cover: a middle frame this far (÷ the A–B change) from both pictures
-  flash: Object.freeze({ minSpan: 0.15, peak: 170, lift: 50 }),
+  // A 4-frame flash (0.133 s) spans 0.1 s or more; a flat white frame held under maxDip s is a flash, not a dip.
+  flash: Object.freeze({ minSpan: 0.1, maxDip: 0.17, peak: 170, lift: 50 }),
   iris: Object.freeze({ correlation: 0.55, residual: 0.35 }),
   edge: Object.freeze({ positions: 33, residual: 0.35, vsBlend: 0.6, rise: 0.8, travel: 0.3, moveBeat: 0.2 }),
   spin: Object.freeze({ degrees: 25, net: 0.7 }),
@@ -1448,7 +1591,7 @@ function classifySpan(frames, W, H, fps, { s, e, a, b, half }, T, dist) {
   // frame's noise), so sparks and streaks over the cover do not count.
   for (const t of middle) {
     const m = frameMedian(frames[t]);
-    if (robustSpread(frames[t]) < T.dip.flatStd && (m < T.dip.dark || m > T.dip.light)) return { kind: 'dip', via: m < T.dip.dark ? 'black' : 'white' };
+    if (robustSpread(frames[t]) < T.dip.flatStd && (m < T.dip.dark || m > T.dip.light)) return m > T.dip.light && seconds < T.flash.maxDip ? { kind: 'flash' } : { kind: 'dip', via: m < T.dip.dark ? 'black' : 'white' };
   }
   if (seconds >= T.flash.minSpan && middle.length) {
     const peak = Math.max(...middle.map((t) => frameMean(frames[t])));
@@ -1624,8 +1767,8 @@ function spanMotion(frames, W, H, s, e) {
   return { net, path, direction, logScale, netLogScale, rotation, netRotation };
 }
 
-// Least squares d = t + a·(p − c) + b·perp(p − c), outliers over 2 px dropped once.
-function fitSimilarity(matches, cx, cy) {
+// Least squares d = t + a·(p − c) + b·perp(p − c), outliers over `outlier` px dropped once.
+function fitSimilarity(matches, cx, cy, outlier = 2, minKept = 6) {
   const solve = (list) => {
     const n = list.length;
     let mx = 0, my = 0, mdx = 0, mdy = 0;
@@ -1640,8 +1783,8 @@ function fitSimilarity(matches, cx, cy) {
     return { a, b, tx: mdx - a * mx + b * my, ty: mdy - b * mx - a * my };
   };
   let fit = solve(matches);
-  const kept = matches.filter((m) => { const x = m.x - cx, y = m.y - cy; return Math.hypot(m.dx - fit.tx - fit.a * x + fit.b * y, m.dy - fit.ty - fit.b * x - fit.a * y) <= 2; });
-  if (kept.length >= 6) fit = solve(kept);
+  const kept = matches.filter((m) => { const x = m.x - cx, y = m.y - cy; return Math.hypot(m.dx - fit.tx - fit.a * x + fit.b * y, m.dy - fit.ty - fit.b * x - fit.a * y) <= outlier; });
+  if (kept.length >= minKept) fit = solve(kept);
   return { tx: fit.tx, ty: fit.ty, scale: Math.hypot(1 + fit.a, fit.b), angle: Math.atan2(fit.b, 1 + fit.a) };
 }
 
@@ -1665,7 +1808,7 @@ export async function analyzeTransitionsFile(videoPath, options = {}, adapters =
   const cropLong = Math.min(Math.max(vw, vh), T.crop.longSide);
   const sw = vw >= vh ? cropLong : even(cropLong * vw / vh), sh = vw >= vh ? even(cropLong * vh / vw) : cropLong;
   const sampleRate = Number.isFinite(duration) && duration > 0 ? T.crop.samples / duration : 1;
-  const samples = await runRaw("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", resolved, "-vf", `fps=${sampleRate},scale=${sw}:${sh}:flags=area,format=gray`, "-an", "-f", "rawvideo", "pipe:1"]);
+  const samples = await runRaw("ffmpeg", frameArgs(resolved, { fps: sampleRate, width: sw, height: sh, format: "gray" }));
   const small = pictureCrop(Buffer.from(samples.stdout ?? []), sw, sh);
   // Rounded inward, so no letterbox bar bleeds into the picture.
   const x0 = Math.ceil(small.x * vw / sw), y0 = Math.ceil(small.y * vh / sh);
@@ -1673,7 +1816,7 @@ export async function analyzeTransitionsFile(videoPath, options = {}, adapters =
   const portrait = crop.height >= crop.width;
   const long = Math.max(T.workShortSide, Math.round(T.workShortSide * Math.max(crop.width, crop.height) / Math.min(crop.width, crop.height)));
   const W = portrait ? T.workShortSide : long, H = portrait ? long : T.workShortSide;
-  const raw = await runRaw("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", resolved, "-vf", `fps=${T.fps},crop=${crop.width}:${crop.height}:${crop.x}:${crop.y},scale=${W}:${H}:flags=area,format=gray`, "-an", "-f", "rawvideo", "pipe:1"]);
+  const raw = await runRaw("ffmpeg", frameArgs(resolved, { fps: T.fps, crop: `${crop.width}:${crop.height}:${crop.x}:${crop.y}`, width: W, height: H, format: "gray" }));
   const buffer = Buffer.from(raw.stdout ?? []);
   const result = classifyTransitions(buffer, W, H, T.fps, { ...options, cropped: true });
   return { ...result, crop, duration_seconds: round(buffer.length / (W * H) / T.fps, 3) };
@@ -2035,6 +2178,6 @@ export async function analyzeEntrancesFile(videoPath, options = {}, adapters = {
   const E = ENTRANCE_CLASSIFY;
   const W = E.width, H = Math.max(E.cell, 2 * Math.round(W * vh / vw / 2));
   const accumulator = entranceAccumulator(W, H, E.fps);
-  await (adapters.stream ?? streamRawFrames)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-t", String(E.maxSeconds), "-i", resolved, "-vf", `fps=${E.fps},scale=${W}:${H}:flags=area,format=rgb24`, "-an", "-f", "rawvideo", "pipe:1"], W * H * 3, (frame) => accumulator.push(frame));
+  await (adapters.stream ?? streamRawFrames)("ffmpeg", frameArgs(resolved, { duration: E.maxSeconds, fps: E.fps, width: W, height: H }), W * H * 3, (frame) => accumulator.push(frame));
   return accumulator.finish(options);
 }
