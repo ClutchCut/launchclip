@@ -16,6 +16,8 @@ export const LEVELS = Object.freeze({
   window: 0.4,
   // A section whose p10 word margin is under this is a buried line (the bed or a hit covers words).
   buriedLu: 4,
+  // A margin over this reads as "no bed" (a music-out section measures the voice over silence).
+  clearLu: 60,
   // Where a solved bed sits under the voice while it speaks: the tutorial's set ran 5–10 dB, today's duck about 12.
   targetLu: 10,
   // The solved duck never goes deeper than this share (−30 dB) nor above 1.
@@ -104,7 +106,7 @@ export function voiceMargins({ voice, bed, rate, words, sections, buried = LEVEL
     if (!inside.length) continue;
     const margins = inside.map((word) => {
       const at = (Number(word.start) + Number(word.end)) / 2;
-      return { at: round3(at), start: Number(word.start), end: Number(word.end), text: String(word.text ?? word.word ?? ''), margin: v.momentary(at) - b.momentary(at), voice: v.meanSquare(at - half, at + half), bed: b.meanSquare(at - half, at + half) };
+      return { at: round3(at), start: Number(word.start), end: Number(word.end), text: String(word.text ?? word.word ?? ''), margin: Math.min(LEVELS.clearLu, v.momentary(at) - b.momentary(at)), voice: v.meanSquare(at - half, at + half), bed: b.meanSquare(at - half, at + half) };
     });
     const sorted = margins.map((entry) => entry.margin).sort((x, y) => x - y);
     const p10 = quantile(sorted, 0.1);
