@@ -62,6 +62,7 @@ import { EMITTERS as CATALOG_G_EMITTERS } from './hyperframes-catalog-g.mjs';
 import { EMITTERS as CATALOG_H_EMITTERS } from './hyperframes-catalog-h.mjs';
 import { EMITTERS as CHARACTER_EMITTERS } from './hyperframes-catalog-characters.mjs';
 import { EMITTERS as WORLD_EMITTERS } from './hyperframes-catalog-world.mjs';
+import { WORLD_MODULES } from './world3d.mjs';
 import { customModel, emitCustom, loadCustomModules } from './custom-module.mjs';
 import { cameraOverlaps } from './catalog-c.mjs';
 import { needsSubject, roomChanges, roomStateAt, sceneLayerOf, SUBJECT_CAMERA, subjectCameraOps, subjectFilterAt, subjectFilterChanges, subjectSegments, subjectWindows } from './subject-layer.mjs';
@@ -721,7 +722,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   <meta name="viewport" content="width=${W}, height=${H}">
   <meta http-equiv="Content-Security-Policy" content="${CSP}">
   <title>${text(story.title ?? 'LaunchClip story')}</title>
-  <script src="${GSAP_SRC}"></script>${(story.scenes ?? []).some((scene) => scene.module === 'hardware-world') ? `\n  <script>${threeScript()}</script>` : ''}
+  <script src="${GSAP_SRC}"></script>${(story.scenes ?? []).some((scene) => WORLD_MODULES.includes(scene.module)) ? `\n  <script>${threeScript()}</script>` : ''}
   <style>
 ${fontCss.css.split('\n').map((line) => `    ${line}`).join('\n')}
     * { box-sizing: border-box; }
@@ -1354,7 +1355,7 @@ function resolveFontFile(specifier, roots) {
 let threeSource = null;
 /**
  * three.js as one classic inline script that sets window.THREE, for stories
- * with a hardware-world scene (kit/core/world3d.mjs). Inlined from the
+ * with a WebGL world scene (WORLD_MODULES, kit/core/world3d.mjs). Inlined from the
  * installed package (its CommonJS build), so the render needs no network.
  */
 export function threeScript() {

@@ -79,6 +79,7 @@ import {EXPLAIN_MODULES} from './catalog-i-explain.mjs';
 import {TACTILE_MODULES} from './catalog-h-tactile.mjs';
 import {UI_MODULES} from './catalog-i-ui.mjs';
 import {HARDWARE_MODULES} from './catalog-i-hardware.mjs';
+import {TOON_MODULES} from './catalog-i-toon.mjs';
 import {BODY_MODULES} from './catalog-i-body.mjs';
 import {LIST_MODULES} from './catalog-h-list.mjs';
 import {AUDIO_MODULES} from './catalog-h-audio.mjs';
@@ -86,7 +87,7 @@ import {PAGE_MODULES} from './catalog-h-page.mjs';
 import {applyLoop} from './loop.mjs';
 
 const ASPECTS = ['9:16', '16:9'];
-const DEFINITIONS = [...CHARTS, ...FLOWS, ...NUMBERS, ...FRAMES, ...PAPER, ...CALLOUTS, ...TEXT, ...ICON_MODULES, ...MAPS, ...DATA_MODULES, ...SOCIAL_MODULES, ...CHANNEL_MODULES, ...CODE_MODULES, ...PARTICLE_MODULES, ...GRID_MODULES, ...TOKENIZER_MODULES, ...OBJECT_MODULES, ...HARDWARE_MODULES, ...BODY_MODULES, ...EXPLODED_MODULES, ...LAYER_MODULES, ...SCATTER, ...EXPLAIN_MODULES, ...TACTILE_MODULES, ...UI_MODULES, ...LIST_MODULES, ...AUDIO_MODULES, ...PAGE_MODULES];
+const DEFINITIONS = [...CHARTS, ...FLOWS, ...NUMBERS, ...FRAMES, ...PAPER, ...CALLOUTS, ...TEXT, ...ICON_MODULES, ...MAPS, ...DATA_MODULES, ...SOCIAL_MODULES, ...CHANNEL_MODULES, ...CODE_MODULES, ...PARTICLE_MODULES, ...GRID_MODULES, ...TOKENIZER_MODULES, ...OBJECT_MODULES, ...HARDWARE_MODULES, ...TOON_MODULES, ...BODY_MODULES, ...EXPLODED_MODULES, ...LAYER_MODULES, ...SCATTER, ...EXPLAIN_MODULES, ...TACTILE_MODULES, ...UI_MODULES, ...LIST_MODULES, ...AUDIO_MODULES, ...PAGE_MODULES];
 
 
 
