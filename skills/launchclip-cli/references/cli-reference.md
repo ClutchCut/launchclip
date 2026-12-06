@@ -1333,6 +1333,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip style distance <style> <style> [<style> ...]
   ```
 
+- `style calibrate`: Draw clips with known answers (slow push-ins, a slow pan, grain on a still, a zoom kick, a cut, a dissolve, a 4-frame flash, ink lines, a palette, captions), run every motion and look measure on them and write which pass and which are unreliable, with the miss. Nothing is downloaded.
+
+  ```text
+  launchclip style calibrate [--out style-calibration.json] [--work <dir>]
+  ```
+
 - `style keep`: Copy a project's generated style to ~/.launchclip/styles/<name> as a personal style.
 
   ```text
