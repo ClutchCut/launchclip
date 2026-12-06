@@ -46,6 +46,7 @@ import { FONT_REGISTRY } from "@launchclip/core/fonts.mjs";
 import { analyzeEntrancesFile, analyzeRenderMotion, analyzeTransitionsFile, entranceStats, KIND_TRANSITION_TYPES, MODULE_STAGGER_SECONDS, transitionStats } from "./render_motion_analysis.js";
 import { analyzeProductionAudio, analyzeRhythmFile, rhythmSync, SFX_TYPES } from "./render_audio_analysis.js";
 import { combineDrawingNumbers, drawingLimits, drawingTraits, measureDrawing } from "./drawing_traits.js";
+import { frameArgs } from "./frame_read.js";
 import { mapDrawingTraits } from "./drawing_match.js";
 
 const execFileAsync = promisify(execFile);
@@ -225,8 +226,7 @@ export async function sampleFrames(file, { count = null, width = REFERENCE_SAMPL
   const frames = [];
   const times = image || !(info.duration > 0) ? [null] : Array.from({ length: count }, (_, i) => (info.duration * (i + 0.5)) / count);
   for (const at of times) {
-    const args = ["-hide_banner", "-loglevel", "error", ...(at === null ? [] : ["-ss", String(Math.round(at * 1000) / 1000)]), "-i", file, "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"];
-    const { stdout } = await run("ffmpeg", args, { encoding: "buffer" });
+    const { stdout } = await run("ffmpeg", frameArgs(file, { at, frames: 1, width, height, image }), { encoding: "buffer" });
     const data = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
     if (data.length >= width * height * 3) frames.push({ at, width, height, data: data.subarray(0, width * height * 3) });
   }
@@ -459,7 +459,7 @@ export async function refineCaptionCase(file, captions, times, { count = 12 } = 
   const height = Math.max(2, Math.round((width * info.height * span) / info.width / 2) * 2);
   const lines = [];
   for (const at of chosen) {
-    const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", String(Math.round(at * 1000) / 1000), "-i", file, "-frames:v", "1", "-vf", `crop=iw:ih*${round(span, 4)}:0:ih*${round(top, 4)},scale=${width}:${height}:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" });
+    const { stdout } = await run("ffmpeg", frameArgs(file, { at, frames: 1, crop: `iw:ih*${round(span, 4)}:0:ih*${round(top, 4)}`, width, height }), { encoding: "buffer" });
     const data = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
     if (data.length < width * height * 3) continue;
     const frame = { width, height, data: data.subarray(0, width * height * 3) };
@@ -616,7 +616,7 @@ export async function analyzeReference(file, options = {}, adapters = {}) {
   let captions = image ? null : detectCaptions(detail, { layouts: layouts.frames });
   if (captions?.position && adapters.refineCase !== null) captions = await (adapters.refineCase ?? ((video, found, times) => refineCaptionCase(video, found, times, {}, run)))(resolved, captions, detail.map((frame) => frame.at));
   // How it is drawn: raw numbers that add up across references (src/drawing_traits.js).
-  const drawing = adapters.drawing === null ? null : await (adapters.drawing ?? ((source, opts) => measureDrawing(source, opts, run)))(resolved, { image });
+  const drawing = adapters.drawing === null ? null : await (adapters.drawing ?? ((source, opts) => measureDrawing(source, opts, run)))(resolved, { image, captions: captions ?? null });
   let pacing = null, energy = null, sound = null;
   if (!image) {
     const motion = await (adapters.motion ?? ((video) => analyzeRenderMotion(video)))(resolved);
@@ -729,7 +729,7 @@ export async function screenChanges(file, { fps = 10, threshold = 0.7, exclude =
   const info = await probe(file, run);
   const portrait = info.height >= info.width;
   const w = portrait ? 90 : 160, h = portrait ? 160 : 90;
-  const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", `fps=${fps},scale=${w}:${h}:flags=area,format=gray`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" });
+  const { stdout } = await run("ffmpeg", frameArgs(file, { fps, width: w, height: h, format: "gray" }), { encoding: "buffer" });
   const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
   const size = w * h, count = Math.floor(buffer.length / size);
   const half = Buffer.alloc(count * (size / 4));
