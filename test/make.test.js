@@ -280,7 +280,7 @@ test("new projects take the channel's Kokoro voice and sound, the same for each,
     const testVoice = (await import("../src/voice/index.js")).createTestVoiceProvider();
     const voiceProvider = (name) => ({ name, synthesize: (request) => { spoken.push(request); return testVoice.synthesize(request); } });
     const identityFile = path.join(cwd, "home", "identity.json");
-    const run = (out) => runMake(PROMPT, { assets, voice: "kokoro", music: "synth", cwd, out }, { env: { LAUNCHCLIP_IDENTITY_FILE: identityFile }, client: model, inventory: fakeInventory, finish: fakeFinish([]), voiceProvider, notice() {} });
+    const run = (out) => runMake(PROMPT, { assets, voice: "kokoro", music: "synth", cwd, out }, { env: { LAUNCHCLIP_IDENTITY_FILE: identityFile }, client: model, inventory: fakeInventory, finish: fakeFinish([]), voiceProvider, normalizeVoice: async (input, output) => { await copyFile(input, output); return null; }, notice() {} });
     const report = await run("one");
     assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
     const { seed } = JSON.parse(await readFile(identityFile, "utf8"));
