@@ -1,0 +1,342 @@
+// launchclip style calibrate (docs/LEARNED_STYLES_RFC.md §5.2): every
+// measure runs on clips with a known answer before its numbers are trusted.
+// The clips are drawn here in plain JS (a soft painted scene from value
+// noise, flat fills with ink lines, blocky stand-in captions), encoded to
+// H.264 yuv420p Rec.709 like real uploads, measured, and deleted. Nothing is
+// downloaded. A measure that misses any of its answers is `unreliable`, with
+// the miss; one with no clip yet is `unreliable` too, until it has one.
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { drawingTraits, measureDrawing } from "./drawing_traits.js";
+import { frameArgs } from "./frame_read.js";
+import { analyzeRenderMotion, analyzeTransitionsFile } from "./render_motion_analysis.js";
+import { detectCaptions, paletteClusters, pixelsFromFrames, sampleFrames } from "./style_reference.js";
+import { colorDistance, rgbToHex } from "@launchclip/core/style.mjs";
+
+export const CALIBRATION_SCHEMA = "launchclip.calibration.v1";
+const FPS = 30;
+const SMALL = [360, 640];
+
+// Measures with no calibration clip yet: unreliable until they get one.
+export const UNCALIBRATED = Object.freeze([
+  "motion.entrances", "look.sharpness", "look.light", "look.midtones",
+  "drawing.shape", "drawing.grain", "drawing.stepping", "reference.layouts", "reference.sound", "cadence.coverage", "cadence.face_time"
+]);
+
+// ---------------------------------------------------------------------------
+// Drawing the clips
+
+const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+function hash(x, y, seed) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function noise(x, y, seed) {
+  const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
+  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
+}
+
+/** A soft painted scene: (x, y) in px of a 360 × 640 canvas → [r, g, b], continuous, no hard edges. */
+export function paintedScene(seed = 1) {
+  return (x, y) => {
+    const n = noise(x / 90, y / 90, seed) * 0.55 + noise(x / 34, y / 34, seed + 1) * 0.3 + noise(x / 12, y / 12, seed + 2) * 0.15;
+    const m = noise(x / 150, y / 150, seed + 3);
+    return seed % 2 ? [60 + 160 * n + 30 * m, 80 + 130 * n, 150 - 60 * m + 40 * n] : [150 + 90 * n, 90 + 100 * n * m, 60 + 80 * n];
+  };
+}
+
+/** Frame n of a camera move over a scene: zoom `rate` a frame about the centre (or zoom(n)), pan `pan` px a frame, grain ± `grain`. */
+function cameraFrame(scene, n, { width = SMALL[0], height = SMALL[1], rate = 0, zoom = null, pan = 0, grain = 0, seed = 0 } = {}) {
+  const z = zoom ? zoom(n) : (1 + rate) ** n, cx = width / 2, cy = height / 2;
+  const data = Buffer.alloc(width * height * 3);
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    const rgb = scene(cx + (x - cx) / z + pan * n, cy + (y - cy) / z);
+    const g = grain ? (hash(x, y, seed * 7919 + n) + hash(y, x, n + 31) - 1) * 2 * grain : 0;
+    data[o] = clamp(rgb[0] + g); data[o + 1] = clamp(rgb[1] + g); data[o + 2] = clamp(rgb[2] + g);
+  }
+  return data;
+}
+
+// Flat fills (FILLS[0] the ground, the rest circles) with ink lines `ink` px
+// wide at a 1080-px short side: circle outlines and straight lines across the
+// ground every 120 px. Anti-aliased by coverage.
+export const FILLS = Object.freeze([[232, 220, 196], [92, 140, 186], [214, 120, 88], [120, 170, 110]]);
+const INK = [26, 24, 30];
+function inkFrame(width, height, ink) {
+  const s = Math.min(width, height) / 1080, w = ink * s, data = Buffer.alloc(width * height * 3);
+  const R = 160 * s, cols = 3, rows = 5;
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    const cx = Math.min(cols - 1, Math.floor(x / (width / cols))), cy = Math.min(rows - 1, Math.floor(y / (height / rows)));
+    const d = Math.hypot(x + 0.5 - (cx + 0.5) * (width / cols), y + 0.5 - (cy + 0.5) * (height / rows));
+    const fill = d < R ? FILLS[1 + ((cx + cy) % 3)] : FILLS[0];
+    let alpha = Math.max(0, Math.min(1, w / 2 + 0.5 - Math.abs(d - R)));
+    // Ground lines: centred every 120 px, outside the circles.
+    if (d > R + w) { const off = Math.abs(((y + 0.5) % (120 * s)) - 60 * s); alpha = Math.max(alpha, Math.max(0, Math.min(1, w / 2 + 0.5 - off))); }
+    for (let c = 0; c < 3; c += 1) data[o + c] = clamp(fill[c] * (1 - alpha) + INK[c] * alpha);
+  }
+  return data;
+}
+
+// Blocky stand-in captions: white 5×7 glyphs with a dark rim, centred on row
+// `y` (a fraction of the height), new words every call.
+function drawCaption(data, width, height, seed, y = 0.75) {
+  const cell = Math.max(2, Math.round(height / 240)), glyphW = 5 * cell, glyphH = 7 * cell, gap = cell * 2;
+  const letters = 8 + Math.floor(hash(seed, 1, 3) * 6);
+  const total = letters * (glyphW + gap);
+  const x0 = Math.round((width - total) / 2), y0 = Math.round(y * height - glyphH / 2);
+  const on = new Uint8Array(width * height);
+  for (let l = 0; l < letters; l += 1) {
+    if (l === 4) continue; // a space
+    const id = Math.floor(hash(seed, l, 5) * 26);
+    for (let gy = 0; gy < 7; gy += 1) for (let gx = 0; gx < 5; gx += 1) {
+      if (hash(id, gy * 5 + gx, 9) < 0.45 && gx % 4 && gy % 6) continue;
+      for (let py = 0; py < cell; py += 1) for (let px = 0; px < cell; px += 1) on[(y0 + gy * cell + py) * width + x0 + l * (glyphW + gap) + gx * cell + px] = 1;
+    }
+  }
+  const rim = cell;
+  for (let yy = y0 - rim; yy < y0 + glyphH + rim; yy += 1) for (let xx = x0 - rim; xx < x0 + total + rim; xx += 1) {
+    let near = false, self = on[yy * width + xx];
+    for (let dy = -rim; dy <= rim && !near && !self; dy += 1) for (let dx = -rim; dx <= rim && !near; dx += 1) near = Boolean(on[(yy + dy) * width + xx + dx]);
+    const o = (yy * width + xx) * 3;
+    if (self) data.fill(250, o, o + 3);
+    else if (near) data.fill(20, o, o + 3);
+  }
+  return data;
+}
+
+/** Encode frames (frame(n) → rgb24 Buffer) to H.264 yuv420p Rec.709 TV range, as real uploads are. */
+export function writeClip(file, { width, height, frames, fps = FPS, frame, blur = 0 }) {
+  return new Promise((resolve, reject) => {
+    const vf = [blur ? `gblur=sigma=${blur}` : null, "scale=out_color_matrix=bt709:out_range=tv", "format=yuv420p"].filter(Boolean).join(",");
+    const child = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0",
+      "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart", file], { stdio: ["pipe", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", (code) => (code === 0 ? resolve(file) : reject(new Error(`ffmpeg could not encode ${path.basename(file)}: ${stderr.trim().split("\n")[0]}`))));
+    child.stdin.on("error", () => {});
+    (async () => {
+      for (let n = 0; n < frames; n += 1) if (!child.stdin.write(frame(n))) await new Promise((done) => child.stdin.once("drain", done));
+      child.stdin.end();
+    })().catch(reject);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The clips and their answers
+
+const within = (value, expected, tolerance) => Number.isFinite(value) && Math.abs(value - expected) <= tolerance;
+const check = (measure, clip, expected, measured, pass) => ({ measure, clip, expected, measured, pass: Boolean(pass) });
+
+const pushIn = (rate) => ({
+  name: `push-in-${rate}`,
+  about: `a ${rate}%-a-frame push-in on a soft painted scene, 2 s`,
+  make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => cameraFrame(paintedScene(1), n, { rate: rate / 100 }) }),
+  async measure(file) {
+    const m = await analyzeRenderMotion(file);
+    const move = (m.motion.camera_track_moves ?? []).find((entry) => entry.kind === "push-in");
+    return [
+      check("motion.camera_track", this.name, `moving ≥ 90% of frames, a push-in at ${rate}% a frame ± 20%`, { moving_share: m.motion.camera_moving_share, move: move ?? null }, m.motion.camera_moving_share >= 0.9 && move && within(move.rate, rate, rate * 0.2)),
+      check("motion.stillness", this.name, "still share ≤ 10%", m.motion.still_share, m.motion.still_share <= 0.1),
+      check("motion.camera_moves", this.name, "at least one camera move", m.motion.camera_moves, m.motion.camera_moves >= 1),
+      check("motion.zoom_kicks", this.name, "no zoom kick (a slow push is not a kick)", (m.motion.zoom_events ?? []).length, !(m.motion.zoom_events ?? []).length)
+    ];
+  }
+});
+
+const PAN = 0.6; // px a frame at 1080
+export const CALIBRATION_CLIPS = Object.freeze([
+  {
+    name: "patches",
+    about: "known RGB patches, 0.5 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 15, frame: () => {
+      const data = Buffer.alloc(SMALL[0] * SMALL[1] * 3);
+      for (let y = 0, o = 0; y < SMALL[1]; y += 1) for (let x = 0; x < SMALL[0]; x += 1, o += 3) data.set(PATCHES[Math.floor(y / 160) * 2 + Math.floor(x / 180)], o);
+      return data;
+    } }),
+    async measure(file) {
+      const read = async (format) => (await runRaw(frameArgs(file, { frames: 1, format })));
+      const rgb = await read("rgb24"), grey = await read("gray");
+      const misses = [], measured = [];
+      PATCHES.forEach((colour, i) => {
+        const cx = (i % 2) * 180 + 90, cy = Math.floor(i / 2) * 160 + 80;
+        const mean = [0, 1, 2, 3].map((c) => { let sum = 0; for (let y = cy - 8; y < cy + 8; y += 1) for (let x = cx - 8; x < cx + 8; x += 1) sum += c < 3 ? rgb[(y * SMALL[0] + x) * 3 + c] : grey[y * SMALL[0] + x]; return sum / 256; });
+        const luma = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2];
+        measured.push(mean.map((v) => Math.round(v * 10) / 10));
+        if ([0, 1, 2].some((c) => Math.abs(mean[c] - colour[c]) > 1) || Math.abs(mean[3] - luma) > 1) misses.push(i);
+      });
+      return [check("decode", this.name, "every channel and Rec.709 Y' within 1 level", measured, !misses.length)];
+    }
+  },
+  {
+    name: "still-grain",
+    about: "a held soft painted scene under moving grain (±6 levels), 2 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => cameraFrame(paintedScene(1), n, { grain: 6, seed: 3 }) }),
+    async measure(file) {
+      const m = await analyzeRenderMotion(file);
+      return [
+        check("motion.camera_track", this.name, "camera moving in ≤ 5% of frames", m.motion.camera_moving_share, m.motion.camera_moving_share <= 0.05),
+        check("motion.stillness", this.name, "still share ≥ 90%", m.motion.still_share, m.motion.still_share >= 0.9),
+        check("motion.camera_moves", this.name, "no camera move", m.motion.camera_moves, m.motion.camera_moves === 0),
+        check("motion.cuts", this.name, "no cut", m.cuts.length, !m.cuts.length),
+        check("motion.bursts", this.name, "no motion burst", m.motion_bursts_per_minute, m.motion_bursts_per_minute === 0)
+      ];
+    }
+  },
+  pushIn(0.15), pushIn(0.25), pushIn(0.35),
+  {
+    name: "pan-slow",
+    about: `a ${PAN} px-a-frame pan (at 1080) on a soft painted scene, 2 s`,
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => cameraFrame(paintedScene(1), n, { pan: PAN * SMALL[0] / 1080 }) }),
+    async measure(file) {
+      const m = await analyzeRenderMotion(file);
+      const move = (m.motion.camera_track_moves ?? []).find((entry) => entry.kind === "pan");
+      return [
+        check("motion.camera_track", this.name, `moving ≥ 90% of frames, a pan at ${PAN} px a frame ± 20%`, { moving_share: m.motion.camera_moving_share, move: move ?? null }, m.motion.camera_moving_share >= 0.9 && move && within(move.rate, PAN, PAN * 0.2)),
+        check("motion.stillness", this.name, "still share ≤ 10%", m.motion.still_share, m.motion.still_share <= 0.1),
+        // Flow velocity is px/s at a 36-px short side (FLOW_GRID.referenceShortSide).
+        check("motion.optical_flow.velocity", this.name, `median ${(PAN * FPS * 36 / 1080).toFixed(2)} px/s ± 20%`, m.optical_flow.velocity_pixels_per_second?.p50 ?? null, within(m.optical_flow.velocity_pixels_per_second?.p50, PAN * FPS * 36 / 1080, PAN * FPS * 36 / 1080 * 0.2))
+      ];
+    }
+  },
+  {
+    name: "kick",
+    about: "a ×1.06 zoom kick over 4 frames at 1 s, 2 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => cameraFrame(paintedScene(1), n, { zoom: (k) => 1.06 ** Math.max(0, Math.min(1, (k - 30) / 4)) }) }),
+    async measure(file) {
+      const m = await analyzeRenderMotion(file);
+      const events = m.motion.zoom_events ?? [];
+      return [check("motion.zoom_kicks", this.name, "one kick at 1.0–1.2 s, scale 1.06 ± 0.015", events, events.length === 1 && within(events[0].at, 1.1, 0.1) && within(events[0].scale, 1.06, 0.015))];
+    }
+  },
+  ...[["cut", 0], ["dissolve", 6], ["flash", 4]].map(([kind, frames]) => ({
+    name: `${kind}${frames ? `-${frames}` : ""}`,
+    about: `two painted pictures joined by ${frames ? `a ${frames}-frame ${kind}` : "a hard cut"}`,
+    make: (file) => {
+      // A soft painted picture, then flat fills with ink: two shots that share nothing.
+      const a = cameraFrame(paintedScene(1), 0), b = inkFrame(SMALL[0], SMALL[1], 9);
+      return writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60 + frames, frame: (n) => {
+        if (n < 30) return a;
+        if (n >= 30 + frames) return b;
+        const p = (n - 29) / (frames + 1), out = Buffer.alloc(a.length);
+        // A flash lifts the picture towards white and peaks mid-way; a dissolve blends.
+        for (let i = 0; i < a.length; i += 1) out[i] = kind === "flash" ? clamp((p < 0.5 ? a[i] : b[i]) + 120 * Math.sin(Math.PI * p)) : clamp(a[i] * (1 - p) + b[i] * p);
+        return out;
+      } });
+    },
+    async measure(file) {
+      const found = (await analyzeTransitionsFile(file)).transitions;
+      const m = await analyzeRenderMotion(file);
+      return [
+        check("motion.transitions", this.name, `one ${kind} at 1.0 s ± 0.1`, found.map(({ at, kind: k, seconds }) => ({ at, kind: k, seconds })), found.length === 1 && found[0].kind === kind && within(found[0].at, 1 + frames / 60, 0.1)),
+        check("motion.cuts", this.name, kind === "cut" ? "one cut at 1.0 s" : "no hard cut", m.cuts, kind === "cut" ? m.cuts.length === 1 && within(m.cuts[0], 1, 0.05) : !m.cuts.length)
+      ];
+    }
+  })),
+  ...[[3, 0], [5, 0], [3, 2]].map(([ink, blur]) => ({
+    name: `ink-${ink}${blur ? `-blur-${blur}` : ""}`,
+    about: `flat fills with ${ink} px ink lines at 1080${blur ? `, under a ${blur} px Gaussian blur` : ""}`,
+    make: (file) => { const frame = inkFrame(1080, 1920, ink); return writeClip(file, { width: 1080, height: 1920, frames: 6, frame: () => frame, blur }); },
+    async measure(file) {
+      const numbers = await measureDrawing(file, { image: false, count: 2, captions: null });
+      const { traits } = drawingTraits(numbers);
+      const out = [check("drawing.outline", this.name, `weight ${ink} ± 0.5 px`, traits.outline?.weight ?? null, within(traits.outline?.weight, ink, 0.5))];
+      if (blur) return out;
+      const known = FILLS.map((rgb) => oklabL(rgb)).sort((a, b) => a - b);
+      const contrast = known.at(-1) - known[0];
+      out.push(check("drawing.palette", this.name, `contrast ${contrast.toFixed(3)} ± 0.03 (ink left out)`, numbers.palette?.contrast ?? null, within(numbers.palette?.contrast, contrast, 0.03)));
+      out.push(check("drawing.fill", this.name, "flat", traits.fill?.type ?? null, traits.fill?.type === "flat"));
+      const clusters = paletteClusters(pixelsFromFrames((await sampleFrames(file, { count: 2 })).frames), { k: 8 });
+      const nearest = FILLS.map((rgb) => Math.min(...clusters.map((c) => colorDistance(c.hex, rgbToHex(rgb)))));
+      out.push(check("reference.palette", this.name, "a cluster within 0.03 of every fill", nearest.map((d) => Math.round(d * 1000) / 1000), nearest.every((d) => d <= 0.03)));
+      return out;
+    }
+  })),
+  {
+    name: "captions",
+    about: "5 px ink drawing under changing stand-in captions at 75% height, 12 s at 10 fps (540 × 960), and the same drawing without them",
+    async make(file) {
+      const frame = inkFrame(540, 960, 5);
+      await writeClip(file.replace(/\.mp4$/, "-bare.mp4"), { width: 540, height: 960, frames: 10, fps: 10, frame: () => frame });
+      return writeClip(file, { width: 540, height: 960, frames: 120, fps: 10, frame: (n) => drawCaption(Buffer.from(frame), 540, 960, Math.floor(n / 4) + 1) });
+    },
+    async measure(file) {
+      const captions = detectCaptions((await sampleFrames(file, { width: 480 })).frames);
+      // Text read as drawing shows as corners (roundness falls) and as lines.
+      const read = async (source, opts) => { const { traits } = drawingTraits(await measureDrawing(source, opts)); return { weight: traits.outline?.weight ?? null, roundness: traits.shape?.roundness ?? null }; };
+      const bare = await read(file.replace(/\.mp4$/, "-bare.mp4"), { captions: null, count: 4 });
+      const masked = await read(file, {});
+      const unmasked = await read(file, { captions: null });
+      return [
+        check("reference.captions", this.name, "bottom, centre at 0.75 ± 0.03", { position: captions.position, y: captions.y }, captions.position === "bottom" && within(captions.y, 0.75, 0.03)),
+        check("drawing.caption_mask", this.name, `with captions, outline weight within 0.5 px and roundness within 0.03 of the bare drawing's (${bare.weight} px, ${bare.roundness})`, { masked, unmasked }, within(masked.weight, bare.weight, 0.5) && within(masked.roundness, bare.roundness, 0.03))
+      ];
+    }
+  }
+]);
+
+const PATCHES = Object.freeze([[200, 40, 40], [30, 160, 90], [240, 220, 180], [20, 20, 30], [128, 128, 128], [60, 90, 200], [250, 250, 250], [235, 16, 16]]);
+
+function oklabL([r, g, b]) {
+  const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lr = lin(r), lg = lin(g), lb = lin(b);
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb), m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb), s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+}
+
+function runRaw(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const chunks = [];
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg exited with ${code}`))));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The run
+
+/**
+ * Make every clip (or `clips`, names), run its measures and mark each measure
+ * pass or unreliable. → {schema, measures: [{measure, status, checks, misses}], clips}
+ */
+export async function calibrateMeasures({ clips = null, work = null, log = () => {} } = {}) {
+  const dir = work ?? await mkdtemp(path.join(os.tmpdir(), "launchclip-calibrate-"));
+  await mkdir(dir, { recursive: true });
+  const chosen = CALIBRATION_CLIPS.filter((clip) => !clips || clips.includes(clip.name));
+  const checks = [];
+  try {
+    for (const clip of chosen) {
+      log(`calibrate: ${clip.name} (${clip.about})`);
+      const file = path.join(dir, `${clip.name}.mp4`);
+      await clip.make(file);
+      checks.push(...await clip.measure(file));
+    }
+  } finally {
+    if (!work) await rm(dir, { recursive: true, force: true });
+  }
+  const names = [...new Set(checks.map((entry) => entry.measure))];
+  const measures = names.map((measure) => {
+    const own = checks.filter((entry) => entry.measure === measure);
+    const misses = own.filter((entry) => !entry.pass).map(({ clip, expected, measured }) => ({ clip, expected, measured }));
+    return { measure, status: misses.length ? "unreliable" : "pass", checks: own, ...(misses.length ? { misses } : {}) };
+  });
+  if (!clips) for (const measure of UNCALIBRATED) measures.push({ measure, status: "unreliable", checks: [], misses: [{ reason: "no calibration clip yet" }] });
+  return { schema: CALIBRATION_SCHEMA, measures, clips: chosen.map(({ name, about }) => ({ name, about })) };
+}
+
+/** launchclip style calibrate [--out style-calibration.json] [--work <dir>] */
+export async function calibrateCommand(flags = {}, { cwd = process.cwd() } = {}) {
+  const out = path.resolve(cwd, flags.out && flags.out !== true ? String(flags.out) : "style-calibration.json");
+  const work = flags.work && flags.work !== true ? path.resolve(cwd, String(flags.work)) : null;
+  const report = await calibrateMeasures({ work, log: (line) => process.stderr.write(`${line}\n`) });
+  await writeFile(out, `${JSON.stringify(report, null, 2)}\n`);
+  const unreliable = report.measures.filter((entry) => entry.status === "unreliable").map((entry) => entry.measure);
+  return { stage: "style", action: "calibrate", status: unreliable.length ? "unreliable" : "pass", out, passed: report.measures.filter((entry) => entry.status === "pass").map((entry) => entry.measure), unreliable };
+}

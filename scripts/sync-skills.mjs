@@ -67,6 +67,7 @@ const SHARED_REFERENCES = [
   'finishing-in-an-nle.md',
   'frame-faults.md',
   'look-defaults.md',
+  'measure-calibration.md',
   'recorded-treatment-check.md',
   'recorded-video.md',
   'research.md',

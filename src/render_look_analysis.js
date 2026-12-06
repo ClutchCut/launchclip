@@ -38,6 +38,7 @@
 // every frame; with fewer than three moving frames there is no ratio.
 // Only numbers leave this file.
 import { spawn } from "node:child_process";
+import { frameArgs } from "./frame_read.js";
 
 export const LOOK = Object.freeze({
   fps: 30,
@@ -61,7 +62,7 @@ export function lookGrid(width, height, shortSide = LOOK.shortSide) {
 
 /** The ffmpeg arguments that read a video as grey frames on the look grid. */
 export function lookFrameArgs(video, grid, fps = LOOK.fps) {
-  return ["-hide_banner", "-loglevel", "error", "-i", video, "-vf", `fps=${fps},scale=${grid.width}:${grid.height}:flags=area,format=gray`, "-an", "-f", "rawvideo", "pipe:1"];
+  return frameArgs(video, { fps, width: grid.width, height: grid.height, format: "gray" });
 }
 
 /**

@@ -32,10 +32,12 @@
 //            frames each drawing is held while something moves (ones, twos,
 //            threes), and the drawings per second.
 //
-// What these cannot tell is listed by drawingLimits(): text reads as lines,
+// What these cannot tell is listed by drawingLimits(): text outside the
+// caption band reads as lines,
 // footage reads as texture, and a pen's taper or wobble is not measured.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { framesWithoutBand, frameArgs, inkMask, LOOK_STEP } from "./frame_read.js";
 
 const execFileAsync = promisify(execFile);
 export const DRAWING_TRAITS_SCHEMA = "launchclip.drawing-traits.v1";
@@ -299,12 +301,16 @@ export function frameShapes(frame, soft) {
 // ---------------------------------------------------------------------------
 // Palette numbers
 
-/** Saturation, contrast and lightness over frames (every `step`-th pixel). */
+/** Saturation, contrast and lightness over frames (every `step`-th pixel), ink left out (inkMask): line work is the outline's, not the palette's. */
 export function paletteNumbers(frames, { step = 3 } = {}) {
   const chroma = [], light = [];
-  for (const frame of frames) for (let p = 0; p + 2 < frame.data.length; p += 3 * step) {
-    const lab = oklab(frame.data[p], frame.data[p + 1], frame.data[p + 2]);
-    chroma.push(Math.hypot(lab[1], lab[2])); light.push(lab[0]);
+  for (const frame of frames) {
+    const ink = inkMask(lumaPlane(frame), frame.width, frame.height);
+    for (let p = 0; p + 2 < frame.data.length; p += 3 * step) {
+      if (ink[p / 3]) continue;
+      const lab = oklab(frame.data[p], frame.data[p + 1], frame.data[p + 2]);
+      chroma.push(Math.hypot(lab[1], lab[2])); light.push(lab[0]);
+    }
   }
   if (!light.length) return null;
   const mean = chroma.reduce((a, b) => a + b, 0) / chroma.length;
@@ -403,8 +409,7 @@ export async function measureVideoMotion(file, run = runBuffer) {
   const crop = Math.min(256, Math.floor(Math.min(info.width, info.height) / 16) * 16);
   const diffs = [], breaks = [], motions = [];
   for (const [at, length] of windows) {
-    const seek = ["-ss", String(round(Math.max(0, at), 3)), "-t", String(round(length, 3))];
-    const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", ...seek, "-i", file, "-vf", `scale=${w}:${h}:flags=area,format=gray`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" });
+    const { stdout } = await run("ffmpeg", frameArgs(file, { at: Math.max(0, at), duration: length, width: w, height: h, format: "gray" }), { encoding: "buffer" });
     const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
     const size = w * h, count = Math.floor(buffer.length / size);
     if (count >= 2) breaks.push(diffs.length);
@@ -415,7 +420,7 @@ export async function measureVideoMotion(file, run = runBuffer) {
     }
     if (crop >= 64) {
       const frames = 4;
-      const grain = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", String(round(Math.max(0, at), 3)), "-i", file, "-frames:v", String(frames), "-vf", `crop=${crop}:${crop},format=gray`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" });
+      const grain = await run("ffmpeg", frameArgs(file, { at: Math.max(0, at), frames, crop: `${crop}:${crop}`, format: "gray" }), { encoding: "buffer" });
       const raw = Buffer.isBuffer(grain.stdout) ? grain.stdout : Buffer.from(grain.stdout ?? "");
       const plane = (f) => Float32Array.from(raw.subarray(f * crop * crop, (f + 1) * crop * crop));
       for (let f = 1; f < Math.floor(raw.length / (crop * crop)); f += 1) { const value = grainMotion(plane(f - 1), plane(f), crop, crop); if (value !== null) motions.push(value); }
@@ -586,7 +591,7 @@ export function drawingTraits(numbers) {
 /** What the measurements cannot tell, for reports. */
 export function drawingLimits() {
   return [
-    "Text reads as lines: a reference with a lot of on-screen text shows a higher line share and a thinner line weight than its drawings have.",
+    "The caption band is left out; other on-screen text (titles, labels, signs) still reads as lines, so a reference with a lot of it shows a higher line share and a thinner line weight than its drawings have.",
     "Footage and photographs read as textured fills with mixed shapes; the traits describe drawn frames.",
     "Line weight is the typical width across every line in the frame. A pen's taper, wobble and pressure are not measured.",
     "Cel shading is read from steps between two tones of one hue, so a tinted shape on a background of the same hue counts too.",
@@ -597,29 +602,45 @@ export function drawingLimits() {
   ];
 }
 
+// Frames a reference is read at: every LOOK_STEP-th frame (2 a second at 30
+// fps), at least DRAWING_FRAMES[0] and at most DRAWING_FRAMES[1].
+// shortcut: capped at 30 frames (a frame costs about 0.4 s at 960 px); read
+// every 15th frame of a long reference once drawingNumbers streams.
+export const DRAWING_FRAMES = Object.freeze([10, 30]);
+
 /**
  * Sample rgb24 frames of a reference for the drawing traits (up to
- * DRAWING_WIDTH wide, never upscaled): `count` spread over the video, or over
- * `window` ([from, to] seconds) of it.
+ * DRAWING_WIDTH wide, never upscaled, decoded by src/frame_read.js): `count`
+ * spread over the video, or over `window` ([from, to] seconds) of it; by
+ * default every LOOK_STEP-th frame within DRAWING_FRAMES.
  */
-export async function sampleDrawingFrames(file, { image = false, count = 10, window = null } = {}, run = runBuffer) {
+export async function sampleDrawingFrames(file, { image = false, count = null, window = null } = {}, run = runBuffer) {
   const info = await probeVideo(file, run);
   if (!info.width || !info.height) throw new Error(`${file} has no video stream`);
   const width = Math.min(DRAWING_WIDTH, Math.floor(info.width / 2) * 2);
   const height = Math.max(2, Math.round((width * info.height) / info.width / 2) * 2);
   const [from, to] = window ?? [0, info.duration];
+  count ??= Math.max(DRAWING_FRAMES[0], Math.min(DRAWING_FRAMES[1], Math.round(((to - from) * (info.fps || 30)) / LOOK_STEP)));
   const times = image || !(info.duration > 0) ? [null] : Array.from({ length: count }, (_, i) => from + ((to - from) * (i + 0.5)) / count);
   const frames = [];
   for (const at of times) {
-    const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", ...(at === null ? [] : ["-ss", String(round(at, 3))]), "-i", file, "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" });
+    const { stdout } = await run("ffmpeg", frameArgs(file, { at, frames: 1, width, height, image }), { encoding: "buffer" });
     const data = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
     if (data.length >= width * height * 3) frames.push({ at, width, height, data: data.subarray(0, width * height * 3) });
   }
   return frames;
 }
 
-/** Measure one reference file → raw drawing numbers (drawingNumbers). With `window`, frames from those seconds only and no motion. */
-export async function measureDrawing(file, { image = false, count = 10, window = null } = {}, run = runBuffer) {
-  const frames = await sampleDrawingFrames(file, { image, count, window }, run);
+/**
+ * Measure one reference file → raw drawing numbers (drawingNumbers). With
+ * `window`, frames from those seconds only and no motion. The caption band
+ * is left out (framesWithoutBand), so text is not read as line work:
+ * `captions` is detectCaptions' result, or detected here from the frames of
+ * a video when not given (null: no masking).
+ */
+export async function measureDrawing(file, { image = false, count = null, window = null, captions } = {}, run = runBuffer) {
+  let frames = await sampleDrawingFrames(file, { image, count, window }, run);
+  if (captions === undefined && !image && frames.length >= 4) captions = (await import("./style_reference.js")).detectCaptions(frames);
+  if (captions?.position) frames = framesWithoutBand(frames, captions);
   return drawingNumbers(frames, image || window ? null : await measureVideoMotion(file, run));
 }

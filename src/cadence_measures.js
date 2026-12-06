@@ -21,6 +21,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { distribution, storyboardMeasures } from "@launchclip/core/cadence.mjs";
 import { CADENCE_PROFILE_SCHEMA, PROFILE_MEASURES, REFERENCE_RIGHTS, percentiles, validateProfile } from "@launchclip/core/profiles.mjs";
+import { frameArgs } from "./frame_read.js";
 import { analyzeRenderMotion, flowOnsetSeconds, hookEventSeconds } from "./render_motion_analysis.js";
 import { analyzeRhythmFile, rhythmSync } from "./render_audio_analysis.js";
 
@@ -276,7 +277,7 @@ export async function sampleFrameStrip(file, { fps = 1, width = 96 } = {}) {
   const stream = probe.streams?.[0];
   if (!stream?.width) throw new Error(`${file} has no video stream`);
   const height = Math.max(2, Math.round((width * stream.height) / stream.width / 2) * 2);
-  const { stdout } = await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", `fps=${fps},scale=${width}:${height}:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"], { maxBuffer: 1024 * 1024 * 512, encoding: "buffer" });
+  const { stdout } = await execFileAsync("ffmpeg", frameArgs(file, { fps, width, height }), { maxBuffer: 1024 * 1024 * 512, encoding: "buffer" });
   const size = width * height * 3;
   const frames = [];
   for (let offset = 0; offset + size <= stdout.length; offset += size) frames.push({ width, height, data: stdout.subarray(offset, offset + size) });
