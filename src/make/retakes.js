@@ -34,7 +34,7 @@ import { CRITIC_FILE, reviewAnimatic, runHeadlessCritic } from "./critic.js";
 import { RETAKES_FILE, changedScenes, criticImproved, criticRepairBudget, criticScore, findingScenes, retakeProblems, retakeRound, retakeStep, retakesDocument, scopedRetake } from "./critic_repair.js";
 
 // What a round may overwrite, so a round that does not help can be undone.
-const ROUND_FILES = ["storyboard.json", "DIRECTION.json", "finish.json", "publish.json", ANIMATIC_FILE, "AUDIO-MANIFEST.json", "qa", "renders", ".launchclip/finish", ".launchclip/finish-state.json"];
+const ROUND_FILES = ["storyboard.json", "PLAYER-MANIFEST.json", "DIRECTION.json", "finish.json", "publish.json", ANIMATIC_FILE, "AUDIO-MANIFEST.json", "qa", "renders", ".launchclip/finish", ".launchclip/finish-state.json"];
 const SNAPSHOT_DIR = path.join(".launchclip", "retake", "before");
 
 export const REDIRECT_SCHEMA = Object.freeze({
@@ -222,6 +222,10 @@ async function restore(project, saved) {
  *     Only the scenes in `shots` are taken from it (scopedRetake).
  *   render({project, scenes, round}) → a finish report
  *   critic({project, round, shots}) → runHeadlessCritic's result
+ *   feedback({project, round, scenes}) → the measured findings in those
+ *     scenes on the live page (src/feedback.js sceneFindings), or null. Asked
+ *     before and after a retake; a retake that raises the count is undone
+ *     unrendered and the next round goes on.
  *   say(line), now()
  * → {status: "ship"|"needs-repair", verdict, critique, rounds, file, usage}
  * Never throws for a round that fails: the round is recorded and undone.
@@ -240,6 +244,8 @@ export async function runRetakes(options = {}) {
   const redirect = options.redirect ?? ((args) => redirectShots({ client: options.client, ...args }));
   const render = options.render ?? (async ({ scenes }) => (await import("../finish.js")).runFinish(project, { ...(options.finish ?? {}), ...(staging ? { animatic: true } : {}), scenes }, options.finishAdapters ?? {}));
   const critic = options.critic ?? (({ shots }) => (staging ? reviewAnimatic : runHeadlessCritic)({ project, client: options.client, model: options.model ?? null, provider: options.provider ?? null, shots, ...(staging ? {} : { review: "final" }) }));
+  // feedback({project, round, scenes}) → measured findings or null (src/feedback.js sceneFindings); none by default.
+  const feedback = typeof options.feedback === "function" ? options.feedback : null;
   const rounds = [];
   for (let round = 1; round <= budget; round += 1) {
     if (critique.verdict === "ship") break;
@@ -267,6 +273,8 @@ export async function runRetakes(options = {}) {
       const proposed = answer?.story?.scenes ? answer.story : answer;
       const scoped = scopedRetake(state.raw, proposed, plan.shots);
       if (!scoped.changed.length) throw new Error("the retake changed no shot");
+      // The fast check (src/feedback.js): the retaken shots measured on the live page, before and after.
+      const baseline = feedback ? await feedback({ project, round, scenes: scoped.changed }) : null;
       await writeFile(path.join(project, "storyboard.json"), `${JSON.stringify(scoped.story, null, 2)}\n`);
       const after = await readProjectStory(project);
       const changed = changedScenes(state.loaded.resolved, after.resolved);
@@ -274,6 +282,15 @@ export async function runRetakes(options = {}) {
       const scenes = changed.length ? changed : scoped.changed;
       const ignored = [...new Set([...(Array.isArray(answer?.ignored) ? answer.ignored : []), ...scoped.ignored])];
       Object.assign(entry, { tried: answer?.note ?? `${plan.step} of ${scoped.changed.join(", ")}`, changed: scoped.changed, ...(ignored.length ? { ignored } : {}) });
+      if (baseline != null) {
+        const measured = await feedback({ project, round, scenes: scoped.changed });
+        entry.feedback = { before: baseline, after: measured };
+        // A retake that adds measured faults to its own shots is undone before it costs a render and a review.
+        if (measured != null && measured > baseline) {
+          entry.feedback.rejected = true;
+          throw new Error(`the fast check found more motion, stillness or look faults in ${scoped.changed.join(", ")} (${baseline} → ${measured}); not rendered`);
+        }
+      }
       const report = await render({ project, scenes, round });
       if (report?.status === "failed") {
         const failed = (report.stages ?? []).find((stage) => stage.status === "failed");
@@ -303,6 +320,8 @@ export async function runRetakes(options = {}) {
     }
     await restore(project, saved);
     say(`retake ${round}: undone, the earlier cut is kept (${entry.error ?? `no better: ${entry.verdict_after}`})`);
+    // Nothing was rendered or reviewed: the next round tries again (retakeStep escalates on the history).
+    if (entry.feedback?.rejected) continue;
     break;
   }
   await rm(path.join(project, ".launchclip", "retake"), { recursive: true, force: true });

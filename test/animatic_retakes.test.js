@@ -268,6 +268,32 @@ test("a retake that does not help is undone, and a shot redirected once is repla
   assert.match(aimless.rounds[0].error, /name no shot; nothing to retake/);
 });
 
+test("a retake the fast check finds worse is undone before it renders, and the next round goes on", async (t) => {
+  const project = await dialogueProject(t, seedBadShot);
+  const adapters = animaticAdapters();
+  await runFinish(project, { renderer: "remotion", animatic: true, music: "synth" }, adapters);
+  const calls = adapters.segmentCalls.length;
+  // Before and after each retake: round 1 adds faults (1 → 3), round 2 removes one (1 → 0).
+  const counts = [1, 3, 1, 0];
+  const asked = [];
+  const result = await runRetakes({
+    project, review: "animatic", critique: { verdict: "repair", summary: "", findings: [badShotFinding] }, finish: { renderer: "remotion", music: "synth" }, finishAdapters: adapters,
+    feedback: async ({ round, scenes }) => { asked.push([round, scenes]); return counts.shift(); },
+    critic: async () => ({ status: "written", verdict: "ship", critique: { verdict: "ship", summary: "", findings: [] } }),
+    redirect: async ({ story, round }) => {
+      const next = structuredClone(story);
+      next.scenes.find((scene) => scene.id === "ask").params.cast[1].expression = round === 1 ? "surprised" : "happy";
+      return next;
+    }
+  });
+  assert.deepEqual(asked, [[1, ["ask"]], [1, ["ask"]], [2, ["ask"]], [2, ["ask"]]]);
+  assert.deepEqual(result.rounds.map((round) => [Boolean(round.kept), round.feedback, round.rendered ?? null]), [[false, { before: 1, after: 3, rejected: true }, []], [true, { before: 1, after: 0 }, ["ask"]]]);
+  assert.match(result.rounds[0].error, /fast check found more .* faults in ask \(1 → 3\); not rendered/);
+  assert.equal(adapters.segmentCalls.length, calls + 1, "only the second round rendered");
+  assert.equal(result.status, "ship");
+  assert.equal((await read(path.join(project, "storyboard.json"))).scenes.find((scene) => scene.id === "ask").params.cast[1].expression, "happy");
+});
+
 test("redirectShots asks again when the answer does not validate, and gives up after that", async (t) => {
   const project = await dialogueProject(t, seedBadShot);
   const story = await read(path.join(project, "storyboard.json"));
