@@ -355,3 +355,30 @@ test('rubber-hose: pie eyes, four-fingered gloves, a line of action standing, an
   const stick = poseJoints('stand', {geometry: styleGeometry('stick', params)});
   assert.equal(stick.legL, stick.legR);
 });
+
+test('story.cast.rim moves the cinematic rim to the shadow side or drops it; lit is the default and draws as before', async () => {
+  const {storyCastErrors} = await import('@launchclip/core/characters/cues.mjs');
+  const scene = {id: 'desk', module: 'cast-scene', start: 0, end: 6, params: {set: 'desk-laptop', backdrop: 'room', cast: [{id: 'maya', pose: 'type'}]}};
+  const view = rim => { const s = {schema: 'launchclip.story.v1', lane: 'motion', format: {width: 1920, height: 1080, fps: 30, duration: 8}, brand: {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}}, cast: {style: 'cinematic', characters: [{id: 'maya'}], ...(rim ? {rim} : {})}, scenes: [scene]}; return JSON.stringify(charactersView(resolveModule(scene, s)).front); };
+  const shifts = json => (json.match(/"transform":"translate\((-?[\d.]+) (-?[\d.]+)\)"/g) ?? []);
+  const lit = view(null);
+  assert.equal(view('lit'), lit);
+  const shadow = view('shadow');
+  // The same bands, shifted the other way: toward the light instead of away from it.
+  assert.equal(shifts(shadow).length, shifts(lit).length);
+  assert.notEqual(shadow, lit);
+  assert.ok(shifts(view('none')).length < shifts(lit).length / 4);
+  assert.deepEqual(storyCastErrors({style: 'cinematic', rim: 'shadow', characters: [{id: 'maya'}]}), []);
+  assert.match(storyCastErrors({rim: 'back', characters: [{id: 'maya'}]}).join(), /cast\.rim must be one of lit, shadow, none/);
+});
+
+test('a style pack carries cast.rim into a story whose cast names none', async () => {
+  const {applyStyle, validateStylePack} = await import('@launchclip/core/style.mjs');
+  const {generateStyle} = await import('@launchclip/core/style-seed.mjs');
+  const pack = {...generateStyle({seed: '7f3a91c2', tone: 'technical'}), cast: {drawing_style: 'cinematic', characters: ['maya'], rim: 'shadow'}};
+  assert.ok(validateStylePack(pack).ok, JSON.stringify(validateStylePack(pack).errors));
+  assert.ok(!validateStylePack({...pack, cast: {...pack.cast, rim: 'back'}}).ok);
+  const story = cast => ({schema: 'launchclip.story.v1', lane: 'motion', format: {width: 1080, height: 1920, fps: 30, duration: 4}, brand: {colors: {bg: '#101014', paper: '#f2eee6'}, fonts: {display: 'anton'}}, ...(cast ? {cast} : {}), scenes: [{id: 'a', module: 'hook-title', start: 0, end: 4, params: {headline: 'Hi'}}]});
+  assert.equal(applyStyle(story(null), pack).story.cast.rim, 'shadow');
+  assert.equal(applyStyle(story({characters: [{id: 'maya'}], rim: 'none'}), pack).story.cast.rim, 'none');
+});

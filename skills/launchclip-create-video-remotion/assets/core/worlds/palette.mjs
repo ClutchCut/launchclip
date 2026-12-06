@@ -77,8 +77,10 @@ export function timeGrade(time = 'day', group = 'outside', strength = 1) {
  * The palette for a world group (inside | outside) at a time, from the
  * brand colours {bg, primary, accent, ink, paper}. Every value is #rrggbb.
  * `g(hex)` grades any extra colour the same way (props use it).
+ * shadow: the colour shadows are painted in (story.world.shadow, a kit's
+ * measured shadow colour) instead of the time's own (pure black at night).
  */
-export function worldPalette(colors, time = 'day', group = 'outside') {
+export function worldPalette(colors, time = 'day', group = 'outside', {shadow = null} = {}) {
   const brand = {primary: '#3d7cff', accent: '#ff7a59', bg: '#101218', paper: '#f4f1ea', ink: '#101218', ...Object.fromEntries(Object.entries(colors ?? {}).filter(([, v]) => hexOk(v)).map(([k, v]) => [k, v.toLowerCase()]))};
   const g = timeGrade(time, group);
   const sky = SKY[time] ?? SKY.day;
@@ -93,7 +95,7 @@ export function worldPalette(colors, time = 'day', group = 'outside') {
     time, group, brand, g,
     skyTop: tintSky(sky.top, time === 'night' ? 0.03 : 0.12), skyMid: tintSky(sky.mid, time === 'night' ? 0.04 : 0.1), skyLow: tintSky(sky.low, time === 'night' ? 0.05 : 0.06),
     sun: sky.sun, key: sky.key, keyIntensity: sky.keyIntensity,
-    shadow: sky.shadow, shadowAlpha: sky.shadowAlpha, haze: sky.haze, hazeAlpha: sky.hazeAlpha,
+    shadow: hexOk(shadow) ? shadow.toLowerCase() : sky.shadow, shadowAlpha: sky.shadowAlpha, haze: sky.haze, hazeAlpha: sky.hazeAlpha,
     cloud: time === 'night' ? sky.cloud : mixColor(sky.cloud, sky.low, 0.75),
     star: '#f3f5ff', moon: '#eef1fb',
     ...m,

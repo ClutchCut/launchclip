@@ -10,7 +10,8 @@
 //   warm low sun at dusk, a daylight beam by day; a lamp pool where the cast
 //   stands; a ceiling falloff indoors and a light falloff at the frame edges.
 // - Grounding: a soft contact band along the ground line the cast stands
-//   on, and ambient occlusion where an inside wall meets the floor.
+//   on, and ambient occlusion where an inside wall meets the floor (off
+//   with occlusion: false, story.world.occlusion, for a style that has none).
 // - A foreground occluder at the frame edges (a lamp post and a bush
 //   outside; a plant and a table edge inside), returned as `edge`: it
 //   stays when a cast stands in the world (which drops the rest of the
@@ -144,7 +145,7 @@ function nearTable(k, x0) {
  * group: inside | street | outside. → {back, mid, edge, fx} node arrays,
  * each drawn with the pen at its own layer (gradient defs land there).
  */
-export function depthPass(k, g, group) {
+export function depthPass(k, g, group, {occlusion = true} = {}) {
   const {p, pal, W, H, u, time} = k;
   const {x0, w} = span(k);
   const {ground, horizon} = lines(k, g);
@@ -162,7 +163,7 @@ export function depthPass(k, g, group) {
     back.push(p.rect(x0, -2, w, H * 0.42, p.lin([[0, '#000000', time === 'night' ? 0.4 : 0.22], [1, '#000000', 0]], 0, 0, 0, H * 0.42, {force: true, glow: true}), G));
     const floorY = g.floorY ?? ground;
     p.at('mid');
-    mid.push(p.rect(x0, floorY - 46 * u, w, 70 * u, p.lin([[0, '#000000', 0], [0.66, '#000000', 0.22], [1, '#000000', 0]], 0, floorY - 46 * u, 0, floorY + 24 * u, {force: true, glow: true}), G));
+    if (occlusion) mid.push(p.rect(x0, floorY - 46 * u, w, 70 * u, p.lin([[0, '#000000', 0], [0.66, '#000000', 0.22], [1, '#000000', 0]], 0, floorY - 46 * u, 0, floorY + 24 * u, {force: true, glow: true}), G));
   }
 
   // Grounding: a soft contact band where the cast stands.

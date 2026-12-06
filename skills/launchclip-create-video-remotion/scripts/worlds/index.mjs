@@ -68,12 +68,12 @@ export function worldGrade(kind, time = 'day', strength = 1) {
 }
 
 /** The world kit every drawing function receives. */
-function worldKit({id, kind, time, colors, canvas, detail, seed}) {
+function worldKit({id, kind, time, colors, canvas, detail, seed, shadow = null}) {
   const def = WORLDS[kind];
   const W = canvas.width, H = canvas.height;
   const u = Math.min(W, H) / 1080;
   const portrait = H > W;
-  const pal = worldPalette(colors, time, def.group === 'inside' ? 'inside' : 'outside');
+  const pal = worldPalette(colors, time, def.group === 'inside' ? 'inside' : 'outside', {shadow});
   const p = makePen({id, detail, pal, u, seed: seed ?? `${kind}|${time}|${W}x${H}`});
   // Pixels per metre at the ground line (a person is about 1.7 m).
   const ppm = (portrait ? 330 : 290) * u;
@@ -85,12 +85,12 @@ function worldKit({id, kind, time, colors, canvas, detail, seed}) {
  * fx}: node arrays, defs: {layer: gradient nodes}, anchors, quiet, light,
  * overscan, props: placed props}.
  */
-export function renderWorld({id = 'world', kind, time = 'day', colors = {}, canvas = {width: 1920, height: 1080}, style = null, detail = null, props = [], seed = null, depth = false} = {}) {
+export function renderWorld({id = 'world', kind, time = 'day', colors = {}, canvas = {width: 1920, height: 1080}, style = null, detail = null, props = [], seed = null, depth = false, shadow = null, occlusion = true} = {}) {
   const def = WORLDS[kind];
   if (!def) throw new Error(`unknown world kind ${JSON.stringify(kind)} (kinds: ${WORLD_KINDS.join(', ')})`);
   if (!WORLD_TIMES.includes(time)) throw new Error(`unknown world time ${JSON.stringify(time)} (${WORLD_TIMES.join(', ')})`);
   const spec = detailSpec(detail ?? detailForStyle(style), style);
-  const k = worldKit({id, kind, time, colors, canvas, detail: spec, seed});
+  const k = worldKit({id, kind, time, colors, canvas, detail: spec, seed, shadow});
   const {p} = k;
   const geo = def.geo(k);
   const layers = {};
@@ -102,7 +102,7 @@ export function renderWorld({id = 'world', kind, time = 'day', colors = {}, canv
   // The opt-in depth pass (depth.mjs); the void stage draws its own depth.
   const deep = depth && !def.edgeFront;
   if (deep) {
-    const pass = depthPass(k, geo, def.group);
+    const pass = depthPass(k, geo, def.group, {occlusion});
     layers.back.push(...pass.back.flat(Infinity).filter(Boolean));
     layers.mid.push(...pass.mid.flat(Infinity).filter(Boolean));
     layers.front.push(...pass.edge);
@@ -123,6 +123,18 @@ export function renderWorld({id = 'world', kind, time = 'day', colors = {}, canv
     layers, defs, edge, anchors: geo.anchors, quiet: geo.quiet, light: worldLight(kind, time), palette: k.pal,
     props: placed.map(({id: pid, anchor, x, y, scale, layer, rect, state, groups}) => ({id: pid, anchor, x, y, scale, layer, rect, motion: propMotion(pid), ...(groups ? {state, groups} : {})}))
   };
+}
+
+// Look defaults a kit can change (docs/LEARNED_STYLES_RFC.md §10.3): the
+// colour shadows are painted in and the depth pass's wall-floor occlusion.
+export const WORLD_LOOK_KEYS = Object.freeze(['shadow', 'occlusion']);
+
+/** The look keys story.world sets, as renderWorld options ({} when it sets none, so models stay as they were). */
+export function worldLookOf(world) {
+  const out = {};
+  if (typeof world?.shadow === 'string' && /^#[0-9a-f]{6}$/i.test(world.shadow)) out.shadow = world.shadow.toLowerCase();
+  if (world?.occlusion === false) out.occlusion = false;
+  return out;
 }
 
 /**
@@ -206,8 +218,10 @@ export function drawPropAt({id, kind = 'park', time = 'day', colors = {}, style 
  */
 export function storyWorldErrors(world, path = 'world') {
   const errors = [];
-  if (!world || typeof world !== 'object' || Array.isArray(world)) return [`${path} must be {kind, time?, props?, detail?, depth?}`];
-  for (const key of Object.keys(world)) if (!['kind', 'time', 'props', 'detail', 'depth'].includes(key)) errors.push(`${path}.${key} is not a world field (kind, time, props, detail, depth)`);
+  if (!world || typeof world !== 'object' || Array.isArray(world)) return [`${path} must be {kind, time?, props?, detail?, depth?, shadow?, occlusion?}`];
+  for (const key of Object.keys(world)) if (!['kind', 'time', 'props', 'detail', 'depth', ...WORLD_LOOK_KEYS].includes(key)) errors.push(`${path}.${key} is not a world field (kind, time, props, detail, depth, ${WORLD_LOOK_KEYS.join(', ')})`);
+  if (world.shadow !== undefined && !(typeof world.shadow === 'string' && /^#[0-9a-f]{6}$/i.test(world.shadow))) errors.push(`${path}.shadow must be a #rrggbb colour`);
+  if (world.occlusion !== undefined && typeof world.occlusion !== 'boolean') errors.push(`${path}.occlusion must be true or false`);
   if (world.depth !== undefined && typeof world.depth !== 'boolean') errors.push(`${path}.depth must be true or false`);
   if (world.kind !== undefined && !WORLD_KINDS.includes(world.kind)) errors.push(`${path}.kind must be one of ${WORLD_KINDS.join(', ')}`);
   if (world.time !== undefined && !WORLD_TIMES.includes(world.time)) errors.push(`${path}.time must be one of ${WORLD_TIMES.join(', ')}`);

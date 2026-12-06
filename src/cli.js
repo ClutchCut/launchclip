@@ -454,6 +454,7 @@ export async function runCli(argv, io = {}) {
         scenes: flags.scene,
         previewScene: flags["preview-scene"],
         chapter: flags.chapter,
+        export: flags.export,
         sfxLibrary: flags["sfx-library"],
         sfxDensity: flags["sfx-density"],
         sfx: flags.sfx,

@@ -21,6 +21,7 @@ import { FONT_REGISTRY, fontFamilyName, registeredFamily } from './fonts.mjs';
 import { CADENCE_PROFILE_SCHEMA, validateProfile } from './profiles.mjs';
 import { DRAWING_STYLES, storyCastErrors } from './characters/cues.mjs';
 import { CHARACTER_SET_NAMES, castFromStyle } from './characters/generate.mjs';
+import { RIM_SIDES } from './characters/real-pen.mjs';
 import { BACKGROUND_FADES, BACKGROUND_KINDS, backgroundErrors, panelFillErrors } from './backgrounds.mjs';
 import { gradeErrors } from './grade.mjs';
 import { STORY_TRANSITIONS, storyFinishList, validateFinish } from './story.mjs';
@@ -568,11 +569,12 @@ function validateV3Fields(pack, { err, warn, modules }) {
   if (pack.cast !== undefined) {
     // The characters kit (kit/core/characters/) fills the cast in; its shape and drawing style are checked here.
     const c = pack.cast;
-    const keys = ['drawing_style', 'colors', 'characters', 'set', 'members'];
+    const keys = ['drawing_style', 'colors', 'characters', 'set', 'members', 'rim'];
     if (!isObject(c)) err(`cast must be {${keys.join(', ')}}`);
     else {
       for (const key of Object.keys(c)) if (!keys.includes(key)) err(`cast.${key} is not supported (${keys.join(', ')})`);
       if (c.drawing_style !== undefined && !DRAWING_STYLES.includes(c.drawing_style)) err(`cast.drawing_style must be one of the kit's drawing styles (${DRAWING_STYLES.join(', ')})`);
+      if (c.rim !== undefined && !RIM_SIDES.includes(c.rim)) err(`cast.rim must be one of ${RIM_SIDES.join(', ')}`);
       if (c.set !== undefined && !CHARACTER_SET_NAMES.includes(c.set)) err(`cast.set must be one of the kit's character sets (${CHARACTER_SET_NAMES.join(', ')})`);
       if (c.members !== undefined) {
         // Generated people in the story cast's entry shape (kit/core/characters/cues.mjs).
@@ -831,6 +833,8 @@ export function applyStyle(story, pack, options = {}) {
     if (out.cast === undefined && cast.characters.length) { out.cast = cast; applied.push('cast'); }
     else if (isObject(out.cast) && out.cast.style === undefined && pack.cast.drawing_style) { out.cast.style = cast.style; applied.push('cast.style'); }
   }
+  // The cinematic rim's side (a look default a kit sets), when the story's cast names none.
+  if (RIM_SIDES.includes(pack.cast?.rim) && isObject(out.cast) && out.cast.rim === undefined) { out.cast.rim = pack.cast.rim; applied.push('cast.rim'); }
   // The look's drawing style wins over the pack's (the story's own was kept above).
   const lookStyle = story.cast?.style === undefined ? lookPresets(lookValue).cast?.style : undefined;
   if (lookStyle && isObject(out.cast) && out.cast.style !== lookStyle) { out.cast.style = lookStyle; applied.push('cast.style (look)'); }

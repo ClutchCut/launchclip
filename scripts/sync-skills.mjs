@@ -65,6 +65,7 @@ const SHARED_REFERENCES = [
   'editorial-ui-modules.md',
   'finishing-in-an-nle.md',
   'frame-faults.md',
+  'look-defaults.md',
   'recorded-treatment-check.md',
   'recorded-video.md',
   'research.md',
