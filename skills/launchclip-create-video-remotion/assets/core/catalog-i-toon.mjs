@@ -8,6 +8,7 @@
 // Registered in kit/core/catalog-h.mjs and listed in WEBGL_MODULES
 // (kit/remotion/webgl.ts).
 
+import {driftShare} from './grammar.mjs';
 import {timingRules} from './catalog-b-base.mjs';
 import {createHBase, r2, rt} from './catalog-h-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
@@ -146,6 +147,8 @@ function toonResolve(params, ctx) {
     // The story world's look keys: a shadow colour, and occlusion false drops the contact pools (the sun's tails stay).
     shadow: /^#[0-9a-fA-F]{6}$/.test(ctx.world?.shadow ?? '') ? ctx.world.shadow : '#25314f', ...(ctx.world?.occlusion === false ? {occlusion: false} : {}),
     ground: {grass: '#93c46c', walk: '#ddd3c2', road: '#8e8a93'}, town: townOf(b.colors.primary), cast: cards, camera: keys};
+  const sway = driftShare(ctx?.grammar ?? null);
+  if (sway !== 1) plan.drift = sway;
   const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}});
   model.layout.role = 'media';
   model.layout.rect = {x: 0, y: 0, width, height};

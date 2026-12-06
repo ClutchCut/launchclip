@@ -72,3 +72,8 @@ test("the painter, the toon world with it, inlines as one self-contained script"
   assert.equal(typeof window.lcPaintWorld, "function");
   assert.match(WORLD_RUNTIME, /function lwToonPaint/);
 });
+
+test("a resolved grammar with drift 0 reaches the plan through the grammar; no grammar leaves the plan without the key", () => {
+  assert.equal(resolve(PARAMS, { grammar: { camera: { drift: 0 } } }).content.paint["w-world"].drift, 0);
+  assert.equal("drift" in resolve(PARAMS).content.paint["w-world"], false);
+});
