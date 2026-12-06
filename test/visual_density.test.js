@@ -47,3 +47,10 @@ test("skipped: no footage anywhere (a drawn or character story), or no rects", (
   assert.equal(visualDensity(s, [text("a", 0, 12)]), null);
   assert.equal(visualDensityGate(s, { rects: [] }).status, "skipped");
 });
+
+test("skipped: a drawn world (body-world, hardware-world, hand-drawn) is not footage", () => {
+  for (const module of ["body-world", "hardware-world", "hand-drawn"]) {
+    const s = story(12, [{ id: "w", module, start: 0, end: 12 }]);
+    assert.equal(visualDensity(s, [{ ...media("w", 0, 12), module }]), null, module);
+  }
+});
