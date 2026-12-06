@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Learned styles: the groundwork
+
+- **Measures read frames correctly.** One shared reader decodes with the
+  Rec.709 matrix and range and masks the caption band and ink. A sub-pixel
+  camera track sees slow push-ins, pans and drift, and 4-frame flashes are
+  found. `launchclip style calibrate` runs every measure on clips drawn in
+  code with known answers and marks each pass or `unreliable`.
+- **Frame faults.** `launchclip frame-faults <video>` and finish's
+  `frame_faults` gate find black, white, frozen and single-frame pop frames
+  with times; the story's planned cuts, flashes, fades and holds in
+  `qa/shots.json` are exempt.
+- **Feedback without a render.** `launchclip stills <project> --measure`
+  measures motion, stillness, look and style on the plan's live page (or any
+  video with `stills <file> --measure`) in seconds, caching unchanged scenes;
+  a trust table says which measures need a render. Retake rounds undo a
+  retake it finds worse before rendering it.
+- **Camera and acting a style can set:** drift down to none, creep, glide
+  length with a speed cap, cut threshold, kick shape, lens by shot size, a
+  `still` acting profile, a blink range and a reaction lead. Left out, videos
+  are unchanged.
+- **Look a style can set:** the world shadow colour, wall-floor occlusion and
+  the cinematic rim side; each scene can have its own colour grade
+  (`scene.grade`); `--export 2k` writes a 1440×2560 copy; finish warns when
+  grain will inflate the file.
+- **Sound:** stems at mix gain (voice, music, effects) with a per-scene
+  `voice_margin` gate that names buried words; ducking keyed from word times
+  and solved per scene; `sound.music: "out"`; a picture lock that refuses a
+  stale mix; five new free synthesis families (creak, water, break, crowd,
+  reaction).
+- **Drawn characters in a 3D town:** the `toon-world` module stands the cast
+  in a lit, ink-outlined town built in code, with soft shadows, lens blur and
+  shot and reverse shot, the same in HyperFrames and Remotion.
+
 ### Research fills the reference's beats
 
 - With a reference, research looks for a verified, sourced fact for each of
