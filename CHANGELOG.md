@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Gates that misread drawn stories
+
+- The visual density gate no longer scores a story drawn with `body-world`,
+  `hardware-world` or `hand-drawn` as footage, so its drawn scenes are not
+  failed as flat surface.
+- The style palette gate reads the storyboard's own colours, not the
+  render's pixels, when the world, `body-world` or the cast cover half the
+  video or more: those modules fix their own colours, which the theme cannot
+  change.
+- Research counts government and national health bodies (nhs.uk, `.gov`,
+  gov.uk, who.int and the like) as primary sources.
+- Eight starter styles no longer set the cast's drawing style to `flat`, so a
+  story's cast keeps the kit's default; comic-print and object-explainer keep
+  `flat`, which their look is drawn in.
+- The quick path says to write `DIRECTION.json`; the style guide says the
+  theme's transitions win over the editing style's; the storyboard reference
+  says `sound.hush.at` and `frame.sources` take video seconds; the
+  `set-fades` error names its fix.
+
 ### Each channel sounds like its own
 
 - `make` gives a channel its own Kokoro narrator, from a shortlist of eight
