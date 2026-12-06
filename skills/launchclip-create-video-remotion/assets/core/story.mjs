@@ -1270,7 +1270,7 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
       if (zoom.at !== undefined) zoom.at = resolve(zoom.at, `${path}.zooms[${z}].at`);
       if (zoom.until !== undefined) zoom.until = resolve(zoom.until, `${path}.zooms[${z}].until`);
     });
-    if (SPEAKING_MODULES.includes(scene.module)) scene.params = resolveCastAnchors(scene, (value, at) => resolve(value, `${path}.${at}`), words, storyCastIds(copy));
+    if (SPEAKING_MODULES.includes(scene.module)) scene.params = resolveCastAnchors(scene, (value, at) => resolve(value, `${path}.${at}`), words, storyCastIds(copy), (copy.motion?.acting?.lead ?? 0) / storyFps(copy));
     if (scene.module === "ui-scene" && isObject(scene.params)) scene.params = resolveUiAnchors(scene.params, Number(scene.start), (value, at) => resolve(value, `${path}.${at}`));
     // A page's marks and a reaction clip's pauses land on the words: anchors become seconds from the scene start.
     for (const [module, list, keys] of TIMED_LISTS) if (scene.module === module && isObject(scene.params) && Array.isArray(scene.params[list])) {
@@ -1419,14 +1419,18 @@ export function sceneWordAnchor(value, { start, end }, words = []) {
   return ms(at - start);
 }
 
-/** A character scene's params with anchors (and cast references) resolved. resolve(anchor, path) → seconds. */
-export function resolveCastAnchors(scene, resolve, words = [], ids = []) {
+/**
+ * A character scene's params with anchors (and cast references) resolved. resolve(anchor, path) → seconds.
+ * lead: seconds a word-anchored cue lands before its word (story.motion.acting.lead in frames; 0 by default).
+ */
+export function resolveCastAnchors(scene, resolve, words = [], ids = [], lead = 0) {
   if (!isObject(scene) || !isObject(scene.params)) return scene?.params;
   const start = Number(scene.start);
   const end = Number(scene.end);
   const rel = (value, path) => (typeof value === "string" ? Math.round((resolve(value, path) - start) * 1000) / 1000 : value);
   // A cue's word is the one said during the scene.
-  const cueAt = (value, path) => (Number.isFinite(end) ? sceneWordAnchor(value, { start, end }, words) : null) ?? rel(value, path);
+  const anchored = (value, path) => (Number.isFinite(end) ? sceneWordAnchor(value, { start, end }, words) : null) ?? rel(value, path);
+  const cueAt = (value, path) => (lead > 0 && typeof value === "string" ? Math.max(0, ms(anchored(value, path) - lead)) : anchored(value, path));
   const actor = (entry, path) => {
     if (!isObject(entry)) return entry;
     const out = { ...entry };
@@ -1586,7 +1590,8 @@ function validateThesis(thesis, err) {
 function validateMotion(motion, err) {
   if (motion === undefined || motion === null) return;
   if (!isObject(motion)) { err("motion must be an object {grammar}"); return; }
-  for (const key of Object.keys(motion)) if (!["grammar", "feel", "blur", "thesis", "flow"].includes(key)) err(`motion.${key} is not supported (allowed: grammar, feel, blur, thesis, flow)`);
+  for (const key of Object.keys(motion)) if (!["grammar", "feel", "blur", "thesis", "flow", "acting"].includes(key)) err(`motion.${key} is not supported (allowed: grammar, feel, blur, thesis, flow, acting)`);
+  validateStoryActing(motion.acting, err);
   validateThesis(motion.thesis, err);
   validateFlow(motion.flow, err);
   validateFeel(motion.feel, err);
@@ -1628,6 +1633,21 @@ function validateMotion(motion, err) {
   }
   if (grammar.ambient !== undefined && !["off", "subtle", "standard", "lively"].includes(grammar.ambient)) err("motion.grammar.ambient must be off, subtle, standard or lively");
   if (grammar.camera !== undefined && !isObject(grammar.camera)) err("motion.grammar.camera must be an object");
+}
+
+// motion.acting: a learned style's acting for every character (docs/LEARNED_STYLES_RFC.md §10.2); left out, acting is as before.
+//   profile  the acting profile (characters/acting.mjs ACTING_PROFILES, repeated here) a character takes unless its cast entry names one
+//   blink    [min, max] seconds between blinks; with it a blink also covers every expression change
+//   lead     frames a word-anchored cue lands before its word (resolveCastAnchors)
+export const STORY_ACTING_PROFILES = ["default", "calm", "bouncy", "nervous", "lively", "still"];
+function validateStoryActing(acting, err) {
+  if (acting === undefined || acting === null) return;
+  if (!isObject(acting)) { err("motion.acting must be an object {profile, blink, lead}"); return; }
+  for (const key of Object.keys(acting)) if (!["profile", "blink", "lead"].includes(key)) err(`motion.acting.${key} is not supported (allowed: profile, blink, lead)`);
+  if (acting.profile !== undefined && !STORY_ACTING_PROFILES.includes(acting.profile)) err(`motion.acting.profile must be one of ${STORY_ACTING_PROFILES.join(", ")}`);
+  const b = acting.blink;
+  if (b !== undefined && !(Array.isArray(b) && b.length === 2 && b.every((v) => typeof v === "number" && v >= 0.5 && v <= 20) && b[0] <= b[1])) err("motion.acting.blink must be [min, max] seconds between blinks, 0.5–20, min ≤ max");
+  if (acting.lead !== undefined && !(Number.isInteger(acting.lead) && acting.lead >= 0 && acting.lead <= 8)) err("motion.acting.lead must be whole frames between 0 and 8");
 }
 
 // Story feel (kit/core/feel.mjs feelErrors / kickErrors, repeated here).

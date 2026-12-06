@@ -8,7 +8,7 @@ import {VARIANT_PARAM, FORMAT_PARAM, contrastRatio, createHBase, dataRows, fitTe
 import {abs, chromeNodes, chromeOps, countOps, countSamples, drawOps, el, fadeOps, label, popOps, riseOps, set, strokePath, tw} from './catalog-h-view.mjs';
 import {iconNode, isIcon} from './icons.mjs';
 import {glassSurface} from './panels.mjs';
-import {beatGrid, driftOps, idleAmplitude, idleFor, idleOps, shakeOps} from './fluid-motion.mjs';
+import {beatGrid, driftOps, idleAmplitude, idleFor, idleOps, kickShape, shakeOps} from './fluid-motion.mjs';
 import {loopHome} from './loop.mjs';
 import {TICK} from './catalog-h-list.mjs';
 
@@ -630,7 +630,7 @@ function tableResolve(params, ctx) {
     const heads = columns.map((col, j) => fitText(check, `params.columns[${j}]`, col.toUpperCase(), {family: 'meta', width: r2(cellW - u(8)), preferred: u(28), min: b.min.meta, maxLines: 2}));
     const metaSize = Math.min(...heads.map(f => f.size));
     Object.assign(content, {winner, footage: ctx?.footage === true, ink2: inkOn(b.colors, b.colors.primary), cellW, metaSize, headLines: columns.map((col, j) => fitText(check, `params.columns[${j}]`, col.toUpperCase(), {family: 'meta', width: r2(cellW - u(8)), preferred: metaSize, min: metaSize, maxLines: 2}).lines),
-      idle: idleFor(idleAmplitude(ctx?.grammar ?? null, b.unit), rowH), pill, pillFill: `${mixColor(b.colors.primary, b.colors.bg, 0.1)}e6`, pillEdge: mixColor(b.colors.primary, b.colors.bg, 0.4),
+      idle: idleFor(idleAmplitude(ctx?.grammar ?? null, b.unit), rowH), ...(kickShape(ctx) ? {kick: kickShape(ctx)} : {}), pill, pillFill: `${mixColor(b.colors.primary, b.colors.bg, 0.1)}e6`, pillEdge: mixColor(b.colors.primary, b.colors.bg, 0.4),
       stamp: stampFit ? {text: columns[winner].toUpperCase(), size: stampFit.size, width: r2(Math.min(W, textWidth(columns[winner].toUpperCase(), stampFit.size, 'display') + u(80))), height: stampH, y: r2(y0 + totalH + stampGap)} : null});
   }
   return b.finish(content, {minTextPx: tb.title ? tb.title.size : b.min.key});
@@ -723,7 +723,7 @@ function freeTableTimeline(model, ops) {
     tw(ops, S, c.highlightAt, 0.12, 'power1.out', {opacity: 0}, {opacity: 1});
     tw(ops, S, c.highlightAt, 0.3, 'power3.in', {scaleX: 1.8, scaleY: 1.8, rotation: -12}, {scaleX: 1, scaleY: 1, rotation: -5});
     set(ops, `${S}-shake`, start, {x: 0, y: 0});
-    shakeOps(ops, `${S}-shake`, rt(c.highlightAt + 0.3), r2(14 * u));
+    shakeOps(ops, `${S}-shake`, rt(c.highlightAt + 0.3), r2(14 * u), c.kick);
   }
 }
 
