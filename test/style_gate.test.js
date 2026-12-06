@@ -187,6 +187,7 @@ test("finish runs the style gate when the story names a style", async () => {
       async hasAudio() { return true; },
       async master(_input, output, target) { await touch(output, "mastered"); return { target: { integrated_lufs: target.lufs }, output: {}, compliant: true }; },
       async buildEvidence(dir) { await touch(path.join(dir, PATHS.evidence), JSON.stringify({ entries: [] })); return { sheets: [] }; },
+      async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
       async motion(_video, out) { await touch(out, "{}"); return { quality: { ok: true, findings: [] } }; },
       async audio() { return { quality: { ok: true, findings: [] } }; },
       async styleReference(video) { measured.push(video); return MEASURED; }
