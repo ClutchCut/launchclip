@@ -350,17 +350,21 @@ export async function runParity(fixturePath, {out, times, entry, compiler = 'aut
 // The story's finish as (still, frame) => finished in place, or null without one.
 export async function stillFinisher(project, story) {
   const {resolveFinish} = await import('@launchclip/core/finish.mjs');
-  const chain = resolveFinish(story);
-  if (!chain) return null;
+  if (!resolveFinish(story)) return null;
   const {finishChain, runFinishPass} = await import(pathToFileURL(path.join(ROOT, 'src', 'finish_pass.js')).href);
+  const {sceneGradeCubes} = await import(pathToFileURL(path.join(ROOT, 'src', 'grade.js')).href);
   const {storyFinishProtect, storyFrames} = await import(pathToFileURL(path.join(ROOT, 'src', 'render_segments.js')).href);
-  const planned = await finishChain(project, story, chain);
+  const plan = async (value) => { const chain = resolveFinish(value); return chain ? finishChain(project, value, chain) : {chain: [], cube: null}; };
+  const planned = await plan(story);
+  // A scene's own grade (scene.grade) stands in for story.grade over its window, as src/grade.js grades the video.
+  const scenes = await Promise.all((await sceneGradeCubes(project, story)).map(async (entry) => ({...entry, planned: await plan({...story, grade: entry.grade})})));
   const rects = await storyFinishProtect(project, story);
   const {width, height, fps} = storyFrames(story);
   return async (file, frame) => {
+    const own = scenes.find((entry) => frame / fps >= entry.start && frame / fps < entry.end);
     const raw = file.replace(/\.png$/, '.raw.png');
     await rename(file, raw);
-    await runFinishPass({input: raw, output: file, ...planned, width, height, fps, frameStart: frame, rects, kind: 'image'});
+    await runFinishPass({input: raw, output: file, ...(own?.planned ?? planned), width, height, fps, frameStart: frame, rects, kind: 'image'});
     await rm(raw, {force: true});
   };
 }
