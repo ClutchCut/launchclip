@@ -1,7 +1,7 @@
 // The starter styles' module choices (docs/SUBJECT_EFFECTS_RFC.md §8):
 // which presenter effects each starter reaches for or keeps away from.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { MODULES as CATALOG_F } from "@launchclip/core/catalog-f.mjs";
 import { knownModules } from "@launchclip/core/modules.mjs";
@@ -29,6 +29,13 @@ test("every starter's cast names a drawing style the characters kit draws", () =
     const style = pack(name).cast?.drawing_style;
     if (style !== undefined) assert.ok(DRAWING_STYLES.includes(style), `${name}: cast.drawing_style "${style}" is not one of ${DRAWING_STYLES.join(", ")}`);
   }
+});
+
+test("a starter sets a cast drawing style only when its look is drawn that way", () => {
+  // Others leave the story's own, the look's, or the kit's default style in place.
+  const all = readdirSync(new URL("../kit/styles/", import.meta.url)).filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -5));
+  const drawn = all.filter((name) => pack(name).cast?.drawing_style !== undefined);
+  assert.deepEqual(drawn.sort(), ["comic-print", "object-explainer"]);
 });
 
 test("bold-creator reaches for the playful creative set", () => {
