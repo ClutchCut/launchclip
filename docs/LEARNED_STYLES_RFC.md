@@ -33,6 +33,19 @@ every video into the elements already built. Concretely:
    frame by frame (script, sound design, visuals, voice, pacing) and keep
    what makes them work.
 
+**The bar is a one-shot.** Once the engine is in place, the first video a
+person sees should already be close to finished and good enough to post: the
+gap rounds run inside the make, so the person sees the closed result, not
+round one.
+
+**What is built in, and what keys add.** The method needs no key: learning a
+style, the script formula, replicating structure and pacing, the look,
+motion and acting, rendering, and sound design from a large free sound
+library (§10.5). Keys only enhance: a generated presenter for UGC, generated
+music, generated footage, a premium voice or extra sound generations. (The
+words themselves still need a model: the person's own agent on the skill
+path, a metered model on the make path, as today.)
+
 All four rest on the same engine: measure a set, keep the result as a kit,
 build what the kit needs, and close the gap in measured rounds. This RFC
 designs that engine; §2.1 shows how each goal uses it.
@@ -110,6 +123,9 @@ Goals:
 - A learned style is reusable from a one-line prompt, like a format card.
 - Every number a gate trusts comes from a measure that passed calibration.
 - Both renderers draw whatever a kit needs within parity, as everything else.
+- A person's styles are theirs: learned and built on their machine, kept in
+  their own folder and used there, with no need to share them. Sharing one
+  with the community is a separate, deliberate step (§6.1).
 
 Non-goals:
 
@@ -380,6 +396,43 @@ checked by the critic:
 
 LaunchClip also ships a generic traps list that every kit starts with.
 
+### 6.1 Your styles, and community styles
+
+Most people want their channel to keep one look. A kit is how that look
+stays: learned or built once, then used for every video. Kits live in three
+places, the same three that style packs already use (`src/style_store.js`):
+
+| Where | Whose | How it gets there |
+|---|---|---|
+| `$LAUNCHCLIP_HOME/formats/<id>/` (default `~/.launchclip`) | The person's own styles | `style learn`, a kit build, or editing a kit. Never leaves the machine unless they submit it |
+| `<project>/styles/<id>/` | One project's style | Copied from the person's own, for a project that pins it |
+| `kit/community/<id>/` in the LaunchClip repo | Community styles, shipped with LaunchClip | Submitted by anyone and merged after review |
+
+Built-in styles (`kit/styles`, `kit/formats`) stay as they are. A name is
+looked up project first, then the person's own, then community, then
+built-in, so a person's own kit always wins over a shipped one of the same
+name.
+
+**Submitting a style.** `launchclip style submit <id>` prepares a kit for the
+community and checks it before anything is shared:
+
+- **Measurements only.** No reference frames, audio, transcripts, words,
+  characters or shots; the provenance states sources and rights.
+- **A style, not a person.** A community kit is named for what it looks and
+  sounds like, never for a creator or brand. A kit learned only from one
+  creator's videos stays local, unless the person submitting is that creator.
+- **Builds hold their contracts.** Every module in `template/modules/` passes
+  its fixture and parity in both renderers, and downloads nothing.
+- **Proof it works.** A sample made with the kit on a new topic passes
+  `style check` within the kit's ranges; the sample and its gap report go with
+  the submission.
+
+It then writes the kit into a branch as `kit/community/<id>/` with a PR body
+listing those checks; opening the PR is the person's choice. Maintainers
+review the sample, not just the files. A community kit's modules are promoted
+into `kit/core` by the usual rule (§10.0), so the shared catalogue grows from
+styles people actually used.
+
 ## 7. Before building
 
 The skill and `make` gain these steps when a kit is in play:
@@ -630,6 +683,16 @@ HyperFrames and listed in `kit/remotion/webgl.ts`, with parity fixtures.
 
 Most of this extends [IMMERSIVE_SOUND_RFC.md](IMMERSIVE_SOUND_RFC.md):
 
+- **A large free sound library**, so nobody has to pay for sound effects.
+  Today the library has 11 seeded families (ElevenLabs with a key, the
+  procedural kit without) and 20 more procedural ones (`src/sfx/`). It grows
+  the same way as everything else: synthesis recipes in code, MIT-licensed
+  and seeded so they sound the same every render, added family by family
+  (the synthesis families below first), each with variants and the existing
+  hiss and wash checks. A kit's sound layer names the families it needs; one
+  the library lacks becomes a recipe the kit builds (§10.0) and a candidate
+  for promotion. A key adds generated variants, never replaces the free ones.
+
 - **Ducking keyed from word times** (a level curve with pre- and post-margins
   built from the words), replacing the audio sidechain that cannot duck before
   a word; small rides under quiet sentence ends, so the bed blooms in the gap
@@ -683,6 +746,7 @@ The loop is the same; the areas that decide it shift.
 | `style gap <project> --against <kit>` | One round of the gap report (§8) |
 | `format show <id>` | Shows a kit's card, ranges, construction and fixes |
 | `make "<prompt>" --style <kit>` | Builds with the kit's template, targets and gates |
+| `style submit <id>` | Checks a kit for sharing and writes it as a community kit on a branch (§6.1) |
 
 The create-video skills gain a short "learned style" route in the quick path
 that points to one reference page (`references/learned-styles.md`), so
@@ -709,9 +773,11 @@ SKILL.md stays under its size limit; the page carries the owner workflow of
 | 13 | Kit builds (§10.0): kit modules, contracts and fixtures, writing them on both paths, stand-in labelling, promotion | A kit whose style no catalogue module draws gets its own module, which passes its fixture and closes to within the kit's ranges |
 | 14 | The goals' entry points: `style learn --from <link>`, `style discover <niche>`, new-format flagging, recommendations from brand context, the footage routes (generated presenter, guided filming) driven by a kit | From one link, a new video in that creator's style; from one niche, ranked kits and a recommendation for a brand |
 
+| 15 | Sharing and sound: `kit/community`, the lookup order, `style submit` and its checks; the sound library grown by synthesis recipes (§10.5) | A kit learned from our own renders passes `style submit` and loads by name from `kit/community`; one with a reference frame or a creator's name is refused |
+
 Phases 3–6 can run side by side after phase 1. Phase 8 needs 4 and 5. Phase
 2 and the parts of phase 11 can start at any time; phase 12 can start beside
-phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13.
+phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 needs 7; its sound half can start at any time.
 
 ## 14. Open questions
 
@@ -728,14 +794,20 @@ phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13.
 4. **Order.** Does §10.4 (drawn figures in a lit 3D world) come before
    `style learn`, or does `style learn` ship first, with kits building their
    own world (§10.0) until §10.4 is promoted into the catalogue?
-7. **Code models on the make path.** Writing a kit module needs a strong code
-   model and costs money on the metered path. Should kit builds be skill-path
-   only at first, with the make path using a kit's modules once written?
 5. **Sets of one creator.** A set from one creator teaches their habits as
    rules. Should a kit warn when a set comes from fewer than three creators?
 6. **Reference stems.** The sound margin needs speech separated from the bed
    in references. Is an estimate good enough, or should the margin be
    measured only on our own renders?
+7. **Code models on the make path.** Writing a kit module needs a strong code
+   model and costs money on the metered path. Should kit builds be skill-path
+   only at first, with the make path using a kit's modules once written?
+8. **Recorded sounds.** Synthesis covers clicks, whooshes and hits well, but
+   some sounds (a real crowd, a specific engine) are hard to synthesise. Ship
+   an optional pack of public-domain (CC0) recordings, or stay code-only?
+9. **Community kits from one creator.** §6.1 keeps a kit learned only from
+   one creator local unless that creator submits it. Is that the right line,
+   or should community kits need a set from at least three creators?
 
 ## Appendix: coverage of the tutorial's skill
 
