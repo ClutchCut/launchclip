@@ -224,7 +224,7 @@ export function storyDrawnColors(story) {
 }
 
 // Modules whose colours are their own (a painted world, the cast), not the style's.
-const FIXED_COLOR_MODULES = [...CAST_MODULES, "world", "set-prop", "body-world", "hardware-world"];
+const FIXED_COLOR_MODULES = [...CAST_MODULES, "world", "set-prop", "body-world", "hardware-world", "toon-world"];
 
 /** The share of a resolved story's duration covered by FIXED_COLOR_MODULES scenes (any track). */
 export function fixedColorShare(story) {
