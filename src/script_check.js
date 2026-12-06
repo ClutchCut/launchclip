@@ -137,8 +137,8 @@ const HEDGE_UNDER = /\b(?:under|less than|below|up to|at most|fewer than)\s*$/i;
 // Hedges a short video should not lean on: they soften a specific into nothing.
 const HEDGE = /\b(?:can help|may help|might help|could help|may need|might need|may want to|might want to|may be (?:worth|able)|might be worth|can sometimes|may sometimes|could potentially|potentially|possibly|arguably|in some cases|it depends|to some extent|somewhat|kind of|sort of|more or less)\b/gi;
 // Broad summaries where a number, name or date would land ("a while back" → "45 days ago").
-// Research caveats ("in mice", "scientists think"): a source may require one, but said in every line they bury the story.
-const QUALIFIER = /\b(?:mice|mouse|rats?|(?:scientists|researchers|experts) (?:think|believe|suspect)|stud(?:y|ies) (?:suggests?|shows?)|in (?:one|a) (?:small )?study|seems? to|probably)\b/gi;
+// Research caveats ("in mice", "scientists think"; a rat or a mouse named in the story is not one): a source may require one, but said in every line they bury the story.
+const QUALIFIER = /\b(?:(?:in|on) (?:mice|rats)|(?:mouse|rat) (?:stud(?:y|ies)|models?)|(?:scientists|researchers|experts) (?:think|believe|suspect)|stud(?:y|ies) (?:suggests?|shows?)|in (?:one|a) (?:small )?study|seems? to|probably)\b/gi;
 // Words that make a sentence argue: a few a script; two in one sentence chain steps.
 const CONNECTIVE = /(?:^|[,;]\s*)so\b|\b(?:because|therefore|though|although|which means|that means|but|then)\b/gi;
 // Framing devices: one carries a script; a stack (a cast person, a bet, a verdict, a callback) splits it.
@@ -261,13 +261,16 @@ export function checkScript(input = {}) {
   const spanOf = (sentence) => ({ start: sentence.start, end: sentence.end, sentence: sentence.index, text: sentence.text });
 
   // --- The clock (hard) and the rate band (soft).
-  const perSecond = limits.wordsPerSecond ?? PACES[pace]?.ceiling ?? WORDS_PER_SECOND_CEILING;
+  // A measured rate (--wpm: a reference's or the voice's) lifts the pace's ceiling and band: it has been read at that speed.
+  const givenWpm = Number(input.wpm) > 0 ? Number(input.wpm) : 0;
+  const perSecond = limits.wordsPerSecond ?? Math.max(PACES[pace]?.ceiling ?? WORDS_PER_SECOND_CEILING, Math.ceil(givenWpm / 6) / 10);
   const ceiling = duration ? Math.floor(duration * perSecond) : null;
   // The one budget the plan and the script formats reference give (wordBudget).
   const target = duration ? wordBudget(duration, format, pace).target : null;
   const wpm = duration ? Math.round(words / duration * 60) : null;
   // A story or a data explainer keeps its own band at the calm pace (its narration covers only part of the runtime).
-  const band = pace === "fast" || (pace === "calm" && !["story", "data-explainer"].includes(format)) ? PACE_BANDS[pace] : WPM_BANDS[format];
+  const paceBand = pace === "fast" || (pace === "calm" && !["story", "data-explainer"].includes(format)) ? PACE_BANDS[pace] : WPM_BANDS[format];
+  const band = [paceBand[0], Math.max(paceBand[1], Math.round(givenWpm))];
   if (duration == null) {
     add(warnings, "no-duration", "No duration given, so the clock and the narration rate were not checked.", "Pass --duration <seconds> (the target length).");
   } else {

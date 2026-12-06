@@ -60,6 +60,18 @@ The reference sets the format, the pace and the editing style when your video ca
 launchclip reference compare <breakdown> --video final.mp4
 ```
 
+## Keep it as a format
+
+A breakdown that worked once is worth keeping. Save it as a format card of your own, then name it in any prompt:
+
+```bash
+launchclip format save niches/fitness/references/<id>
+launchclip format list
+launchclip make "Make an animated explainer video in the Breakdown format (format card: breakdown-animated-explainer-fitness). … About: why warm-ups matter"
+```
+
+The card goes to `~/.launchclip/formats/<id>/card.json` (or `$LAUNCHCLIP_HOME/formats`). It keeps the structure only: the format, the editing style, the hook kinds, the beats (what each one does, and where it falls), the measured pace, the notes on what to repeat, and where it came from. It never keeps the video, the transcript, captions, pictures or the original's words. A breakdown is saved only once `reference check` passes. A prompt with the card's tag is built on it exactly as with `--reference`, without the breakdown's folder. `reference auto --prompt` hands back the card a prompt names, a storyboard may name it in `skeleton.id`, and `script check --wpm` takes its measured pace. The studio's Formats tab lists your cards first, the most proven on top, each with its copyable prompt and the original's link. A card of yours wins over a starter with the same id.
+
 ## What it does not do
 
 - It does not copy. The original's words, footage, claims and look are kept out of your video.

@@ -432,6 +432,20 @@ test("plain sentences: caveats, chained steps, connectives and framing threads w
   for (const id of ["qualifiers", "steps-per-sentence", "connectives", "framing-threads"]) assert.ok(!plain.includes(id), id);
 });
 
+test("a rat or a mouse in the story is not a research caveat", () => {
+  const ids = (narration) => checkScript({ narration, duration: 60, format: "short-form" }).warnings.map((item) => item.id);
+  assert.ok(!ids("Rats hiccup too. A mouse in the wall hiccups at night. Probably not the rats though.").includes("qualifiers"));
+  assert.ok(ids("In rats, the reflex fades. A mouse study found the same.").includes("qualifiers"));
+});
+
+test("a measured rate (--wpm) lifts the word ceiling and the band", () => {
+  const narration = Array.from({ length: 19 }, () => "Your diaphragm jumps and the gate snaps shut fast.").join(" ");
+  assert.equal(checkScript({ narration, duration: 60, format: "explainer" }).errors[0]?.id, "fits-clock");
+  const measured = checkScript({ narration, duration: 60, format: "explainer", wpm: 191 });
+  assert.ok(!measured.errors.some((item) => item.id === "fits-clock"), JSON.stringify(measured.errors));
+  assert.ok(!measured.warnings.some((item) => ["wpm-band", "reads-long"].includes(item.id)), JSON.stringify(measured.warnings));
+});
+
 test("the turn note asks whether the stakes rise", () => {
   const narration = Array.from({ length: 8 }, (_, index) => `Line ${index + 1} names a small red bite on the ankle.`).join(" ");
   const turn = checkScript({ narration, duration: 40, format: "short-form" }).notes.find((item) => item.id === "turn");
