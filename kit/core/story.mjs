@@ -835,6 +835,11 @@ export function validateStory(story, { modules, moduleParams } = {}) {
       if (scene.source !== undefined) err(`${path}.source is only allowed with module "custom"`);
     }
     if (scene.params !== undefined && !isObject(scene.params)) err(`${path}.params must be an object`);
+    // grade: this scene's own colour grade (a kit's grade-<class>.cube for its light class), over story.grade for its window (src/grade.js).
+    if (scene.grade !== undefined) {
+      validateGrade(scene.grade, err, `${path}.grade`);
+      if ((scene.track ?? 0) !== 0) err(`${path}.grade: a grade belongs on a track-0 scene (it grades the whole frame for that scene's time)`);
+    }
     // A world scene's kind names its environment (kit/core/catalog-world.mjs), not an editorial kind.
     if (isObject(scene.params)) for (const key of ["id", "kind", "aspect", "start", "duration"]) if (key in scene.params && !(key === "kind" && scene.module === "world")) err(`${path}.params.${key} is not allowed; it comes from the scene and the format`);
     // Module param schemas (kit/core/module-schemas.mjs), when the caller passes them.

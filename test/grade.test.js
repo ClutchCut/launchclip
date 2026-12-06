@@ -9,7 +9,7 @@ import { STORY_GRADE_PRESETS, validateStory } from "@launchclip/core/story.mjs";
 import { applyStyle, validateStylePack } from "@launchclip/core/style.mjs";
 import { generateStyle } from "@launchclip/core/style-seed.mjs";
 import { DEFAULT_BRAND } from "@launchclip/core/default-brand.mjs";
-import { GRADE_CUBE_FILE, applyGrade } from "../src/grade.js";
+import { GRADE_CUBE_FILE, applyGrade, grainWarnings } from "../src/grade.js";
 import { mediaSkip } from "./helpers/media.js";
 
 const story = (grade) => ({
@@ -119,4 +119,61 @@ test("ffmpeg lut3d grades a colour chart the way the cube samples it", { skip: m
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+// Per-scene grade (docs/LEARNED_STYLES_RFC.md §10.3): a track-0 scene's own
+// grade replaces story.grade for its window; "off" leaves it ungraded.
+test("scene.grade validates like story.grade, on track-0 scenes only", () => {
+  const two = (grade, track) => ({ ...story("clean"), scenes: [{ id: "a", module: "hook-title", start: 0, end: 2, params: { headline: "A" } }, { id: "b", module: "hook-title", start: 2, end: 4, params: { headline: "B" }, grade, ...(track ? { track } : {}) }] });
+  const errors = (doc) => validateStory(doc).errors.filter((message) => /grade/.test(message));
+  assert.deepEqual(errors(two({ cube: "template/grade-golden.cube" })), []);
+  assert.deepEqual(errors(two("off")), []);
+  assert.ok(errors(two("sepia")).some((message) => message.startsWith("scenes[1].grade")));
+  assert.ok(errors(two("bleach", 1)).some((message) => /track-0/.test(message)));
+});
+
+test("applyGrade enables each scene's cube for its window and story.grade elsewhere", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "grade-scenes-"));
+  try {
+    const calls = [];
+    const ffmpeg = async (args) => { calls.push(args); await writeFile(args[args.length - 1], "graded"); };
+    await writeFile(path.join(dir, "raw.mp4"), "raw");
+    const doc = { ...story("teal-amber"), scenes: [{ id: "a", start: 0, end: 1.5 }, { id: "b", start: 1.5, end: 3, grade: "ink-mono" }, { id: "c", start: 3, end: 4, grade: "off" }] };
+    const result = await applyGrade(dir, doc, path.join(dir, "raw.mp4"), { ffmpeg, offset: 1 });
+    assert.deepEqual(result, { preset: "teal-amber", strength: 1, scenes: [{ scene: "b", grade: { preset: "ink-mono", strength: 1 } }, { scene: "c", grade: "off" }] });
+    const filter = calls[0][calls[0].indexOf("-vf") + 1];
+    // Times are the file's own: the preview starts at story second 1.
+    assert.match(filter, /lut3d=file=grade\.cube:interp=tetrahedral:enable='not\(gte\(t,0\.5\)\*lt\(t,2\)\+gte\(t,2\)\*lt\(t,3\)\)'/);
+    assert.match(filter, /lut3d=file=grade-scene-b\.cube:interp=tetrahedral:enable='gte\(t,0\.5\)\*lt\(t,2\)'/);
+    assert.doesNotMatch(filter, /grade-scene-c/);
+    // A scene grade alone grades with no story.grade.
+    calls.length = 0;
+    assert.deepEqual(await applyGrade(dir, { ...doc, grade: undefined }, path.join(dir, "raw.mp4"), { ffmpeg }), { scenes: [{ scene: "b", grade: { preset: "ink-mono", strength: 1 } }, { scene: "c", grade: "off" }] });
+    assert.doesNotMatch(calls[0].join(" "), /file=grade\.cube/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("ffmpeg grades each scene's window with its own cube", { skip: mediaSkip(), timeout: 60_000 }, async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "grade-windows-"));
+  try {
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=#d23c3c:s=64x64:d=2:r=10", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-qp", "0", "-colorspace", "bt709", "red.mp4"], { cwd: dir });
+    const doc = { ...story("teal-amber"), scenes: [{ id: "a", start: 0, end: 1 }, { id: "b", start: 1, end: 2, grade: "ink-mono" }] };
+    await applyGrade(dir, doc, path.join(dir, "red.mp4"));
+    const pixel = (seconds) => [...execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", String(seconds), "-i", "red.mp4", "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24,crop=1:1:32:32", "-f", "rawvideo", "-"], { cwd: dir })].map((v) => v / 255);
+    const red = [0xd2, 0x3c, 0x3c].map((v) => v / 255);
+    for (const [seconds, name] of [[0.5, "teal-amber"], [1.5, "ink-mono"]]) {
+      const want = sampleCube(presetCube(name), red);
+      pixel(seconds).forEach((v, c) => assert.ok(Math.abs(v - want[c]) < 0.03, `${name} at ${seconds}s channel ${c}: ${v} vs ${want[c]}`));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("grain at 2.5% or more warns that it inflates the file", () => {
+  assert.equal(grainWarnings([{ pass: "grain", params: { amount: 0.06 } }]).length, 1);
+  assert.deepEqual(grainWarnings([{ pass: "grain", params: { amount: 0.02 } }]), []);
+  assert.deepEqual(grainWarnings(null), []);
 });

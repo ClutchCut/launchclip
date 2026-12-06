@@ -18,7 +18,7 @@
 // .launchclip/finish/story.resolved.json), which is what gets rendered.
 import { applyProjectEditingStyle } from "./editing_style.js";
 import { motionBlurOptions } from "./motion_blur.js";
-import { gradeWarnings, storyGradeCube } from "./grade.js";
+import { grainWarnings, gradeWarnings, sceneGradeCubes, storyGradeCube } from "./grade.js";
 import { applyFinish } from "./finish_pass.js";
 import { resolveFinish } from "@launchclip/core/finish.mjs";
 import { execFile } from "node:child_process";
@@ -786,7 +786,7 @@ export function defaultAdapters() {
     renderer: (name) => getRenderer(name),
     // The finish over a finished render: the story's shader chain (src/finish_pass.js),
     // else the colour grade alone (src/grade.js); null when the story has neither.
-    grade: (project, story, file) => applyFinish(project, story, file, { format: storyFrames(story), protect: () => storyFinishProtect(project, story) }),
+    grade: (project, story, file, { offset = 0 } = {}) => applyFinish(project, story, file, { format: storyFrames(story), protect: () => storyFinishProtect(project, story), offset }),
     // Cores for this render: the machine's cores split across the render slots.
     renderShare: () => renderShare(),
     withSlot: (kind, options, fn) => withSlot(kind, options, fn),
@@ -1708,7 +1708,12 @@ const STAGES = [
       // The grade inside story.finish wins over story.grade (kit/core/finish.mjs).
       const graded = await storyGradeCube(ctx.project, resolved, resolveFinish(resolved)?.find((entry) => entry.pass === "grade")?.params ?? resolved.grade);
       if (graded) ctx.warnings.push(...gradeWarnings(resolved, graded.cube));
-      const inputHash = hashValue({ renderer: ctx.rendererName, quality: ctx.quality, story: resolved, assets, words: ctx.words, grade: graded?.grade.cube ? await fileHash(path.resolve(ctx.project, graded.grade.cube)) : graded?.grade ?? null, version: VERSION, kit: await treeFingerprint(path.join(ROOT, "kit")), projectEntry: await fileHash(path.join(ctx.project, "remotion", "entry.tsx")) });
+      // Per-scene grades (scene.grade): their cubes' contents join the hash like story.grade's.
+      const sceneGrades = await sceneGradeCubes(ctx.project, resolved);
+      for (const entry of sceneGrades) if (entry.cube) ctx.warnings.push(...gradeWarnings(resolved, entry.cube).map((line) => line.replace(/^grade:/, `scene ${entry.scene} grade:`)));
+      ctx.warnings.push(...grainWarnings(resolveFinish(resolved)));
+      const sceneGradeHash = await Promise.all(sceneGrades.map(async (entry) => (entry.grade?.cube ? fileHash(path.resolve(ctx.project, entry.grade.cube)) : entry.grade)));
+      const inputHash = hashValue({ renderer: ctx.rendererName, quality: ctx.quality, story: resolved, assets, words: ctx.words, grade: graded?.grade.cube ? await fileHash(path.resolve(ctx.project, graded.grade.cube)) : graded?.grade ?? null, ...(sceneGrades.length ? { sceneGrades: sceneGradeHash } : {}), version: VERSION, kit: await treeFingerprint(path.join(ROOT, "kit")), projectEntry: await fileHash(path.join(ctx.project, "remotion", "entry.tsx")) });
       return { inputHash, outputs: [rel(ctx.project, ctx.raw)] };
     },
     // One render slot of the machine queue (src/queue.js) for the whole stage.
@@ -2114,8 +2119,10 @@ async function renderStory(ctx, adapter, options) {
   const segments = await renderUngraded(ctx, adapter, options);
   // The finish (story.finish and story.grade; src/finish_pass.js) goes over the
   // finished picture, so the caption legibility pass that follows measures the
-  // finished frames.
-  await ctx.adapters.grade(ctx.project, ctx.resolved, options.output);
+  // finished frames. A preview starts at its scene's first frame, where its
+  // per-scene grade windows (scene.grade) are measured from.
+  const fps = Number(ctx.resolved?.resolved?.fps ?? ctx.resolved?.format?.fps ?? 30);
+  await ctx.adapters.grade(ctx.project, ctx.resolved, options.output, { offset: options.previewScene ? (segments?.frames?.start ?? 0) / fps : 0 });
   return segments;
 }
 
