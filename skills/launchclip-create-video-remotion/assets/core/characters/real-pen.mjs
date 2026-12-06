@@ -30,8 +30,12 @@ const contrast = light => 0.55 + 0.9 * (light?.intensity ?? 0.55);
 // warmer highlights (warm), a deep teal core shadow (shadowInk, shade), a
 // brighter and wider rim (rim) and a darker cast shadow (cast).
 export const CINEMATIC = Object.freeze({key: 1.35, warm: 0.34, shadowInk: '#0b2430', shade: 0.52, reflect: 0.3, highlight: 0.3, rim: 1.7, rimWidth: 1.4, cast: 1.5});
+// Which side the cinematic rim sits on (story.cast.rim, a kit's measured
+// habit; docs/LEARNED_STYLES_RFC.md §10.3): the lit edge (the default), the
+// shadow edge, or none.
+export const RIM_SIDES = Object.freeze(['lit', 'shadow', 'none']);
 
-export function realPen(c, {id, light, cinematic = false}) {
+export function realPen(c, {id, light, cinematic = false, rimSide = 'lit'}) {
   const col = resolver(c);
   const S = penState(id, light);
   const k = contrast(light) * (cinematic ? CINEMATIC.key : 1);
@@ -75,8 +79,9 @@ export function realPen(c, {id, light, cinematic = false}) {
    * the light and clipped to the piece, so they hug the lit edge.
    */
   const rim = (d, rule, width = 4) => {
-    if (!cinematic) return [];
-    const dir = S.lightDir();
+    if (!cinematic || rimSide === 'none') return [];
+    // Shifting the outline away from the light leaves a band on the lit edge; toward it, on the shadow edge.
+    const raw = S.lightDir(), dir = rimSide === 'shadow' ? {x: -raw.x, y: -raw.y} : raw;
     const clip = S.uid('rc');
     const box = pathBox(d);
     const size = Math.min(box.x1 - box.x0, box.y1 - box.y0);

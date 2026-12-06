@@ -208,9 +208,10 @@ strongest image (the key shot on a library skeleton):
 
 - Render the composition at 1080×1920. For a 60 fps upload, render kinetic-type
   pieces at 60 fps when the host can afford it.
-- Uploading 1440×2560 tends to get a higher-quality platform encode. Upscale
-  the final master with `-vf scale=1440:2560:flags=lanczos -crf 16` when the
-  user wants maximum upload quality.
+- Uploading 1440×2560 tends to get a higher-quality platform encode. When the
+  user wants maximum upload quality, `launchclip finish <project> --export 2k`
+  writes `renders/final-2k.mp4` beside the master
+  ([look-defaults.md](look-defaults.md)).
 - H.264 High profile, `yuv420p`, AAC 48 kHz at 256 kbps or more, and
   `+faststart`.
 
