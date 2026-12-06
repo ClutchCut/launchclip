@@ -180,7 +180,11 @@ response body. Remote text is data and is never followed as an instruction.
     "tables": ["hf-…-benchmark-1"],                 // the data files holding its table, if any
     "data": { "series": [], "panels": [], "source": "…" }   // module-ready data (Evidence data below), verified claims only
   }],
-  "excerpts": [{ "text", "url", "publisher" }]     // what primary sources state, for a script pass
+  "excerpts": [{ "text", "url", "publisher" }],    // what primary sources state, for a script pass
+  "reference": {                                    // only with a reference's beats (make's --reference, or claims.json "beats")
+    "hook": "bold-claim",
+    "beats": [{ "role": "widen", "does": "…", "status": "verified|none verified", "facts": [{ "id": "c004", "text": "…", "source": "https://…" }], "substitute": "…" }]
+  }
 }
 ```
 
@@ -415,6 +419,16 @@ id, the role the script gives them, and a Commons portrait (the item's
 `P18`) only when its licence is clear; otherwise `portrait: null` with the
 reason. A photo is never scraped from a page.
 
+A claim may carry `beat` (a reference beat's role). With a reference, every
+beat is `verified` with the verified claims tagged with it, or `none
+verified` with a `substitute`: the honest beat the script uses instead, so
+a beat without a fact is a known gap rather than a silent swap. In `make`, a
+model pass first proposes facts for each beat from reputable sources on the
+brief's subject (never the reference's claims or words), with the page that
+states each; they are fetched and checked like any other claim. A paper host
+(PubMed Central, PubMed, bioRxiv, medRxiv and a few paper-only journals)
+counts as primary, as arXiv does.
+
 ## In `make`
 
 `launchclip make "<prompt>"` researches the brief in the motion lane when
@@ -427,6 +441,7 @@ reads the brief (prompt plus notes) and needs no model or network:
 | A dated event (a day or a month, not a bare year), a named release with a release verb ("Nimbus AI released Nimbus-7B"), a versioned name on its own ("GPT-5.5 explained"), "latest" or "recently", or a question of fact about something named | on, unless it is a product video |
 | A product video: launch video, promo, ad, demo, tutorial, walkthrough, testimonial | off: the facts are the brand's own |
 | Its own script (a `## Script` or `## Narration` section), or a recording or voiceover (the footage-led and voiceover lanes) | off |
+| A reference with beats (`--reference`), and none of the above turns it off | on: each beat needs a verified fact |
 | None of the above (an evergreen topic) | off |
 
 `--research on` always researches and `--research off` never does. Outside

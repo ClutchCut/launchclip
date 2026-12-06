@@ -6,7 +6,7 @@
   "scenes": [
     { "id": "desk", "module": "cast-scene", "start": 0, "end": "word:Did-0.2",
       "params": { "set": "desk-laptop", "cast": [
-        { "id": "maya", "pose": "type", "expression": "focused", "says": "auto", "cues": [
+        { "id": "maya", "facing": "right", "pose": "lean-in", "expression": "focused", "says": "auto", "cues": [
           { "at": "word:Again.", "pose": "slump", "expression": "frustrated" }
         ] }
       ] } },

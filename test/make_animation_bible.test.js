@@ -153,7 +153,7 @@ test("a replan cannot change who is in the story", async () => {
     const { resolved } = await readProjectStory(t.project);
     assert.equal((await bibleGate(t.project, resolved, { direction: await t.read("DIRECTION.json") })).status, "passed");
 
-    // The cast gate runs inside the plan, so a repair fixes what finish would have failed: here a chibi head off the top of a wide desk shot.
+    // The cast gate runs inside the plan, so a repair fixes what finish would have failed: here a lean facing out of a wide desk shot.
     const o = await room({ storyboards: ["storyboard-off-canvas", "storyboard"] });
     try {
       const fixed = await o.make();

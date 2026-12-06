@@ -27,6 +27,7 @@ import { characterDescription, defaultFlaw } from "@launchclip/core/bible.mjs";
 import { resolveStoryCast } from "@launchclip/core/characters/cues.mjs";
 import { isStarterId, starterCharacter, STARTER_IDS } from "@launchclip/core/characters/cast.mjs";
 import { EXPRESSIONS, POSES } from "@launchclip/core/characters/rig.mjs";
+import { DEFAULT_DRAWING_STYLE } from "@launchclip/core/characters/styles.mjs";
 import { listCharacters, loadCharacter, projectCastRoot, readCastPack, saveCharacter, writeCastPack } from "./character_store.js";
 
 // The poses a design sheet shows unless --poses names others (those the rig still has).
@@ -156,7 +157,7 @@ async function baseCharacter(from, options) {
   const starter = starterCharacter(from);
   if (starter) {
     const { skin: _skin, hair: _hair, ...colors } = starter.params.colors;
-    return { style: "flat", voice: starter.voice, params: { ...starter.params, colors } };
+    return { style: DEFAULT_DRAWING_STYLE, voice: starter.voice, params: { ...starter.params, colors } };
   }
   const saved = await loadCharacter(from, options);
   if (!saved) throw new Error(`--from "${from}" is not a starter or a saved character (see launchclip cast list)`);
@@ -194,6 +195,8 @@ export async function castCreate(id, flags = {}, hooks = {}) {
   }
   // One small deliberate flaw, so drift is easy to spot (the show bible keeps it in must_keep).
   if (draft.params.flaw === undefined) { draft.params.flaw = defaultFlaw(id); assumed.push(`flaw=${draft.params.flaw}`); }
+  // A new character's drawing style (a saved file without one was drawn flat, so normalizeCharacter keeps that).
+  if (draft.style === undefined) { draft.style = DEFAULT_DRAWING_STYLE; assumed.push(`style=${draft.style}`); }
   const saved = await saveCharacter(normalizeCharacter(draft, id), { ...options, to });
   return finish("create", saved, { flags, options, sets, mapped, assumed, hooks });
 }

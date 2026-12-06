@@ -26,6 +26,7 @@
     },
     "base": null,
     "cast": {
+      "style": "flat",
       "characters": [
         {
           "id": "maya"

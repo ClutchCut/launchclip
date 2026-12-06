@@ -4841,7 +4841,9 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   the seven are for `character_set` or `cast.set` to ask for.
   `castFromStyle(pack.cast)` turns a style pack's `{drawing_style,
   set, members}` into `story.cast`.
-- `styles.mjs`: the drawing styles (`DRAWING_STYLES`, flat first) and
+- `styles.mjs`: the drawing styles (`DRAWING_STYLES`, flat first),
+  `DEFAULT_DRAWING_STYLE` (`chibi`: what a new cast or character is drawn in
+  when nothing names a style) and
   `drawCharacter(style, params, colours, options)`, `styleHeight`,
   `styleGeometry`. Every style draws the same rig, poses, expressions and
   part ids, so any cast works in any style and acting.mjs animates them all.
@@ -4860,7 +4862,7 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
 - The drawing styles (`DRAWING_STYLES`, in this order):
   | Style | File | Look |
   |---|---|---|
-  | `flat` | `style-flat.mjs` | flat fills and a dark outline (the default) |
+  | `flat` | `style-flat.mjs` | flat fills and a dark outline (the first style; a story or character that names it keeps it) |
   | `line` | `style-line.mjs` | single-weight line art: one ink, paper fills, dark hair and clothes inked in |
   | `outlined` | `style-outlined.mjs` | comic ink: a heavy outline and a hard cel shadow away from the key light |
   | `paper` | `style-paper.mjs` | cut paper: hand-cut edges, offset shadows, a fine grain, no outlines |
@@ -4916,7 +4918,13 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   sky, trees, curtains) with its furniture; `world` draws the furniture and
   props alone, on `floor` (a world's ground line), every colour passed
   through `grade` (the world's time-of-day grade). Every set but video-call
-  has a furniture-only form (`WORLD_SETS`).
+  has a furniture-only form (`WORLD_SETS`). `squeeze` (under 1 draws the
+  slots toward the middle) and `shrink` (under 1 draws the cast smaller) are
+  the cast-scene's fit: when a cast reaches out of the safe zone at rest
+  (chibi's big head and hair, say), `fitCast` (catalog-characters.mjs) draws
+  the slots in first, as far as each face stays whole (neighbours at least a
+  face apart; hair may overlap), then shrinks only as far as that cast needs.
+  A cast that fits as laid out is placed exactly as before.
 - **cast-scene in a world.** `params.backdrop` room | world picks the form.
   It defaults to `world` whenever there is a world and the set has a
   furniture-only form: the track-0 world scene beneath (the plate shows
@@ -4961,7 +4969,8 @@ HyperFrames emitter and Remotion component are catalogue E's `emitParts` and
   (cast-scene and character-cameo): wide is the set's layout; medium (knees
   up) and close (chest up) are the wide layout seen closer with no camera
   move. `frameCast` scales the cast (capped so each head fits its share of
-  the safe width), re-spaces it inside the safe zone, keeps the head tops
+  the safe width, but never below the wide layout's scale: a big-headed cast
+  is not framed wider than wide), re-spaces it inside the safe zone, keeps the head tops
   inside the safe zone and every face above the caption band, and carries
   the set's furniture by the same zoom (`content.shot.set`, a transform with
   origin 0 0; a world the scene draws itself comes closer by a third of
@@ -5220,7 +5229,10 @@ takes in every cast scene it shares, unless a scene says otherwise. `acting`
 name characters by id and never carry params, so a
 character cannot change inside a story. `storyCastErrors(cast)` and
 `resolveStoryCast(story)` validate it; a style pack's cast mapping reaches
-the story through `story.cast` (the style merge fills it).
+the story through `story.cast` (the style merge fills it). The drawing style
+is the story's own `cast.style`, else the look's, else the style pack's cast
+style, else `chibi` (`DEFAULT_DRAWING_STYLE`, the last fallback). A story
+that names `flat` keeps it.
 
 An entry with `art` (`{id, name?, voice?, art: "assets/cast/<id>", position?}`)
 is an illustrated character: it takes no rig params, acts only in

@@ -649,19 +649,24 @@ function resolveCastScene(params, ctx) {
     try { const member = castMember(cast, entry?.id, `params.cast[${i}].id`); return stageHeight(member.style, member.params, {tight, alone: canvas.height > canvas.width, shared: p.cast.length > 1}); } catch { return 1000; }
   });
   const inWorldSet = stage.backdrop === 'world';
-  const layout = layoutSet(setName, {canvas, colors: b.colors, count: p.cast.length, heights, screen: Boolean(screen), unit: b.unit, backdrop: stage.plate ? 'world' : stage.backdrop,
+  const setOptions = {canvas, colors: b.colors, count: p.cast.length, heights, screen: Boolean(screen), unit: b.unit, backdrop: stage.plate ? 'world' : stage.backdrop,
     ...(inWorldSet ? {floor: worldFloor(stage, ctx, canvas), grade: worldGrade(stage.world.kind, stage.world.time), bare: RACING_WORLDS.includes(stage.world.kind) || stage.world.kind === 'void-stage'} : {}),
-    ...(stage.plate?.floor ? {floor: stage.plate.floor} : {})});
+    ...(stage.plate?.floor ? {floor: stage.plate.floor} : {})};
+  let layout = layoutSet(setName, setOptions);
   const slotOf = castSlots(b, p.cast, cast);
   const world = stage.world;
   const light = sceneLight(b, p.light, ctx, world);
-  const resolved = p.cast.map((raw, i) => {
+  const castIn = layout => p.cast.map((raw, i) => {
     const slot = layout.slots[slotOf[i]];
     const actor = inWorld(resolveActor(b, raw, `params.cast[${i}]`, {cast, seated: layout.seated, slot, setName, enter: b.start, light, shots: true, anchorsOf: ctx.anchorsOf}), world);
     // The phone set: the first character holds the phone unless someone else is given it.
     if (setName === 'phone' && i === 0 && !p.cast.some(entry => entry?.holds !== undefined)) actor.holds = 'phone';
     return {...actor, position: POSITION_NAMES[p.cast.length][slotOf[i]], x: slot.x, floor: slot.floor, scale: slot.scale, marks: framingMarks(actor.geometry, actor.height, {seated: layout.seated})};
   });
+  let resolved = castIn(layout);
+  // A cast wider than the set's slots at rest (a chibi's big head and hair) is drawn in, then smaller, only as far as it needs.
+  const fit = fitCast(setName, setOptions, layout, resolved, slotOf, frameGuides(canvas).safe);
+  if (fit) { layout = layoutSet(setName, {...setOptions, ...fit}); resolved = castIn(layout); }
   // The shot (characters/framing.mjs): the wide layout seen closer, refit
   // until every pose and gesture stays inside the safe zone.
   // A walk crosses the floor, so a scene with one stays wide unless it names a shot.
@@ -735,6 +740,46 @@ function resolveCastScene(params, ctx) {
   if (shot !== 'wide') model.layout.allowOcclusion = ['*'];
   model.minTextPx = null;
   return model;
+}
+
+// How far fitCast draws slots in: neighbours stay at least this share of their mean face width apart, so big hair
+// may overlap a neighbour's hair or shoulder (a natural two-shot) but every face stays whole.
+const FIT_SPACING = 1;
+const FIT_INSET = 3;
+
+/**
+ * A cast that reaches out of the safe zone at rest (each character in the
+ * set's resting pose, sit or stand, as it faces in its slot, with what it
+ * holds): {squeeze, shrink} for layoutSet, the slots drawn in toward the
+ * centre first, then the cast drawn smaller, each only as far as this cast
+ * needs. null when it fits as the set lays it out (every flat starter cast
+ * does), so a cast that fits is placed exactly as before.
+ */
+function fitCast(setName, setOptions, layout, actors, slotOf, safe) {
+  const rest = layout.seated ? 'sit' : 'stand';
+  // Each character's resting bounds in rig units about its feet.
+  const bounds = actors.map(actor => actorReach({...actor, x: 0, floor: 0, scale: 1, cut: undefined, states: [{time: actor.states[0].time, pose: rest, expression: 'neutral'}]}));
+  const faces = actors.map(actor => 2 * actor.geometry.head.rx);
+  const W = setOptions.canvas.width;
+  const lo = safe.x + FIT_INSET, hi = safe.x + safe.width - FIT_INSET, top = safe.y + FIT_INSET;
+  // The cast stands on the set's floor (the shot places every character on it), whatever a slot says.
+  const inside = (slots, squeezed = false) => {
+    const placed = actors.map((_, i) => ({x: slots[slotOf[i]].x, floor: layout.floor, scale: slots[slotOf[i]].scale, b: bounds[i], face: faces[i]})).sort((a, c) => a.x - c.x);
+    if (placed.some(a => a.x + a.b.left * a.scale < lo || a.x + a.b.right * a.scale > hi || a.floor + a.b.top * a.scale < top)) return false;
+    // Drawn in, neighbours keep their spacing rule; the set's own spacing always stands.
+    return !squeezed || placed.every((a, i) => i === 0 || a.x - placed[i - 1].x >= FIT_SPACING * (a.face * a.scale + placed[i - 1].face * placed[i - 1].scale) / 2);
+  };
+  if (inside(layout.slots)) return null;
+  // The squeeze moves a slot toward the middle in proportion (sets.mjs spread), the shrink scales the cast: predict, then lay out to confirm.
+  const predicted = (squeeze, shrink) => layout.slots.map(slot => ({...slot, x: W / 2 + (slot.x - W / 2) * squeeze, scale: slot.scale * shrink}));
+  for (let shrink = 1; shrink >= 0.4; shrink = Math.round((shrink - 0.01) * 100) / 100) {
+    for (let squeeze = 1; squeeze >= 0.5; squeeze = Math.round((squeeze - 0.02) * 100) / 100) {
+      if (!inside(predicted(squeeze, shrink), squeeze < 1)) continue;
+      // The real layout rounds and may place a slot its own way (a video call's tiles): it decides.
+      if (inside(layoutSet(setName, {...setOptions, squeeze, shrink}).slots, squeeze < 1)) return {squeeze, shrink};
+    }
+  }
+  return null;
 }
 
 // The wrapper an anchored set moves on (content.follow), centred like the world's layers.

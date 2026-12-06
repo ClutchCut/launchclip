@@ -14,8 +14,9 @@ const cast = { style: "chibi", characters: [
   { id: "starter", name: "Starter", position: "right", build: "average", height: "average", skin: "medium", hair: { style: "short", color: "black" }, outfit: { top: "polo", bottom: "trousers" }, accessories: [], colors: { top: "teal", bottom: "charcoal", shoes: "black", accent: "accent" } }
 ] };
 const brand = { colors: { bg: "#fbf3f8", paper: "#1b0d15", ink: "#fef9fc", primary: "#b34f90", accent: "#007975" }, fonts: { display: "lexend", body: "manrope", meta: "jetbrains-mono" } };
+// The right-hand character leans out toward the frame's edge (a chibi at rest fits: the scene draws its cast in and smaller only as far as it needs).
 const story = (format, params) => resolveStory({ schema: "launchclip.story.v1", lane: "motion", format: { fps: 30, duration: 4, ...format }, brand, cast, world: { kind: "park", time: "day" },
-  scenes: [{ id: "two-shot", module: "cast-scene", start: 0, end: 4, params: { set: "standing", shot: "wide", cast: [{ id: "foal", pose: "look" }, { id: "starter", pose: "look", target: { character: "foal" }, cues: [{ at: 1.5, pose: "point" }] }], ...params } }] });
+  scenes: [{ id: "two-shot", module: "cast-scene", start: 0, end: 4, params: { set: "standing", shot: "wide", cast: [{ id: "foal", pose: "look" }, { id: "starter", pose: "look", facing: "right", cues: [{ at: 1.5, pose: "lean-in" }] }], ...params } }] });
 const model = (resolved) => resolveModule(resolved.scenes[0], resolved);
 
 test("9:16: a wide two-shot on the standing set keeps both characters inside the safe zone", () => {

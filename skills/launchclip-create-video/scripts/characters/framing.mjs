@@ -92,7 +92,8 @@ export function frameCast(shot, {canvas, actors, floor, box = null, fit = 1, shi
   let s = s0 * SHOT_ZOOM[shot];
   // Two heads never crowd: each face fits its share of the width.
   // Side by side (together): the heads may share the whole width, almost touching.
-  s = Math.min(s, ((together && n > 1 ? 0.94 : HEAD_SHARE[shot]) * area.width) / n / headW) * fit;
+  // Never wider than wide: a big head (chibi) would otherwise pull the shot back and leave the set a small card.
+  s = Math.max(s0, Math.min(s, ((together && n > 1 ? 0.94 : HEAD_SHARE[shot]) * area.width) / n / headW)) * fit;
   // Captions at the top (the story's captions overlay, position top): the heads sit below that band and the faces
   // may come down to the safe zone's foot, so the cast stands lower and fills the lower part of the frame.
   const top = captions === 'top' ? captionBandAt(band, canvas, 'top') : null;

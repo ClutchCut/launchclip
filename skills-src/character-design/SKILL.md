@@ -138,8 +138,10 @@ launchclip cast edit whiskers --set size=large --set colors.detail=white
   "woman", "man", "British" in the description only choose the voice.
 - `personality` is one line. It does not change the drawing: use it when you
   write the character's lines and pick its poses and expressions.
-- `style` is the drawing style of the sheet. In a story every character is
-  drawn in the story's `cast.style`, so set that to the style you designed in.
+- `style` is the drawing style of the sheet: `chibi` unless you, the brief
+  or the style pack name another (a saved character keeps the style it names).
+  In a story every character is drawn in the story's `cast.style`, so set that
+  to the style you designed in; a story with none is drawn `chibi`.
 
 ## Use the character in a story
 

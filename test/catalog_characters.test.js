@@ -14,7 +14,7 @@ import {resolveStory, validateStory} from '@launchclip/core/story.mjs';
 import {castConsistency, storyCastErrors} from '@launchclip/core/characters/cues.mjs';
 
 const brand = {colors: {bg: '#06070d', primary: '#fdb022', accent: '#46d4ff', ink: '#06070d', paper: '#f2eee6'}, fonts: {display: 'anton', body: 'space-grotesk', meta: 'jetbrains-mono'}};
-const story = (scenes, extra = {}) => ({schema: 'launchclip.story.v1', lane: 'motion', format: {width: 1920, height: 1080, fps: 30, duration: 8}, brand, cast: {characters: [{id: 'maya'}, {id: 'theo'}]}, scenes, ...extra});
+const story = (scenes, extra = {}) => ({schema: 'launchclip.story.v1', lane: 'motion', format: {width: 1920, height: 1080, fps: 30, duration: 8}, brand, cast: {style: 'flat', characters: [{id: 'maya'}, {id: 'theo'}]}, scenes, ...extra});
 const desk = (params = {}) => ({id: 'desk', module: 'cast-scene', start: 0, end: 6, params: {set: 'desk-laptop', cast: [
   {id: 'maya', pose: 'type', expression: 'focused', cues: [{at: 2, pose: 'slump', expression: 'frustrated'}, {at: 4, pose: 'cheer', expression: 'delighted'}], says: [{from: 0.5, to: 1.5}]},
   {id: 'theo', cues: [{at: 3, pose: 'point', expression: 'happy'}]}], ...params}});
