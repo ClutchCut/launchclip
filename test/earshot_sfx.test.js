@@ -215,6 +215,7 @@ function adapters(extra = {}) {
     async hasAudio() { return true; },
     async master(_input, output, target) { await touch(output, "m"); return { target: { integrated_lufs: target.lufs, true_peak_dbtp: target.tp }, output: { integrated_lufs: -14, true_peak_dbtp: -1.5 }, compliant: true }; },
     async buildEvidence(dir) { await touch(path.join(dir, PATHS.evidence), JSON.stringify({ schema_version: "launchclip.subscription-temporal-evidence.v1", entries: [] })); return { samples: 0, artifacts: 0, sheets: [] }; },
+    async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
     async motion(_video, out) { await touch(out, "{}"); return { quality: { ok: true, findings: [] } }; },
     async audio() { return { quality: { ok: true, findings: [] } }; },
     ...extra
