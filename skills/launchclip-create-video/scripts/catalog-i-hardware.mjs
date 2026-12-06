@@ -17,6 +17,7 @@ import {createHBase, mixColor, r2, rt, toneColor} from './catalog-h-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
 import {streetOf, streetShot} from './street-plan.mjs';
 import {WORLD_FALL, worldPortAt} from './world3d.mjs';
+import {driftShare} from './grammar.mjs';
 
 const FORMS = Object.freeze({
   box: {sizes: {hero: {w: 2.4, h: 0.85, d: 1.7, ports: 4}, small: {w: 1.8, h: 0.7, d: 1.3, ports: 3}}, body: '#f1f1ec'},
@@ -511,6 +512,9 @@ function worldResolve(params, ctx) {
   const plan = {kind: 'world', width, height, bg: mixColor('#000000', bg, 0.2), haze: mixColor(b.colors.paper, bg, 0.08), horizon: mixColor(mixColor(b.colors.accent, b.colors.paper, 0.35), bg, 0.32),
     floor: mixColor('#ffffff', bg, 0.07), grid: mixColor(b.colors.paper, bg, 0.2), gridMajor: mixColor(b.colors.accent, bg, 0.3), glow: b.colors.accent,
     font: b.fonts.body, mono: MONO, devices, junctions, cables, cards, ...cinema};
+  // The camera's hand-held sway follows the grammar's drift (a kit with drift "none": no sway); today's plans carry no key.
+  const sway = driftShare(ctx?.grammar ?? null);
+  if (sway !== 1) plan.drift = sway;
   const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}});
   // Full-frame media, like footage: captions and overlays may sit on it, and
   // the camera never rests, so it counts as moving on its own.

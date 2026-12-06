@@ -163,7 +163,11 @@ export function characterKeys(story, scene) {
   const long = Math.max(W, H);
   // How far it travels, and the scale that gives that much room inside the plate.
   const s0 = clamp(1 / (1 - (C.travel * seconds)), C.closer, C.closest);
-  const s1 = round(s0 + Math.min(C.most, C.push * seconds));
+  // A kit's creep (grammar camera.creep, a share of scale a frame) compounds every frame of the hold.
+  // shortcut: capped at ×1.5 of the start, as no measured set pushes further in one shot; lift it when one does.
+  const creep = resolveGrammar(story).camera.creep;
+  const fps = Number(story.format.fps) || 30;
+  const s1 = round(creep === undefined ? s0 + Math.min(C.most, C.push * seconds) : s0 * Math.min(1.5, (1 + creep) ** (seconds * fps)));
   const room = (side) => (side / 2) * (1 - 1 / s0);
   const half = Math.min(room(long), (C.travel * seconds * long) / 2);
   // Along the long side: a speaker and a reaction rise to the face in 9:16; a wide shot alternates.
