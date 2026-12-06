@@ -88,6 +88,7 @@ function chapterAdapters() {
       return { compliant: true, output: { integrated_lufs: -14, true_peak_dbtp: -1 } };
     },
     async buildEvidence(project) { await touch(path.join(project, PATHS.evidence), JSON.stringify({ schema_version: "launchclip.subscription-temporal-evidence.v1", entries: [] })); return { samples: 0, artifacts: 0, sheets: [] }; },
+    async frameFaults() { return { status: "passed", faults: [], exempt: [] }; },
     async motion(video, out) { await touch(out); return { quality: { ok: true, findings: [] } }; },
     async audio() { return { quality: { ok: true, findings: [] } }; }
   };

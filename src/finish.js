@@ -42,6 +42,8 @@ import { COMPILED_HYPERFRAMES, applySubjectFallback, cinematicMotionExpectations
 import { actingGate, boxedOnFlatBackdrops, densityGate, ghostingGate, physicsGate, tellsGate, varietyGate } from "./direction_guardrails.js";
 import { visualDensityGate } from "./visual_density.js";
 import { choreographyGate, holdGate, stateGate } from "./movement_guardrails.js";
+import { frameFaults, frameFaultsGate } from "./frame_faults.js";
+import { SHOTS_FILE, shotEvents } from "./story_shots.js";
 import { explainGates } from "./gate_summary.js";
 import { rigGate } from "./rig_gate.js";
 import { constraintsGate, coverageGate, directionGate, editGate, faceGate, gateProfile, lipSyncGate, paceGate, prototypeCut, renderPaceGate, prototypeScope, readFaceData, readProjectDirection } from "./quality_gates.js";
@@ -136,7 +138,7 @@ export const LOUDNESS_TARGET = Object.freeze({ lufs: -14, tp: -1 });
 // The gates that read the rendered video: --plan-only cannot run them (the
 // layout gate's caption legibility and the structure gate's opening pixels
 // are the parts of those two gates that wait for the render as well).
-export const RENDER_ONLY_GATES = Object.freeze(["loudness", "motion", "audio", "temporal_evidence", "style", "critic"]);
+export const RENDER_ONLY_GATES = Object.freeze(["loudness", "motion", "audio", "frame_faults", "temporal_evidence", "style", "critic"]);
 // A master within this many LU of the level target complies (the mastering script's own tolerance).
 export const LOUDNESS_TOLERANCE_LU = 1;
 // A master that misses the target is run again at most this many times.
@@ -170,6 +172,8 @@ export const PATHS = Object.freeze({
   gates: "qa/finish/gates.json",
   captionLegibility: "qa/finish/caption-legibility.json",
   motion: "qa/finish/motion.json",
+  shots: SHOTS_FILE,
+  frameFaults: "qa/finish/frame-faults.json",
   segments: SEGMENTS_DIR,
   sceneStills: "qa/finish/scenes",
   audio: "qa/finish/audio.json",
@@ -847,6 +851,7 @@ export function defaultAdapters() {
       return buildEvidence(project, options);
     },
     motion: (video, out, options) => writeMotionReport(video, out, options),
+    frameFaults: (video, options) => frameFaults(video, options),
     audio: (video, manifest, options) => analyzeProductionAudio(video, manifest, options),
     // The style gate's measurements (loudness has its own gate, so no audio pass).
     styleReference: (video) => analyzeReference(video, {}, { audio: async () => ({ output: {} }), rhythm: null, transitions: null, entrances: null }),
@@ -2196,6 +2201,8 @@ function videoMeasures(ctx) {
       const mixSettings = await resolveMusicMix(ctx.project, manifest, { soundDetails: ctx.state.stages?.sound?.details ?? null });
       return { manifest, mixSettings, audio: await ctx.adapters.audio(ctx.out, manifest, { musicVolume: mixSettings.music_volume }) };
     }),
+    // Frame faults (RFC §9), with the story's planned events (qa/shots.json) exempt.
+    faults: start(() => ctx.adapters.frameFaults(ctx.out, { shots: shotEvents(ctx.resolved, { media: ctx.layout?.media ?? {} }) })),
     style: ctx.style ? start(() => ctx.adapters.styleReference(ctx.out)) : null
   };
   return ctx.measures;
@@ -2328,6 +2335,16 @@ async function runGates(ctx, { pixels = true } = {}) {
     gates.audio = { status: audio?.quality?.ok ? "passed" : "failed", report: PATHS.audio, manifest: manifest ? PATHS.audioManifest : null, findings: (audio?.quality?.findings ?? []).slice(0, 12) };
   } catch (error) {
     gates.audio = { status: "failed", error: error.message };
+  }
+
+  // qa/shots.json is written on every run, so a plan can be checked against a render made elsewhere (launchclip frame-faults).
+  await writeJson(path.join(ctx.project, PATHS.shots), shotEvents(ctx.resolved, { media: ctx.layout?.media ?? {} }));
+  if (pixels) try {
+    const report = await measures.faults;
+    await writeJson(path.join(ctx.project, PATHS.frameFaults), report);
+    gates.frame_faults = frameFaultsGate(report, PATHS.frameFaults);
+  } catch (error) {
+    gates.frame_faults = { status: "failed", error: error.message };
   }
 
   if (pixels) try {

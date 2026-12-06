@@ -10,6 +10,9 @@
 //   shotList(resolved, {map, words, script}) → {fps, duration, shots, script_lines?}
 //   storyShotsCommand(target, flags)         → the report (shots plus the files read)
 //   formatShots(report)                      → the text the command prints
+//   shotEvents(resolved, {media})            → qa/shots.json: the planned cuts,
+//     transitions, flashes, kicks, fades and holds the frame-fault check
+//     (src/frame_faults.js) exempts
 //
 // Each shot: {id, shot (its number), module, track, start, end, seconds,
 // frames (how many), first_frame, last_frame, who, set, framing, sections,
@@ -25,6 +28,7 @@ import path from "node:path";
 import { NARRATOR, narrationWords, sceneCharacters, scriptLines } from "@launchclip/core/direction.mjs";
 import { SPEAKING_MODULES } from "@launchclip/core/story.mjs";
 import { resolveModule, sceneRenderEnd } from "@launchclip/core/modules.mjs";
+import { frozenSpans } from "./movement_guardrails.js";
 import { readProjectStory } from "./story_loader.js";
 import { directionFileFor, readScriptBeside } from "./story_cli.js";
 
@@ -120,6 +124,53 @@ export function shotList(resolved, { map = null, words = [], script = null } = {
     };
   }
   return report;
+}
+
+export const SHOTS_FILE = "qa/shots.json";
+// How long a planned flash lasts when the story does not say (a VFX cue's bloom, a light pulse).
+const FLASH_SECONDS = 0.6;
+// shortcut: an ending fade or settled hold is taken as the last second; read the exit tween's length when a story needs more.
+const ENDING_SECONDS = 1;
+
+/**
+ * The planned picture events of a resolved story, for qa/shots.json (RFC
+ * §9): {schema_version, fps, duration, events: [{kind, start, end,
+ * first_frame, last_frame, source}]}, kind one of cut (a track-0 scene
+ * starts), transition (scene.in or ending.in), flash (a VFX cue, a light
+ * pulse, a light-flash scene), kick (a camera kick or a scene hit), fade (the
+ * ending fades out), hold (a span the plan keeps still: movement_guardrails
+ * frozenSpans, and a settled ending).
+ */
+export function shotEvents(resolved, { media = {} } = {}) {
+  const fps = Number(resolved?.resolved?.fps ?? resolved?.format?.fps ?? 30);
+  const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration ?? 0);
+  const events = [];
+  const add = (kind, start, end, source) => {
+    if (!finite(start) || !finite(end)) return;
+    start = Math.max(0, start);
+    const first = Math.max(0, Math.round(start * fps));
+    events.push({ kind, start: round(start), end: round(end), first_frame: first, last_frame: Math.max(first, Math.round(end * fps) - 1), source });
+  };
+  const scenes = Array.isArray(resolved?.scenes) ? resolved.scenes : [];
+  scenes.forEach((scene, index) => {
+    const start = Number(scene?.start), end = Number(scene?.end), path = `scenes[${index}]`;
+    if ((scene?.track ?? 0) === 0 && start > 0) add("cut", start, start, `${path} ${scene.id}`);
+    if (scene?.in && finite(Number(scene.in.dur))) add("transition", start, start + Number(scene.in.dur), `${path}.in ${scene.in.type}`);
+    if (scene?.module === "light-flash") add("flash", start, end, `${path} light-flash`);
+    (Array.isArray(scene?.vfx) ? scene.vfx : []).forEach((cue, i) => add("flash", Number(cue?.at) - 0.1, Number(cue?.at) + FLASH_SECONDS, `${path}.vfx[${i}] ${cue?.effect}`));
+    (Array.isArray(scene?.hits) ? scene.hits : []).forEach((hit, i) => add("kick", Number(hit?.at), Number(hit?.at), `${path}.hits[${i}]`));
+  });
+  (Array.isArray(resolved?.camera?.kicks) ? resolved.camera.kicks : []).forEach((kick, i) => add("kick", Number(kick?.at), Number(kick?.at), `camera.kicks[${i}]`));
+  (Array.isArray(resolved?.light?.pulses) ? resolved.light.pulses : []).forEach((pulse, i) => add("flash", Number(pulse?.at), Number(pulse?.at) + (finite(pulse?.duration) ? pulse.duration : FLASH_SECONDS), `light.pulses[${i}]`));
+  const ending = resolved?.ending;
+  if (ending?.in && finite(Number(ending.in.dur))) add("transition", duration - Number(ending.in.dur), duration, `ending.in ${ending.in.type}`);
+  else if (ending?.final === "fade") add("fade", duration - ENDING_SECONDS, duration, "ending.final fade");
+  else if (ending?.final !== "exit" && duration > 0) add("hold", duration - ENDING_SECONDS, duration, "ending.final hold");
+  // Widened by the movement model's 0.25 s sampling step.
+  try {
+    for (const [from, to, ids] of frozenSpans(resolved, 0, { media })) add("hold", from - 0.25, to + 0.25, `still in the plan: ${ids.join(", ")}`);
+  } catch { /* a story the movement model cannot read plans no holds */ }
+  return { schema_version: "launchclip.shots.v1", fps, duration: round(duration), events: events.sort((a, b) => a.start - b.start) };
 }
 
 /** Whether a scene is a shot: a character scene on track 0, or on any track outside the footage-led lane. */

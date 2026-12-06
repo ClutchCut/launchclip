@@ -55,7 +55,9 @@ export const ACTING_PROFILES = Object.freeze({
   bouncy: profile({pace: 0.88, anticipation: 1.7, settle: 1.8, lag: 1.4, blinks: 1.1, shifts: 1.3, breath: 1.5, breathRate: 1.1}),
   nervous: profile({pace: 0.78, anticipation: 0.8, settle: 1.2, lag: 0.7, blinks: 1.8, darts: 2.4, shifts: 1.8, breath: 1.3, breathRate: 1.35}),
   // A short-form host: about twice the idle movement of the default, quicker moves with more wind-up and follow-through.
-  lively: profile({pace: 0.8, anticipation: 1.6, settle: 1.6, lag: 1.3, blinks: 1.2, darts: 1.8, shifts: 2, breath: 1.8, breathRate: 1.3, amplitude: 2})
+  lively: profile({pace: 0.8, anticipation: 1.6, settle: 1.6, lag: 1.3, blinks: 1.2, darts: 1.8, shifts: 2, breath: 1.8, breathRate: 1.3, amplitude: 2}),
+  // Still between cues (a learned style whose figures freeze on holds): no breath, sway, darts or weight shifts; it still blinks and acts every cue.
+  still: profile({darts: 0, shifts: 0, breath: 0, amplitude: 0})
 });
 export const ACTING_PROFILE_NAMES = Object.freeze(Object.keys(ACTING_PROFILES));
 
@@ -311,7 +313,7 @@ function gestureOps(ops, cid, j, t0, t1) {
 export function actingOps(ops, actor) {
   const {cid, start, end, states} = actor;
   const A = ACTING;
-  const P = {...actingProfile(actor.acting), ...(actor.pace ? {pace: actor.pace} : {})};
+  const P = {...actingProfile(actor.acting), ...(actor.pace ? {pace: actor.pace} : {}), ...(actor.blink ? {blink: actor.blink} : {})};
   const jointsAt = state => stateJoints(state, actor);
   // A state's look: its pose, facing and seat (a new look restarts the gesture loop).
   const lookOf = state => `${state.pose}|${state.facing ?? actor.facing}|${state.standing ? 1 : 0}`;
@@ -336,6 +338,8 @@ export function actingOps(ops, actor) {
       if (poseChangeOps(ops, from, to, state.time, P) >= 0.8) moveBlinks.push(state.time + A.poseTween * P.pace * MOVE.anticipate);
       settle = rt(state.time + A.poseTween);
     }
+    // A kit's blink range also hides every expression change behind a blink.
+    if (i > 0 && P.blink && state.expression !== states[i - 1].expression) moveBlinks.push(state.time);
     if (i === 0 || lookOf(state) !== lookOf(states[i - 1])) gestureOps(ops, cid, next, settle + (i === 0 ? 0.2 : 0), holdEnd - 0.05);
     current = next;
   });
@@ -463,7 +467,9 @@ export function seededRandom(seed) {
 export function blinkTimes(seed, start, end, P = ACTING_PROFILES.default, extra = []) {
   const A = ACTING, rand = seededRandom(`${seed}|blink`);
   const times = [...extra];
-  for (let t = start + 0.5 + rand() * 1.6; t + 0.2 < end; t += A.blinkEvery * (0.5 + rand()) / P.blinks) {
+  // A kit's range (P.blink: [min, max] s) replaces the default gaps around ACTING.blinkEvery.
+  const gap = () => (P.blink ? P.blink[0] + (P.blink[1] - P.blink[0]) * rand() : A.blinkEvery * (0.5 + rand()) / P.blinks);
+  for (let t = start + 0.5 + rand() * 1.6; t + 0.2 < end; t += gap()) {
     times.push(t);
     if (rand() < 0.2) times.push(t + 0.3);
   }
@@ -476,6 +482,7 @@ export function blinkTimes(seed, start, end, P = ACTING_PROFILES.default, extra 
 export function dartTimes(seed, start, end, P = ACTING_PROFILES.default) {
   const A = ACTING, rand = seededRandom(`${seed}|dart`);
   const out = [];
+  if (!(P.darts > 0)) return out;
   for (let t = start + 1 + rand() * 2.4; ;) {
     const hold = 0.3 + rand() * 0.7;
     const x = (rand() < 0.5 ? -1 : 1) * (A.dartX * (0.55 + 0.45 * rand()));
@@ -492,6 +499,7 @@ export function dartTimes(seed, start, end, P = ACTING_PROFILES.default) {
 export function shiftTimes(seed, start, end, P = ACTING_PROFILES.default) {
   const A = ACTING, rand = seededRandom(`${seed}|shift`);
   const out = [];
+  if (!(P.shifts > 0)) return out;
   let side = rand() < 0.5 ? -1 : 1;
   for (let t = start + 0.7 + rand() * 1.5; ;) {
     const duration = 0.8 + rand() * 0.5;

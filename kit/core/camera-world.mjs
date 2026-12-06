@@ -48,7 +48,7 @@
 
 import { getEase, motionBlurPx, scaleStepAt, scaleTweenOps } from './motion.mjs';
 import { OVERVIEW, isCameraTransition } from './transitions.mjs';
-import { grammarTravel, resolveGrammar } from './grammar.mjs';
+import { grammarGlide, grammarTravel, resolveGrammar } from './grammar.mjs';
 import { FIELD_PARALLAX, fieldTiles } from './ambient.mjs';
 import { characterCameraOn } from './character-camera.mjs';
 import { shotZooms } from './zooms.mjs';
@@ -509,6 +509,13 @@ export function cameraPlan(story, { windows, objects } = {}) {
   const hops = travelling.map(hop).filter((distance) => distance > 0).sort((a, b) => a - b);
   const typical = hops[Math.floor(hops.length / 2)];
   for (const move of travelling) move.duration = round(grammarTravel(grammar, move.duration, hop(move), typical), 6);
+  // A kit's camera grammar (glide length, speed cap, cut threshold) shapes the travel last; screen px at the landing zoom.
+  for (const move of travelling) {
+    const zoom = Math.max(move.from.zoom, move.to.zoom) / Math.min(move.from.zoom, move.to.zoom);
+    const shaped = grammarGlide(grammar, move.duration, { px: hop(move) * move.to.zoom, zoom, short: Math.min(width, height), fps });
+    move.duration = shaped.seconds;
+    if (shaped.cut) Object.assign(move, { cut: true, ease: 'none', blur: 0 });
+  }
   if (windows.loop?.transitionIn?.camera && layout.loop) {
     const last = plates.at(-1);
     const from = restState(layout.placements.get(last.id), size);
