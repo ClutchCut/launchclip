@@ -568,6 +568,174 @@ function door(T, r) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// The synthesis families of docs/LEARNED_STYLES_RFC.md §10.5: friction,
+// water, breaks, crowds and voices, each built from physical parts so the
+// free library covers what a kit asks for. All tonal or dry at heart (a
+// periodic excitation through resonators), so they pass the hiss and wash
+// guard under a voice.
+
+/** A sharp periodic pulse train of a phase expression: a stick-slip excitation, a glottal source. */
+const pulses = (phase, sharp) => `pow(max(0,sin(${phase})),${sharp})`;
+/** Phase (radians) of a tone gliding linearly from f0 to f1 over d seconds (held after). */
+const linearPhase = (f0, f1, d) => `2*PI*(${fmt(f0)}*min(t,${fmt(d)})+${fmt((f1 - f0) / (2 * d))}*pow(min(t,${fmt(d)}),2)+${fmt(f1)}*max(t-${fmt(d)},0))`;
+/** An excitation through resonators: one bandpass layer per [Hz, gain], same source. */
+function resonate(r, source, modes, { q = 8, gain = 1, delay = 0, pan = 0.5 } = {}) {
+  const seed = r.seed();
+  return modes.map(([f, g]) => layer(`${fmt(2 * (1 - pan))}*${source}`, { right: `${fmt(2 * pan)}*${source}`, filter: band(Math.min(4200, f), q), gain: gain * g, delay, seed }));
+}
+
+// Vowel formants (F1, F2, F3) of an adult voice.
+const VOWELS = Object.freeze({ a: [730, 1090, 2440], ae: [660, 1720, 2410], e: [530, 1840, 2480], i: [300, 2200, 2900], o: [570, 840, 2410], u: [320, 870, 2240], er: [490, 1350, 1690] });
+/** A voiced sound: a glottal pulse train on `phase` through a vowel's formants, under `env`. */
+function voiced(r, phase, vowel, env, { gain = 1, delay = 0, pan = 0.5, q = 5 } = {}) {
+  const [f1, f2, f3] = VOWELS[vowel];
+  const source = `${pulses(phase, 10)}*${env}`;
+  return resonate(r, source, [[f1, 1], [f2, 0.55], [f3, 0.18]], { q, gain, delay, pan });
+}
+
+function creak(T, r) {
+  const character = r.pick(['creak', 'groan', 'squeak']);
+  const p = {
+    creak: { d: [0.7, 1.3], rate: [28, 55], end: [0.6, 1.5], modes: [[350, 600], [800, 1300], [1700, 2600]], q: [7, 14], sharp: 18 },
+    groan: { d: [1.2, 2], rate: [9, 18], end: [0.7, 1.3], modes: [[90, 160], [220, 380], [500, 800]], q: [5, 9], sharp: 14 },
+    squeak: { d: [0.18, 0.4], rate: [380, 700], end: [1.15, 1.6], modes: [[1100, 1600], [1900, 2600], [2800, 3400]], q: [3, 5], sharp: 6 }
+  }[character];
+  const duration = r.range(...p.d) * Math.sqrt(T.decay);
+  const f0 = r.range(...p.rate) * Math.sqrt(T.pitch);
+  const f1 = f0 * r.range(...p.end);
+  // Stick-slip: the slip rate wanders and the grip comes and goes, so no two cycles match.
+  const phase = `${linearPhase(f0, f1, duration)}+${fmt(r.range(1.5, 3))}*sin(2*PI*${fmt(r.range(2, 5))}*t)`;
+  const grip = `(0.55+0.45*pow(sin(2*PI*${fmt(r.range(1.5, 4))}*t+${fmt(r.range(0, 3))}),2))`;
+  const source = `${pulses(phase, p.sharp)}*${grip}*${skew(duration, r.range(1.1, 1.8), r.range(0.9, 1.4))}`;
+  const scale = (character === 'groan' ? T.pitch : T.bright);
+  const modes = p.modes.map(([lo, hi], i) => [r.range(lo, hi) * scale, [1, 0.7, 0.4][i]]);
+  return { duration: duration + 0.08, master: `highpass=f=${character === 'groan' ? 50 : 150},lowpass=f=${character === 'groan' ? 2500 : 4500}`, fade: 0.06, layers: resonate(r, source, modes, { q: r.range(...p.q), pan: r.range(0.35, 0.65) }) };
+}
+
+function water(T, r) {
+  const character = r.pick(['bubbles', 'drip', 'gurgle']);
+  // A bubble rings at its size's frequency and rises as it closes (a Minnaert bubble).
+  const bubble = (at, f0, rise, tau, gain, pan) => {
+    const tone = `sin(2*PI*${fmt(f0)}*(t+${fmt(rise / 2)}*t*t))*${attack(0.0005)}*${decay(tau)}`;
+    return layer(`${fmt(2 * (1 - pan))}*${tone}`, { right: `${fmt(2 * pan)}*${tone}`, gain, delay: at, seed: r.seed() });
+  };
+  const layers = [];
+  let span;
+  if (character === 'drip') {
+    span = r.range(0.25, 0.4);
+    layers.push(hiss(r, `${attack(0.0002)}*${decay(0.003)}`, band(r.range(1500, 2500), 1), { gain: 0.25 }));
+    layers.push(bubble(0.002, fold(r.range(600, 1200) * T.pitch, 2200), r.range(15, 30), r.range(0.03, 0.06) * T.decay, 1, 0.5));
+    if (r.chance(0.6)) layers.push(bubble(r.range(0.15, 0.28), fold(r.range(700, 1400) * T.pitch, 2200), r.range(15, 30), r.range(0.02, 0.04) * T.decay, 0.4, r.range(0.3, 0.7)));
+  } else {
+    const gurgle = character === 'gurgle';
+    const count = gurgle ? r.int(14, 22) : r.int(5, 9);
+    span = gurgle ? r.range(0.8, 1.2) : r.range(0.4, 0.8);
+    for (let i = 0; i < count; i++) {
+      const f0 = fold((gurgle ? r.range(180, 600) : r.range(350, 1400)) * Math.sqrt(T.pitch), 2200);
+      layers.push(bubble(r.range(0, span), f0, r.range(4, 12), r.range(gurgle ? 0.02 : 0.015, gurgle ? 0.07 : 0.05) * T.decay, r.range(0.4, 1), r.range(0.25, 0.75)));
+    }
+  }
+  return { duration: span + 0.3, master: `highpass=f=120,lowpass=f=${character === 'gurgle' ? 2500 : 6000}`, fade: 0.1, layers };
+}
+
+function breaking(T, r) {
+  const character = r.pick(['glass', 'wood', 'ceramic']);
+  const shard = character === 'glass' ? { ...T, material: 'glass' } : character === 'ceramic' ? { ...T, material: 'glass', decay: T.decay * 0.5 } : { ...T, material: 'wood' };
+  // Stage 1, the crack: a sharp transient and the material's first ring.
+  const crack = Math.min(4000, r.range(1800, 3200) * T.bright);
+  const layers = [
+    hiss(r, `${attack(0.0002)}*${decay(r.range(0.003, 0.006))}`, band(crack, 0.8), { gain: 1 }),
+    body(shard, r, r.range(character === 'glass' ? 1400 : 500, character === 'glass' ? 2400 : 900), 0.05, { gain: 0.4, bend: 0 })
+  ];
+  // Stage 2, the break: the body gives way.
+  const at = r.range(0.03, 0.09);
+  layers.push(
+    layer(`${glide(r.range(110, 180) * T.pitch, r.range(50, 70), 0.04)}*${attack(0.002)}*${decay(r.range(0.08, 0.15) * T.decay)}`, { gain: 0.5 + 0.4 * T.body, delay: at, seed: r.seed() }),
+    hiss(r, `${attack(0.001)}*${decay(r.range(0.04, 0.08) * T.decay)}`, band(r.range(600, 1500), 0.9), { gain: 0.6, delay: at, k: 2 })
+  );
+  // Stage 3, the debris: pieces land one after another, each quieter.
+  const pieces = r.int(6, 11);
+  let time = at + 0.04;
+  for (let i = 0; i < pieces; i++) {
+    time += r.range(0.03, 0.12) * (1 + i * 0.15);
+    const level = 0.5 * 0.85 ** i * r.range(0.7, 1.1);
+    // Splinters knock like wood; shards and chips ring.
+    const [lo, hi] = { wood: [280, 700], glass: [1600, 3600], ceramic: [900, 2200] }[character];
+    layers.push(body(shard, r, fold(r.range(lo, hi) * T.pitch, 3800), r.range(0.04, character === 'wood' ? 0.07 : 0.12), { gain: level, delay: time, bend: 0 }));
+  }
+  return { duration: time + 0.35, master: 'highpass=f=45,lowpass=f=7500', fade: 0.15, layers };
+}
+
+function crowd(T, r) {
+  const character = r.pick(['murmur', 'cheer', 'laugh']);
+  const duration = { murmur: r.range(1.4, 2), cheer: r.range(1.2, 1.8), laugh: r.range(1, 1.6) }[character];
+  const d = fmt(duration);
+  const layers = [];
+  const voices = character === 'murmur' ? r.int(5, 7) : r.int(4, 6);
+  for (let i = 0; i < voices; i++) {
+    const f0 = r.range(character === 'cheer' ? 160 : 95, character === 'cheer' ? 320 : 230) * Math.sqrt(T.pitch);
+    const start = character === 'murmur' ? 0 : r.range(0, 0.25);
+    const vibrato = `+0.4*sin(2*PI*${fmt(r.range(4.5, 6))}*t)`;
+    let phase, env, vowel;
+    if (character === 'murmur') {
+      // Babble: syllables at a talking rate, each voice its own vowel colour.
+      phase = `2*PI*${fmt(f0)}*t+${fmt(r.range(2, 6))}*sin(2*PI*${fmt(r.range(0.6, 1.4))}*t)`;
+      env = `pow(sin(PI*${fmt(r.range(3, 6))}*t+${fmt(r.range(0, 3))}),2)*(0.6+0.4*sin(2*PI*${fmt(r.range(0.4, 1))}*t))*min(t/0.3,1)*min((${d}-t)/0.4,1)`;
+      vowel = r.pick(['a', 'e', 'o', 'er', 'u']);
+    } else if (character === 'cheer') {
+      // "Yeah!": one held vowel sliding up, then falling away.
+      phase = `${linearPhase(f0, f0 * r.range(1.2, 1.5), duration * 0.5)}${vibrato}`;
+      env = `${skew(duration - start, r.range(1, 1.6), r.range(1.4, 2))}`;
+      vowel = r.pick(['ae', 'e', 'a', 'o']);
+    } else {
+      // "Ha-ha-ha": quick gated syllables on a falling pitch.
+      phase = `${linearPhase(f0 * 1.15, f0 * 0.8, duration)}${vibrato}`;
+      env = `pow(max(0,sin(PI*${fmt(r.range(4.5, 6.5))}*t)),3)*${skew(duration - start, 1, 1.6)}`;
+      vowel = r.pick(['a', 'ae']);
+    }
+    layers.push(...voiced(r, phase, vowel, env, { gain: 0.5, delay: start, pan: r.range(0.2, 0.8) }));
+  }
+  // Claps under a cheer: short bursts, few enough that the voices lead.
+  if (character === 'cheer') for (let i = 0, n = r.int(4, 8); i < n; i++) layers.push(hiss(r, `${attack(0.0005)}*${decay(0.012)}`, band(r.range(1000, 2200), 1.5), { gain: 0.35, delay: r.range(0.1, duration - 0.2), k: (i % 3) * 2 }));
+  return { duration: duration + 0.2, master: 'highpass=f=90,lowpass=f=3800', fade: 0.25, layers };
+}
+
+function reaction(T, r) {
+  const character = r.pick(['ooh', 'aah', 'huh', 'wow', 'uh-oh']);
+  const f0 = r.pick([r.range(105, 150), r.range(185, 250)]) * Math.sqrt(T.pitch);
+  const vibrato = `+0.35*sin(2*PI*${fmt(r.range(4.8, 6))}*t)`;
+  const layers = [];
+  let duration;
+  if (character === 'uh-oh') {
+    // Two syllables: a short high "uh", a lower held "oh".
+    const gap = r.range(0.17, 0.24);
+    duration = gap + r.range(0.3, 0.42);
+    layers.push(...voiced(r, `2*PI*${fmt(f0 * 1.12)}*t`, 'a', `${attack(0.02)}*clip((0.14-t)/0.03,0,1)`, { gain: 0.8 }));
+    layers.push(...voiced(r, `${linearPhase(f0 * 0.88, f0 * 0.8, duration - gap)}${vibrato}`, 'o', skew(duration - gap, 0.6, 1.4), { gain: 0.9, delay: gap }));
+  } else if (character === 'wow') {
+    // W–a–u: the lips open into "a" and close again; two formant sets crossfade.
+    duration = r.range(0.6, 0.9);
+    const d = fmt(duration);
+    const phase = `2*PI*${fmt(f0)}*(t+${fmt(r.range(0.15, 0.3) * duration / Math.PI)}*(1-cos(PI*min(t,${d})/${d})))${vibrato}`;
+    const open = `pow(sin(PI*min(t,${d})/${d}),1.5)`;
+    layers.push(...voiced(r, phase, 'a', `${open}*${skew(duration, 0.8, 1.2)}`, { gain: 1 }));
+    layers.push(...voiced(r, phase, 'u', `(1-${open})*${skew(duration, 0.6, 1)}`, { gain: 0.7 }));
+  } else {
+    const shape = { ooh: ['u', [0.7, 1], 0.25], aah: ['a', [0.6, 0.9], -0.22], huh: ['er', [0.3, 0.45], 0.5] }[character];
+    duration = r.range(...shape[1]);
+    const d = fmt(duration);
+    // Pitch contour: an impressed "ooh" rises and falls, a realised "aah" falls, a puzzled "huh?" rises.
+    const contour = character === 'ooh'
+      ? `2*PI*${fmt(f0)}*(t+${fmt(shape[2] * duration / Math.PI)}*(1-cos(PI*min(t,${d})/${d})))`
+      : linearPhase(f0, f0 * (1 + shape[2] * r.range(0.8, 1.2)), duration);
+    layers.push(...voiced(r, `${contour}${vibrato}`, shape[0], skew(duration, character === 'huh' ? 0.5 : 0.8, character === 'huh' ? 0.7 : 1.3), { gain: 1 }));
+    // The breath of the "h".
+    if (character !== 'ooh') layers.push(hiss(r, `${attack(0.005)}*${decay(0.04)}`, 'lowpass=f=1800', { gain: 0.15 }));
+  }
+  return { duration: duration + 0.15, master: 'highpass=f=80,lowpass=f=4500', fade: 0.08, layers };
+}
+
 /** family → {intent, variants (count with a palette), build(T, r)}. */
 export const FAMILY_BUILDERS = Object.freeze({
   whoosh: { intent: 'spatial travel, push, whip pan', variants: 4, build: (T, r) => whoosh(T, r) },
@@ -601,7 +769,12 @@ export const FAMILY_BUILDERS = Object.freeze({
   boing: { intent: 'a springy bounce, a playful pop-up', variants: 3, build: boing },
   sparkle: { intent: 'magic, polish, something new and shiny', variants: 3, build: sparkle },
   footstep: { intent: 'a step: someone walks in', variants: 3, build: footstep },
-  door: { intent: 'a door closes: an exit, an entrance, an ending', variants: 2, build: door }
+  door: { intent: 'a door closes: an exit, an entrance, an ending', variants: 2, build: door },
+  creak: { intent: 'friction: a door or floorboard creaks, a hull groans, a rubber squeak', variants: 3, build: creak },
+  water: { intent: 'water: bubbles rise, a drop falls, a pipe gurgles', variants: 3, build: water },
+  break: { intent: 'something breaks: a crack, the break, then the debris settling', variants: 3, build: breaking },
+  crowd: { intent: 'people: a room murmurs, a crowd cheers, a group laughs', variants: 3, build: crowd },
+  reaction: { intent: 'a voice reacts: ooh, aah, huh?, wow, uh-oh', variants: 3, build: reaction }
 });
 
 for (const name of SFX_FAMILY_NAMES) if (!FAMILY_BUILDERS[name]) throw new Error(`sfx family ${name} has no builder`);

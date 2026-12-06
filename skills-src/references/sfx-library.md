@@ -48,7 +48,7 @@ counts a family whose every variant is refused as missing and replaces it
 | `keystroke-space` | space bar: heavier, with stabiliser rattle | ≤ 180 ms |
 | `keystroke-enter` | enter/return: firmer | ≤ 170 ms |
 
-The procedural kit has 20 more families. They are not in the ElevenLabs
+The procedural kit has 25 more families. They are not in the ElevenLabs
 prompt set, so they always come from the kit:
 
 | Family | Use |
@@ -73,6 +73,20 @@ prompt set, so they always come from the kit:
 | `sparkle` | magic, polish, something shiny |
 | `footstep` | someone walks in |
 | `door` | a door closes: an exit or an ending |
+| `creak` | friction: a door or floorboard creaks, a hull groans, a rubber squeak |
+| `water` | bubbles rise, a drop falls, a pipe gurgles |
+| `break` | something breaks: the crack, the break, the debris settling (glass, wood or ceramic) |
+| `crowd` | people: a room murmurs, a crowd cheers, a group laughs |
+| `reaction` | one voice reacts: ooh, aah, huh?, wow, uh-oh |
+
+The last five are the synthesis families: each is built from physical parts
+(a stick-slip pulse train through material resonators for friction, rising
+Minnaert bubbles for water, a crack, a break and scattered debris for a
+break, formant voices for crowds and reactions), seeded like every family,
+with three variants of different constructions per kit, original code under
+the MIT licence. They pass the hiss and wash guard in every palette. With a
+palette, event names reach them: `door-creak`, `splash`, `glass-shatter`,
+`crowd-cheer`, `laugh`, `gasp`, `uh-oh`.
 
 Name any of them as a hit's `cue` (`"cue": "page-turn"`, `"cash-soft"`).
 
@@ -104,7 +118,8 @@ Earshot model or LLM feature is called. finish finds `earshot` on `PATH` (or
   page-turn, impact, thud, subdrop, riser, shimmer, sparkle, tick, click,
   snap, pop, camera-shutter, chime, ding, ping, notification, success,
   glitch and tape-stop. Tally, typing, cash, door, footstep, error-buzz,
-  boing and pen-scribble keep their kit or library sound.
+  boing, pen-scribble and the synthesis families (creak, water, break, crowd,
+  reaction) keep their kit or library sound.
 - A take's sync point lands on its event: a hit's onset on the frame, a
   whoosh's loudest moment 37 ms after it, a thump 30 ms after (Earshot's
   launch-preset medians), a riser's peak on its landing. Bells are tuned to
@@ -154,6 +169,52 @@ riser) plays at most every 4 s: a repeat becomes a pop or a tick (an impact
 on a narration hit), or drops. Typing sounds and hits with an explicit `cue`
 are never thinned. With no density set, a footage-led story, or one whose
 runtime is at least 40% full-frame clips, defaults to `low`.
+
+## The mix: stems, ducking from the words, margin and picture lock
+
+Both paths mix with `scripts/build-mix.mjs` (`src/scripts/build-mix.mjs`;
+the measures are in `kit/core/sound/levels.mjs`).
+
+- **Stems at mix gain.** `finish` writes `assets/audio/stems/voice.wav`,
+  `music.wav` (the bed with the ambience and the score's room) and
+  `effects.wav` beside the mix: each after its level, duck and reverb, before
+  the master limiter. `AUDIO-MANIFEST.json` lists them under `stems`.
+- **Ducking keyed from the words.** With a narration and its words the bed
+  ducks from the word times, not from a sidechain that hears a word only
+  once it has started: down 80 ms before a phrase, back up 180 ms after it,
+  held across pauses under 0.45 s, so it blooms in the gaps between
+  sentences. The level under speech is solved per section (track-0 scene)
+  so the bed sits 10 LU under the voice there; `--music-duck` sets one
+  fixed share instead. The ambience keeps its sidechain; footage speech with
+  no narration still keys the sidechain. `AUDIO-MANIFEST.json` says
+  `"ducking": "word-keyed under voice"` and lists `music_levels`.
+- **Music out.** A scene's `"sound": {"music": "out"}` drops the music (not
+  the ambience or the room) for that scene, crossfaded at its cuts: under a
+  joke or the turn.
+- **Voice-over-bed margin per section.** Measured from the stems: for each
+  word, the voice's momentary loudness (K-weighted, 400 ms, centred on the
+  word) minus the bed's (music + effects); per section the integrated
+  margin, the median and the p10. A section whose p10 is under 4 LU is a
+  buried line, and the `voice_margin` gate fails with its time and words
+  (`qa/finish/voice-margin.json`). It replaces the audio gate's single
+  voice-to-music estimate, which left the effects out. Fix: lower the bed or
+  the effect on that line, or move the effect off the words.
+- **Picture lock.** `AUDIO-MANIFEST.json` and `qa/sfx.json` record
+  `picture_lock`, a hash of the resolved story's cut (duration, fps, scenes).
+  A story that supplies `audio.mix` with a manifest made for another cut is
+  refused at the sound stage: rebuild the sound for the new cut.
+
+Skill path, the same with the script:
+
+```bash
+node scripts/build-mix.mjs --cues cues.json --out assets/audio/mix.wav --duration 32.4 \
+  --voice assets/audio/narration.wav --music assets/audio/music.wav \
+  --words NARRATION.json --story story.resolved.json \
+  --stems assets/audio/stems --sfx-manifest qa/sfx.json
+# exits 1 and prints "voice buried at 12.4–13.1 s (...)" for a buried line
+node scripts/build-mix.mjs --verify-lock --story story.resolved.json --sfx-manifest qa/sfx.json
+# exits 1 when the cut changed after the mix: rebuild it before rendering
+```
 
 ## Seeding details
 

@@ -39,7 +39,7 @@ export const STORY_VFX_MASKED = ["electrified", "glitch", "scanner", "halo", "hi
 export const STORY_MOMENTS = ["letdown", "promise", "reveal", "impact", "crystallise", "wonder", "miss", "resolve"];
 
 // A scene's sound block (docs/IMMERSIVE_SOUND_RFC.md §2): kit/core/sound/directing.mjs carries it out.
-export const SCENE_SOUND_FIELDS = ["hush", "prelap", "tail", "into", "space", "focus"];
+export const SCENE_SOUND_FIELDS = ["hush", "prelap", "tail", "into", "space", "focus", "music"];
 export const SOUND_INTO = ["riser", "swell", "tape-stop", "hit", "silence"];
 export const SOUND_SPACES = ["dry", "room", "hall"];
 export const SOUND_FOCUSES = ["voice", "music", "fx"];
@@ -84,6 +84,7 @@ export function sceneSoundProblems(sound, { path = "sound", first = false, last 
   }
   if (sound.space !== undefined && !SOUND_SPACES.includes(sound.space)) err(`.space must be one of ${SOUND_SPACES.join(", ")}`);
   if (sound.focus !== undefined && !SOUND_FOCUSES.includes(sound.focus)) err(`.focus must be one of ${SOUND_FOCUSES.join(", ")}`);
+  if (sound.music !== undefined && sound.music !== "out") err('.music must be "out" (the music drops out for this scene: a joke, the turn)');
   return { errors, warnings };
 }
 

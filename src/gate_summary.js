@@ -64,6 +64,7 @@ const GATES = {
   loudness: "The sound is too quiet or too loud",
   motion: "Parts of the video barely move",
   audio: "Something is off with the sound",
+  voice_margin: "The voice is buried under the music or effects in places",
   frame_faults: "Some frames are broken",
   temporal_evidence: "The render's check files are incomplete",
   style: "The video drifts from its chosen style",
