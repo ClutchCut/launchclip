@@ -12,10 +12,14 @@ storyboard with an API model and runs finish ("Make a video headlessly" in the
 launchclip-cli reference). In a session with no key, run the steps below and
 go straight from 5 to the render.
 
-**Characters telling a story** (an animated short, a skit) take the animation
-branch: [references/animation.md](references/animation.md) (`SCRIPT.json` with
+**Characters acting out a story** (an animated short, a skit) take the animation
+branch; a narrated explainer with drawn characters stays here with
+`editing_style: animated-explainer`. See [references/animation.md](references/animation.md) (`SCRIPT.json` with
 speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
 after the animatic). Headless: `launchclip make "<prompt>" --animation`.
+**A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
+on its beats, hook and pace like a reference (`script check --wpm <its
+rate>`; [references/skeleton-library.md](references/skeleton-library.md) step 2).
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 

@@ -27,27 +27,23 @@ Read a reference when its step comes up, not all at once.
   `DIRECTION.json` you write before the storyboard: an intent and a treatment
   for every narration line, the shared intent rules, and what `story validate`
   checks.
+- [references/research.md](references/research.md): sourcing facts.
 - [references/animation.md](references/animation.md): the animation branch:
   script, show bible, shot list, animatic, retakes and the approval stops.
 - [references/profiles.md](references/profiles.md): the cadence profiles
   (coverage, face time, pacing and motion bands per format) that the map and
   the gates measure against.
 - [references/long-form.md](references/long-form.md): videos of five minutes
-  or more: chapters and section cards (`launchclip story long-form`),
-  attention resets, recurring segment formats, re-rendering one chapter
-  (`finish --chapter`) and cutting Shorts from a section (`launchclip cutdown`).
+  or more: chapters (`launchclip story long-form`), attention resets,
+  `finish --chapter` and Shorts from a section (`launchclip cutdown`).
 - [references/subject-effects.md](references/subject-effects.md): effects that
   use the presenter cut out of a recording (a word behind their head, a dolly
   zoom): probing and matting the recording, the behind layer and its rules.
 - [references/shorts-delivery.md](references/shorts-delivery.md): the
-  delivery floor for portrait videos of 60 seconds or less: default
-  word-highlight captions, the Shorts safe zone, −14 LUFS / −1 dBTP mastering,
-  a local synthesized SFX/music kit, grain and vignette texture, and loop
-  endings.
-- [references/demo-setup.md](references/demo-setup.md): writing a SaaS
-  repo's demo recipe with `launchclip demo doctor`. It covers the setup ladder
-  (a plan only, a test session, or fixtures reused from e2e mocks), what to
-  show the person, the check loop and flows drafted from docs placeholders.
+  delivery floor for portrait videos of 60 s or less: captions, safe zone,
+  −14 LUFS master, local SFX/music kit, texture and loop endings.
+- [references/demo-setup.md](references/demo-setup.md): a SaaS repo's demo
+  recipe (`launchclip demo doctor`): the setup ladder and the check loop.
 - [references/sfx-library.md](references/sfx-library.md),
   [references/editorial-ui-modules.md](references/editorial-ui-modules.md),
   [references/recorded-video.md](references/recorded-video.md),

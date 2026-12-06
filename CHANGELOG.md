@@ -15,6 +15,14 @@
   folder.
 - The studio's Formats tab lists your formats first, the most proven on top,
   with their beats, source link and copyable prompt.
+- `reference auto --prompt` builds on the saved card a prompt names instead
+  of asking you to follow creators, and the structure gate accepts a saved
+  card's id in `storyboard.json` `skeleton.id`.
+- `script check --wpm` lifts the word ceiling and the rate band to a measured
+  rate above the pace's, so a fast card's pace fits; a rat or a mouse in the
+  story no longer counts as a research caveat ("in mice" still does).
+- The create-video skills explain format cards, link the research reference,
+  and keep a narrated explainer with drawn characters on the quick path.
 
 ### Each channel sounds like its own
 
