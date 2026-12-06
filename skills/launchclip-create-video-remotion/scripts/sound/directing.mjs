@@ -8,6 +8,7 @@
 //     into:   riser | swell | tape-stop | hit | silence   the cut into this scene, made of sound
 //     space:  dry | room | hall                          the scene's acoustic (cue reverb ×0, ×1, ×2)
 //     focus:  voice | music | fx                         what leads (moves the bed under the voice)
+//     music:  out                                        the music drops out for the scene (a joke, the turn)
 //   }
 //
 // directSound turns the blocks into level curves the mixer multiplies in
@@ -52,7 +53,7 @@ const inRange = (value, [lo, hi]) => typeof value === 'number' && Number.isFinit
 const round3 = (value) => Math.round(value * 1000) / 1000;
 
 /** The track-0 scenes with numbers for start and end, in order. */
-function cutScenes(story) {
+export function cutScenes(story) {
   return (Array.isArray(story?.scenes) ? story.scenes : [])
     .filter((scene) => isObject(scene) && (scene.track ?? 0) === 0 && Number.isFinite(Number(scene.start)) && Number.isFinite(Number(scene.end)))
     .sort((a, b) => Number(a.start) - Number(b.start));
@@ -88,9 +89,9 @@ function curve(level, times, duration) {
 }
 
 /**
- * A resolved story's sound directing: {levels, wet, gate} as [[seconds,
+ * A resolved story's sound directing: {levels, wet, gate, music} as [[seconds,
  * level]] curves (empty: no change) for the beds (bed, ambience, score room),
- * the cue reverb and the cues; into [{type, cut, shot}]; hushes [{from, to,
+ * the cue reverb, the cues and the music alone; into [{type, cut, shot}]; hushes [{from, to,
  * shot}]; cuts [{cut, from, to, lead, kind: "prelap"|"tail"|null, before,
  * after, shot}] (bed levels either side). Null when no scene has a sound block.
  */
@@ -100,6 +101,7 @@ export function directSound(story, { fps = 30 } = {}) {
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration ?? scenes.at(-1).end);
   const focus = (scene) => DIRECTING.focus[scene.sound?.focus] ?? 1;
   const space = (scene) => DIRECTING.space[scene.sound?.space] ?? 1;
+  const musicIn = (scene) => (scene.sound?.music === 'out' ? 0 : 1);
   // Each cut crossfades the scene levels over [from, to]: before the cut with a prelap, after it with a tail.
   const cuts = scenes.slice(1).map((next, i) => {
     const scene = scenes[i];
@@ -138,6 +140,8 @@ export function directSound(story, { fps = 30 } = {}) {
   return {
     levels: curve((t) => bedLevel(t) * hushed(t) * dropped(t), [...cutTimes, ...hushTimes, ...dropTimes], duration),
     wet: curve(stepped(space), cutTimes, duration),
+    // The music alone (not the ambience or the room): 0 through a sound.music "out" scene, crossfaded at its cuts.
+    music: curve(stepped(musicIn), cutTimes, duration),
     gate: curve(dropped, dropTimes, duration),
     into,
     hushes,

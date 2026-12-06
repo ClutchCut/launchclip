@@ -155,6 +155,52 @@ on a narration hit), or drops. Typing sounds and hits with an explicit `cue`
 are never thinned. With no density set, a footage-led story, or one whose
 runtime is at least 40% full-frame clips, defaults to `low`.
 
+## The mix: stems, ducking from the words, margin and picture lock
+
+Both paths mix with `scripts/build-mix.mjs` (`src/scripts/build-mix.mjs`;
+the measures are in `kit/core/sound/levels.mjs`).
+
+- **Stems at mix gain.** `finish` writes `assets/audio/stems/voice.wav`,
+  `music.wav` (the bed with the ambience and the score's room) and
+  `effects.wav` beside the mix: each after its level, duck and reverb, before
+  the master limiter. `AUDIO-MANIFEST.json` lists them under `stems`.
+- **Ducking keyed from the words.** With a narration and its words the bed
+  ducks from the word times, not from a sidechain that hears a word only
+  once it has started: down 80 ms before a phrase, back up 180 ms after it,
+  held across pauses under 0.45 s, so it blooms in the gaps between
+  sentences. The level under speech is solved per section (track-0 scene)
+  so the bed sits 10 LU under the voice there; `--music-duck` sets one
+  fixed share instead. The ambience keeps its sidechain; footage speech with
+  no narration still keys the sidechain. `AUDIO-MANIFEST.json` says
+  `"ducking": "word-keyed under voice"` and lists `music_levels`.
+- **Music out.** A scene's `"sound": {"music": "out"}` drops the music (not
+  the ambience or the room) for that scene, crossfaded at its cuts: under a
+  joke or the turn.
+- **Voice-over-bed margin per section.** Measured from the stems: for each
+  word, the voice's momentary loudness (K-weighted, 400 ms, centred on the
+  word) minus the bed's (music + effects); per section the integrated
+  margin, the median and the p10. A section whose p10 is under 4 LU is a
+  buried line, and the `voice_margin` gate fails with its time and words
+  (`qa/finish/voice-margin.json`). It replaces the audio gate's single
+  voice-to-music estimate, which left the effects out. Fix: lower the bed or
+  the effect on that line, or move the effect off the words.
+- **Picture lock.** `AUDIO-MANIFEST.json` and `qa/sfx.json` record
+  `picture_lock`, a hash of the resolved story's cut (duration, fps, scenes).
+  A story that supplies `audio.mix` with a manifest made for another cut is
+  refused at the sound stage: rebuild the sound for the new cut.
+
+Skill path, the same with the script:
+
+```bash
+node scripts/build-mix.mjs --cues cues.json --out assets/audio/mix.wav --duration 32.4 \
+  --voice assets/audio/narration.wav --music assets/audio/music.wav \
+  --words NARRATION.json --story story.resolved.json \
+  --stems assets/audio/stems --sfx-manifest qa/sfx.json
+# exits 1 and prints "voice buried at 12.4–13.1 s (...)" for a buried line
+node scripts/build-mix.mjs --verify-lock --story story.resolved.json --sfx-manifest qa/sfx.json
+# exits 1 when the cut changed after the mix: rebuild it before rendering
+```
+
 ## Seeding details
 
 - **Prompts.** `src/sfx/prompts.json` holds one carefully written prompt per

@@ -388,6 +388,11 @@ audio.
 - Start a music bed around 10-18% under supplied speech and SFX around 20-35%,
   then audition the mix. Fade or duck the bed around dense speech and the final
   spoken line. Keep every resolved file local and deterministic.
+- Mix with `scripts/build-mix.mjs --words --story --stems`: the bed ducks
+  from the word times at a level solved per scene, the stems are written at
+  mix gain and a buried line fails with its time; `--verify-lock` refuses a
+  mix made for another cut. See the mix section of
+  [references/sfx-library.md](sfx-library.md).
 
 ## Freeze the brief and evidence
 
