@@ -85,7 +85,7 @@ function sceneLight(b, value, ctx, world) {
 // The most (s) a scene's edge may cut off a spoken word and leave its phonemes in time with it.
 const WORD_CUT = 0.03;
 
-function resolveActor(b, raw, path, {cast, seated, slot, setName, enter, light, shots = false, anchorsOf = null, contacts = true}) {
+function resolveActor(b, raw, path, {cast, seated, slot, setName, enter, light, shots = false, anchorsOf = null, contacts = true, acting = null}) {
   const {check} = b;
   check.obj(raw, path, ACTOR_KEYS, ['id']);
   let member;
@@ -166,7 +166,7 @@ function resolveActor(b, raw, path, {cast, seated, slot, setName, enter, light, 
   const geometry = styleGeometry(member.style, member.params);
   return {id: member.id, name: member.name, voice: member.voice, look: member.look, fingerprint: member.fingerprint, params: member.params, colors: member.colors, style: member.style,
     facing, holds, seated, states, expressions, speech: speechChanges(says), says, height: styleHeight(member.style, member.params), geometry, enter, light,
-    target: raw.target ?? null, facingSet: raw.facing !== undefined, ...(member.acting ? {acting: member.acting} : {})};
+    target: raw.target ?? null, facingSet: raw.facing !== undefined, ...(member.acting ?? acting?.profile ? {acting: member.acting ?? acting.profile} : {}), ...(acting?.blink ? {blink: acting.blink} : {})};
 }
 
 /**
@@ -658,7 +658,7 @@ function resolveCastScene(params, ctx) {
   const light = sceneLight(b, p.light, ctx, world);
   const castIn = layout => p.cast.map((raw, i) => {
     const slot = layout.slots[slotOf[i]];
-    const actor = inWorld(resolveActor(b, raw, `params.cast[${i}]`, {cast, seated: layout.seated, slot, setName, enter: b.start, light, shots: true, anchorsOf: ctx.anchorsOf}), world);
+    const actor = inWorld(resolveActor(b, raw, `params.cast[${i}]`, {cast, seated: layout.seated, slot, setName, enter: b.start, light, shots: true, anchorsOf: ctx.anchorsOf, acting: ctx.acting}), world);
     // The phone set: the first character holds the phone unless someone else is given it.
     if (setName === 'phone' && i === 0 && !p.cast.some(entry => entry?.holds !== undefined)) actor.holds = 'phone';
     return {...actor, position: POSITION_NAMES[p.cast.length][slotOf[i]], x: slot.x, floor: slot.floor, scale: slot.scale, marks: framingMarks(actor.geometry, actor.height, {seated: layout.seated})};
@@ -718,7 +718,7 @@ function resolveCastScene(params, ctx) {
   const screenRect = sr && shot !== 'wide' ? {x: r2(sr.x * k.scale + k.x), y: r2(sr.y * k.scale + k.y), width: r2(sr.width * k.scale), height: r2(sr.height * k.scale)} : sr;
   b.model.layer = 'front';
   const content = {...passage, ...castDraw(ctx), follow: plateFollow(stage, ctx, canvas), set: setName, backdrop: stage.backdrop, world: stage.world, drawWorld: stage.draw, ...(stage.plate ? {plate: {src: stage.plate.src}} : {}), seated: layout.seated, back: layout.back, front: layout.front, screenRect, media: screen, actors, colors: layout.colors,
-    shot: {name: shot, zoom: frame.zoom, set: frame.set, punches, captions: ctx.captions ?? 'auto'}, ...(stage.cues?.length ? {propCues: stage.cues} : {}), ...contactContent(contact, b, actors[0]?.scale), ...rig};
+    shot: {name: shot, zoom: frame.zoom, set: frame.set, punches, captions: ctx.captions ?? 'auto'}, ...lensOf(ctx, shot, b.unit), ...(stage.cues?.length ? {propCues: stage.cues} : {}), ...contactContent(contact, b, actors[0]?.scale), ...rig};
   // window: the whole set seen small through a round window (an inset over another scene).
   if (p.window !== undefined) {
     const w = check.obj(p.window, 'params.window', ['x', 'y', 'r', 'focus', 'span'], ['x', 'y', 'r']);
@@ -782,6 +782,13 @@ function fitCast(setName, setOptions, layout, actors, slotOf, safe) {
   return null;
 }
 
+// A kit's lens (grammar camera.lens, px at 1080 by shot size): the set behind the cast goes soft, fixed for the
+// scene, so focus changes only at cuts. → {lens: px} or nothing (today's sharp set).
+const lensOf = (ctx, shot, unit) => {
+  const px = ctx?.grammar?.camera?.lens?.[shot];
+  return px > 0 ? {lens: r2(px * unit)} : {};
+};
+
 // The wrapper an anchored set moves on (content.follow), centred like the world's layers.
 const camWrap = (model, id, kids) => (model.content.follow ? [el('div', id, abs(0, 0, model.canvas.width, model.canvas.height, {transformOrigin: '50% 50%'}), kids)] : kids);
 
@@ -799,8 +806,9 @@ function castSceneView(model) {
   const furniture = list => (framed ? [el('g', null, null, list, {transform: `translate(${k.x} ${k.y}) scale(${k.scale})`})] : list);
   // Never smaller than the frame: a shot that draws the cast smaller still fills the frame with its world.
   const kw = r2(Math.max(1, 1 + (k.scale - 1) * 0.35));
-  const worldNodes = framed && world.length ? [el('div', `${id}-shot-world`, abs(0, 0, W, H, {transform: `scale(${kw})`, transformOrigin: '50% 50%'}), world)] : world;
-  const back = svgRoot(W, H, furniture(c.back));
+  const sharp = framed && world.length ? [el('div', `${id}-shot-world`, abs(0, 0, W, H, {transform: `scale(${kw})`, transformOrigin: '50% 50%'}), world)] : world;
+  const worldNodes = c.lens && sharp.length ? [el('div', `${id}-lens-world`, abs(0, 0, W, H, {filter: `blur(${c.lens}px)`}), sharp)] : sharp;
+  const back = c.lens ? el('div', `${id}-lens`, abs(0, 0, W, H, {filter: `blur(${c.lens}px)`}), [svgRoot(W, H, furniture(c.back))]) : svgRoot(W, H, furniture(c.back));
   // The per-frame rig (content.rigScene) draws the cast and its props in its own layer, where the actors stand.
   const actors = c.rigScene ? [el('div', rigLayerId(model), abs(0, 0, W, H), [])] : [...c.actors.map((actor, i) => actorNode(model, actor, i)), ...propNodes(model)];
   const front = svgRoot(W, H, furniture(c.front));
@@ -894,7 +902,7 @@ function resolveCameo(params, ctx) {
     : portrait ? {x: rect.x, y: r2(rect.y + rect.height * 0.34), width: rect.width, height: r2(rect.height * 0.66)}
       : {x: side === 'left' ? rect.x : r2(rect.x + rect.width * 0.64), y: rect.y, width: r2(rect.width * 0.36), height: rect.height};
   const world = standingWorld(b, ctx);
-  const probe = inWorld(resolveActor(b, actorRaw, 'params', {cast, seated: false, slot: {facing: facingDefault}, setName: 'cameo', enter: b.start, light: sceneLight(b, p.light, ctx, world), anchorsOf: ctx.anchorsOf, contacts: false}), world);
+  const probe = inWorld(resolveActor(b, actorRaw, 'params', {cast, seated: false, slot: {facing: facingDefault}, setName: 'cameo', enter: b.start, light: sceneLight(b, p.light, ctx, world), anchorsOf: ctx.anchorsOf, contacts: false, acting: ctx.acting}), world);
   const pad = u(10);
   // Sized to its tallest pose: a wave or a cheer reaches above the head.
   const tallest = Math.max(probe.height, -actorReach({...probe, x: 0, floor: 0, scale: 1}).top);
