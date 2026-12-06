@@ -123,7 +123,6 @@
     }
   },
   "cast": {
-    "drawing_style": "flat",
     "colors": {
       "fill": "primary",
       "accent": "accent",

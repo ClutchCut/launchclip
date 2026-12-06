@@ -28,8 +28,11 @@ your word.
 
 1. Search for the story. Open the **primary source**: the company's own
    post or page, its official account, the paper, the repository, the
-   filing, or an outlet's first-hand report (it quotes a statement it was
-   given, an interview, a filing). A roundup, a digest, a rewrite, a search
+   filing, a government or national health body's page (nhs.uk, cdc.gov,
+   who.int, a .gov site: primary for any claim), or an outlet's first-hand
+   report (it quotes a statement it was given, an interview, a filing). A
+   record keeper's page is primary for its own records when the claim names
+   the record keeper. A roundup, a digest, a rewrite, a search
    result page or an encyclopedia article is where you find a story, never
    its source. Follow it to the page it cites. If you cannot find a primary
    source, drop the story.

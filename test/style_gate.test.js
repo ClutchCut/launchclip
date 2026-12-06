@@ -10,7 +10,7 @@ import test from "node:test";
 
 import { applyStyle, STYLE_V3_DEFAULTS } from "@launchclip/core/style.mjs";
 import { resolveStory } from "@launchclip/core/story.mjs";
-import { brandOverrides, primaryShare, primaryUses, storyCadence, styleAdherence, styleProfile } from "../src/style_adherence.js";
+import { brandOverrides, fixedColorShare, primaryShare, primaryUses, storyCadence, styleAdherence, styleProfile } from "../src/style_adherence.js";
 import { vividHues } from "../src/style_reference.js";
 import { checkStyleCommand, createStyleFromReferences } from "../src/style_commands.js";
 import { PATHS, runFinish } from "../src/finish.js";
@@ -293,10 +293,15 @@ test("a character story passes on its world's and cast's own colours, and still 
   assert.ok(!passed.checks.some((entry) => /grammar/.test(entry.check)), "the grammar's shot range is not a character story's measure");
   assert.match(passed.checks.find((entry) => entry.check === "palette").detail, /the world and the cast are the show bible's/);
   assert.equal(passed.checks.find((entry) => entry.check === "captions").measured, "word-highlight");
-  // The same render and style without a bible is a motion story off its palette: still an error.
+  // Without a bible the world and the cast still fix their own colours, so the storyboard is read the same way.
   const { bible, ...plain } = story0;
   const motion = applyStyle(resolveStory({ ...plain, style: pack.name }, { words: characterWords() }), pack).story;
-  assert.ok(failing(styleAdherence({ story: motion, pack, measured: park })).includes("error:palette"));
+  const unbound = styleAdherence({ story: motion, pack, measured: park }).checks.find((entry) => entry.check === "palette");
+  assert.ok(unbound.ok, JSON.stringify(unbound));
+  assert.match(unbound.detail, /fix their own colours/);
+  // With no world or cast on screen, a render off its palette is still an error on its pixels.
+  const cards = applyStyle(resolveStory({ ...plain, style: pack.name, scenes: motion.scenes.filter((scene) => !["cast-scene", "character-cameo", "world", "set-prop"].includes(scene.module)) }, { words: characterWords() }), pack).story;
+  assert.ok(failing(styleAdherence({ story: cards, pack, measured: park })).includes("error:palette"));
   // Genuinely off-palette: the story colours its captions, or a card, outside the brand.
   const lime = styleAdherence({ story: styled({ overlays: [{ type: "captions", colors: { active: "#39ff14" } }] }), pack, measured: park });
   assert.deepEqual(failing(lime).filter((name) => name.startsWith("error")), ["error:palette"]);
@@ -306,4 +311,13 @@ test("a character story passes on its world's and cast's own colours, and still 
   // A band over the cast is an error even when the storyboard asks for it.
   const band = styleAdherence({ story: styled({ overlays: [{ type: "captions", preset: "lower-band" }] }), pack, measured: park });
   assert.ok(failing(band).includes("error:captions"), JSON.stringify(failing(band)));
+});
+
+test("fixedColorShare: world, body-world and cast scenes count once where they overlap; cards do not", () => {
+  const story = { resolved: { duration: 20 }, scenes: [
+    { module: "world", start: 0, end: 8 }, { module: "cast-scene", track: 1, start: 0, end: 8 },
+    { module: "body-world", start: 8, end: 14 }, { module: "kinetic-words", start: 14, end: 20 }
+  ] };
+  assert.equal(fixedColorShare(story), 0.7);
+  assert.equal(fixedColorShare({ resolved: { duration: 10 }, scenes: [{ module: "compare", start: 0, end: 10 }] }), 0);
 });

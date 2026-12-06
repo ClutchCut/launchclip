@@ -44,7 +44,8 @@ export const VISUAL_DENSITY = Object.freeze({
 });
 
 const FILLING = new Set(["media", "text", "hero"]);
-const DRAWN_MODULES = [...CHARACTER_SCENE_MODULES, "ui-scene", "illustration"];
+// Modules that paint their own full-frame picture (no catalogue flag marks a module drawn, so they are listed here).
+const DRAWN_MODULES = [...CHARACTER_SCENE_MODULES, "ui-scene", "illustration", "hand-drawn", "body-world", "hardware-world"];
 const FOOTAGE = new Set(["video", "image"]);
 const round = (value, digits = 3) => Math.round(value * 10 ** digits) / 10 ** digits;
 

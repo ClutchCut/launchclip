@@ -23,14 +23,13 @@ storyboard with an API model and runs finish ("Make a video headlessly" in the
 launchclip-cli reference). In a session with no key, run the steps below and
 go straight from 5 to the render.
 
-**Characters acting out a story** (an animated short, a skit) take the animation
-branch; a narrated explainer with drawn characters stays here with
-`editing_style: animated-explainer`. See [references/animation.md](references/animation.md) (`SCRIPT.json` with
+**Characters acting out a story** take the animation branch; a
+narrated explainer with drawn characters stays here (`animated-explainer`). See [references/animation.md](references/animation.md) (`SCRIPT.json` with
 speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
 after the animatic). Headless: `launchclip make "<prompt>" --animation`.
 **A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
-on its beats, hook and pace like a reference (`script check --wpm <its
-rate>`; [references/skeleton-library.md](references/skeleton-library.md) step 2).
+on its beats, hook and pace (`script check --wpm <its rate>`;
+[references/skeleton-library.md](references/skeleton-library.md) step 2).
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 
@@ -57,7 +56,8 @@ rules in docs/CAROUSELS_RFC.md.
 5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a
    beat ([references/storyboard-modules.md](references/storyboard-modules.md)),
    `editing_style` set (it brings the pace, motion and sound), starts anchored
-   to words (`word:<text>`, `word:<text>#2` for a repeat). Run
+   to words (`word:<text>`, `word:<text>#2` for a repeat). Write
+   `DIRECTION.json` ([direction-map.md](references/direction-map.md)). Run
    `launchclip finish <project> --plan-only --music synth` (voice, captions,
    music bed and SFX, the player; seconds, no render). It records the storyboard time.
 6. **Hand over, then stop.** Run `launchclip studio .` in the background:

@@ -17,7 +17,9 @@
 //   colour the story chooses for what the style still governs (the captions,
 //   the brand frame, its cards) is one of the styled story's brand colours
 //   or a neutral (error), and the pixels only back up that the brand primary
-//   shows (warning, as footage-led).
+//   shows (warning, as footage-led). Any story whose timeline is mostly drawn
+//   by modules that fix their own colours (the world, body-world, the cast;
+//   FIXED_COLOR_MODULES) is read the same way, bible or not.
 // - captions: the story's captions use the style's preset for its lane
 //   (error); their resolved case matches the style's (warning). Without a
 //   storyboard the case is read from the render's caption band, a heuristic
@@ -74,13 +76,14 @@ export function styleAdherence({ story, pack, measured, profile = typeof pack?.p
   const reference = overrides.length ? null : pack?.reference_stats?.palette ?? null;
   const expected = reference ?? Object.values(colors).map((hex) => ({ hex, weight: 1 }));
   const characters = isCharacterStory(story);
-  if (characters && expected.length) {
+  // A story drawn mostly by modules that fix their own colours reads its palette from the storyboard, as a character story does.
+  if ((characters || fixedColorShare(story) >= 0.5) && expected.length) {
     // What the storyboard itself colours, against the styled story's brand colours.
     const off = offPaletteColors(story, colors);
     const drawn = drawnColorCount(story);
     add("palette", "error", off.length === 0, "the story's own colours are brand colours", off.length ? off.map((entry) => `${entry.where} ${entry.hex}`) : `${drawn} checked`,
       off.length ? `${off.map((entry) => `${entry.where} is ${entry.hex}, ${round(entry.distance, 4)} from the nearest brand colour`).join("; ")} (limit ${ADHERENCE.presence}); use a brand colour role (primary, accent, paper, ink, bg) or one of the brand's colours`
-        : "the colours the storyboard chooses (captions, brand frame, cards) are the style's; the world and the cast are the show bible's, checked by the bible gate");
+        : `the colours the storyboard chooses (captions, brand frame, cards) are the style's; ${characters ? "the world and the cast are the show bible's, checked by the bible gate" : "the world, body and cast scenes fix their own colours, so they are not scored"}`);
     const primary = colors.primary;
     if (primary && measured?.palette?.length) {
       const uses = primaryUses(story, primary);
@@ -214,10 +217,28 @@ export function storyDrawnColors(story) {
     else if (typeof value === "object") for (const [key, item] of Object.entries(value)) walk(`${where}.${key}`, item, depth + 1);
   };
   for (const scene of Array.isArray(story?.scenes) ? story.scenes : []) {
-    if (CAST_MODULES.includes(scene?.module) || scene?.module === "world" || scene?.module === "set-prop") continue;
+    if (FIXED_COLOR_MODULES.includes(scene?.module)) continue;
     walk(`${scene.id} params`, scene?.params);
   }
   return out;
+}
+
+// Modules whose colours are their own (a painted world, the cast), not the style's.
+const FIXED_COLOR_MODULES = [...CAST_MODULES, "world", "set-prop", "body-world", "hardware-world"];
+
+/** The share of a resolved story's duration covered by FIXED_COLOR_MODULES scenes (any track). */
+export function fixedColorShare(story) {
+  const duration = Number(story?.resolved?.duration ?? story?.format?.duration);
+  if (!(duration > 0)) return 0;
+  const spans = (Array.isArray(story?.scenes) ? story.scenes : []).filter((scene) => FIXED_COLOR_MODULES.includes(scene?.module) && Number(scene.end) > Number(scene.start))
+    .map((scene) => [Number(scene.start), Number(scene.end)]).sort((a, b) => a[0] - b[0]);
+  let total = 0, cursor = -Infinity;
+  for (const [start, end] of spans) {
+    if (end <= cursor) continue;
+    total += end - Math.max(start, cursor);
+    cursor = end;
+  }
+  return total / duration;
 }
 
 const drawnColorCount = (story) => storyDrawnColors(story).length;
