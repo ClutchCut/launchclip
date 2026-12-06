@@ -123,3 +123,15 @@ test("the script notes forbid naming an aggregator or a report, and list the sto
   assert.match(notes, /Drop these stories: no primary source[^\n]*\n- \[c001\] Nimbus AI released Nimbus-7B/);
   assert.doesNotMatch(notes, /Verified claims:/);
 });
+
+test("classifyUrl: government and national health bodies are primary; a record keeper is primary for the records it is named for", () => {
+  for (const url of ["https://www.nhs.uk/conditions/hiccups/", "https://www.cdc.gov/a", "https://pubmed.ncbi.nlm.nih.gov/1/", "https://www.who.int/news/a", "https://www.gov.uk/a", "https://www.health.gov.au/a"]) {
+    assert.equal(classifyUrl(url, ["Hiccups"]).source_class, "primary", url);
+  }
+  for (const url of ["https://evilgov.com/a", "https://www.nhs.uk.example.com/a", "https://www.gov.uk/this-week-in-health"]) {
+    assert.equal(classifyUrl(url, ["Hiccups"]).primary, false, url);
+  }
+  const record = "https://www.worldrecordkeepers.example/records/longest-attack-of-hiccups";
+  assert.equal(classifyUrl(record, ["World Record Keepers"]).source_class, "primary");
+  assert.equal(classifyUrl(record, ["Hiccups"]).source_class, "secondary");
+});
