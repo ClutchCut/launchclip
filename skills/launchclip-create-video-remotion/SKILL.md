@@ -56,7 +56,9 @@ rules in docs/CAROUSELS_RFC.md.
 5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a
    beat ([references/storyboard-modules.md](references/storyboard-modules.md)),
    `editing_style` set (it brings the pace, motion and sound), starts anchored
-   to words (`word:<text>`, `word:<text>#2` for a repeat). Run
+   to words (`word:<text>`, `word:<text>#2` for a repeat). Write
+   `DIRECTION.json` too (format: [references/direction-map.md](references/direction-map.md));
+   the direction plan check fails without it. Run
    `launchclip finish <project> --plan-only --music synth` (voice, captions,
    music bed and SFX, the player; seconds, no render). It records the storyboard time.
 6. **Hand over, then stop.** Run `launchclip studio .` in the background:
