@@ -439,7 +439,7 @@ export function face(ctx, name) {
   const cute = Boolean(ctx.cute);
   const dir = ctx.facing === 'left' ? -1 : 1;
   const eyeParts = cute ? cuteEyes(parts.eyes, P, dir) : eyes(parts.eyes, P, dir);
-  const eyeGroup = joint(ctx, `eyes-${name}`, 0, cy + (cute ? CUTE.eyeY : 10), {}, ctx.eyeScale && ctx.eyeScale !== 1 ? [group(eyeParts, {transform: `scale(${k3(ctx.eyeScale)})`})] : eyeParts);
+  const eyeGroup = joint(ctx, `eyes-${name}`, 0, cy + (cute ? CUTE.eyeY : 10), ctx.static && ctx.blink < 1 ? {scaleY: ctx.blink} : {}, ctx.eyeScale && ctx.eyeScale !== 1 ? [group(eyeParts, {transform: `scale(${k3(ctx.eyeScale)})`})] : eyeParts);
   const kids = [];
   // The cute cheeks keep inside the head's edge when the face turns to look.
   // (They sit at half the head's width, so a child's smaller head keeps them in too.)
@@ -558,14 +558,16 @@ export function toonColors(colors) {
  *   options.headPen     (pen) → pen: the pen for everything drawn on the head
  *                       (a scaled head restates its line weights with it)
  *   options.hands       {l: [props], r: [props]} carried: drawn hands (hands.mjs) in place of the round ones
+ *   options.mouth       static only: [scaleX, scaleY] the open mouth drawn at that size (acting.mjs VISEMES); none: the closed mouth
+ *   options.blink       static only: the eyes' height share (1 open, 0.12 shut; a blink's frames)
  *   makePen     (colors, {id}) → pen
  * → node: a <g> with the feet at (0, 0).
  */
-export function drawToon(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false, geometry = null, headScale = 1, pins = false, eyeScale = 1, face: faceKind = null, headPen = null, hands = null}, makePen) {
+export function drawToon(params, colors, {id, joints, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', light = null, gaze = false, turns = false, geometry = null, headScale = 1, pins = false, eyeScale = 1, face: faceKind = null, headPen = null, hands = null, mouth = null, blink = 1}, makePen) {
   const g = geometry ?? rigGeometry(params);
   const c = toonColors(colors);
   const P = makePen(c, {id, light});
-  const ctx = {id, g, c, p: params, j: joints, expression, static: isStatic, props, P, facing, pins, eyeScale, hands};
+  const ctx = {id, g, c, p: params, j: joints, expression, static: isStatic, props, P, facing, pins, eyeScale, hands, mouth, blink};
   // The head's own context: the same character with the head's pen and face.
   const head = headPen || faceKind ? {...ctx, P: headPen ? headPen(P) : P, cute: faceKind === 'cute'} : ctx;
   const sized = parts => (headScale === 1 ? parts : [group(parts, {transform: `scale(${k3(headScale)})`})]);
