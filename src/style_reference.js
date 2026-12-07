@@ -88,14 +88,16 @@ export function kmeansColors(pixels, { k = 8, iterations = 14, seed = 7 } = {}) 
     for (; index < n - 1; index += 1) { pick -= nearest[index]; if (pick <= 0) break; }
     centers.push(pixels[index].slice());
   }
-  const assign = new Int32Array(n);
+  // Iterate over distinct colours with their counts: a colour's pixels always share a cluster, and integer sums are exact in any order.
+  const { colors, weights } = distinct(pixels);
+  const assign = new Int32Array(colors.length);
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     const sums = centers.map(() => [0, 0, 0, 0]);
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < colors.length; i += 1) {
       let best = 0, bestD = Infinity;
-      for (let c = 0; c < centers.length; c += 1) { const d = dist2(pixels[i], centers[c]); if (d < bestD) { bestD = d; best = c; } }
+      for (let c = 0; c < centers.length; c += 1) { const d = dist2(colors[i], centers[c]); if (d < bestD) { bestD = d; best = c; } }
       assign[i] = best;
-      const s = sums[best]; s[0] += pixels[i][0]; s[1] += pixels[i][1]; s[2] += pixels[i][2]; s[3] += 1;
+      const s = sums[best], w = weights[i]; s[0] += colors[i][0] * w; s[1] += colors[i][1] * w; s[2] += colors[i][2] * w; s[3] += w;
     }
     let moved = 0;
     sums.forEach((s, c) => {
@@ -107,7 +109,7 @@ export function kmeansColors(pixels, { k = 8, iterations = 14, seed = 7 } = {}) 
     if (moved < 0.5) break;
   }
   const counts = centers.map(() => 0);
-  for (let i = 0; i < n; i += 1) counts[assign[i]] += 1;
+  for (let i = 0; i < colors.length; i += 1) counts[assign[i]] += weights[i];
   // Merge clusters that landed on visually the same colour.
   const clusters = centers.map((rgb, c) => ({ rgb, count: counts[c] })).filter((entry) => entry.count > 0).sort((a, b) => b.count - a.count);
   const merged = [];
@@ -122,6 +124,19 @@ export function kmeansColors(pixels, { k = 8, iterations = 14, seed = 7 } = {}) 
   return merged.sort((a, b) => b.count - a.count).map((entry) => ({ hex: rgbToHex(entry.rgb), weight: Math.round((entry.count / n) * 10000) / 10000, rgb: entry.rgb.map(Math.round) }));
 }
 
+// Distinct [r, g, b] (integers 0–255) of pixels, first-seen order, with how many pixels have each.
+function distinct(pixels) {
+  const index = new Map(), colors = [], weights = [];
+  for (const rgb of pixels) {
+    const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], at = index.get(key);
+    if (at === undefined) { index.set(key, colors.length); colors.push(rgb); weights.push(1); } else weights[at] += 1;
+  }
+  return { colors, weights };
+}
+
+// A test of a colour, run once per distinct colour (the palette filters convert to hex, slow over millions of pixels).
+const perColor = (test) => { const seen = new Map(); return (rgb) => { const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]; let v = seen.get(key); if (v === undefined) seen.set(key, v = test(rgb)); return v; }; };
+
 /**
  * Palette clusters in two passes: the dominant colour first, then k-means over
  * the pixels that are not that colour, so small but deliberate colours (text,
@@ -132,13 +147,13 @@ export function paletteClusters(pixels, { k = 8 } = {}) {
   const first = kmeansColors(pixels, { k });
   if (!first.length) return [];
   const dominant = first[0];
-  const rest = pixels.filter((rgb) => colorDistance(rgbToHex(rgb), dominant.hex) > 0.08);
+  const rest = pixels.filter(perColor((rgb) => colorDistance(rgbToHex(rgb), dominant.hex) > 0.08));
   if (rest.length < 16) return first;
   const share = rest.length / pixels.length;
   const second = kmeansColors(rest, { k, seed: 11 }).map((entry) => ({ ...entry, weight: Math.round(entry.weight * share * 10000) / 10000 }));
   // Third pass over saturated pixels only: accent hues that cover a sliver of
   // the frame (a green tick, a red badge) still get a cluster.
-  const vividPixels = rest.filter((rgb) => { const { s, l } = hexToHsl(rgbToHex(rgb)); return s > 0.35 && l > 0.2 && l < 0.85; });
+  const vividPixels = rest.filter(perColor((rgb) => { const { s, l } = hexToHsl(rgbToHex(rgb)); return s > 0.35 && l > 0.2 && l < 0.85; }));
   const out = [{ ...dominant, weight: Math.round((1 - share) * 10000) / 10000 }, ...second];
   if (vividPixels.length >= 16) {
     const vividShare = vividPixels.length / pixels.length;
