@@ -29,6 +29,7 @@ import { detectCaptions, textLines } from "../style_reference.js";
 import { phraseStarts } from "./script.js";
 
 export const SHOT_TYPES = Object.freeze(["wide", "medium", "close", "title", "data", "freeze", "end"]);
+export const MIN_TYPED_SHARE = 0.6;
 export const UNMEASURED_SHOT_TYPES = Object.freeze(["over-shoulder", "insert", "orbit", "diagram"]);
 export const SHOTS = Object.freeze({
   fps: 10, width: 360,
@@ -226,6 +227,12 @@ export function shotRanges(records, reliable) {
   const unreliable = [...SHOT_TYPES.filter((type) => !reliable(type)), ...UNMEASURED_SHOT_TYPES].map((type) => `shot_mix.${type}`);
   // A video with no typed shot says nothing about runs or the mix.
   const typed = records.filter((r) => r.shots?.types?.length).map((r) => r.shots.types.map((t) => (t && reliable(t) ? t : null)));
+  // Sizes read only on flat backgrounds: on drawn or moving sets most shots stay untyped, and a mix of the few typed ones would mislead.
+  const raw = records.filter((r) => r.shots?.types?.length).flatMap((r) => r.shots.types);
+  const coverage = raw.length ? raw.filter(Boolean).length / raw.length : null;
+  if (coverage !== null && coverage < MIN_TYPED_SHARE) {
+    return { ranges: {}, unreliable: [...new Set([...SHOT_TYPES, ...UNMEASURED_SHOT_TYPES].map((type) => `shot_mix.${type}`)), "longest_run"], notes: [`shot types: only ${Math.round(coverage * 100)}% of shots typed from pixels (under ${MIN_TYPED_SHARE * 100}%), so the mix is not learned`] };
+  }
   const ranges = {};
   const range = (values) => { const clean = values.filter(Number.isFinite); return clean.length ? { ...percentiles(clean), n: clean.length } : null; };
   for (const type of SHOT_TYPES.filter(reliable)) {

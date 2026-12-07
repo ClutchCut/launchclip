@@ -100,3 +100,11 @@ test("calibration: the shot-types clip reads each drawn shot's type", { skip: me
   for (const entry of report.measures) assert.equal(entry.status, "pass", JSON.stringify(entry));
   assert.equal(report.measures.length, 7);
 });
+
+test("a set whose shots are mostly untyped learns no shot mix", async () => {
+  const { shotRanges } = await import("../src/learn/shots.js");
+  const records = [{ shots: { types: ["end", null, null, null, null] } }, { shots: { types: ["title", null, null] } }];
+  const out = shotRanges(records, () => true);
+  assert.deepEqual(out.ranges, {});
+  assert.ok(out.unreliable.includes("shot_mix.medium") && out.unreliable.includes("longest_run"));
+});
