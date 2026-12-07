@@ -748,6 +748,17 @@ The loop is the same; the areas that decide it shift.
 | `make "<prompt>" --style <kit>` | Builds with the kit's template, targets and gates |
 | `style submit <id>` | Checks a kit for sharing and writes it as a community kit on a branch (§6.1) |
 
+`style discover` (built, phase 14): winners from a search when `APIFY_TOKEN`
+is set, named `--accounts` listed free, or, with no key, `--links <file>` or
+`--videos <folder>`; each video's cheap measures (shot length, changes a
+minute, stillness, captions, lightness, aspect, length) grouped by average
+linkage at a fixed distance (deterministic, no dependency); a kit for each
+group of 2 or more, ranked by median outperformance in `discover.json` and
+`DISCOVER.md`; a group whose measures no card's cadence profile and no
+skeleton's aspect, length and media profiles hold is a new format, learned
+with the nearest card's format and layout; `--brand` names one kit with its
+reason, `--make` hands it to `make --style`.
+
 The create-video skills gain a short "learned style" route in the quick path
 that points to one reference page (`references/learned-styles.md`), so
 SKILL.md stays under its size limit; the page carries the owner workflow of
