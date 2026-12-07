@@ -76,6 +76,7 @@ import { applyProjectStyle } from "./story_style.js";
 import { typesetProjectStory } from "./math/index.js";
 import { storyCadence, styleAdherence, styleProfile } from "./style_adherence.js";
 import { kitTargets } from "./learn/shots.js";
+import { kitShots, stagingChecks } from "./learn/staging.js";
 import { analyzeReference } from "./style_reference.js";
 import { resolveStyleV2 } from "./style_store.js";
 import { storyStyleRequest } from "@launchclip/core/style.mjs";
@@ -2450,6 +2451,17 @@ async function runGates(ctx, { pixels = true } = {}) {
       gates.style = { status: check.status, style: ctx.style.name, report: PATHS.style, findings: check.checks.filter((entry) => !entry.ok).map((entry) => `${entry.severity}: ${entry.check}: ${entry.detail}`).slice(0, 12) };
     } catch (error) {
       gates.style = { status: "failed", style: ctx.style.name, error: error.message };
+    }
+  }
+
+  // Staging (src/learn/staging.js): a learned kit's shots.json against the planned story, clause by clause; needs no pixels.
+  if (ctx.style) {
+    try {
+      const { dir } = await ctx.adapters.resolveStyle(ctx.style.file ?? storyStyleRequest(ctx.story ?? ctx.resolved)?.name ?? ctx.style.name, { projectDir: ctx.project });
+      const checks = stagingChecks({ story: ctx.resolved, words: ctx.words ?? [], shots: await kitShots(dir) });
+      if (checks.length) gates.staging = { status: checks.some((entry) => entry.severity === "error" && !entry.ok) ? "failed" : "passed", style: ctx.style.name, checks, findings: checks.filter((entry) => !entry.ok).map((entry) => `${entry.severity}: ${entry.check}: ${entry.detail}`) };
+    } catch (error) {
+      gates.staging = { status: "failed", style: ctx.style.name, error: error.message };
     }
   }
 

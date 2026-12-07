@@ -42,9 +42,9 @@ export const KIT_LAYERS = Object.freeze({
   // Music, ducking and sound density (look.json).
   sound: { file: "look.json", missing: "no sound learned" },
   // The story pattern: what happens, in what order, and how it turns.
-  story: { file: "story.json", missing: "no story pattern learned" },
+  story: { file: "story.json", missing: "no story pattern learned", with: "script", learn: (...args) => import("./story.js").then((m) => m.learnStory(...args)) },
   // The shot-by-shot staging: shot sizes, framing and who is where.
-  shots: { file: "shots.json", missing: "no shot-by-shot staging learned" },
+  shots: { file: "shots.json", missing: "no shot-by-shot staging learned", with: "script", learn: (...args) => import("./shots.js").then((m) => m.learnShots(...args)) },
   // The characters: drawing style, proportions, palette, how they act.
   cast: { file: "cast/cast.json", missing: "no character style learned" },
   // The sets: places, their build, props and light.
@@ -148,7 +148,8 @@ export async function learnStyle(set, options = {}, adapters = {}) {
   if (!set?.videos?.length) throw new Error("style learn needs a set with at least one video");
   if (options.only && !LAYERS.includes(options.only)) throw new Error(`--only ${options.only}: use ${LAYERS.join(", ")}`);
   if (options.only && !FIRST_LAYERS.includes(options.only) && !KIT_LAYERS[options.only].learn) throw new Error(`--only ${options.only}: the ${options.only} layer has no learner yet (${KIT_LAYERS[options.only].missing})`);
-  const want = (layer) => !options.only || options.only === layer;
+  // A layer registered `with` another (story and shots read the script layer's labels) is learned with it.
+  const want = (layer) => !options.only || options.only === layer || KIT_LAYERS[layer]?.with === options.only;
   const notes = [];
   const calibration = options.calibration ?? await (adapters.calibrate ?? (async () => (await import("../style_calibrate.js")).calibrateMeasures({ log: (line) => process.stderr.write(`${line}\n`) })))();
   const resolved = { ...set, videos: set.videos.map((video) => ({ ...video, path: path.resolve(set.dir ?? ".", video.path), ...(video.transcript ? { transcript: path.resolve(set.dir ?? ".", video.transcript) } : {}) })) };

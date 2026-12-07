@@ -29,6 +29,8 @@ import { formatNames, formatsDir } from "./format_card.js";
 import { analysisInstructions, breakDown, breakdownProblems, videoInfo } from "./reference.js";
 import { normalizeRecordingTranscript } from "./recording_edit.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
+import { clauseSheets, clausesOf, STAGING_LABELS, stagingProblems } from "./learn/staging.js";
+import { STORY_LABELS, storyProblems } from "./learn/story.js";
 import { listPosts } from "./scoring/discover.js";
 import { importPosts, withOutliers } from "./scoring/library.js";
 import { downloadVideo } from "./scoring/video.js";
@@ -120,7 +122,7 @@ async function modelFor(flags, env) {
  * makes it), whose beats and hook kind the script layer reads. Both stay in the
  * set's folder, which is deleted after learning. → {breakdowns, of, notes}
  */
-export async function prepareSet(dir, client, { transcribe, breakDown: breakdown = breakDown, agent = false } = {}) {
+export async function prepareSet(dir, client, { transcribe, breakDown: breakdown = breakDown, agent = false, sheets = clauseSheets } = {}) {
   const notes = [], waiting = [];
   const videos = (await readdir(dir)).filter((name) => REFERENCE_VIDEO.test(name)).sort();
   let breakdowns = 0;
@@ -135,7 +137,8 @@ export async function prepareSet(dir, client, { transcribe, breakDown: breakdown
       } catch (error) { notes.push(`${stem}: no transcript, local transcription failed (${String(error.message).split("\n")[0]})`); }
     }
     const had = existsSync(labels) ? JSON.parse(await readFile(labels, "utf8")) : null;
-    if (had && !breakdownProblems(had).length) { breakdowns += 1; continue; }
+    // On the agent path a breakdown is done once its story and staging are labelled too.
+    if (had && !(agent ? labelProblems(had, { transcript }) : breakdownProblems(had)).length) { breakdowns += 1; continue; }
     if (!client && !agent) continue;
     try {
       // Without a client breakDown leaves the analysis empty, with its frame strips beside it, for the agent.
@@ -143,7 +146,11 @@ export async function prepareSet(dir, client, { transcribe, breakDown: breakdown
       if (done.status === "ready") { await writeFile(labels, JSON.stringify(done.doc)); breakdowns += 1; } else if (agent) {
         // A file the agent has started on is theirs: only a missing one gets the empty breakdown.
         if (!had) await writeFile(labels, `${JSON.stringify(done.doc, null, 2)}\n`);
-        waiting.push({ id: stem, breakdown: labels, transcript: words, strips: ["hook.jpg", "sheet.jpg"].map((name) => path.join(done.folder, name)), duration: done.doc.measured?.duration_seconds ?? null });
+        // A frame at each clause's middle, for the staging labels.
+        const clauses = transcript ? clausesOf(normalizeRecordingTranscript(transcript)) : [];
+        let clauseFrames = [];
+        try { if (clauses.length) clauseFrames = await sheets(video, clauses, done.folder); } catch (error) { notes.push(`${stem}: no clause frames (${String(error.message).split("\n")[0]})`); }
+        waiting.push({ id: stem, breakdown: labels, transcript: words, strips: ["hook.jpg", "sheet.jpg"].map((name) => path.join(done.folder, name)), clauses, clause_sheets: clauseFrames, duration: done.doc.measured?.duration_seconds ?? null });
       } else notes.push(`${stem}: breakdown not usable (${done.problems[0]})`);
     } catch (error) { notes.push(`${stem}: no breakdown (${String(error.message).split("\n")[0]})`); }
   }
@@ -162,6 +169,7 @@ export function labelProblems(doc, { duration = null, transcript = null } = {}) 
   for (const [index, beat] of (Array.isArray(doc?.analysis?.script?.beats) ? doc.analysis.script.beats : []).entries()) {
     if (!Number.isFinite(beat?.start) || beat.start < 0 || (length > 0 && beat.start >= length)) problems.push(`analysis.script.beats[${index}] (${beat?.role ?? "no role"}) starts at ${beat?.start} s, outside the video (0 to ${length > 0 ? length : "?"} s)`);
   }
+  if (doc?.analysis && typeof doc.analysis === "object") problems.push(...storyProblems(doc.analysis.story, length > 0 ? length : null), ...stagingProblems(doc.analysis.staging, transcript ? clausesOf(normalizeRecordingTranscript(transcript)) : null));
   const said = wordsOf(transcript ? normalizeRecordingTranscript(transcript).map((entry) => entry.word).join(" ") : "");
   const runs = new Set(said.slice(COPIED_WORDS - 1).map((_, i) => said.slice(i, i + COPIED_WORDS).join(" ")));
   for (const [at, value] of strings(doc?.analysis, "analysis")) {
@@ -191,18 +199,39 @@ export async function checkLabels(folder) {
   return { stage: "style", action: "labels-check", status: videos.every((entry) => entry.status === "passed") ? "passed" : "refused", dir, videos };
 }
 
+const listed = (labels) => Object.entries(labels).map(([id, does]) => `${id} (${does})`).join(", ");
+/** The story and staging fields the agent adds to analysis (src/learn/story.js, src/learn/staging.js). */
+export function storyStagingInstructions() {
+  return [
+    "- story: the story pattern.",
+    `  protagonist: ${listed(STORY_LABELS.protagonist)}.`,
+    `  ${Object.keys(STORY_LABELS.beats).join(", ")}: the second each starts, or null: ${listed(STORY_LABELS.beats)}.`,
+    `  explanation, where the reason or science lands: ${listed(STORY_LABELS.explanation)}.`,
+    `  moves, a list (empty when none): ${listed(STORY_LABELS.moves)}.`,
+    `  ending: ${listed(STORY_LABELS.ending)}.`,
+    "- staging: one entry for each clause listed for the video, in order, read from its frame on the clause sheets and the words said over it:",
+    "  {place: the kind of place (a kitchen, a street, a lab; the same words for the same place), framing, shows: what is on screen (\"protagonist\", other characters by kind, the key prop), action: what is done on screen (\"\" when nothing), camera, transition, new_place: true when the place is new to the video, literal: true when a thing or action the clause names is shown}.",
+    `  framing: ${STAGING_LABELS.framing.join(", ")}. camera: ${listed(STAGING_LABELS.camera)}. transition: ${listed(STAGING_LABELS.transition)}.`,
+    ""
+  ].join("\n");
+}
+
 function labelsMarkdown(dir, id, waiting) {
   return [
     `# Labels needed for ${id}`,
     "",
-    `${waiting.length} video${waiting.length === 1 ? "" : "s"} need their beats and hook labelled before the script layer is learned. No model key is needed: the agent running the skill labels them (the learned-styles reference, "Labelling a set").`,
+    `${waiting.length} video${waiting.length === 1 ? "" : "s"} need their beats, hook, story and staging labelled before the script, story and shots layers are learned. No model key is needed: the agent running the skill labels them (the learned-styles reference, "Labelling a set").`,
     "",
-    "For each video, read its transcript and frame strips, then fill in `analysis` in its breakdown file (the rest of the file stays as it is). Beat starts are seconds inside the video. Say what each part does, never its words: a field with " + COPIED_WORDS + " or more of the transcript's words in a row is refused, so write `hook.spoken.line` as a short pattern, not the line.",
+    "For each video, read its transcript, frame strips and clause frames, then fill in `analysis` in its breakdown file (the rest of the file stays as it is). Beat starts are seconds inside the video. Say what each part does, never its words: a field with " + COPIED_WORDS + " or more of the transcript's words in a row is refused, so write `hook.spoken.line` as a short pattern, not the line.",
     "",
-    ...waiting.flatMap((entry) => [`## ${entry.id}`, "", `- duration: ${entry.duration ?? "?"} s`, `- transcript: ${entry.transcript}`, `- frame strips: ${entry.strips.join(", ")}`, `- write: ${entry.breakdown} → "analysis"`, ""]),
+    ...waiting.flatMap((entry) => [`## ${entry.id}`, "", `- duration: ${entry.duration ?? "?"} s`, `- transcript: ${entry.transcript}`, `- frame strips: ${entry.strips.join(", ")}`,
+      `- clause frames (a frame at each clause's middle, 12 a sheet, left to right then down): ${entry.clause_sheets?.join(", ") || "none"}`,
+      `- ${entry.clauses?.length ?? 0} clauses, start–end in seconds (one analysis.staging entry each, in order): ${(entry.clauses ?? []).map((clause, i) => `${i + 1} ${clause.start}–${clause.end}`).join(" · ")}`,
+      `- write: ${entry.breakdown} → "analysis"`, ""]),
     "## The fields of `analysis`",
     "",
     analysisInstructions(),
+    storyStagingInstructions(),
     "## Then",
     "",
     "```",
