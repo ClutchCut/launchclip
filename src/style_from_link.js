@@ -34,6 +34,7 @@ import { STORY_LABELS, storyProblems } from "./learn/story.js";
 import { listPosts } from "./scoring/discover.js";
 import { importPosts, withOutliers } from "./scoring/library.js";
 import { downloadVideo } from "./scoring/video.js";
+import { kitGaps } from "./learn/index.js";
 import { styleLearnCommand } from "./style_learn.js";
 
 export const SET_SIZE = Object.freeze({ min: 10, max: 20, usual: 15 });
@@ -334,8 +335,12 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
     const what = route === "ugc" ? "a generated presenter (launchclip presenter)" : "the shoot plan (launchclip shoot plan), filmed by you";
     return { ...result, make: { route, status: "not-built", message: `The kit is learned, but making a ${card.layout} video from a kit with ${what} is not built yet. Stopped after the kit; make it by hand with the kit as the style: --style ${id}.` } };
   }
+  // A kit with a gap stops before make runs (kit.json), unless --allow-gap names each one.
+  const allow = [flags["allow-gap"]].flat().filter((value) => value != null && value !== true).map(String);
+  const { gaps } = await kitGaps(learned.kit, { allow });
+  if (gaps.length) return { ...result, status: "make-failed", make: { route, topic: String(flags.make), status: "gaps", gaps, message: `The kit is learned, but it has gaps the video needs; make would fill them with defaults. Learn them, or make it with launchclip make "${flags.make}" --style ${id} --allow-gap <layer>.` } };
   // make --style <kit> closes the plan against the kit (style gap rounds) before its one render.
-  const make = io.make ?? ((topic, kit) => spawnSync(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", topic, "--style", kit, ...(flags.model ? ["--model", String(flags.model)] : [])], { stdio: "inherit" }).status);
+  const make = io.make ?? ((topic, kit) => spawnSync(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", topic, "--style", kit, ...(flags.model ? ["--model", String(flags.model)] : []), ...(allow.length ? ["--allow-gap", allow.join(",")] : [])], { stdio: "inherit" }).status);
   const status = await make(String(flags.make), id, flags);
   // The command fails with make (the CLI exits 1 on status "make-failed"); the kit stays.
   if (status !== 0) return { ...result, status: "make-failed", make: { route, topic: String(flags.make), exit: status, message: `launchclip make failed (exit ${status}${model.client ? "" : `: ${model.why}`}). The kit is kept in ${learned.kit}: make it again with launchclip make "${flags.make}" --style ${id}` } };

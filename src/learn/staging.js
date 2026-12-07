@@ -5,7 +5,7 @@
 //   clauseSheets(video, clauses, dir) → [files]: a frame at each clause's mid-time, 12 a sheet, for the agent
 //   stagingProblems(staging, clauses) → [] when a breakdown's analysis.staging is usable
 //   measureStaging(staging, clauses, duration) → one video's ideas per minute, literalness, places, longest hold, camera sequence
-//   learnShots(set, {hardCuts})       → launchclip.shots-layer.v1 (the kit's shots.json)
+//   learnShots(set, {layers}, {hardCuts}) → {data: launchclip.shots-layer.v1 (the kit's shots.json), files: {template/storyboard-skeleton.json}, notes, unreliable} | {status: "gap", reason}
 //   hardCuts(file) / withCuts(readings, clauses, cuts) → the labels' transitions held to the pixels' hard cuts
 //   planStaging(story, words)         → the same per-clause reading of a resolved storyboard
 //   stagingChecks({story, words, shots}) → style-check entries: ideas per minute, literalness, longest hold, camera grammar
@@ -25,6 +25,7 @@ import { promisify } from "node:util";
 import { percentiles } from "@launchclip/core/profiles.mjs";
 import { normalizeRecordingTranscript } from "../recording_edit.js";
 import { HABIT_SHARE } from "./shares.js";
+import { storySkeleton } from "./story.js";
 
 const run = promisify(execFile);
 export const SHOTS_LAYER_SCHEMA = "launchclip.shots-layer.v1";
@@ -181,8 +182,15 @@ export function withCuts(readings, clauses, cuts) {
   });
 }
 
+/** The shots layer as a kit layer (src/learn/index.js KIT_LAYERS), with the template's storyboard skeleton from it and the story layer learned before it. */
+export async function learnShots(set, { layers = {} } = {}, adapters = {}) {
+  const data = await shotsLayer(set, adapters);
+  if (!data) return { status: "gap", reason: "no video has staging labels (labels-needed.md)" };
+  return { data, files: { "template/storyboard-skeleton.json": storySkeleton(layers.story?.data ?? null, data, layers.script ?? null) }, notes: data.notes, unreliable: data.unreliable };
+}
+
 /** The shots layer of a set: each labelled video's staging, rolled up. */
-export async function learnShots(set, adapters = {}) {
+export async function shotsLayer(set, adapters = {}) {
   const per = [], notes = [];
   let fromPixels = 0;
   for (const video of set?.videos ?? []) {

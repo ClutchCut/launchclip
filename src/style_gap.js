@@ -27,6 +27,7 @@ import { contactSheet, LIVE_PAGE_TRUST, measureFeedback } from "./feedback.js";
 import { kitDir } from "./format_card.js";
 import { rangeMeasure, learnLook } from "./learn/look.js";
 import { learnMotionFromRecords, measureMotion, MOTION_MEASURES } from "./learn/motion.js";
+import { stopOnGaps } from "./learn/index.js";
 import { learnScript } from "./learn/script.js";
 import { learnSound, soundMeasureOf } from "./learn/sound.js";
 import { analyzeRenderMotion } from "./render_motion_analysis.js";
@@ -94,6 +95,14 @@ export async function findKit(request, { project = null, env = process.env } = {
   if (!dir) return null;
   const look = await readJson(path.join(dir, "look.json"));
   return { id: look.id ?? path.basename(dir), dir, look, card: await readJson(path.join(dir, "card.json")), pack: (await readJson(path.join(dir, "template", "style.json"))) ?? {} };
+}
+
+/** Stop a build whose storyboard names a learned kit with a gap the story uses (kit.json); allow: --allow-gap layers. */
+export async function stopOnKitGaps(project, { allow = [], warn = (line) => process.stderr.write(`${line}\n`) } = {}) {
+  const story = await readJson(path.join(project, "storyboard.json"));
+  const name = storyStyleRequest(story ?? {})?.name;
+  const kit = name ? await findKit(name, { project }) : null;
+  if (kit) await stopOnGaps(kit.dir, { story, allow, warn });
 }
 
 /** The kit's ranges per area: the card's (script) and look.json's (look over every light class, motion, sound). */
@@ -517,13 +526,14 @@ export function finished(report) {
   throw new Error(`the plan failed at ${step?.name ?? "a step"}: ${String(step?.error ?? "").split("\n").slice(0, 2).join(" ")}`);
 }
 
-/** launchclip style gap <project> --against <kit> [--round <n>] [--from-plan] [--out qa/style-gap] */
+/** launchclip style gap <project> --against <kit> [--round <n>] [--from-plan] [--out qa/style-gap] [--allow-gap <layer>] */
 export async function styleGapCommand(projectPath, flags = {}, adapters = {}) {
   if (!projectPath) throw new Error("usage: launchclip style gap <project> --against <kit> [--round <n>] [--from-plan] [--out qa/style-gap]");
   const project = path.resolve(projectPath);
   const request = flags.against && flags.against !== true ? String(flags.against) : storyStyleRequest(await readJson(path.join(project, "storyboard.json")) ?? {})?.name;
   const kit = await findKit(request, { project });
   if (!kit) throw new Error(`style gap needs --against <kit>: a learned kit (launchclip style learn) with a look.json; ${request ? `${request} has none` : "none was named"}`);
+  await stopOnGaps(kit.dir, { story: await readJson(path.join(project, "storyboard.json")), allow: flags["allow-gap"], warn: adapters.warn });
   const fromPlan = Boolean(flags["from-plan"]);
   const out = path.resolve(project, flags.out && flags.out !== true ? String(flags.out) : GAP_DIR);
   const { runFinish } = await import("./finish.js");

@@ -27,8 +27,8 @@ of videos ("make it look and sound like these") or names a kit.
    `--layout` an editing style (`launchclip layouts`). `--base` is a few
    renders of the look you would build without the kit: the grade
    (`template/grade-<class>.cube`) takes that look to the set's. Leave it out
-   and the kit has no grade. `--only script|look|motion|sound` learns one
-   layer of an existing kit again.
+   and the kit has no grade. `--only <layer>` learns one layer of an
+   existing kit again (any layer of `kit.json` with a learner).
 
 The kit is written to `$LAUNCHCLIP_HOME/formats/<id>/` (default
 `~/.launchclip`) and stays on this machine:
@@ -41,6 +41,8 @@ The kit is written to `$LAUNCHCLIP_HOME/formats/<id>/` (default
 | `template/style.json` | the style pack: palette, captions, the learned camera grammar (drift, creep, glides, cut, kicks), acting, grade and the trusted sound settings |
 | `fixes.md` | traps (a generic list to start), fixes and corrected beliefs: read it before building |
 | `PROVENANCE.md` | sources, rights, what was left out as unreliable; measurements only |
+| `kit.json` | every layer `learned`, `gap` or `unreliable`, its file and the reason (The complete kit, below) |
+| `story.json`, `shots.json`, `cast/cast.json`, `sets.json`, `sfx.json` | the story, shots, cast, sets and sfx layers, once each is learned |
 
 **From a link.** When the person gives one video or channel link ("make one
 like this"), the channel's best are the set:
@@ -175,6 +177,54 @@ kit a group of 2 or more, and ranks the kits by median outperformance in
 format**: say so, and check its kit's `--format` and `--layout` (taken from
 the nearest card). With `--brand`, it names one kit for the brand and why;
 show the person the ranking and that line, then build with that kit as below.
+
+## The complete kit
+
+A kit replicates a channel only when it carries every layer: script, look,
+motion, sound, **story, shots, cast, sets and sfx**. `kit.json`
+(`launchclip.kit.v1`) says, layer by layer, `learned`, `gap` or
+`unreliable`, with the file and the reason. `style learn` ends its report
+with the gaps.
+
+**The stop rule.** `finish` (a storyboard whose `"style"` is the kit),
+`make --style <kit>`, `style learn --from … --make` and `style gap` stop on a
+gap or unreliable layer the story uses, naming it:
+
+```
+cast: no character style learned (not learned yet); run launchclip style learn <set folder> --only cast --id <id>, or pass --allow-gap cast
+```
+
+`cast` counts when the story has characters, `sets` when it has a set or a
+world, the rest always. Never pass `--allow-gap` on your own: it builds that
+layer from LaunchClip's defaults, which is how a video ends up matching the
+numbers and looking nothing like the channel. Close the gap (learn the
+layer, from a sharper set if a measure was unreliable, or build what it
+needs), or ask the person and say what the defaults will look like. A kit
+with no `kit.json` (learned before this) warns that its later layers are
+gaps; learn it again (`--force`) before building with it.
+
+The process, any channel: learn → every layer or a named gap → build from
+the layers → close the gap.
+
+### Story layer
+
+Not learned yet.
+
+### Shots layer
+
+Not learned yet.
+
+### Cast layer
+
+Not learned yet.
+
+### Sets layer
+
+Not learned yet.
+
+### Sfx layer
+
+Not learned yet.
 
 ## Build with a kit
 

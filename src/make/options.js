@@ -77,6 +77,8 @@ export const MAKE_FLAGS = Object.freeze([
   ["episode", {}],
   ["choices", {}],
   ["style", { setting: true }],
+  // A learned kit's layer to build without (kit.json): a gap or unreliable layer otherwise stops make and finish.
+  ["allow-gap", {}],
   ["seed", { setting: true }],
   // The density dial (0–1): low lets supplied footage carry the video (clip-led planning).
   ["density", { setting: true }],
@@ -183,6 +185,7 @@ export function makeOptionsFromFlags(flags = {}) {
     aspect: flags.aspect,
     duration: flags.duration,
     style: flags.style,
+    allowGap: flags["allow-gap"],
     seed: flags.seed,
     density: flags.density,
     profile: flags.profile,

@@ -68,7 +68,7 @@ async function fixtureSet(count = 3) {
 }
 
 test("the story layer: protagonist, beats in order, where the explanation lands, moves and ending as counts", async () => {
-  const layer = await learnStory(await fixtureSet());
+  const layer = (await learnStory(await fixtureSet())).data;
   assert.equal(layer.labelled, 3);
   assert.deepEqual(layer.pattern, ["setup", "conflict", "stakes", "reversal"]);
   assert.deepEqual(layer.protagonist[0], { value: "named", count: 3, of: 3 });
@@ -79,19 +79,20 @@ test("the story layer: protagonist, beats in order, where the explanation lands,
   assert.ok(!JSON.stringify(layer).includes("robot"), "no word of the narration is kept");
   // Unlabelled: only the protagonist, from the words.
   const set = await fixtureSet(1);
-  const bare = await learnStory({ dir: set.dir, videos: [{ id: "v0", transcript: "v0.json" }] });
+  const bare = (await learnStory({ dir: set.dir, videos: [{ id: "v0", transcript: "v0.json" }] })).data;
   assert.deepEqual([bare.labelled, bare.protagonist[0].value, bare.pattern], [0, "none", []]);
 });
 
 test("the shots layer rolls the staging up, and the skeleton follows the story with the explanation as the payoff", async () => {
   const set = await fixtureSet();
-  const shots = await learnShots(set), story = await learnStory(set);
+  const story = await learnStory(set), learned = await learnShots(set, { layers: { story } }), shots = learned.data;
   assert.equal(shots.labelled, 3);
   assert.deepEqual(shots.grammar[0].pattern, ["close", "pull-out", "travel"]);
   assert.equal(shots.grammar[0].videos, 3);
   assert.equal(shots.ranges.literalness.p50, 1);
   assert.ok(!JSON.stringify(shots).includes("robot"), "no word of the narration is kept");
-  const skeleton = storySkeleton(story, shots);
+  const skeleton = learned.files["template/storyboard-skeleton.json"];
+  assert.deepEqual(skeleton, storySkeleton(story.data, shots));
   assert.deepEqual(skeleton.sections.map((s) => s.beat), ["setup", "conflict", "stakes", "reversal", "explanation", "ending"]);
   assert.deepEqual(skeleton.staging.camera_grammar, ["close", "pull-out", "travel"]);
 });

@@ -1,6 +1,6 @@
 // The story layer of a learned style: the set's story pattern as counts.
 //
-//   learnStory(set) → launchclip.story-layer.v1 (the kit's story.json)
+//   learnStory(set) → {data: launchclip.story-layer.v1 (the kit's story.json), notes, unreliable} | {status: "gap", reason}
 //     set: {dir, videos: [{id, transcript?, breakdown?}]}
 //   storyProblems(story, duration) → [] when a breakdown's analysis.story is usable
 //   STORY_LABELS: the values analysis.story takes (labels-needed.md lists them)
@@ -59,8 +59,14 @@ async function readVideo(video, dir) {
   return words.length ? { id: video.id, labelled: false, protagonist: FROM_MODE[modeOf(sentencesOf(words))] } : null;
 }
 
-/** The story layer of a set: who the story is about, where its beats fall, where the explanation lands, its moves and endings, as counts. */
+/** The story layer as a kit layer (src/learn/index.js KIT_LAYERS). */
 export async function learnStory(set) {
+  const data = await storyLayer(set);
+  return data ? { data, notes: data.notes, unreliable: data.unreliable } : { status: "gap", reason: "no video has a transcript or story labels" };
+}
+
+/** The story layer of a set: who the story is about, where its beats fall, where the explanation lands, its moves and endings, as counts. */
+export async function storyLayer(set) {
   const per = (await Promise.all((set?.videos ?? []).map((video) => readVideo(video, set.dir)))).filter(Boolean);
   const of = per.length;
   if (!of) return null;

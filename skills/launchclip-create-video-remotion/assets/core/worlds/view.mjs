@@ -5,6 +5,7 @@
 // lift for the paper style), which both renderers draw the same way.
 
 import {el} from '../catalog-b-view.mjs';
+import {convert, hasJoint} from '../characters/view.mjs';
 
 export const WORLD_LAYERS = Object.freeze(['back', 'mid', 'front', 'fx']);
 
@@ -25,10 +26,21 @@ export function layerNode(world, layer, id, extra = {}) {
   const ov = world.overscan;
   const filter = layerFilter(world, layer);
   const defs = world.defs[layer]?.length ? [el('defs', null, null, world.defs[layer])] : [];
-  const svg = el('svg', null, {position: 'absolute', left: -ov, top: 0, overflow: 'visible'}, [...defs, ...world.layers[layer]], {width: W + 2 * ov, height: H, viewBox: `${-ov} 0 ${W + 2 * ov} ${H}`, fill: 'none'});
+  const svg = children => el('svg', null, {position: 'absolute', left: -ov, top: 0, overflow: 'visible'}, children, {width: W + 2 * ov, height: H, viewBox: `${-ov} 0 ${W + 2 * ov} ${H}`, fill: 'none'});
+  // A prop with moving parts (a robot's arms) holds joints: they become divs the op
+  // list turns (characters/view.mjs), between SVGs of the plain shapes, in drawing order.
+  const kids = [];
+  let run = [...defs];
+  for (const node of world.layers[layer]) {
+    if (!hasJoint(node)) { run.push(node); continue; }
+    if (run.length) kids.push(svg(run));
+    run = [];
+    kids.push(convert(node));
+  }
+  if (run.length || !kids.length) kids.push(svg(run));
   // The SVG is drawn past the edges on purpose (overscan for the camera move),
   // so the layer tells layout audits that its overflow is intended.
-  return el('div', `${id}-${layer}`, {position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '50% 50%', ...(filter ? {filter} : {}), ...(layer === 'fx' ? {pointerEvents: 'none'} : {}), ...extra}, [svg], {'data-layout-allow-overflow': 'true'});
+  return el('div', `${id}-${layer}`, {position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '50% 50%', ...(filter ? {filter} : {}), ...(layer === 'fx' ? {pointerEvents: 'none'} : {}), ...extra}, kids, {'data-layout-allow-overflow': 'true'});
 }
 
 /** Every layer, back to front. */

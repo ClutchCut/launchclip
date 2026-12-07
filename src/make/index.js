@@ -183,6 +183,12 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   // A copied format card ("(format card: <id>)"), a learned kit named by --style, or a named format ("in the Case study format") pins settings the flags leave unset (src/format_card.js).
   const pinned = promptSettings(String(prompt).trim(), { env, style: options.style });
   for (const [key, value] of Object.entries(pinned.settings)) if (options[key] == null) options = { ...options, [key]: value };
+  // A learned kit with a gap stops make before any model call (kit.json); finish checks again against the storyboard.
+  if (options.style) {
+    const { findKit } = await import("../style_gap.js");
+    const kit = await findKit(options.style, { env });
+    if (kit) await (await import("../learn/index.js")).stopOnGaps(kit.dir, { allow: options.allowGap, warn: notice });
+  }
   const text = pinned.text;
   const cwd = path.resolve(options.cwd ?? process.cwd());
   // Inside a library (options.library, src/library.js) a project without
@@ -2534,7 +2540,7 @@ async function finishInputs(ctx, stage = "finish") {
   // A run that cannot have its ElevenLabs track still finishes, on the synth bed (src/finish.js musicFallback).
   // make keeps its ElevenLabs bed when the key is set; finish alone defaults to synth.
   const makeMusic = options.music ?? (!ctx.routing.music && ctx.env.ELEVENLABS_API_KEY ? "elevenlabs" : null);
-  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(options.export != null ? { export: options.export } : {}), ...(makeMusic != null ? { music: String(makeMusic).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
+  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(options.export != null ? { export: options.export } : {}), ...(makeMusic != null ? { music: String(makeMusic).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(options.allowGap != null ? { allowGap: options.allowGap } : {}), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
   const musicNote = options.music != null ? `--music ${options.music}` : ctx.routing.music ? `the supplied track assets/${ctx.routing.music.path}` : (ctx.env.ELEVENLABS_API_KEY ? "ElevenLabs (ELEVENLABS_API_KEY is set; PAID unless the music lock or cache has the track)" : "the synth bed (no ELEVENLABS_API_KEY)");
   const sfxNote = finishOptions.sfx === "generated" ? "generated per event (ElevenLabs sound effects; PAID unless the project lock or cache has them)" : finishOptions.sfx;
   // An animated story's --generate answers its story shots and plates in finish (src/generate/story.js).

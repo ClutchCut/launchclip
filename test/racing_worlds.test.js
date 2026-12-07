@@ -103,7 +103,7 @@ test('a world scene cues the gate open, and the state lasts into later scenes', 
   const later = resolveModule(scenes[1], story);
   assert.equal(later.content.props[0].state, 'open');
   assert.equal(later.content.propCues, undefined);
-  assert.throws(() => resolveModule({...scenes[0], params: {kind: 'racetrack', props: [{id: 'bucket', cues: [{at: 1, state: 'open'}]}]}}, story), /bucket has no states to cue/);
+  assert.throws(() => resolveModule({...scenes[0], params: {kind: 'racetrack', props: [{id: 'bucket', cues: [{at: 1, state: 'open'}]}]}}, story), /bucket has no states or actions to cue/);
 });
 
 test('a cast-scene places props behind a foal and a mare and cues the gate; both stand on the ground', () => {

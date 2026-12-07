@@ -1,8 +1,5 @@
 {
   "project": "examples/story/subject-light",
   "sceneId": "under",
-  "threshold": {
-    "ssim": 0.94
-  },
-  "threshold_note": "Open bug, not an accepted difference. Measured on macOS 2026-11-29 with BT.709-tagged assets: 0.964 to 0.967 through the hold, 0.953 before the assets were tagged. The presenter's head matches to a level. The dark navy clothing does not: HyperFrames draws 23,36,42, which is this light's tone matrix applied to the source colour exactly; Remotion draws 12,31,40, eight levels of red below what the same matrix gives from Remotion's own unlit pixels (34,52,80). Not the colour tags, not the operating system and not Chrome's GL backend (swiftshader and angle measure the same). On Linux the hold measured 0.867 before the assets were tagged."
+  "threshold": { "ssim": 0.97 }
 }

@@ -11,10 +11,10 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 
 ## Counts
 
-- 182 modules: 182 in both renderers, 180 with a per-module fixture, 2 allowlisted, 175 with every fixture at 0.97, 130 drawn in portrait and landscape.
+- 182 modules: 182 in both renderers, 180 with a per-module fixture, 2 allowlisted, 177 with every fixture at 0.97, 130 drawn in portrait and landscape.
 - 332 named variants on 102 modules: 0 with no fixture.
 - 288 other capabilities in 16 families: 286 drawn by at least one parity check, 2 allowlisted, 0 by none.
-- 927 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
+- 929 parity checks in all; 7 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
 
 ## Lowered thresholds
 
@@ -23,8 +23,6 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | module: b-media-window-video | 0.93 | hyperframes snapshot seeks <video> loosely (up to ~5 frames behind the requested time on this 2 s-GOP clip), while real HyperFrames renders land on the same source frame as Remotion (checked: both show testsrc frame 165 at 5.033 s). The remainder is Chrome upscaling the 320x180 clip differently in each renderer. |
 | module: d-clip-video | 0.87 | Every sample matches at PSNR 36-44 dB (frame, crop, push, settle and callouts). SSIM sits at 0.885-0.893 at every sample, not only during the moves: the 800x500 static BT.709 clip (evidence-static.mp4) is cropped to 9:16 about x 30%, so Chrome upscales about 3.8x and filters the <video> differently in each renderer, the same cause as d-evidence-clip and b-media-window-video with more upscaling. A moving testsrc would add seek lag (a different decoded frame per renderer), so the fixture uses the static clip. |
 | module: d-evidence-clip | 0.9 | The frame, cursor and source tag match (PSNR 35-46 dB at every sample, colours equal once the clip is tagged BT.709). The SSIM dip (min 0.919, during the 1.4x focus) is Chrome scaling the <video>, which fills most of the frame, differently in each renderer through the push and zoom; the same cause as b-media-window-video (0.93), with more scaled video on screen. The clip is a static BT.709 testsrc frame, so seek lag plays no part. |
-| footage: s-light-low-key | 0.87 | Open bug, not an accepted difference. The frame is almost all near-black and the stills look the same; measured on macOS 2026-11-29 with BT.709-tagged assets, SSIM 0.911 to 0.914 through the hold (PSNR 46.5 to 48.7 dB), 0.884 before the assets were tagged. Two causes found: Remotion draws every video frame two levels darker than HyperFrames, which reproduces the source colours exactly (unlit torso 34,52,80 against 36,54,82), and under the 90-96% dark wash that is the difference between levels 0, 1 and 2 on the red plane (R SSIM 0.80 to 0.85, G and B 0.94 to 0.96). On Linux the hold measured 0.726 before the assets were tagged. |
-| footage: s-light-under | 0.94 | Open bug, not an accepted difference. Measured on macOS 2026-11-29 with BT.709-tagged assets: 0.964 to 0.967 through the hold, 0.953 before the assets were tagged. The presenter's head matches to a level. The dark navy clothing does not: HyperFrames draws 23,36,42, which is this light's tone matrix applied to the source colour exactly; Remotion draws 12,31,40, eight levels of red below what the same matrix gives from Remotion's own unlit pixels (34,52,80). Not the colour tags, not the operating system and not Chrome's GL backend (swiftshader and angle measure the same). On Linux the hold measured 0.867 before the assets were tagged. |
 | camera: cinematic-transitions-9x16 | 0.94 | see the comment above this story in test/parity_camera.test.js |
 | camera: footage-transitions-9x16 | 0.95 | see the comment above this story in test/parity_camera.test.js |
 | camera: before-after-9x16 | 0.95 | see the comment above this story in test/parity_camera.test.js |
@@ -46,7 +44,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Module | HyperFrames | Remotion | Fixtures | Portrait | Landscape | Lowest threshold | Variants without a fixture | Notes |
 |---|---|---|---|---|---|---|---|---|
 | media-window | yes | yes | 2 | **no** | yes | **0.93** |  |  |
-| checklist | yes | yes | 7 | yes | yes | 0.97 |  |  |
+| checklist | yes | yes | 8 | yes | yes | 0.97 |  |  |
 | step-rail | yes | yes | 5 | yes | yes | 0.97 |  |  |
 | callout | yes | yes | 7 | yes | yes | 0.97 |  |  |
 | audience-grid | yes | yes | 2 | **no** | yes | 0.97 |  |  |
@@ -114,11 +112,11 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | doodle-outline | yes | yes | 2 | yes | **no** | 0.97 |  |  |
 | light-spot | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | light-rim | yes | yes | 1 | yes | **no** | 0.97 |  |  |
-| light-low-key | yes | yes | 1 | yes | **no** | **0.87** |  |  |
+| light-low-key | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | light-neon | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | light-golden-hour | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | light-silhouette | yes | yes | 1 | yes | **no** | 0.97 |  |  |
-| light-under | yes | yes | 1 | yes | **no** | **0.94** |  |  |
+| light-under | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | light-flash | yes | yes | 1 | yes | **no** | 0.97 |  |  |
 | concept-card | yes | yes | 11 | yes | yes | 0.97 |  |  |
 | icon-row | yes | yes | 11 | yes | yes | 0.97 |  |  |
@@ -197,7 +195,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | bokeh-sweep | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | column-word | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | hardware-world | yes | yes | 4 | yes | yes | 0.97 |  |  |
-| toon-world | yes | yes | 2 | yes | yes | 0.97 |  |  |
+| toon-world | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | body-world | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | exploded-view | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | layer-stack | yes | yes | 2 | yes | yes | 0.97 |  |  |
@@ -557,7 +555,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Id | Parity checks that draw it |
 |---|---|
 | Abril Fatface | background:fonts-bodoni-moda |
-| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 819 more |
+| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 820 more |
 | Archivo Black | background:fonts-archivo-black |
 | Bangers | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 5 more |
 | Bebas Neue | background:fonts-archivo-black |
@@ -574,7 +572,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Instrument Serif | background:fonts-fraunces |
 | Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 16 more |
 | Inter Tight | background:fonts-montserrat |
-| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 840 more |
+| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 841 more |
 | Krona One | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one |
 | Lexend | background:fonts-fraunces |
 | Manrope | background:fonts-manrope |
@@ -588,7 +586,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Share Tech Mono | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one and 1 more |
 | Silkscreen | background:fonts-krona-one |
 | Sora | background:fonts-manrope |
-| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 815 more |
+| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 816 more |
 | Space Mono | background:fonts-montserrat |
 | STIX Two Math | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |
 | STIX Two Text | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |

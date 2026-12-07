@@ -921,6 +921,8 @@ export function defaultAdapters() {
 export async function runFinish(projectPath, options = {}, adapterOverrides = {}) {
   // A story in a learned kit closes its style gap from the plan before the one delivery render (src/style_gap.js, RFC §8).
   const whole = !options.planOnly && !options.candidate && !options.prototype && !options.animatic && !options.previewScene && !options.chapter && !options.stopAfter && !options.out && !(Array.isArray(options.scenes) ? options.scenes.length : options.scenes);
+  // A kit with a gap the story uses stops the build, unless --allow-gap names it (kit.json, src/learn/index.js).
+  if (options.styleGap !== false) await (await import("./style_gap.js")).stopOnKitGaps(path.resolve(projectPath), { allow: options.allowGap, ...(adapterOverrides.notice ? { warn: adapterOverrides.notice } : {}) });
   if (whole && options.styleGap !== false) return (await import("./style_gap.js")).finishWithGap(path.resolve(projectPath), { ...options, styleGap: false }, adapterOverrides, finishOnce);
   return finishOnce(projectPath, options, adapterOverrides);
 }

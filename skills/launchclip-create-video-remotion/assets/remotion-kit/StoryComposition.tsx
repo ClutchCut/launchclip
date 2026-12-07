@@ -57,7 +57,7 @@
 // in HyperFrames (the feel, the medium) steps per story frame here too, and
 // layers mount on whole story frames, the frame space of the segment plan.
 import React from "react";
-import { AbsoluteFill, Audio, Freeze, Img, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Freeze, Html5Video, Img, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import { assetUrl } from "./media";
 import type { CalculateMetadataFunction } from "remotion";
 // @ts-ignore plain ESM from kit/core
@@ -496,7 +496,8 @@ export const SubjectLayer: React.FC<{ base: any; clips: any[]; ops: any[]; offse
         const from = Math.round(clip.start * fps), to = Math.round(clip.end * fps);
         return (
           <Sequence key={clip.index} name={`subject ${clip.index}`} from={from - shift} durationInFrames={Math.max(1, to - from)} layout="none">
-            <OffthreadVideo src={assetUrl(clip.src)} trimBefore={Math.round(clip.mediaStart * fps)} transparent muted style={style} />
+            {/* Not OffthreadVideo transparent: its PNG frames carry gamma 1/2.2, which Chrome colour-manages darker in the shadows. */}
+            <Html5Video src={assetUrl(clip.src)} trimBefore={Math.round(clip.mediaStart * fps)} muted style={style} />
           </Sequence>
         );
       })}

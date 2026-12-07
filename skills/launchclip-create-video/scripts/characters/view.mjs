@@ -32,7 +32,7 @@ function pivotOf(node) {
   return move ? {x: Number(move[1]), y: Number(move[2])} : null;
 }
 
-const hasJoint = node => node && typeof node === 'object' && (node.tag === 'joint' || pivotOf(node) !== null || (node.children ?? []).some(hasJoint));
+export const hasJoint = node => node && typeof node === 'object' && (node.tag === 'joint' || pivotOf(node) !== null || (node.children ?? []).some(hasJoint));
 
 function staticTransform(attr) {
   if (!attr) return null;
@@ -65,7 +65,7 @@ function convertList(children) {
   return out;
 }
 
-function convert(node) {
+export function convert(node) {
   if (node.tag === 'joint') {
     const {pivot} = node;
     const inner = el('div', node.id, {...abs(0, 0, 0, 0), transform: transformString(node.transform), transformOrigin: ORIGIN}, convertList(node.children));
