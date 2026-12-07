@@ -59,6 +59,13 @@ export const STYLE_PARAGRAPHS = Object.freeze({
     negative: STICK_NEGATIVE,
     motion: STICK_MOTION
   },
+  "round-stick": {
+    drawing: "Drawing: a round stick figure. A big round paper-white head, about a quarter of the figure, with small solid dot eyes, a simple line mouth and the character's own hair; a rounded filled coat for a body in the clothes' colour; the arms and legs are each one black ink line of even width, hands small round dots and feet short strokes; one even black outline. Palette: paper-white faces, hair and clothes in their own colours, black ink. Light: the scene's light falls on the figure, which stays a flat drawn card. Never: skin tones, large glossy eyes, filled or tapering limbs, a realistic body, 3D modelling on the figure.",
+    place: "The place: a detailed, lit 3D set behind flat drawn figures: real perspective, soft light and shadow on the set; the figures stay flat cards with ink outlines.",
+    anatomy: "Exactly two arms and two legs are visible per figure. Each limb appears only in its current pose: raising or lowering an arm replaces that arm's previous line, never leaving a resting arm beneath an active arm. All joints visibly connected; head size and line width remain constant during bending. The face is flat paper white with no yellow tint; the body is one rounded coat shape, the limbs thin lines.",
+    negative: "extra arms, extra legs, duplicate limbs, ghost limbs, a resting arm left under a raised arm, disconnected or floating limbs, thick or tapering limbs, a spine line, 3D shading on the figure, ambient occlusion, a yellow face, skin tones",
+    motion: "Throughout: exactly two arms and two legs, every joint connected, the body one rounded coat; a moving limb replaces its old position, never leaves a copy."
+  },
   "stick-classic": {
     drawing: "Drawing: a classic black-and-white stick figure. A white round head with the character's hair and face in line art; the neck, spine, arms and legs are each one black ink line of even width. Palette: black ink on white for the figure. Light: flat and even, no shading on the figure. Never: colour on the figure, a filled or rounded torso, thick or tapering limbs, 3D shading.",
     place: FLAT_PLACE,

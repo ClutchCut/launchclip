@@ -293,5 +293,34 @@ export const DRAWING_STYLE_PROFILES = Object.freeze({
       "motion": null,
       "confidence": 0.9
     }
+  },
+  "round-stick": {
+    "outline": {
+      "label": "line-art",
+      "presence": 0.513,
+      "line_share": 0.706,
+      "weight": 3.57,
+      "weight_spread": 1.59,
+      "tone": "dark",
+      "color": "#28222e",
+      "confidence": 0.63
+    },
+    "fill": {
+      "type": "flat",
+      "flat": 0.955,
+      "gradient": 0.044,
+      "textured": 0.001,
+      "cel": 0.011,
+      "shaded": 0.025,
+      "even_area": 0.911,
+      "confidence": 0.88
+    },
+    "grain": {
+      "label": "none",
+      "amount": 0,
+      "coverage": 0.001,
+      "motion": null,
+      "confidence": 0.9
+    }
   }
 });

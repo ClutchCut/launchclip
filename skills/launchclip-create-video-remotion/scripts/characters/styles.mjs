@@ -22,7 +22,7 @@ import {STYLE as line} from './style-line.mjs';
 import {STYLE as outlined} from './style-outlined.mjs';
 import {STYLE as paper} from './style-paper.mjs';
 import {STYLE as softShade} from './style-soft-shade.mjs';
-import {STYLE as stick, STYLE_CLASSIC as stickClassic} from './style-stick.mjs';
+import {STYLE as stick, STYLE_CLASSIC as stickClassic, STYLE_ROUND as roundStick} from './style-stick.mjs';
 import {STYLE as rubberHose} from './style-rubber-hose.mjs';
 import {STYLE as lifelike} from './style-lifelike.mjs';
 import {STYLE as cinematic} from './style-cinematic.mjs';
@@ -50,7 +50,8 @@ const STYLES = {
   avatar,
   chibi,
   'chibi-plain': chibiPlain,
-  'rubber-hose': rubberHose
+  'rubber-hose': rubberHose,
+  'round-stick': roundStick
 };
 
 export const DRAWING_STYLES = Object.freeze(Object.keys(STYLES));

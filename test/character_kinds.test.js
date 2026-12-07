@@ -31,7 +31,7 @@ test('people are untouched: every starter person keeps its look in every style, 
   const people = [...STARTER_CAST, ...RETIRED_CAST].filter(entry => !entry.params.kind);
   assert.equal(people.length, 72);
   // Measured on main before kinds existed: params, style and colours of every person, in every style (of the styles there were then).
-  assert.equal(sha(people.map(entry => DRAWING_STYLES.filter(style => style !== 'rubber-hose').map(style => characterLook(starterCharacter(entry.id).params, {style}).look))), '330a5276ad3bff9d');
+  assert.equal(sha(people.map(entry => DRAWING_STYLES.filter(style => !['rubber-hose', 'round-stick'].includes(style)).map(style => characterLook(starterCharacter(entry.id).params, {style}).look))), '330a5276ad3bff9d');
   assert.equal(sha(PEOPLE_SET_NAMES.map(set => [1, 3, 6, 12].map(count => generateCast({seed: '7f3a91c2', set, count})))), '1b172f5c6da1b047');
   for (const entry of people) assert.ok(!('kind' in starterCharacter(entry.id).params), `${entry.id}: a person stores no kind`);
   const params = {skin: 'brown', hair: {style: 'curly'}};

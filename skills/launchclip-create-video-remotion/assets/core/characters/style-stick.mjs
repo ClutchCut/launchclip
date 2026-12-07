@@ -38,10 +38,10 @@ function inkedStick(color, ink, w, from, to) {
 }
 
 /** Stick geometry: the rig's lengths (so poses and seats match), a round head. */
-export function stickGeometry(params) {
+export function stickGeometry(params, headR = HEAD_R) {
   const g = rigGeometry(params);
   const w = WEIGHT[params.build] ?? 11;
-  return {...g, w, headR: HEAD_R, headCy: -HEAD_R * 0.96, armX: w * 0.4, armY: -g.torso + 8, legX: w * 0.55, neckY: -g.torso - g.neck * 0.7,
+  return {...g, w, headR, headCy: -headR * 0.96, armX: w * 0.4, armY: -g.torso + 8, legX: w * 0.55, neckY: -g.torso - g.neck * 0.7,
     // Seated: the hips are one point, so the thighs come forward and apart
     // (foreshortened) and the shins drop straight to the floor, hands on the
     // knees, rather than the toon's knees-in (which crosses a stick's shins).
@@ -53,6 +53,26 @@ export function stickGeometry(params) {
 const SIT_LEGS = Object.freeze({legL: 24, shinL: -11, legR: 24, shinR: -11});
 const SIT_ARMS = Object.freeze({armL: 16, foreL: -12, armR: 16, foreR: -12});
 
+// The round stick figure ("round-stick"): a big paper-white round head on a
+// short body (about 3.4 heads tall), a wide rounded coat for a body and ink
+// lines for limbs. The rig's lengths, shortened in proportion, so every pose
+// and seat still works.
+const ROUND = Object.freeze({headR: 108, limb: 11, ink: 10, coatTop: 80, coatBottom: 98, hand: 14, torso: 0.75, leg: 0.78, arm: 0.8});
+/** Its geometry: the stick rig shortened, the big head, the arms set at the coat's shoulders. */
+export function roundStickGeometry(params) {
+  const g = stickGeometry(params, ROUND.headR);
+  const k = {slim: 0.9, petite: 0.9, athletic: 1.05, broad: 1.12, stocky: 1.15, curvy: 1.1, round: 1.2}[params.build] ?? 1;
+  const thigh = Math.round(g.thigh * ROUND.leg), shin = Math.round(g.shin * ROUND.leg), torso = Math.round(g.torso * ROUND.torso);
+  const hipY = -(thigh + shin + g.foot);
+  return {...g, thigh, shin, torso, hipY, shoulderY: -torso, neckY: -torso - g.neck * 0.7,
+    upperArm: Math.round(g.upperArm * ROUND.arm), foreArm: Math.round(g.foreArm * ROUND.arm), sitDrop: Math.round(thigh * 0.78),
+    height: -hipY + torso + g.neck * 0.7 + ROUND.headR * 1.96,
+    w: ROUND.limb, ink: ROUND.ink, coatTop: Math.round(ROUND.coatTop * k), coatBottom: Math.round(ROUND.coatBottom * k),
+    armX: Math.round(ROUND.coatTop * k * 0.95), armY: -torso + 30, legX: Math.round(ROUND.coatBottom * k * 0.4)};
+}
+// Faces are paper white: the people are told apart by hair, clothes and accessories.
+const PLAIN_SKIN = Object.freeze({skin: '#fbf9f4', skinShade: '#e4ded3', skinLight: '#ffffff'});
+
 /** Paper for the classic stick figure's head and skirts (the line style's paper). */
 const PAPER = '#fbf9f4';
 
@@ -62,15 +82,17 @@ const PAPER = '#fbf9f4';
  * the hair, face and headwear in line art. options.ink 'pressure': the ink
  * of every stick is a pressure stroke (pens.mjs) instead of an even line.
  */
-export function drawStick(params, colors, {id, joints: j, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', gaze = false, turns = false, ink: inkMode = null}, {mono = false} = {}) {
-  const g = stickGeometry(params);
+export function drawStick(params, colors, {id, joints: j, expression = 'neutral', expressions = [expression], static: isStatic = false, props = null, facing = 'right', gaze = false, turns = false, ink: inkMode = null}, {mono = false, round = false} = {}) {
+  const g = round ? roundStickGeometry(params) : stickGeometry(params);
+  if (round) colors = {...colors, ...PLAIN_SKIN};
   const ctx = stickContext(params, colors, {id, joints: j, expression, static: isStatic, props, facing, mono});
   const {c, P} = ctx;
   const ink = c.outline;
   // Classic: every stick is one ink line; coloured: an ink edge round the colour of what covers it.
   let n = 0;
   const pressed = (width, from, to) => pressureStroke(cubicPoints([0, from], [0, from + (to - from) / 3], [0, from + (to - from) * 2 / 3], [0, to], 6), width, ink, {seed: `${id}:s${n++}`, taper: [0, 0], wobble: 0.16});
-  const stick = inkMode === 'pressure'
+  const stick = round ? (_color, _ink, _width, from, to) => (inkMode === 'pressure' ? [pressed(g.w, from, to)] : [line(`M0 ${r1(from)}L0 ${r1(to)}`, ink, g.w)])
+    : inkMode === 'pressure'
     ? (mono ? (_color, _ink, width, from, to) => [pressed(Math.max(7, width * 0.72), from, to)] : (color, _ink, w, from, to) => [pressed(w + EDGE * 2, from, to), line(`M0 ${r1(from)}L0 ${r1(to)}`, color, w)])
     : mono ? (_color, _ink, width, from, to) => [line(`M0 ${r1(from)}L0 ${r1(to)}`, ink, Math.max(7, width * 0.72))] : inkedStick;
   const toonG = ctx.g;
@@ -90,11 +112,11 @@ export function drawStick(params, colors, {id, joints: j, expression = 'neutral'
     const fore = joint(ctx, `fore-${side}`, 0, g.upperArm, {rotation: j[`fore${s}`]}, [joint(ctx, `foreidle-${side}`, 0, 0, {}, [
       ...stick(long ? top : skin, ink, w, 0, g.foreArm),
       ...(fingerWrap ? [fingerWrap] : []),
-      ...(mono ? [] : [el('ellipse', null, null, [], {cx: 0, cy: r1(handY), rx: r1(w * 1.15), ry: r1(w * 1.2), fill: skin, stroke: ink, strokeWidth: EDGE})]),
+      ...(mono ? [] : [el('ellipse', null, null, [], {cx: 0, cy: r1(handY), rx: r1(round ? ROUND.hand : w * 1.15), ry: r1(round ? ROUND.hand : w * 1.2), fill: skin, stroke: ink, strokeWidth: round ? 5 : EDGE})]),
       ...(aid ? [group([group(heldAid(ctx, aid / 0.8, -g.foreArm * 0.5), {transform: 'scale(0.8 0.8)'})], {transform: `translate(0 ${r1(handY)})`})] : []),
       ...(props?.[side] ? [group(props[side], {transform: `translate(0 ${r1(handY)})`})] : [])
     ])]);
-    const upper = long || params.outfit.top === 'tank' ? stick(params.outfit.top === 'tank' ? skin : top, ink, w, 0, g.upperArm) : [...stick(skin, ink, w, 0, g.upperArm), ...stick(top, ink, w + 2, 0, g.upperArm * 0.42)];
+    const upper = round ? stick(null, ink, w, 0, g.upperArm) : long || params.outfit.top === 'tank' ? stick(params.outfit.top === 'tank' ? skin : top, ink, w, 0, g.upperArm) : [...stick(skin, ink, w, 0, g.upperArm), ...stick(top, ink, w + 2, 0, g.upperArm * 0.42)];
     return joint(ctx, `arm-${side}`, side === 'l' ? -g.armX : g.armX, g.armY, {rotation: j[`arm${s}`], y: j.shoulderY}, [joint(ctx, `armidle-${side}`, 0, 0, {}, [...upper, fore])], {mirror});
   };
 
@@ -105,9 +127,9 @@ export function drawStick(params, colors, {id, joints: j, expression = 'neutral'
     const foot = line(`M0 ${r1(g.shin)}L${r1(w * 2.2)} ${r1(g.shin + 4)}`, c.shoes === skin ? ink : c.shoes, w + 2);
     const shin = joint(ctx, `shin-${side}`, 0, g.thigh, {rotation: j[`shin${s}`]}, [
       ...stick(shinColor, ink, params.mobility === 'prosthetic-leg' && side === 'l' ? w * 0.6 : w, 0, g.shin),
-      group(mono ? [line(`M0 ${r1(g.shin)}L${r1(w * 1.8)} ${r1(g.shin + 2)}`, ink, Math.max(7, w * 0.72))] : [line(`M0 ${r1(g.shin)}L${r1(w * 2.2)} ${r1(g.shin + 4)}`, ink, w + 2 + EDGE * 2), foot], {transform: 'scale(-1 1)'})
+      group(mono || round ? [line(`M0 ${r1(g.shin)}L${r1(w * 1.8)} ${r1(g.shin + 2)}`, ink, Math.max(7, w * 0.72))] : [line(`M0 ${r1(g.shin)}L${r1(w * 2.2)} ${r1(g.shin + 4)}`, ink, w + 2 + EDGE * 2), foot], {transform: 'scale(-1 1)'})
     ]);
-    const thigh = params.outfit.bottom === 'shorts' ? [...stick(skin, ink, w, 0, g.thigh), ...stick(bottom, ink, w + 3, 0, g.thigh * 0.55)] : stick(params.outfit.bottom === 'skirt' ? skin : bottom, ink, w, 0, g.thigh);
+    const thigh = round ? stick(null, ink, w, 0, g.thigh) : params.outfit.bottom === 'shorts' ? [...stick(skin, ink, w, 0, g.thigh), ...stick(bottom, ink, w + 3, 0, g.thigh * 0.55)] : stick(params.outfit.bottom === 'skirt' ? skin : bottom, ink, w, 0, g.thigh);
     return joint(ctx, `leg-${side}`, side === 'l' ? -g.legX : g.legX, g.hipY, {rotation: j[`leg${s}`], scaleY: j.legScale}, [shin, ...thigh], {mirror: side === 'r'});
   };
 
@@ -121,11 +143,11 @@ export function drawStick(params, colors, {id, joints: j, expression = 'neutral'
   }
 
   const tilt = {rotation: j.head, y: j.headY};
-  const {headIdle, backIdle} = stickHead(ctx, expressions, {gaze, turns, mono});
-  const spine = stick(top, ink, w + 6, -g.torso + 2, -6);
+  const {headIdle, backIdle} = stickHead(ctx, expressions, {gaze, turns, mono, geometry: g});
+  const spine = round ? [coat(g, top, ink)] : stick(top, ink, w + 6, -g.torso + 2, -6);
   const torsoKids = [
     joint(ctx, 'hb', 0, g.neckY, tilt, [backIdle]),
-    line(`M0 ${r1(-g.torso)}L0 ${r1(g.neckY + 4)}`, ink, w * 0.7),
+    ...(round ? [] : [line(`M0 ${r1(-g.torso)}L0 ${r1(g.neckY + 4)}`, ink, w * 0.7)]),
     ...spine,
     joint(ctx, 'head', 0, g.neckY, tilt, [headIdle]),
     arm('l'),
@@ -135,8 +157,15 @@ export function drawStick(params, colors, {id, joints: j, expression = 'neutral'
   const torso = joint(ctx, 'torso', 0, g.hipY, {rotation: j.lean, scaleY: j.squash}, [breath]);
   const body = joint(ctx, 'body', 0, 0, {y: j.bodyY}, [leg('l'), leg('r'), ...flare, torso]);
   const chair = params.mobility === 'wheelchair' ? wheelchair(ctx) : [];
-  const ground = mono ? line('M-90 4L90 4', ink, 4, {opacity: 0.35}) : el('ellipse', null, null, [], {cx: 0, cy: 4, rx: 110, ry: 14, fill: mixColor('#000000', c.skin, 1), opacity: 0.12});
+  const ground = mono && !round ? line('M-90 4L90 4', ink, 4, {opacity: 0.35}) : el('ellipse', null, null, [], {cx: 0, cy: 4, rx: 110, ry: 14, fill: mixColor('#000000', c.skin, 1), opacity: 0.12});
   return group([...asShadow([ground]), ...chair, body]);
+}
+
+/** The round stick figure's body: a rounded coat from the shoulders to just below the hips, in the top's colour. */
+function coat(g, fill, ink) {
+  const t = g.coatTop, b = g.coatBottom, y0 = -g.torso - 24, y1 = 16;
+  const d = `M${-t} ${r1(y0 + 24)}C${-t} ${r1(y0 - 4)} ${t} ${r1(y0 - 4)} ${t} ${r1(y0 + 24)}C${r1(t + 6)} ${r1((y0 + y1) / 2)} ${b} ${r1(y1 - 40)} ${b} ${r1(y1 - 14)}Q${b} ${y1} ${r1(b - 16)} ${y1}L${r1(16 - b)} ${y1}Q${-b} ${y1} ${-b} ${r1(y1 - 14)}C${-b} ${r1(y1 - 40)} ${r1(-t - 6)} ${r1((y0 + y1) / 2)} ${-t} ${r1(y0 + 24)}Z`;
+  return el('path', null, null, [], {d, fill, stroke: ink, strokeWidth: g.ink, strokeLinejoin: 'round'});
 }
 
 /**
@@ -152,18 +181,19 @@ export function stickContext(params, colors, {id, joints: j, expression = 'neutr
 }
 
 /** The round head (headIdle) and the hair behind it (backIdle), with the toon face, hair and headwear scaled onto the circle. */
-export function stickHead(ctx, expressions, {gaze = false, turns = false, mono = false} = {}) {
+export function stickHead(ctx, expressions, {gaze = false, turns = false, mono = false, geometry = null} = {}) {
   const {p: params, j, c} = ctx;
-  const g = stickGeometry(params);
+  const g = geometry ?? stickGeometry(params);
+  const R = g.headR;
   // Toon head parts scaled from the toon egg onto the circle.
   const t = ctx.g.head;
-  const sx = r1((HEAD_R / t.rx) * 100) / 100, sy = r1((HEAD_R / t.ry) * 100) / 100;
+  const sx = r1((R / t.rx) * 100) / 100, sy = r1((R / t.ry) * 100) / 100;
   const onHead = kids => group(kids, {transform: `translate(0 ${r1(g.headCy)}) scale(${sx} ${sy}) translate(0 ${r1(-t.cy)})`});
   const faceNodes = [...new Set([ctx.expression, ...expressions])].map(name => face(ctx, name)).filter(Boolean);
   const {jaw, features} = faceParts(ctx, gaze, () => [...faceNodes, ...glasses(ctx)]);
   // The circle turns as the toon head would: the gaze is measured on the toon egg.
   const headKids = turnJoint(ctx, j, gaze, [
-    asHead(el('ellipse', null, null, [], {cx: 0, cy: r1(g.headCy), rx: HEAD_R, ry: HEAD_R, fill: mono ? PAPER : c.skin, stroke: c.outline, strokeWidth: 6})),
+    asHead(el('ellipse', null, null, [], {cx: 0, cy: r1(g.headCy), rx: R, ry: R, fill: mono ? PAPER : c.skin, stroke: c.outline, strokeWidth: g.ink ?? 6})),
     onHead([...faceView(ctx, turns, [...jaw, ...gazeJoint(ctx, j, gaze, features)]), ...(covers(params) ? [] : hairFront(ctx)), ...backView(ctx, turns, () => backOfHead(ctx)), ...hairPeek(ctx), ...headwear(ctx)])
   ], sx);
   const headIdle = joint(ctx, 'headidle', 0, 0, {}, headKids);
@@ -210,13 +240,16 @@ export function stickHairBack(ctx) {
   return [P.shape(`M${-rx - 14} ${cy}C${-rx - 20} ${top - 34} ${rx + 20} ${top - 34} ${rx + 14} ${cy}Z`, 'hair'), ...strands];
 }
 
-export function stickHeight(params) {
-  const g = stickGeometry(params);
+export function stickHeight(params, g = stickGeometry(params)) {
   const hat = {'chef-hat': 110, 'grad-cap': 24, 'beanie': 26, 'bike-helmet': 24, 'hard-hat': 20, 'turban': 30}[params.headwear] ?? 0;
   const hair = {afro: 52, bun: 52, curly: 18, mohawk: 55, spiky: 33, quiff: 39, topknot: 28, 'space-buns': 27}[params.hair.style] ?? 10;
-  return Math.round(-g.hipY + g.torso + g.neck * 0.7 + HEAD_R * 1.96 + Math.max(hat, hair));
+  // Hair and hats are drawn on the toon egg scaled to the head: they grow with it.
+  const k = g.headR / HEAD_R;
+  return Math.round(-g.hipY + g.torso + g.neck * 0.7 + g.headR * 1.96 + Math.max(hat, hair) * k);
 }
 
 export const STYLE_CLASSIC = {draw: (params, colors, options) => drawStick(params, colors, options, {mono: true}), height: stickHeight, geometry: stickGeometry, describe: 'a classic black-and-white stick figure: one ink line per limb, a white head, the character\'s hair and face in line art'};
 
 export const STYLE = {draw: drawStick, height: stickHeight, geometry: stickGeometry, describe: 'a stick figure: coloured lines for body and clothes, a round head with the character\'s own hair and face'};
+
+export const STYLE_ROUND = {draw: (params, colors, options) => drawStick(params, colors, options, {round: true}), height: params => stickHeight(params, roundStickGeometry(params)), geometry: roundStickGeometry, describe: 'a round stick figure: a big paper-white round head with dot eyes, a filled coat for a body and ink-line arms and legs, small round hands'};
