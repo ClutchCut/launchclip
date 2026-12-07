@@ -298,7 +298,8 @@ function toonResolve(params, ctx) {
   const flat = [-0.6 * side[0] + 0.8 * back[0], -0.6 * side[1] + 0.8 * back[1]], n = Math.hypot(...flat);
   const sun = {dir: [r2(flat[0] / n * Math.cos(e)), r2(Math.sin(e)), r2(flat[1] / n * Math.cos(e))], color: SUN.color};
 
-  b.motion.enterFrom = {opacity: 0, x: 0, y: 0, scale: 1};
+  // A world that opens the video is there on its first frame: there is nothing to fade up from.
+  b.motion.enterFrom = {opacity: b.start > 0 ? 0 : 1, x: 0, y: 0, scale: 1};
   b.motion.exitTo = {opacity: 0, x: 0, y: 0, scale: 1};
   const {width, height} = b.canvas;
   const plan = {kind: 'world', toon: true, width, height, start: b.start, end: b.end, sun, sky: ['#5aa6e6', '#d8ecf4'], ink: '#2b2233',
@@ -307,6 +308,9 @@ function toonResolve(params, ctx) {
     ground: {grass: '#93c46c', walk: '#ddd3c2', road: '#8e8a93'}, town: townOf(b.colors.primary), cast: cards, camera: keys};
   const sway = driftShare(ctx?.grammar ?? null);
   if (sway !== 1) plan.drift = sway;
+  // Each shot the camera lands and each acting cue is a state change, so the state and pace gates count them.
+  keys.forEach((k, i) => { if (i && k.t > b.start) b.events.push({id: `${b.id}-shot-${i}`, name: `shot-${i}`, time: k.t, role: 'state'}); });
+  for (const a of actors) a.states.forEach((s, j) => { if (s.time > b.start) b.events.push({id: `${b.id}-${a.id}-cue-${j}`, name: `${a.id}-cue-${j}`, time: s.time, role: 'state'}); });
   const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}, actors});
   model.layout.role = 'media';
   model.layout.rect = {x: 0, y: 0, width, height};
@@ -327,7 +331,7 @@ export const toonWorld = {
     cast: `[{id, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {x: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default; face is who they look at (default: the next one, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
     camera: '[{at: seconds, on?: cast id | both, distance?: close | mid | wide, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at (seconds or "word:<text>"). on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the group (default mid); a shot on anyone who walks follows them; angle swings round the subject; travel is how long the move into it takes (default 1.1 s or 60% of the gap). Default: one shot on both'
   },
-  events: [],
+  events: ['shot-<n>', '<cast id>-cue-<n>'],
   timing: timingRules({rules: ['a shot lands at its at; the move into it takes travel seconds, slow-fast-slow', 'between shots the camera creeps in, never fully still', 'a card switches view (left or right) halfway through the move into a shot, with a short crossfade', 'a pose cue is reached 0.45 s after its at, in drawings on twos; an expression changes behind a blink on its at', 'a walk starts on its at and takes its length at a walking pace, easing in and out over 0.35 s']}),
   variants: ['default'],
   resolve: toonResolve, view: toonView, timeline() {}

@@ -73,10 +73,11 @@ function lwToonCamera(plan, t) {
   while (i + 1 < keys.length && keys[i + 1].t - keys[i + 1].travel <= t) i++;
   const k = keys[i];
   const drift = plan.drift ?? 1;
-  let s = {...lwToonHold(k, Math.max(0, t - k.t), drift), target: lwToonTarget(plan, k, t)}, u = 1;
+  let s = {...lwToonHold(k, Math.max(0, t - k.t), drift), target: lwToonTarget(plan, k, t)}, u = 1, p = 1;
   if (i > 0 && t < k.t && k.travel > 0) {
     const prev = keys[i - 1], start = k.t - k.travel, from = {...lwToonHold(prev, start - prev.t, drift), target: lwToonTarget(plan, prev, t)};
-    u = lwInOut((t - start) / k.travel);
+    p = (t - start) / k.travel;
+    u = lwInOut(p);
     const turn = ((k.yaw - from.yaw) % 360 + 540) % 360 - 180;
     s = {target: from.target.map((v, j) => v + (s.target[j] - v) * u), yaw: from.yaw + turn * u, d: from.d + (s.d - from.d) * u, lift: from.lift + (s.lift - from.lift) * u};
   }
@@ -86,7 +87,9 @@ function lwToonCamera(plan, t) {
   const side = yaw => (Math.sin((yaw - s.yaw) * Math.PI / 180) >= 0 ? 1 : 0), fade = x => Math.min(1, Math.max(0, x / 0.15));
   for (const c of plan.cast) {
     const now = k.views[c.id] === 'right' ? 1 : 0, before = i > 0 ? (keys[i - 1].views[c.id] === 'right' ? 1 : 0) : now;
-    let w = before + (now - before) * Math.min(1, Math.max(0, (u - 0.42) / 0.16));
+    // The swap cross-fades over at least 0.2 s of the move (6 frames), centred on its middle, so a short fast move never pops.
+    const span = i > 0 && k.travel > 0 ? Math.min(1, Math.max(0.16, 0.2 / k.travel)) : 0.16;
+    let w = before + (now - before) * Math.min(1, Math.max(0, (p - 0.5 + span / 2) / span));
     for (const walk of c.walks || []) {
       if (t < walk.t0) break;
       // Turns take 0.15 s: into the walk's way as it starts, to the one it faces as it stops.
