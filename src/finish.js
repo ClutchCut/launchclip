@@ -73,6 +73,7 @@ import { readStorySubject, readStoryTrack } from "./subject/project.js";
 import { applyProjectStyle } from "./story_style.js";
 import { typesetProjectStory } from "./math/index.js";
 import { storyCadence, styleAdherence, styleProfile } from "./style_adherence.js";
+import { kitTargets } from "./learn/shots.js";
 import { analyzeReference } from "./style_reference.js";
 import { resolveStyleV2 } from "./style_store.js";
 import { storyStyleRequest } from "@launchclip/core/style.mjs";
@@ -2427,11 +2428,11 @@ async function runGates(ctx, { pixels = true } = {}) {
   if (pixels && ctx.style) {
     try {
       const request = storyStyleRequest(ctx.story ?? ctx.resolved)?.name ?? ctx.style.name;
-      const { pack } = await ctx.adapters.resolveStyle(ctx.style.file ?? request, { projectDir: ctx.project });
+      const { pack, dir } = await ctx.adapters.resolveStyle(ctx.style.file ?? request, { projectDir: ctx.project });
       const measured = await measures.style;
       // Cadence from the storyboard (and the direction map's sections), as the coverage gate counts it.
       const { map } = await readProjectDirection(ctx.project);
-      const check = styleAdherence({ story: ctx.resolved, pack, measured, profile: await styleProfile(pack), cadence: storyCadence(ctx.resolved, { map, words: ctx.words ?? [] }) });
+      const check = styleAdherence({ story: ctx.resolved, pack, measured, profile: await styleProfile(pack), cadence: storyCadence(ctx.resolved, { map, words: ctx.words ?? [] }), targets: await kitTargets(dir), words: ctx.words ?? [] });
       await writeJson(path.join(ctx.project, PATHS.style), { style: ctx.style.name, video: rel(ctx.project, ctx.out), ...check });
       gates.style = { status: check.status, style: ctx.style.name, report: PATHS.style, findings: check.checks.filter((entry) => !entry.ok).map((entry) => `${entry.severity}: ${entry.check}: ${entry.detail}`).slice(0, 12) };
     } catch (error) {

@@ -21,6 +21,7 @@ import { bandRows, frameArgs, framesWithoutBand, LOOK_STEP } from "../frame_read
 import { analyzeRenderMotion, analyzeTransitionsFile, fitSimilarity } from "../render_motion_analysis.js";
 import { streamRawFrames } from "../render_look_analysis.js";
 import { detectCaptions, textLines } from "../style_reference.js";
+import { measureShotTypes, shotRanges } from "./shots.js";
 
 export const MOTION_LAYER_SCHEMA = "launchclip.motion-layer.v1";
 
@@ -390,6 +391,8 @@ export async function measureMotion(file, options = {}, adapters = {}) {
   const detected = (motion.cuts ?? []).filter((t) => !travel.some((s) => t >= s.start - 0.05 && t <= s.end + 0.05));
   const spans = transitions.filter((t) => SWAPS.has(t.kind)).map((t) => [t.start, t.end]);
   const camera = await (adapters.path ?? measureCameraPath)(resolved, { cutTimes: [...cuts, ...detected], spans, captions: captions?.position ? captions : null, size: info });
+  // Each shot's type from its pixels (src/learn/shots.js), between the classifier's cuts.
+  const shots = adapters.shots === null ? null : await (adapters.shots ?? measureShotTypes)(resolved, { cuts, duration: info.duration, width: info.width, height: info.height });
   const pace = adapters.pace === null ? null : await (adapters.pace ?? (async (video, report) => (await measureReference(video, {}, { motion: async () => report, rhythm: null, face: null })).measures))(resolved, motion);
   const duration = info.duration;
   const perMinute = (n) => (duration > 0 ? round(n * 60 / duration, 2) : null);
@@ -414,6 +417,7 @@ export async function measureMotion(file, options = {}, adapters = {}) {
     },
     acting: { idle_share: camera.idle.share, windows: camera.idle.windows },
     construction: built,
+    ...(shots ? { shots: { types: shots.map((shot) => shot.type) } } : {}),
     ...(pace ? { pace } : {})
   };
 }
@@ -502,6 +506,11 @@ export function learnMotionFromRecords(records, options = {}) {
   const drifts = records.map((r) => (Number.isFinite(r.camera.float?.px_a_frame) ? round(driftAmplitude(r.camera.float.px_a_frame, { period, duration: r.duration_seconds }), 2) : NaN));
   range("drift", drifts);
   range("idle_share", records.map((r) => r.acting.idle_share));
+  // Shot types: a type counts only when its calibration clip passed (style calibrate's motion.shot_type.<type>).
+  const shotSection = shotRanges(records, (type) => statuses.get(`motion.shot_type.${type}`) === "pass");
+  Object.assign(ranges, shotSection.ranges);
+  unreliable.push(...shotSection.unreliable, "numbers_on_screen");
+  notes.push(...shotSection.notes, "numbers on screen: no local OCR reads a reference's figures, so it is not learned; a kit makes it a rule by hand (numbers.on_screen) and our own plans are checked against their storyboard text");
 
   // Rules with counts.
   const cutsHard = vote("cuts", "cuts_per_minute", (r) => r.cuts.count > 0, "cuts between shots", "plays as one continuous shot (no hard cuts)");
@@ -594,7 +603,7 @@ export async function learnMotion(set, options = {}, adapters = {}) {
 }
 
 // The calibration clips (src/style_calibrate.js) the motion layer's measures rest on.
-export const MOTION_CALIBRATION_CLIPS = Object.freeze(["still-grain", "push-in-0.15", "push-in-0.25", "push-in-0.35", "pan-slow", "kick", "cut", "dissolve-6", "flash-4", "glide-23", "glide-23-early", "shake-7", "float", "breathe", "construction-drawn", "construction-footage", "construction-screen"]);
+export const MOTION_CALIBRATION_CLIPS = Object.freeze(["shot-types", "still-grain", "push-in-0.15", "push-in-0.25", "push-in-0.35", "pan-slow", "kick", "cut", "dissolve-6", "flash-4", "glide-23", "glide-23-early", "shake-7", "float", "breathe", "construction-drawn", "construction-footage", "construction-screen"]);
 
 async function probeSize(file) {
   const { execFile } = await import("node:child_process");

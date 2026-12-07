@@ -49,6 +49,7 @@ import { directionMeasures } from "@launchclip/core/direction.mjs";
 import { storySections } from "@launchclip/core/story.mjs";
 import { resolveProfile } from "./profile_store.js";
 import { compareToStyle, paletteDistance } from "./style_reference.js";
+import { shotChecks } from "./learn/shots.js";
 
 export const ADHERENCE = Object.freeze({ palette: 0.12, presence: 0.15, primaryShare: 0.002, layoutMix: 0.35 });
 
@@ -60,10 +61,11 @@ const round = (value, places = 3) => (Number.isFinite(value) ? Math.round(value 
  * object (pack.profile when inline, or a shipped profile the caller looked
  * up by id; null to skip the band check); cadence: the storyboard's
  * measures (storyCadence), else they are computed from `story` when it is
- * resolved, else the render's pixel pacing stands in.
+ * resolved, else the render's pixel pacing stands in; targets: a learned
+ * kit's look.json (kitTargets), whose shot ranges apply; words: the narration.
  * → {status: "passed" | "failed", checks: [{check, severity, ok, expected, measured, detail}]}
  */
-export function styleAdherence({ story, pack, measured, profile = typeof pack?.profile === "object" ? pack.profile : null, cadence = storyCadence(story) }) {
+export function styleAdherence({ story, pack, measured, profile = typeof pack?.profile === "object" ? pack.profile : null, cadence = storyCadence(story), targets = null, words = [] }) {
   const checks = [];
   const add = (check, severity, ok, expected, value, detail) => checks.push({ check, severity, ok, expected, measured: value, detail });
   const lane = story?.lane;
@@ -187,6 +189,9 @@ export function styleAdherence({ story, pack, measured, profile = typeof pack?.p
       add("brand frame", "error", draws, "drawn", draws ? "drawn" : "missing", draws ? `the brand frame is drawn (${[frame.kicker ? "kicker" : null, plan.layout.labels.length ? `${plan.layout.labels.length} section label(s)` : null, frame.progress ? "progress line" : null].filter(Boolean).join(", ")})` : "the style has a brand frame but the story draws nothing in it: set frame.kicker.label (or frame.logo) or section labels");
     }
   }
+
+  // A learned kit's shot ranges (its look.json; src/learn/shots.js): shot mix, longest run, lead-in, numbers on screen.
+  checks.push(...shotChecks({ story, words, targets }));
 
   const failed = checks.some((entry) => entry.severity === "error" && !entry.ok);
   return { status: failed ? "failed" : "passed", checks };
