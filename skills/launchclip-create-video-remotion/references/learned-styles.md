@@ -72,5 +72,50 @@ then `~/.launchclip/formats/<id>`), then community kits (`kit/community/<id>`),
 then the built-in styles. Precedence is unchanged: a named style beats a
 style pack, a reference's look, a format's own look and the fallback.
 
-Not yet: `style gap` rounds against a kit, `style submit` to share one, and a
-kit's own modules.
+## Close the gap before the render
+
+The first video the person sees should already be close to postable, so
+close the gap from the plan before rendering (docs/LEARNED_STYLES_RFC.md §8).
+Early rounds never render.
+
+1. Plan, then measure against the kit (about 10 s):
+
+   ```bash
+   launchclip finish <project> --plan-only
+   launchclip style gap <project> --against <id> --from-plan
+   ```
+
+   `qa/style-gap/` gets `gap.json` (each measure: ours, the kit's p10–p90,
+   how far, the owner, what it reads, a fix; a 0–10 score per area and
+   overall), `summary.md`, `brief.md` and `sheet.html` (our frames with the
+   measures over them; no reference frame is ever written). An area is in
+   range when 70% of its measures are (a kit's own videos land outside some).
+   Audio and the finish pass (grade, shaders) read `needs-render` from the
+   plan: they are not guessed.
+2. **Rounds:** `launchclip style gap <project> --against <id> --from-plan
+   --round <n>` (n = 1, 2, …). Each round applies the fixes the owner map
+   makes mechanical (the kit as the style; the story's own look, camera and
+   sound fields removed so the kit's apply; the voice's speed and the hold
+   drift scaled toward the target; transitions counted to the kit's), plans
+   again, measures, and keeps only what shrinks the gap: an area it left
+   worse has its own fixes taken back. Stop at `within-range`, at a round
+   with no progress or nothing mechanical left, or after 4 rounds.
+3. **Act on `brief.md`.** It lists what needs judgement, by owner (look:
+   backgrounds, module colours, light; camera: moves, transitions, scene
+   lengths; sound: bed level, effects; script: the words). Change only that
+   owner's storyboard fields, re-plan and run the next round. Do not chase a
+   measure the kit marks `not-checked`.
+4. **Render once on approval** (`launchclip finish <project>`). With a kit
+   named in the story, finish runs the plan rounds itself, renders once,
+   then measures the render; only the areas that needed a render (sound) get
+   one more round, and only when it has a mechanical fix. What is left is in
+   the finish report's warnings as `style gap (<owner>)`.
+
+Every round, kept or undone, is appended to the kit's `fixes.md` with its
+owners (kept fixes under Fixes, undone ones under Traps): read it before the
+next story in that kit.
+
+The make path does the same: `launchclip make "<prompt>" --style <id>` runs
+the rounds inside its finish, so the person sees the closed result.
+
+Not yet: `style submit` to share a kit, and a kit's own modules.

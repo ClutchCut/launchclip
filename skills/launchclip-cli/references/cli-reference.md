@@ -1345,6 +1345,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only script|look|motion|sound] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force]
   ```
 
+- `style gap`: Compare a project with a learned kit's ranges and rules, area by area (script through the card, look, motion, sound), and write qa/style-gap/gap.json (each measure: ours, the kit's p10–p90, how far, the owner, what it reads, a fix), summary.md, brief.md (fixes that need judgement, by owner) and sheet.html (our frames with the measures over them; no reference frame). Scores 0–10 per area and overall. --from-plan measures the plan's live page with no render and lists what needs a render (audio, the finish pass) instead of guessing. --round <n> reads the last gap.json, applies the fixes the owner map makes mechanical (the kit as the style, the story's own look, camera and sound fields removed so the kit's apply, drift scaled by target over measured, transitions counted to the kit's), plans again, measures and keeps the change only if the gap shrinks; every round is recorded in gap.json and the kit's fixes.md. finish and make --style <kit> run up to 4 rounds from the plan before the one delivery render, then measure the render.
+
+  ```text
+  launchclip style gap <project> --against <kit> [--round <n>] [--from-plan] [--out qa/style-gap]
+  ```
+
 - `style keep`: Copy a project's generated style to ~/.launchclip/styles/<name> as a personal style.
 
   ```text

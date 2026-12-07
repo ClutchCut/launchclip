@@ -188,7 +188,7 @@ async function packStrip(frames, file, adapters) {
 }
 
 /** A contact sheet of at most 12 frames of the strip (tiles left to right, every `step` s from the window's start). */
-async function contactSheet(strip, file, seconds, portrait, adapters) {
+export async function contactSheet(strip, file, seconds, portrait, adapters = {}) {
   const step = Math.max(seconds / 12, 1 / FEEDBACK_FPS);
   const columns = portrait ? 6 : 4;
   const rows = Math.max(1, Math.ceil(Math.ceil(seconds / step) / columns));
