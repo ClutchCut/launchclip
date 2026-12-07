@@ -855,6 +855,15 @@ phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 
 7. **Code models on the make path.** Writing a kit module needs a strong code
    model and costs money on the metered path. Should kit builds be skill-path
    only at first, with the make path using a kit's modules once written?
+   *Decided (Roger, phase 16):* on the skill path the subscription agent
+   writes the labels (each video's beats and hook) and the kit's modules; a
+   model key only lets the unattended `make` path do them alone. No step of
+   learning a kit needs a key: `style learn --from` stops with
+   `labels-needed.md` when there is none (`--labels agent`), the agent fills
+   in each breakdown, `style labels check` holds it to the schema the paid
+   breakdown fills, and `style learn <set> --only script` learns the script
+   layer from it. The same breakdown gives the same script layer on both
+   paths (test/style_labels.test.js).
 8. **Recorded sounds.** Synthesis covers clicks, whooshes and hits well, but
    some sounds (a real crowd, a specific engine) are hard to synthesise. Ship
    an optional pack of public-domain (CC0) recordings, or stay code-only?

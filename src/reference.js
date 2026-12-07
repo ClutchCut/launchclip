@@ -23,6 +23,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { HOOK_KINDS, hookErrors } from "@launchclip/core/hook.mjs";
 import { measureReference } from "./cadence_measures.js";
+import { STORY_BEAT_ROLE_NAMES } from "./cinematic_contracts.js";
 import { editingStyles } from "./editing_style.js";
 import { HOOK_WORDS, cardReference, formatNames, formatSettings, promptCard } from "./format_card.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
@@ -99,7 +100,7 @@ ${list(editingStyles())}
 - hook.text {kind, words}: the first words on screen that are not captions. kind: ${HOOK_KINDS.text.join(", ")}.
   A part the video does not have is null.
 - hook.agree: what the parts all point at. hook.formula: the spoken line with its subject taken out, as a fill-in pattern: "[Thing you own] is quietly costing you [amount]".
-- script.strategy: why the order of the argument holds attention. script.beats: each beat's role, its start in seconds, and what it does. Say what a beat does, never its words.
+- script.strategy: why the order of the argument holds attention. script.beats: each beat's role (one of ${STORY_BEAT_ROLE_NAMES.join(", ")}), its start in seconds, and what it does. Say what a beat does, never its words.
 - visuals, motion, captions, voice, music, effects: one or two concrete sentences each. Say "not heard" for sound you cannot judge from what you have.
 - why_it_may_work: guesses, the strongest first, each tied to something you can point at (source.evidence when there is some, else a moment in the video). A person who watches it judges this better than you: say what to look at, not what it means.
 - borrow: the choices worth repeating with another subject. leave: what belongs to this creator (their face, catchphrase, story, brand or claims).

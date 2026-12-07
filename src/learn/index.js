@@ -182,9 +182,11 @@ export function kitFiles(learned, { id, format, layout, rights = null, now = new
     targets[name] = section;
   }
   if (layers.motion) targets.construction = layers.motion.construction;
-  targets.unreliable = [...new Set([...(previous.look?.unreliable ?? []), ...unreliable])].sort();
+  // A layer learned again replaces what it marked unreliable before (a script layer first learned without labels marked its beats).
+  const kept = (previous.look?.unreliable ?? []).filter((measure) => !Object.keys(layers).some((name) => measure.startsWith(`${name}.`)));
+  targets.unreliable = [...new Set([...kept, ...unreliable])].sort();
   targets.learned_at = now.toISOString();
-  if (layers.look || layers.motion || layers.sound) files["look.json"] = targets;
+  if (layers.look || layers.motion || layers.sound || (layers.script && previous.look)) files["look.json"] = targets;
   if (draft) {
     const { pack, dropped } = templatePack(draft.pack, layers, unreliable, { id });
     files["template/style.json"] = pack;
