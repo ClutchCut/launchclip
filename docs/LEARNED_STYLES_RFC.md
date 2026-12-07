@@ -373,6 +373,9 @@ $LAUNCHCLIP_HOME/formats/<id>/
                    dropouts, loudness), lens table by shot size
   fixes.md         traps, fixes and corrected beliefs, newest first, with the owner map of each round
   PROVENANCE.md    the references' sources and rights; measurements only
+  kit.json         launchclip.kit.v1: every layer learned, a gap or unreliable, and its file (§6.2)
+  story.json, shots.json, cast/cast.json, sets.json, sfx.json
+                   the story, shots, cast, sets and sfx layers (§6.2), each once its learner lands
 ```
 
 Precedence is unchanged: a named style beats a style pack, which beats a
@@ -432,6 +435,67 @@ listing those checks; opening the PR is the person's choice. Maintainers
 review the sample, not just the files. A community kit's modules are promoted
 into `kit/core` by the usual rule (§10.0), so the shared catalogue grows from
 styles people actually used.
+
+### 6.2 The complete kit
+
+A kit that holds pacing and look numbers but no story, staging, characters,
+sets or sound effects does not replicate a channel: a build fills the missing
+layers with LaunchClip's defaults, and the video matches the numbers but
+looks nothing like the channel. A trial on a channel of drawn round-headed
+characters in lit 3D sets failed this way: its drawing measures were
+unreliable at 360p, so the cast was dropped, and the build drew the default
+characters in the default street without saying so.
+
+So a kit carries every layer, or names the gap. `kit.json`
+(`launchclip.kit.v1`) lists each layer with `status: learned | gap |
+unreliable`, the file holding it, and a `reason` when it is not learned:
+
+| Layer | File | What it must hold to replicate a channel |
+|---|---|---|
+| `script` | `card.json` | The script formula: beats with counts, hook kinds, moves, words a second, length (§4.1) |
+| `look` | `look.json` | Lightness, colour, contrast, outline and grade per light class (§4.2) |
+| `motion` | `look.json` | Cut rhythm, camera grammar, acting (§4.3, §4.4) |
+| `sound` | `look.json` | Music, ducking, margins, density (§4.5) |
+| `story` | `story.json` | The story pattern: what happens, in what order, how it turns and ends |
+| `shots` | `shots.json` | The staging shot by shot: shot sizes, framing, who stands where, how a shot follows the one before |
+| `cast` | `cast/cast.json` | The characters: drawing style, proportions, palette, faces, how they move and act |
+| `sets` | `sets.json` | The places: what they are built of, their props, light and depth |
+| `sfx` | `sfx.json` | The sound effects: which, how often, on what action |
+
+Each layer is learned by its own `src/learn/<layer>.js`, registered by one
+line in `KIT_LAYERS` (`src/learn/index.js`). A layer with no learner yet is a
+gap, "not learned yet". A learner that cannot read its layer reliably (the
+cast at 360p) returns `unreliable` with the reason, never a guess.
+
+**The stop rule.** A build with a kit stops on a gap or unreliable layer the
+storyboard uses, naming the layer and the fix:
+
+```
+cast: no character style learned (not learned yet); run launchclip style learn <set folder> --only cast --id <id>, or pass --allow-gap cast
+```
+
+The stop applies to `finish` with a storyboard whose `"style"` is a kit,
+`make --style <kit>` (before any model call), `style learn --from … --make`,
+and `style gap`. `cast` counts only when the story has characters, and
+`sets` only when it has a set or a world. Every other layer always counts.
+`--allow-gap <layer>[,<layer>]` is the explicit opt-out: the build goes on
+with defaults for that layer, and the person said so. `style learn` ends its
+report with the gap list. An older kit with no `kit.json` counts every layer
+after the first four as a gap, with a warning that names them; it still
+builds, and learning it again gives it a `kit.json`.
+
+**The process, the same for any channel:**
+
+1. **Learn** the set (`style learn <folder>` or `--from <link>`).
+2. **Every layer or a named gap.** Read the gap list at the end of the
+   report. Nothing is filled silently.
+3. **Build from the layers.** The story from `story.json`, the staging from
+   `shots.json`, the characters from the cast, the places from the sets, the
+   effects from `sfx.json`, the rest as before. What no module draws is built
+   (§10.0), never squeezed into a default module.
+4. **Close the gap.** Learn the missing layer (`--only <layer>`, from a
+   sharper set when a measure was unreliable), build what it needs, or pass
+   `--allow-gap` knowing the build uses defaults there.
 
 ## 7. Before building
 
@@ -821,10 +885,11 @@ won, or what a person's own channel says. Six additions, on both paths:
 | 14 | The goals' entry points: `style learn --from <link>`, `style discover <niche>`, new-format flagging, recommendations from brand context, the footage routes (generated presenter, guided filming) driven by a kit | From one link, a new video in that creator's style; from one niche, ranked kits and a recommendation for a brand |
 | 15 | Sharing and sound: `kit/community`, the lookup order, `style submit` and its checks; the sound library grown by synthesis recipes (§10.5) | A kit learned from our own renders passes `style submit` and loads by name from `kit/community`; one with a reference frame or a creator's name is refused |
 | 16 | Results, topics and structures (§12.1): `style results`, best against worst, topic checks, story over explainer, the one-strange-rule and then-now-future skeletons, timing hints | A retention drop in a fixture export is traced to its sentence and fixed in the next script; a known story is flagged before the script |
+| 17 | The complete kit (§6.2): `kit.json`, the story, shots, cast, sets and sfx layers, the stop rule and `--allow-gap` | A kit missing a layer a story uses stops the build with the layer named; a kit learned from a set of drawn characters in 3D sets builds its own cast and sets, not the defaults |
 
 Phases 3–6 can run side by side after phase 1. Phase 8 needs 4 and 5. Phase
 2 and the parts of phase 11 can start at any time; phase 12 can start beside
-phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 needs 7; its sound half can start at any time. Phase 16 needs 10 and 14; its skeletons and timing hints can start at any time.
+phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 needs 7; its sound half can start at any time. Phase 16 needs 10 and 14; its skeletons and timing hints can start at any time. Phase 17 needs 7; its contract lands first, and its five layers then run side by side.
 
 ## 14. Open questions
 

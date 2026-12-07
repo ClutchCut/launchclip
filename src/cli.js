@@ -498,6 +498,7 @@ export async function runCli(argv, io = {}) {
         generateContinuity: Boolean(flags["generate-continuity"]),
         generateSoundEffects: Boolean(flags["generate-sound-effects"]),
         stopAfter: flags["stop-after"],
+        allowGap: flags["allow-gap"],
         approve: flags.approve,
         planOnly: Boolean(flags["plan-only"]),
         into: flags.into,
