@@ -62,9 +62,10 @@ test("look layer and drawing palette numbers match the golden", async () => {
   near(got, JSON.parse(readFileSync(GOLDEN, "utf8")));
 });
 
-// 4 clips of 15 s at 1080×1920, 30 fps: three moving sources cut together, a speech-like noise track, a word-timed transcript each.
-// 15 s already reads the full 30 drawing frames a clip; 10 × 30 s overran CI's 30-minute shard. 4 clips peaked at 451 MB, and at 735 MB before the palette and drawing sorts left the JS heap, so 640 MB still catches that.
-const CLIPS = 4, SECONDS = 15, HEAP_MB = 640;
+// 2 clips of 15 s at 1080×1920, 30 fps: three moving sources cut together, a speech-like noise track, a word-timed transcript each.
+// 15 s already reads the full 30 drawing frames a clip. Larger guards overran CI's 30-minute shard (4 × 15 s took 20 minutes there).
+// Measured locally: this passes at 320 MB, and the code before the palette and drawing sorts left the JS heap fails at 384 MB.
+const CLIPS = 2, SECONDS = 15, HEAP_MB = 384;
 function makeClip(dir, i) {
   const sources = ["testsrc2", "mandelbrot", "life=mold=10:ratio=0.3:death_color=#202060:life_color=#e0c040", "rgbtestsrc", "cellauto=rule=110"];
   const part = SECONDS / 3;
