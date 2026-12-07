@@ -163,3 +163,11 @@ test("in a story, each card speaks its own dialogue words, cues and shots land o
   assert.ok(actors[1].speech.some((change) => change.open && change.time >= 2.2));
   assert.equal(lipSyncGate({ resolved: story, words }).status, "passed");
 });
+
+test("each camera shot and acting cue is an event, so the state gate sees the scene change", () => {
+  const model = resolve({ cast: [{ id: "maya", cues: [{ at: 0.8, pose: "wave" }, { at: 2.2, pose: "stand" }] }, { id: "theo" }], camera: [{ at: 0 }, { at: 1.6, on: "maya" }, { at: 2.8, on: "theo" }] });
+  const times = (prefix) => model.events.filter((event) => event.name.startsWith(prefix)).map((event) => event.time);
+  assert.deepEqual(times("shot-"), [11.6, 12.8], "the opening shot is the scene start, not an event");
+  assert.ok(times("maya-cue-").includes(10.8) && times("maya-cue-").includes(12.2), "maya's cues, in composition time");
+  assert.ok(model.events.filter((event) => event.role === "state").length === 4 && model.events.every((event) => event.cue === undefined), "four state events, and no sound rides on them");
+});
