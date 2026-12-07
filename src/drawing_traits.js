@@ -70,6 +70,14 @@ export function lumaPlane(frame) {
   return out;
 }
 
+// A frame's ink mask, kept while the frame lives: the look layer and paletteNumbers both read it.
+const inks = new WeakMap();
+export function frameInk(frame, luma = null) {
+  let ink = inks.get(frame);
+  if (!ink) inks.set(frame, ink = inkMask(luma ?? lumaPlane(frame), frame.width, frame.height));
+  return ink;
+}
+
 function blur3(plane, width, height) {
   const out = new Float32Array(plane.length);
   for (let y = 0; y < height; y += 1) {
@@ -85,9 +93,9 @@ function blur3(plane, width, height) {
 }
 
 // sRGB (0–255) → OKLab.
-const linear = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const LINEAR = Float64Array.from({ length: 256 }, (_, v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 function oklab(r, g, b) {
-  const lr = linear(r), lg = linear(g), lb = linear(b);
+  const lr = LINEAR[r], lg = LINEAR[g], lb = LINEAR[b];
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
   const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
   const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
@@ -308,7 +316,7 @@ export function paletteNumbers(frames, { step = 3 } = {}) {
   const chromaAll = new Float64Array(size), lightAll = new Float64Array(size);
   let count = 0, sum = 0;
   for (const frame of frames) {
-    const ink = inkMask(lumaPlane(frame), frame.width, frame.height);
+    const ink = frameInk(frame);
     for (let p = 0; p + 2 < frame.data.length; p += 3 * step) {
       if (ink[p / 3]) continue;
       const lab = oklab(frame.data[p], frame.data[p + 1], frame.data[p + 2]);

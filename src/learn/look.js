@@ -18,8 +18,8 @@ import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { buildCube, cubeText } from "@launchclip/core/grade.mjs";
 import { rgbToHex } from "@launchclip/core/style.mjs";
-import { drawingNumbers, drawingTraits, lumaPlane, sampleDrawingFrames } from "../drawing_traits.js";
-import { framesWithoutBand, inkMask } from "../frame_read.js";
+import { drawingNumbers, drawingTraits, frameInk, lumaPlane, sampleDrawingFrames } from "../drawing_traits.js";
+import { framesWithoutBand } from "../frame_read.js";
 import { detectCaptions, paletteClusters } from "../style_reference.js";
 import { HABIT_SHARE, RULE_SHARE } from "./shares.js";
 
@@ -79,7 +79,7 @@ export function histQuantile(hist, p) {
 export function frameLook(frame) {
   const { width, height, data } = frame;
   const luma = lumaPlane(frame);
-  const ink = inkMask(luma, width, height);
+  const ink = frameInk(frame, luma);
   const hist = { y: new Float64Array(256), r: new Float64Array(256), g: new Float64Array(256), b: new Float64Array(256) };
   const sats = [], hues = new Uint8Array(4 * Math.ceil(luma.length / 4));
   let sampled = 0;
@@ -455,6 +455,8 @@ export async function learnLook(set, options = {}, adapters = {}) {
       if (!items.length) continue;
       const kept = items.map((item) => item.frame);
       for (const item of items) addHues(counts[cls] ??= hueCounts(), item.look.hues);
+      // A class holding all of a video's kept frames reads as "all" does: reuse that rather than measure the frames again.
+      if (cls !== "all" && items.length === groups.all.length) { byClass[cls].push(byClass.all.at(-1)); continue; }
       byClass[cls].push({
         id: video.id, looks: items.map((item) => item.look), reading: videoReading(items.map((item) => item.look), kept),
         palette: paletteClusters(samplePixels(kept), { k: 8 }).slice(0, 8)

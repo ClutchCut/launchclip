@@ -91,17 +91,16 @@ export function inkMask(luma, width, height) {
 }
 
 // Separable max (dilate) and min (erode) over a (2r+1)² square.
-const dilate = (plane, width, height, r) => rank(rank(plane, width, height, r, 1, 0, Math.max), width, height, r, 0, 1, Math.max);
-const erode = (plane, width, height, r) => rank(rank(plane, width, height, r, 1, 0, Math.min), width, height, r, 0, 1, Math.min);
-function rank(plane, width, height, r, sx, sy, pick) {
-  const out = new Float32Array(plane.length);
-  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
-    let value = plane[y * width + x];
-    for (let k = 1; k <= r; k += 1) {
-      const xa = Math.max(0, x - k * sx), ya = Math.max(0, y - k * sy), xb = Math.min(width - 1, x + k * sx), yb = Math.min(height - 1, y + k * sy);
-      value = pick(value, plane[ya * width + xa], plane[yb * width + xb]);
-    }
-    out[y * width + x] = value;
+const dilate = (plane, width, height, r) => rank(rank(plane, width, height, r, true, true), width, height, r, false, true);
+const erode = (plane, width, height, r) => rank(rank(plane, width, height, r, true, false), width, height, r, false, false);
+// Max (or min) over ±r along a row or a column, clamped at the edges; plain loops, since this runs on every pixel three times a frame.
+function rank(plane, width, height, r, along, max) {
+  const out = new Float32Array(plane.length), step = along ? 1 : width, last = along ? width - 1 : height - 1;
+  for (let y = 0, i = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, i += 1) {
+    const at = along ? x : y, from = i - Math.min(r, at) * step, to = i + Math.min(r, last - at) * step;
+    let value = plane[from];
+    for (let j = from + step; j <= to; j += step) { const v = plane[j]; if (max ? v > value : v < value) value = v; }
+    out[i] = value;
   }
   return out;
 }
