@@ -543,7 +543,8 @@ function pathHeld(clip, path, idle) {
     check("motion.float", clip, "float ≤ 0.03 px a frame", path.float, path.float.px_a_frame !== null && path.float.px_a_frame <= 0.03),
     check("motion.glides", clip, "no glide", path.glides, !path.glides.length),
     check("motion.kicks", clip, "no kick", path.kicks, !path.kicks.length),
-    check(idle, clip, "idle in ≤ 10% of held windows", path.idle, path.idle.share !== null && path.idle.share <= 0.1)
+    // The idle reading is the worst of ~3000 cells, so encoder and decoder builds move moving grain between 3 and 5 of 45 windows; 20% stays far under the learner's 50% vote and breathe's 80%.
+    check(idle, clip, "idle in ≤ 20% of held windows", path.idle, path.idle.share !== null && path.idle.share <= 0.2)
   ];
 }
 

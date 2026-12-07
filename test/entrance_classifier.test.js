@@ -166,6 +166,7 @@ test("both renderers: entrance eases and stagger intervals from our own ops", { 
         t.diagnostic(`${name} ${ease}: roles ${roles.map((role) => role ?? "linear").join(" ")}; intervals ${intervals.join(", ")} (planned ${staggers.join(", ")})`);
         // What the analyzer saw around a missed entrance (renderers rasterize differently per platform).
         planned.forEach((time, k) => { if (roles[k] === "missed") t.diagnostic(`${name} ${ease}: missed at ${round3(time)}; events near it ${JSON.stringify(events.filter((entry) => entry.at >= time - 0.4 && entry.at <= time + 0.6).map(({ at, seconds, role, area, box, ease: e }) => ({ at, seconds, role, area, box, ease: e })))}`); });
+        intervals.forEach((interval, i) => { if (interval === null) t.diagnostic(`${name} ${ease}: no sequence in scene ${i}; entrances ${JSON.stringify(entrances.filter((entry) => entry.at >= scenes[i].start && entry.at < scenes[i].end).map(({ at, first, onset, seconds, area, kind, ease: e }) => ({ at, first, onset, seconds, area, kind, ease: e })))}; sequences ${JSON.stringify(sequences.filter((entry) => entry.at >= scenes[i].start && entry.at < scenes[i].end))}`); });
         intervals.forEach((interval, i) => { if (!(interval !== null && Math.abs(interval - staggers[i]) <= 1 / 30 + 1e-9)) misses.push(`${name} ${ease}: scene ${i} interval ${interval} vs ${staggers[i]}`); });
       }
       t.diagnostic(`${name}: ease role right for ${right}/${total}`);
