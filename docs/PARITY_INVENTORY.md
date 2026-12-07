@@ -11,10 +11,10 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 
 ## Counts
 
-- 181 modules: 181 in both renderers, 179 with a per-module fixture, 2 allowlisted, 174 with every fixture at 0.97, 129 drawn in portrait and landscape.
+- 182 modules: 182 in both renderers, 180 with a per-module fixture, 2 allowlisted, 175 with every fixture at 0.97, 130 drawn in portrait and landscape.
 - 332 named variants on 102 modules: 0 with no fixture.
 - 288 other capabilities in 16 families: 286 drawn by at least one parity check, 2 allowlisted, 0 by none.
-- 917 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
+- 927 parity checks in all; 9 below 0.97; 2 per-module fixtures on the Linux known-failures list; 0 pointing at a project that is not in the repo.
 
 ## Lowered thresholds
 
@@ -197,6 +197,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | bokeh-sweep | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | column-word | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | hardware-world | yes | yes | 4 | yes | yes | 0.97 |  |  |
+| toon-world | yes | yes | 2 | yes | yes | 0.97 |  |  |
 | body-world | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | exploded-view | yes | yes | 4 | yes | yes | 0.97 |  |  |
 | layer-stack | yes | yes | 2 | yes | yes | 0.97 |  |  |
@@ -222,26 +223,26 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | item-list | yes | yes | 8 | yes | yes | 0.97 |  |  |
 | audio-visualizer | yes | yes | 3 | yes | yes | 0.97 |  |  |
 | page-scroll | yes | yes | 2 | yes | yes | 0.97 |  |  |
-| cast-scene | yes | yes | 36 | yes | yes | 0.97 |  |  |
+| cast-scene | yes | yes | 41 | yes | yes | 0.97 |  |  |
 | character-cameo | yes | yes | 2 | yes | **no** | 0.97 |  |  |
 | sprite-scene | yes | yes | **0** |  |  |  |  | allowlisted: owned by the character and sprite work |
-| world | yes | yes | 11 | yes | yes | 0.97 |  |  |
+| world | yes | yes | 12 | yes | yes | 0.97 |  |  |
 
 ## Transitions
 
 | Id | Parity checks that draw it |
 |---|---|
-| cut | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 255 more |
-| fade | footage:c-emphasis-caption, footage:c-footage-callout-dark, footage:c-footage-callout and 154 more |
-| push | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 7 more |
+| cut | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 257 more |
+| fade | footage:c-emphasis-caption, footage:c-footage-callout-dark, footage:c-footage-callout and 155 more |
+| push | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 8 more |
 | whip | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 2 more |
 | zoom | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 4 more |
 | iris | camera:footage-transitions-9x16 |
 | morph | footage:f-frame-chapters, footage:f-frame-figure, footage:f-frame-promo and 3 more |
-| pan | background:look-anime-cel, background:look-ascii-terminal, background:look-blueprint and 25 more |
+| pan | background:look-anime-cel, background:look-ascii-terminal, background:look-blueprint and 26 more |
 | pull | story:flow-zoom-9x16, camera:footage-transitions-9x16, camera:evidence-world-16x9 |
-| orbit | story:flow-orbit-9x16, camera:world-camera-9x16 |
-| whip-pan | story:flow-camera-9x16, camera:world-camera-9x16, camera:kinetic-feel-9x16 |
+| orbit | story:flow-orbit-9x16, camera:world-camera-9x16, camera:camera-grammar-9x16 |
+| whip-pan | story:flow-camera-9x16, camera:world-camera-9x16, camera:kinetic-feel-9x16 and 1 more |
 | rack-focus | story:behaviours-9x16 |
 | glow-wipe | story:behaviours-9x16 |
 | card-to-card | story:behaviours-9x16 |
@@ -288,7 +289,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 
 | Id | Parity checks that draw it |
 |---|---|
-| word-highlight | module:b-cat-archive-card, module:b-cat-flow-compare, module:b-cat-function-chart and 153 more |
+| word-highlight | module:b-cat-archive-card, module:b-cat-flow-compare, module:b-cat-function-chart and 155 more |
 | karaoke-fill | caption:karaoke-fill |
 | pop-word | caption:pop-word |
 | seam-word | caption:seam-word |
@@ -319,7 +320,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | lower-third | caption:kinetic-hierarchy-surface, caption:word-highlight-lower-third |
 | middle | caption:bounce |
 | low | caption:word-highlight-low, story:ui-parity-9x16 |
-| top | caption:minimal-line |
+| top | module:characters-chibi-captions-top, caption:minimal-line |
 | auto | footage:s-layout-captions-tall, caption:box-highlight, caption:bubble and 21 more |
 | seam | footage:s-layout-captions-tall-seam |
 | chest | footage:s-layout-captions-tall-chest |
@@ -486,7 +487,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | grade | finish:grade-bleach, finish:grade-clean, finish:grade-cool-tech and 4 more |
 | scratches | finish:scratches |
 | dust | finish:dust |
-| grain | finish:grade-bleach, finish:grade-clean, finish:grade-cool-tech and 5 more |
+| grain | finish:grade-bleach, finish:grade-clean, finish:grade-cool-tech and 6 more |
 
 ## Canvas VFX
 
@@ -556,13 +557,13 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Id | Parity checks that draw it |
 |---|---|
 | Abril Fatface | background:fonts-bodoni-moda |
-| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 810 more |
+| Anton | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 819 more |
 | Archivo Black | background:fonts-archivo-black |
 | Bangers | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 5 more |
 | Bebas Neue | background:fonts-archivo-black |
 | Big Shoulders Display | background:fonts-archivo-black |
 | Bodoni Moda | module:c-frame-hairline, background:fonts-bodoni-moda |
-| Bricolage Grotesque | camera:world-camera-9x16, camera:zoom-world-9x16, camera:zoom-cuts-9x16 and 3 more |
+| Bricolage Grotesque | camera:world-camera-9x16, camera:zoom-world-9x16, camera:zoom-cuts-9x16 and 4 more |
 | Caveat Brush | background:fonts-saira-stencil-one |
 | Comic Neue | module:c-comic-burst-wide, module:c-comic-burst, module:c-comic-caption-wide and 5 more |
 | DM Sans | background:fonts-dm-sans |
@@ -571,9 +572,9 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Fraunces | background:fonts-fraunces |
 | IBM Plex Mono | module:c-frame-hairline, background:fonts-bodoni-moda |
 | Instrument Serif | background:fonts-fraunces |
-| Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 15 more |
+| Inter | module:c-frame-brackets, module:c-frame-hairline, module:c-frame-letterbox and 16 more |
 | Inter Tight | background:fonts-montserrat |
-| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 830 more |
+| JetBrains Mono | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 840 more |
 | Krona One | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one |
 | Lexend | background:fonts-fraunces |
 | Manrope | background:fonts-manrope |
@@ -587,7 +588,7 @@ A parity check renders the same story with HyperFrames and with Remotion and com
 | Share Tech Mono | module:c-frame-brackets, module:c-frame-notched, background:fonts-krona-one and 1 more |
 | Silkscreen | background:fonts-krona-one |
 | Sora | background:fonts-manrope |
-| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 806 more |
+| Space Grotesk | module:a-cat-count-up, module:a-cat-cta, module:a-cat-equation-lockup and 815 more |
 | Space Mono | background:fonts-montserrat |
 | STIX Two Math | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |
 | STIX Two Text | none named; the math role default, drawn by the equation-lockup fixtures (a-cat-equation-lockup is in the pull-request smoke) |

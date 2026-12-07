@@ -11,11 +11,13 @@ import os from "node:os";
 import path from "node:path";
 import { drawingTraits, measureDrawing } from "./drawing_traits.js";
 import { frameArgs } from "./frame_read.js";
+import { frameLook, gradeCube, learnLook } from "./learn/look.js";
 import { analyzeRenderMotion, analyzeTransitionsFile } from "./render_motion_analysis.js";
 import { constructionFeatures, constructionOf, measureCameraPath } from "./learn/motion.js";
 import { textLines } from "./style_reference.js";
 import { detectCaptions, paletteClusters, pixelsFromFrames, sampleFrames } from "./style_reference.js";
 import { colorDistance, rgbToHex } from "@launchclip/core/style.mjs";
+import { sampleCube } from "@launchclip/core/grade.mjs";
 
 export const CALIBRATION_SCHEMA = "launchclip.calibration.v1";
 const FPS = 30;
@@ -23,7 +25,7 @@ const SMALL = [360, 640];
 
 // Measures with no calibration clip yet: unreliable until they get one.
 export const UNCALIBRATED = Object.freeze([
-  "motion.entrances", "look.sharpness", "look.light", "look.midtones",
+  "motion.entrances", "look.sharpness", "look.light", "look.midtones", "look.local_contrast",
   "drawing.shape", "drawing.grain", "drawing.stepping", "reference.layouts", "reference.sound", "cadence.coverage", "cadence.face_time",
   "acting.blink", "acting.lead"
 ]);
@@ -380,6 +382,60 @@ export const CALIBRATION_CLIPS = Object.freeze([
         check("drawing.caption_mask", this.name, `with captions, outline weight within 0.5 px and roundness within 0.03 of the bare drawing's (${bare.weight} px, ${bare.roundness})`, { masked, unmasked }, within(masked.weight, bare.weight, 0.5) && within(masked.roundness, bare.roundness, 0.03))
       ];
     }
+  },
+  // The look layer (src/learn/look.js): the known answer is each measure on the drawn pixels, and a known grade.
+  {
+    name: "look-chart",
+    about: "a smooth colour field (red across, green down, blue in diagonal bands) and the same field through a known grade (S-curve, lifted red blacks, cooler blue), 0.5 s each",
+    async make(file) {
+      await writeClip(file.replace(/\.mp4$/, "-graded.mp4"), { width: SMALL[0], height: SMALL[1], frames: 15, frame: () => lookChart(knownGrade) });
+      return writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 15, frame: () => lookChart() });
+    },
+    async measure(file) {
+      const learn = (source, options = {}) => learnLook({ dir: path.dirname(source), videos: [{ id: "chart", path: path.basename(source) }] }, { count: 2, captions: false, ...options });
+      const base = await learn(file);
+      const graded = await learn(file.replace(/\.mp4$/, "-graded.mp4"), { base });
+      const known = frameLook({ width: SMALL[0], height: SMALL[1], data: lookChart() }).scalars;
+      const near = (key, tolerance) => within(base.ranges[key]?.p50, known[key], tolerance);
+      const values = ["value_p1", "value_p5", "value_p25", "value_p50", "value_p75", "value_p95", "value_p99"];
+      const fitted = Object.values(graded.classes).find((entry) => entry.grade)?.grade ?? null;
+      // Error on a 6 × 6 × 6 grid of colours: the largest channel miss, in levels.
+      const errors = fitted ? GRID_COLOURS.map((rgb) => { const out = sampleCube(gradeCube(fitted, 33), rgb.map((v) => v / 255)); return Math.max(...knownGrade(rgb).map((v, c) => Math.abs(out[c] * 255 - v))); }).sort((a, b) => a - b) : [];
+      const mean = errors.length ? errors.reduce((a, b) => a + b, 0) / errors.length : null, p95 = errors.length ? errors[Math.floor(errors.length * 0.95)] : null;
+      return [
+        check("look.value", this.name, "non-ink Y' p1–p99 within 2 levels of the drawn field's", values.map((key) => base.ranges[key]?.p50 ?? null), values.every((key) => near(key, 2 / 255))),
+        check("look.colour", this.name, "saturation p50/p90 within 0.02, colourfulness within 3%", { saturation_p50: base.ranges.saturation_p50?.p50, saturation_p90: base.ranges.saturation_p90?.p50, colourfulness: base.ranges.colourfulness?.p50 }, near("saturation_p50", 0.02) && near("saturation_p90", 0.02) && near("colourfulness", known.colourfulness * 0.03)),
+        check("look.grade", this.name, "the fitted cube recovers the known grade: mean error ≤ 4 levels, 95th percentile ≤ 8", { mean: round1(mean), p95: round1(p95) }, mean <= 4 && p95 <= 8)
+      ];
+    }
+  },
+  {
+    name: "look-hues",
+    about: "twelve hues 30° apart, each as a bright and a dark flat patch, 0.5 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 15, frame: () => hueChart() }),
+    async measure(file) {
+      const section = await learnLook({ dir: path.dirname(file), videos: [{ id: "hues", path: path.basename(file) }] }, { count: 2, captions: false });
+      const hues = Object.values(section.classes)[0].hues;
+      // The lit colour of each bin is its bright patch.
+      const gaps = HUE_PATCHES.map(([bright], i) => (hues[i].lit ? channelGap(bright, hues[i].lit) : null));
+      return [check("look.hues", this.name, "each 30° bin's lit colour within 8 levels of its bright patch", gaps, gaps.every((gap) => gap !== null && gap <= 8))];
+    }
+  },
+  {
+    name: "look-key",
+    about: "ink-outlined shaded balls lit from 150° (upper left) on a flat ground under a known vignette, 0.5 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 15, frame: () => keyScene() }),
+    async measure(file) {
+      const section = await learnLook({ dir: path.dirname(file), videos: [{ id: "key", path: path.basename(file) }] }, { count: 2, captions: false });
+      const known = frameLook({ width: SMALL[0], height: SMALL[1], data: keyScene() }).scalars;
+      const key = Object.values(section.classes)[0].key;
+      const gap = Math.abs(((key.angle - KEY_ANGLE + 540) % 360) - 180);
+      return [
+        check("look.key_direction", this.name, `key light at ${KEY_ANGLE}° ± 20, strength ≥ 0.3`, key, gap <= 20 && key.strength >= 0.3),
+        check("look.vignette", this.name, `corner over centre ${round1(known.vignette * 100) / 100} ± 0.03`, section.ranges.vignette?.p50 ?? null, within(section.ranges.vignette?.p50, known.vignette, 0.03)),
+        check("look.ink", this.name, `ink fraction ${round1(known.ink_fraction * 1000) / 1000} ± 0.004`, section.ranges.ink_fraction?.p50 ?? null, within(section.ranges.ink_fraction?.p50, known.ink_fraction, 0.004))
+      ];
+    }
   }
 ]);
 
@@ -391,6 +447,55 @@ function pathHeld(clip, path, idle) {
     check("motion.kicks", clip, "no kick", path.kicks, !path.kicks.length),
     check(idle, clip, "idle in ≤ 10% of held windows", path.idle, path.idle.share !== null && path.idle.share <= 0.1)
   ];
+}
+
+// The look-chart: a smooth field whose channels cover 0–255 evenly (so the grade's knots spread), and a grid to score the fit on.
+const GRID_COLOURS = Object.freeze(Array.from({ length: 216 }, (_, i) => [i % 6, Math.floor(i / 6) % 6, Math.floor(i / 36)].map((v) => v * 51)));
+const triangle = (t) => 1 - Math.abs(2 * (t - Math.floor(t)) - 1);
+function lookChart(grade = (rgb) => rgb) {
+  const [width, height] = SMALL, data = Buffer.alloc(width * height * 3);
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    const rgb = grade([255 * x / (width - 1), 255 * y / (height - 1), 255 * triangle((x + y) / 240)]);
+    data[o] = clamp(rgb[0]); data[o + 1] = clamp(rgb[1]); data[o + 2] = clamp(rgb[2]);
+  }
+  return data;
+}
+// The known grade: an S-curve on every channel, blacks lifted on red, blue pulled down. Separable and monotone.
+function knownGrade(rgb) {
+  const s = (v) => { const x = v / 255; return x - 0.08 * Math.sin(2 * Math.PI * x); };
+  return [255 * (0.05 + 0.95 * s(rgb[0])), 255 * s(rgb[1]), 255 * 0.92 * s(rgb[2])];
+}
+// Twelve hues (HSV s 0.8) as [bright (v 0.95), dark (v 0.5)] patches, one row each, bright on the left.
+const HUE_PATCHES = Object.freeze(Array.from({ length: 12 }, (_, i) => [0.95, 0.5].map((v) => hsv(i * 30 + 15, 0.8, v))));
+function hsv(h, s, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+function hueChart() {
+  const [width, height] = SMALL, data = Buffer.alloc(width * height * 3), row = height / 12;
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) data.set(HUE_PATCHES[Math.min(11, Math.floor(y / row))][x < width / 2 ? 0 : 1], o);
+  return data;
+}
+const channelGap = (rgb, hex) => Math.max(...[1, 3, 5].map((at, c) => Math.abs(parseInt(hex.slice(at, at + 2), 16) - rgb[c])));
+const round1 = (value) => (Number.isFinite(value) ? Math.round(value * 10) / 10 : null);
+
+// The look-key scene: a 3 × 4 grid of Lambert balls (light at KEY_ANGLE, 45° up from the screen), 4 px ink rims, on flat grey; a radial vignette.
+const KEY_ANGLE = 150;
+function keyScene() {
+  const [width, height] = SMALL, data = Buffer.alloc(width * height * 3);
+  const a = KEY_ANGLE * Math.PI / 180, light = [Math.cos(a) * Math.SQRT1_2, -Math.sin(a) * Math.SQRT1_2, Math.SQRT1_2];
+  const R = 50;
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    const cx = (Math.floor(x / 120) + 0.5) * 120, cy = (Math.floor(y / 160) + 0.5) * 160;
+    const dx = (x + 0.5 - cx) / R, dy = (y + 0.5 - cy) / R, d = Math.hypot(dx, dy);
+    let v = 150;
+    if (d < 1) { const n = [dx, dy, Math.sqrt(1 - d * d)]; v = 40 + 200 * Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]); }
+    const rim = Math.max(0, Math.min(1, 2.5 - Math.abs(d - 1) * R));
+    const r = Math.hypot((x - width / 2) / (width / 2), (y - height / 2) / (height / 2)) / Math.SQRT2;
+    const value = (v * (1 - rim) + 24 * rim) * (1 - 0.3 * r * r);
+    data[o] = clamp(value); data[o + 1] = clamp(value * 0.97); data[o + 2] = clamp(value * 0.92);
+  }
+  return data;
 }
 
 const PATCHES = Object.freeze([[200, 40, 40], [30, 160, 90], [240, 220, 180], [20, 20, 30], [128, 128, 128], [60, 90, 200], [250, 250, 250], [235, 16, 16]]);

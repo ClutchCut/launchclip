@@ -47,6 +47,7 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 | `challenge` Challenge | challenge | character, footage, motion | 9:16 | 20–60 s | act | free | ready |
 | `reaction` Reaction | reaction | motion, footage | 9:16 | 15–50 s | debate | free | ready |
 | `wrong-guess` The wrong guess | versus | motion | 9:16 | 45–115 s | useful | free | ready |
+| `true-absurd-story` The true absurd story | story | character, motion | 9:16 | 30–60 s | surprise | better | ready |
 
 ### `dollar-a-second`: $1 a second
 
@@ -251,6 +252,18 @@ Every short video (90 s or less) meets the same quality rules, and when the brie
 - **Voice:** free, quick and plain, about 200 words a minute from the first frame, a friend who knows. **Sound:** high density, long cues rare.
 - **Titles:** "How to read {the label}", "{better-sounding one} or {worse-sounding one}? Look again", "The part of {the name} that matters most". **Cover:** the two things side by side, the crown on the wrong one.
 - **Notes:** Any subject with a name, label, number or sign people misread. Find a true pair where the better-sounding one loses, and a race that shows it. With no figure, race something countable and mark it illustrative.
+
+### `true-absurd-story`: The true absurd story
+
+- **Hook:** A paradox stated as plain fact: a true event that sounds impossible, with a visible physical cause the video will explain. Template: "{Something ordinary} {did something impossible}, and it was {plainly true}."
+- **Beats:** Paradox hook (hook, ~8%): The impossible-sounding true event, in one plain sentence. → Setting (proof, ~12%): Who, where and when, in a few concrete pictures: an ordinary person on an ordinary day. → Escalation (escalation, ~18%): It gets worse in two or three steps, each bigger than the last. → Snap (escalation, ~8%): The moment it breaks: one short sentence, one picture. → Deadpan double (rehook, ~6%): The same plain line said twice, flatter the second time, before the turn. → Pivot, one analogy (mechanism, ~24%): A short pivot into the explanation, then the physical cause through one everyday analogy, and only one. → Consequence (share, ~14%): What changed because of it, true and worth repeating. → Callback (closing_reframe, ~10%): The last line comes back to the opening picture, now understood.
+- **Key shot:** the snap: the ordinary thing failing in the one picture the hook promised (`cast-scene`, `photo-scene`)
+- **Opening image:** the ordinary thing in its ordinary place, a beat before it goes wrong, never a title card (`cast-scene`, `photo-scene`, `object-card`)
+- **Share (surprise):** The true consequence, short enough to tell at dinner.
+- **Avoid:** a title card as the hook; a second analogy; a story that is not true or not checked; a joke that explains itself; the wording or pictures of any video it was modelled on
+- **Voice:** better, deadpan and unhurried, a short pause before the doubled line. **Sound:** normal density, long cues rare.
+- **Titles:** "The {thing} that {did the impossible}", "Why {impossible event} really happened", "{ordinary person} vs {physics}". **Cover:** the ordinary thing at the moment it breaks.
+- **Notes:** Written from the general pattern, not from any reference. The story must be true and checked; the analogy is one everyday thing that holds the whole cause.
 
 ## Your own skeletons
 
