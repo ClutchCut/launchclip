@@ -260,7 +260,14 @@ export const FAMILY_CLAIMS = Object.freeze({
   water: [["is bubbly, not noise", (s) => s.noisy < 0.05, (s) => `noise ${s.noisy}`], ["is not low", (s) => s.low < 0.2, (s) => `${Math.round(s.low * 100)}% of its energy is under 200 Hz`]],
   break: [["is a crack and pieces (several hits)", (s) => s.onsets >= 2, (s) => `has ${s.onsets} hit`], ["lasts while the pieces settle", (s) => s.active >= 0.4, (s) => `over in ${s.active.toFixed(2)} s`]],
   crowd: [["lasts like a crowd", (s) => s.active >= 0.8, (s) => `sounds for ${s.active.toFixed(2)} s`], ["sits where voices do", (s) => s.centroid_hz >= 300 && s.centroid_hz <= 1500, (s) => `centre ${s.centroid_hz} Hz`]],
-  reaction: [["sits where a voice does", (s) => s.centroid_hz >= 250 && s.centroid_hz <= 1200, (s) => `centre ${s.centroid_hz} Hz`], ["swells in (no hard hit)", (s) => s.attack_ms >= 60, (s) => `hits full level in ${ms(s.attack_ms)}`], short(1.6)]
+  reaction: [["sits where a voice does", (s) => s.centroid_hz >= 250 && s.centroid_hz <= 1200, (s) => `centre ${s.centroid_hz} Hz`], ["swells in (no hard hit)", (s) => s.attack_ms >= 60, (s) => `hits full level in ${ms(s.attack_ms)}`], short(1.6)],
+  whip: [noise, ["swings in (no hard hit)", (s) => s.attack_ms >= 25, (s) => `hits full level in ${ms(s.attack_ms)}`], short(1.2)],
+  footsteps: [several(3), ["is a walk (steps over time)", (s) => s.active >= 0.8, (s) => `over in ${s.active.toFixed(2)} s`], ["sits low to mid (feet, not hiss)", (s) => s.centroid_hz <= 2600, (s) => `centre ${s.centroid_hz} Hz`]],
+  hover: [tonal, short(0.2), oneHit, ["is light (nothing low)", (s) => s.low < 0.1, (s) => `${Math.round(s.low * 100)}% under 200 Hz`]],
+  toggle: [short(0.2), ["is two clicks (the flip and its catch)", (s) => Math.max(s.onsets, s.clicks) >= 2, (s) => `${Math.max(s.onsets, s.clicks)} hit`], notBoomy],
+  knock: [fastAttack(30), ["is a knock (one or two hits)", (s) => s.onsets <= 2, (s) => `has ${s.onsets} hits`], short(2)],
+  "slide-whistle": [tonal, ["slides (its pitch moves)", (s) => Math.abs(Math.log2(s.pitch_change ?? 1)) >= 0.15 || Math.abs(Math.log2(s.centroid_change ?? 1)) >= 0.3, (s) => `pitch changes ${s.pitch_change ?? "n/a"}x, brightness ${s.centroid_change}x`], short(2)],
+  zip: [["rises", (s) => (s.pitch_change ?? 1) >= 1.25 || (s.centroid_change ?? 1) >= 1.25, (s) => `pitch changes ${s.pitch_change ?? "n/a"}x, brightness ${s.centroid_change}x`], short(1.2)]
 });
 
 /** Every sound of one kind shares these. */

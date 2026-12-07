@@ -65,3 +65,30 @@ test("the synthesis families: seeded and repeatable, varied in construction, in 
   const entries = kitVariants({ families: SYNTHESIS });
   assert.deepEqual(SYNTHESIS.map((family) => entries.filter((entry) => entry.family === family).length), [3, 3, 3, 3, 3]);
 });
+
+const EVERYDAY = ["whip", "footsteps", "hover", "toggle", "knock", "slide-whistle", "zip"];
+
+test("the everyday families: seeded and repeatable, varied in construction, in every palette", () => {
+  for (const id of ["default", "organic", "cinematic", "retro-8bit", "cartoon"]) {
+    for (const family of EVERYDAY) {
+      const spec = (seed) => JSON.stringify(familySpec(family, palette(id), rng(`${seed}|${id}|${family}|1`)));
+      assert.equal(spec("a"), spec("a"), `${id}/${family} is deterministic`);
+      assert.equal(new Set(seeds.map(spec)).size, seeds.length, `${id}/${family}`);
+      const shapes = new Set(seeds.map((seed) => { const built = familySpec(family, palette(id), rng(`${seed}|${id}|${family}|1`)); return `${built.layers.length}|${built.master}`; }));
+      assert.ok(shapes.size >= 2, `${id}/${family}: ${shapes.size} construction(s)`);
+    }
+  }
+  const entries = kitVariants({ families: EVERYDAY });
+  assert.deepEqual(EVERYDAY.map((family) => entries.filter((entry) => entry.family === family).length), [3, 4, 3, 3, 5, 3, 3]);
+});
+
+test("footsteps alternate feet: each step sits on its own side", () => {
+  for (const seed of seeds.slice(0, 8)) {
+    const { layers } = familySpec("footsteps", palette("documentary"), rng(`${seed}|documentary|footsteps|1`));
+    // The heel layers (first of each step) lead with the left gain on one foot and the right on the next.
+    const heels = layers.filter((entry) => /^[\d.]+\*sin/.test(entry.expr[0].replace(/^if\(.*?\)\*0\+/, "")) && entry.filter === "anull");
+    const sides = heels.map((entry) => Number(entry.expr[0].match(/^(?:if\(.*?\)\*0\+)?([\d.]+)\*/)[1]) > 1 ? "L" : "R");
+    assert.ok(sides.length >= 3, `${seed}: ${sides.length} steps`);
+    for (let i = 1; i < sides.length; i++) assert.notEqual(sides[i], sides[i - 1], `${seed}: ${sides.join("")}`);
+  }
+});
