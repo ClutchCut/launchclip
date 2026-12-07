@@ -21,6 +21,7 @@ import { rgbToHex } from "@launchclip/core/style.mjs";
 import { drawingNumbers, drawingTraits, lumaPlane, sampleDrawingFrames } from "../drawing_traits.js";
 import { framesWithoutBand, inkMask } from "../frame_read.js";
 import { detectCaptions, paletteClusters } from "../style_reference.js";
+import { HABIT_SHARE, RULE_SHARE } from "./shares.js";
 
 export const LOOK_LAYER_SCHEMA = "launchclip.look-layer.v1";
 // A frame whose non-ink median Y' is under this is "night".
@@ -32,7 +33,6 @@ export const GRADE_KNOTS = Object.freeze([0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.9
 // Grade caps: a knot moves at most SHIFT, a channel leaves the mean of the three at most TINT, a segment's slope stays in SLOPE.
 const GRADE_CAPS = Object.freeze({ shift: 0.25, tint: 0.1, slope: [0.25, 4], minPixels: 2000 });
 // A rule holds in nearly all videos of a class, a habit in most.
-const RULE_SHARE = 0.9, HABIT_SHARE = 0.6;
 const HUE_BINS = 12;
 
 // Which calibration measure (src/style_calibrate.js) vouches for each range.

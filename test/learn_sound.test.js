@@ -6,40 +6,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { LEVELS, levelAt, voiceMargins, wordDuck } from "@launchclip/core/sound/levels.mjs";
-import { estimateMargins, learnSound, measureDucking, sectionBeds, SOUND_LAYER_SCHEMA, soundLayer } from "../src/learn/sound.js";
+import { LEVELS, voiceMargins } from "@launchclip/core/sound/levels.mjs";
+import { DRAWN_MIX, drawnMix, estimateMargins, learnSound, measureDucking, sectionBeds, SOUND_LAYER_SCHEMA, soundLayer } from "../src/learn/sound.js";
 
 const RATE = 24000;
-const DURATION = 24;
-const db = (value) => 10 ** (value / 20);
-const sections = [{ id: "s1", from: 0, to: 8 }, { id: "s2", from: 8, to: 16 }, { id: "s3", from: 16, to: 24 }];
-
-// Phrases of six 0.3 s words 0.2 s apart, a 1.6 s pause between phrases.
-const WORDS = [];
-for (let t = 0.4; t < DURATION - 3; t += 6 * 0.5 + 1.4) for (let i = 0; i < 6; i += 1) WORDS.push({ text: `w${WORDS.length}`, start: t + i * 0.5, end: t + i * 0.5 + 0.3 });
-
-function noise(seed) {
-  let state = seed >>> 0;
-  return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32 * 2 - 1; };
-}
-
-/** {voice, bed, mix} at `rate`: the bed ducked to `level` around words (LEVELS pre/post), and out over `out` sections. */
-function clip(rate, { level = 0.3, out = [] } = {}) {
-  const n = Math.round(DURATION * rate);
-  const duck = wordDuck(WORDS, { sections, depth: level, duration: DURATION });
-  const rand = noise(7);
-  const voice = new Float32Array(n), bed = new Float32Array(n), mix = new Float32Array(n);
-  for (let i = 0; i < n; i += 1) {
-    const t = i / rate;
-    const word = WORDS.find((entry) => t >= entry.start && t < entry.end);
-    const shape = word ? Math.sin(Math.PI * (t - word.start) / (word.end - word.start)) : 0;
-    voice[i] = db(-18) * shape * (Math.sin(2 * Math.PI * 180 * t) + 0.5 * Math.sin(2 * Math.PI * 360 * t) + 0.3 * Math.sin(2 * Math.PI * 900 * t));
-    const silent = out.some((id) => { const s = sections.find((entry) => entry.id === id); return t >= s.from && t < s.to; });
-    bed[i] = silent ? 0 : db(-24) * rand() * levelAt(duck, t);
-    mix[i] = voice[i] + bed[i];
-  }
-  return { voice, bed, mix };
-}
+const { sections, words: WORDS } = DRAWN_MIX;
+const clip = drawnMix;
 
 test("margin: on a stationary bed ducked from the words, the estimate is within 1 LU of the stems", () => {
   const { voice, bed, mix } = clip(RATE);

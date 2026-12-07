@@ -26,6 +26,8 @@ keeps the clips to look at.
 | A cut, a 6-frame dissolve, a 4-frame white flash | each classed correctly; only the cut is a hard cut |
 | Flat fills with 3 px and 5 px ink (and 3 px blurred) | outline weight within 0.5 px, palette contrast without the ink, fill flat, a palette cluster per fill |
 | Stand-in captions over the 5 px drawing | caption band at the bottom; the drawing reads the same with and without the captions |
+| Transcripts with known modes, endings and moves (text only) | the script layer's detectors read each right |
+| A voice over a ducked noise bed with known stems (in memory) | margin per section within 1 LU, duck depth within 1 dB, duck timing, the silent section out |
 
 Measures with no clip yet are listed `unreliable` with "no calibration clip
 yet". Today the misses are: stillness on grain (mean frame difference reads

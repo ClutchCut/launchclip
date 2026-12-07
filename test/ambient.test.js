@@ -51,6 +51,11 @@ test("levels and scene defaults follow energy, lane and overrides", () => {
   assert.deepEqual(sceneAmbient(set, { ...set.scenes[1], ambient: { drift: true, level: "lively" } }), { level: "lively", background: true, drift: true });
   assert.deepEqual(sceneAmbient(set, { ...set.scenes[1], ambient: "off" }), { level: "off", background: false, drift: false });
   assert.deepEqual(sceneAmbient(story({ ambient: "off" }), s.scenes[0]), { level: "off", background: false, drift: false });
+  // A grammar with no float (a learned kit's drift "none") stops the hold drift; a scene can still ask for it.
+  const still = story({ motion: { grammar: { base: "editorial", camera: { drift: "none" } } } });
+  assert.equal(sceneAmbient(still, still.scenes[0]).drift, false);
+  assert.equal(sceneAmbient(still, { ...still.scenes[0], ambient: { drift: true } }).drift, true);
+  assert.equal(sceneAmbient(story({ motion: { grammar: { base: "editorial", camera: { drift: 3 } } } }), s.scenes[0]).drift, true);
   // Footage-led: no field by default; overlays drift, the base and inserts do not.
   const footage = story({ lane: "footage-led" });
   assert.deepEqual(sceneAmbient(footage, { id: "o", track: 1 }), { level: "standard", background: false, drift: true });

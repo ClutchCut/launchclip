@@ -877,6 +877,7 @@ async function runStyleCommand(action, name, flags, names = []) {
   }
   if (action === "upgrade") return upgradeStylePack(required(name, "style name"), { root });
   if (action === "calibrate") return (await import("./style_calibrate.js")).calibrateCommand(flags);
+  if (action === "learn") return (await import("./style_learn.js")).styleLearnCommand(required(name, "folder of videos"), flags);
   if (action === "compare") {
     const { compareStyleCommand } = await import("./style_compare.js");
     return compareStyleCommand(required(name, "style name or path"), flags, { root });
@@ -928,8 +929,8 @@ function parseCastInvocation(action, rest) {
 }
 
 function parseStyleInvocation(action, rest) {
-  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance or calibrate");
-  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate"]).has(action)) throw new Error(`Unknown style action: ${action}`);
+  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance, calibrate or learn");
+  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate", "learn"]).has(action)) throw new Error(`Unknown style action: ${action}`);
   const takesName = action !== "list" && action !== "generate" && action !== "calibrate";
   // distance takes every leading style: launchclip style distance a b c
   const leading = rest.findIndex((token) => token.startsWith("--"));

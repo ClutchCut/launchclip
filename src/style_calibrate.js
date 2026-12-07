@@ -14,6 +14,8 @@ import { frameArgs } from "./frame_read.js";
 import { frameLook, gradeCube, learnLook } from "./learn/look.js";
 import { analyzeRenderMotion, analyzeTransitionsFile } from "./render_motion_analysis.js";
 import { constructionFeatures, constructionOf, measureCameraPath } from "./learn/motion.js";
+import { scriptCalibration } from "./learn/script.js";
+import { soundCalibrationChecks } from "./learn/sound.js";
 import { textLines } from "./style_reference.js";
 import { detectCaptions, paletteClusters, pixelsFromFrames, sampleFrames } from "./style_reference.js";
 import { colorDistance, rgbToHex } from "@launchclip/core/style.mjs";
@@ -216,6 +218,23 @@ const pushIn = (rate) => ({
 
 const PAN = 0.6; // px a frame at 1080
 export const CALIBRATION_CLIPS = Object.freeze([
+  // Known answers that need no video: the script detectors on drawn transcripts, the sound measures on a drawn mix with known stems.
+  {
+    name: "script",
+    about: "transcripts with known modes, endings and moves (text only)",
+    make: async () => {},
+    measure() {
+      const { misses } = scriptCalibration();
+      const ids = ["script.mode", "script.ending", ...["pivot", "question", "analogy", "double", "callback"].map((move) => `script.moves.${move}`)];
+      return ids.map((id) => { const own = misses.filter((miss) => miss.measure === id); return check(id, this.name, "every known transcript read right", own, !own.length); });
+    }
+  },
+  {
+    name: "drawn-mix",
+    about: "a voice over a ducked noise bed with known stems, 24 s (audio only, in memory)",
+    make: async () => {},
+    measure() { return soundCalibrationChecks(check, this.name); }
+  },
   {
     name: "patches",
     about: "known RGB patches, 0.5 s",

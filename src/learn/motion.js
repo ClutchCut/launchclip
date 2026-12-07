@@ -12,6 +12,7 @@
 // (measureReference). What they cannot see is the camera's path frame by
 // frame: glides too fast for the tracker, kicks that flip every frame, the
 // float under a hold and whether figures idle. cameraPathAccumulator reads it.
+import { RULE_SHARE, HABIT_SHARE } from "./shares.js";
 import path from "node:path";
 import { cameraGrammarErrors, DEFAULT_GRAMMAR, GRAMMARS } from "@launchclip/core/grammar.mjs";
 import { percentiles } from "@launchclip/core/profiles.mjs";
@@ -433,7 +434,7 @@ export const MOTION_MEASURES = Object.freeze({
   construction: ["construction"]
 });
 // A rule holds in nearly all videos, a habit in most; under that the videos disagree.
-export const RULE_SHARE = 0.9, HABIT_SHARE = 0.6;
+export { RULE_SHARE, HABIT_SHARE };
 // Under this many px of float (at 1080) a set has none.
 export const DRIFT_NONE = 1.5;
 const CREEP_MAX = 1; // % a frame: a faster push-in is a move, not a creep
