@@ -19,6 +19,7 @@ import {car} from './street.mjs';
 import {bench} from './outside.mjs';
 import {STORY_SCALE, bucketNodes, hayStack, winningPost} from './racing.mjs';
 import {el} from '../catalog-b-view.mjs';
+import {joint} from '../characters/toon.mjs';
 
 // extra: {story: true} for a story prop, drawn at the cast's scale wherever
 // it stands (racing.mjs STORY_SCALE); {states: [...]} for a prop with states
@@ -33,6 +34,42 @@ const SKY = ['sky', 'wall', 'ground'];
 // Small helpers in metres: s = px per metre.
 const shadowUnder = (k, x, y, w, s) => k.p.shadow(x, y, w * s * 0.6, Math.max(4, w * s * 0.08));
 const lit = k => k.time !== 'day';
+
+// The robot's arm in metres: the shoulder (forward of and above the body's
+// pivot, y down), the upper arm, the forearm to the wrist, and the gripper.
+const ARM = Object.freeze({shoulder: [0.36, -0.52], upper: 0.3, fore: 0.26, grip: 0.16});
+
+/**
+ * The arm's joint angles (degrees; 0 hangs down, -90 points forward) that put
+ * the wrist at (tx forward, ty down) metres from the shoulder, the elbow
+ * below the line (elbow 1) or above it (-1), the gripper pointing `tip` degrees.
+ */
+function armIK(tx, ty, tip, elbow = 1) {
+  const {upper: a, fore: b} = ARM;
+  const d = Math.min(Math.hypot(tx, ty), a + b - 1e-6);
+  const toward = Math.atan2(-tx, ty), bend = Math.acos((a * a + d * d - b * b) / (2 * a * d));
+  const arm = toward + elbow * bend;
+  const fore = Math.atan2(-(tx + a * Math.sin(arm)), ty - a * Math.cos(arm));
+  const deg = r => Math.round(r * 1800 / Math.PI) / 10;
+  return {arm: deg(arm), fore: deg(fore - arm), hand: Math.round((tip - deg(fore)) * 10) / 10};
+}
+
+// Parts a prop moves and its actions (catalog-world.mjs propActionOps). parts:
+// each joint's rest rotation (degrees). An action eases the parts to its pose
+// and, with `to`, loops pose → to → pose every `period` seconds while held.
+// shortcut: parts only rotate; give them x/y offsets when a prop needs to slide.
+const ROBOT_PARTS = {
+  parts: Object.freeze({body: 0, head: 0, arm: -14, fore: 32, hand: 0}),
+  actions: Object.freeze({
+    // A slow rock on the wheels, the head nodding against it.
+    idle: {pose: {}, to: {body: 1.6, head: -4, arm: -19}, period: 2.6},
+    wave: {pose: {arm: -150, fore: -22, hand: 0}, to: {fore: -48}, period: 0.8},
+    // Forward at shoulder height, the gripper leading.
+    reach: {pose: armIK(0.52, -0.08, -80, -1)},
+    // The gripper points down and sweeps forward and back, as over an open palm.
+    stroke: {pose: armIK(0.34, -0.14, -12, -1), to: armIK(0.5, -0.14, -24, -1), period: 1.2}
+  })
+};
 
 const DEFS = {
   // -- Desk and table top ---------------------------------------------------
@@ -540,19 +577,8 @@ const DEFS = {
     }
     return out;
   }),
-  robot: P('robot', FLOOR, 1.2, 0.7, (k, x, y, s) => {
-    const {p, pal} = k;
-    const out = [shadowUnder(k, x, y, 0.7, s)];
-    out.push(p.rect(x - 0.18 * s, y - 0.3 * s, 0.1 * s, 0.3 * s, pal.metalShade, {}), p.rect(x + 0.08 * s, y - 0.3 * s, 0.1 * s, 0.3 * s, pal.metalShade, {}));
-    out.push(p.rect(x - 0.3 * s, y - 0.8 * s, 0.6 * s, 0.52 * s, pal.white, {rx: 0.08 * s}));
-    out.push(p.circle(x, y - 0.56 * s, 0.08 * s, pal.accent, {glow: lit(k)}));
-    out.push(p.rect(x - 0.24 * s, y - 1.14 * s, 0.48 * s, 0.32 * s, pal.white, {rx: 0.1 * s}));
-    out.push(p.rect(x - 0.18 * s, y - 1.08 * s, 0.36 * s, 0.18 * s, pal.screenDark, {rx: 0.06 * s}));
-    out.push(p.circle(x - 0.08 * s, y - 0.99 * s, 0.035 * s, pal.neonB, {glow: true, stroke: false}), p.circle(x + 0.08 * s, y - 0.99 * s, 0.035 * s, pal.neonB, {glow: true, stroke: false}));
-    out.push(p.line(x, y - 1.14 * s, x, y - 1.24 * s, pal.metalShade, 3), p.circle(x, y - 1.26 * s, 0.03 * s, pal.primary, {glow: true}));
-    out.push(p.line(x - 0.3 * s, y - 0.7 * s, x - 0.42 * s, y - 0.45 * s, pal.metalShade, 6), p.line(x + 0.3 * s, y - 0.7 * s, x + 0.46 * s, y - 0.9 * s, pal.metalShade, 6));
-    return out;
-  }),
+  robot: P('robot', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key), ROBOT_PARTS),
+  'robot-foam': P('robot holding a foam pad', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key, true), ROBOT_PARTS),
   dumbbell: P('dumbbell', ['floor', 'ground', 'surface'], 0.16, 0.4, (k, x, y, s) => {
     const {p, pal} = k;
     return [shadowUnder(k, x, y, 0.4, s), p.rect(x - 0.16 * s, y - 0.09 * s, 0.32 * s, 0.03 * s, pal.metalShade, {}),
@@ -859,7 +885,71 @@ function startingGate(k, x, y, s, state) {
   return out;
 }
 
+/**
+ * A friendly lab robot standing at x on y, facing right (flip faces it
+ * left): a wheeled base, a chunky rounded body and head with a screen face,
+ * and two arms of two rounded segments, each ending in a gripper. Its parts
+ * are joints ({key}-body, -head, -arm, -fore, -hand: the arm on the side it
+ * faces) that actions turn; without a key (a sheet) they are drawn still.
+ * foam: the working gripper holds a soft foam pad.
+ */
+function robot(k, x, y, s, key, foam = false) {
+  const {p, pal} = k;
+  const ctx = {id: key ?? 'robot', static: !key};
+  // A joint of the robot; its children flattened, as the view needs (placeProps flattens only the top level).
+  const J = (part, jx, jy, rotation, children, o) => joint(ctx, part, jx, jy, {rotation}, children.flat(Infinity).filter(Boolean), o);
+  const rest = ROBOT_PARTS.parts;
+  const m = v => v * s;
+  const limb = (len, w, c) => p.rect(-m(w) / 2, -m(w) / 2, m(w), m(len + w), c, {rx: m(w) / 2});
+  // The gripper, pointing down its forearm: a cuff, a palm and two rounded fingers (closed on the pad when it holds one).
+  const gripper = held => [
+    held ? [p.rect(-m(0.1), m(0.13), m(0.2), m(0.09), pal.g('#f4cf5c'), {rx: m(0.04)}), k.d.n >= 1 ? [0, 1, 2].map(i => p.circle(m(-0.055 + i * 0.055), m(0.175), m(0.012), pal.g('#d9a93a'), {stroke: false})) : null] : null,
+    p.rect(-m(0.075), m(0.02), m(0.15), m(0.08), pal.metalShade, {rx: m(0.035)}),
+    [-1, 1].map(side => p.rect(side * m(held ? 0.07 : 0.055) - m(0.025), m(0.08), m(0.05), m(0.09), pal.metal, {rx: m(0.025)})),
+    p.rect(-m(0.06), 0, m(0.12), m(0.045), pal.primaryShade, {rx: m(0.02)})
+  ];
+  // An arm from its shoulder: the upper arm, the forearm at the elbow, the gripper at the wrist; the shoulder cap over it.
+  const arm = (side, parts, held) => J(parts && 'arm', side * m(ARM.shoulder[0]), m(ARM.shoulder[1]), rest.arm, [
+    limb(ARM.upper, 0.12, pal.primary),
+    J(parts && 'fore', 0, m(ARM.upper), rest.fore, [
+      limb(ARM.fore, 0.105, pal.primary),
+      p.circle(0, 0, m(0.07), pal.metalLight),
+      J(parts && 'hand', 0, m(ARM.fore), rest.hand, gripper(held))
+    ]),
+    p.circle(0, 0, m(0.085), pal.metalLight)
+  ], {mirror: side < 0});
+  const top = h => -m(h - 0.28);
+  const body = [
+    arm(-1, false, false),
+    // Body: a rounded box with a chest panel and light.
+    p.rect(-m(0.34), top(0.92), m(0.68), m(0.6), pal.white, {rx: m(0.16)}),
+    p.shade(-m(0.34), top(0.92), m(0.68), m(0.6), 'right', 0.16, {rx: m(0.16)}),
+    p.rect(-m(0.17), top(0.74), m(0.34), m(0.24), pal.metalLight, {rx: m(0.07)}),
+    p.circle(0, top(0.62), m(0.06), pal.accent, {glow: lit(k)}),
+    p.rect(-m(0.07), top(0.99), m(0.14), m(0.1), pal.metalShade, {}),
+    // Head: a rounded screen face with two bright eyes, ear bolts and an antenna.
+    J(key && 'head', 0, top(0.95), rest.head, [
+      p.line(0, -m(0.38), 0, -m(0.5), pal.metalShade, 0.012 * s / k.u),
+      p.circle(0, -m(0.52), m(0.04), pal.primary, {glow: lit(k)}),
+      [-1, 1].map(side => p.circle(side * m(0.3), -m(0.19), m(0.055), pal.metal)),
+      p.rect(-m(0.3), -m(0.4), m(0.6), m(0.4), pal.white, {rx: m(0.17)}),
+      p.rect(-m(0.22), -m(0.33), m(0.44), m(0.26), pal.screenDark, {rx: m(0.09)}),
+      [-1, 1].map(side => p.rect(side * m(0.09) - m(0.035), -m(0.26), m(0.07), m(0.1), pal.neonB, {rx: m(0.035), glow: true, stroke: false})),
+      p.stroke(`M${f(-m(0.05))} ${f(-m(0.13))}Q0 ${f(-m(0.1))} ${f(m(0.05))} ${f(-m(0.13))}`, pal.neonB, Math.max(1.5, 0.014 * s / k.u), {glow: true})
+    ]),
+    arm(1, Boolean(key), foam)
+  ];
+  return [shadowUnder(k, x, y, 0.8, s),
+    // The wheeled base and the column the body turns on.
+    p.rect(x - m(0.08), y - m(0.36), m(0.16), m(0.2), pal.metalShade, {}),
+    p.rect(x - m(0.36), y - m(0.24), m(0.72), m(0.16), pal.metal, {rx: m(0.08)}),
+    [-1, 1].map(side => [p.circle(x + side * m(0.22), y - m(0.08), m(0.08), pal.black), p.circle(x + side * m(0.22), y - m(0.08), m(0.03), pal.metalLight, {stroke: false})]),
+    J(key && 'body', x, y - m(0.28), rest.body, body)];
+}
+
 export const PROPS = Object.freeze(DEFS);
+/** Props with moving parts, and the actions a cue can give each: {robot: ['idle', 'wave', 'reach', 'stroke'], …}. */
+export const PROP_ACTIONS = Object.freeze(Object.fromEntries(Object.entries(DEFS).filter(([, def]) => def.actions).map(([id, def]) => [id, Object.freeze(Object.keys(def.actions))])));
 export const PROP_IDS = Object.freeze(Object.keys(DEFS));
 export const PROP_KEYS = Object.freeze(['id', 'at', 'on', 'scale', 'layer', 'flip', 'state']);
 /** Props a story can turn on: drawn at the cast's scale (racing.mjs STORY_SCALE), plus a few small ones a scene can show. */
@@ -927,7 +1017,7 @@ export function placeProps(k, anchors, entries = []) {
     const layer = e.layer ?? a.layer ?? DEFAULT_LAYER[anchorName] ?? 'mid';
     k.p.at(layer);
     const drawState = state => {
-      const drawn = def.draw(k, x, y, s, anchorName, {state}).flat(Infinity).filter(Boolean);
+      const drawn = def.draw(k, x, y, s, anchorName, {state, ...(def.actions ? {key: `${k.id}-prop${i}`} : {})}).flat(Infinity).filter(Boolean);
       return e.flip ? [k.p.g(drawn, {transform: `translate(${f(2 * x)} 0) scale(-1 1)`})] : drawn;
     };
     // A prop with states draws each one in a group of its own ({scene id}-prop{i}-{state}),
