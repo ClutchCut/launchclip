@@ -62,5 +62,41 @@ than cutting between scenes:
   `story.world.occlusion: false` drops the pools under the feet (the cast
   shadows stay). A kit with drift `none` holds the camera still between moves.
 
+## Sets: a place, not only the town
+
+`set` builds the scene's place in code from a small vocabulary of parts:
+textured ground (sand, gravel, grass, planks, tile, water), layered rock,
+walls seen from inside (a camera pulled back through one still sees the
+room), scatter (pebbles, tufts, chips, foam, sleepers), accent glows, light
+shafts, smoke, and a time of day that sets sky, sun and haze.
+
+```json
+"set": {"place": "railway", "spots": 3, "time": "golden", "haze": 0.3, "glows": 2, "shafts": 0, "dressing": "dense", "reveal": 12}
+```
+
+- **place:** `room` (a workshop or office: windows with shafts, shelves, a
+  workbench or a machine, hanging lamps), `canyon` (layered rock in three
+  rows and far mesas, an arch, boulders, cactus), `railway` (ballast,
+  sleepers and rails, a steam engine that smokes, a station), `sea` (a
+  ship's deck, mast and sail, crates and barrels, islands and a
+  lighthouse), `street` (the town). Left out: the town.
+- **spots** 1–4: places in one world, 18 apart along x, each with its own
+  landmark. A cast member stands at `spot` (its `x` and `z` are from there);
+  a walk may go to a `spot`.
+- **The reveal grammar.** A camera key with `distance: "reveal"` pulls out
+  and up from the cast to show the place at its scale (`reveal`: how many
+  figure heights the frame shows, default 9); a key with `spot` frames that
+  spot's landmark, and the move into it travels through the world. Close on
+  a character, reveal, then travel to the spot ahead:
+
+```json
+"camera": [{"at": 0, "on": "maya"}, {"at": 2, "distance": "reveal"}, {"at": 4.5, "spot": 1, "distance": "reveal", "travel": 1.8}, {"at": 7, "on": "theo"}]
+```
+
+- **From a kit.** A learned kit's `sets.json` lists `picks`: ready `set`
+  params, one a place type the set uses most, with its time, haze, glows,
+  shafts, dressing and reveal (learned-styles.md). Copy one into each
+  toon-world scene and change only `spots` and `seed`.
+
 Not yet: a back view, sitting, contact actions (hand-offs, pushes), crowds,
-other sets than the town, and the sky by time of day.
+forests, interiors other than the one room, and sets built in 3D software.

@@ -36,6 +36,7 @@ import { importPosts, withOutliers } from "./scoring/library.js";
 import { downloadVideo } from "./scoring/video.js";
 import { kitGaps } from "./learn/index.js";
 import { styleLearnCommand } from "./style_learn.js";
+import { setsLabelInstructions, setsLabelProblems } from "./learn/sets.js";
 
 export const SET_SIZE = Object.freeze({ min: 10, max: 20, usual: 15 });
 // Enough of the channel's posts for its usual views to mean something.
@@ -193,6 +194,11 @@ export async function checkLabels(folder) {
         problems = labelProblems(JSON.parse(await readFile(file, "utf8")), { transcript: existsSync(words) ? JSON.parse(await readFile(words, "utf8")) : null });
       } catch (error) { problems = [`${stem}.breakdown.json is not JSON (${error.message})`]; }
     }
+    // Place labels (src/learn/sets.js) are optional; written, they are checked too.
+    const places = path.join(dir, `${stem}.sets.json`);
+    if (existsSync(places)) {
+      try { problems = [...problems, ...setsLabelProblems(JSON.parse(await readFile(places, "utf8"))).map((problem) => `${stem}.sets.json: ${problem}`)]; } catch (error) { problems = [...problems, `${stem}.sets.json is not JSON (${error.message})`]; }
+    }
     videos.push({ id: stem, status: problems.length ? "refused" : "passed", problems });
   }
   if (!videos.length) throw new Error(`${dir} has no videos to check labels for`);
@@ -232,6 +238,9 @@ function labelsMarkdown(dir, id, waiting) {
     "",
     analysisInstructions(),
     storyStagingInstructions(),
+    "## Places (the sets layer)",
+    "",
+    setsLabelInstructions(),
     "## Then",
     "",
     "```",
@@ -364,6 +373,8 @@ export async function styleFinishLabels(folder, flags = {}, env = process.env, i
   const check = await checkLabels(dir);
   if (check.status !== "passed") throw new Error(`the labels are not ready (launchclip style labels check ${dir}):\n${check.videos.filter((entry) => entry.problems.length).map((entry) => `- ${entry.id}: ${entry.problems.join("; ")}`).join("\n")}`);
   const learned = await learn(dir, { ...flags, only: "script", id, format: flags.format ?? pending.format, layout: flags.layout ?? pending.layout });
+  // Place labels written beside the videos: the sets layer is learned again from them while the media is still here.
+  if ((await readdir(dir)).some((name) => name.endsWith(".sets.json"))) await learn(dir, { ...flags, only: "sets", id });
   const keep = Boolean(flags["keep-media"] || pending.keep_media);
   const measured = { ...set, videos: set.videos.filter((row) => !pending.failed.some((entry) => entry.id === row.id)) };
   await appendFile(path.join(learned.kit, "PROVENANCE.md"), `${sourcesMarkdown(measured, pending.failed, keep)}\nBeats and hook labelled by the agent running the skill (${check.videos.length} breakdowns, checked by launchclip style labels check); the script layer was learned from them on ${new Date().toISOString().slice(0, 10)}.\n`);

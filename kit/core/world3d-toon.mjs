@@ -13,7 +13,7 @@
 // creases, never on the floor, the horizon or the cards, blended in display
 // gamma → thin-lens blur by depth with a fixed gather pattern → the frame.
 
-import {lwInOut, lwCanvas, lwRadialTexture} from './world3d.mjs';
+import {lwInOut, lwCanvas, lwRadialTexture, lwHash} from './world3d.mjs';
 
 /** A walk's share of its way at u (0–1 of its time): speeding up over `ramp` of it, at pace, slowing over the last `ramp` (velocity eases, never jumps). */
 function lwToonEase(u, ramp) {
@@ -124,7 +124,156 @@ function lwToonCard(ctx, ops, scale, x0, y0) {
   ctx.globalAlpha = 1;
 }
 
-/** Build the town, the cards and the passes for one canvas. */
+/** A repeating surface texture drawn from a hash (no noise source, no download): sand, gravel, grass, planks, tile, brick, water. */
+function lwToonTexture(THREE, kind, color) {
+  const S = 256, cv = lwCanvas(S, S), ctx = cv.getContext('2d'), n = parseInt(color.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+  const tone = k => `rgb(${rgb.map(c => Math.round(Math.max(0, Math.min(255, k < 0 ? c * (1 + k) : c + (255 - c) * k)))).join(',')})`;
+  ctx.fillStyle = color; ctx.fillRect(0, 0, S, S);
+  const h = (i, j) => lwHash(i + kind.length * 17, j);
+  if (kind === 'sand' || kind === 'gravel') {
+    const count = kind === 'sand' ? 900 : 1400, big = kind === 'sand' ? 2.2 : 7;
+    for (let i = 0; i < count; i++) {
+      ctx.fillStyle = tone((h(i, 1) - 0.5) * (kind === 'sand' ? 0.4 : 0.75));
+      ctx.beginPath(); ctx.ellipse(h(i, 2) * S, h(i, 3) * S, 0.8 + h(i, 4) * big, 0.6 + h(i, 5) * big * 0.7, h(i, 6) * 3, 0, Math.PI * 2); ctx.fill();
+    }
+    if (kind === 'sand') for (let i = 0; i < 9; i++) { ctx.strokeStyle = tone(-0.1); ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= S; x += 8) ctx.lineTo(x, i * S / 9 + 6 * Math.sin(x / S * Math.PI * 4 + i)); ctx.stroke(); }
+  } else if (kind === 'grass') {
+    for (let i = 0; i < 1600; i++) { const x = h(i, 2) * S, y = h(i, 3) * S; ctx.strokeStyle = tone((h(i, 1) - 0.5) * 0.35); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (h(i, 4) - 0.5) * 5, y - 4 - h(i, 5) * 6); ctx.stroke(); }
+  } else if (kind === 'plank') {
+    for (let r = 0; r < 8; r++) {
+      ctx.fillStyle = tone((h(r, 1) - 0.5) * 0.3); ctx.fillRect(0, r * 32, S, 31);
+      for (let i = 0; i < 14; i++) { ctx.strokeStyle = tone(-0.12); ctx.lineWidth = 1; ctx.beginPath(); const y = r * 32 + 3 + h(r, i) * 26; ctx.moveTo(0, y); ctx.bezierCurveTo(S / 3, y + 2, S * 2 / 3, y - 2, S, y); ctx.stroke(); }
+      ctx.fillStyle = tone(-0.35); ctx.fillRect(0, r * 32 + 30, S, 2); ctx.fillRect(Math.floor(h(r, 3) * S), r * 32, 2, 31);
+    }
+  } else if (kind === 'tile' || kind === 'brick') {
+    const w = kind === 'tile' ? 64 : 64, hh = kind === 'tile' ? 64 : 32;
+    for (let r = 0; r < S / hh; r++) for (let c = -1; c < S / w + 1; c++) {
+      const x = c * w + (kind === 'brick' && r % 2 ? w / 2 : 0);
+      ctx.fillStyle = tone((h(r * 9 + c, 1) - 0.5) * 0.3); ctx.fillRect(x + 2, r * hh + 2, w - 4, hh - 4);
+    }
+    ctx.fillStyle = tone(-0.25);
+    for (let r = 0; r <= S / hh; r++) ctx.fillRect(0, r * hh - 1, S, 3);
+    for (let r = 0; r < S / hh; r++) for (let c = 0; c <= S / w; c++) ctx.fillRect(c * w + (kind === 'brick' && r % 2 ? w / 2 : 0) - 1, r * hh, 3, hh);
+  } else if (kind === 'water') {
+    for (let i = 0; i < 140; i++) { ctx.strokeStyle = tone(h(i, 1) < 0.5 ? 0.25 : -0.15); ctx.lineWidth = 2; const x = h(i, 2) * S, y = h(i, 3) * S, w = 10 + h(i, 4) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w / 2, y - 4, x + w, y); ctx.stroke(); }
+  }
+  // Grit over every surface: the fine wear a hand-made set has.
+  for (let i = 0; i < 700; i++) { ctx.fillStyle = tone((h(i, 11) - 0.5) * 0.5); ctx.fillRect(h(i, 12) * S, h(i, 13) * S, 1 + h(i, 14) * 2, 1 + h(i, 15) * 2); }
+  const map = new THREE.CanvasTexture(cv);
+  // No anisotropic filtering: how much it sharpens is up to the GPU, and both renderers must sample the ground alike.
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+/**
+ * Build a set (toon-sets.mjs) into the scene: ground patches, parts, instanced scatter, glows, shafts and
+ * smoke. Ground and scatter are floors to the ink (no outlines); glows' halos, shafts and smoke are drawn
+ * over the colour pass only. → tick(t): moves the smoke (frame-pure).
+ */
+function lwToonSet(THREE, scene, set, h) {
+  const {add, toon, ramp, flats, decals} = h;
+  const maps = {}, textured = (kind, color, rep) => {
+    const key = kind + color + rep;
+    if (!maps[key]) { const map = lwToonTexture(THREE, kind, color).clone(); map.needsUpdate = true; map.repeat.set(rep[0], rep[1]); maps[key] = new THREE.MeshToonMaterial({color: '#ffffff', map, gradientMap: ramp}); }
+    return maps[key];
+  };
+  const unit = kind => (kind === 'brick' || kind === 'tile' ? 1.8 : kind === 'plank' ? 2.2 : kind === 'water' ? 9 : 2.5);
+  for (const g of set.ground) {
+    const [a, b, c, d] = g.at, w = c - a, dd = d - b, u = unit(g.t);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, dd).rotateX(-Math.PI / 2), textured(g.t, g.c, [w / u, dd / u]));
+    m.position.set((a + c) / 2, g.y || 0, (b + d) / 2); m.receiveShadow = true; scene.add(m); flats.push(m);
+  }
+  const strata = {};
+  const rockGeo = p => {
+    // A box broken into facets and pushed about by a hash, coloured in bands by height (the strata).
+    const g = new THREE.BoxGeometry(1, 1, 1, 5, 6, 4).toNonIndexed(), pos = g.attributes.position, col = [];
+    const seen = new Map(), jitter = (x, y, z) => { const k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; if (!seen.has(k)) seen.set(k, [lwHash(p.seed + x * 13, y * 7 + z) - 0.5, lwHash(p.seed + y * 11, z * 5 + x) - 0.5, lwHash(p.seed + z * 17, x * 3 + y) - 0.5]); return seen.get(k); };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), j = jitter(x, y, z), top = y > 0.49;
+      pos.setXYZ(i, (x + j[0] * 0.16) * (top ? 0.86 : 1), y + j[1] * (top ? 0.04 : 0.1), (z + j[2] * 0.16) * (top ? 0.86 : 1));
+      const band = p.c[Math.floor(((pos.getY(i) + 0.5) * p.s[1] / 1.3 + p.seed * 0.37) % p.c.length + p.c.length) % p.c.length];
+      const n = parseInt(band.slice(1), 16); col.push((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    return g.scale(p.s[0], p.s[1], p.s[2]);
+  };
+  for (const p of set.parts) {
+    let geo, mat = p.t ? textured(p.t, p.c, [Math.max(1, (p.s[0] || 1) / unit(p.t)), Math.max(1, (p.s[1] || 1) / unit(p.t))]) : null;
+    if (p.k === 'box') geo = new THREE.BoxGeometry(...p.s);
+    else if (p.k === 'rock') { geo = rockGeo(p); mat = strata.m || (strata.m = new THREE.MeshToonMaterial({color: '#ffffff', vertexColors: true, gradientMap: ramp})); }
+    else if (p.k === 'cyl') { geo = new THREE.CylinderGeometry(p.s[0], p.s[2], p.axis === 'x' && p.len ? p.len : p.s[1], 18); if (p.axis === 'x') geo.rotateZ(Math.PI / 2); if (p.axis === 'z') geo.rotateX(Math.PI / 2); }
+    else if (p.k === 'cone') { geo = new THREE.ConeGeometry(p.s[0], p.s[1], 18).scale(1, 1, p.s[2] / p.s[0]); if (p.axis === 'x') geo.rotateZ(Math.PI / 2 * Math.sign(p.r || 1)); }
+    else if (p.k === 'ball') geo = new THREE.IcosahedronGeometry(1, 3).scale(p.s[0], p.s[1] ?? p.s[0], p.s[2] ?? p.s[0]);
+    else if (p.k === 'wall' || p.k === 'ceil') {
+      geo = new THREE.PlaneGeometry(p.s[0], p.s[1]);
+      if (p.k === 'ceil') geo.rotateX(Math.PI / 2);
+      mat = p.t ? textured(p.t, p.c, [p.s[0] / unit(p.t), p.s[1] / unit(p.t)]) : toon(p.c);
+    }
+    mat = mat || toon(p.c, p.e ? {emissive: new THREE.Color(p.e), emissiveIntensity: p.ei ?? 0.6} : undefined);
+    const wall = p.k === 'wall' || p.k === 'ceil';
+    const m = add(geo, mat, p.p[0], p.p[1], p.p[2], scene, !wall);
+    if (p.r && p.k !== 'cone') m.rotation.y = p.r * Math.PI / 180;
+    if (p.flat || p.ink === false) flats.push(m);
+  }
+  // Scatter: one instanced mesh a kind, each piece placed, turned, sized and coloured from the hash.
+  for (const sc of set.scatter) {
+    const geo = sc.k === 'row' ? new THREE.BoxGeometry(...sc.s) : sc.k === 'tuft' ? new THREE.ConeGeometry(0.35, 1, 5).translate(0, 0.5, 0) : sc.k === 'pebble' ? new THREE.IcosahedronGeometry(1, 0).scale(1, 0.45, 0.8) : new THREE.BoxGeometry(1, 0.06, 0.7);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshToonMaterial({color: '#ffffff', gradientMap: ramp}), sc.n);
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    for (let i = 0; i < sc.n; i++) {
+      if (sc.k === 'row') { o.position.set(sc.from[0] + sc.step[0] * i, sc.from[1], sc.from[2] + sc.step[2] * i); o.scale.set(1, 1, 1); o.rotation.set(0, 0, 0); }
+      else {
+        const [a, b, cc, d] = sc.area, r = lwHash(sc.seed + i, 7), size = sc.s[0] + (sc.s[1] - sc.s[0]) * r * r;
+        let z = b + (d - b) * lwHash(sc.seed + i, 2);
+        if (sc.avoid && z > sc.avoid[0] && z < sc.avoid[1]) z = lwHash(sc.seed + i, 9) < 0.5 ? sc.avoid[0] - (z - sc.avoid[0]) * 0.5 : sc.avoid[1] + (sc.avoid[1] - z) * 0.5;
+        o.position.set(a + (cc - a) * lwHash(sc.seed + i, 1), sc.y ?? (sc.k === 'pebble' ? size * 0.15 : 0.012), z);
+        o.rotation.set(sc.k === 'tuft' ? (lwHash(i, 4) - 0.5) * 0.5 : 0, lwHash(sc.seed + i, 3) * Math.PI * 2, 0);
+        o.scale.set(size * (sc.k === 'tuft' ? 0.6 : 1), sc.k === 'tuft' ? size * 1.1 : size, size * (sc.k === 'tuft' ? 0.6 : 1));
+      }
+      o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      mesh.setColorAt(i, c.set(sc.c[Math.floor(lwHash(sc.seed + i, 5) * sc.c.length)]));
+    }
+    mesh.receiveShadow = true; mesh.castShadow = sc.k === 'row';
+    scene.add(mesh); flats.push(mesh);
+  }
+  // Glows: a lit bulb, a halo over everything and a warm pool where it falls.
+  const halo = lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.95)'], [0.25, 'rgba(255,255,255,0.4)'], [1, 'rgba(255,255,255,0)']]);
+  for (const gl of set.glows) {
+    const col = new THREE.Color(gl.c);
+    add(new THREE.SphereGeometry(gl.r, 16, 12), toon(gl.c, {emissive: col, emissiveIntensity: 1}), ...gl.p, scene, false);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: halo, color: col, transparent: true, opacity: Math.min(1, 0.55 * gl.i), blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+    sprite.position.set(...gl.p); sprite.scale.setScalar(gl.r * 14 * Math.sqrt(gl.i)); scene.add(sprite); decals.push(sprite);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: halo, color: col, transparent: true, opacity: 0.32 * gl.i, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+    const reach = Math.min(6, 1.5 + gl.p[1] * 0.9); pool.scale.set(reach, 1, reach); pool.position.set(gl.p[0], 0.02, gl.p[2] + 0.3); scene.add(pool); decals.push(pool);
+  }
+  // Shafts: an open cone from p to `to`, brightest at its source and along its axis, never lit or inked.
+  for (const sh of set.shafts) {
+    const a = new THREE.Vector3(...sh.p), b = new THREE.Vector3(...sh.to), len = a.distanceTo(b);
+    const geo = new THREE.CylinderGeometry(sh.r[0], sh.r[1], len, 32, 1, true).translate(0, -len / 2, 0);
+    const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: {color: {value: new THREE.Color(sh.c)}, a: {value: sh.a}},
+      vertexShader: 'varying float along, edge; void main() { along = uv.y; vec3 n = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); edge = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 color; uniform float a; varying float along, edge; void main() { gl_FragColor = vec4(color * a * pow(edge, 1.6) * (0.25 + 0.75 * along), 1.0); }'});
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), b.clone().sub(a).normalize());
+    m.renderOrder = 3; scene.add(m); decals.push(m);
+  }
+  // Smoke: puffs leave the source in turn, rise, drift, grow and thin; where each is is a function of t alone.
+  const puffs = [];
+  for (const sm of set.smoke) for (let i = 0; i < sm.n; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshToonMaterial({color: sm.c, gradientMap: ramp, transparent: true, depthWrite: false}));
+    scene.add(m); decals.push(m); puffs.push({m, sm, i});
+  }
+  return t => {
+    for (const {m, sm, i} of puffs) {
+      const u = ((t * 0.3 + i / sm.n) % 1 + 1) % 1, wob = lwHash(i, 3) - 0.5;
+      m.position.set(sm.p[0] + sm.drift * u + wob * 0.6 * u, sm.p[1] + sm.rise * Math.sqrt(u), sm.p[2] + wob * u);
+      m.scale.setScalar(sm.size * (0.6 + 2.2 * u));
+      m.material.opacity = 0.9 * Math.min(1, u * 8) * (1 - u);
+    }
+  };
+}
+
+/** Build the town (or a set), the cards and the passes for one canvas. */
 function lwToonBuild(THREE, canvas, plan) {
   const W = plan.width, H = plan.height;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
@@ -134,9 +283,10 @@ function lwToonBuild(THREE, canvas, plan) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  const scene = new THREE.Scene(), solids = [], decals = [], cards = [];
+  const scene = new THREE.Scene(), solids = [], decals = [], cards = [], flats = [];
   const top = new THREE.Color(plan.sky[0]), low = new THREE.Color(plan.sky[1]);
-  scene.fog = new THREE.Fog(low, 26, 95);
+  const set = plan.set;
+  scene.fog = set ? new THREE.Fog(set.fog[2], set.fog[0], set.fog[1]) : new THREE.Fog(low, 26, 95);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {top: {value: top}, low: {value: low}},
     vertexShader: 'varying vec3 p; void main() { p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 top, low; varying vec3 p; void main() { gl_FragColor = vec4(mix(low, top, pow(clamp(p.y, 0.0, 1.0), 0.5)), 1.0); }'}));
@@ -147,15 +297,18 @@ function lwToonBuild(THREE, canvas, plan) {
   ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
   const mats = {}, toon = (color, o) => mats[color + (o ? JSON.stringify(o) : '')] || (mats[color + (o ? JSON.stringify(o) : '')] = new THREE.MeshToonMaterial({color, gradientMap: ramp, ...o}));
   const sunDir = new THREE.Vector3(...plan.sun.dir).normalize();
-  const key = new THREE.DirectionalLight(plan.sun.color, 2.6);
+  const key = new THREE.DirectionalLight(plan.sun.color, plan.sun.i ?? 2.6);
   const middle = plan.cast.reduce((v, c) => v.add(new THREE.Vector3(c.x / plan.cast.length, 0, c.z / plan.cast.length)), new THREE.Vector3());
-  key.position.copy(middle).addScaledVector(sunDir, 40);
+  // A set's spots spread along x: its shadow reaches all of them, from their middle, at a finer map.
+  if (set) middle.set(set.centre, 0, 0);
+  const reach = set ? set.reach : 20;
+  key.position.copy(middle).addScaledVector(sunDir, set ? 80 : 40);
   key.target.position.copy(middle);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, {left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90});
+  key.shadow.mapSize.set(set ? 4096 : 2048, set ? 4096 : 2048);
+  Object.assign(key.shadow.camera, {left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: set ? 170 : 90});
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
-  scene.add(key, key.target, new THREE.HemisphereLight(plan.sky[0], plan.ground.grass, 1.15));
+  scene.add(key, key.target, new THREE.HemisphereLight(plan.sky[0], set ? set.bounce : plan.ground.grass, set ? set.ambient : 1.15));
 
   const add = (geo, mat, x, y, z, parent = scene, shadow = true) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true;
@@ -163,44 +316,50 @@ function lwToonBuild(THREE, canvas, plan) {
   };
   const flat = geo => { const g = geo.toNonIndexed(); g.computeVertexNormals(); return g; };
   const plane = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
-  add(plane(400, 400), toon(plan.ground.grass), 0, 0, 0, scene, false);
-  add(plane(80, 5.6), toon(plan.ground.walk), 0, 0.004, -0.6, scene, false);
-  add(plane(80, 3.2), toon(plan.ground.road), 0, 0.006, 3.8, scene, false);
-  for (let x = -38; x < 38; x += 2.4) add(plane(1.2, 0.12), toon('#f4efe2'), x, 0.008, 3.8, scene, false);
-  add(plane(80, 4), toon(plan.ground.walk), 0, 0.004, 7.4, scene, false);
+  let tick = null;
+  if (plan.town) {
+    // The street's road runs the town's length: 80 centred on 0 unless a set stretches it.
+    const road = plan.town.road || [0, 80];
+    add(plane(400, 400), toon(plan.ground.grass), 0, 0, 0, scene, false);
+    add(plane(road[1], 5.6), toon(plan.ground.walk), road[0], 0.004, -0.6, scene, false);
+    add(plane(road[1], 3.2), toon(plan.ground.road), road[0], 0.006, 3.8, scene, false);
+    for (let x = road[0] - road[1] / 2 + 2; x < road[0] + road[1] / 2 - 2; x += 2.4) add(plane(1.2, 0.12), toon('#f4efe2'), x, 0.008, 3.8, scene, false);
+    add(plane(road[1], 4), toon(plan.ground.walk), road[0], 0.004, 7.4, scene, false);
 
-  // Houses: a body, a gable (a three-sided prism), hip (a four-sided pyramid) or flat roof, windows per floor and a door.
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const glass = toon('#6f93b8'), frame = toon('#fbf6ea'), stone = toon('#a79c95');
-  for (const h of plan.town.houses) {
-    const g = new THREE.Group();
-    g.position.set(h.x, 0, h.z); g.rotation.y = h.facing * Math.PI / 180; scene.add(g);
-    add(box(h.w, h.h, h.d), toon(h.wall), 0, h.h / 2, 0, g);
-    if (h.roof === 'gable') add(flat(new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).scale(h.w + 0.3, 0.55 * h.w / 1.5 * 0.7, (h.d + 0.5) / 1.732)), toon(h.top), 0, h.h + 0.5 * 0.55 * h.w / 1.5 * 0.7, 0, g);
-    else if (h.roof === 'hip') add(flat(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale((h.w + 0.4) / Math.SQRT2, 0.35 * h.w, (h.d + 0.4) / Math.SQRT2)), toon(h.top), 0, h.h + 0.175 * h.w, 0, g);
-    else add(box(h.w + 0.2, 0.25, h.d + 0.2), stone, 0, h.h + 0.12, 0, g);
-    const front = h.d / 2 + 0.04, cols = Math.max(2, Math.floor(h.w / 1.3));
-    for (let f = 0; f < h.floors; f++) for (let c = 0; c < cols; c++) {
-      const x = (c - (cols - 1) / 2) * (h.w / cols), y = f === 0 ? 1.45 : 1.25 + f * 1.55;
-      if (f === 0 && c === Math.floor(cols / 2)) continue;
-      add(box(0.74, 0.86, 0.06), frame, x, y, front, g, false);
-      add(box(0.58, 0.7, 0.08), glass, x, y, front + 0.01, g, false);
+    // Houses: a body, a gable (a three-sided prism), hip (a four-sided pyramid) or flat roof, windows per floor and a door.
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    const glass = toon('#6f93b8'), frame = toon('#fbf6ea'), stone = toon('#a79c95');
+    for (const h of plan.town.houses) {
+      const g = new THREE.Group();
+      g.position.set(h.x, 0, h.z); g.rotation.y = h.facing * Math.PI / 180; scene.add(g);
+      add(box(h.w, h.h, h.d), toon(h.wall), 0, h.h / 2, 0, g);
+      if (h.roof === 'gable') add(flat(new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).scale(h.w + 0.3, 0.55 * h.w / 1.5 * 0.7, (h.d + 0.5) / 1.732)), toon(h.top), 0, h.h + 0.5 * 0.55 * h.w / 1.5 * 0.7, 0, g);
+      else if (h.roof === 'hip') add(flat(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale((h.w + 0.4) / Math.SQRT2, 0.35 * h.w, (h.d + 0.4) / Math.SQRT2)), toon(h.top), 0, h.h + 0.175 * h.w, 0, g);
+      else add(box(h.w + 0.2, 0.25, h.d + 0.2), stone, 0, h.h + 0.12, 0, g);
+      const front = h.d / 2 + 0.04, cols = Math.max(2, Math.floor(h.w / 1.3));
+      for (let f = 0; f < h.floors; f++) for (let c = 0; c < cols; c++) {
+        const x = (c - (cols - 1) / 2) * (h.w / cols), y = f === 0 ? 1.45 : 1.25 + f * 1.55;
+        if (f === 0 && c === Math.floor(cols / 2)) continue;
+        add(box(0.74, 0.86, 0.06), frame, x, y, front, g, false);
+        add(box(0.58, 0.7, 0.08), glass, x, y, front + 0.01, g, false);
+      }
+      add(box(0.8, 1.45, 0.1), toon(h.door), (Math.floor(cols / 2) - (cols - 1) / 2) * (h.w / cols), 0.72, front, g, false);
     }
-    add(box(0.8, 1.45, 0.1), toon(h.door), (Math.floor(cols / 2) - (cols - 1) / 2) * (h.w / cols), 0.72, front, g, false);
+    const bark = toon('#8a5a3c');
+    for (const tr of plan.town.trees) {
+      add(new THREE.CylinderGeometry(0.11, 0.16, tr.h * 0.5, 8), bark, tr.x, tr.h * 0.25, tr.z);
+      const leaf = toon(tr.leaf), r = tr.h * 0.3;
+      add(new THREE.IcosahedronGeometry(r, 3), leaf, tr.x, tr.h * 0.62, tr.z);
+      add(new THREE.IcosahedronGeometry(r * 0.75, 3), leaf, tr.x + r * 0.6, tr.h * 0.52, tr.z + r * 0.2);
+      add(new THREE.IcosahedronGeometry(r * 0.7, 3), leaf, tr.x - r * 0.55, tr.h * 0.55, tr.z - r * 0.2);
+    }
+    for (const b of plan.town.bushes) add(new THREE.IcosahedronGeometry(b.r, 3).scale(1.3, 0.8, 1), toon(b.leaf), b.x, b.r * 0.6, b.z);
+    const pole = toon('#4b5563'), bulb = toon('#fff4d0', {emissive: new THREE.Color('#fff4d0'), emissiveIntensity: 0.4});
+    for (const l of plan.town.lamps) { add(new THREE.CylinderGeometry(0.05, 0.07, 3, 8), pole, l.x, 1.5, l.z); add(new THREE.SphereGeometry(0.17, 16, 12), bulb, l.x, 3.1, l.z); }
+    const cloud = toon('#ffffff', {fog: false});
+    for (const c of plan.town.clouds) for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(c.s * (1 - 0.18 * Math.abs(i - 1.5)), 3).scale(1, 0.7, 0.8), cloud, c.x + (i - 1.5) * c.s * 0.9, c.y + (i % 2) * c.s * 0.25, c.z, scene, false);
   }
-  const bark = toon('#8a5a3c');
-  for (const tr of plan.town.trees) {
-    add(new THREE.CylinderGeometry(0.11, 0.16, tr.h * 0.5, 8), bark, tr.x, tr.h * 0.25, tr.z);
-    const leaf = toon(tr.leaf), r = tr.h * 0.3;
-    add(new THREE.IcosahedronGeometry(r, 3), leaf, tr.x, tr.h * 0.62, tr.z);
-    add(new THREE.IcosahedronGeometry(r * 0.75, 3), leaf, tr.x + r * 0.6, tr.h * 0.52, tr.z + r * 0.2);
-    add(new THREE.IcosahedronGeometry(r * 0.7, 3), leaf, tr.x - r * 0.55, tr.h * 0.55, tr.z - r * 0.2);
-  }
-  for (const b of plan.town.bushes) add(new THREE.IcosahedronGeometry(b.r, 3).scale(1.3, 0.8, 1), toon(b.leaf), b.x, b.r * 0.6, b.z);
-  const pole = toon('#4b5563'), bulb = toon('#fff4d0', {emissive: new THREE.Color('#fff4d0'), emissiveIntensity: 0.4});
-  for (const l of plan.town.lamps) { add(new THREE.CylinderGeometry(0.05, 0.07, 3, 8), pole, l.x, 1.5, l.z); add(new THREE.SphereGeometry(0.17, 16, 12), bulb, l.x, 3.1, l.z); }
-  const cloud = toon('#ffffff', {fog: false});
-  for (const c of plan.town.clouds) for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(c.s * (1 - 0.18 * Math.abs(i - 1.5)), 3).scale(1, 0.7, 0.8), cloud, c.x + (i - 1.5) * c.s * 0.9, c.y + (i % 2) * c.s * 0.25, c.z, scene, false);
+  if (set) tick = lwToonSet(THREE, scene, set, {add, toon, ramp, flats, decals});
 
   // Shadows, in a cool shade: a contact pool under the feet, and each card's own silhouette cast by the sun across the
   // ground away from it, softening with distance from the feet (a decal laid each frame, so it walks and turns with the card).
@@ -260,6 +419,10 @@ function lwToonBuild(THREE, canvas, plan) {
   const surface = new THREE.ShaderMaterial({
     vertexShader: 'varying vec3 n, wn; varying float y; void main() { vec4 w = modelMatrix * vec4(position, 1.0); y = w.y; n = normalize(normalMatrix * normal); wn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: 'varying vec3 n, wn; varying float y; void main() { gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, y < 0.03 && wn.y > 0.9 ? 0.5 : 1.0); }'});
+  // Ground and scatter are floors to the ink (alpha 0.5), instanced or not.
+  const floor = new THREE.ShaderMaterial({
+    vertexShader: 'void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\n m = m * instanceMatrix;\n#endif\n gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.0); }',
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.5, 1.0, 0.5, 0.5); }'});
   const flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), screen = new THREE.Scene();
   quad.frustumCulled = false; screen.add(quad);
   const lens = Math.min(W, H) / 1080;
@@ -272,8 +435,8 @@ function lwToonBuild(THREE, canvas, plan) {
     vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: common + body});
   const inkHex = parseInt(plan.ink.slice(1), 16);
   // Ink: the near side of a depth jump (inverse depth is linear across a plane, so slopes never ink) and creases between solids.
-  const inkPass = pass({nrm: normals.texture, width: 2.1 * lens, ink: new THREE.Vector3((inkHex >> 16 & 255) / 255, (inkHex >> 8 & 255) / 255, (inkHex & 255) / 255)}, `
-    uniform sampler2D nrm; uniform float width; uniform vec3 ink;
+  const inkPass = pass({fade: new THREE.Vector2(...(set ? set.fog : [1e5, 1e6])), nrm: normals.texture, width: 2.1 * lens, ink: new THREE.Vector3((inkHex >> 16 & 255) / 255, (inkHex >> 8 & 255) / 255, (inkHex & 255) / 255)}, `
+    uniform sampler2D nrm; uniform float width; uniform vec3 ink; uniform vec2 fade;
     void main() {
       vec3 c = enc(texture2D(map, u).rgb); vec4 n0 = texture2D(nrm, u); float a = 0.0;
       if (n0.a > 0.75) {
@@ -288,6 +451,8 @@ function lwToonBuild(THREE, canvas, plan) {
           if (nb.a > 0.75) a = max(a, smoothstep(0.8, 0.55, dot(nc, nb.xyz * 2.0 - 1.0)));
         }
       }
+      // Ink thins into a set's haze as the colour does, so far rock never draws lines across the fog.
+      if (n0.a > 0.75) a *= 1.0 - smoothstep(fade.x, fade.y, lin(texture2D(dep, u).r));
       gl_FragColor = vec4(dec(mix(c, ink, a * 0.9)), 1.0);
     }`);
   // Thin-lens blur: a circle of confusion from depth, gathered over a fixed golden-angle pattern (no noise); a sharp
@@ -309,7 +474,7 @@ function lwToonBuild(THREE, canvas, plan) {
       c *= 1.0 - 0.16 * smoothstep(0.55, 1.15, length((u - 0.5) * vec2(1.0, aspect) * 1.6));
       gl_FragColor = vec4(enc(c) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
     }`);
-  return {renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens, slope, away: [away[0] / aw, away[1] / aw]};
+  return {tick, flats, floor, renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens, slope, away: [away[0] / aw, away[1] / aw]};
 }
 
 /** Paint the toon world at absolute time t. */
@@ -325,6 +490,7 @@ function lwToonPaint(THREE, canvas, plan, t) {
   }
   const {renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir} = state;
   const view = lwToonCamera(plan, t);
+  if (state.tick) state.tick(t);
   camera.position.set(...view.pos); camera.fov = view.fov; camera.updateProjectionMatrix(); camera.lookAt(...view.look); camera.updateMatrixWorld();
   dome.position.copy(camera.position);
   const e = camera.matrixWorld.elements, side = Math.max(-1, Math.min(1, (sunDir.x * e[0] + sunDir.z * e[2]) / Math.max(1e-3, Math.hypot(sunDir.x, sunDir.z))));
@@ -348,14 +514,16 @@ function lwToonPaint(THREE, canvas, plan, t) {
   renderer.setClearColor(0x000000, 1);
   renderer.setRenderTarget(shot); renderer.render(scene, camera);
   // Normals and the surface kind (1 solid, 0.5 floor, 0 card or sky): the ink reads both.
-  const kept = solids.map(m => m.material);
+  const kept = solids.map(m => m.material), keptFlat = state.flats.map(m => m.material);
   for (const m of solids) m.material = surface;
+  for (const m of state.flats) m.material = state.floor;
   for (const {views} of cards) for (const mesh of Object.values(views)) mesh.material = mesh.userData.ink;
   for (const d of decals) d.visible = false;
   dome.visible = false;
   renderer.setClearColor(new THREE.Color(0.5, 0.5, 1), 0);
   renderer.setRenderTarget(normals); renderer.render(scene, camera);
   solids.forEach((m, i) => { m.material = kept[i]; });
+  state.flats.forEach((m, i) => { m.material = keptFlat[i]; });
   for (const {views} of cards) for (const mesh of Object.values(views)) mesh.material = mesh.userData.lit;
   for (const d of decals) d.visible = true;
   dome.visible = true;
@@ -366,4 +534,4 @@ function lwToonPaint(THREE, canvas, plan, t) {
   draw(blurPass, inked.texture, null);
 }
 
-export {lwToonEase, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonBuild, lwToonPaint};
+export {lwToonEase, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint};
