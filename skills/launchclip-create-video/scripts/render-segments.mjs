@@ -13,6 +13,7 @@ import { ambientField, blobStateAt } from "./ambient.mjs";
 import { backgroundPlan } from "./backgrounds.mjs";
 import { storyHasPlate } from "./plates.mjs";
 import { resolveModule } from "./modules.mjs";
+import { kitModuleOf } from "./kit-modules.mjs";
 import { sha256Hex } from "./sha256.mjs";
 import { storyBase } from "./story.mjs";
 import { sceneWindows } from "./transitions.mjs";
@@ -160,8 +161,8 @@ export function sceneModels(story) {
   const models = new Map();
   for (const entry of sceneWindows(story).scenes) {
     const scene = entry.scene;
-    if (scene.module === "custom") {
-      models.set(entry.id, { id: scene.id, module: "custom", start: scene.start, end: entry.renderEnd, hidesCaptions: Boolean(scene.params?.hidesCaptions) });
+    if (scene.module === "custom" || kitModuleOf(story, scene)) {
+      models.set(entry.id, { id: scene.id, module: scene.module, start: scene.start, end: entry.renderEnd, hidesCaptions: Boolean(scene.params?.hidesCaptions) });
       continue;
     }
     try { models.set(entry.id, resolveModule(scene, story, { end: entry.renderEnd })); }
