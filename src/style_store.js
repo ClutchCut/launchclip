@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STYLE_SCHEMA, STYLE_V2_SCHEMA, upgradeV1Pack, upgradeV2Pack, validateStylePack } from "@launchclip/core/style.mjs";
 import { pinnedHome } from "./state_dirs.js";
+import { COMMUNITY_DIR, formatsDir } from "./format_card.js";
 
 export const STYLE_PACK_SCHEMA_VERSION = "launchclip.style-pack.v1";
 export const STYLE_PACK_V2_SCHEMA = STYLE_SCHEMA;
@@ -235,13 +236,17 @@ export async function loadStyleV2(location, { source = "path" } = {}) {
   const validation = validateStylePack(pack);
   if (!validation.ok) throw new Error(`Style pack ${file} is invalid:\n- ${validation.errors.join("\n- ")}`);
   warnings.push(...validation.warnings);
+  // A pack's own .cube (a learned kit's grade-<class>.cube) is read beside the pack, wherever the story is.
+  const cube = pack?.grade?.cube;
+  if (typeof cube === "string" && !path.isAbsolute(cube) && existsSync(path.join(dir, cube))) pack = { ...pack, grade: { ...pack.grade, cube: path.join(dir, cube) } };
   return { name: pack.name, file, dir, pack, source, upgraded, warnings };
 }
 
 /**
  * Resolve a story's style request: a path ("./x/style.json", a directory),
  * else a name looked up in <project>/.launchclip/styles, then
- * ~/.launchclip/styles, then the built-in starters (kit/styles).
+ * ~/.launchclip/styles, then a learned kit's template (~/.launchclip/formats/<name>,
+ * then kit/community/<name>), then the built-in starters (kit/styles).
  * options: {projectDir, home, root (project style root override)}.
  */
 export async function resolveStyleV2(request, options = {}) {
@@ -251,12 +256,21 @@ export async function resolveStyleV2(request, options = {}) {
   const looksLikePath = path.isAbsolute(value) || value.startsWith(".") || value.includes("/") || value.includes(path.win32.sep) || value.endsWith(".json");
   if (looksLikePath) return loadStyleV2(path.resolve(projectDir, value), { source: "path" });
   validateStyleName(value);
+  // A learned kit (docs/LEARNED_STYLES_RFC.md §6.1) is a style by its name: its template/ holds the pack. Project, the person's own, community, built-in.
+  const kits = options.home ? path.join(path.resolve(options.home), "formats") : formatsDir();
   const candidates = [
     [path.join(options.root ? path.resolve(options.root) : path.join(projectDir, ".launchclip", "styles"), value), "project"],
     [path.join(homeStyleRoot(options), value), "home"],
+    [path.join(kits, value, "template"), "home"],
+    [path.join(COMMUNITY_DIR, value, "template"), "community"],
     [path.join(BUILTIN_STYLE_ROOT, `${value}.json`), "builtin"]
   ];
-  for (const [candidate, source] of candidates) if (existsSync(candidate)) return loadStyleV2(candidate, { source });
+  for (const [candidate, source] of candidates) {
+    // A kit copied into a project keeps its template/ folder.
+    const kitTemplate = path.join(candidate, "template", "style.json");
+    if (existsSync(candidate) && !existsSync(path.join(candidate, "style.json")) && existsSync(kitTemplate)) return loadStyleV2(path.dirname(kitTemplate), { source });
+    if (existsSync(candidate)) return loadStyleV2(candidate, { source });
+  }
   const builtins = (await listBuiltinStyles()).map((entry) => entry.name).join(", ");
   throw new Error(`Style pack "${value}" was not found in ${candidates.slice(0, 2).map(([candidate]) => path.dirname(candidate)).join(" or ")}, and is not a built-in style (${builtins})`);
 }

@@ -180,8 +180,8 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const now = adapters.now ?? (() => performance.now());
   const clock = adapters.clock ?? (() => new Date().toISOString());
   if (!String(prompt ?? "").trim()) throw new Error("launchclip make needs a prompt: launchclip make \"A 30-second launch video for …\" [--assets ./assets]");
-  // A copied format card ("(format card: <id>)") or a named format ("in the Case study format") pins settings the flags leave unset (src/format_card.js).
-  const pinned = promptSettings(String(prompt).trim(), { env });
+  // A copied format card ("(format card: <id>)"), a learned kit named by --style, or a named format ("in the Case study format") pins settings the flags leave unset (src/format_card.js).
+  const pinned = promptSettings(String(prompt).trim(), { env, style: options.style });
   for (const [key, value] of Object.entries(pinned.settings)) if (options[key] == null) options = { ...options, [key]: value };
   const text = pinned.text;
   const cwd = path.resolve(options.cwd ?? process.cwd());
