@@ -163,6 +163,11 @@ export async function runCli(argv, io = {}) {
       result = await runSkillsCommand(skillsInvocation.action, skillsInvocation.name, flags, skillOptions);
     } else if (command === "style") {
       result = await runStyleCommand(styleInvocation.action, styleInvocation.name, flags, styleInvocation.names);
+      // --make hands the top kit (or the brand's) to make, after the ranking is shown.
+      if (styleInvocation.action === "discover" && flags.make && result.kits?.length) {
+        stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        return runCli(["make", String(flags.make), "--style", result.recommendation?.id ?? result.top], io);
+      }
     } else if (command === "profile") {
       const { runProfileCommand } = await import("./profile_cli.js");
       result = await runProfileCommand(profileInvocation.action, profileInvocation.target, flags, productionAdapters.profile ?? {});
@@ -897,6 +902,7 @@ async function runStyleCommand(action, name, flags, names = []) {
   if (action === "calibrate") return (await import("./style_calibrate.js")).calibrateCommand(flags);
   if (action === "learn") return (await import("./style_learn.js")).styleLearnCommand(required(name, "folder of videos"), flags);
   if (action === "gap") return (await import("./style_gap.js")).styleGapCommand(required(name, "project path"), flags);
+  if (action === "discover") return (await import("./style_discover.js")).styleDiscoverCommand(required(name, "niche"), flags);
   if (action === "compare") {
     const { compareStyleCommand } = await import("./style_compare.js");
     return compareStyleCommand(required(name, "style name or path"), flags, { root });
@@ -948,8 +954,8 @@ function parseCastInvocation(action, rest) {
 }
 
 function parseStyleInvocation(action, rest) {
-  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance, calibrate, learn or gap");
-  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate", "learn", "gap"]).has(action)) throw new Error(`Unknown style action: ${action}`);
+  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance, calibrate, learn, gap or discover");
+  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate", "learn", "gap", "discover"]).has(action)) throw new Error(`Unknown style action: ${action}`);
   const takesName = action !== "list" && action !== "generate" && action !== "calibrate";
   // distance takes every leading style: launchclip style distance a b c
   const leading = rest.findIndex((token) => token.startsWith("--"));
