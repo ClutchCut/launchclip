@@ -74,6 +74,7 @@ const SHARED_REFERENCES = [
   'research.md',
   'sfx-library.md',
   'shorts-delivery.md',
+  'shot-measures.md',
   'storyboard-first.md',
   'toon-world.md',
   'workflow.md'

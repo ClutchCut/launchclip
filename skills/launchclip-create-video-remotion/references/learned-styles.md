@@ -60,6 +60,8 @@ not argue with a range a measure marked unreliable read (measure-calibration.md)
   against the story's style, on the live page). Render once on approval, then
   `launchclip style check <project> --against <id>`.
 
+Shot mix, runs of one shot type, cut lead-in and spoken figures on screen: [shot-measures.md](shot-measures.md).
+
 A kit with no hand-held float (`drift: "none"`) renders with none: the
 modules' hold drift stops too, unless a scene asks for it
 (`ambient: {drift: true}`).
