@@ -9,8 +9,15 @@
 //   rankSet(rows, count)             → the `count` posts furthest above their channel's usual views
 //   fetchSet(rows, dir, io)          → {fetched, kept, failed}: resumes, and backs off on 429
 //   routeOf(layout, env)             → "code" | "ugc" | "talking-head"
-//   prepareSet(dir, client, io)      → {breakdowns, of, notes}: each video's transcript and checked breakdown
+//   prepareSet(dir, client, io)      → {breakdowns, of, notes, waiting}: each video's transcript and checked breakdown
+//   checkLabels(dir)                 → {status, videos}: the agent's breakdowns checked as `reference add` checks a model's
 //   styleLearnFromLink(link, flags, env, io)
+//   styleFinishLabels(dir, flags, env, io): the script layer learned again from the agent's labels
+//
+// With no model (or --labels agent) the subscription agent running the skill
+// labels each video's beats and hook: --from stops after the other layers with
+// labels-needed.md in the set's folder, and `style learn <set> --only script`
+// finishes the kit once `style labels check <set>` passes.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -19,7 +26,8 @@ import path from "node:path";
 import { REFERENCE_VIDEO } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
 import { formatNames, formatsDir } from "./format_card.js";
-import { breakDown, videoInfo } from "./reference.js";
+import { analysisInstructions, breakDown, breakdownProblems, videoInfo } from "./reference.js";
+import { normalizeRecordingTranscript } from "./recording_edit.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { listPosts } from "./scoring/discover.js";
 import { importPosts, withOutliers } from "./scoring/library.js";
@@ -30,6 +38,9 @@ export const SET_SIZE = Object.freeze({ min: 10, max: 20, usual: 15 });
 // Enough of the channel's posts for its usual views to mean something.
 const LISTED = 60;
 const SET_FILE = "set.json";
+const LABELS_FILE = "labels-needed.md";
+// A breakdown field sharing this many of the transcript's words in a row copies it.
+const COPIED_WORDS = 8;
 // Layouts with a person on camera: a generated presenter (UGC) when a key is there, else the person films it.
 const PERSON_LAYOUTS = new Set(["talking-head", "talking-head-edit", "plain-yap", "podcast-clip", "reaction", "screen-camera"]);
 const RATE_LIMITED = /\b429\b|too many requests/i;
@@ -108,8 +119,8 @@ async function modelFor(flags, env) {
  * makes it), whose beats and hook kind the script layer reads. Both stay in the
  * set's folder, which is deleted after learning. → {breakdowns, of, notes}
  */
-export async function prepareSet(dir, client, { transcribe, breakDown: breakdown = breakDown } = {}) {
-  const notes = [];
+export async function prepareSet(dir, client, { transcribe, breakDown: breakdown = breakDown, agent = false } = {}) {
+  const notes = [], waiting = [];
   const videos = (await readdir(dir)).filter((name) => REFERENCE_VIDEO.test(name)).sort();
   let breakdowns = 0;
   for (const name of videos) {
@@ -122,14 +133,83 @@ export async function prepareSet(dir, client, { transcribe, breakDown: breakdown
         await writeFile(words, JSON.stringify(transcript));
       } catch (error) { notes.push(`${stem}: no transcript, local transcription failed (${String(error.message).split("\n")[0]})`); }
     }
-    if (existsSync(labels)) { breakdowns += 1; continue; }
-    if (!client) continue;
+    const had = existsSync(labels) ? JSON.parse(await readFile(labels, "utf8")) : null;
+    if (had && !breakdownProblems(had).length) { breakdowns += 1; continue; }
+    if (!client && !agent) continue;
     try {
-      const done = await breakdown(video, { dir: path.join(dir, ".breakdowns"), client, adapters: { transcribe: async () => transcript ?? { segments: [] } } });
-      if (done.status === "ready") { await writeFile(labels, JSON.stringify(done.doc)); breakdowns += 1; } else notes.push(`${stem}: breakdown not usable (${done.problems[0]})`);
+      // Without a client breakDown leaves the analysis empty, with its frame strips beside it, for the agent.
+      const done = await breakdown(video, { dir: path.join(dir, ".breakdowns"), client: agent ? null : client, adapters: { transcribe: async () => transcript ?? { segments: [] } } });
+      if (done.status === "ready") { await writeFile(labels, JSON.stringify(done.doc)); breakdowns += 1; } else if (agent) {
+        // A file the agent has started on is theirs: only a missing one gets the empty breakdown.
+        if (!had) await writeFile(labels, `${JSON.stringify(done.doc, null, 2)}\n`);
+        waiting.push({ id: stem, breakdown: labels, transcript: words, strips: ["hook.jpg", "sheet.jpg"].map((name) => path.join(done.folder, name)), duration: done.doc.measured?.duration_seconds ?? null });
+      } else notes.push(`${stem}: breakdown not usable (${done.problems[0]})`);
     } catch (error) { notes.push(`${stem}: no breakdown (${String(error.message).split("\n")[0]})`); }
   }
-  return { breakdowns, of: videos.length, notes };
+  return { breakdowns, of: videos.length, notes, waiting };
+}
+
+const wordsOf = (value) => String(value).toLowerCase().match(/[a-z0-9']+/g) ?? [];
+// Every string in an analysis, with its path.
+const strings = (value, at) => (typeof value === "string" ? [[at, value]] : value && typeof value === "object" ? Object.entries(value).flatMap(([key, item]) => strings(item, `${at}.${key}`)) : []);
+
+/** One breakdown's problems: the schema `reference check` uses, beats inside the video, and no run of COPIED_WORDS transcript words. */
+export function labelProblems(doc, { duration = null, transcript = null } = {}) {
+  const problems = breakdownProblems(doc);
+  const length = Number(duration ?? doc?.measured?.duration_seconds);
+  if (!(length > 0)) problems.push("no duration: measured.duration_seconds is missing");
+  for (const [index, beat] of (Array.isArray(doc?.analysis?.script?.beats) ? doc.analysis.script.beats : []).entries()) {
+    if (!Number.isFinite(beat?.start) || beat.start < 0 || (length > 0 && beat.start >= length)) problems.push(`analysis.script.beats[${index}] (${beat?.role ?? "no role"}) starts at ${beat?.start} s, outside the video (0 to ${length > 0 ? length : "?"} s)`);
+  }
+  const said = wordsOf(transcript ? normalizeRecordingTranscript(transcript).map((entry) => entry.word).join(" ") : "");
+  const runs = new Set(said.slice(COPIED_WORDS - 1).map((_, i) => said.slice(i, i + COPIED_WORDS).join(" ")));
+  for (const [at, value] of strings(doc?.analysis, "analysis")) {
+    const words = wordsOf(value);
+    if (words.slice(COPIED_WORDS - 1).some((_, i) => runs.has(words.slice(i, i + COPIED_WORDS).join(" ")))) problems.push(`${at} copies ${COPIED_WORDS} or more of the transcript's words in a row: say what it does in your own words`);
+  }
+  return problems;
+}
+
+/** launchclip style labels check <set>: each video's <id>.breakdown.json checked → {status: "passed" | "refused", videos: [{id, status, problems}]} */
+export async function checkLabels(folder) {
+  const dir = path.resolve(String(folder ?? ""));
+  if (!existsSync(dir)) throw new Error("usage: launchclip style labels check <set folder>");
+  const videos = [];
+  for (const name of (await readdir(dir)).filter((entry) => REFERENCE_VIDEO.test(entry)).sort()) {
+    const stem = name.replace(/\.[^.]+$/, ""), file = path.join(dir, `${stem}.breakdown.json`), words = path.join(dir, `${stem}.json`);
+    let problems;
+    if (!existsSync(file)) problems = [`${stem}.breakdown.json is missing`];
+    else {
+      try {
+        problems = labelProblems(JSON.parse(await readFile(file, "utf8")), { transcript: existsSync(words) ? JSON.parse(await readFile(words, "utf8")) : null });
+      } catch (error) { problems = [`${stem}.breakdown.json is not JSON (${error.message})`]; }
+    }
+    videos.push({ id: stem, status: problems.length ? "refused" : "passed", problems });
+  }
+  if (!videos.length) throw new Error(`${dir} has no videos to check labels for`);
+  return { stage: "style", action: "labels-check", status: videos.every((entry) => entry.status === "passed") ? "passed" : "refused", dir, videos };
+}
+
+function labelsMarkdown(dir, id, waiting) {
+  return [
+    `# Labels needed for ${id}`,
+    "",
+    `${waiting.length} video${waiting.length === 1 ? "" : "s"} need their beats and hook labelled before the script layer is learned. No model key is needed: the agent running the skill labels them (the learned-styles reference, "Labelling a set").`,
+    "",
+    "For each video, read its transcript and frame strips, then fill in `analysis` in its breakdown file (the rest of the file stays as it is). Beat starts are seconds inside the video. Say what each part does, never its words: a field with " + COPIED_WORDS + " or more of the transcript's words in a row is refused, so write `hook.spoken.line` as a short pattern, not the line.",
+    "",
+    ...waiting.flatMap((entry) => [`## ${entry.id}`, "", `- duration: ${entry.duration ?? "?"} s`, `- transcript: ${entry.transcript}`, `- frame strips: ${entry.strips.join(", ")}`, `- write: ${entry.breakdown} → "analysis"`, ""]),
+    "## The fields of `analysis`",
+    "",
+    analysisInstructions(),
+    "## Then",
+    "",
+    "```",
+    `launchclip style labels check ${dir}`,
+    `launchclip style learn ${dir} --only script --id ${id}`,
+    "```",
+    ""
+  ].join("\n");
 }
 
 function sourcesMarkdown(set, failed, keepMedia) {
@@ -164,10 +244,14 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
   if (!formatNames().some((entry) => entry.id === flags.format)) throw new Error(`style learn --from needs --format <id> (the channel's format): ${formatNames().map((entry) => entry.id).join(", ")}`);
   if (!editingStyles().some((entry) => entry.id === flags.layout)) throw new Error(`style learn --from needs --layout <id> (the channel's editing style; it picks the route for --make): ${editingStyles().map((entry) => entry.id).join(", ")}`);
   const log = io.log ?? ((line) => process.stderr.write(`${line}\n`));
-  // Said before a long fetch and learn: without a model the beats go unlabelled and --make fails at its first stage.
+  // Said before a long fetch and learn: without a model the agent labels the beats (the default), or with --labels model they go unlabelled and --make fails at its first stage.
   const model = await (io.model ?? (() => modelFor(flags, env)))();
+  const labels = flags.labels ?? (model.client ? "model" : "agent");
+  if (!["agent", "model"].includes(labels)) throw new Error("--labels must be agent (the agent running the skill labels the beats) or model (a model key does)");
+  const agent = labels === "agent";
   const makes = flags.make && routeOf(flags.layout, env) === "code";
-  if (!model.client) log(`warning: no model for the breakdowns${makes ? " or --make" : ""} (${model.why}). The kit is still learned, with its beats and hook marked unreliable${makes ? "; --make will fail after learning" : ""}.`);
+  if (agent) log(`labels: the agent running the skill labels each video's beats and hook; this stops at ${LABELS_FILE} in the set's folder${flags.make ? ", and --make is left to the agent (--style <id>)" : ""}.`);
+  else if (!model.client) log(`warning: no model for the breakdowns${makes ? " or --make" : ""} (${model.why}). The kit is still learned, with its beats and hook marked unreliable${makes ? "; --make will fail after learning" : ""}.`);
   // 1. The link's channel; a video's link resolves to the channel that posted it.
   let channel = channelOf(link);
   if (!channel) {
@@ -193,12 +277,19 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
   const fetched = await fetchSet(set.videos, dir, { log, ...(io.download ? { download: io.download } : {}), ...(io.sleep ? { sleep: io.sleep } : {}), ...(io.gap !== undefined ? { gap: io.gap } : {}), ...(io.delay !== undefined ? { delay: io.delay } : {}) });
   if (!fetched.fetched.length && !fetched.kept.length) throw new Error(`none of the ${set.videos.length} videos could be fetched: ${fetched.failed[0]?.error ?? ""}`);
   // 3. Each video's words and beats, then the kit learned exactly as `style learn <folder>` does, then where each video came from.
-  const prepared = await prepareSet(dir, model.client, { ...(io.transcribe ? { transcribe: io.transcribe } : {}), ...(io.breakDown ? { breakDown: io.breakDown } : {}) });
+  const prepared = await prepareSet(dir, model.client, { agent, ...(io.transcribe ? { transcribe: io.transcribe } : {}), ...(io.breakDown ? { breakDown: io.breakDown } : {}) });
   for (const note of prepared.notes) log(note);
   const learnFlags = { ...flags, id, rights: flags.rights ?? "public-statistics" };
-  delete learnFlags.from; delete learnFlags.make; delete learnFlags.count; delete learnFlags["keep-media"]; delete learnFlags.model;
+  delete learnFlags.from; delete learnFlags.make; delete learnFlags.count; delete learnFlags["keep-media"]; delete learnFlags.model; delete learnFlags.labels;
   const learned = await (io.learn ?? ((folder, options) => styleLearnCommand(folder, options, env)))(dir, learnFlags);
   const measured = { ...set, videos: set.videos.filter((row) => !fetched.failed.some((entry) => entry.id === row.id)) };
+  if (prepared.waiting.length) {
+    // Stopped for the agent's labels: the media stays for them, and the finish step reads what was asked for from set.json.
+    await writeFile(path.join(dir, LABELS_FILE), labelsMarkdown(dir, id, prepared.waiting));
+    await writeFile(file, `${JSON.stringify({ ...set, labels: { status: "waiting", id, format: flags.format, layout: flags.layout, failed: fetched.failed, keep_media: Boolean(flags["keep-media"]), ...(flags.make ? { make: String(flags.make) } : {}) } }, null, 2)}\n`);
+    return { ...learned, status: "waiting-for-labels", labels: path.join(dir, LABELS_FILE), beats: { status: "waiting", breakdowns: prepared.breakdowns, of: prepared.of }, ...(prepared.notes.length ? { prepare_notes: prepared.notes } : {}), from: { link, ...channel, videos: measured.videos.length, failed: fetched.failed, media: dir },
+      next: [`launchclip style labels check ${dir}`, `launchclip style learn ${dir} --only script --id ${id}`] };
+  }
   await appendFile(path.join(learned.kit, "PROVENANCE.md"), sourcesMarkdown(measured, fetched.failed, Boolean(flags["keep-media"])));
   // Media goes only once the kit is on disk: a failed learn keeps it for the re-run.
   if (!flags["keep-media"]) await rm(dir, { recursive: true, force: true });
@@ -206,6 +297,7 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
     : { status: prepared.breakdowns ? "partial" : "unreliable", breakdowns: prepared.breakdowns, of: prepared.of, reason: model.client ? prepared.notes.filter((note) => /breakdown/.test(note)).join("; ") : `no model for the breakdowns: ${model.why}` };
   const result = { ...learned, beats, ...(prepared.notes.length ? { prepare_notes: prepared.notes } : {}), from: { link, ...channel, videos: measured.videos.length, failed: fetched.failed, media: flags["keep-media"] ? dir : "deleted" } };
   if (!flags.make) return result;
+  if (agent) return { ...result, make: makeByAgent(id) };
   // 5. The video: the route follows the kit's layout.
   const card = JSON.parse(await readFile(path.join(learned.kit, "card.json"), "utf8"));
   const route = routeOf(card.layout, env);
@@ -219,4 +311,29 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
   // The command fails with make (the CLI exits 1 on status "make-failed"); the kit stays.
   if (status !== 0) return { ...result, status: "make-failed", make: { route, topic: String(flags.make), exit: status, message: `launchclip make failed (exit ${status}${model.client ? "" : `: ${model.why}`}). The kit is kept in ${learned.kit}: make it again with launchclip make "${flags.make}" --style ${id}` } };
   return { ...result, make: { route, topic: String(flags.make), exit: status } };
+}
+
+const makeByAgent = (id) => ({ route: "agent", status: "not-run", message: `On the skill path the agent makes the video: launchclip-create-video with the kit as the style (--style ${id}). A model key lets launchclip make do it alone.` });
+
+/**
+ * launchclip style learn <set> --only script --id <id> on a set waiting for
+ * labels: checked as `style labels check` checks them, the script layer learned
+ * again from them into the kit, the sources written to PROVENANCE.md and the
+ * media deleted unless --keep-media. A set not waiting is learned as any folder.
+ */
+export async function styleFinishLabels(folder, flags = {}, env = process.env, io = {}) {
+  const dir = path.resolve(folder), file = path.join(dir, SET_FILE);
+  const set = JSON.parse(await readFile(file, "utf8"));
+  const learn = io.learn ?? ((where, options) => styleLearnCommand(where, options, env));
+  if (!set.labels) return learn(dir, flags);
+  const pending = set.labels, id = String(flags.id ?? pending.id).toLowerCase();
+  const check = await checkLabels(dir);
+  if (check.status !== "passed") throw new Error(`the labels are not ready (launchclip style labels check ${dir}):\n${check.videos.filter((entry) => entry.problems.length).map((entry) => `- ${entry.id}: ${entry.problems.join("; ")}`).join("\n")}`);
+  const learned = await learn(dir, { ...flags, only: "script", id, format: flags.format ?? pending.format, layout: flags.layout ?? pending.layout });
+  const keep = Boolean(flags["keep-media"] || pending.keep_media);
+  const measured = { ...set, videos: set.videos.filter((row) => !pending.failed.some((entry) => entry.id === row.id)) };
+  await appendFile(path.join(learned.kit, "PROVENANCE.md"), `${sourcesMarkdown(measured, pending.failed, keep)}\nBeats and hook labelled by the agent running the skill (${check.videos.length} breakdowns, checked by launchclip style labels check); the script layer was learned from them on ${new Date().toISOString().slice(0, 10)}.\n`);
+  const { labels, ...done } = set;
+  if (keep) await writeFile(file, `${JSON.stringify(done, null, 2)}\n`); else await rm(dir, { recursive: true, force: true });
+  return { ...learned, beats: { status: "learned", breakdowns: check.videos.length, of: check.videos.length, by: "agent" }, media: keep ? dir : "deleted", ...(pending.make ? { make: { ...makeByAgent(id), topic: pending.make } } : {}) };
 }

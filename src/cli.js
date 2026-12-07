@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { analyzeRender, initWorkspace, runDemo, planVideo, writeCaptions, renderVideo, submitReview, writeReview, runPacket, validateWorkspace } from "./pipeline.js";
 import { writeTeleprompter, alignRecording, renderMotion } from "./talking_head.js";
@@ -163,7 +164,7 @@ export async function runCli(argv, io = {}) {
       result = await runSkillsCommand(skillsInvocation.action, skillsInvocation.name, flags, skillOptions);
     } else if (command === "style") {
       result = await runStyleCommand(styleInvocation.action, styleInvocation.name, flags, styleInvocation.names);
-      if (result?.status === "make-failed") process.exitCode = 1;
+      if (result?.status === "make-failed" || result?.action === "labels-check" && result.status === "refused") process.exitCode = 1;
       // --make hands the top kit (or the brand's) to make, after the ranking is shown.
       if (styleInvocation.action === "discover" && flags.make && result.kits?.length) {
         stdout.write(`${JSON.stringify(result, null, 2)}\n`);
@@ -902,7 +903,13 @@ async function runStyleCommand(action, name, flags, names = []) {
   if (action === "upgrade") return upgradeStylePack(required(name, "style name"), { root });
   if (action === "calibrate") return (await import("./style_calibrate.js")).calibrateCommand(flags);
   if (action === "learn" && flags.from) return (await import("./style_from_link.js")).styleLearnFromLink(flags.from, flags);
+  // A --from set (its set.json) waiting for the agent's labels is finished here.
+  if (action === "learn" && name && existsSync(path.join(path.resolve(name), "set.json"))) return (await import("./style_from_link.js")).styleFinishLabels(name, flags);
   if (action === "learn") return (await import("./style_learn.js")).styleLearnCommand(required(name, "folder of videos"), flags);
+  if (action === "labels") {
+    if (names[0] !== "check" || !names[1]) throw new Error("usage: launchclip style labels check <set folder>");
+    return (await import("./style_from_link.js")).checkLabels(names[1]);
+  }
   if (action === "gap") return (await import("./style_gap.js")).styleGapCommand(required(name, "project path"), flags);
   if (action === "discover") return (await import("./style_discover.js")).styleDiscoverCommand(required(name, "niche"), flags);
   if (action === "compare") {
@@ -956,14 +963,14 @@ function parseCastInvocation(action, rest) {
 }
 
 function parseStyleInvocation(action, rest) {
-  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance, calibrate, learn, gap or discover");
-  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate", "learn", "gap", "discover"]).has(action)) throw new Error(`Unknown style action: ${action}`);
+  if (!action) throw new Error("Missing style action; use create, save, list, show, upgrade, check, compare, generate, reroll, keep, pin, preview, distance, calibrate, learn, gap, discover or labels");
+  if (!new Set(["create", "save", "list", "show", "upgrade", "check", "compare", "generate", "reroll", "keep", "pin", "preview", "distance", "calibrate", "learn", "gap", "discover", "labels"]).has(action)) throw new Error(`Unknown style action: ${action}`);
   const takesName = action !== "list" && action !== "generate" && action !== "calibrate";
   // distance takes every leading style: launchclip style distance a b c
   const leading = rest.findIndex((token) => token.startsWith("--"));
-  const names = action === "distance" ? rest.slice(0, leading < 0 ? rest.length : leading) : [];
+  const names = action === "distance" || action === "labels" ? rest.slice(0, leading < 0 ? rest.length : leading) : [];
   const hasName = takesName && rest[0] && !rest[0].startsWith("--");
-  const flagArgs = action === "distance" ? rest.slice(names.length) : hasName ? rest.slice(1) : rest;
+  const flagArgs = action === "distance" || action === "labels" ? rest.slice(names.length) : hasName ? rest.slice(1) : rest;
   // --from-reference a.mp4 b.mp4 / --from-images x.png y.png take several files.
   const expanded = [];
   let multi = null;

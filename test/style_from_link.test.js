@@ -12,7 +12,8 @@ import { channelOf, rankSet, routeOf, styleLearnFromLink } from "../src/style_fr
 
 // A channel of 30 posts at 1,000 views, with posts p0–p11 at 3,000–14,000.
 const listing = () => Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, webVideoUrl: `https://www.youtube.com/shorts/p${i}`, description: "", authorMeta: { name: "somechannel" }, playCount: i < 12 ? (14 - i) * 1000 : 1000 }));
-const flags = { format: "breakdown", layout: "animated-explainer" };
+// The tests before agent labels: with no model, the beats go unlabelled (--labels model).
+const flags = { format: "breakdown", layout: "animated-explainer", labels: "model" };
 
 async function harness({ download, model = { client: null, why: "no model key (test)" } } = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), "from-link-"));
@@ -131,7 +132,7 @@ test("each video gets its transcript and, with a model, its checked breakdown be
   assert.ok(!calls.log.some((entry) => /warning/.test(entry.line)));
 });
 
-test("no model: warned before fetching, the kit kept, its beats marked unreliable with the reason", async () => {
+test("--labels model with no model: warned before fetching, the kit kept, its beats marked unreliable with the reason", async () => {
   const { env, io, calls } = await harness();
   const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10, make: "why bridges sing" }, env, io);
   const warning = calls.log.find((entry) => /^warning: no model for the breakdowns or --make \(no model key \(test\)\)/.test(entry.line));
@@ -157,4 +158,27 @@ test("the format and layout are checked before anything is fetched", async () =>
   await assert.rejects(styleLearnFromLink("https://www.youtube.com/@somechannel", { layout: "animated-explainer" }, env, io), /--format/);
   await assert.rejects(styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 30 }, env, io), /--count/);
   assert.equal(calls.list.length, 0);
+});
+
+test("no model: the agent labels the beats, so --from stops after the other layers with labels-needed.md and runs no --make", async () => {
+  const { env, io, calls, home } = await harness();
+  io.breakDown = async (video, options) => {
+    calls.breakDown.push({ client: options.client });
+    const folder = path.join(options.dir, path.parse(video).name);
+    return { status: "needs-analysis", problems: ["analysis is empty"], folder, doc: { schema: "launchclip.breakdown.v1", measured: { duration_seconds: 12 }, transcript: [], analysis: null } };
+  };
+  const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, labels: undefined, count: 10, make: "why bridges sing" }, env, io);
+  const dir = path.join(home, "sets", "somechannel");
+  assert.equal(result.status, "waiting-for-labels");
+  assert.ok(calls.breakDown.length === 10 && calls.breakDown.every((entry) => entry.client === null), "nothing is sent to a model");
+  assert.equal(calls.learn.length, 1, "every other layer is learned now");
+  assert.equal(calls.make.length, 0);
+  assert.ok(calls.log.some((entry) => /^labels: the agent running the skill labels/.test(entry.line) && entry.before === 0));
+  const needed = await readFile(path.join(dir, "labels-needed.md"), "utf8");
+  for (const id of ["p0", "p9"]) assert.match(needed, new RegExp(`## ${id}\\n\\n- duration: 12 s\\n- transcript: .*${id}\\.json\\n- frame strips: .*hook\\.jpg, .*sheet\\.jpg\\n- write: .*${id}\\.breakdown\\.json`));
+  assert.match(needed, /script\.beats: each beat's role \(one of hook, setup, /);
+  assert.match(needed, new RegExp(`launchclip style labels check ${dir}\\nlaunchclip style learn ${dir} --only script --id somechannel`));
+  assert.ok(existsSync(path.join(dir, "p0.mp4")), "the media stays for the labelling");
+  assert.deepEqual(JSON.parse(await readFile(path.join(dir, "set.json"), "utf8")).labels, { status: "waiting", id: "somechannel", format: "breakdown", layout: "animated-explainer", failed: [], keep_media: false, make: "why bridges sing" });
+  assert.deepEqual(result.next, [`launchclip style labels check ${dir}`, `launchclip style learn ${dir} --only script --id somechannel`]);
 });

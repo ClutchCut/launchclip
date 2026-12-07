@@ -47,7 +47,7 @@ like this"), the channel's best are the set:
 
 ```bash
 launchclip style learn --from <link> --format <format id> --layout <editing style id> \
-  [--count 10-20] [--calibration style-calibration.json] [--keep-media] [--model provider:model] [--make "<topic>"]
+  [--count 10-20] [--calibration style-calibration.json] [--labels agent|model] [--keep-media] [--model provider:model] [--make "<topic>"]
 ```
 
 A video's link resolves to its channel; the `--count` (15) videos furthest
@@ -57,15 +57,54 @@ learned with `--rights public-statistics`, listed with their links in
 stops; run the same command later and it resumes. Each video is transcribed
 locally (Whisper) and broken down as `reference add` does, by `--model` or
 the default for the key that is set, so the kit gets its beats and hook. With
-no model it warns before fetching, still learns the kit, and marks the beats
-`unreliable` with the reason; `--make` then fails, and the command exits 1
-with the kit kept. Watch the link first to
+no model key (`--labels agent`, the default then) you label the beats: the
+command learns every other layer, keeps the media, writes `labels-needed.md`
+into the set's folder and stops with `waiting-for-labels`, running no
+`--make` (see Labelling a set). `--labels model` with no model learns the kit
+with its beats `unreliable` instead; `--make` then fails and the command
+exits 1 with the kit kept. Watch the link first to
 pick `--format` and `--layout`. `--make` runs `make --style <id>` for
 code-made layouts; for person-on-camera layouts it stops after the kit and
 says so: then build on the skill path with the kit as the style.
 
 An unreliable measure never reaches the template; it is listed instead. Do
 not argue with a range a measure marked unreliable read (measure-calibration.md).
+
+### Labelling a set
+
+On the skill path you, not a paid model, label each video's beats and hook;
+a model key only lets `make` do it unattended. The same breakdown file feeds
+the same script layer either way. Open `labels-needed.md` in the set's folder:
+it lists each video's transcript, frame strips (`hook.jpg`, the first three
+seconds; `sheet.jpg`, the whole video), duration and breakdown file, and the
+fields of `analysis` with their allowed values. For each video:
+
+1. Read the transcript (`<id>.json`, word times) and look at both strips.
+2. Fill in `analysis` in `<id>.breakdown.json`, leaving the rest as it is:
+   `format`, `editing_style`; the hook's `visual`, `spoken` and `text` parts
+   (each `{kind, …}` or null) with `agree` and `formula`; `script.strategy`
+   and `script.beats`, each `{role, start, does}` in order, starting at 0 with
+   the hook. Use the role names the paid breakdown is given, listed in
+   `labels-needed.md` (`hook`, `setup`, `promise`, `mechanism`, `proof`,
+   `rehook`, `escalation`, `payoff`, `closing_reframe`, `cta_or_loop`). A start is seconds inside the video, read from the
+   transcript's word times or the strip.
+3. Say what each part does, never its words: no sentence of the source, and
+   `hook.spoken.line` as a short pattern, not the line. A field sharing 8 or
+   more of the transcript's words in a row is refused.
+
+Then check and finish:
+
+```bash
+launchclip style labels check <set folder>
+launchclip style learn <set folder> --only script --id <id>
+```
+
+The check refuses a missing or malformed file, a beat outside the video or a
+copied field, with the reason: fix those and run it again. The finish learns
+the script layer into the kit (the card gains its hook and beats), adds the
+sources to `PROVENANCE.md` and deletes the media unless `--keep-media` was
+given. If `--make` was asked for, make the video yourself with
+`launchclip-create-video` and the kit as the style (`--style <id>`).
 
 ## From a niche: which style wins
 
