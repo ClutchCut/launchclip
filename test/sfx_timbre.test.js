@@ -126,6 +126,41 @@ test("event names reach the synthesis families with a palette", () => {
   assert.equal(defaultCueFor("drop"), "subdrop", "without a palette the historic table decides");
 });
 
+const EVERYDAY = ["whip", "footsteps", "hover", "toggle", "knock", "slide-whistle", "zip"];
+
+test("rendered: the everyday families pass the timbre guard and their studio claims in every palette", { skip: mediaSkip(), timeout: 900_000 }, async () => {
+  const { decodeAudio } = await import("../src/sfx/process.js");
+  const { SOUND_PALETTES } = await import("@launchclip/core/sound/options.mjs");
+  const { checkSound, soundShape, toMono } = await import("../src/studio/sound_facts.js");
+  const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-everyday-"));
+  try {
+    const kit = path.join(ROOT, "src/scripts/synth-audio-kit.mjs");
+    const problems = [];
+    for (const palette of [null, ...SOUND_PALETTES]) {
+      const out = path.join(dir, palette ?? "neutral");
+      await execFileAsync(process.execPath, [kit, out, ...(palette ? ["--palette", palette, "--seed", "s1", "--only", EVERYDAY.join(",")] : ["--with", EVERYDAY.join(",")])], { maxBuffer: 1 << 26 });
+      const manifest = JSON.parse(await readFile(path.join(out, "AUDIO-KIT.json"), "utf8"));
+      const cues = manifest.sfx.filter((entry) => EVERYDAY.includes(entry.family));
+      assert.equal(cues.length, 24);
+      for (const cue of cues) {
+        const { channels, sampleRate } = await decodeAudio(cue.file);
+        const guard = timbreProblem(cue.family, measureTimbre(channels, sampleRate));
+        const claims = checkSound("sfx", cue.family, soundShape(toMono(channels), sampleRate)).problems;
+        if (guard || claims.length) problems.push(`${palette ?? "neutral"} ${cue.name}: ${[guard, ...claims].filter(Boolean).join("; ")}`);
+      }
+    }
+    assert.deepEqual(problems, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("event names reach the everyday families with a palette", () => {
+  const cases = { "whip-pan": "whip", "walk-in": "footsteps", footsteps: "footsteps", footstep: "footstep", "button-hover": "hover", "toggle-on": "toggle", "switch-off": "toggle", "door-knock": "knock", "metal-clang": "knock", "glass-tink": "knock", "slide-whistle": "slide-whistle", "zip-away": "zip", "zoom-off": "zip" };
+  for (const [event, family] of Object.entries(cases)) assert.equal(defaultCueFor(event, { palette: true }), family, event);
+  assert.equal(defaultCueFor("whip"), "whoosh", "without a palette the historic table decides");
+});
+
 test("a count cues once, repeats keep their distance and take the variants in turn", () => {
   const story = { format: { width: 1080, height: 1920, fps: 30, duration: 20 }, resolved: { duration: 20, fps: 30, frames: 600 }, scenes: [
     // The hit names the module's count: one tally, timed by the hit.

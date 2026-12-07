@@ -49,7 +49,9 @@ export const FAMILY_TYPE = Object.freeze({
   pop: "pop", boing: "pop",
   riser: null, tally: null, "tape-stop": null, glitch: null, "error-buzz": null, "pen-scribble": null,
   // The synthesis families: sustained or several events each, no single type.
-  creak: null, water: null, break: null, crowd: null, reaction: null
+  creak: null, water: null, break: null, crowd: null, reaction: null,
+  // The everyday families: no single type is asserted for them (yet).
+  whip: null, footsteps: null, hover: null, toggle: null, knock: null, "slide-whistle": null, zip: null
 });
 
 /** type → our families (FAMILY_TYPE by row; typing is a run of clicks, not a family). */

@@ -16,7 +16,7 @@ import { decodeAudio } from "./process.js";
 
 export const TIMBRE_LIMITS = Object.freeze({ hissShare: 0.5, hissHz: 5000, washFlatness: 0.05, washSeconds: 0.4 });
 // Families built from noise on purpose: exempt from the wash rule only.
-export const AIRY_FAMILIES = Object.freeze(["whoosh", "swipe", "page-turn", "glitch", "camera-shutter", "footstep", "door", "pen-scribble", "tape-stop"]);
+export const AIRY_FAMILIES = Object.freeze(["whoosh", "swipe", "page-turn", "glitch", "camera-shutter", "footstep", "door", "pen-scribble", "tape-stop", "whip", "footsteps"]);
 
 const FRAME = 1024;
 const HOP = FRAME / 2;
