@@ -736,6 +736,172 @@ function reaction(T, r) {
   return { duration: duration + 0.15, master: 'highpass=f=80,lowpass=f=4500', fade: 0.08, layers };
 }
 
+// ---------------------------------------------------------------------------
+// The everyday families of the free library (docs/LEARNED_STYLES_RFC.md
+// §10.5): a whip, a walk by surface, UI hover and toggle, knocks by
+// material, a slide whistle and a cartoon zip. Same rules as the synthesis
+// families: seeded, varied in construction, band-limited so they pass the
+// hiss and wash guard under a voice.
+
+/** A layer placed at pan (0 left, 1 right) with equal-power-ish gains. */
+const panned = (r, left, right, pan, opts = {}) => layer(`${fmt(2 * (1 - pan))}*${left}`, { right: `${fmt(2 * pan)}*${right}`, seed: r.seed(), ...opts });
+
+function whip(T, r) {
+  const character = r.pick(['whip-pan', 'crack', 'zing']);
+  const duration = r.range(0.13, 0.2) * Math.sqrt(T.decay);
+  const d = fmt(duration);
+  const shape = skew(duration, r.range(2.4, 3.4), 1);
+  // A dark palette still keeps the bands up: a narrow low band reads as a note.
+  const lo = r.range(550, 800) * Math.min(1.15, Math.max(0.85, T.bright));
+  const bands = [lo, lo * 2, lo * 3.6].map((f) => Math.min(3600, f));
+  if (r.chance(0.6)) bands.reverse();
+  const panFrom = r.range(0.1, 0.3);
+  const flip = r.chance(0.5);
+  const panL = `(${fmt(flip ? 1 - panFrom : panFrom)}+${fmt((flip ? -1 : 1) * (1 - 2 * panFrom))}*min(t/${d},1))`;
+  const panR = `(1-${panL})`;
+  const width = duration * r.range(0.18, 0.28);
+  const layers = bands.map((f, i) => {
+    const env = `exp(-pow((t-${fmt(duration * (0.45 + 0.2 * i))})/${fmt(width)},2))*${shape}`;
+    return layer(`2*${noise(i)}*${env}*${panL}`, { right: `2*${noise(i + 4)}*${env}*${panR}`, filter: band(f, r.range(0.7, 1.1)), gain: 1.2, seed: r.seed() });
+  });
+  layers.push(hiss(r, shape, `lowpass=f=${fmt(250 + 150 * T.body)}`, { gain: 0.12 + 0.15 * T.body, k: 6 }));
+  // The crack: the tip snaps where the sweep peaks.
+  if (character === 'crack') layers.push(hiss(r, `${attack(0.0002)}*${decay(0.004)}`, band(r.range(1800, 2600), 1), { gain: 0.9, delay: duration * 0.78, k: 2 }));
+  if (character === 'zing' || T.bend > 0.5 || T.material === 'chip') {
+    const f0 = r.range(500, 800) * T.pitch;
+    layers.push(sweep(T, r, f0, Math.min(2400, f0 * r.range(2, 2.8)), duration * 0.5, shape, { gain: character === 'zing' ? 0.22 : 0.12 }));
+  }
+  return { duration: duration + 0.06, master: 'highpass=f=180,lowpass=f=7000', fade: 0.03, layers };
+}
+
+const SURFACES = Object.freeze({
+  // heel: the knock's pitch; scuff: the noise of the sole; grains: how many bits crunch under it.
+  wood: { heel: [120, 170], heelDecay: 0.045, scuff: [900, 1400], scuffGain: 0.3, grains: [0, 0], ring: true },
+  concrete: { heel: [85, 115], heelDecay: 0.03, scuff: [1600, 2400], scuffGain: 0.55, grains: [0, 0] },
+  grass: { heel: [70, 95], heelDecay: 0.03, scuff: [600, 1000], scuffGain: 0.45, grains: [5, 8], grainBand: [700, 1400], swish: true },
+  gravel: { heel: [80, 110], heelDecay: 0.03, scuff: [900, 1400], scuffGain: 0.3, grains: [10, 16], grainBand: [800, 1900] }
+});
+
+function footsteps(T, r) {
+  const surface = r.pick(Object.keys(SURFACES));
+  const s = SURFACES[surface];
+  const steps = r.int(3, 4);
+  const pace = r.range(0.42, 0.56);
+  const lead = r.chance(0.5) ? 0 : 1;
+  const wood = { ...T, material: 'wood' };
+  const layers = [];
+  let at = 0;
+  for (let i = 0; i < steps; i++) {
+    // Left and right feet: each sits to its side and lands a little differently.
+    const left = (i + lead) % 2 === 0;
+    const pan = (left ? 0.38 : 0.62) + r.range(-0.04, 0.04);
+    const level = (left ? 1 : r.range(0.8, 0.92)) * r.range(0.9, 1.05);
+    const heel = r.range(...s.heel) * Math.max(0.75, T.pitch) * (left ? 1 : r.range(0.9, 0.97));
+    const toe = at + r.range(0.035, 0.06);
+    layers.push(panned(r, `${glide(heel, heel * 0.6, 0.02)}*${attack(0.001)}*${decay(s.heelDecay)}`, `${glide(heel, heel * 0.6, 0.02)}*${attack(0.001)}*${decay(s.heelDecay)}`, pan, { gain: 0.25 * level * (0.5 + T.body), delay: at }));
+    layers.push(panned(r, `${noise(0)}*${attack(0.001)}*${decay(0.02)}`, `${noise(1)}*${attack(0.001)}*${decay(0.02)}`, pan, { filter: `${band(r.range(300, 500), 0.8)}`, gain: 0.6 * level, delay: at }));
+    layers.push(panned(r, `${noise(2)}*${attack(s.swish ? 0.012 : 0.001)}*${decay(s.swish ? 0.05 : 0.015)}`, `${noise(3)}*${attack(s.swish ? 0.012 : 0.001)}*${decay(s.swish ? 0.05 : 0.015)}`, pan, { filter: band(r.range(...s.scuff) * Math.min(1, T.bright), 0.9), gain: 1.6 * s.scuffGain * level, delay: toe }));
+    if (s.ring) layers.push(body(wood, r, r.range(180, 260), 0.05, { gain: 0.25 * level, delay: at, bend: 0 }));
+    for (let g = 0, n = r.int(...s.grains); g < n; g++) {
+      const when = at + r.range(0, 0.09);
+      layers.push(panned(r, `${noise(4)}*${attack(0.0003)}*${decay(r.range(0.002, 0.005))}`, `${noise(5)}*${attack(0.0003)}*${decay(r.range(0.002, 0.005))}`, pan + r.range(-0.05, 0.05), { filter: band(r.range(...s.grainBand), 2.5), gain: r.range(0.4, 0.8) * level, delay: when }));
+    }
+    at += pace * r.range(0.94, 1.06);
+  }
+  return { duration: at + 0.15, master: 'highpass=f=45,lowpass=f=6000', fade: 0.06, layers };
+}
+
+function hover(T, r) {
+  const character = r.pick(['blip', 'lift', 'glass']);
+  const f = fold(scaleNote(T, r.int(2, 5), 1), 2200);
+  const at = 0.006 * Math.max(0.8, T.attack);
+  const ring = r.range(0.03, 0.05) * Math.sqrt(T.decay);
+  const layers = character === 'glass'
+    ? [body({ ...T, material: T.material === 'chip' ? 'chip' : 'glass' }, r, f, ring, { gain: 0.5, at, bend: 0 })]
+    : [layer(`${wave(T.material === 'chip' ? 'square' : 'sine', character === 'lift' ? glidePhase(f * 0.85, f, 0.02) : `2*PI*${fmt(f)}*t`)}*${attack(at)}*${decay(ring)}`, { right: `${wave(T.material === 'chip' ? 'square' : 'sine', character === 'lift' ? glidePhase(f * 0.852, f * 1.002, 0.02) : `2*PI*${fmt(f * 1.002)}*t`)}*${attack(at)}*${decay(ring)}`, gain: 0.5, seed: r.seed() })];
+  // A blip carries a faint fifth above: a touch of shine without a second hit.
+  if (character === 'blip') layers.push(layer(`sin(2*PI*${fmt(fold(f * 1.5, 3000))}*t)*${attack(at)}*${decay(ring * 0.6)}`, { gain: 0.12, seed: r.seed() }));
+  return { duration: 0.16, master: `highpass=f=${character === 'glass' ? 400 : 300},lowpass=f=6000`, fade: 0.04, layers, dry: true };
+}
+
+function toggle(T, r) {
+  const character = r.pick(['on', 'off', 'switch']);
+  const gap = r.range(0.04, 0.06);
+  const f = Math.min(2800, r.range(1500, 2300) * T.bright);
+  const second = character === 'on' ? r.range(1.2, 1.4) : character === 'off' ? r.range(0.7, 0.82) : r.range(0.9, 1.1);
+  const tick = (hz, delay, gain) => [
+    layer(`${wave(T.material === 'chip' ? 'square' : 'sine', `2*PI*${fmt(hz)}*t`)}*${attack(0.0002)}*${decay(0.006 * T.decay)}`, { gain: 0.55 * gain, delay, seed: r.seed() }),
+    hiss(r, `${attack(0.0001)}*${decay(0.0012)}`, band(Math.min(3800, hz * 1.4), 1.2), { gain: 0.6 * gain, delay }),
+    layer(`sin(2*PI*${fmt(r.range(350, 600) * T.pitch)}*t)*${attack(0.0005)}*${decay(0.006)}`, { gain: 0.3 * gain, delay: delay + 0.0005, seed: r.seed() })
+  ];
+  const layers = [...tick(f, 0, 1), ...tick(f * second, gap, character === 'switch' ? 1.1 : 0.85)];
+  // A switch throws: a short body thock under the second click.
+  if (character === 'switch') layers.push(layer(`${glide(r.range(160, 220), 90, 0.01)}*${attack(0.001)}*${decay(0.02)}`, { gain: 0.4, delay: gap, seed: r.seed() }));
+  return { duration: gap + 0.1, master: 'highpass=f=200,lowpass=f=9000', fade: 0.02, layers, dry: true };
+}
+
+function knock(T, r) {
+  const material = r.pick(['wood', 'metal', 'glass', 'cardboard', 'cloth']);
+  const twice = material === 'wood' && r.chance(0.5);
+  const hit = (delay, gain) => {
+    if (material === 'cloth') return [
+      hiss(r, `${attack(0.008)}*${decay(0.05)}`, `lowpass=f=${fmt(r.range(500, 800))}`, { gain: 1.2 * gain, delay }),
+      layer(`${glide(r.range(80, 110), 55, 0.03)}*${attack(0.006)}*${decay(0.05)}`, { gain: 0.4 * gain, delay, seed: r.seed() })
+    ];
+    if (material === 'cardboard') return [
+      layer(`${glide(r.range(150, 210) * T.pitch, r.range(85, 110), 0.015)}*${attack(0.001)}*${decay(0.04)}`, { gain: 0.8 * gain, delay, seed: r.seed() }),
+      hiss(r, `${attack(0.0008)}*${decay(0.03)}`, band(r.range(350, 650), 1.4), { gain: 0.9 * gain, delay, k: 2 }),
+      layer(`sin(2*PI*${fmt(r.range(220, 320))}*t)*${attack(0.001)}*${decay(0.06)}`, { gain: 0.25 * gain, delay, seed: r.seed() })
+    ];
+    const f = { wood: r.range(220, 380), metal: r.range(320, 620), glass: r.range(1200, 1900) }[material] * T.pitch;
+    const ring = { wood: r.range(0.04, 0.07), metal: r.range(0.3, 0.55), glass: r.range(0.12, 0.22) }[material] * Math.min(1.1, T.decay);
+    return [
+      body({ ...T, material }, r, fold(f, 2400), ring, { gain: 0.65 * gain, delay, bend: 0 }),
+      hiss(r, `${attack(0.0002)}*${decay(0.003)}`, band(material === 'wood' ? r.range(900, 1500) : r.range(1800, 2800), 1), { gain: 0.45 * gain, delay, k: 2 })
+    ];
+  };
+  const layers = [...hit(0, 1), ...(twice ? hit(r.range(0.16, 0.22), r.range(0.6, 0.75)) : [])];
+  const tail = { wood: 0.3, metal: 1, glass: 0.6, cardboard: 0.25, cloth: 0.25 }[material] * Math.min(1.1, Math.max(1, T.decay));
+  return { duration: (twice ? 0.22 : 0) + tail, master: 'highpass=f=50,lowpass=f=8000', fade: Math.min(0.2, tail * 0.4), layers };
+}
+
+function slideWhistle(T, r) {
+  const character = r.pick(['up', 'down', 'up-down']);
+  const duration = r.range(0.45, 0.8) * Math.sqrt(T.decay);
+  const lo = r.range(420, 600) * Math.sqrt(T.pitch);
+  const hi = Math.min(2000, lo * r.range(2.2, 2.8));
+  const d = fmt(duration);
+  const vibrato = `+${fmt(r.range(0.25, 0.5))}*sin(2*PI*${fmt(r.range(5, 7))}*t)`;
+  // Phase of the slide: linear up or down, or a rise from the middle and a fall to well below it
+  // (f = mid + A sin(pi t/d) - B t/d, integrated).
+  const mid = lo * 1.3, fall = lo * 0.75, arc = hi - mid + fall / 2;
+  const phase = character === 'up-down'
+    ? `2*PI*(${fmt(mid)}*t+${fmt((arc * duration) / Math.PI)}*(1-cos(PI*min(t,${d})/${d}))-${fmt(fall / (2 * duration))}*pow(min(t,${d}),2))`
+    : character === 'up' ? linearPhase(lo, hi, duration) : linearPhase(hi, lo, duration);
+  const env = `${attack(0.02 * T.attack)}*clip((${d}-t)/0.06,0,1)`;
+  const tone = `(${wave(T.material === 'chip' ? 'square' : 'sine', `${phase}${vibrato}`)}+0.12*sin(2*(${phase})))*${env}`;
+  return {
+    duration: duration + 0.05,
+    master: 'highpass=f=200,lowpass=f=5000',
+    fade: 0.03,
+    // Some whistles are blown with breath you can hear, some are clean.
+    layers: [layer(tone, { gain: 0.6, seed: r.seed() }), ...(r.chance(0.6) ? [hiss(r, env, band(lo * 2, 1.5), { gain: 0.05 + 0.08 * T.air })] : [])]
+  };
+}
+
+function zip(T, r) {
+  const character = r.pick(['zip', 'dash', 'zing']);
+  const duration = r.range(0.14, 0.24) * Math.sqrt(T.decay);
+  const f0 = r.range(220, 380) * Math.sqrt(T.pitch);
+  const f1 = Math.min(2600, f0 * r.range(5, 7));
+  const env = `${attack(0.004)}*clip((${fmt(duration)}-t)/0.03,0,1)`;
+  const vib = character === 'zing' ? `+${fmt(r.range(0.6, 1))}*sin(2*PI*${fmt(r.range(28, 40))}*t)` : '';
+  const shape = T.material === 'chip' ? 'square' : character === 'dash' ? 'triangle' : T.wave === 'saw' ? 'soft-saw' : 'triangle';
+  const layers = [layer(`${wave(shape, `${linearPhase(f0, f1, duration)}${vib}`)}*${env}`, { gain: 0.55, seed: r.seed() })];
+  if (character === 'dash') layers.push(hiss(r, `${env}*(t/${fmt(duration)})`, band(r.range(1200, 1800), 1.2), { gain: 0.5 }));
+  return { duration: duration + 0.04, master: 'highpass=f=150,lowpass=f=6000', fade: 0.02, layers };
+}
+
 /** family → {intent, variants (count with a palette), build(T, r)}. */
 export const FAMILY_BUILDERS = Object.freeze({
   whoosh: { intent: 'spatial travel, push, whip pan', variants: 4, build: (T, r) => whoosh(T, r) },
@@ -774,7 +940,14 @@ export const FAMILY_BUILDERS = Object.freeze({
   water: { intent: 'water: bubbles rise, a drop falls, a pipe gurgles', variants: 3, build: water },
   break: { intent: 'something breaks: a crack, the break, then the debris settling', variants: 3, build: breaking },
   crowd: { intent: 'people: a room murmurs, a crowd cheers, a group laughs', variants: 3, build: crowd },
-  reaction: { intent: 'a voice reacts: ooh, aah, huh?, wow, uh-oh', variants: 3, build: reaction }
+  reaction: { intent: 'a voice reacts: ooh, aah, huh?, wow, uh-oh', variants: 3, build: reaction },
+  whip: { intent: 'a fast whip pan: quicker than a swipe, a crack or a zing at the end', variants: 3, build: whip },
+  footsteps: { intent: 'a few steps on wood, concrete, grass or gravel, left and right feet', variants: 4, build: footsteps },
+  hover: { intent: 'UI hover: a soft, tiny blip', variants: 3, build: hover },
+  toggle: { intent: 'UI toggle: a switch flips on (rising) or off (falling)', variants: 3, build: toggle },
+  knock: { intent: 'a knock by material: wood knock, metal clang, glass tink, cardboard thump, soft cloth', variants: 5, build: knock },
+  'slide-whistle': { intent: 'a cartoon slide whistle: up, down, or up and back down', variants: 3, build: slideWhistle },
+  zip: { intent: 'a cartoon zip: something dashes off', variants: 3, build: zip }
 });
 
 for (const name of SFX_FAMILY_NAMES) if (!FAMILY_BUILDERS[name]) throw new Error(`sfx family ${name} has no builder`);

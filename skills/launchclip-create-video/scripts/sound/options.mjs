@@ -41,7 +41,8 @@ export const SFX_FAMILY_NAMES = Object.freeze([
   'tally', 'swipe', 'slide', 'snap', 'thud', 'chime', 'ding', 'ping', 'glitch',
   'tape-stop', 'page-turn', 'pen-scribble', 'camera-shutter', 'cash',
   'notification', 'error-buzz', 'success', 'boing', 'sparkle', 'footstep', 'door',
-  'creak', 'water', 'break', 'crowd', 'reaction'
+  'creak', 'water', 'break', 'crowd', 'reaction',
+  'whip', 'footsteps', 'hover', 'toggle', 'knock', 'slide-whistle', 'zip'
 ]);
 
 /** The families of the historic kit (rendered with no palette, unchanged). */

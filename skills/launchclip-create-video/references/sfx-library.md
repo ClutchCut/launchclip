@@ -48,7 +48,7 @@ counts a family whose every variant is refused as missing and replaces it
 | `keystroke-space` | space bar: heavier, with stabiliser rattle | ≤ 180 ms |
 | `keystroke-enter` | enter/return: firmer | ≤ 170 ms |
 
-The procedural kit has 25 more families. They are not in the ElevenLabs
+The procedural kit has 32 more families. They are not in the ElevenLabs
 prompt set, so they always come from the kit:
 
 | Family | Use |
@@ -78,6 +78,13 @@ prompt set, so they always come from the kit:
 | `break` | something breaks: the crack, the break, the debris settling (glass, wood or ceramic) |
 | `crowd` | people: a room murmurs, a crowd cheers, a group laughs |
 | `reaction` | one voice reacts: ooh, aah, huh?, wow, uh-oh |
+| `whip` | a fast whip pan, quicker than a swipe: a sweep, a crack or a zing |
+| `footsteps` | three or four steps on wood, concrete, grass or gravel, left and right feet |
+| `hover` | UI hover: a soft, tiny blip |
+| `toggle` | UI toggle: a switch flips on (rising) or off (falling), or a mechanical switch |
+| `knock` | a knock by material: wood knock, metal clang, glass tink, cardboard thump, soft cloth |
+| `slide-whistle` | a cartoon slide whistle: up, down, or up and back down |
+| `zip` | a cartoon zip: something dashes off |
 
 The last five are the synthesis families: each is built from physical parts
 (a stick-slip pulse train through material resonators for friction, rising
@@ -87,6 +94,21 @@ with three variants of different constructions per kit, original code under
 the MIT licence. They pass the hiss and wash guard in every palette. With a
 palette, event names reach them: `door-creak`, `splash`, `glass-shatter`,
 `crowd-cheer`, `laugh`, `gasp`, `uh-oh`.
+
+The last seven are the everyday families, built the same way: whoosh speed
+now runs from the slow `whoosh` (0.4 to 0.95 s) through the `swipe` (0.22 to
+0.38 s) to the `whip` (0.13 to 0.2 s). Each `footsteps` variant draws one
+surface (a wood heel with a ring, a hard concrete scuff, a soft grass swish,
+a gravel crunch of small grains) and alternates the feet: every step sits on
+its own side of the stereo and lands a little differently. Each `knock`
+variant draws one material; the error buzz, success, notification, pop and
+boing the other lists ask for were already in the kit. Variants are drawn
+from the seed, so a surface or material is not chosen by name (shortcut:
+one family per kind; hear them with `launchclip sfx audition knock`). With a palette, event names reach them: `whip-pan`,
+`walk-in`, `footsteps`, `button-hover`, `toggle-on`, `switch-off`,
+`door-knock`, `metal-clang`, `glass-tink`, `slide-whistle`, `zip-away`,
+`zoom-off`. Nature beds (wind, rain, birds) are ambience beds below; a fire
+bed is not in the kit yet.
 
 Name any of them as a hit's `cue` (`"cue": "page-turn"`, `"cash-soft"`).
 
@@ -118,8 +140,9 @@ Earshot model or LLM feature is called. finish finds `earshot` on `PATH` (or
   page-turn, impact, thud, subdrop, riser, shimmer, sparkle, tick, click,
   snap, pop, camera-shutter, chime, ding, ping, notification, success,
   glitch and tape-stop. Tally, typing, cash, door, footstep, error-buzz,
-  boing, pen-scribble and the synthesis families (creak, water, break, crowd,
-  reaction) keep their kit or library sound.
+  boing, pen-scribble, the synthesis families (creak, water, break, crowd,
+  reaction) and the everyday families (whip, footsteps, hover, toggle, knock,
+  slide-whistle, zip) keep their kit or library sound.
 - A take's sync point lands on its event: a hit's onset on the frame, a
   whoosh's loudest moment 37 ms after it, a thump 30 ms after (Earshot's
   launch-preset medians), a riser's peak on its landing. Bells are tuned to

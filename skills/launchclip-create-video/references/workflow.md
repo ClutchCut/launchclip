@@ -364,8 +364,9 @@ audio.
   OpenAI key for subscription-mode orchestration or music.
 - **Sound effects:** support none, authorized local files, the locked SFX
   library, or the original procedural kit from `scripts/synth-audio-kit.mjs`
-  (local FFmpeg, no samples, no cost; 36 families with several seeded variants
-  each, friction, water, breaks, crowds and voice reactions among them, UI clicks and mechanical keystrokes). When the style pack has a
+  (local FFmpeg, no samples, no cost; 43 families with several seeded variants
+  each, friction, water, breaks, crowds, voice reactions, whips, footsteps by
+  surface, knocks by material and cartoon slides among them, UI clicks and mechanical keystrokes). When the style pack has a
   `sound` block, pass its palette and the style's seed (`--palette <id>
   --seed <seed>`), its genre for the bed (`--genre <id> --key <k>
   --progression <n>`) and its ambience bed (`--ambience <bed>`; for `auto`
