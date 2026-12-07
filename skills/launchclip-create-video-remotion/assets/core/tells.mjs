@@ -46,6 +46,8 @@ export const TELLS = Object.freeze({
   chipBoxes: 2, headlineEcho: 0.5, headlineLetters: 4,
   // boxed-on-flat with footage in the story: one filled box of this share of the frame is enough.
   boxArea: 0.04,
+  // number-unseen: a spoken figure is shown when a scene up from `figureBefore` s before the word to `figureAfter` s after it shows it.
+  figureBefore: 0.5, figureAfter: 1,
   // Frame rules (frameTells): shares of the sampled frame, colour distances in RGB.
   accentShare: 0.1, accentDistance: 48, rasterDim: 0.85, edgeStep: 60, blackStep: 12, edgeSides: 3,
   // Text over footage (thin-text-on-footage): the share of edge pixels (a
@@ -114,7 +116,9 @@ export const TELL_REGISTRY = Object.freeze([
   tell('organic-mask', 'slop', 'warning', 'plan', 'organicMask', 'A real matte from subject matting.', 'impeccable'),
   // The art direction (RFC §3): read only when the plan has a direction block.
   tell('hero-missing', 'quality', 'warning', 'plan', 'heroMissing', 'Mark each scene\'s one bright element as scene.hero; it carries the colour and the biggest move.', 'unslop'),
-  tell('signature-thin', 'quality', 'warning', 'plan', 'signatureThin', 'Draw the signature detail, by its element id, on at least three scenes.', 'unslop')
+  tell('signature-thin', 'quality', 'warning', 'plan', 'signatureThin', 'Draw the signature detail, by its element id, on at least three scenes.', 'unslop'),
+  // A figure the narrator says and nothing shows: a learned-style measure (docs/LEARNED_STYLES_RFC.md §4.3).
+  Object.freeze({ ...tell('number-unseen', 'quality', 'warning', 'plan', 'numberUnseen', 'Show each figure the narrator says on screen within a second of the word: a count-up, a label on the thing, a card.', 'LaunchClip learned styles'), added: '2026-12-07' })
 ]);
 
 // ---------------------------------------------------------------------------
@@ -248,6 +252,69 @@ function stringsUnder(value, keyTest, out = [], parentKey = '') {
   if (Array.isArray(value)) { for (const item of value) stringsUnder(item, keyTest, out, parentKey); return out; }
   if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) stringsUnder(item, keyTest, out, key);
   return out;
+}
+
+// Figures in text: digits ("40%", "$2.5m", "1,200") and spelled numbers
+// ("forty per cent", "two hundred and fifty"), as {value, unit, start, end, small}.
+// small: a whole count of ten or under with no unit ("three things"), which no one needs to see.
+const ONES = Object.freeze(Object.fromEntries('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ').map((w, i) => [w, i])));
+const TENS = Object.freeze(Object.fromEntries('twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((w, i) => [w, 20 + 10 * i])));
+const SCALE = Object.freeze({ hundred: 100, thousand: 1e3, k: 1e3, million: 1e6, m: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, b: 1e9, trillion: 1e12 });
+const UNIT_AFTER = /^\s?(%|per ?cent\b|percent\b|x\b|×|times\b)/i;
+export function figuresIn(text) {
+  const out = [];
+  const s = String(text ?? '');
+  for (const m of s.matchAll(/(?<![\w.])([$€£¥])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s?(k|mn|m|bn|b|thousand|million|billion|trillion)\b)?/gi)) {
+    const unit = s.slice(m.index + m[0].length).match(UNIT_AFTER)?.[1] ?? m[1] ?? '';
+    const value = Number(`${m[2].replace(/,/g, '')}${m[3] ? `.${m[3]}` : ''}`) * (m[4] ? SCALE[m[4].toLowerCase()] : 1);
+    out.push({ value, unit, start: m.index, end: m.index + m[0].length, small: !unit && !m[4] && !m[3] && value <= 10 });
+  }
+  let run = null;
+  const close = () => {
+    if (run) { const value = run.total + run.current, unit = s.slice(run.end).match(UNIT_AFTER)?.[1] ?? ''; out.push({ value, unit, start: run.start, end: run.end, small: !unit && !run.scaled && value <= 10 }); }
+    run = null;
+  };
+  for (const m of s.matchAll(/[a-z]+(?:-[a-z]+)*/gi)) {
+    const parts = m[0].toLowerCase().split('-');
+    const numeric = parts.every((p) => p in ONES || p in TENS || (p in SCALE && p.length > 2));
+    // "and" joins only after a scale word ("two hundred and fifty", never "steps one and two").
+    if (run && /\S/.test(run.scaled ? s.slice(run.end, m.index).replace(/\band\b/i, '') : s.slice(run.end, m.index))) close();
+    if (!numeric) { if (!(run?.scaled && m[0].toLowerCase() === 'and')) close(); continue; }
+    run ??= { start: m.index, end: m.index, total: 0, current: 0, scaled: false };
+    for (const p of parts) {
+      if (p in ONES || p in TENS) run.current += ONES[p] ?? TENS[p];
+      else if (p === 'hundred') { run.current = (run.current || 1) * 100; run.scaled = true; }
+      else { run.total += (run.current || 1) * SCALE[p]; run.current = 0; run.scaled = true; }
+    }
+    run.end = m.index + m[0].length;
+  }
+  close();
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** The figures a narration says, with the time of their first word: [{value, unit, text, at, end}], small counts left out. */
+export function spokenFigures(words) {
+  const list = (Array.isArray(words) ? words : []).map((w) => ({ text: String(w?.word ?? w?.text ?? ''), start: Number(w?.start), end: Number(w?.end ?? w?.start) })).filter((w) => Number.isFinite(w.start));
+  let text = '';
+  const at = [];
+  for (const w of list) { if (text) text += ' '; at.push(text.length); text += w.text; }
+  const wordAt = (offset) => { let i = 0; while (i + 1 < at.length && at[i + 1] <= offset) i += 1; return i; };
+  return figuresIn(text).filter((f) => !f.small).map((f) => ({ value: f.value, unit: f.unit, text: text.slice(f.start, f.end).trim(), at: list[wordAt(f.start)].start, end: list[wordAt(Math.max(f.start, f.end - 1))].end }));
+}
+
+// Numbers a scene shows: its view's text and its params' strings (some modules draw text the view tree does not hold), and its params' numbers that are not timing or layout.
+const LAYOUT_KEY = /^(at|start|end|duration|delay|seconds|fps|size|x|y|z|width|height|scale|opacity|speed|track|rotate|angle|gap|from|index|zoom|travel|hold|stagger|weight|radius|blur)$/i;
+function shownValues(s) {
+  const values = [];
+  const texts = [...(s.view ? viewTexts(s.view).map((t) => t.text) : []), ...stringsUnder(s.scene?.params ?? {}, () => true)];
+  for (const text of texts) for (const f of figuresIn(text)) values.push(f.value);
+  const walk = (value, key) => {
+    if (typeof value === 'number' && !LAYOUT_KEY.test(key)) values.push(value);
+    else if (Array.isArray(value)) for (const item of value) walk(item, key);
+    else if (value && typeof value === 'object') for (const [k, item] of Object.entries(value)) walk(item, k);
+  };
+  walk(s.scene?.params ?? {}, '');
+  return values;
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +603,15 @@ const DETECTORS = {
     const token = new RegExp(`(^|[^a-z0-9_-])${element.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9_-])`, 'i');
     const on = input.scenes.filter((s) => token.test(JSON.stringify(s.scene?.params ?? {})) || token.test(String(s.scene?.hero ?? '')) || (s.view && viewNodes(s.view).some(({ node }) => token.test(String(node.id ?? '')))));
     return on.length < TELLS.signatureScenes ? [{ at: 0, ids: on.map((s) => s.id), detail: `the signature "${element}" is on ${on.length} scene${on.length === 1 ? '' : 's'}` }] : [];
+  },
+  numberUnseen(input) {
+    // A scene whose model did not resolve still shows its params.
+    const scenes = [...input.scenes, ...(input.story?.scenes ?? []).filter((sc) => sc?.id && !input.scenes.some((s) => s.id === sc.id)).map((sc) => ({ id: sc.id, start: Number(sc.start), end: Number(sc.end), scene: sc, view: null }))];
+    return spokenFigures(input.words).flatMap((f) => {
+      const up = scenes.filter((s) => s.start < f.end + TELLS.figureAfter && s.end > f.at - TELLS.figureBefore);
+      const seen = up.some((s) => shownValues(s).some((v) => Math.abs(v - f.value) <= 1e-9 * Math.max(1, Math.abs(f.value))));
+      return seen ? [] : [{ at: f.at, ids: up.map((s) => s.id), detail: `"${f.text}" is said at ${round(f.at)} s and no scene shows ${f.value}${f.unit && f.unit !== '$' ? ` ${f.unit}` : ''} within ${TELLS.figureAfter} s` }];
+    });
   },
   organicMask: (input) => perScene(input, (s) => {
     const hits = s.view ? viewNodes(s.view).filter(({ node }) => /polygon\(/.test(String(node.style?.clipPath ?? '')) && String(node.style.clipPath).split(',').length > TELLS.organicPoints) : [];

@@ -16,6 +16,7 @@ const scene = (id, module, start, end, extra = {}) => ({id, module, start, end, 
 const story = (extra = {}) => ({format: {width: 1080, height: 1920}, brand: {colors: {bg: '#191714', primary: '#ff6b3d', accent: '#ffb08a', paper: '#f2ede4'}, fonts: {display: 'anton', body: 'manrope', meta: 'jetbrains-mono'}}, ...extra});
 const rules = (input) => planTells({story: story(), words: [], ...input}).map(f => f.rule);
 const svg = {tag: 'svg', children: []};
+const said = (text) => text.split(' ').map((word, i) => ({word, start: i * 0.4, end: i * 0.4 + 0.3}));
 const tween = (target, from, to, ease = 'power3.out') => ({type: 'tween', target, start: 0.2, duration: 0.4, ease, from, to});
 
 test('the registry: every entry dated, typed and sourced; plan rules have a detector', () => {
@@ -177,7 +178,10 @@ const CASES = [
     {story: story({direction: {product: 'x'}}), scenes: [scene('a', 'concept-card', 0, 3, {scene: {hero: 'a.title'}}), scene('b', 'concept-card', 3, 6, {scene: {hero: 'b.chart'}})]}],
   ['signature-thin',
     {story: story({direction: {signature: {detail: 'a stopwatch hand', element: 'stopwatch'}}}), scenes: [scene('a', 'concept-card', 0, 3, {scene: {params: {icon: 'stopwatch'}}}), scene('b', 'concept-card', 3, 6, {scene: {params: {icon: 'stopwatches'}}}), scene('c', 'concept-card', 6, 9)]},
-    {story: story({direction: {signature: {detail: 'a stopwatch hand', element: 'stopwatch'}}}), scenes: [scene('a', 'concept-card', 0, 3, {scene: {params: {icon: 'stopwatch'}}}), scene('b', 'concept-card', 3, 6, {scene: {hero: 'stopwatch'}}), scene('c', 'concept-card', 6, 9, {view: box([], {}, 'stopwatch')})]}]
+    {story: story({direction: {signature: {detail: 'a stopwatch hand', element: 'stopwatch'}}}), scenes: [scene('a', 'concept-card', 0, 3, {scene: {params: {icon: 'stopwatch'}}}), scene('b', 'concept-card', 3, 6, {scene: {hero: 'stopwatch'}}), scene('c', 'concept-card', 6, 9, {view: box([], {}, 'stopwatch')})]}],
+  ['number-unseen',
+    {words: said('It costs forty per cent more'), scenes: [scene('a', 'concept-card', 0, 3, {view: box([txt('Cheaper')])})]},
+    {words: said('It costs forty per cent more and three things change'), scenes: [scene('a', 'concept-card', 0, 1), scene('b', 'count-up', 1.2, 3, {scene: {params: {to: 40, suffix: '%'}}})]}]
 ];
 
 test('every plan detector has a hit and a near miss', () => {
@@ -186,6 +190,13 @@ test('every plan detector has a hit and a near miss', () => {
     assert.ok(rules(hit).includes(id), `${id} fires on its hit: ${JSON.stringify(planTells({story: story(), words: [], ...hit}))}`);
     assert.ok(!rules(miss).includes(id), `${id} stays quiet on its near miss`);
   }
+});
+
+test('number-unseen: figures in digits and words, small counts left out', async () => {
+  const {figuresIn, spokenFigures} = await import('@launchclip/core/tells.mjs');
+  assert.deepEqual(figuresIn('$2.5m, two hundred and fifty, forty-two, 40%').map(f => [f.value, f.unit]), [[2500000, '$'], [250, ''], [42, ''], [40, '%']]);
+  assert.deepEqual(figuresIn('steps one and two').map(f => f.small), [true, true]);
+  assert.deepEqual(spokenFigures(said('it weighs forty two kilos')).map(f => [f.value, f.at]), [[42, 0.8]]);
 });
 
 test('icon-tile: a tile whose fill is its first layer (catalog-g-base iconTile) fires; a bare glyph does not', () => {
