@@ -47,7 +47,9 @@ test("kitFiles: card, profile, targets with the unreliable list, template, traps
   const script = { schema: "launchclip.script-layer.v1", videos: 2, rules: [], unreliable: [], notes: [], beats: [], moves: [], mode: [], ending: [], hook: [], ranges: Object.fromEntries(["duration_seconds", "words_per_second", "first_word_seconds"].map((key) => [key, { p10: 1, p50: 2, p90: 3, n: 2 }])) };
   const learned = { layers: { ...layers, script, motion: { ...layers.motion, schema: "m", rules: [], unreliable: ["acting.blink"], construction: { class: "drawn" }, per_video: [{ id: "a" }] } }, draft: { pack: await draft(), references: [{ name: "a.mp4", width: 1080, height: 1920, duration_seconds: 6, sha256: "abc" }] }, unreliable: ["acting.blink", "reference.sound"], notes: ["look: thin"] };
   const files = kitFiles(learned, { id: "neon-kit", format: "breakdown", layout: "motion-graphics", rights: "own", now: new Date("2026-12-07T00:00:00Z") });
-  for (const name of ["PROVENANCE.md", "card.json", "fixes.md", "look.json", "template/style.json"]) assert.ok(files[name], name);
+  for (const name of ["PROVENANCE.md", "card.json", "fixes.md", "kit.json", "look.json", "template/style.json"]) assert.ok(files[name], name);
+  assert.equal(files["kit.json"].layers.motion.status, "learned");
+  assert.equal(files["kit.json"].layers.cast.status, "gap", "a layer not learned is a named gap");
   assert.equal(files["card.json"].id, "neon-kit");
   assert.equal(files["card.json"].aspect, "9:16");
   assert.deepEqual(files["look.json"].unreliable, ["acting.blink", "reference.sound"]);

@@ -9,7 +9,7 @@ import { REFERENCE_RIGHTS } from "@launchclip/core/profiles.mjs";
 import { REFERENCE_VIDEO } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
 import { formatNames, formatsDir, RECIPES_DIR } from "./format_card.js";
-import { kitFiles, learnStyle } from "./learn/index.js";
+import { gapMessage, KIT_FILE, kitFiles, learnStyle } from "./learn/index.js";
 import { learnLook } from "./learn/look.js";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -37,7 +37,7 @@ export async function folderSet(folder, { transcripts = null } = {}) {
 
 /**
  * launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id>
- *   [--id <id>] [--only script|look|motion|sound] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force]
+ *   [--id <id>] [--only <layer>] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force]
  */
 export async function styleLearnCommand(folder, flags = {}, env = process.env, adapters = {}) {
   if (!folder) throw new Error("usage: launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only <layer>]");
@@ -51,7 +51,7 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
     if (!REFERENCE_RIGHTS.includes(rights)) throw new Error(`style learn needs --rights ${REFERENCE_RIGHTS.join(" | ")}: only videos you have the right to analyse are measured, and only their statistics are kept`);
     if (existsSync(kit) && !flags.force) throw new Error(`a kit ${id} exists in ${kit}: pass --force to learn it again, or --only <layer> to learn one layer again`);
   } else if (!existsSync(path.join(kit, "template", "style.json"))) throw new Error(`--only ${only} learns one layer of an existing kit; ${id} has none yet in ${kit}`);
-  const previous = only ? { card: await readJson(path.join(kit, "card.json")), look: await readJson(path.join(kit, "look.json")), pack: await readJson(path.join(kit, "template", "style.json")) } : {};
+  const previous = only ? { card: await readJson(path.join(kit, "card.json")), look: await readJson(path.join(kit, "look.json")), pack: await readJson(path.join(kit, "template", "style.json")), kit: await readJson(path.join(kit, KIT_FILE)) } : {};
   const format = flag(flags.format) ?? previous.card?.format ?? null, layout = flag(flags.layout) ?? previous.card?.layout ?? null;
   if (!only || only === "script") {
     if (!formatNames().some((entry) => entry.id === format)) throw new Error(`style learn needs --format <id> (the set's format): ${formatNames().map((entry) => entry.id).join(", ")}`);
@@ -70,7 +70,10 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
     const files = kitFiles(learned, { id, format, layout, rights, previous });
     if (!only) await rm(kit, { recursive: true, force: true });
     await mkdir(path.join(kit, "template"), { recursive: true });
-    for (const [name, content] of Object.entries(files)) await writeFile(path.join(kit, name), typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
+    for (const [name, content] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(kit, name)), { recursive: true });
+      await writeFile(path.join(kit, name), typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
+    }
     for (const cube of (await readdir(path.join(staging, "template"))).filter((name) => name.endsWith(".cube"))) {
       await writeFile(path.join(kit, "template", cube), await readFile(path.join(staging, "template", cube)));
       files[`template/${cube}`] = "cube";
@@ -79,7 +82,9 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
       stage: "style", action: "learn", status: set.videos.length < 5 ? "thin" : "learned", id, kit,
       videos: set.videos.length, layers: Object.keys(learned.layers), files: Object.keys(files).sort(),
       unreliable: learned.unreliable, notes: learned.notes,
-      use: [`launchclip make "<prompt> (format card: ${id})"`, `launchclip make "<prompt>" --style ${id}`, `"style": "${id}" in a storyboard`, `launchclip style check <project> --against ${id}`]
+      use: [`launchclip make "<prompt> (format card: ${id})"`, `launchclip make "<prompt>" --style ${id}`, `"style": "${id}" in a storyboard`, `launchclip style check <project> --against ${id}`],
+      // Last, so it is what the person reads: a build with the kit stops on each of these (kit.json).
+      gaps: Object.entries(files[KIT_FILE].layers).filter(([, entry]) => entry.status !== "learned").map(([name, entry]) => gapMessage(name, entry, id))
     };
   } finally {
     await rm(staging, { recursive: true, force: true });
