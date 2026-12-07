@@ -106,7 +106,7 @@ async function hyperframesStills(projectDir, times, outDir) {
   await rm(frames, { recursive: true, force: true });
   // Nudge each time 0.4 ms past its frame: snapshot floors seconds × fps, so
   // 7/30 written as 0.2333 would land on frame 6.
-  const invocation = hyperframesInvocation(["snapshot", "--at", times.map((t) => (t + 4e-4).toFixed(4)).join(","), "--no-end", "--output", frames, "--describe", "false", projectDir]);
+  const invocation = hyperframesInvocation(["snapshot", "--at", times.map((t) => String(t)).join(","), "--no-end", "--output", frames, "--describe", "false", projectDir]);
   await run(invocation.command, invocation.args, { cwd: projectDir, maxBuffer: 1 << 26 });
   const files = (await readdir(frames)).filter((name) => /\.png$/i.test(name)).sort();
   if (files.length !== times.length) throw new Error(`hyperframes snapshot wrote ${files.length} frames for ${times.length} times`);
