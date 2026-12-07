@@ -1339,6 +1339,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip style calibrate [--out style-calibration.json] [--work <dir>]
   ```
 
+- `style learn`: Measure a set of 5–20 videos of one style (script, look, motion, acting and sound) and write a kit to $LAUNCHCLIP_HOME/formats/<id>/: card.json (the script formula with counts), profile.json (the cadence profile), look.json (ranges, rule-or-habit counts, construction class, the measures unreliable when learned), template/ (a style pack with the learned camera, acting and sound, and grade-<class>.cube when --base gives renders to grade from), fixes.md (a generic traps list) and PROVENANCE.md (sources, rights; measurements only). Name it in a prompt as (format card: <id>) or --style <id>, or as "style" in a storyboard; style check --against <id> checks a render against it. Each video's word-timed transcript is <transcripts>/<name>.json (else local transcription). style calibrate runs once first unless --calibration gives its report. --only re-learns one layer of an existing kit. Lookup: project, your own, kit/community, built-in.
+
+  ```text
+  launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only script|look|motion|sound] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force]
+  ```
+
 - `style keep`: Copy a project's generated style to ~/.launchclip/styles/<name> as a personal style.
 
   ```text
