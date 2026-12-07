@@ -38,7 +38,6 @@ The kit is written to `$LAUNCHCLIP_HOME/formats/<id>/` (default
 | `card.json` | the script formula with counts: beats, moves, mode, ending, ranges, pace, length, aspect |
 | `profile.json` | the cadence profile measured from the set |
 | `look.json` | look, motion, acting and sound ranges with rule-or-habit counts (a rule in 90% of the set, a habit in 60%), the construction class, contradictions, and `unreliable`: the measures that failed calibration when it was learned |
-| `sfx.json` | the sound effects: families with rates and the library family or synthesis recipe that plays each, placement rules with counts, effects per minute by beat, ambience per place type (see Sound effects) |
 | `template/style.json` | the style pack: palette, captions, the learned camera grammar (drift, creep, glides, cut, kicks), acting, grade and the trusted sound settings |
 | `fixes.md` | traps (a generic list to start), fixes and corrected beliefs: read it before building |
 | `PROVENANCE.md` | sources, rights, what was left out as unreliable; measurements only |

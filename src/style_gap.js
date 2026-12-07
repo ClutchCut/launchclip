@@ -308,7 +308,7 @@ export async function measureLayers(video, { transcript = null, skip = [], metri
   }
   if (!skip.includes("look")) ours.look = p50s((await learnLook(set, {}, adapters.look)).ranges);
   if (!skip.includes("script") && transcript) ours.script = p50s((await learnScript(set, {}, adapters.script)).ranges);
-  if (!skip.includes("sound")) ours.sound = { ...p50s((await learnSound(set, {}, adapters.sound)).ranges), ...p50s((await learnSfx(set, {}, adapters.sfx)).ranges) };
+  if (!skip.includes("sound")) ours.sound = { ...p50s((await learnSound(set, {}, adapters.sound)).ranges), ...p50s((await learnSfx(set, {}, adapters.sfx)).data.ranges) };
   return ours;
 }
 

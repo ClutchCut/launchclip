@@ -7,7 +7,7 @@
 //   alignEffects(events, staging, {fps})   → each event's anchor (cut, move, action, word) and lead in frames
 //   measureSfxVideo(video, adapters)       → one video's events, anchors and ambience beds
 //   sfxLayer(videos)                       → families with rates, alignment rules with counts, ambience per place type
-//   learnSfx(set, options, adapters)       → the layer of a set
+//   learnSfx(set, context, adapters)       → {data: the layer, notes, unreliable} (the kit contract)
 //   placeLearnedEffects(cues, story, sfx)  → the build's cues with the kit's placement rules applied
 //
 // Separation: references have no stems and no local separation model ships,
@@ -269,7 +269,7 @@ function wordsOf(doc) {
 /**
  * One video: {id, audio, duration_seconds, events (aligned), anchors: {kind: n}, beats, beds}.
  * video: {id, path, transcript?, breakdown?, shots? (a shots.json), record? (measureMotion's)}.
- * adapters.decode(file, rate) → Float32Array.
+ * adapters.decode(file, rate) → Float32Array; adapters.gate(event, samples, rate) → keep it?
  */
 export async function measureSfxVideo(video, adapters = {}) {
   const decode = adapters.decode ?? decodeMono;
@@ -278,7 +278,9 @@ export async function measureSfxVideo(video, adapters = {}) {
   if (!samples?.length) return { id: video.id, audio: false };
   const duration = samples.length / R.rate;
   const words = video.transcript ? wordsOf(JSON.parse(await readFile(video.transcript, "utf8"))) : [];
-  const { events, rhythm } = detectEffects(samples, { words });
+  const found = detectEffects(samples, { words }), rhythm = found.rhythm;
+  // adapters.gate(event, samples, rate) → false drops an onset (a sound-event tagger telling an effect from a note or a voice).
+  const events = adapters.gate ? found.events.filter((event) => adapters.gate(event, samples, R.rate)) : found.events;
   // The staging: shots.json when the story and shots layer wrote one, else the motion record's cuts, moves and bursts.
   const shots = video.shots && existsSync(video.shots) ? stagingFromShots(JSON.parse(await readFile(video.shots, "utf8"))) : null;
   const staging = { ...stagingFromRecord(video.record ?? { duration_seconds: duration }), ...(shots ?? {}) };
@@ -381,14 +383,20 @@ export function sfxLayer(videos, { calibration = null } = {}) {
   };
 }
 
-/** The sfx layer of a set. set.videos[i].record: the motion layer's record for that video (staging). */
-export async function learnSfx(set, options = {}, adapters = {}) {
-  const videos = [];
+/**
+ * The sfx layer of a set, in the kit contract's shape (src/learn/index.js
+ * KIT_LAYERS): context {calibration, records: async () => the motion layer's
+ * records (staging), layers, options} → {data (sfx.json), notes, unreliable}.
+ */
+export async function learnSfx(set, { calibration = null, records = null } = {}, adapters = {}) {
+  const motion = typeof records === "function" ? await records() : records;
   const where = (file) => (file ? path.resolve(set.dir ?? ".", file) : undefined);
   // A shots.json beside a video (<name>.shots.json) is the story and shots layer's staging.
   const shotsOf = (video) => where(video.shots) ?? [`${video.path.replace(/\.[^.]+$/, "")}.shots.json`].find(existsSync);
-  for (const video of set.videos ?? []) videos.push(await measureSfxVideo({ ...video, breakdown: where(video.breakdown), shots: shotsOf(video) }, adapters));
-  return sfxLayer(videos, options);
+  const videos = [];
+  for (const [i, video] of (set.videos ?? []).entries()) videos.push(await measureSfxVideo({ ...video, breakdown: where(video.breakdown), shots: shotsOf(video), record: video.record ?? motion?.[i] }, adapters));
+  const data = sfxLayer(videos, { calibration });
+  return { data, notes: data.notes, unreliable: data.unreliable };
 }
 
 /**
