@@ -6,7 +6,8 @@ import { knownModules, resolveModule, sceneRenderEnd, subjectDensityWarnings } f
 import { validateCastCues } from "@launchclip/core/characters/cues.mjs";
 import { captionColorWarnings } from "@launchclip/core/captions.mjs";
 import { CAST_MODULES, ambiguousWordAnchors } from "@launchclip/core/story.mjs";
-import { validateModuleParams } from "@launchclip/core/module-schemas.mjs";
+import { validateAgainstSchema, validateModuleParams } from "@launchclip/core/module-schemas.mjs";
+import { kitModuleOf } from "@launchclip/core/kit-modules.mjs";
 import { migrateStory, stampStory } from "@launchclip/core/story-migrations.mjs";
 import { compileStoryToHyperFrames } from "../kit/hyperframes/story-compiler.mjs";
 import { getRenderer } from "./renderers/index.js";
@@ -35,7 +36,9 @@ const UNKNOWN_MODULE = /\.module "[^"]+" is not a known module$/;
 // story sets that would not read over footage are replaced, with a warning.
 export function validateStory(story) {
   const result = validateStoryShape(story, { modules: knownModules(), moduleParams: validateModuleParams });
-  const unknown = result.errors.filter((message) => UNKNOWN_MODULE.test(message));
+  // A kit's own module (src/kit_modules.js) is known to this story.
+  const kitScene = (message) => kitModuleOf(story, story?.scenes?.[Number(message.match(/^scenes\[(\d+)\]/)?.[1])]);
+  const unknown = result.errors.filter((message) => UNKNOWN_MODULE.test(message) && !kitScene(message));
   const errors = result.errors.filter((message) => !UNKNOWN_MODULE.test(message));
   const captions = captionColorWarnings(story);
   return { ok: errors.length === 0, errors, warnings: [...result.warnings, ...unknown.map((message) => `${message} in this kit; it renders as a placeholder`), ...captions] };
@@ -49,6 +52,9 @@ export function moduleParamErrors(resolved) {
   const known = new Set(knownModules());
   const errors = [];
   for (const scene of Array.isArray(resolved?.scenes) ? resolved.scenes : []) {
+    // A kit module's params are checked against its own schema (src/kit_modules.js).
+    const kit = kitModuleOf(resolved, scene);
+    if (kit?.schema) errors.push(...validateAgainstSchema(kit.schema, scene.params ?? {}, `/scenes/${scene.id}/params`).map((e) => `scene "${scene.id}": kit module ${scene.module} ${e.path} ${e.message}`));
     if (!scene || scene.module === "custom" || !known.has(scene.module)) continue;
     try { resolveModule(scene, resolved, { end: sceneRenderEnd(resolved, scene) }); }
     catch (error) { errors.push(`${error.message} (both renderers would draw a placeholder)`); }
