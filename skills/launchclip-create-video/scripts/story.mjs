@@ -1282,7 +1282,8 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
       if (zoom.at !== undefined) zoom.at = resolve(zoom.at, `${path}.zooms[${z}].at`);
       if (zoom.until !== undefined) zoom.until = resolve(zoom.until, `${path}.zooms[${z}].until`);
     });
-    if (SPEAKING_MODULES.includes(scene.module)) scene.params = resolveCastAnchors(scene, (value, at) => resolve(value, `${path}.${at}`), words, storyCastIds(copy), (copy.motion?.acting?.lead ?? 0) / storyFps(copy));
+    // A world scene's prop cues (a robot that reaches on a word) take the same anchors.
+    if (SPEAKING_MODULES.includes(scene.module) || scene.module === "world") scene.params = resolveCastAnchors(scene, (value, at) => resolve(value, `${path}.${at}`), words, storyCastIds(copy), (copy.motion?.acting?.lead ?? 0) / storyFps(copy));
     if (scene.module === "ui-scene" && isObject(scene.params)) scene.params = resolveUiAnchors(scene.params, Number(scene.start), (value, at) => resolve(value, `${path}.${at}`));
     // A page's marks and a reaction clip's pauses land on the words: anchors become seconds from the scene start.
     for (const [module, list, keys] of TIMED_LISTS) if (scene.module === module && isObject(scene.params) && Array.isArray(scene.params[list])) {

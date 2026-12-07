@@ -26,7 +26,8 @@ import {createBase, r2, rt} from './catalog-b-base.mjs';
 import {abs, el, set, tw} from './catalog-b-view.mjs';
 import {PARALLAX} from './camera-world.mjs';
 import {WORLD_KINDS, WORLD_TIMES, DETAIL_LEVELS, PROP_IDS, PROP_STATES, renderWorld, worldLookOf} from './worlds/index.mjs';
-import {propEntry} from './worlds/props.mjs';
+import {PROPS, PROP_ACTIONS, propEntry} from './worlds/props.mjs';
+import {ACTING} from './characters/acting.mjs';
 import {worldLayerNodes, WORLD_LAYERS} from './worlds/view.mjs';
 import {SCRIM_SIDES, scrimFor} from './worlds/readable.mjs';
 import {SET_INFO} from './characters/sets.mjs';
@@ -68,6 +69,9 @@ const isObject = value => Boolean(value) && typeof value === 'object' && !Array.
 // that moment plays the change. Scenes need nothing written in them.
 
 const PROP_SCENES = ['world', 'cast-scene'];
+
+/** The prop docs' line on actions (world and cast-scene params.props). */
+export const PROP_ACTIONS_DOC = `Props with actions (${Object.entries(PROP_ACTIONS).map(([id, names]) => `${id}: ${names.join(', ')}`).join('; ')}) take cues {at, action, dur?} that play over time: the parts ease to the action's pose in ${ACTING.poseTween} s like a cast pose change, and idle, wave and stroke loop while held (until the next cue, dur seconds, then back to rest, or the scene end); cues ≥ ${ACTING.poseTween} s apart. idle rocks gently; wave raises the arm on the side the prop faces (flip faces it left); reach extends that arm forward, its gripper about 1.1 m ahead of the robot's centre and 0.85 m up at scale 1; stroke points the gripper down and sweeps it from 0.75 to 0.95 m ahead, 0.75 m up, as over an open palm. robot-foam holds a foam pad in that gripper`;
 
 /**
  * The state each stateful prop is in when a scene starts: the last state an
@@ -117,12 +121,21 @@ export function sceneProps(check, {base = [], own = undefined, path = 'params.pr
     const index = at >= 0 ? at : list.push(merged) - 1;
     list[index] = merged;
     if (cues !== undefined && mine) {
-      if (!PROP_STATES[normal.id]) check.fail(`${where}.cues`, `${normal.id} has no states to cue (props with states: ${Object.keys(PROP_STATES).join(', ')})`);
-      check.arr(cues, `${where}.cues`, 1, 4);
+      const actions = PROP_ACTIONS[normal.id];
+      if (!PROP_STATES[normal.id] && !actions) check.fail(`${where}.cues`, `${normal.id} has no states or actions to cue (props with states: ${Object.keys(PROP_STATES).join(', ')}; with actions: ${Object.keys(PROP_ACTIONS).join(', ')})`);
+      check.arr(cues, `${where}.cues`, 1, 8);
       cuesOf.set(index, cues.map((cue, i) => {
-        check.obj(cue, `${where}.cues[${i}]`, ['at', 'state'], ['at', 'state']);
-        return {at: check.num(cue.at, `${where}.cues[${i}].at`, 0, duration), state: check.oneOf(cue.state, `${where}.cues[${i}].state`, PROP_STATES[normal.id])};
+        const at = `${where}.cues[${i}]`;
+        // An action plays over time (propActionOps); a state is a cut.
+        if (actions) {
+          check.obj(cue, at, ['at', 'action', 'dur'], ['at', 'action']);
+          return {at: check.num(cue.at, `${at}.at`, 0, duration), action: check.oneOf(cue.action, `${at}.action`, actions), ...(cue.dur !== undefined ? {dur: check.num(cue.dur, `${at}.dur`, ACTING.poseTween, duration)} : {})};
+        }
+        check.obj(cue, at, ['at', 'state'], ['at', 'state']);
+        return {at: check.num(cue.at, `${at}.at`, 0, duration), state: check.oneOf(cue.state, `${at}.state`, PROP_STATES[normal.id])};
       }).sort((a, b) => a.at - b.at));
+      const list = cuesOf.get(index);
+      if (actions) list.forEach((cue, i) => { if (i && cue.at - list[i - 1].at < ACTING.poseTween) check.fail(`${where}.cues`, `are ${rt(cue.at - list[i - 1].at)} s apart at ${cue.at}; a prop's actions need ${ACTING.poseTween} s between cues to move`); });
     }
     return {index, explicit: isObject(given) && given.state !== undefined};
   };
@@ -135,6 +148,7 @@ export function sceneProps(check, {base = [], own = undefined, path = 'params.pr
   if (list.length > 12) check.fail(path, `with story.world.props makes ${list.length} props; a world holds 12`);
   const cues = [];
   list.forEach((entry, index) => {
+    if (PROP_ACTIONS[entry.id]) for (const cue of cuesOf.get(index) ?? []) cues.push({prop: index, id: entry.id, at: cue.at, action: cue.action, ...(cue.dur !== undefined ? {dur: cue.dur} : {})});
     if (!PROP_STATES[entry.id]) return;
     // The state at the scene start: the scene's own, else the one an earlier scene left, else the prop's default.
     let state = named.has(index) ? entry.state : states[entry.id] ?? storyState.get(index) ?? entry.state;
@@ -147,12 +161,49 @@ export function sceneProps(check, {base = [], own = undefined, path = 'params.pr
   return {props: list, cues};
 }
 
-/** Ops for prop cues: at each cue the prop's old state clears and its new one shows (a starting gate springs open: a cut). */
-export function propCueOps(ops, worldId, cues, start) {
+/**
+ * Ops for prop cues: at a state cue the prop's old state clears and its new
+ * one shows (a starting gate springs open: a cut); action cues play over time
+ * (propActionOps). end: the scene's end (absolute seconds).
+ */
+export function propCueOps(ops, worldId, cues, start, end) {
+  const acted = new Map();
   for (const cue of cues ?? []) {
+    if (cue.action) { acted.set(cue.prop, [...(acted.get(cue.prop) ?? []), cue]); continue; }
     set(ops, `${worldId}-prop${cue.prop}-${cue.from}`, rt(start + cue.at), {opacity: 0});
     set(ops, `${worldId}-prop${cue.prop}-${cue.to}`, rt(start + cue.at), {opacity: 1});
   }
+  for (const [prop, list] of acted) propActionOps(ops, `${worldId}-prop${prop}`, list[0].id, list, start, end);
+  return ops;
+}
+
+/**
+ * One prop's action cues as joint tweens, at the cast's pose timing
+ * (characters/acting.mjs): each cue eases its parts to the action's pose in
+ * ACTING.poseTween seconds (slow, fast, slow); an action with a loop swings
+ * whole cycles of pose → to → pose while it holds, so the next cue starts
+ * from the pose; `dur` holds it that long, then eases back to rest (when the
+ * next cue leaves room). Every op is an absolute tween: seek-safe.
+ */
+export function propActionOps(ops, key, id, cues, start, end) {
+  const {parts, actions} = PROPS[id];
+  const T = ACTING.poseTween;
+  const move = (t, d, a, b) => { for (const part of Object.keys(b)) if (a[part] !== b[part]) tw(ops, `${key}-${part}`, rt(t), rt(d), ACTING.poseEase, {rotation: a[part]}, {rotation: b[part]}); };
+  let pose = {...parts};
+  cues.forEach((cue, i) => {
+    const act = actions[cue.action];
+    const at = start + cue.at, next = i + 1 < cues.length ? start + cues[i + 1].at : end;
+    const held = {...parts, ...act.pose};
+    move(at, T, pose, held);
+    pose = held;
+    const back = cue.dur !== undefined && at + cue.dur + T <= next + 1e-9;
+    const until = back ? at + cue.dur : next;
+    if (act.to) {
+      const peak = {...held, ...act.to}, half = act.period / 2;
+      for (let t = at + T; t + act.period <= until + 1e-9; t += act.period) { move(t, half, held, peak); move(t + half, half, peak, held); }
+    }
+    if (back) { move(until, T, held, parts); pose = {...parts}; }
+  });
   return ops;
 }
 
@@ -365,7 +416,7 @@ export function worldTimeline(model) {
     set(ops, target, model.start, a);
     if (camera.move !== 'still') tw(ops, target, model.start, rt(model.duration), 'sine.inOut', a, z);
   }
-  propCueOps(ops, model.id, model.content.propCues, model.start);
+  propCueOps(ops, model.id, model.content.propCues, model.start, model.end);
   return ops;
 }
 
@@ -375,7 +426,7 @@ export const MODULES = {
     params: {
       kind: `${WORLD_KINDS.join(' | ')} (default: story.world.kind)`,
       time: `${WORLD_TIMES.join(' | ')} (default: story.world.time, else day)`,
-      props: `[id | {id, at?: left|centre|right|0..1, on?: surface|counter|ground|floor|wall|sky, scale?, layer?: back|mid|front, flip?, state?, cues?: [{at: seconds from the scene start, state}]}] ≤ 12; ids: ${PROP_IDS.join(', ')}. Props with states (${Object.entries(PROP_STATES).map(([id, states]) => `${id}: ${states.join(' → ')}`).join('; ')}) keep the state a scene leaves them in`,
+      props: `[id | {id, at?: left|centre|right|0..1, on?: surface|counter|ground|floor|wall|sky, scale?, layer?: back|mid|front, flip?, state?, cues?: [{at: seconds from the scene start or "word:<text>", state} | {at, action, dur?}]}] ≤ 12; ids: ${PROP_IDS.join(', ')}. Props with states (${Object.entries(PROP_STATES).map(([id, states]) => `${id}: ${states.join(' → ')}`).join('; ')}) keep the state a scene leaves them in. ${PROP_ACTIONS_DOC}`,
       camera: `${WORLD_CAMERA_MOVES.join(' | ')} or {move, amount 0..1} (default drift)`,
       detail: `${DETAIL_LEVELS.join(' | ')} (default: from story.cast.style)`,
       scrim: `${SCRIM_SIDES.join(' | ')} | true (darken the quiet area for text on top; default none)`,
