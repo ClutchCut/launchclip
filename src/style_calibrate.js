@@ -12,6 +12,8 @@ import path from "node:path";
 import { drawingTraits, measureDrawing } from "./drawing_traits.js";
 import { frameArgs } from "./frame_read.js";
 import { analyzeRenderMotion, analyzeTransitionsFile } from "./render_motion_analysis.js";
+import { constructionFeatures, constructionOf, measureCameraPath } from "./learn/motion.js";
+import { textLines } from "./style_reference.js";
 import { detectCaptions, paletteClusters, pixelsFromFrames, sampleFrames } from "./style_reference.js";
 import { colorDistance, rgbToHex } from "@launchclip/core/style.mjs";
 
@@ -22,7 +24,8 @@ const SMALL = [360, 640];
 // Measures with no calibration clip yet: unreliable until they get one.
 export const UNCALIBRATED = Object.freeze([
   "motion.entrances", "look.sharpness", "look.light", "look.midtones",
-  "drawing.shape", "drawing.grain", "drawing.stepping", "reference.layouts", "reference.sound", "cadence.coverage", "cadence.face_time"
+  "drawing.shape", "drawing.grain", "drawing.stepping", "reference.layouts", "reference.sound", "cadence.coverage", "cadence.face_time",
+  "acting.blink", "acting.lead"
 ]);
 
 // ---------------------------------------------------------------------------
@@ -59,6 +62,66 @@ function cameraFrame(scene, n, { width = SMALL[0], height = SMALL[1], rate = 0, 
     const g = grain ? (hash(x, y, seed * 7919 + n) + hash(y, x, n + 31) - 1) * 2 * grain : 0;
     data[o] = clamp(rgb[0] + g); data[o + 1] = clamp(rgb[1] + g); data[o + 2] = clamp(rgb[2] + g);
   }
+  return data;
+}
+
+/**
+ * A camera path over a scene (src/learn/motion.js): the view shifted by
+ * {x, y} px at 1080 and rolled `roll` degrees about the centre, an optional
+ * outlined disc `blob` px across at 1080 held in the middle (a figure that
+ * breathes when blob changes), grain ± `grain` new every frame n.
+ */
+function pathFrame(scene, n, { x = 0, y = 0, roll = 0, blob = 0, grain = 0 } = {}) {
+  const [width, height] = SMALL, s = width / 1080, cx = width / 2, cy = height / 2;
+  const c = Math.cos(roll * Math.PI / 180), si = Math.sin(roll * Math.PI / 180), r = blob * s / 2;
+  const data = Buffer.alloc(width * height * 3);
+  for (let py = 0, o = 0; py < height; py += 1) for (let px = 0; px < width; px += 1, o += 3) {
+    const X = px - cx, Y = py - cy;
+    let rgb = scene(cx + c * X + si * Y + x * s, cy - si * X + c * Y + y * s);
+    if (r) { const d = Math.hypot(X, Y + 0.1 * height); if (d < r) rgb = [236, 198, 168]; else if (d < r + 2) rgb = INK; }
+    const g = grain ? (hash(px, py, n * 31 + 7) - 0.5) * 2 * grain : 0;
+    data[o] = clamp(rgb[0] + g); data[o + 1] = clamp(rgb[1] + g); data[o + 2] = clamp(rgb[2] + g);
+  }
+  return data;
+}
+const sineEase = (p) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, p)));
+const earlyEase = (p) => 1 - (1 - Math.max(0, Math.min(1, p))) ** 2.2;
+// The float drawn by camera-world.mjs: x at A over the period, y at 0.7 A over 0.73 of it.
+const FLOAT = { amplitude: 14, period: 12 };
+const floatAt = (n) => ({ x: FLOAT.amplitude * Math.sin(2 * Math.PI * n / FPS / FLOAT.period), y: -0.7 * FLOAT.amplitude * Math.sin(2 * Math.PI * n / FPS / (0.73 * FLOAT.period)) });
+// The kit's kick (fluid-motion.mjs kickOps): flips every frame, decaying over KICK.frames.
+const KICK = { frames: 7, amplitude: 24, roll: 1.5, at: 30 };
+const kickAt = (n) => {
+  const k = n - KICK.at;
+  const left = k < 0 || k >= KICK.frames - 1 ? 0 : (k % 2 ? -1 : 1) * (1 - k / (KICK.frames - 1));
+  return { x: KICK.amplitude * left, y: -0.6 * KICK.amplitude * left, roll: KICK.roll * left };
+};
+const glideClip = (name, ease, about) => ({
+  name, about,
+  make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 70, frame: (n) => pathFrame(paintedScene(1), n, { x: 540 * ease((n - 20) / 23) }) }),
+  async measure(file) {
+    const { glides, kicks } = await measureCameraPath(file);
+    const g = glides[0];
+    const early = ease === earlyEase;
+    return [
+      check("motion.glides", this.name, `one glide of 23 ± 2 frames, travel 0.5 ± 0.05 of the short side, ${early ? "its speed peaking early (peak < 0.42)" : "symmetric (peak 0.5 ± 0.06)"}`, glides, glides.length === 1 && !kicks.length && within(g.frames, 23, 2) && within(g.travel, 0.5, 0.05) && (early ? g.peak < 0.42 : within(g.peak, 0.5, 0.06)))
+    ];
+  }
+});
+const constructionClip = (kind, about, frame) => ({
+  name: `construction-${kind}`, about,
+  make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 8, frame }),
+  async measure(file) {
+    const frames = (await sampleFrames(file, { count: 3, width: SMALL[0] })).frames;
+    const built = constructionOf(frames.map((f) => ({ ...constructionFeatures(f), lines: textLines(f).length })));
+    return [check("construction", this.name, `class ${kind}`, { class: built.class, features: built.features }, built.class === kind)];
+  }
+});
+// A light app screen: a dark top bar and rows of blocky dark-rimmed text.
+function screenFrame() {
+  const [width, height] = SMALL, data = Buffer.alloc(width * height * 3, 244);
+  data.fill(40, 0, width * 48 * 3);
+  for (let row = 0; row < 9; row += 1) drawCaption(data, width, height, row + 3, 0.14 + row * 0.09);
   return data;
 }
 
@@ -184,7 +247,8 @@ export const CALIBRATION_CLIPS = Object.freeze([
         check("motion.stillness", this.name, "still share ≥ 90%", m.motion.still_share, m.motion.still_share >= 0.9),
         check("motion.camera_moves", this.name, "no camera move", m.motion.camera_moves, m.motion.camera_moves === 0),
         check("motion.cuts", this.name, "no cut", m.cuts.length, !m.cuts.length),
-        check("motion.bursts", this.name, "no motion burst", m.motion_bursts_per_minute, m.motion_bursts_per_minute === 0)
+        check("motion.bursts", this.name, "no motion burst", m.motion_bursts_per_minute, m.motion_bursts_per_minute === 0),
+        ...pathHeld(this.name, await measureCameraPath(file), "acting.idle")
       ];
     }
   },
@@ -257,6 +321,45 @@ export const CALIBRATION_CLIPS = Object.freeze([
       return out;
     }
   })),
+  glideClip("glide-23", sineEase, "a 23-frame symmetric glide of half a frame on a soft painted scene"),
+  glideClip("glide-23-early", earlyEase, "a 23-frame glide of half a frame whose speed peaks early"),
+  {
+    name: "shake-7",
+    about: `a ${KICK.frames}-frame kick flipping every frame (${KICK.amplitude} px, ${KICK.roll}° of roll) on a soft painted scene`,
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => pathFrame(paintedScene(1), n, kickAt(n)) }),
+    async measure(file) {
+      const { glides, kicks } = await measureCameraPath(file);
+      return [
+        check("motion.kicks", this.name, `one kick of ${KICK.frames} ± 1 frames at 1.0 s, no glide`, kicks, kicks.length === 1 && !glides.length && within(kicks[0].frames, KICK.frames, 1)),
+        check("motion.kick_roll", this.name, `roll ${KICK.roll} ± 0.3°`, kicks[0]?.roll ?? null, within(kicks[0]?.roll, KICK.roll, 0.3))
+      ];
+    }
+  },
+  {
+    name: "float",
+    about: `a hand-held float of ${FLOAT.amplitude} px over ${FLOAT.period} s (the world camera's wave) on a soft painted scene, 4 s`,
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 120, frame: (n) => pathFrame(paintedScene(1), n, floatAt(n)) }),
+    async measure(file) {
+      const path = await measureCameraPath(file);
+      // The drawn float's rms speed over the windows the measure reads (frames 15–119).
+      let sum = 0, count = 0;
+      for (let n = 15; n < 120; n += 1) { const a = floatAt(n - 15), b = floatAt(n); sum += ((b.x - a.x) ** 2 + (b.y - a.y) ** 2) / 225; count += 1; }
+      const truth = Math.sqrt(sum / count);
+      return [check("motion.float", this.name, `rms ${truth.toFixed(3)} px a frame ± 20%, no glide or kick`, path.float, within(path.float.px_a_frame, truth, truth * 0.2) && !path.glides.length && !path.kicks.length)];
+    }
+  },
+  {
+    name: "breathe",
+    about: "a held soft painted scene with an outlined figure breathing (3% over 2 s) under grain (±3 levels), 2.5 s",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 75, frame: (n) => pathFrame(paintedScene(1), n, { blob: 360 * (1 + 0.03 * Math.sin(2 * Math.PI * n / 60)), grain: 3 }) }),
+    async measure(file) {
+      const path = await measureCameraPath(file);
+      return [check("acting.idle", this.name, "idle in ≥ 80% of held windows, camera held", { idle: path.idle, float: path.float }, path.idle.share >= 0.8 && path.float.px_a_frame <= 0.03 && !path.glides.length)];
+    }
+  },
+  constructionClip("drawn", "flat fills with 5 px ink lines", () => inkFrame(SMALL[0], SMALL[1], 5)),
+  constructionClip("footage", "a soft painted scene under heavy grain (±10 levels), new every frame", (n) => pathFrame(paintedScene(2), n, { grain: 10 })),
+  constructionClip("screen", "a light app screen: a dark bar and rows of text", () => screenFrame()),
   {
     name: "captions",
     about: "5 px ink drawing under changing stand-in captions at 75% height, 12 s at 10 fps (540 × 960), and the same drawing without them",
@@ -279,6 +382,16 @@ export const CALIBRATION_CLIPS = Object.freeze([
     }
   }
 ]);
+
+// A held picture: no float, no glide or kick, nothing idling.
+function pathHeld(clip, path, idle) {
+  return [
+    check("motion.float", clip, "float ≤ 0.03 px a frame", path.float, path.float.px_a_frame !== null && path.float.px_a_frame <= 0.03),
+    check("motion.glides", clip, "no glide", path.glides, !path.glides.length),
+    check("motion.kicks", clip, "no kick", path.kicks, !path.kicks.length),
+    check(idle, clip, "idle in ≤ 10% of held windows", path.idle, path.idle.share !== null && path.idle.share <= 0.1)
+  ];
+}
 
 const PATCHES = Object.freeze([[200, 40, 40], [30, 160, 90], [240, 220, 180], [20, 20, 30], [128, 128, 128], [60, 90, 200], [250, 250, 250], [235, 16, 16]]);
 
