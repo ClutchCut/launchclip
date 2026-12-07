@@ -39,6 +39,22 @@ export async function folderSet(folder, { transcripts = null } = {}) {
  * launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id>
  *   [--id <id>] [--only <layer>] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force]
  */
+/** cast/cast-sheet.png: the learned cast in its style, posed and with its expressions, through `cast sheet`. */
+export async function learnedCastSheet(folder) {
+  const dir = path.resolve(folder); // castSheet resolves `out` against the storyboard's folder
+  const { castSheet } = await import("./cast.js");
+  const cast = JSON.parse(await readFile(path.join(dir, "cast.json"), "utf8"));
+  const work = path.join(dir, ".sheet");
+  await mkdir(work, { recursive: true });
+  try {
+    const story = { schema: "launchclip.story.v1", title: `Learned cast: ${cast.id}`, format: { width: 1080, height: 1920, fps: 30, duration: 4 }, cast: { style: cast.style, characters: cast.characters }, scenes: [] };
+    await writeFile(path.join(work, "storyboard.json"), JSON.stringify(story));
+    await castSheet(path.join(work, "storyboard.json"), { out: path.join(dir, "cast-sheet.png"), report: path.join(work, "cast-sheet.json"), ids: cast.characters.map((member) => member.id).join(",") });
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
 export async function styleLearnCommand(folder, flags = {}, env = process.env, adapters = {}) {
   if (!folder) throw new Error("usage: launchclip style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only <layer>]");
   const id = flag(flags.id)?.toLowerCase() ?? slug(path.basename(path.resolve(folder)));
@@ -73,6 +89,11 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
     for (const [name, content] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(kit, name)), { recursive: true });
       await writeFile(path.join(kit, name), typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
+    }
+    // The learned cast on one sheet, for review (cast sheet: Playwright's Chromium).
+    if (files["cast/cast.json"]?.characters?.length) {
+      try { files["cast/cast-sheet.png"] = "png"; await (adapters.castSheet ?? learnedCastSheet)(path.join(kit, "cast")); }
+      catch (error) { delete files["cast/cast-sheet.png"]; learned.notes.push(`cast: no cast sheet (${String(error.message).split("\n")[0]})`); }
     }
     for (const cube of (await readdir(path.join(staging, "template"))).filter((name) => name.endsWith(".cube"))) {
       await writeFile(path.join(kit, "template", cube), await readFile(path.join(staging, "template", cube)));

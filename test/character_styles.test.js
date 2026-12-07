@@ -48,7 +48,8 @@ test('drawCharacter: flat through the registry is drawFlat; unknown styles are n
   assert.equal(DRAWING_STYLES[0], 'flat');
   assert.throws(() => drawCharacter('oil-paint', params, colors, options), /unknown drawing style "oil-paint" \(styles: flat/);
   for (const style of DRAWING_STYLES) {
-    assert.ok(styleHeight(style, params) > 800, `${style} height`);
+    // round-stick, about 3.5 big heads tall, is the shortest (759 for maya); framing scales by height.
+    assert.ok(styleHeight(style, params) > 700, `${style} height`);
     assert.ok(styleGeometry(style, params).sitDrop > 0, `${style} geometry`);
   }
 });

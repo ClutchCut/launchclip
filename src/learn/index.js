@@ -46,7 +46,7 @@ export const KIT_LAYERS = Object.freeze({
   // The shot-by-shot staging: shot sizes, framing and who is where.
   shots: { file: "shots.json", missing: "no shot-by-shot staging learned", with: "script", learn: (...args) => import("./shots.js").then((m) => m.learnShots(...args)) },
   // The characters: drawing style, proportions, palette, how they act.
-  cast: { file: "cast/cast.json", missing: "no character style learned" },
+  cast: { file: "cast/cast.json", missing: "no character style learned", learn: (...args) => import("./cast.js").then((m) => m.learnCastLayer(...args)) },
   // The sets: places, their build, props and light.
   sets: { file: "sets.json", missing: "no sets learned", learn: (...args) => import("./sets.js").then((m) => m.learnSets(...args)) },
   // The sound effects: which, how often, on what.
@@ -124,6 +124,9 @@ export function templatePack(draft, layers, unreliable, { id } = {}) {
   const classes = layers.look?.classes ?? {};
   const graded = [classes.all, classes.day, ...Object.values(classes)].find((section) => section?.grade?.file);
   if (graded) pack.grade = { cube: graded.grade.file };
+  // The cast layer's own cast (measured at full resolution) replaces the draft's nearest drawing style.
+  const cast = layers.cast?.cast;
+  if (cast) pack.cast = { ...(pack.cast?.rim ? { rim: pack.cast.rim } : {}), drawing_style: cast.style, set: cast.set, members: cast.members };
   const sound = layers.sound?.settings;
   if (sound) {
     pack.sound = { ...(pack.sound ?? {}) };

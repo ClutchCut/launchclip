@@ -138,6 +138,7 @@ launchclip style upgrade my-channel
   - `flat`: flat fills and a dark outline (the default).
   - `stick`: a stick figure, coloured by the character's clothes.
   - `stick-classic`: the classic black-and-white stick figure.
+  - `round-stick`: a big round white head on a filled coat, with ink-line arms and legs.
   - `line`: single-weight line art.
   - `outlined`: comic ink with a hard cel shadow.
   - `paper`: cut paper.
