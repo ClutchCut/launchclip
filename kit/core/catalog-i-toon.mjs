@@ -298,7 +298,8 @@ function toonResolve(params, ctx) {
   const flat = [-0.6 * side[0] + 0.8 * back[0], -0.6 * side[1] + 0.8 * back[1]], n = Math.hypot(...flat);
   const sun = {dir: [r2(flat[0] / n * Math.cos(e)), r2(Math.sin(e)), r2(flat[1] / n * Math.cos(e))], color: SUN.color};
 
-  b.motion.enterFrom = {opacity: 0, x: 0, y: 0, scale: 1};
+  // A world that opens the video is there on its first frame: there is nothing to fade up from.
+  b.motion.enterFrom = {opacity: b.start > 0 ? 0 : 1, x: 0, y: 0, scale: 1};
   b.motion.exitTo = {opacity: 0, x: 0, y: 0, scale: 1};
   const {width, height} = b.canvas;
   const plan = {kind: 'world', toon: true, width, height, start: b.start, end: b.end, sun, sky: ['#5aa6e6', '#d8ecf4'], ink: '#2b2233',
