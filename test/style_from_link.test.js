@@ -14,16 +14,19 @@ import { channelOf, rankSet, routeOf, styleLearnFromLink } from "../src/style_fr
 const listing = () => Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, webVideoUrl: `https://www.youtube.com/shorts/p${i}`, description: "", authorMeta: { name: "somechannel" }, playCount: i < 12 ? (14 - i) * 1000 : 1000 }));
 const flags = { format: "breakdown", layout: "animated-explainer" };
 
-async function harness({ download } = {}) {
+async function harness({ download, model = { client: null, why: "no model key (test)" } } = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), "from-link-"));
-  const calls = { info: [], list: [], download: [], learn: [], make: [] };
+  const calls = { info: [], list: [], download: [], learn: [], make: [], log: [], breakDown: [] };
   const io = {
-    log: () => {}, sleep: async () => {}, gap: 0, delay: 1,
+    log: (line) => calls.log.push({ line, before: calls.download.length }), sleep: async () => {}, gap: 0, delay: 1,
+    model: async () => model,
+    transcribe: async () => ({ segments: [{ text: "Hi.", words: [{ word: "Hi.", start: 0, end: 0.4 }] }] }),
     info: async (link) => { calls.info.push(link); return { platform: "youtube", account: "somechannel" }; },
     list: async (account, options) => { calls.list.push({ account, ...options }); return listing(); },
     download: download ?? (async (row, folder) => { calls.download.push(row.id); const file = path.join(folder, "video.mp4"); await writeFile(file, "x"); return file; }),
     learn: async (dir, options) => {
-      calls.learn.push({ files: (await readdir(dir)).filter((name) => name.endsWith(".mp4")).sort(), options });
+      const files = await readdir(dir);
+      calls.learn.push({ files: files.filter((name) => name.endsWith(".mp4")).sort(), transcripts: files.filter((name) => /^p\d+\.json$/.test(name)).length, breakdowns: files.filter((name) => name.endsWith(".breakdown.json")).length, options });
       const kit = path.join(home, "formats", options.id);
       await mkdir(kit, { recursive: true });
       await writeFile(path.join(kit, "PROVENANCE.md"), "# kit: provenance\n");
@@ -114,6 +117,39 @@ test("--make: a code layout runs make with the kit; a person-on-camera layout st
   assert.equal(person.calls.make.length, 0);
   assert.equal(stopped.make.status, "not-built");
   assert.match(stopped.make.message, /not built yet/);
+});
+
+test("each video gets its transcript and, with a model, its checked breakdown before learning", async () => {
+  const { env, io, calls } = await harness({ model: { client: { runStructured: async () => ({}) } } });
+  io.breakDown = async (video, options) => { calls.breakDown.push({ video: path.basename(video), client: Boolean(options.client), words: (await options.adapters.transcribe()).segments.length }); return { status: "ready", problems: [], doc: { schema: "launchclip.breakdown.v1", analysis: { script: { beats: [] } } } }; };
+  const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10 }, env, io);
+  assert.equal(calls.breakDown.length, 10);
+  assert.ok(calls.breakDown.every((entry) => entry.client && entry.words === 1), "the breakdown reuses the transcript");
+  assert.equal(calls.learn[0].transcripts, 10, "the sound layer reads the same words as the script layer");
+  assert.equal(calls.learn[0].breakdowns, 10);
+  assert.deepEqual(result.beats, { status: "learned", breakdowns: 10, of: 10 });
+  assert.ok(!calls.log.some((entry) => /warning/.test(entry.line)));
+});
+
+test("no model: warned before fetching, the kit kept, its beats marked unreliable with the reason", async () => {
+  const { env, io, calls } = await harness();
+  const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10, make: "why bridges sing" }, env, io);
+  const warning = calls.log.find((entry) => /^warning: no model for the breakdowns or --make \(no model key \(test\)\)/.test(entry.line));
+  assert.ok(warning && warning.before === 0, "said before any video is fetched");
+  assert.match(warning.line, /--make will fail after learning/);
+  assert.equal(calls.learn[0].breakdowns, 0);
+  assert.equal(result.status, "learned");
+  assert.deepEqual(result.beats, { status: "unreliable", breakdowns: 0, of: 10, reason: "no model for the breakdowns: no model key (test)" });
+});
+
+test("a failed --make fails the command, with the kit kept and the reason given", async () => {
+  const { env, io, home } = await harness();
+  io.make = async () => 1;
+  const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10, make: "why bridges sing" }, env, io);
+  assert.equal(result.status, "make-failed");
+  assert.equal(result.make.exit, 1);
+  assert.match(result.make.message, /launchclip make failed \(exit 1: no model key \(test\)\)\. The kit is kept in .*somechannel: make it again with launchclip make "why bridges sing" --style somechannel/);
+  assert.ok(existsSync(path.join(home, "formats", "somechannel", "card.json")));
 });
 
 test("the format and layout are checked before anything is fetched", async () => {

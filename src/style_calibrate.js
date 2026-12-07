@@ -185,6 +185,27 @@ function inkFrame(width, height, ink) {
   return data;
 }
 
+// A toon-shaded 3D set (`shot`: {horizon, ball: [x, y], r} at 360 × 640): a
+// wall over a floor of one blue palette, a ball in three shading steps that
+// bobs (motion inside the shot), its contact shadow. Two framings of it cut
+// together change little, as a 3D short's cuts do.
+export const TOON_SHOTS = Object.freeze([{ horizon: 400, ball: [120, 330], r: 55 }, { horizon: 470, ball: [230, 280], r: 120 }]);
+function toonFrame(n, { horizon, ball, r }) {
+  const [width, height] = SMALL, data = Buffer.alloc(width * height * 3);
+  const bob = 6 * Math.sin(2 * Math.PI * 1.5 * n / FPS), light = [-0.5, -0.6, 0.62];
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    let c = y < horizon ? [150, 178, 205] : [128, 156, 186];
+    if (y >= horizon && Math.hypot((x - ball[0]) / (r * 1.1), (y - ball[1] - r) / (r * 0.25)) < 1) c = c.map((v) => v * 0.82);
+    const dx = (x - ball[0]) / r, dy = (y - ball[1] - bob) / r, d = Math.hypot(dx, dy);
+    if (d < 1) {
+      const lit = Math.max(0, dx * light[0] + dy * light[1] + Math.sqrt(1 - d * d) * light[2]);
+      c = [170, 190, 215].map((v) => v * (lit > 0.66 ? 1 : lit > 0.33 ? 0.82 : 0.66));
+    }
+    data[o] = clamp(c[0]); data[o + 1] = clamp(c[1]); data[o + 2] = clamp(c[2]);
+  }
+  return data;
+}
+
 // Blocky stand-in captions: white 5×7 glyphs with a dark rim, centred on row
 // `y` (a fraction of the height), new words every call; `cell` px a glyph pixel.
 function drawCaption(data, width, height, seed, y = 0.75, cell = Math.max(2, Math.round(height / 240))) {
@@ -359,6 +380,19 @@ export const CALIBRATION_CLIPS = Object.freeze([
       ];
     }
   })),
+  {
+    name: "cut-3d",
+    about: "two framings of one toon-shaded 3D set (one palette, a bobbing ball) joined by a hard cut",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: 60, frame: (n) => toonFrame(n, TOON_SHOTS[n < 30 ? 0 : 1]) }),
+    async measure(file) {
+      const found = (await analyzeTransitionsFile(file)).transitions;
+      const m = await analyzeRenderMotion(file);
+      return [
+        check("motion.transitions", this.name, "one cut at 1.0 s ± 0.1", found.map(({ at, kind }) => ({ at, kind })), found.length === 1 && found[0].kind === "cut" && within(found[0].at, 1, 0.1)),
+        check("motion.cuts", this.name, "one cut at 1.0 s", m.cuts, m.cuts.length === 1 && within(m.cuts[0], 1, 0.05))
+      ];
+    }
+  },
   ...[[3, 0], [5, 0], [3, 2]].map(([ink, blur]) => ({
     name: `ink-${ink}${blur ? `-blur-${blur}` : ""}`,
     about: `flat fills with ${ink} px ink lines at 1080${blur ? `, under a ${blur} px Gaussian blur` : ""}`,

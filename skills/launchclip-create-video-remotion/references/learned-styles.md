@@ -47,14 +47,19 @@ like this"), the channel's best are the set:
 
 ```bash
 launchclip style learn --from <link> --format <format id> --layout <editing style id> \
-  [--count 10-20] [--calibration style-calibration.json] [--keep-media] [--make "<topic>"]
+  [--count 10-20] [--calibration style-calibration.json] [--keep-media] [--model provider:model] [--make "<topic>"]
 ```
 
 A video's link resolves to its channel; the `--count` (15) videos furthest
 above its usual views are fetched slowly into `$LAUNCHCLIP_HOME/sets/<id>/`,
 learned with `--rights public-statistics`, listed with their links in
 `PROVENANCE.md` and deleted (`--keep-media` keeps them). A 429 backs off and
-stops; run the same command later and it resumes. Watch the link first to
+stops; run the same command later and it resumes. Each video is transcribed
+locally (Whisper) and broken down as `reference add` does, by `--model` or
+the default for the key that is set, so the kit gets its beats and hook. With
+no model it warns before fetching, still learns the kit, and marks the beats
+`unreliable` with the reason; `--make` then fails, and the command exits 1
+with the kit kept. Watch the link first to
 pick `--format` and `--layout`. `--make` runs `make --style <id>` for
 code-made layouts; for person-on-camera layouts it stops after the kit and
 says so: then build on the skill path with the kit as the style.

@@ -163,6 +163,7 @@ export async function runCli(argv, io = {}) {
       result = await runSkillsCommand(skillsInvocation.action, skillsInvocation.name, flags, skillOptions);
     } else if (command === "style") {
       result = await runStyleCommand(styleInvocation.action, styleInvocation.name, flags, styleInvocation.names);
+      if (result?.status === "make-failed") process.exitCode = 1;
       // --make hands the top kit (or the brand's) to make, after the ranking is shown.
       if (styleInvocation.action === "discover" && flags.make && result.kits?.length) {
         stdout.write(`${JSON.stringify(result, null, 2)}\n`);

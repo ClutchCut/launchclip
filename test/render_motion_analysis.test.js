@@ -63,7 +63,7 @@ test("analyzes ffmpeg frame differences and scene scores without comparing pixel
   const commands = [];
   const outputs = [
     { stdout: JSON.stringify({ format: { duration: "10" }, streams: [{ codec_type: "video", width: 1080, height: 1920, avg_frame_rate: "30/1", nb_frames: "300", nb_read_frames: "300" }] }) },
-    { stdout: metadata("lavfi.signalstats.YAVG", [0.1, 0.1, 5, 0.1, 0.1, 7, 0.1]) },
+    { stdout: metadata("lavfi.signalstats.YAVG", [0.1, 5, 0.1, 7, 0.1, 0.1, 0.1]) },
     { stdout: metadata("lavfi.scene_score", [0, .1, .6, .1, .7, .1, .1]) }
   ];
   let rawCalls = 0;

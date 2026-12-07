@@ -6,3 +6,6 @@ export const HABIT_SHARE = 0.6;
 
 /** "rule", "habit" or null for `count` of `of` videos. */
 export const ruleOrHabit = (count, of) => (of > 0 && count / of >= RULE_SHARE ? "rule" : of > 0 && count / of >= HABIT_SHARE ? "habit" : null);
+
+/** Does measure `id` rest on an unreliable one (itself, or one it is named under: motion.cuts.x under motion.cuts)? Such a measure never becomes a rule or a habit. */
+export const restsOn = (unreliable, id) => [...unreliable].some((measure) => id === measure || id.startsWith(`${measure}.`));

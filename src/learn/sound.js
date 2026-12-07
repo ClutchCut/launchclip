@@ -19,7 +19,7 @@ import { decodeMono } from "../scripts/build-mix.mjs";
 import { analyzeRhythm, AUDIO_RHYTHM } from "../render_audio_analysis.js";
 import { TYPE_FAMILIES } from "../sfx/classify.js";
 import { soundFromAudio } from "../style_reference.js";
-import { HABIT_SHARE, RULE_SHARE } from "./shares.js";
+import { HABIT_SHARE, RULE_SHARE, restsOn } from "./shares.js";
 
 export const SOUND_LAYER_SCHEMA = "launchclip.sound-layer.v1";
 
@@ -291,7 +291,7 @@ export function soundLayer(videos, { calibration = null } = {}) {
   };
   for (const key of Object.keys(ranges)) if (!ranges[key]) delete ranges[key];
   const measureOf = soundMeasureOf;
-  const doubtful = (id) => unreliable.some((entry) => id === entry || id.startsWith(`${entry}.`));
+  const doubtful = (id) => restsOn(unreliable, id);
   const trusted = (key) => !doubtful(measureOf(key));
 
   const rules = [];

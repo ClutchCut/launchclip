@@ -92,6 +92,23 @@ test("words come from local transcription when a video has none; a failure asks 
   await assert.rejects(learnScript({ dir: "/nowhere", videos: [{ id: "x", path: "x.mp4" }] }, {}, { transcribe: async () => { throw new Error("Local Whisper is not installed."); } }), /x: no transcript and local transcription failed \(Local Whisper is not installed\.\).*word-timed transcript/);
 });
 
+test("beats from too few labelled videos are unreliable: no beat rule, no beat on the card", async () => {
+  const words = (text) => ({ segments: [{ text, words: text.split(" ").map((word, index) => ({ word, start: index * 0.5, end: index * 0.5 + 0.4 })) }] });
+  const set = { dir: "/nowhere", videos: ["a", "b", "c", "d", "e"].map((id) => ({ id, path: `${id}.mp4` })) };
+  const adapters = (labelled) => ({ transcribe: async () => words("Water boils. Why? Pressure does it."), probe: async () => ({ format: { duration: "4" } }), label: async ({ id }) => (labelled.includes(id) ? { beats: [{ role: "hook", start: 0 }, { role: "payoff", start: 2 }] } : {}) });
+  const none = await learnScript(set, {}, adapters([]));
+  assert.ok(none.unreliable.includes("script.beat"));
+  assert.ok(!none.rules.some((rule) => rule.id.startsWith("beat.")));
+  // Two of five labelled: their beats are not the set's.
+  const few = await learnScript(set, {}, adapters(["a", "b"]));
+  assert.ok(few.unreliable.includes("script.beat"));
+  assert.deepEqual(cardFromScript(few, { id: "x", format: "breakdown", layout: "animated-explainer" }).beats, []);
+  const all = await learnScript(set, {}, adapters(["a", "b", "c", "d", "e"]));
+  assert.ok(!all.unreliable.includes("script.beat"));
+  assert.deepEqual(all.rules.filter((rule) => rule.id.startsWith("beat.")).map((rule) => rule.id), ["beat.hook", "beat.payoff"]);
+  assert.deepEqual(cardFromScript(all, { id: "x", format: "breakdown", layout: "animated-explainer" }).beats.map((beat) => beat.role), ["hook", "payoff"]);
+});
+
 test("a sentence ends at its stop; the hook is the first sentence when the beats are not labelled", () => {
   const timed = "One. Two words? Three more words!".split(" ").map((word, index) => ({ word, start: index, end: index + 0.5 }));
   assert.deepEqual(sentencesOf(timed).map((entry) => entry.words), [1, 2, 3]);

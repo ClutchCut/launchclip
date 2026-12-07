@@ -34,7 +34,7 @@ export const USAGE = Object.freeze([
   ["style preview", "style preview <style.json | project | name> [--out preview.mp4] [--renderer hyperframes|remotion] [--aspect 16:9|9:16|1:1] [--duration 8-12] [--title <text>] [--kicker <text>] [--quality draft|standard|high]"],
   ["style distance", "style distance <style> <style> [<style> ...]"],
   ["style calibrate", "style calibrate [--out style-calibration.json] [--work <dir>]"],
-  ["style learn", "style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only script|look|motion|sound] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force] | style learn --from <video or channel link> --format <id> --layout <id> [--id <id>] [--count 10-20] [--keep-media] [--make \"<topic>\"]"],
+  ["style learn", "style learn <folder> --rights own|licensed|public-statistics --format <id> --layout <id> [--id <id>] [--only script|look|motion|sound] [--transcripts <dir>] [--calibration <report.json>] [--base <folder>] [--force] | style learn --from <video or channel link> --format <id> --layout <id> [--id <id>] [--count 10-20] [--keep-media] [--model provider:model] [--make \"<topic>\"]"],
   ["style discover", "style discover <niche> --rights own|licensed|public-statistics [--videos <folder> | --links <file> | --accounts <name,name>] [--top 20] [--brand <context file>] [--make \"<topic>\"] [--out <dir>]"],
   ["style gap", "style gap <project> --against <kit> [--round <n>] [--from-plan] [--out qa/style-gap]"],
   ["style keep", "style keep <project> --as <name> [--force]"],

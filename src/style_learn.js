@@ -17,7 +17,7 @@ const slug = (value) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").
 const flag = (value) => (value === undefined || value === true ? null : String(value));
 const readJson = async (file) => (existsSync(file) ? JSON.parse(await readFile(file, "utf8")) : null);
 
-/** The videos of a folder as a set; a video's word-timed transcript is <transcripts>/<name>.json when there is one. */
+/** The videos of a folder as a set; a video's word-timed transcript is <transcripts>/<name>.json and its checked breakdown <folder>/<name>.breakdown.json when there are. */
 export async function folderSet(folder, { transcripts = null } = {}) {
   const dir = path.resolve(folder);
   if (!existsSync(dir)) throw new Error(`style learn needs a folder of videos; ${folder} does not exist`);
@@ -29,7 +29,8 @@ export async function folderSet(folder, { transcripts = null } = {}) {
     videos: files.map((name) => {
       const stem = name.replace(/\.[^.]+$/, "");
       const transcript = path.join(words, `${stem}.json`);
-      return { id: stem, path: name, ...(existsSync(transcript) ? { transcript } : {}) };
+      const breakdown = path.join(dir, `${stem}.breakdown.json`);
+      return { id: stem, path: name, ...(existsSync(transcript) ? { transcript } : {}), ...(existsSync(breakdown) ? { breakdown } : {}) };
     })
   };
 }

@@ -18,6 +18,7 @@ import { learnLook } from "./look.js";
 import { learnMotionFromRecords, measureMotion } from "./motion.js";
 import { cardFromScript, learnScript } from "./script.js";
 import { learnSound } from "./sound.js";
+import { restsOn } from "./shares.js";
 import { leadInRange } from "./shots.js";
 
 export const LAYERS = Object.freeze(["script", "look", "motion", "sound"]);
@@ -147,7 +148,12 @@ export async function learnStyle(set, options = {}, adapters = {}) {
     ...(calibration?.measures ?? []).filter((entry) => entry.status === "unreliable").map((entry) => entry.measure),
     ...Object.values(layers).flatMap((layer) => layer.unreliable ?? [])
   ])].sort();
-  for (const [name, layer] of Object.entries(layers)) for (const note of layer.notes ?? []) notes.push(`${name}: ${note}`);
+  for (const [name, layer] of Object.entries(layers)) {
+    // A measure marked unreliable never becomes a rule or a habit, whichever layer or calibration clip marked it.
+    const dropped = (layer.rules ?? []).filter((rule) => restsOn(unreliable, rule.id.startsWith(`${name}.`) ? rule.id : `${name}.${rule.id}`));
+    if (dropped.length) { layer.rules = layer.rules.filter((rule) => !dropped.includes(rule)); layer.notes = [...(layer.notes ?? []), `not learned, as they rest on unreliable measures: ${dropped.map((rule) => rule.id).join(", ")}`]; }
+    for (const note of layer.notes ?? []) notes.push(`${name}: ${note}`);
+  }
   return { layers, draft, calibration, unreliable, notes };
 }
 
