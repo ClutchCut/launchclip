@@ -138,7 +138,7 @@ function lwToonTexture(THREE, kind, color) {
     }
     if (kind === 'sand') for (let i = 0; i < 9; i++) { ctx.strokeStyle = tone(-0.1); ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= S; x += 8) ctx.lineTo(x, i * S / 9 + 6 * Math.sin(x / S * Math.PI * 4 + i)); ctx.stroke(); }
   } else if (kind === 'grass') {
-    for (let i = 0; i < 1600; i++) { const x = h(i, 2) * S, y = h(i, 3) * S; ctx.strokeStyle = tone((h(i, 1) - 0.5) * 0.35); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (h(i, 4) - 0.5) * 5, y - 4 - h(i, 5) * 6); ctx.stroke(); }
+    for (let i = 0; i < 700; i++) { const x = h(i, 2) * S, y = h(i, 3) * S; ctx.strokeStyle = tone((h(i, 1) - 0.5) * 0.3); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (h(i, 4) - 0.5) * 8, y - 8 - h(i, 5) * 10); ctx.stroke(); }
   } else if (kind === 'plank') {
     for (let r = 0; r < 8; r++) {
       ctx.fillStyle = tone((h(r, 1) - 0.5) * 0.3); ctx.fillRect(0, r * 32, S, 31);
@@ -157,8 +157,21 @@ function lwToonTexture(THREE, kind, color) {
   } else if (kind === 'water') {
     for (let i = 0; i < 140; i++) { ctx.strokeStyle = tone(h(i, 1) < 0.5 ? 0.25 : -0.15); ctx.lineWidth = 2; const x = h(i, 2) * S, y = h(i, 3) * S, w = 10 + h(i, 4) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w / 2, y - 4, x + w, y); ctx.stroke(); }
   }
-  // Grit over every surface: the fine wear a hand-made set has.
-  for (let i = 0; i < 700; i++) { ctx.fillStyle = tone((h(i, 11) - 0.5) * 0.5); ctx.fillRect(h(i, 12) * S, h(i, 13) * S, 1 + h(i, 14) * 2, 1 + h(i, 15) * 2); }
+  // Grit over every surface: the fine wear a hand-made set has. No mark is under 3 texels: how a GPU picks the
+  // mip level of a ground seen edge-on is its own, and detail near one texel reads differently in each renderer.
+  for (let i = 0; i < 300; i++) { ctx.fillStyle = tone((h(i, 11) - 0.5) * 0.3); ctx.fillRect(h(i, 12) * S, h(i, 13) * S, 3 + h(i, 14) * 3, 3 + h(i, 15) * 3); }
+  // Soften every mark over ~3 texels (a wrap-around box blur, twice, in JS so it is the same in every browser):
+  // a hard texel edge on a ground seen edge-on samples differently on each GPU, and the renderers must agree.
+  const img = ctx.getImageData(0, 0, S, S), px = img.data, tmp = new Float32Array(px.length);
+  for (let pass = 0; pass < 2; pass++) for (let dir = 0; dir < 2; dir++) {
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      for (let d = -1; d <= 1; d++) sum += px[(dir ? ((y + d + S) % S) * S + x : y * S + (x + d + S) % S) * 4 + c];
+      tmp[(y * S + x) * 4 + c] = sum / 3;
+    }
+    for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] = Math.round(tmp[i]);
+  }
+  ctx.putImageData(img, 0, 0);
   const map = new THREE.CanvasTexture(cv);
   // No anisotropic filtering: how much it sharpens is up to the GPU, and both renderers must sample the ground alike.
   map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
