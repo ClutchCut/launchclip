@@ -22,7 +22,7 @@ import { probeMedia } from "../media_trim.js";
 import { normalizeRecordingTranscript } from "../recording_edit.js";
 import { referenceSettings } from "../reference.js";
 import { checkScript } from "../script_check.js";
-import { HABIT_SHARE, ruleOrHabit } from "./shares.js";
+import { HABIT_SHARE, restsOn, ruleOrHabit } from "./shares.js";
 
 export const SCRIPT_LAYER_SCHEMA = "launchclip.script-layer.v1";
 // A pause is a gap between words longer than this (RFC §4.1).
@@ -245,10 +245,12 @@ export async function learnScript(set, options = {}, adapters = {}) {
   const moves = [...new Set(per.flatMap((entry) => Object.keys(entry.moves)))].map((move) => ({ move, count: per.filter((entry) => entry.moves[move] > 0).length, of, per_video: ranges(per.map((entry) => entry.moves[move] ?? 0)) }));
   const mode = tally(per.map((entry) => entry.mode)), ending = tally(per.map((entry) => entry.ending));
   const hook = tally(per.map((entry) => entry.hook_kind).filter(Boolean));
-  const calibration = scriptCalibration();
+  const scored = scriptCalibration();
+  // Beat roles are judgement: from fewer than a habit's share of labelled videos they are unreliable, never a rule.
+  const calibration = { ...scored, unreliable: [...scored.unreliable, ...((of - unlabelled.length) / of < HABIT_SHARE ? ["script.beat"] : [])] };
 
   const rules = [
-    ...beats.map((beat) => ({ id: `beat.${beat.role}`, says: `a ${beat.role} beat, starting about ${Math.round(beat.at.p50 * 100)}% in`, count: beat.count, of, rule: strength(beat.count, of) })),
+    ...beats.map((beat) => ({ id: `beat.${beat.role}`, says: `a ${beat.role} beat, starting about ${Math.round(beat.at.p50 * 100)}% in`, count: beat.count, of, rule: strength(beat.count, of), unreliable: restsOn(calibration.unreliable, `script.beat.${beat.role}`) })),
     ...moves.map((move) => ({ id: `moves.${move.move}`, says: `a ${move.move} move (${move.per_video.p50} a video)`, count: move.count, of, rule: strength(move.count, of), unreliable: calibration.unreliable.includes(`script.moves.${move.move}`) })),
     ...[["mode", mode], ["ending", ending], ["hook", hook]].flatMap(([kind, counts]) => counts.slice(0, 1).map((entry) => ({ id: `${kind}.${entry.value}`, says: `${kind}: ${entry.value}`, count: entry.count, of, rule: strength(entry.count, of), unreliable: calibration.unreliable.includes(`script.${kind}`) })))
   ].filter((entry) => entry.rule && !entry.unreliable).map(({ unreliable, ...entry }) => entry);
@@ -284,7 +286,7 @@ export function cardFromScript(layer, { id, format, layout, title = null, now = 
     duration: Math.round(r.duration_seconds.p50),
     ...(pace ? { pace } : {}),
     // A card's beats are the roles most videos have, in the order they start.
-    beats: layer.beats.filter((beat) => beat.count / of >= HABIT_SHARE).map((beat) => ({ role: beat.role, does: `the ${beat.role.replace(/_/g, " ")} beat, in ${beat.count} of ${of}`, at: beat.at.p50, share: beat.share.p50, count: beat.count, of })),
+    beats: layer.beats.filter((beat) => beat.count / of >= HABIT_SHARE && !restsOn(layer.unreliable, `script.beat.${beat.role}`)).map((beat) => ({ role: beat.role, does: `the ${beat.role.replace(/_/g, " ")} beat, in ${beat.count} of ${of}`, at: beat.at.p50, share: beat.share.p50, count: beat.count, of })),
     moves: layer.moves.filter((move) => move.count > 0 && !layer.unreliable.includes(`script.moves.${move.move}`)).map((move) => ({ move: move.move, count: move.count, of, per_video: move.per_video.p50 })),
     mode: layer.mode, ending: layer.ending,
     ranges: layer.ranges,

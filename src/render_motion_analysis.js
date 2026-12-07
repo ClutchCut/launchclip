@@ -34,7 +34,21 @@ export async function analyzeRenderMotion(videoPath, options = {}, adapters = {}
   const scenes = parseMetadataSeries(`${sceneResult.stdout}\n${sceneResult.stderr ?? ""}`, "lavfi.scene_score");
   const series = analyzeMotionSeries(diff.map((entry) => entry.value), fps, options);
   const sceneThreshold = Number(options.sceneThreshold ?? 0.35);
-  const cutFrames = scenes.filter((entry) => entry.value >= sceneThreshold).map((entry) => entry.frame);
+  // A hard cut is one frame pair (change[k]: frame k → k + 1). A scene cut
+  // followed within 0.2 s by a change half its size that is not itself a cut
+  // is a flash or a whip (style calibrate's flash-4); a change CUT_SPIKE.ratio
+  // × its neighbours is a cut the scene score misses on a clean render of one
+  // palette (a toon or 3D short; cut-3d).
+  const change = [];
+  for (const entry of diff) change[entry.frame] = entry.value;
+  const scored = new Set(scenes.filter((entry) => entry.value >= sceneThreshold).map((entry) => entry.frame));
+  const at = (k) => change[k] ?? 0, span = Math.max(1, Math.round(fps * 0.2));
+  const after = (frame) => Math.max(0, ...Array.from({ length: span }, (_, i) => (scored.has(frame + 1 + i) ? 0 : at(frame + i))));
+  const around = (k) => Math.max(at(k - 2), at(k - 1), at(k + 1), at(k + 2));
+  const cutFrames = [...new Set([
+    ...[...scored].filter((frame) => after(frame) < 0.5 * at(frame - 1)),
+    ...change.flatMap((value, k) => (value >= CUT_SPIKE.min && value >= CUT_SPIKE.ratio * around(k) ? [k + 1] : []))
+  ])].sort((a, b) => a - b);
   const duration = Number(probe.format?.duration ?? series.frame_count / fps);
   const encodedFrameCount = positiveInteger(video.nb_read_frames)
     ?? positiveInteger(video.nb_frames)
@@ -1355,6 +1369,8 @@ async function runCommand(command, args) {
 // 30 fps; the picture is cropped out of any letterbox and resampled to a
 // work grid with a 48 px short side, so a letterboxed copy reads the same.
 // Every threshold is the RFC's unless its line says otherwise.
+// A frame pair changing by ≥ min grey levels (160 px wide) and ≥ ratio × the two pairs either side is a hard cut.
+export const CUT_SPIKE = Object.freeze({ min: 3, ratio: 4 });
 export const TRANSITION_CLASSIFY = Object.freeze({
   fps: 30, // a 0.2 s window is 6 frames
   workShortSide: 48,
@@ -1368,6 +1384,7 @@ export const TRANSITION_CLASSIFY = Object.freeze({
   warp: 0.45, // a shift-and-scale explaining the change this well is a camera move, not a transition
   progressBefore: 0.3, progressAfter: 0.7, tightenLow: 0.12, tightenHigh: 0.88,
   cutSpan: 0.25, // a hard cut whose span is under this is a cut
+  cutJump: 0.8, // or whose one frame pair carries this share of the change across
   dip: Object.freeze({ flatStd: 8, dark: 45, light: 210, cover: 1.2 }), // cover: a middle frame this far (÷ the A–B change) from both pictures
   // A 4-frame flash (0.133 s) spans 0.1 s or more; a flat white frame held under maxDip s is a flash, not a dip.
   flash: Object.freeze({ minSpan: 0.1, maxDip: 0.17, peak: 170, lift: 50 }),
@@ -1604,9 +1621,10 @@ function classifySpan(frames, W, H, fps, { s, e, a, b, half }, T, dist) {
   // A hard cut: one frame pair goes from the old picture (progress ≤ 0.12)
   // to the new (≥ 0.88); an eased push can be as short, but passes through.
   const progress = (t) => { const x = dist(t, s), y = dist(t, e); return x + y > 0 ? x / (x + y) : 0; };
-  let hard = false;
-  for (let t = s + 1; t <= e && !hard; t += 1) hard = progress(t - 1) <= T.tightenLow && progress(t) >= T.tightenHigh;
-  if (hard && seconds < T.cutSpan) return { kind: 'cut' };
+  let hard = false, jump = 0;
+  for (let t = s + 1; t <= e && !hard; t += 1) { hard = progress(t - 1) <= T.tightenLow && progress(t) >= T.tightenHigh; if (hard) jump = dist(t - 1, t); }
+  // On a clean render of one palette (a toon or 3D short) motion inside the shots stretches the span; the one frame pair still carries the change.
+  if (hard && (seconds < T.cutSpan || jump >= T.cutJump * dist(s, e))) return { kind: 'cut' };
   if (middle.length < 2) return { kind: 'other' };
   const iris = irisFit(frames, W, H, s, e, middle, norm);
   if (Math.abs(iris.r) >= T.iris.correlation && iris.residual <= T.iris.residual) return { kind: 'iris', direction: iris.r > 0 ? 'open' : 'close' };

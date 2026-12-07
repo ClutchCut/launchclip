@@ -12,7 +12,7 @@
 // (measureReference). What they cannot see is the camera's path frame by
 // frame: glides too fast for the tracker, kicks that flip every frame, the
 // float under a hold and whether figures idle. cameraPathAccumulator reads it.
-import { RULE_SHARE, HABIT_SHARE } from "./shares.js";
+import { RULE_SHARE, HABIT_SHARE, restsOn } from "./shares.js";
 import path from "node:path";
 import { cameraGrammarErrors, DEFAULT_GRAMMAR, GRAMMARS } from "@launchclip/core/grammar.mjs";
 import { percentiles } from "@launchclip/core/profiles.mjs";
@@ -466,11 +466,13 @@ export function learnMotionFromRecords(records, options = {}) {
   if (!options.calibration) notes.push("no calibration report: every measure is unreliable until `launchclip style calibrate` passes it");
   const unreliable = Object.entries(MOTION_MEASURES).filter(([, sources]) => sources.some((id) => statuses.get(id) !== "pass")).map(([id]) => id);
   const ok = (id) => !unreliable.includes(id);
+  const failed = [...statuses].filter(([, status]) => status === "unreliable").map(([measure]) => measure);
   const base = GRAMMARS[options.base] ? options.base : DEFAULT_GRAMMAR;
   const rules = [];
   // A yes/no across the set: the majority side becomes a rule or a habit; a split is dropped and listed.
   const vote = (id, measure, yes, sayYes, sayNo) => {
-    if (!ok(measure)) return null;
+    // A rule named for an unreliable measure (cuts: motion.cuts) is not learned, nor what rests on it in the template.
+    if (!ok(measure) || restsOn(failed, `motion.${id}`)) return null;
     const votes = records.map(yes).filter((v) => v !== null && v !== undefined);
     if (!votes.length) return null;
     const count = votes.filter(Boolean).length, side = count * 2 >= votes.length, agree = side ? count : votes.length - count;

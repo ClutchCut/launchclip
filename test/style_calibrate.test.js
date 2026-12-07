@@ -21,6 +21,15 @@ test("calibration: decode, a slow push-in, grain on a still, a 4-frame flash, in
   assert.ok(!report.measures.some((entry) => UNCALIBRATED.includes(entry.measure)));
 });
 
+test("calibration: a hard cut between two framings of one toon-shaded 3D set is found by both cut detectors; a flash is not a cut", { skip: mediaSkip(ffmpegMissing()), timeout: 300_000 }, async () => {
+  const report = await calibrateMeasures({ clips: ["cut-3d", "flash-4"] });
+  for (const measure of ["motion.transitions", "motion.cuts"]) {
+    const entry = report.measures.find((m) => m.measure === measure);
+    assert.equal(entry.status, "pass", `${measure}: ${JSON.stringify(entry.misses)}`);
+    assert.deepEqual(entry.checks.map((check) => check.clip).sort(), ["cut-3d", "flash-4"]);
+  }
+});
+
 test("calibration: the script detectors and the drawn known-stems mix need no video", async () => {
   const report = await calibrateMeasures({ clips: ["script", "drawn-mix"] });
   const status = Object.fromEntries(report.measures.map((entry) => [entry.measure, entry.status]));

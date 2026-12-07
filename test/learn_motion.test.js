@@ -128,6 +128,18 @@ test("a measure calibration marks unreliable stays out of the rules and the temp
   assert.deepEqual(blind.template.motion.grammar.camera, {});
 });
 
+test("a rule named for an unreliable measure is not learned: motion.cuts unreliable, no cuts rule and no cut in the template", () => {
+  const calibration = { measures: [...ALL_PASS.measures, { measure: "motion.cuts", status: "unreliable" }] };
+  // Every video one continuous shot: without the guard this became "plays as one continuous shot (no hard cuts)".
+  const still = (id) => record(id, { cuts: { count: 0, per_minute: 0, shots: [30], detected: 0 } });
+  const out = learnMotionFromRecords(Array.from({ length: 10 }, (_, i) => still(`v${i}`)), { calibration });
+  assert.ok(!out.rules.some((entry) => entry.id === "cuts"));
+  assert.equal(out.template.motion.grammar.camera.cut, undefined);
+  // The same set with motion.cuts passing keeps the rule.
+  const trusted = learnMotionFromRecords(Array.from({ length: 10 }, (_, i) => still(`v${i}`)), { calibration: { measures: [...ALL_PASS.measures, { measure: "motion.cuts", status: "pass" }] } });
+  assert.equal(trusted.rules.find((entry) => entry.id === "cuts")?.says, "plays as one continuous shot (no hard cuts)");
+});
+
 test("every clip the motion layer calibrates on exists", () => {
   const names = new Set(CALIBRATION_CLIPS.map((clip) => clip.name));
   assert.deepEqual(MOTION_CALIBRATION_CLIPS.filter((name) => !names.has(name)), []);

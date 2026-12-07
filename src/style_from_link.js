@@ -9,15 +9,17 @@
 //   rankSet(rows, count)             → the `count` posts furthest above their channel's usual views
 //   fetchSet(rows, dir, io)          → {fetched, kept, failed}: resumes, and backs off on 429
 //   routeOf(layout, env)             → "code" | "ugc" | "talking-head"
+//   prepareSet(dir, client, io)      → {breakdowns, of, notes}: each video's transcript and checked breakdown
 //   styleLearnFromLink(link, flags, env, io)
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import path from "node:path";
+import { REFERENCE_VIDEO } from "./cadence_measures.js";
 import { editingStyles } from "./editing_style.js";
 import { formatNames, formatsDir } from "./format_card.js";
-import { videoInfo } from "./reference.js";
+import { breakDown, videoInfo } from "./reference.js";
 import { PACKAGE_ROOT } from "./runtime_paths.js";
 import { listPosts } from "./scoring/discover.js";
 import { importPosts, withOutliers } from "./scoring/library.js";
@@ -88,6 +90,48 @@ export function routeOf(layout, env = process.env) {
   return env.FAL_KEY ? "ugc" : "talking-head";
 }
 
+/** The model breakdowns and --make use (--model, else a key's default) → {client} or {client: null, why}. */
+async function modelFor(flags, env) {
+  const { createMakeClient, selectMakeModel } = await import("./make/models.js");
+  try {
+    const made = createMakeClient(selectMakeModel(flags.model, env).spec);
+    return made.vision ? { client: made.client } : { client: null, why: `${made.provider}:${made.model} cannot read images, which a breakdown needs` };
+  } catch (error) {
+    return { client: null, why: error.message };
+  }
+}
+
+/**
+ * What the script and sound layers need from each video, made here so the set
+ * needs nothing more: its word-timed transcript (<id>.json, local Whisper) and,
+ * with a model, its checked breakdown (<id>.breakdown.json, as `reference add`
+ * makes it), whose beats and hook kind the script layer reads. Both stay in the
+ * set's folder, which is deleted after learning. → {breakdowns, of, notes}
+ */
+export async function prepareSet(dir, client, { transcribe, breakDown: breakdown = breakDown } = {}) {
+  const notes = [];
+  const videos = (await readdir(dir)).filter((name) => REFERENCE_VIDEO.test(name)).sort();
+  let breakdowns = 0;
+  for (const name of videos) {
+    const stem = name.replace(/\.[^.]+$/, ""), video = path.join(dir, name);
+    const words = path.join(dir, `${stem}.json`), labels = path.join(dir, `${stem}.breakdown.json`);
+    let transcript = existsSync(words) ? JSON.parse(await readFile(words, "utf8")) : null;
+    if (!transcript) {
+      try {
+        transcript = await (transcribe ?? (await import("./recording_workflow.js")).transcribeRecording)(video);
+        await writeFile(words, JSON.stringify(transcript));
+      } catch (error) { notes.push(`${stem}: no transcript, local transcription failed (${String(error.message).split("\n")[0]})`); }
+    }
+    if (existsSync(labels)) { breakdowns += 1; continue; }
+    if (!client) continue;
+    try {
+      const done = await breakdown(video, { dir: path.join(dir, ".breakdowns"), client, adapters: { transcribe: async () => transcript ?? { segments: [] } } });
+      if (done.status === "ready") { await writeFile(labels, JSON.stringify(done.doc)); breakdowns += 1; } else notes.push(`${stem}: breakdown not usable (${done.problems[0]})`);
+    } catch (error) { notes.push(`${stem}: no breakdown (${String(error.message).split("\n")[0]})`); }
+  }
+  return { breakdowns, of: videos.length, notes };
+}
+
 function sourcesMarkdown(set, failed, keepMedia) {
   return [
     "",
@@ -107,7 +151,9 @@ function sourcesMarkdown(set, failed, keepMedia) {
 /**
  * launchclip style learn --from <link> --format <id> --layout <id> [--id <id>] [--count 10-20]
  *   [--rights public-statistics|licensed|own] [--keep-media] [--make "<topic>"] [--force]
- * io: {info(link), list(account, {platform, perCreator}), download, sleep, gap, delay, learn(dir, flags), make(topic, id), log}
+ *   [--model provider:model]
+ * io: {info(link), list(account, {platform, perCreator}), download, sleep, gap, delay, model() → {client, why},
+ *   transcribe(file), breakDown(file, options), learn(dir, flags), make(topic, id, flags), log}
  */
 export async function styleLearnFromLink(link, flags = {}, env = process.env, io = {}) {
   if (!/^https?:\/\//i.test(String(link ?? ""))) throw new Error("usage: launchclip style learn --from <video or channel link> --format <id> --layout <id> [--make \"<topic>\"]");
@@ -118,6 +164,10 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
   if (!formatNames().some((entry) => entry.id === flags.format)) throw new Error(`style learn --from needs --format <id> (the channel's format): ${formatNames().map((entry) => entry.id).join(", ")}`);
   if (!editingStyles().some((entry) => entry.id === flags.layout)) throw new Error(`style learn --from needs --layout <id> (the channel's editing style; it picks the route for --make): ${editingStyles().map((entry) => entry.id).join(", ")}`);
   const log = io.log ?? ((line) => process.stderr.write(`${line}\n`));
+  // Said before a long fetch and learn: without a model the beats go unlabelled and --make fails at its first stage.
+  const model = await (io.model ?? (() => modelFor(flags, env)))();
+  const makes = flags.make && routeOf(flags.layout, env) === "code";
+  if (!model.client) log(`warning: no model for the breakdowns${makes ? " or --make" : ""} (${model.why}). The kit is still learned, with its beats and hook marked unreliable${makes ? "; --make will fail after learning" : ""}.`);
   // 1. The link's channel; a video's link resolves to the channel that posted it.
   let channel = channelOf(link);
   if (!channel) {
@@ -142,15 +192,19 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
   log(`set: ${set.videos.length} videos from ${set.platform} channel ${set.account}, fetching into ${dir}`);
   const fetched = await fetchSet(set.videos, dir, { log, ...(io.download ? { download: io.download } : {}), ...(io.sleep ? { sleep: io.sleep } : {}), ...(io.gap !== undefined ? { gap: io.gap } : {}), ...(io.delay !== undefined ? { delay: io.delay } : {}) });
   if (!fetched.fetched.length && !fetched.kept.length) throw new Error(`none of the ${set.videos.length} videos could be fetched: ${fetched.failed[0]?.error ?? ""}`);
-  // 3–4. Learn the kit exactly as `style learn <folder>` does, then state where each video came from.
+  // 3. Each video's words and beats, then the kit learned exactly as `style learn <folder>` does, then where each video came from.
+  const prepared = await prepareSet(dir, model.client, { ...(io.transcribe ? { transcribe: io.transcribe } : {}), ...(io.breakDown ? { breakDown: io.breakDown } : {}) });
+  for (const note of prepared.notes) log(note);
   const learnFlags = { ...flags, id, rights: flags.rights ?? "public-statistics" };
-  delete learnFlags.from; delete learnFlags.make; delete learnFlags.count; delete learnFlags["keep-media"];
+  delete learnFlags.from; delete learnFlags.make; delete learnFlags.count; delete learnFlags["keep-media"]; delete learnFlags.model;
   const learned = await (io.learn ?? ((folder, options) => styleLearnCommand(folder, options, env)))(dir, learnFlags);
   const measured = { ...set, videos: set.videos.filter((row) => !fetched.failed.some((entry) => entry.id === row.id)) };
   await appendFile(path.join(learned.kit, "PROVENANCE.md"), sourcesMarkdown(measured, fetched.failed, Boolean(flags["keep-media"])));
   // Media goes only once the kit is on disk: a failed learn keeps it for the re-run.
   if (!flags["keep-media"]) await rm(dir, { recursive: true, force: true });
-  const result = { ...learned, from: { link, ...channel, videos: measured.videos.length, failed: fetched.failed, media: flags["keep-media"] ? dir : "deleted" } };
+  const beats = prepared.breakdowns === prepared.of ? { status: "learned", breakdowns: prepared.breakdowns, of: prepared.of }
+    : { status: prepared.breakdowns ? "partial" : "unreliable", breakdowns: prepared.breakdowns, of: prepared.of, reason: model.client ? prepared.notes.filter((note) => /breakdown/.test(note)).join("; ") : `no model for the breakdowns: ${model.why}` };
+  const result = { ...learned, beats, ...(prepared.notes.length ? { prepare_notes: prepared.notes } : {}), from: { link, ...channel, videos: measured.videos.length, failed: fetched.failed, media: flags["keep-media"] ? dir : "deleted" } };
   if (!flags.make) return result;
   // 5. The video: the route follows the kit's layout.
   const card = JSON.parse(await readFile(path.join(learned.kit, "card.json"), "utf8"));
@@ -160,7 +214,9 @@ export async function styleLearnFromLink(link, flags = {}, env = process.env, io
     return { ...result, make: { route, status: "not-built", message: `The kit is learned, but making a ${card.layout} video from a kit with ${what} is not built yet. Stopped after the kit; make it by hand with the kit as the style: --style ${id}.` } };
   }
   // make --style <kit> closes the plan against the kit (style gap rounds) before its one render.
-  const make = io.make ?? ((topic, kit) => spawnSync(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", topic, "--style", kit], { stdio: "inherit" }).status);
-  const status = await make(String(flags.make), id);
+  const make = io.make ?? ((topic, kit) => spawnSync(process.execPath, [path.join(PACKAGE_ROOT, "bin", "launchclip.js"), "make", topic, "--style", kit, ...(flags.model ? ["--model", String(flags.model)] : [])], { stdio: "inherit" }).status);
+  const status = await make(String(flags.make), id, flags);
+  // The command fails with make (the CLI exits 1 on status "make-failed"); the kit stays.
+  if (status !== 0) return { ...result, status: "make-failed", make: { route, topic: String(flags.make), exit: status, message: `launchclip make failed (exit ${status}${model.client ? "" : `: ${model.why}`}). The kit is kept in ${learned.kit}: make it again with launchclip make "${flags.make}" --style ${id}` } };
   return { ...result, make: { route, topic: String(flags.make), exit: status } };
 }
