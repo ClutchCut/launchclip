@@ -303,18 +303,22 @@ export function frameShapes(frame, soft) {
 
 /** Saturation, contrast and lightness over frames (every `step`-th pixel), ink left out (inkMask): line work is the outline's, not the palette's. */
 export function paletteNumbers(frames, { step = 3 } = {}) {
-  const chroma = [], light = [];
+  // Typed arrays sized up front: plain arrays of ~16M samples (30 frames at 960 px) peaked near 1 GB of heap.
+  const size = frames.reduce((total, frame) => total + Math.ceil(frame.data.length / (3 * step)), 0);
+  const chromaAll = new Float64Array(size), lightAll = new Float64Array(size);
+  let count = 0, sum = 0;
   for (const frame of frames) {
     const ink = inkMask(lumaPlane(frame), frame.width, frame.height);
     for (let p = 0; p + 2 < frame.data.length; p += 3 * step) {
       if (ink[p / 3]) continue;
       const lab = oklab(frame.data[p], frame.data[p + 1], frame.data[p + 2]);
-      chroma.push(Math.hypot(lab[1], lab[2])); light.push(lab[0]);
+      chromaAll[count] = Math.hypot(lab[1], lab[2]); lightAll[count] = lab[0];
+      sum += chromaAll[count]; count += 1;
     }
   }
-  if (!light.length) return null;
-  const mean = chroma.reduce((a, b) => a + b, 0) / chroma.length;
-  chroma.sort((a, b) => a - b); light.sort((a, b) => a - b);
+  if (!count) return null;
+  const mean = sum / count;
+  const chroma = chromaAll.subarray(0, count).sort(), light = lightAll.subarray(0, count).sort();
   return { saturation: mean, saturation_p90: quantile(chroma, 0.9), contrast: quantile(light, 0.95) - quantile(light, 0.05), lightness: quantile(light, 0.5) };
 }
 
@@ -436,6 +440,9 @@ export async function measureVideoMotion(file, run = runBuffer) {
  * The raw drawing numbers of one reference: counts and sums over its frames
  * (rgb24, up to DRAWING_WIDTH wide), plus `motion` (measureVideoMotion) for a
  * video. Raw numbers add up across references (combineDrawingNumbers).
+ * shortcut: widths and residuals are kept whole (about 15 MB a 1080×1920
+ * reference) so the set's quantiles stay exact; fold them into histograms if
+ * sets grow past about 50 videos.
  */
 export function drawingNumbers(frames, motion = null) {
   const lines = { dark: { boundary: 0, inner: 0, widths: [], colors: [] }, light: { boundary: 0, inner: 0, widths: [], colors: [] }, steps: 0, tonal: 0 };
