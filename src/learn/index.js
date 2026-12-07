@@ -18,6 +18,7 @@ import { learnLook } from "./look.js";
 import { learnMotionFromRecords, measureMotion } from "./motion.js";
 import { cardFromScript, learnScript } from "./script.js";
 import { learnSound } from "./sound.js";
+import { leadInRange } from "./shots.js";
 
 export const LAYERS = Object.freeze(["script", "look", "motion", "sound"]);
 export const LOOK_TARGETS_SCHEMA = "launchclip.look-targets.v1";
@@ -140,6 +141,7 @@ export async function learnStyle(set, options = {}, adapters = {}) {
   // The sound layer reads the motion layer's cuts as its sections.
   if (want("sound")) layers.sound = await learnSound({ videos: resolved.videos.map((video, i) => ({ ...video, sections: sectionsOf(records[i]) })) }, { calibration }, adapters.sound);
   if (want("script")) layers.script = await learnScript(resolved, { ...(options.language ? { language: options.language } : {}) }, adapters.script);
+  if (layers.motion && layers.script) { const lead = leadInRange(records, layers.script.per_video); if (lead) layers.motion.ranges.shot_lead = lead; } // where cuts fall against phrase starts (src/learn/shots.js)
   if (want("look")) layers.look = await learnLook(resolved, { calibration, ...(options.base ? { base: options.base } : {}), ...(options.out ? { out: options.out } : {}) }, adapters.look);
   const unreliable = [...new Set([
     ...(calibration?.measures ?? []).filter((entry) => entry.status === "unreliable").map((entry) => entry.measure),

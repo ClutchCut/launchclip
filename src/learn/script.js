@@ -58,6 +58,11 @@ export function sentencesOf(words) {
   return out;
 }
 
+/** Where each phrase starts (s): the first word, and a word after a pause of PAUSE_SECONDS or after a sentence or clause mark. Times only, never words. */
+export function phraseStarts(words, pause = PAUSE_SECONDS) {
+  return words.filter((word, i) => i === 0 || word.start - words[i - 1].end > pause || /[.!?…,;:—]["”’')\]]*$/.test(words[i - 1].word ?? words[i - 1].text ?? "")).map((word) => round(word.start, 3));
+}
+
 const STOP = new Set("that this with from what when then they them their there were been have just your about into than also only some more most every much very like does here it's that's".split(" "));
 const keywords = (text) => [...new Set(String(text).toLowerCase().match(/[a-z][a-z'-]{3,}/g) ?? [])].filter((word) => !STOP.has(word));
 
@@ -154,6 +159,7 @@ export function measureScript({ words, duration, labels = {} }) {
     mode: labels.mode ?? modeOf(sentences),
     ending,
     moves,
+    phrase_starts: phraseStarts(words),
     roles: Object.fromEntries(Object.entries(roles).map(([role, entry]) => [role, { at: round(entry.at), share: round(entry.share) }])),
     ...(labels.topic ? { topic: String(labels.topic) } : {})
   };

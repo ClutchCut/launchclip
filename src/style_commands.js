@@ -9,6 +9,7 @@ import { readProjectDirection } from "./quality_gates.js";
 import { readProjectStory } from "./story_loader.js";
 import { applyStyle } from "@launchclip/core/style.mjs";
 import { resolveStyleV2, writeStyleV2 } from "./style_store.js";
+import { kitTargets } from "./learn/shots.js";
 
 const list = (value) => (value === undefined || value === true ? [] : Array.isArray(value) ? value : [value]).map(String);
 
@@ -82,7 +83,7 @@ export async function checkStyleCommand(projectPath, flags = {}, { root } = {}, 
   const story = read ? (read.resolved.meta?.style?.name === style.name ? read.resolved : applyStyle({ ...read.resolved, meta: { ...read.resolved.meta, style: undefined } }, style.pack, { intro: false, outro: false }).story) : null;
   // Cadence from the storyboard (and the direction map's sections); the render's pixels only measure what a storyboard cannot say.
   const cadence = story ? storyCadence(story, { map: (await readProjectDirection(project)).map, words: read.words }) : null;
-  const adherence = story ? styleAdherence({ story, pack: style.pack, measured, profile: await styleProfile(style.pack), cadence }) : null;
+  const adherence = story ? styleAdherence({ story, pack: style.pack, measured, profile: await styleProfile(style.pack), cadence, targets: await kitTargets(style.dir), words: read.words }) : null;
   const result = {
     stage: "style",
     action: "check",

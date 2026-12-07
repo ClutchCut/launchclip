@@ -15,6 +15,7 @@ import { frameLook, gradeCube, learnLook } from "./learn/look.js";
 import { analyzeRenderMotion, analyzeTransitionsFile } from "./render_motion_analysis.js";
 import { constructionFeatures, constructionOf, measureCameraPath } from "./learn/motion.js";
 import { scriptCalibration } from "./learn/script.js";
+import { measureShotTypes } from "./learn/shots.js";
 import { soundCalibrationChecks } from "./learn/sound.js";
 import { textLines } from "./style_reference.js";
 import { detectCaptions, paletteClusters, pixelsFromFrames, sampleFrames } from "./style_reference.js";
@@ -29,7 +30,9 @@ const SMALL = [360, 640];
 export const UNCALIBRATED = Object.freeze([
   "motion.entrances", "look.sharpness", "look.light", "look.midtones", "look.local_contrast",
   "drawing.shape", "drawing.grain", "drawing.stepping", "reference.layouts", "reference.sound", "cadence.coverage", "cadence.face_time",
-  "acting.blink", "acting.lead"
+  "acting.blink", "acting.lead",
+  // Shot types with no measure (src/learn/shots.js UNMEASURED_SHOT_TYPES).
+  "motion.shot_type.over-shoulder", "motion.shot_type.insert", "motion.shot_type.orbit", "motion.shot_type.diagram"
 ]);
 
 // ---------------------------------------------------------------------------
@@ -129,6 +132,39 @@ function screenFrame() {
   return data;
 }
 
+// The shot-types clip: [type, how it is drawn, the figure's height share].
+const SHOT_PLAN = Object.freeze([["wide", "figure", 0.2], ["medium", "figure", 0.5], ["close", "figure", 0.9], ["title", "title"], ["data", "screen"], ["freeze", "figure", 0.5, true], ["end", "title"]]);
+// A stand-in figure on the flat ground: a round head over a rounded body, `share` of the height tall, breathing 2 px unless held.
+function shotFrame([, kind, share, held], n) {
+  const [width, height] = SMALL;
+  if (kind === "screen") return screenFrame();
+  if (kind === "title") {
+    const data = Buffer.alloc(width * height * 3, 34);
+    for (const [y, letters] of [[0.42, 6], [0.54, 5]]) titleLine(data, width, height, y, letters);
+    return data;
+  }
+  const data = Buffer.alloc(width * height * 3);
+  const h = share * height, r = 0.15 * h, bob = held ? 0 : 2 * Math.sin(2 * Math.PI * n / 15);
+  const top = (height - h) / 2 + bob, cx = width / 2, bodyTop = top + 2 * r, half = 0.15 * h;
+  for (let y = 0, o = 0; y < height; y += 1) for (let x = 0; x < width; x += 1, o += 3) {
+    const head = Math.hypot(x - cx, y - (top + r)) <= r;
+    const body = y >= bodyTop && y <= top + h && Math.abs(x - cx) <= half - Math.max(0, bodyTop + half - y) * 0.3;
+    const fill = head ? FILLS[2] : body ? FILLS[1] : FILLS[0];
+    data[o] = fill[0]; data[o + 1] = fill[1]; data[o + 2] = fill[2];
+  }
+  return data;
+}
+
+// A line of display type: letters of three full-height white strokes, 0.06 of the height tall, centred on row `y`.
+function titleLine(data, width, height, y, letters) {
+  const tall = Math.round(0.06 * height), stroke = Math.max(2, Math.round(tall / 8)), letter = 5 * stroke, gap = 2 * stroke;
+  const x0 = Math.round((width - letters * (letter + gap)) / 2), y0 = Math.round(y * height - tall / 2);
+  for (let l = 0; l < letters; l += 1) for (let k = 0; k < 3; k += 1) for (let yy = y0; yy < y0 + tall; yy += 1) {
+    const o = (yy * width + x0 + l * (letter + gap) + 2 * k * stroke) * 3;
+    data.fill(250, o, o + stroke * 3);
+  }
+}
+
 // Flat fills (FILLS[0] the ground, the rest circles) with ink lines `ink` px
 // wide at a 1080-px short side: circle outlines and straight lines across the
 // ground every 120 px. Anti-aliased by coverage.
@@ -150,9 +186,9 @@ function inkFrame(width, height, ink) {
 }
 
 // Blocky stand-in captions: white 5×7 glyphs with a dark rim, centred on row
-// `y` (a fraction of the height), new words every call.
-function drawCaption(data, width, height, seed, y = 0.75) {
-  const cell = Math.max(2, Math.round(height / 240)), glyphW = 5 * cell, glyphH = 7 * cell, gap = cell * 2;
+// `y` (a fraction of the height), new words every call; `cell` px a glyph pixel.
+function drawCaption(data, width, height, seed, y = 0.75, cell = Math.max(2, Math.round(height / 240))) {
+  const glyphW = 5 * cell, glyphH = 7 * cell, gap = cell * 2;
   const letters = 8 + Math.floor(hash(seed, 1, 3) * 6);
   const total = letters * (glyphW + gap);
   const x0 = Math.round((width - total) / 2), y0 = Math.round(y * height - glyphH / 2);
@@ -376,6 +412,15 @@ export const CALIBRATION_CLIPS = Object.freeze([
     async measure(file) {
       const path = await measureCameraPath(file);
       return [check("acting.idle", this.name, "idle in ≥ 80% of held windows, camera held", { idle: path.idle, float: path.float }, path.idle.share >= 0.8 && path.float.px_a_frame <= 0.03 && !path.glides.length)];
+    }
+  },
+  {
+    name: "shot-types",
+    about: "seven 1 s shots on flat grounds: a figure 0.2, 0.5 and 0.9 of the height (breathing), a two-line title, an app screen, the 0.5 figure frozen, and a title last",
+    make: (file) => writeClip(file, { width: SMALL[0], height: SMALL[1], frames: SHOT_PLAN.length * FPS, frame: (n) => shotFrame(SHOT_PLAN[Math.floor(n / FPS)], n) }),
+    async measure(file) {
+      const shots = await measureShotTypes(file, { cuts: SHOT_PLAN.slice(1).map((_, i) => i + 1), duration: SHOT_PLAN.length, width: SMALL[0], height: SMALL[1] });
+      return SHOT_PLAN.map(([type], i) => check(`motion.shot_type.${type}`, this.name, `shot ${i + 1} is ${type}`, { type: shots[i]?.type ?? null, features: shots[i]?.features ?? null }, shots[i]?.type === type));
     }
   },
   constructionClip("drawn", "flat fills with 5 px ink lines", () => inkFrame(SMALL[0], SMALL[1], 5)),
