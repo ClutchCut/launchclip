@@ -900,6 +900,7 @@ async function runStyleCommand(action, name, flags, names = []) {
   }
   if (action === "upgrade") return upgradeStylePack(required(name, "style name"), { root });
   if (action === "calibrate") return (await import("./style_calibrate.js")).calibrateCommand(flags);
+  if (action === "learn" && flags.from) return (await import("./style_from_link.js")).styleLearnFromLink(flags.from, flags);
   if (action === "learn") return (await import("./style_learn.js")).styleLearnCommand(required(name, "folder of videos"), flags);
   if (action === "gap") return (await import("./style_gap.js")).styleGapCommand(required(name, "project path"), flags);
   if (action === "discover") return (await import("./style_discover.js")).styleDiscoverCommand(required(name, "niche"), flags);

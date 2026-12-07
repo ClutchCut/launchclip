@@ -42,6 +42,23 @@ The kit is written to `$LAUNCHCLIP_HOME/formats/<id>/` (default
 | `fixes.md` | traps (a generic list to start), fixes and corrected beliefs: read it before building |
 | `PROVENANCE.md` | sources, rights, what was left out as unreliable; measurements only |
 
+**From a link.** When the person gives one video or channel link ("make one
+like this"), the channel's best are the set:
+
+```bash
+launchclip style learn --from <link> --format <format id> --layout <editing style id> \
+  [--count 10-20] [--calibration style-calibration.json] [--keep-media] [--make "<topic>"]
+```
+
+A video's link resolves to its channel; the `--count` (15) videos furthest
+above its usual views are fetched slowly into `$LAUNCHCLIP_HOME/sets/<id>/`,
+learned with `--rights public-statistics`, listed with their links in
+`PROVENANCE.md` and deleted (`--keep-media` keeps them). A 429 backs off and
+stops; run the same command later and it resumes. Watch the link first to
+pick `--format` and `--layout`. `--make` runs `make --style <id>` for
+code-made layouts; for person-on-camera layouts it stops after the kit and
+says so: then build on the skill path with the kit as the style.
+
 An unreliable measure never reaches the template; it is listed instead. Do
 not argue with a range a measure marked unreliable read (measure-calibration.md).
 

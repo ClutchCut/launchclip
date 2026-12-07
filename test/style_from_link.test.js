@@ -1,0 +1,124 @@
+// style learn --from <link> (docs/LEARNED_STYLES_RFC.md §2.1, phase 14): the
+// link resolves to its channel, the set is its best by outperformance, a 429
+// resumes, PROVENANCE.md states the sources and the media is deleted.
+// Everything outside is stubbed: no network, no downloads.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { channelOf, rankSet, routeOf, styleLearnFromLink } from "../src/style_from_link.js";
+
+// A channel of 30 posts at 1,000 views, with posts p0–p11 at 3,000–14,000.
+const listing = () => Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, webVideoUrl: `https://www.youtube.com/shorts/p${i}`, description: "", authorMeta: { name: "somechannel" }, playCount: i < 12 ? (14 - i) * 1000 : 1000 }));
+const flags = { format: "breakdown", layout: "animated-explainer" };
+
+async function harness({ download } = {}) {
+  const home = await mkdtemp(path.join(os.tmpdir(), "from-link-"));
+  const calls = { info: [], list: [], download: [], learn: [], make: [] };
+  const io = {
+    log: () => {}, sleep: async () => {}, gap: 0, delay: 1,
+    info: async (link) => { calls.info.push(link); return { platform: "youtube", account: "somechannel" }; },
+    list: async (account, options) => { calls.list.push({ account, ...options }); return listing(); },
+    download: download ?? (async (row, folder) => { calls.download.push(row.id); const file = path.join(folder, "video.mp4"); await writeFile(file, "x"); return file; }),
+    learn: async (dir, options) => {
+      calls.learn.push({ files: (await readdir(dir)).filter((name) => name.endsWith(".mp4")).sort(), options });
+      const kit = path.join(home, "formats", options.id);
+      await mkdir(kit, { recursive: true });
+      await writeFile(path.join(kit, "PROVENANCE.md"), "# kit: provenance\n");
+      await writeFile(path.join(kit, "card.json"), JSON.stringify({ layout: options.layout }));
+      return { status: "learned", id: options.id, kit };
+    },
+    make: async (topic, id) => { calls.make.push({ topic, id }); return 0; }
+  };
+  return { home, env: { LAUNCHCLIP_HOME: home }, io, calls };
+}
+
+test("channelOf: a channel's link is the channel; a video's link needs looking up", () => {
+  assert.deepEqual(channelOf("https://www.youtube.com/@somechannel/shorts"), { platform: "youtube", account: "somechannel" });
+  assert.deepEqual(channelOf("https://www.tiktok.com/@some.channel"), { platform: "tiktok", account: "some.channel" });
+  assert.equal(channelOf("https://www.youtube.com/shorts/abc123"), null);
+  assert.equal(channelOf("https://www.tiktok.com/@some.channel/video/123"), null);
+});
+
+test("rankSet: the posts furthest above the channel's usual views, best first", async () => {
+  const { importPosts } = await import("../src/scoring/library.js");
+  const best = rankSet(await importPosts(listing(), { platform: "youtube" }), 10);
+  assert.deepEqual(best.map((row) => row.id), ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
+  assert.equal(best[0].outlier, 14, "14,000 views over the usual 1,000");
+});
+
+test("routeOf: code for drawn and explainer layouts, a presenter with a key, else the shoot plan", () => {
+  assert.equal(routeOf("animated-explainer", {}), "code");
+  assert.equal(routeOf("talking-head", { FAL_KEY: "k" }), "ugc");
+  assert.equal(routeOf("talking-head", {}), "talking-head");
+});
+
+test("a video's link resolves to its channel; its best become the set; the kit is learned and the media deleted", async () => {
+  const { env, io, calls, home } = await harness();
+  const result = await styleLearnFromLink("https://www.youtube.com/shorts/p3", { ...flags, count: "10" }, env, io);
+  assert.deepEqual(calls.info, ["https://www.youtube.com/shorts/p3"]);
+  assert.equal(calls.list[0].account, "somechannel");
+  assert.deepEqual(calls.learn[0].files, ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"].map((id) => `${id}.mp4`));
+  assert.equal(calls.learn[0].options.rights, "public-statistics", "public videos: statistics only");
+  assert.equal(calls.learn[0].options.from, undefined, "the link-only flags stay out of style learn");
+  assert.equal(result.from.media, "deleted");
+  assert.equal(existsSync(path.join(home, "sets", "somechannel")), false, "no media left behind");
+  const provenance = await readFile(path.join(home, "formats", "somechannel", "PROVENANCE.md"), "utf8");
+  assert.match(provenance, /## Sources/);
+  assert.match(provenance, /Set from https:\/\/www\.youtube\.com\/shorts\/p3 \(youtube channel somechannel\): its 10 videos/);
+  assert.match(provenance, /Used for: measurements only/);
+  assert.match(provenance, /deleted after learning/);
+  assert.match(provenance, /\| https:\/\/www\.youtube\.com\/shorts\/p0 \| 14000 \|/);
+  assert.equal(result.make, undefined);
+});
+
+test("--keep-media keeps the set; provenance says so", async () => {
+  const { env, io, home } = await harness();
+  const result = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10, "keep-media": true }, env, io);
+  assert.equal(result.from.media, path.join(home, "sets", "somechannel"));
+  assert.equal((await readdir(result.from.media)).filter((name) => name.endsWith(".mp4")).length, 10);
+  assert.match(await readFile(path.join(result.kit, "PROVENANCE.md"), "utf8"), /kept on this machine \(--keep-media\)/);
+});
+
+test("a 429 backs off, then stops with the fetched videos kept; the next run resumes from them", async () => {
+  let limited = true, tries = 0;
+  const fetchedIds = [];
+  const download = async (row, folder) => {
+    if (row.id === "p4" && limited) { tries++; throw new Error("ERROR: HTTP Error 429: Too Many Requests"); }
+    fetchedIds.push(row.id);
+    const file = path.join(folder, "video.mp4");
+    await writeFile(file, "x");
+    return file;
+  };
+  const { env, io, calls } = await harness({ download });
+  await assert.rejects(styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10 }, env, io), /429.*4 of 10 videos.*resume/);
+  assert.equal(tries, 5, "the first try and four retries");
+  assert.equal(calls.learn.length, 0, "nothing is learned from half a set");
+  limited = false;
+  fetchedIds.length = 0;
+  await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10 }, env, io);
+  assert.deepEqual(fetchedIds, ["p4", "p5", "p6", "p7", "p8", "p9"], "the four already fetched are not fetched again");
+  assert.equal(calls.list.length, 1, "the set is not listed again");
+  assert.equal(calls.learn[0].files.length, 10);
+});
+
+test("--make: a code layout runs make with the kit; a person-on-camera layout stops after the kit and says so", async () => {
+  const code = await harness();
+  const made = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 10, make: "why bridges sing" }, code.env, code.io);
+  assert.deepEqual(code.calls.make, [{ topic: "why bridges sing", id: "somechannel" }]);
+  assert.equal(made.make.route, "code");
+  const person = await harness();
+  const stopped = await styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, layout: "talking-head", count: 10, make: "why bridges sing" }, person.env, person.io);
+  assert.equal(person.calls.make.length, 0);
+  assert.equal(stopped.make.status, "not-built");
+  assert.match(stopped.make.message, /not built yet/);
+});
+
+test("the format and layout are checked before anything is fetched", async () => {
+  const { env, io, calls } = await harness();
+  await assert.rejects(styleLearnFromLink("https://www.youtube.com/@somechannel", { layout: "animated-explainer" }, env, io), /--format/);
+  await assert.rejects(styleLearnFromLink("https://www.youtube.com/@somechannel", { ...flags, count: 30 }, env, io), /--count/);
+  assert.equal(calls.list.length, 0);
+});

@@ -33,7 +33,7 @@ after the animatic). Headless: `launchclip make "<prompt>" --animation`.
 **A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
 on its beats, hook and pace (`script check --wpm <its rate>`;
 [references/skeleton-library.md](references/skeleton-library.md) step 2).
-**A learned style** (a folder of videos to match, a niche, or a kit's name): learn (or discover from a niche), build, close the gap from the plan: [references/learned-styles.md](references/learned-styles.md).
+**A learned style** (a folder of videos to match, a link whose creator to match, a niche, or a kit's name): learn (`style learn --from <link>` for a link), or discover from a niche, build, close the gap from the plan: [references/learned-styles.md](references/learned-styles.md).
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 

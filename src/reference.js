@@ -129,7 +129,7 @@ export function breakdownProblems(doc) {
 // ---------------------------------------------------------------------------
 // Breaking a video down
 
-async function videoInfo(url) {
+export async function videoInfo(url) {
   const { stdout } = await execFileAsync("yt-dlp", ["-J", "--no-playlist", "--no-warnings", "--", url], { maxBuffer: 1024 * 1024 * 64 });
   const info = JSON.parse(stdout);
   // TikTok's uploader_id is a number; the handle is in its link. YouTube's and Instagram's are the other way round.
