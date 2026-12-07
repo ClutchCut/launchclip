@@ -92,8 +92,9 @@ per family) against the set's (`effects_*` in the sound area).
 Under a music bed the detector cannot tell an effect from a note (on our
 own renders 1 detection in 11 was a planned cue), so a set with music
 under the voice marks `sfx.effects` unreliable: its rules are kept as
-`unreliable_rules` and neither placed nor checked. Read the counts; do
-not build to them.
+`unreliable_rules` and neither placed nor checked, and `kit.json` lists
+sfx as unreliable, so a build stops on it unless `--allow-gap sfx`. Read
+the counts; do not build to them.
 
 ### Labelling a set
 

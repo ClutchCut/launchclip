@@ -386,7 +386,8 @@ export function sfxLayer(videos, { calibration = null } = {}) {
 /**
  * The sfx layer of a set, in the kit contract's shape (src/learn/index.js
  * KIT_LAYERS): context {calibration, records: async () => the motion layer's
- * records (staging), layers, options} → {data (sfx.json), notes, unreliable}.
+ * records (staging), layers, options} → {data (sfx.json), notes, unreliable}, with
+ * status "unreliable" and a reason when a music bed hides the effects.
  */
 export async function learnSfx(set, { calibration = null, records = null } = {}, adapters = {}) {
   const motion = typeof records === "function" ? await records() : records;
@@ -396,7 +397,9 @@ export async function learnSfx(set, { calibration = null, records = null } = {},
   const videos = [];
   for (const [i, video] of (set.videos ?? []).entries()) videos.push(await measureSfxVideo({ ...video, breakdown: where(video.breakdown), shots: shotsOf(video), record: video.record ?? motion?.[i] }, adapters));
   const data = sfxLayer(videos, { calibration });
-  return { data, notes: data.notes, unreliable: data.unreliable };
+  // Effects not told from music: kit.json marks the layer unreliable (a build stops unless --allow-gap sfx); sfx.json keeps the counts.
+  const doubt = data.unreliable.includes("sfx.effects") ? { status: "unreliable", reason: "a music bed under the voice: effects are not told from notes" } : {};
+  return { ...doubt, data, notes: data.notes, unreliable: data.unreliable };
 }
 
 /**

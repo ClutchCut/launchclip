@@ -59,6 +59,7 @@ test("the layer: family rates, a whoosh-on-cuts rule with its lead, gate ranges;
   assert.equal(learned.data.videos, 1);
   assert.deepEqual(learned.unreliable, []);
   assert.equal(learned.data.families.boing, undefined);
+  assert.equal(learned.status, undefined);
   await rm(dir, { recursive: true, force: true });
   assert.ok(videos.every((v) => v.audio && v.staging === "motion"));
   const layer = sfxLayer(videos);
