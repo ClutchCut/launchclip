@@ -25,7 +25,7 @@
 // absolute time and the story, so seeking in any order gives the same pixels.
 
 import { getEase } from './motion.mjs';
-import { resolveGrammar } from './grammar.mjs';
+import { driftShare, resolveGrammar } from './grammar.mjs';
 import { fitAxes } from './story-loop.mjs';
 
 export const AMBIENT_LEVELS = Object.freeze(['off', 'subtle', 'standard', 'lively']);
@@ -84,7 +84,8 @@ export function ambientErrors(value, path = 'ambient') {
  * is the motion grammar's hold level when it has one (cinematic: lively),
  * else it follows the scene's energy; the footage-led lane (whose base already moves)
  * defaults to no background field and drifts overlays only (track ≥ 1, not
- * full-frame inserts). Level "off" turns both layers off.
+ * full-frame inserts). Level "off" turns both layers off. A grammar whose
+ * camera drift is "none" (or 0) turns the hold drift off unless asked for.
  */
 export function sceneAmbient(story, scene) {
   const base = ambientObject(story?.ambient);
@@ -94,9 +95,15 @@ export function sceneAmbient(story, scene) {
   if (level === 'off' || !AMBIENT_PRESETS[level]) return { level: 'off', background: false, drift: false };
   const track = Number.isInteger(scene?.track) ? scene.track : 0;
   const background = own.background ?? base.background ?? !footage;
-  let drift = own.drift ?? base.drift ?? true;
+  let drift = own.drift ?? base.drift ?? !grammarStill(story);
   if (footage && (track === 0 || scene?.insert === true) && own.drift !== true) drift = false;
   return { level, background: Boolean(background), drift: Boolean(drift) };
+}
+
+// A grammar with no float (camera.drift "none" or 0, as a learned kit writes).
+function grammarStill(story) {
+  if (!story?.motion?.grammar) return false;
+  try { return driftShare(resolveGrammar(story)) === 0; } catch { return false; }
 }
 
 // The motion grammar's hold level (null for grammars without one, or an
