@@ -257,8 +257,8 @@ export async function learnSound(set, options = {}, adapters = {}) {
   return soundLayer(videos, options);
 }
 
-/** A sound range's measure id (what calibration marks unreliable). */
-export const soundMeasureOf = (key) => (/^margin_/.test(key) ? "sound.margin" : /lufs|_lu$|dbtp/.test(key) && !/^(ambience|duck)/.test(key) ? "sound.loudness" : { duck_depth_db: "sound.ducking", duck_pre: "sound.duck_timing", duck_post: "sound.duck_timing", sfx_per_min: "sound.effects", tempo_bpm: "sound.beat", silences_per_min: "sound.silences", ambience_floor_lu: "sound.ambience_floor", dropout: "sound.dropout" }[key]);
+/** A sound range's measure id (what calibration marks unreliable); effects_* are the sfx layer's (src/learn/sfx.js). */
+export const soundMeasureOf = (key) => (/^effects_/.test(key) ? "sfx.effects" : /^margin_/.test(key) ? "sound.margin" : /lufs|_lu$|dbtp/.test(key) && !/^(ambience|duck)/.test(key) ? "sound.loudness" : { duck_depth_db: "sound.ducking", duck_pre: "sound.duck_timing", duck_post: "sound.duck_timing", sfx_per_min: "sound.effects", tempo_bpm: "sound.beat", silences_per_min: "sound.silences", ambience_floor_lu: "sound.ambience_floor", dropout: "sound.dropout" }[key]);
 
 /** The layer section from per-video measures (pure). */
 export function soundLayer(videos, { calibration = null } = {}) {

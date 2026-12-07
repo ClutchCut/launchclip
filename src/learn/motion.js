@@ -418,6 +418,8 @@ export async function measureMotion(file, options = {}, adapters = {}) {
     acting: { idle_share: camera.idle.share, windows: camera.idle.windows },
     construction: built,
     ...(shots ? { shots: { types: shots.map((shot) => shot.type) } } : {}),
+    // When things happen, for the sfx layer's alignment (src/learn/sfx.js): cuts, camera moves, motion bursts (s).
+    events: { cuts, moves: [...camera.glides, ...camera.kicks, ...camera.pans].map((m) => m.at).filter(Number.isFinite).sort((a, b) => a - b), bursts: (track.bursts ?? []).map((b) => Number(b.start_seconds)).filter(Number.isFinite) },
     ...(pace ? { pace } : {})
   };
 }
