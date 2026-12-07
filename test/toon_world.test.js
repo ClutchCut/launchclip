@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULES } from "@launchclip/core/catalog-h.mjs";
 import { WORLD_RUNTIME } from "@launchclip/core/world3d.mjs";
-import { lwToonCamera } from "@launchclip/core/world3d-toon.mjs";
+import { lwToonAt, lwToonCamera, lwToonShown } from "@launchclip/core/world3d-toon.mjs";
+import { CAST_MODULES, SPEAKING_MODULES, resolveStory } from "@launchclip/core/story.mjs";
+import { resolveModule } from "@launchclip/core/modules.mjs";
+import { lipSyncGate } from "../src/quality_gates.js";
 import { svgMatrix, toonCardOps } from "@launchclip/core/toon-card.mjs";
 
 const brand = { colors: { bg: "#0a0c0f", primary: "#3b82f6", accent: "#19e0c0", ink: "#0a0c0f", paper: "#f4f6f8" }, fonts: {} };
@@ -17,7 +20,7 @@ test("toon-world resolves a full-frame plan: two cards facing each other, shot a
   assert.equal(model.layout.role, "media");
   const [maya, theo] = plan.cast;
   assert.deepEqual([maya.yaw, theo.yaw], [90, -90], "each faces the other");
-  assert.ok(maya.views.left.length > 10 && maya.views.right.length > 10, "both views are drawn");
+  assert.ok(maya.views.left.pool[0].length > 10 && maya.views.right.pool[0].length > 10, "both views are drawn");
   assert.deepEqual(plan.camera.map((key) => key.t), [10, 11.6, 12.8], "keys in composition time");
   // Maya looks right toward Theo, Theo left toward Maya, from every shot: the line is never crossed.
   for (const key of plan.camera) assert.deepEqual(key.views, { maya: "right", theo: "left" });
@@ -76,4 +79,87 @@ test("the painter, the toon world with it, inlines as one self-contained script"
 test("a resolved grammar with drift 0 reaches the plan through the grammar; no grammar leaves the plan without the key", () => {
   assert.equal(resolve(PARAMS, { grammar: { camera: { drift: 0 } } }).content.paint["w-world"].drift, 0);
   assert.equal("drift" in resolve(PARAMS).content.paint["w-world"], false);
+});
+
+// The drawing a card shows at t, as its list of ops.
+const shown = (card, t, facing = "right") => card.views[facing].pool[lwToonShown(card, t)].map((i) => card.views[facing].ops[i]);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+test("a card blinks in four frames, from the story's blink range, and returns to its own drawing", () => {
+  const plan = resolve({ cast: [{ id: "maya" }] }, { acting: { blink: [1, 1.2] } }).content.paint["w-world"];
+  const [maya] = plan.cast, rest = shown(maya, 10);
+  // Every change in the track belongs to a blink: half, shut, half, open again on the next frames.
+  const changes = maya.track.slice(1);
+  assert.ok(changes.length >= 8 && changes.length % 4 === 0, `blinks every 1–1.2 s: ${changes.length} changes`);
+  for (let i = 0; i < changes.length; i += 4) {
+    assert.ok(Math.abs(changes[i + 3][0] - changes[i][0] - 3 / 30) < 1e-3, "four frames long");
+    assert.ok(same(shown(maya, changes[i + 3][0]), rest), "eyes open again on the rest drawing");
+  }
+});
+
+test("a card's mouth follows its words and closes after them", () => {
+  const words = [[0.3, 0.6, "hello", "h:50 ə:60 l:60 oʊ:130"], [0.65, 1.1, "there"]];
+  const plan = resolve({ cast: [{ id: "maya", says: [{ from: 0.3, to: 1.1, words }] }] }).content.paint["w-world"];
+  const [maya] = plan.cast, rest = shown(maya, 10.05);
+  assert.ok(!same(shown(maya, 10.45), rest) && !same(shown(maya, 10.8), rest), "the mouth moves on the words");
+  assert.ok(same(shown(maya, 11.3), rest), "and closes after them");
+  const model = resolve({ cast: [{ id: "maya", says: [{ from: 0.3, to: 1.1, words }] }] });
+  assert.ok(model.content.actors[0].speech.some((change) => change.open), "the lip-sync gate reads the same mouths");
+  assert.ok(CAST_MODULES.includes("toon-world") && SPEAKING_MODULES.includes("toon-world"), "the story resolves its cues and words");
+});
+
+test("a pose cue eases in on twos and its gesture loops; a face change hides behind a blink", () => {
+  // No blink falls in this pose change (blinks every 3–3.2 s from the story): its drawings change on twos.
+  const quiet = resolve({ cast: [{ id: "maya", cues: [{ at: 0.4, pose: "shrug" }] }] }, { acting: { blink: [3, 3.2] } }).content.paint["w-world"].cast[0];
+  const tween = quiet.track.map(([t]) => t).filter((t) => t >= 10.4 && t < 10.85);
+  assert.ok(tween.length >= 4, "in-betweens through the pose change");
+  for (let i = 1; i < tween.length; i += 1) assert.ok(tween[i] - tween[i - 1] > 1.5 / 30, "never a new drawing every frame");
+  const plan = resolve({ cast: [{ id: "maya", cues: [{ at: 1, pose: "wave", expression: "delighted" }] }] }).content.paint["w-world"];
+  const [maya] = plan.cast, times = maya.track.map(([t]) => t);
+  assert.ok(times.filter((t) => t > 11.5).length > 6, "the wave loops while the pose holds");
+  assert.ok(!same(shown(maya, 10.5), shown(maya, 13.9)));
+  // The blink is shut on the frame the face changes.
+  const at = times.findIndex((t) => Math.abs(t - 11) < 1e-3);
+  assert.ok(at > 0 && Math.abs(times[at - 1] - (11 - 1 / 30)) < 1e-3, "a blink starts the frame before");
+});
+
+test("a walk crosses the ground slow-fast-slow with a gentle bob and stops with its feet together", () => {
+  const plan = resolve({ cast: [{ id: "maya" }, { id: "theo", x: 2.5, cues: [{ at: 0.5, walk: { x: 1 } }] }], camera: [{ at: 0, on: "theo" }] }).content.paint["w-world"];
+  const theo = plan.cast[1], [walk] = theo.walks;
+  assert.deepEqual([walk.from, walk.to], [[2.5, 0], [1, 0]]);
+  const x = (t) => lwToonAt(theo, t).x;
+  const speed = (t) => Math.abs(x(t + 1 / 30) - x(t)) * 30;
+  assert.ok(speed(walk.t0) < 0.2 && speed(walk.t1 - 1 / 30) < 0.2, "eases in and out");
+  assert.ok(speed((walk.t0 + walk.t1) / 2) > 1 && speed((walk.t0 + walk.t1) / 2) < 1.6, "at a walking pace between");
+  for (let t = walk.t0; t < walk.t1; t += 1 / 30) {
+    const y = lwToonAt(theo, t).y;
+    assert.ok(y >= 0 && y < theo.height * 0.013, "the bob lifts a little, never squashes");
+  }
+  assert.equal(x(14), 1);
+  assert.ok(same(shown(theo, 13.9), shown(theo, 10.2)), "standing again in the drawing it started in");
+  // The camera on theo follows him; while he walks he faces his way (left, toward x = 1).
+  const cam = (t) => lwToonCamera(plan, t);
+  assert.ok(Math.abs(cam(walk.t1).look[0] - cam(walk.t0).look[0] - (1 - 2.5)) < 1e-6);
+  assert.equal(cam((walk.t0 + walk.t1) / 2).right.theo, 0);
+  assert.throws(() => resolve({ cast: [{ id: "maya", cues: [{ at: 3.5, walk: { x: 8 } }] }] }), /params\.cast\[0\]\.cues\[0\]\.walk.*after the scene/);
+  assert.throws(() => resolve({ cast: [{ id: "maya", cues: [{ at: 1, pose: "wave" }, { at: 1.2, pose: "cheer" }] }] }), /0\.45 s apart/);
+  assert.throws(() => resolve({ cast: [{ id: "maya", cues: [{ at: 1, pose: "sit" }] }] }), /params\.cast\[0\]\.cues\[0\]\.pose/);
+});
+
+test("in a story, each card speaks its own dialogue words, cues and shots land on words, and the lip-sync gate holds the mouths", () => {
+  const words = [
+    { text: "Morning", start: 0.4, end: 0.9, speaker: "maya", phonemes: "m:80 ɔ:150 n:90 ɪ:80 ŋ:100" },
+    { text: "neighbour.", start: 0.95, end: 1.6, speaker: "maya" },
+    { text: "Hey!", start: 2.2, end: 2.7, speaker: "theo" }
+  ];
+  const story = resolveStory({ schema: "launchclip.story.v1", lane: "motion", format: { width: 1080, height: 1920, fps: 30, duration: 4 }, brand, cast: { characters: [{ id: "maya" }, { id: "theo" }] },
+    scenes: [{ id: "street", module: "toon-world", start: 0, end: 4, params: { cast: [{ id: "maya" }, { id: "theo", cues: [{ at: "word:Hey", pose: "wave" }] }], camera: [{ at: 0 }, { at: "word:Hey", on: "theo" }] } }] }, { words });
+  const scene = story.scenes[0];
+  assert.equal(scene.params.cast[1].cues[0].at, 2.2);
+  assert.equal(scene.params.camera[1].at, 2.2);
+  assert.equal(scene.params.cast[0].says.length, 2, "maya's two words, theo's not");
+  const actors = resolveModule(scene, story).content.actors;
+  assert.ok(actors[0].speech.some((change) => change.open && change.time >= 0.4 && change.time < 1.6));
+  assert.ok(actors[1].speech.some((change) => change.open && change.time >= 2.2));
+  assert.equal(lipSyncGate({ resolved: story, words }).status, "passed");
 });

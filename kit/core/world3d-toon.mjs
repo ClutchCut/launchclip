@@ -15,15 +15,57 @@
 
 import {lwInOut, lwCanvas, lwRadialTexture} from './world3d.mjs';
 
+/** A walk's share of its way at u (0–1 of its time): speeding up over `ramp` of it, at pace, slowing over the last `ramp` (velocity eases, never jumps). */
+function lwToonEase(u, ramp) {
+  u = Math.min(1, Math.max(0, u));
+  const up = x => x / 2 - ramp / (2 * Math.PI) * Math.sin(Math.PI * x / ramp);
+  return (u < ramp ? up(u) : u > 1 - ramp ? 1 - ramp - up(1 - u) : ramp / 2 + u - ramp) / (1 - ramp);
+}
+
+/**
+ * Where a card stands at t: {x, z, y (the walk's bob), walk (the walk under way, if any), far (how far into it)}.
+ * The bob lifts the card a little at each passing step, fading in and out with the walk; nothing squashes.
+ */
+function lwToonAt(c, t) {
+  let x = c.x, z = c.z;
+  for (const w of c.walks || []) {
+    if (t < w.t0) break;
+    const dx = w.to[0] - w.from[0], dz = w.to[1] - w.from[1], k = lwToonEase((t - w.t0) / (w.t1 - w.t0), w.ramp);
+    x = w.from[0] + dx * k; z = w.from[1] + dz * k;
+    if (t < w.t1) {
+      const far = Math.hypot(dx, dz) * k, life = Math.sin(Math.PI * Math.min(1, (t - w.t0) / (w.t1 - w.t0)));
+      return {x, z, y: c.height * 0.012 * life * (1 + Math.cos(4 * Math.PI * far / w.stride)) / 2, walk: w, far};
+    }
+  }
+  return {x, z, y: 0, walk: null, far: 0};
+}
+
+/** The pool drawing a card shows at t (its track: [time, drawing] from each frame it changes). */
+function lwToonShown(c, t) {
+  const track = c.track || [];
+  let lo = 0, hi = track.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (track[mid][0] <= t + 1e-4) lo = mid; else hi = mid - 1; }
+  return track.length ? track[lo][1] : 0;
+}
+
 /** Where the camera holds a key `held` seconds after landing: it creeps in, never fully still (drift 0: it holds still). */
 function lwToonHold(k, held, drift = 1) {
   return {target: k.target, yaw: k.yaw, d: k.distance * (1 - 0.012 * drift * Math.min(held, 12)), lift: k.lift};
 }
 
+/** A key's target at t: a key on anyone who walks follows them by how far they have moved since it was framed. */
+function lwToonTarget(plan, k, t) {
+  if (!k.follow) return k.target;
+  let x = 0, z = 0;
+  for (const id of k.follow) { const at = lwToonAt(plan.cast.find(c => c.id === id), t); x += at.x / k.follow.length; z += at.z / k.follow.length; }
+  return [k.target[0] + x - k.anchor[0], k.target[1], k.target[2] + z - k.anchor[1]];
+}
+
 /**
- * The camera at t: {pos, look, fov, focus, right: {cast id: weight of the right-facing card}}.
+ * The camera at t: {pos, look, fov, focus, yaw, right: {cast id: weight of the right-facing card}}.
  * A shot lands at its t; the move into it takes its travel, slow-fast-slow, swinging round the
- * subject (yaw by the short way) rather than cutting across it. Cards switch view halfway.
+ * subject (yaw by the short way) rather than cutting across it. Cards switch view halfway; a card
+ * that walks faces its way while it walks and, after, whom it faces from where it stopped.
  */
 function lwToonCamera(plan, t) {
   const keys = plan.camera;
@@ -31,9 +73,9 @@ function lwToonCamera(plan, t) {
   while (i + 1 < keys.length && keys[i + 1].t - keys[i + 1].travel <= t) i++;
   const k = keys[i];
   const drift = plan.drift ?? 1;
-  let s = lwToonHold(k, Math.max(0, t - k.t), drift), u = 1;
+  let s = {...lwToonHold(k, Math.max(0, t - k.t), drift), target: lwToonTarget(plan, k, t)}, u = 1;
   if (i > 0 && t < k.t && k.travel > 0) {
-    const prev = keys[i - 1], start = k.t - k.travel, from = lwToonHold(prev, start - prev.t, drift);
+    const prev = keys[i - 1], start = k.t - k.travel, from = {...lwToonHold(prev, start - prev.t, drift), target: lwToonTarget(plan, prev, t)};
     u = lwInOut((t - start) / k.travel);
     const turn = ((k.yaw - from.yaw) % 360 + 540) % 360 - 180;
     s = {target: from.target.map((v, j) => v + (s.target[j] - v) * u), yaw: from.yaw + turn * u, d: from.d + (s.d - from.d) * u, lift: from.lift + (s.lift - from.lift) * u};
@@ -41,11 +83,19 @@ function lwToonCamera(plan, t) {
   const a = s.yaw * Math.PI / 180;
   const pos = [s.target[0] + Math.sin(a) * s.d, s.lift, s.target[2] + Math.cos(a) * s.d];
   const right = {};
+  const side = yaw => (Math.sin((yaw - s.yaw) * Math.PI / 180) >= 0 ? 1 : 0), fade = x => Math.min(1, Math.max(0, x / 0.15));
   for (const c of plan.cast) {
     const now = k.views[c.id] === 'right' ? 1 : 0, before = i > 0 ? (keys[i - 1].views[c.id] === 'right' ? 1 : 0) : now;
-    right[c.id] = before + (now - before) * Math.min(1, Math.max(0, (u - 0.42) / 0.16));
+    let w = before + (now - before) * Math.min(1, Math.max(0, (u - 0.42) / 0.16));
+    for (const walk of c.walks || []) {
+      if (t < walk.t0) break;
+      // Turns take 0.15 s: into the walk's way as it starts, to the one it faces as it stops.
+      const going = side(Math.atan2(walk.to[0] - walk.from[0], walk.to[1] - walk.from[1]) * 180 / Math.PI);
+      w = t < walk.t1 ? w + (going - w) * fade(t - walk.t0) : going + (side(walk.yaw) - going) * fade(t - walk.t1);
+    }
+    right[c.id] = w;
   }
-  return {pos, look: s.target, fov: k.fov, focus: Math.hypot(pos[0] - s.target[0], pos[1] - s.target[1], pos[2] - s.target[2]), right};
+  return {pos, look: s.target, fov: k.fov, yaw: s.yaw, focus: Math.hypot(pos[0] - s.target[0], pos[1] - s.target[1], pos[2] - s.target[2]), right};
 }
 
 /** A cast card's draw ops (toon-card.mjs) onto a canvas: feet at the bottom centre. */
@@ -149,25 +199,33 @@ function lwToonBuild(THREE, canvas, plan) {
   const cloud = toon('#ffffff', {fog: false});
   for (const c of plan.town.clouds) for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(c.s * (1 - 0.18 * Math.abs(i - 1.5)), 3).scale(1, 0.7, 0.8), cloud, c.x + (i - 1.5) * c.s * 0.9, c.y + (i % 2) * c.s * 0.25, c.z, scene, false);
 
-  // Contact shadows: a pool under the feet and a soft tail away from the sun, both in a cool shade.
+  // Shadows, in a cool shade: a contact pool under the feet, and each card's own silhouette cast by the sun across the
+  // ground away from it, softening with distance from the feet (a decal laid each frame, so it walks and turns with the card).
   const pool = lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.85)'], [0.55, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]);
-  const tc = lwCanvas(64, 256), tx = tc.getContext('2d'), along = tx.createLinearGradient(0, 0, 0, 256), across = tx.createLinearGradient(0, 0, 64, 0);
-  along.addColorStop(0, 'rgba(255,255,255,0.7)'); along.addColorStop(1, 'rgba(255,255,255,0)');
-  tx.fillStyle = along; tx.fillRect(0, 0, 64, 256);
-  across.addColorStop(0, 'rgba(0,0,0,0)'); across.addColorStop(0.5, 'rgba(0,0,0,1)'); across.addColorStop(1, 'rgba(0,0,0,0)');
-  tx.globalCompositeOperation = 'destination-in'; tx.fillStyle = across; tx.fillRect(0, 0, 64, 256);
-  const tail = new THREE.CanvasTexture(tc); tail.colorSpace = THREE.SRGBColorSpace;
-  const shade = new THREE.Color(plan.shadow), slope = Math.cos(Math.asin(sunDir.y)) / sunDir.y, away = Math.atan2(-sunDir.x, -sunDir.z);
+  const shade = new THREE.Color(plan.shadow), slope = Math.min(1.6, Math.cos(Math.asin(sunDir.y)) / sunDir.y), away = [-sunDir.x, -sunDir.z], aw = Math.hypot(...away) || 1;
   const decal = (map, opacity) => new THREE.MeshBasicMaterial({color: shade, map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false});
+  const castVert = 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }';
+  const castFrag = `uniform sampler2D map; uniform vec3 color; uniform float w; varying vec2 v;
+    void main() { float r = 0.004 + 0.03 * v.y, a = 0.0;
+      for (int i = 0; i < 8; i++) { float an = float(i) * 0.785398; a += texture2D(map, v + vec2(cos(an), sin(an) * 0.5) * r).a; }
+      a = (a / 8.0 + texture2D(map, v).a) * 0.5;
+      gl_FragColor = vec4(color, a * w * 0.42 * (1.0 - 0.55 * v.y)); }`;
 
   // Cards: one plane per view, the cast member's own drawing, lit by the sun and turned to the camera on yaw only.
+  // Each view keeps its canvas and repaints it from the pool only when the drawing shown changes.
   const cardVert = 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   for (const c of plan.cast) {
-    const card = {def: c, views: {}};
+    const card = {def: c, views: {}, casts: {}};
     for (const facing of ['left', 'right']) {
-      const cv = lwCanvas(c.px[0], c.px[1]), ctx = cv.getContext('2d');
-      lwToonCard(ctx, c.views[facing], c.scale, c.px[0] / 2, c.px[1] - c.feet);
+      const view = c.views[facing], cv = lwCanvas(c.px[0], c.px[1]), ctx = cv.getContext('2d');
       const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+      const draw = n => {
+        if (draw.shown === n) return;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.px[0], c.px[1]);
+        lwToonCard(ctx, (view.pool[n] || view.pool[0]).map(k => view.ops[k]), c.scale, c.px[0] / 2, c.px[1] - c.feet);
+        map.needsUpdate = true; draw.shown = n;
+      };
+      draw(0);
       const w = c.px[0] * c.world, h = c.px[1] * c.world;
       const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - c.feet * c.world, 0);
       const lit = new THREE.ShaderMaterial({transparent: true, uniforms: {map: {value: map}, w: {value: 1}, key: {value: new THREE.Color(plan.sun.color).multiplyScalar(0.78)}, amb: {value: new THREE.Color(plan.sky[1]).multiplyScalar(0.3)}, side: {value: 0}},
@@ -179,15 +237,15 @@ function lwToonBuild(THREE, canvas, plan) {
       const ink = new THREE.ShaderMaterial({uniforms: {map: {value: map}}, vertexShader: cardVert,
         fragmentShader: 'uniform sampler2D map; varying vec2 v; void main() { if (texture2D(map, v).a < 0.5) discard; gl_FragColor = vec4(0.5, 0.5, 1.0, 0.0); }'});
       const mesh = new THREE.Mesh(geo, lit);
-      mesh.position.set(c.x, 0, c.z); mesh.renderOrder = 2; mesh.userData.ink = ink; mesh.userData.lit = lit;
+      mesh.position.set(c.x, 0, c.z); mesh.renderOrder = 2; mesh.userData.ink = ink; mesh.userData.lit = lit; mesh.userData.draw = draw;
       scene.add(mesh); card.views[facing] = mesh;
+      const cast = new THREE.Mesh(geo, new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: {map: {value: map}, color: {value: shade}, w: {value: 1}}, vertexShader: castVert, fragmentShader: castFrag}));
+      cast.matrixAutoUpdate = false; cast.frustumCulled = false;
+      scene.add(cast); decals.push(cast); card.casts[facing] = cast;
     }
     const blob = new THREE.Mesh(plane(c.height * 0.55, c.height * 0.3), decal(pool, 0.75));
-    blob.position.set(c.x, 0.012, c.z);
-    const length = Math.min(3, c.height * slope * 0.75), streak = new THREE.Mesh(new THREE.PlaneGeometry(c.height * 0.32, length).translate(0, -length / 2, 0).rotateX(-Math.PI / 2), decal(tail, 0.45));
-    streak.position.set(c.x, 0.011, c.z); streak.rotation.y = away + Math.PI;
-    const laid = plan.occlusion === false ? [streak] : [blob, streak];
-    scene.add(...laid); decals.push(...laid);
+    blob.position.set(c.x, 0.012, c.z); card.blob = blob;
+    if (plan.occlusion !== false) { scene.add(blob); decals.push(blob); }
     cards.push(card);
   }
 
@@ -248,7 +306,7 @@ function lwToonBuild(THREE, canvas, plan) {
       c *= 1.0 - 0.16 * smoothstep(0.55, 1.15, length((u - 0.5) * vec2(1.0, aspect) * 1.6));
       gl_FragColor = vec4(enc(c) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
     }`);
-  return {renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens};
+  return {renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens, slope, away: [away[0] / aw, away[1] / aw]};
 }
 
 /** Paint the toon world at absolute time t. */
@@ -267,12 +325,21 @@ function lwToonPaint(THREE, canvas, plan, t) {
   camera.position.set(...view.pos); camera.fov = view.fov; camera.updateProjectionMatrix(); camera.lookAt(...view.look); camera.updateMatrixWorld();
   dome.position.copy(camera.position);
   const e = camera.matrixWorld.elements, side = Math.max(-1, Math.min(1, (sunDir.x * e[0] + sunDir.z * e[2]) / Math.max(1e-3, Math.hypot(sunDir.x, sunDir.z))));
-  for (const {def, views} of cards) {
-    const yaw = Math.atan2(view.pos[0] - def.x, view.pos[2] - def.z), w = view.right[def.id];
+  const {slope, away} = state;
+  for (const {def, views, casts, blob} of cards) {
+    const at = lwToonAt(def, t), shown = lwToonShown(def, t);
+    const yaw = Math.atan2(view.pos[0] - at.x, view.pos[2] - at.z), w = view.right[def.id], ax = Math.cos(yaw), az = -Math.sin(yaw);
+    blob.position.set(at.x, 0.012, at.z);
     for (const [facing, mesh] of Object.entries(views)) {
       const k = facing === 'right' ? w : 1 - w;
-      mesh.visible = k > 0.001; mesh.rotation.y = yaw;
+      mesh.visible = k > 0.001; mesh.rotation.y = yaw; mesh.position.set(at.x, at.y, at.z);
+      if (mesh.visible) mesh.userData.draw(shown);
       mesh.userData.lit.uniforms.w.value = k; mesh.userData.lit.uniforms.side.value = side;
+      // The silhouette laid on the ground: the card's width along its own axis, its height along the sun's way.
+      const cast = casts[facing];
+      cast.visible = mesh.visible; cast.material.uniforms.w.value = k;
+      cast.matrix.set(ax, away[0] * slope, 0, at.x, 0, 0, 0, 0.011, az, away[1] * slope, 0, at.z, 0, 0, 0, 1);
+      cast.matrixWorld.copy(cast.matrix);
     }
   }
   renderer.setClearColor(0x000000, 1);
@@ -296,4 +363,4 @@ function lwToonPaint(THREE, canvas, plan, t) {
   draw(blurPass, inked.texture, null);
 }
 
-export {lwToonHold, lwToonCamera, lwToonCard, lwToonBuild, lwToonPaint};
+export {lwToonEase, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonBuild, lwToonPaint};

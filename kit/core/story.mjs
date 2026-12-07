@@ -1342,7 +1342,7 @@ export function resolveStory(story, { words = [], beats = null, edl = null, subj
 const UI_TIME_KEY = /^(at|out|[a-z][a-z0-9]*At)$/;
 
 // Scene params lists whose times may be word anchors: [module, list, keys].
-const TIMED_LISTS = Object.freeze([["page-scroll", "marks", ["at"]], ["reaction-clip", "pauses", ["at", "until"]]]);
+const TIMED_LISTS = Object.freeze([["page-scroll", "marks", ["at"]], ["reaction-clip", "pauses", ["at", "until"]], ["toon-world", "camera", ["at"]]]);
 
 export function resolveUiAnchors(params, sceneStart, resolve) {
   const walk = (value, path, timed) => {
@@ -1362,8 +1362,9 @@ export function resolveUiAnchors(params, sceneStart, resolve) {
 // and its text (`words: [[start, end, "word"], ...]`), so a mouth shapes
 // the voice's words; a word whose voice reported its phonemes carries them
 // as a fourth entry (`[start, end, "word", "h:55 ə:40 …"]`).
-export const CAST_MODULES = Object.freeze(["cast-scene", "character-cameo"]);
-// Scenes whose cues and spoken ranges resolve here: the rig's cast modules and
+// toon-world (catalog-i-toon.mjs) stands the same cast as cards in a 3D town.
+export const CAST_MODULES = Object.freeze(["cast-scene", "character-cameo", "toon-world"]);
+// Scenes whose cues and spoken ranges resolve here: the cast modules and
 // the illustrated sprite-scene (kit/core/catalog-sprites.mjs).
 export const SPEAKING_MODULES = Object.freeze([...CAST_MODULES, "sprite-scene"]);
 

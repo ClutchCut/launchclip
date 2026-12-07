@@ -13,10 +13,13 @@ import {timingRules} from './catalog-b-base.mjs';
 import {createHBase, r2, rt} from './catalog-h-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
 import {castMember, resolveStoryCast} from './characters/cues.mjs';
-import {sceneJoints} from './characters/acting.mjs';
+import {ACTING, VISEMES, actingProfile, blinkTimes, sceneJoints, speechChanges} from './characters/acting.mjs';
+import {EXPRESSIONS, POSE_TABLE} from './characters/rig.mjs';
+import {WALK} from './characters/actions.mjs';
 import {drawCharacter, styleGeometry, styleHeight} from './characters/styles.mjs';
 import {drawingBounds} from './characters/bounds.mjs';
 import {toonCardOps} from './toon-card.mjs';
+import {lwToonAt} from './world3d-toon.mjs';
 
 // Rig units to world units: an adult in the flat style stands about 1.6 tall.
 const RIG = 0.0017;
@@ -55,34 +58,178 @@ export function townOf(door) {
   return {houses, trees, bushes, lamps, clouds};
 }
 
-/** A cast member as two cards (facing left and right), sized in world units. */
-function cardOf(b, member, raw, i, count) {
+// Acting on a card (RFC §10.4). A card is a drawing, so the cast acts by
+// swapping drawings: a pool of the 2D rig's own poses, mouths and blinks is
+// drawn at resolve time and a track says which one shows from which frame.
+// Drawings change at most every other frame (on twos): a pose change is a few
+// in-betweens eased slow-fast-slow, a gesture loops through its eased swing,
+// a walk swings the legs in step with the ground covered (feet keep their
+// place), and the bob is the card's own smooth lift in the painter.
+const TWOS = 2;
+// The rig's poses a standing card acts (sitting, typing and the scratches need a set).
+const CARD_POSES = Object.freeze(['stand', 'point', 'wave', 'think', 'cheer', 'shrug', 'look', 'stretch', 'arms-crossed', 'hands-on-hips', 'facepalm', 'lean-in', 'point-self', 'laugh', 'slump']);
+// A blink in four frames: the eyes' height share on each frame from its start.
+const BLINK = [0.5, 0.12, 0.5];
+// A walk: world units one cycle (two steps) covers, drawings per cycle, and the legs' swing (degrees; arms counter-swing at 0.8).
+const STRIDE = 1.1, STEPS = 8, SWING = 16, RAMP = 0.35;
+const WORD_CUT = 0.03;
+const ease = u => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
+
+/** A member's acting: pose and expression states, walks, mouth changes and blinks (absolute seconds). */
+function actingOf(b, raw, path, member, start, acting) {
+  const {check} = b;
+  const expression = raw.expression === undefined ? 'happy' : check.oneOf(raw.expression, `${path}.expression`, EXPRESSIONS);
+  const cues = (raw.cues === undefined ? [] : check.arr(raw.cues, `${path}.cues`, 0, 24)).map((cue, k) => {
+    const where = `${path}.cues[${k}]`;
+    check.obj(cue, where, ['at', 'pose', 'expression', 'walk'], ['at']);
+    if (typeof cue.at === 'string') check.fail(`${where}.at`, 'has an unresolved word anchor; pass narration words to the story resolver or give seconds');
+    const out = {t: rt(b.start + check.num(cue.at, `${where}.at`, 0, b.duration)), where};
+    if (cue.pose !== undefined) out.pose = check.oneOf(cue.pose, `${where}.pose`, CARD_POSES);
+    if (cue.expression !== undefined) out.expression = check.oneOf(cue.expression, `${where}.expression`, EXPRESSIONS);
+    if (cue.walk !== undefined) {
+      check.obj(cue.walk, `${where}.walk`, ['x', 'z'], ['x']);
+      out.walk = [check.num(cue.walk.x, `${where}.walk.x`, -12, 12), cue.walk.z === undefined ? null : check.num(cue.walk.z, `${where}.walk.z`, -3, 6)];
+    }
+    return out;
+  }).sort((a, c) => a.t - c.t);
+  const states = [{t: rt(b.start), pose: 'stand', expression}], walks = [];
+  let at = start, busy = b.start;
+  const push = (state, where) => {
+    const prev = states.at(-1);
+    if (Math.abs(state.t - prev.t) < 1e-6) { Object.assign(prev, state); return; }
+    const moved = states.findLast((s, i) => i > 0 && s.pose !== states[i - 1].pose);
+    if (state.pose !== prev.pose && moved && state.t - moved.t < ACTING.poseTween - 1e-6) check.fail(where, `changes pose ${r2(state.t - moved.t)} s after the last change; keep pose changes ${ACTING.poseTween} s apart`);
+    states.push(state);
+  };
+  for (const cue of cues) {
+    if (cue.t < busy - 1e-6) check.fail(`${cue.where}.at`, `comes while the character is still walking (until ${r2(busy - b.start)} s)`);
+    const prev = states.at(-1), face = cue.expression ?? prev.expression;
+    if (!cue.walk) { push({t: cue.t, pose: cue.pose ?? prev.pose, expression: face}, `${cue.where}.at`); continue; }
+    const to = [cue.walk[0], cue.walk[1] ?? at[1]], far = Math.hypot(to[0] - at[0], to[1] - at[1]);
+    if (far < STRIDE / 2) check.fail(`${cue.where}.walk`, `is ${r2(far)} from where the character stands; a walk needs at least one step (${STRIDE / 2})`);
+    // A walking pace between eased starts and stops of RAMP seconds; a whole number of steps, so the feet are together at both ends.
+    const span = Math.max(WALK.minDuration, far / WALK.speed + RAMP), end = rt(cue.t + span);
+    if (end > b.end + 1e-6) check.fail(`${cue.where}.walk`, `takes ${r2(span)} s at a walking pace and would end after the scene; walk sooner or less far`);
+    walks.push({t0: cue.t, t1: end, from: at, to, ramp: r2(Math.min(0.5, RAMP / span) * 1000) / 1000, stride: r2(far / Math.max(1, Math.round(far / (STRIDE / 2))) * 2 * 1000) / 1000});
+    push({t: cue.t, pose: 'walk', expression: face}, `${cue.where}.at`);
+    push({t: end, pose: cue.pose ?? 'stand', expression: face}, `${cue.where}.at`);
+    at = to; busy = end;
+  }
+  // Spoken ranges ("auto" or left out resolve to the character's own dialogue words in the story resolver), clipped to the scene.
+  const clip = value => Math.min(Math.max(value, 0), b.duration);
+  const says = raw.says === undefined || raw.says === 'auto' ? [] : check.arr(raw.says, `${path}.says`, 0, 40).map((range, i) => {
+    const where = `${path}.says[${i}]`;
+    check.obj(range, where, ['from', 'to', 'words'], ['from', 'to']);
+    if (typeof range.from === 'string' || typeof range.to === 'string') check.fail(where, 'has unresolved word anchors; pass narration words to the story resolver or give seconds');
+    const from = clip(check.num(range.from, `${where}.from`, -86400, 86400)), to = clip(check.num(range.to, `${where}.to`, -86400, 86400));
+    if (to < from) check.fail(`${where}.to`, 'must not be before from');
+    const words = range.words === undefined ? null : check.arr(range.words, `${where}.words`, 0, 400).map((w, k) => {
+      if (!Array.isArray(w) || w.length < 2 || w.length > 4 || !Number.isFinite(w[0]) || !Number.isFinite(w[1]) || w[1] < w[0] || w.slice(2).some(part => typeof part !== 'string')) check.fail(`${where}.words[${k}]`, 'must be [start, end] seconds, [start, end, "word"], or [start, end, "word", "phonemes"]');
+      // A word cut by the scene's edge loses its phonemes: their lengths no longer fit it.
+      const whole = w[0] >= -WORD_CUT && w[1] <= b.duration + WORD_CUT;
+      return [rt(b.start + clip(w[0])), rt(b.start + clip(w[1])), ...w.slice(2, whole ? 4 : 3)];
+    }).filter(([s, e]) => e > s);
+    return {from: rt(b.start + from), to: rt(b.start + to), words};
+  });
+  // Blinks from the story's acting (a kit's blink range), and one hiding every expression change (the face swaps while the eyes are shut).
+  const profile = {...actingProfile(member.acting ?? acting?.profile ?? null), ...(acting?.blink ? {blink: acting.blink} : {})};
+  const frame = 1 / b.fps;
+  const swaps = states.filter((s, i) => i > 0 && s.expression !== states[i - 1].expression).map(s => s.t - frame);
+  return {states, walks, speech: speechChanges(says), blinks: blinkTimes(member.id, b.start, b.end, profile, swaps)};
+}
+
+/** What a card shows at t: {from, to, u (pose change, quantized), g (gesture drawing of loop), w (walk drawing), expression, mouth, eyes}. */
+function cardFrame(act, t, fps) {
+  // Times are kept to 0.1 ms (rt): compare within a millisecond, well under a frame.
+  const {states, walks, speech, blinks} = act;
+  const i = states.findLastIndex(s => s.t <= t + 1e-3), s = states[i], from = i > 0 ? states[i - 1].pose : s.pose;
+  const steps = Math.max(1, Math.round(ACTING.poseTween * fps / TWOS));
+  const u = from === s.pose ? 1 : Math.min(1, Math.floor((t - s.t) / ACTING.poseTween * steps + 1e-3) / steps);
+  const gesture = POSE_TABLE[s.pose].gesture;
+  // A gesture loop gets as many drawings as fit on twos (at least two).
+  const loop = gesture ? Math.max(2, Math.round(gesture.period * fps / TWOS)) : 0;
+  const g = u < 1 || !gesture || s.pose === 'walk' ? null : Math.floor((t - s.t - ACTING.poseTween) / gesture.period * loop + 1e-3) % loop;
+  const here = lwToonAt({x: 0, z: 0, height: 0, walks}, t);
+  const w = here.walk ? Math.floor(here.far / here.walk.stride * STEPS + 1e-3) % STEPS : null;
+  const mouth = speech.findLast(c => c.time <= t + 1e-3)?.shape ?? 'closed';
+  const blink = blinks.findLast(x => x <= t + 1e-3);
+  const k = blink === undefined ? 3 : Math.floor((t - blink) * fps + 1e-3);
+  return {from, to: s.pose, u, g: g !== null && g < 0 ? null : g, loop, w, expression: s.expression, mouth: VISEMES[mouth] ? mouth : 'closed', eyes: k < 3 ? BLINK[k] : 1};
+}
+
+/** The rig's joints for a card frame, at a facing. */
+function frameJoints(f, facing, geometry, params) {
+  const pose = name => sceneJoints(name, {facing, geometry, params});
+  const j = pose(f.to);
+  if (f.u < 1) {
+    const a = pose(f.from), e = ease(f.u);
+    for (const key of Object.keys(j)) if (typeof j[key] === 'number') j[key] = a[key] + (j[key] - a[key]) * e;
+  }
+  if (f.g !== null && j.gesture) {
+    // The gesture's eased swing out and back (acting.mjs gestureOps).
+    const {joint, amount} = j.gesture, s = amount * (1 - Math.cos(2 * Math.PI * f.g / f.loop)) / 2;
+    if (joint === 'fore') { j.foreL += s; j.foreR -= s; } else if (joint === 'bodyY') j.bodyY += s; else j[joint] += s;
+  }
+  if (f.w !== null) {
+    const s = SWING * Math.sin(2 * Math.PI * f.w / STEPS);
+    j.legL += s; j.legR -= s; j.armL -= 0.8 * s; j.armR += 0.8 * s;
+  }
+  return j;
+}
+
+/**
+ * A cast member as two cards (facing left and right), sized in world units:
+ * each view a table of draw ops and a pool of drawings (lists of indices into
+ * it), and a track of [time, drawing] from each frame its drawing changes.
+ */
+function cardOf(b, member, raw, i, count, acting) {
   const {check} = b, path = `params.cast[${i}]`;
   const geometry = styleGeometry(member.style, member.params);
-  const views = {}, bounds = [];
-  for (const facing of ['left', 'right']) {
-    const joints = sceneJoints('stand', {facing, geometry, params: member.params});
-    const drawing = drawCharacter(member.style, member.params, member.colors, {id: `${b.id}-${member.id}-${facing}`, joints, expression: raw.expression === undefined ? 'happy' : check.str(raw.expression, `${path}.expression`, 24), facing, static: true});
-    views[facing] = toonCardOps(drawing);
+  const x = raw.x === undefined ? r2((i - (count - 1) / 2) * 1.5) : check.num(raw.x, `${path}.x`, -12, 12);
+  const z = raw.z === undefined ? 0 : check.num(raw.z, `${path}.z`, -3, 6);
+  const act = actingOf(b, raw, path, member, [x, z], acting);
+  // Every frame's drawing, by what it shows; the pool holds each once.
+  const keys = new Map(), track = [];
+  for (let n = Math.ceil(b.start * b.fps - 1e-6); n / b.fps < b.end - 1e-6; n++) {
+    const t = n / b.fps, f = cardFrame(act, t, b.fps), key = JSON.stringify(f);
+    if (!keys.has(key)) keys.set(key, {f, v: keys.size});
+    const v = keys.get(key).v;
+    if (!track.length || track.at(-1)[1] !== v) track.push([rt(Math.max(t, b.start)), v]);
+  }
+  const drawings = {left: [], right: []}, bounds = [];
+  for (const {f} of keys.values()) for (const facing of ['left', 'right']) {
+    const drawing = drawCharacter(member.style, member.params, member.colors, {id: `${b.id}-${member.id}-${facing}`, joints: frameJoints(f, facing, geometry, member.params), expression: f.expression, facing, static: true, mouth: VISEMES[f.mouth], blink: f.eyes});
+    drawings[facing].push(toonCardOps(drawing));
     bounds.push(drawingBounds(drawing));
+  }
+  const views = {};
+  for (const facing of ['left', 'right']) {
+    const ops = [], index = new Map();
+    const pool = drawings[facing].map(list => list.map(op => {
+      const key = JSON.stringify(op);
+      if (!index.has(key)) { index.set(key, ops.length); ops.push(op); }
+      return index.get(key);
+    }));
+    views[facing] = {ops, pool};
   }
   const top = Math.min(...bounds.map(x => x.top)), half = Math.max(...bounds.flatMap(x => [-x.left, x.right])), bottom = Math.max(0, ...bounds.map(x => x.bottom));
   const scale = (CARD * 0.96) / (bottom - top), wide = Math.min(CARD, Math.ceil((2 * half * scale + 24) / 8) * 8);
   const height = styleHeight(member.style, member.params) * RIG;
-  const x = raw.x === undefined ? r2((i - (count - 1) / 2) * 1.5) : check.num(raw.x, `${path}.x`, -12, 12);
-  const z = raw.z === undefined ? 0 : check.num(raw.z, `${path}.z`, -3, 6);
   return {id: member.id, x, z, height: r2(height), px: [wide, CARD], scale: r2(scale * 1000) / 1000, feet: r2(bottom * scale + CARD * 0.02),
-    world: r2(RIG / scale * 100000) / 100000, faceRaw: raw.face, views};
+    world: r2(RIG / scale * 100000) / 100000, faceRaw: raw.face, views, track, ...(act.walks.length ? {walks: act.walks} : {}),
+    // For the cast, lip-sync and shot checks (kit/core/story.mjs CAST_MODULES), not the painter.
+    actor: {id: member.id, look: member.look, fingerprint: member.fingerprint, speech: act.speech, states: act.states.map(s => ({time: s.t, pose: s.pose, expression: s.expression}))}};
 }
 
-/** The yaw (degrees, 0 = toward +z) each card faces: toward another member, a number, or the camera's side. */
-function facingOf(b, card, i, cards) {
+/** The yaw (degrees, 0 = toward +z) a card faces at t: toward another member where both stand then, or a number. */
+function facingOf(b, card, i, cards, t = b.start) {
   const raw = card.faceRaw, path = `params.cast[${i}].face`;
   if (typeof raw === 'number') return b.check.num(raw, path, -180, 180);
   const other = raw === undefined ? cards[(i + 1) % cards.length] : cards.find(c => c.id === raw);
   if (!other) b.check.fail(path, `names no cast member here (${cards.map(c => c.id).join(', ')}) and is not a yaw in degrees`);
   if (other === card) return 0;
-  return r2(Math.atan2(other.x - card.x, other.z - card.z) * 180 / Math.PI);
+  const a = lwToonAt(card, t), o = lwToonAt(other, t);
+  return r2(Math.atan2(o.x - a.x, o.z - a.z) * 180 / Math.PI);
 }
 
 function lens(canvas) {
@@ -99,21 +246,24 @@ function keyOf(b, raw, i, cards, keys) {
   if (!subject && on !== 'both') check.fail(`${path}.on`, `names no cast member (${cards.map(c => c.id).join(', ')}) and is not "both"`);
   const shot = raw.distance === undefined ? (subject ? 'close' : 'mid') : check.oneOf(raw.distance, `${path}.distance`, Object.keys(SHOTS));
   const [visible, share, lift] = SHOTS[shot];
-  const group = subject ? [subject] : cards;
-  const xs = group.map(c => c.x), zs = group.map(c => c.z), tall = Math.max(...group.map(c => c.height));
+  const t = rt(b.start + check.num(raw.at, `${path}.at`, 0, b.duration));
+  // Where the group stands when the shot lands; a key on anyone who walks follows them (the painter adds how far they have moved since).
+  const group = subject ? [subject] : cards, at = group.map(c => lwToonAt(c, t));
+  const xs = at.map(c => c.x), zs = at.map(c => c.z), tall = Math.max(...group.map(c => c.height));
   const target = [r2((Math.min(...xs) + Math.max(...xs)) / 2), r2(tall * share), r2((Math.min(...zs) + Math.max(...zs)) / 2)];
   // One member: from the side it faces, 40° off its line of sight (shot and reverse shot keep the line); several: square on to their line.
   const spread = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-  const line = cards.length > 1 ? Math.atan2(cards.at(-1).x - cards[0].x, cards.at(-1).z - cards[0].z) * 180 / Math.PI : 90;
-  const base = subject ? subject.yaw - 40 * Math.sign(Math.sin(rad(subject.yaw))) : line - 90;
+  const ends = [lwToonAt(cards[0], t), lwToonAt(cards.at(-1), t)], yaws = Object.fromEntries(cards.map(c => [c.id, c.yawAt(t)]));
+  const line = cards.length > 1 ? Math.atan2(ends[1].x - ends[0].x, ends[1].z - ends[0].z) * 180 / Math.PI : 90;
+  const base = subject ? yaws[subject.id] - 40 * Math.sign(Math.sin(rad(yaws[subject.id]))) : line - 90;
   const yaw = r2(base + (raw.angle === undefined ? 0 : check.num(raw.angle, `${path}.angle`, -90, 90)));
   const distance = r2(Math.max(visible * tall / (2 * l.tan), (spread + (subject ? 0.6 : 1.2)) / (2 * l.tan * l.aspect)));
-  const t = rt(b.start + check.num(raw.at, `${path}.at`, 0, b.duration));
   const gap = keys.length ? t - keys.at(-1).t : Infinity;
   if (gap < 0.4) check.fail(`${path}.at`, `comes ${r2(gap)} s after the shot before; keep shots 0.4 s apart and in order`);
   const travel = raw.travel === undefined ? r2(Math.min(1.1, gap * 0.6)) : check.num(raw.travel, `${path}.travel`, 0, Math.min(4, gap));
-  const views = Object.fromEntries(cards.map(c => [c.id, Math.sin(rad(c.yaw - yaw)) >= 0 ? 'right' : 'left']));
-  return {t, travel: keys.length ? travel : 0, target, yaw, distance, lift: r2(lift + target[1]), fov: l.fov, views};
+  const views = Object.fromEntries(cards.map(c => [c.id, Math.sin(rad(yaws[c.id] - yaw)) >= 0 ? 'right' : 'left']));
+  const follow = group.some(c => c.walks) ? {follow: group.map(c => c.id), anchor: [r2(xs.reduce((a, v) => a + v, 0) / xs.length), r2(zs.reduce((a, v) => a + v, 0) / zs.length)]} : {};
+  return {t, travel: keys.length ? travel : 0, target, yaw, distance, lift: r2(lift + target[1]), fov: l.fov, views, ...follow};
 }
 
 function toonResolve(params, ctx) {
@@ -123,16 +273,24 @@ function toonResolve(params, ctx) {
   try { cast = resolveStoryCast({cast: ctx.cast ?? null, brand: ctx.brand}); } catch (error) { check.fail('story.cast', error.message); }
   const raws = check.arr(p.cast, 'params.cast', 1, 4);
   const cards = raws.map((raw, i) => {
-    check.obj(raw, `params.cast[${i}]`, ['id', 'x', 'z', 'face', 'expression'], ['id']);
+    check.obj(raw, `params.cast[${i}]`, ['id', 'x', 'z', 'face', 'expression', 'cues', 'says'], ['id']);
     let member;
     try { member = castMember(cast, raw.id, `params.cast[${i}].id`); } catch (error) { check.fail(`params.cast[${i}].id`, error.message.replace(/^\S+ /, '')); }
-    return cardOf(b, member, raw, i, raws.length);
+    return cardOf(b, member, raw, i, raws.length, ctx.acting ?? null);
   });
-  for (const [i, card] of cards.entries()) card.yaw = facingOf(b, card, i, cards);
-  for (const card of cards) delete card.faceRaw;
+  for (const [i, card] of cards.entries()) {
+    card.yaw = facingOf(b, card, i, cards);
+    card.yawAt = t => (t < (card.walks?.[0]?.t0 ?? Infinity) ? card.yaw : facingOf(b, card, i, cards, t));
+    // After each walk the card turns to whom it faces from where it stopped.
+    for (const walk of card.walks ?? []) walk.yaw = facingOf(b, card, i, cards, walk.t1);
+  }
   const keys = [];
   const rawKeys = p.camera === undefined ? [{at: 0}] : check.arr(p.camera, 'params.camera', 1, 16);
   rawKeys.forEach((raw, i) => keys.push(keyOf(b, raw, i, cards, keys)));
+  // x: how far right of the first shot's centre each one stands (world units), so the side checks read the order the frame shows.
+  const k0 = keys[0], across = [Math.cos(rad(k0.yaw)), -Math.sin(rad(k0.yaw))];
+  const actors = cards.map(card => ({...card.actor, x: r2((card.x - k0.target[0]) * across[0] + (card.z - k0.target[2]) * across[1])}));
+  for (const card of cards) { delete card.faceRaw; delete card.yawAt; delete card.actor; }
   if (keys[0].t > b.start) keys.unshift({...keys[0], t: rt(b.start), travel: 0});
 
   // The sun is fixed for the scene, from the first shot's front left, so faces are lit and shadows fall behind and to the right.
@@ -149,7 +307,7 @@ function toonResolve(params, ctx) {
     ground: {grass: '#93c46c', walk: '#ddd3c2', road: '#8e8a93'}, town: townOf(b.colors.primary), cast: cards, camera: keys};
   const sway = driftShare(ctx?.grammar ?? null);
   if (sway !== 1) plan.drift = sway;
-  const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}});
+  const model = b.finish({plan, paint: {[`${b.id}-world`]: plan}, actors});
   model.layout.role = 'media';
   model.layout.rect = {x: 0, y: 0, width, height};
   model.layout.allowOcclusion = ['*'];
@@ -164,13 +322,13 @@ function toonView(model) {
 
 export const toonWorld = {
   id: 'toon-world',
-  describe: 'Drawn cast members standing in a lit 3D town built in code: houses with gable and hip roofs, flats behind, trees, bushes, street lamps, a road and a pavement under a blue sky with clouds. A low sun casts soft shadows; the world is shaded in two tones with ink outlines, and the lens blurs by depth, so a close-up sharpens on the face and softens the street. Each character is a flat drawing that stands in the world, turns on its upright axis to face the camera, shows a three-quarter view toward the side it faces (fixed for each shot), takes the colour of the sunlight and has a soft contact shadow with a tail away from the sun. The camera travels between shots slow-fast-slow and creeps in while it holds. For a story between characters in a place; captions on top.',
+  describe: 'Drawn cast members acting in a lit 3D town built in code: houses with gable and hip roofs, flats behind, trees, bushes, street lamps, a road and a pavement under a blue sky with clouds. A low sun casts soft shadows; the world is shaded in two tones with ink outlines, and the lens blurs by depth, so a close-up sharpens on the face and softens the street. Each character is a flat drawing that stands in the world, turns on its upright axis to face the camera, shows a three-quarter view toward the side it faces (fixed for each shot), takes the colour of the sunlight, has a contact shadow and casts its own silhouette across the ground away from the sun. Characters talk (mouths on their own words), blink, change pose and expression on cues (in-betweens on twos, eased slow-fast-slow; gestures such as a wave loop while held) and walk between marks with a gentle bob; a shot on someone who walks follows them. The camera travels between shots slow-fast-slow and creeps in while it holds. For a story between characters in a place; captions on top.',
   params: {
-    cast: '[{id, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default; face is who they look at (default: the next one) or a yaw (0 faces the default camera)',
-    camera: '[{at: seconds, on?: cast id | both, distance?: close | mid | wide, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at. on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the group (default mid); angle swings round the subject; travel is how long the move into the shot takes (default 1.1 s or 60% of the gap). Default: one shot on both'
+    cast: `[{id, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {x: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default; face is who they look at (default: the next one, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
+    camera: '[{at: seconds, on?: cast id | both, distance?: close | mid | wide, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at (seconds or "word:<text>"). on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the group (default mid); a shot on anyone who walks follows them; angle swings round the subject; travel is how long the move into it takes (default 1.1 s or 60% of the gap). Default: one shot on both'
   },
   events: [],
-  timing: timingRules({rules: ['a shot lands at its at; the move into it takes travel seconds, slow-fast-slow', 'between shots the camera creeps in, never fully still', 'a card switches view (left or right) halfway through the move into a shot, with a short crossfade']}),
+  timing: timingRules({rules: ['a shot lands at its at; the move into it takes travel seconds, slow-fast-slow', 'between shots the camera creeps in, never fully still', 'a card switches view (left or right) halfway through the move into a shot, with a short crossfade', 'a pose cue is reached 0.45 s after its at, in drawings on twos; an expression changes behind a blink on its at', 'a walk starts on its at and takes its length at a walking pace, easing in and out over 0.35 s']}),
   variants: ['default'],
   resolve: toonResolve, view: toonView, timeline() {}
 };
