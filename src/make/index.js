@@ -2654,6 +2654,8 @@ async function stageFinish(ctx) {
   report.final = finish.final ? path.relative(project, finish.final) : null;
   // finish wrote publish.json (and the cover) with SCRIPT.json's titles.
   if (finish.publish) report.publish = finish.publish;
+  // The learned kit's gap rounds ran inside finish (src/style_gap.js); what needs judgement rides the critic's repair rounds.
+  if (finish.style_gap) report.style_gap = finish.style_gap;
   report.warnings.push(...(finish.warnings ?? []));
   addSoundCosts(report, finish);
   if (finish.status === "failed") {
@@ -2820,7 +2822,8 @@ async function criticRepairs(ctx, first) {
     const findings = findingScenes(critique.findings, manifest?.entries ?? [], loaded.resolved?.scenes ?? []);
     const opening = (loaded.resolved?.scenes ?? []).find((scene) => (scene.track ?? 0) === 0)?.id ?? null;
     const mode = criticRepairRoute(critique, findings, opening);
-    const problems = criticProblems(findings);
+    // The kit's gaps that need judgement go to the planner with the critic's findings, by owner (RFC §8 make path).
+    const problems = [...criticProblems(findings), ...(report.style_gap?.remaining ?? []).map((line) => `style gap (${line.replace(/: /, "): ")}`)];
     const entry = { round, mode, verdict_before: before.verdict, findings_before: before, scenes: mode === "recapture" ? [] : [...new Set(findings.flatMap((finding) => finding.scenes))], kept: false };
     report.critic_repairs.push(entry);
     ctx.say(mode === "recapture" ? `critic repair ${round} of ${budget}: recapture, rebuilding the evidence (the video is not touched)` : `critic repair ${round} of ${budget}: ${mode} for ${before.blocking} blocking and ${before.major} major finding(s)${entry.scenes.length ? ` in ${entry.scenes.join(", ")}` : ""}`);
