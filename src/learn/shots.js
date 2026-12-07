@@ -314,3 +314,6 @@ export function shotChecks({ story, words = [], targets = null }) {
   }
   return checks;
 }
+
+// The shots layer (shots.json): clause-by-clause staging, in src/learn/staging.js.
+export { learnShots } from "./staging.js";

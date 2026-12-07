@@ -175,7 +175,7 @@ test("no model: the agent labels the beats, so --from stops after the other laye
   assert.equal(calls.make.length, 0);
   assert.ok(calls.log.some((entry) => /^labels: the agent running the skill labels/.test(entry.line) && entry.before === 0));
   const needed = await readFile(path.join(dir, "labels-needed.md"), "utf8");
-  for (const id of ["p0", "p9"]) assert.match(needed, new RegExp(`## ${id}\\n\\n- duration: 12 s\\n- transcript: .*${id}\\.json\\n- frame strips: .*hook\\.jpg, .*sheet\\.jpg\\n- write: .*${id}\\.breakdown\\.json`));
+  for (const id of ["p0", "p9"]) assert.match(needed, new RegExp(`## ${id}\\n\\n- duration: 12 s\\n- transcript: .*${id}\\.json\\n- frame strips: .*hook\\.jpg, .*sheet\\.jpg\\n- clause frames.*\\n- \\d+ clauses, start–end in seconds.*\\n- write: .*${id}\\.breakdown\\.json`));
   assert.match(needed, /script\.beats: each beat's role \(one of hook, setup, /);
   assert.match(needed, new RegExp(`launchclip style labels check ${dir}\\nlaunchclip style learn ${dir} --only script --id somechannel`));
   assert.ok(existsSync(path.join(dir, "p0.mp4")), "the media stays for the labelling");

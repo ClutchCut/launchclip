@@ -20,6 +20,8 @@ import { cardFromScript, learnScript } from "./script.js";
 import { learnSound } from "./sound.js";
 import { restsOn } from "./shares.js";
 import { leadInRange } from "./shots.js";
+import { learnShots } from "./staging.js";
+import { learnStory, storySkeleton } from "./story.js";
 
 export const LAYERS = Object.freeze(["script", "look", "motion", "sound"]);
 export const LOOK_TARGETS_SCHEMA = "launchclip.look-targets.v1";
@@ -142,6 +144,8 @@ export async function learnStyle(set, options = {}, adapters = {}) {
   // The sound layer reads the motion layer's cuts as its sections.
   if (want("sound")) layers.sound = await learnSound({ videos: resolved.videos.map((video, i) => ({ ...video, sections: sectionsOf(records[i]) })) }, { calibration }, adapters.sound);
   if (want("script")) layers.script = await learnScript(resolved, { ...(options.language ? { language: options.language } : {}) }, adapters.script);
+  // The story and shots layers read the script layer's labels (each video's breakdown), so they are learned with it.
+  if (want("script")) for (const [name, learn] of [["story", learnStory], ["shots", learnShots]]) { const layer = await learn(resolved); if (layer) layers[name] = layer; }
   if (layers.motion && layers.script) { const lead = leadInRange(records, layers.script.per_video); if (lead) layers.motion.ranges.shot_lead = lead; } // where cuts fall against phrase starts (src/learn/shots.js)
   if (want("look")) layers.look = await learnLook(resolved, { calibration, ...(options.base ? { base: options.base } : {}), ...(options.out ? { out: options.out } : {}) }, adapters.look);
   const unreliable = [...new Set([
@@ -182,6 +186,9 @@ export function kitFiles(learned, { id, format, layout, rights = null, now = new
     targets[name] = section;
   }
   if (layers.motion) targets.construction = layers.motion.construction;
+  if (layers.story) files["story.json"] = layers.story;
+  if (layers.shots) files["shots.json"] = layers.shots;
+  if (layers.story || layers.shots) files["template/storyboard-skeleton.json"] = storySkeleton(layers.story, layers.shots, layers.script);
   // A layer learned again replaces what it marked unreliable before (a script layer first learned without labels marked its beats).
   const kept = (previous.look?.unreliable ?? []).filter((measure) => !Object.keys(layers).some((name) => measure.startsWith(`${name}.`)));
   targets.unreliable = [...new Set([...kept, ...unreliable])].sort();

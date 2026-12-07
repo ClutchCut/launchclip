@@ -106,6 +106,56 @@ sources to `PROVENANCE.md` and deletes the media unless `--keep-media` was
 given. If `--make` was asked for, make the video yourself with
 `launchclip-create-video` and the kit as the style (`--style <id>`).
 
+### Story and shots
+
+Pacing and look numbers do not carry a channel's story or its staging; two
+more layers do, learned with the script layer from the same breakdowns:
+
+- **`story.json`**: who the story is about (`named`, `typed`, `you`,
+  `none`), where setup, conflict, stakes and reversal start, where the
+  explanation lands (`payoff`, `twist`, `up-front`), the comic or tension
+  moves (`comic-ladder`, `late-jolt`, `underdog-proven`, `dark-twist`) and
+  the ending, each with its count in the set.
+- **`shots.json`**: the staging, clause by clause, rolled up: staged ideas per
+  minute (a new place, a new thing on screen or a new action; counted
+  instead of cuts, which miss whip reframes and dissolves), literalness (the
+  share of clauses that show what they name), places per video, the longest
+  hold on one place and framing, and the camera grammar between places as
+  runs of three with counts (`close → pull-out → travel`: close on the
+  protagonist doing one thing, pull out to the wider world, travel without a
+  cut to the next place).
+- **`template/storyboard-skeleton.json`**: the story pattern as sections in
+  order, with where each starts and how it is staged.
+
+**Labelling them.** `labels-needed.md` lists each video's clauses (start and
+end times) and clause frame sheets (`clauses-NNN-MMM.jpg`, one frame at each
+clause's middle, 12 a sheet, left to right then down). Add to `analysis`:
+`story` (`protagonist`, `setup`, `conflict`, `stakes`, `reversal` as seconds
+or null, `explanation`, `moves`, `ending`) and `staging`, one entry a clause
+in order: `{place, framing, shows, action, camera, transition, new_place,
+literal}`. Name places by kind and reuse the same words for the same place;
+`shows` lists kinds (`protagonist`, `boss`, `phone`), never names or lines.
+Judge the camera against the frame before: the same set seen wider is
+`pull-out`, another place reached without a cut is `travel`; one frame cannot
+tell a cut from a whip, so the learn holds your transitions to the video's
+hard cuts (a labelled cut with no frame jump becomes continuous, and a new
+place reached that way a travel). Mark `literal`
+false when the named thing is not in the frame. `style labels check` refuses
+a wrong kind or a staging list that is not one entry a clause.
+
+**Building with them.** Read the kit's `story.json` and the skeleton before
+writing: write the script in the story pattern (the protagonist kind, the
+beats in order, the explanation where the set puts it, its moves). Then
+stage one idea a clause: each clause gets a new place, a new thing on screen
+or a new action, and shows the thing it names (name the prop, set or cast
+member in the scene's params so the check can see it). Move between places as
+the grammar says, and hold no place and framing longer than the kit does.
+`finish --plan-only` runs this as the `staging` gate when the story's style
+is the kit: staged ideas per minute under the kit's p10, literalness under
+its p10 (less 0.15) or a hold past its longest fails, naming the lines; a
+missing camera pattern is a warning. A plan that holds two characters for
+10 s while the narration names a robot and a brain fails all three.
+
 ## From a niche: which style wins
 
 When the person names a niche ("what works for cooking shorts?") rather than a
