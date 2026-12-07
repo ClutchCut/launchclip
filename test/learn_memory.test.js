@@ -50,6 +50,9 @@ function near(got, want, at = "") {
   } else if (want && typeof want === "object") {
     assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), at);
     for (const key of Object.keys(want)) near(got[key], want[key], `${at}.${key}`);
+  } else if (typeof want === "number" && want !== 0) {
+    // Node 22's and 24+'s Math functions can differ in the last bit, so numbers match to 1e-12, not bit for bit.
+    assert.ok(Math.abs(got - want) <= Math.abs(want) * 1e-12, `${at}: ${got} vs ${want}`);
   } else assert.equal(got, want, at);
 }
 
