@@ -27,6 +27,7 @@ import { storyShotsCommand } from "../story_shots.js";
 import { hashValue, loadWords } from "../finish.js";
 import { resolveShots } from "../asset_provider.js";
 import { styleParagraph } from "./style-paragraphs.js";
+import { approvedLayouts } from "../layout/run.js";
 
 // Generated clips drift at their ends, so the adapter asks for this much
 // longer at each end and source_start trims it back (§6). A constant to tune on fixtures.
@@ -150,7 +151,7 @@ export function storyRefusalReason(shot, { bible } = {}) {
  * frame is the layout reference, at layoutFramePath()); story: the storyboard
  * (size and rate); project: the folder the bible's sheet paths are relative to.
  */
-export function storyBrief(shot, { bible, animatic = null, story = null, project = ".", follows = null, soundEffects = false } = {}) {
+export function storyBrief(shot, { bible, animatic = null, story = null, project = ".", follows = null, soundEffects = false, layout: blocked = null } = {}) {
   if (storyRefusalReason(shot, { bible })) return null;
   const cast = castOf(bible);
   const entry = (id) => cast.find((member) => member?.id === id);
@@ -172,7 +173,8 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     "Match the reference sheets exactly."
   ].filter(Boolean).join(" ");
   const sheets = shot.who.map((id) => entry(id)?.sheet).filter((sheet) => typeof sheet === "string").map((sheet) => path.resolve(project, sheet));
-  const layout = (animatic?.shots ?? []).some((entry) => entry?.id === shot.id) ? [layoutFramePath(project, shot.id)] : [];
+  // An approved Blender layout (docs/BLENDER_RFC.md) gives the first frame; else the animatic's.
+  const layout = blocked ? [blocked.files.first] : (animatic?.shots ?? []).some((entry) => entry?.id === shot.id) ? [layoutFramePath(project, shot.id)] : [];
   const action = shot.actions?.[0];
   const beats = causalBeats(shot, { where, nameOf: (id) => nameOf(entry(id), id), action });
   // Continuity (§4.1 "Continuity between clips"): the clip starts on the last retained frame of the shot before it.
@@ -187,7 +189,7 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     image: { prompt, negative: [STORY_NEGATIVE, drawing?.negative, ...(bible?.rules ?? [])].filter(Boolean).join(", "), width: story?.format?.width ?? null, height: story?.format?.height ?? null, references: [...sheets, ...layout] },
     video: {
       prompt: [
-        `Camera: ${shot.framing ?? "medium"} shot, steady.`,
+        blocked ? "Camera: exactly as Video 1 moves." : `Camera: ${shot.framing ?? "medium"} shot, steady.`,
         action ? `Action: ${nameOf(entry(action.who), action.who)} ${third(action.verb)}${targetWords(action.target)}.` : null,
         follows ? `The start frame is the last frame of the shot before; carry straight on from it: ${carried.join("; ")}, same side of frame and facing the same way.` : null,
         ...beats,
@@ -206,7 +208,34 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
       fps: Number(story?.format?.fps) || DEFAULT_FPS
     }
   };
+  if (blocked) body.reference = referenceHalf(shot, blocked, { entry, sheets });
   return { ...body, brief_hash: `sha256:${hashValue(body)}` };
+}
+
+const COLOUR_NAMES = { "#ff00ff": "magenta", "#00c8ff": "cyan", "#ffb000": "amber", "#00e05a": "green", "#ff3030": "red", "#8040ff": "violet" };
+
+/**
+ * The reference half of a story brief (docs/BLENDER_RFC.md §4.4): the layout
+ * clip to follow, the character sheets, and the shot's slice of the voice when
+ * a speaker is on screen. Images are numbered after the start frame, which the
+ * provider sends as image 1.
+ */
+function referenceHalf(shot, blocked, { entry, sheets }) {
+  const nameOf = (id) => entry(id)?.name ?? id;
+  const sheeted = shot.who.filter((id) => typeof entry(id)?.sheet === "string");
+  const images = sheets.map((file, i) => ({ file, tag: `${nameOf(sheeted[i])}'s character sheet` }));
+  const speakers = [...new Set((shot.lines ?? []).filter((line) => line.on_screen && line.speaker).map((line) => line.speaker))];
+  const offscreen = [...new Set((shot.lines ?? []).filter((line) => !line.on_screen && line.speaker && line.speaker !== "narrator" && !speakers.includes(line.speaker)).map((line) => line.speaker))];
+  const audio = speakers.length && blocked.files.voice ? { file: blocked.files.voice, tag: `${speakers.map(nameOf).join(" and ")}'s ${speakers.length > 1 ? "lines" : "line"}` } : null;
+  const key = blocked.standins.map((item) => `the ${COLOUR_NAMES[item.colour] ?? item.colour} block is ${item.name}`).join(", ");
+  const prompt = [
+    "Video 1 is the layout: follow its camera path, framing, staging and timing exactly. It is a rough block render, so take nothing of its look.",
+    key ? `In it ${key}; the small block on each head shows which way that character faces.` : null,
+    "Image 1 is the start frame.",
+    ...images.map((image, i) => `Image ${i + 2} is ${image.tag}.`),
+    audio ? `Audio 1 is ${audio.tag}: their mouth moves with it, word for word; ${offscreen.length ? `${offscreen.map(nameOf).join(" and ")} ${offscreen.length > 1 ? "speak" : "speaks"} off screen, and no mouth in frame moves for that` : "nobody else speaks"}.` : null
+  ].filter(Boolean).join(" ");
+  return { video: blocked.files.clip, images, ...(audio ? { audio } : {}), layout_hash: blocked.layout_hash, prompt };
 }
 
 // A verb id of the shot list ("gaze-at", "turn-to-look") in the third person: "gazes at", "turns to look".
@@ -354,7 +383,7 @@ export function continuesFrom(prev, shot, fps = DEFAULT_FPS) {
 
 // options: {continuity, soundEffects} (finish's --generate-continuity, --generate-sound-effects);
 // each defaults to the storyboard's generate.continuity / generate.sound_effects, else off.
-async function storyEntries(project, story, { frame = grabFrame } = {}, options = {}) {
+async function storyEntries(project, story, { frame = grabFrame, layouts: readLayouts = approvedLayouts } = {}, options = {}) {
   const continuity = Boolean(options.continuity ?? story?.generate?.continuity);
   const soundEffects = Boolean(options.soundEffects ?? story?.generate?.sound_effects);
   if (!existsSync(path.join(project, BIBLE_FILE))) return [];
@@ -366,13 +395,14 @@ async function storyEntries(project, story, { frame = grabFrame } = {}, options 
   const { shots } = await storyShotsCommand(project);
   const video = path.join(project, found.video);
   const fps = Number(found.fps) || DEFAULT_FPS;
+  const layouts = await readLayouts(project);
   const out = [];
   for (const [i, shot] of shots.entries()) {
     const reason = storyRefusalReason(shot, { bible });
     // Chained only to a shot that is generated too: a code-drawn shot has no clip to take a frame from.
     const prev = out[i - 1]?.brief ? shots[i - 1] : null;
     const follows = continuity && continuesFrom(prev, shot, Number(story?.format?.fps) || DEFAULT_FPS) ? prev : null;
-    const brief = reason ? null : storyBrief(shot, { bible, animatic, story, project, follows, soundEffects });
+    const brief = reason ? null : storyBrief(shot, { bible, animatic, story, project, follows, soundEffects, layout: layouts.get(shot.id) ?? null });
     const layout = brief?.image.references.find((file) => file.startsWith(path.join(path.resolve(project), LAYOUT_DIR)));
     if (layout) {
       const first = animatic.shots.find((entry) => entry.id === shot.id)?.first_frame ?? 0;
@@ -397,6 +427,7 @@ export function formatBriefs(briefs) {
     if (!brief) return `${head}\nrefused: ${reason}\n`;
     const lines = [head, `steps: ${brief.steps.join(" → ")}`, `size: ${brief.image.width}×${brief.image.height}`, "", "image prompt:", brief.image.prompt, "", "negative:", brief.image.negative];
     if (brief.image.references.length) lines.push("", "references:", ...brief.image.references);
+    if (brief.reference) lines.push("", "reference (follow):", brief.reference.prompt, `video: ${brief.reference.video}`, ...brief.reference.images.map((image) => `image: ${image.file}`), ...(brief.reference.audio ? [`audio: ${brief.reference.audio.file}`] : []));
     if (brief.video) {
       const kept = retainedRange(brief.video);
       lines.push("", `video prompt (${brief.video.seconds} s at ${brief.video.fps} fps; request ${Math.round((brief.video.seconds + 2 * brief.video.pad_seconds) * 1000) / 1000} s, ${brief.video.pad_seconds} s padding each end):`, brief.video.prompt, "", `keep: ${kept.in}–${kept.out} s of the clip${brief.video.audio === "none" ? "; native audio off" : brief.video.audio === "effects" ? "; native sound effects only" : ""}`);

@@ -1,7 +1,7 @@
 // The fal.ai provider adapter (src/generate/providers/fal.js) against a
 // mocked fetch: no network, no real key.
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -19,6 +19,8 @@ const BRIEF = {
 const OPENAPI = {
   'fal-ai/flux/dev': { components: { schemas: { FluxInput: { properties: { prompt: {}, image_size: {} } } } } },
   'fal-ai/nano-banana': { components: { schemas: { NanoInput: { properties: { prompt: {}, aspect_ratio: { enum: ['1:1', '16:9', '9:16'] } } } } } },
+  'bytedance/seedance-2.5/reference-to-video': { components: { schemas: { RefInput: { properties: {
+    prompt: {}, image_urls: {}, video_urls: {}, audio_urls: {}, generate_audio: {}, draft: {}, duration: { enum: ['auto', '4', '5', '8'] }, aspect_ratio: { enum: ['16:9', '9:16'] } } } } } },
   'fal-ai/veo3.1/image-to-video': { components: { schemas: { VeoInput: { properties: {
     prompt: {}, image_url: {}, negative_prompt: {}, generate_audio: {}, duration: { enum: ['4s', '6s', '8s'] }, aspect_ratio: { enum: ['auto', '16:9', '9:16'] } } } } } }
 };
@@ -37,6 +39,7 @@ function mockFal({ statuses = ['IN_QUEUE', 'IN_PROGRESS', 'COMPLETED'], error, p
     }
     if (u.pathname === '/v1/models/pricing') {
       const id = u.searchParams.get('endpoint_id');
+      if (id.includes('seedance')) return json({ detail: 'not found' }, 404);
       return json({ prices: prices[id] ? [{ endpoint_id: id, currency: 'USD', ...prices[id] }] : [] });
     }
     if (u.host === 'queue.fal.run' && init.method === 'POST') {
@@ -228,4 +231,38 @@ test('inputProperties lifts a nullable anyOf field\'s type, enum and range (fal-
   assert.equal(props.aspect_ratio.type, 'string');
   assert.deepEqual([props.duration.type, props.duration.minimum, props.duration.maximum], ['integer', 2, 30]);
   assert.deepEqual(props.prompt, { type: 'string' });
+});
+
+test('reference to video: the layout clip, start frame then sheets, and the voice slice; mouths on, the edit mutes it', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'fal-ref-'));
+  try {
+    const clip = path.join(dir, 's3.mp4'), voice = path.join(dir, 's3.voice.wav');
+    await writeFile(clip, 'mp4 bytes');
+    await writeFile(voice, 'wav bytes');
+    const brief = { ...BRIEF, video: { ...BRIEF.video, audio: 'none' }, reference: { video: clip, images: [{ file: PNG, tag: "Foal's character sheet" }], audio: { file: voice, tag: "Foal's line" }, prompt: 'Video 1 is the layout.' } };
+    const mock = mockFal();
+    const fal = provider(mock, { videoModel: 'bytedance/seedance-2.5/reference-to-video' });
+    await fal.submit(brief, 'video', 'final', { startFrame: PNG });
+    const input = mock.requests.find((r) => r.method === 'POST').body;
+    assert.match(input.prompt, /^Video 1 is the layout\. slow push in$/);
+    assert.match(input.video_urls[0], /^data:video\/mp4;base64,/);
+    assert.equal(input.image_urls.length, 2, 'start frame, then the sheet');
+    assert.match(input.audio_urls[0], /^data:audio\/wav;base64,/);
+    assert.equal(input.generate_audio, true);
+    assert.equal(input.duration, '5');
+    assert.equal(input.image_url, undefined);
+    assert.equal(input.draft, undefined, 'final tier');
+    // Its own draft mode makes the draft tier; an unpriced model quotes null, not an error.
+    await fal.submit(brief, 'video', 'draft', { startFrame: PNG });
+    assert.equal(mock.requests.filter((r) => r.method === 'POST').at(-1).body.draft, true);
+    assert.deepEqual(await fal.quote(brief, 'video', 'final'), { amount: null, unit: 'usd' });
+    // A model that takes no video gets the plain image-to-video call.
+    const plain = mockFal();
+    await provider(plain).submit(brief, 'video', 'final', { startFrame: PNG });
+    const body = plain.requests.find((r) => r.method === 'POST').body;
+    assert.equal(body.video_urls, undefined);
+    assert.equal(body.generate_audio, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

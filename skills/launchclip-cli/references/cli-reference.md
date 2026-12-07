@@ -1508,6 +1508,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip bible show <project>                    # the bible, checked against its hash, its sheets and the storyboard
   ```
 
+- `layout build`: Write layout/set.json from the bible's world when it is missing (floor or ground, walls inside, the bible's props as grey blocks), build it in Blender, and render each shot whose story changed: layout/<shot>.mp4 (the reference, padded like the generation brief), <shot>.first.png, <shot>.ids.mp4 (stand-in colours on black, for checks) and <shot>.voice.wav (the shot's slice of assets/audio/narration.wav). Then cut renders/layout-animatic.mp4 with the voice and write LAYOUT.json. A changed layout clears its approval. --shot renders one shot; --force renders again. Blender comes from LAUNCHCLIP_BLENDER, PATH or /Applications; the scripts from LAUNCHCLIP_BLENDER_SCRIPTS or the launchclip-blender package.
+
+  ```text
+  launchclip layout build <project> [--shot <id>] [--force] [--json] # Blender layout of every shot: reference clips, first frames, id passes, voice slices, renders/layout-animatic.mp4 (docs/BLENDER_RFC.md)
+  ```
+
+- `layout approve`: Approve the layout animatic as it is. finish --generate then sends each shot's layout clip, its stand-in key and its voice slice as references, and uses the layout's first frame in place of the animatic frame. A shot whose story changes after approval drops back to the animatic frame until it is built and approved again.
+
+  ```text
+  launchclip layout approve <project> [--json]       # approve the layout animatic; the generator then sends the layouts as references
+  ```
+
 - `handin check`: Check HANDIN.json the way finish does before it renders: each file is under assets/, decodes and has its source; bible_hash is the frozen bible's; a whole shot is the story's size and rate, long enough from source_start and not a frozen picture; a plate fits the story's aspect, its place is a set with a furniture-only form, and floor is inside the frame. --model names a model that takes images to judge the art against the bible's sheets and must_keep; without one the judge is not-checked and the video is ready-for-review. One look per video: whole shots are used only when every shot has one that passes (--look mixed uses each that passes; finish takes --look too); a place uses its plate in every shot or none. Writes qa/hand-in.json and exits 1 when anything was rejected (it falls back to code-drawn).
 
   ```text

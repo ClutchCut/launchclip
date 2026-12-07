@@ -19,6 +19,11 @@
 // field the model takes:
 //   image: prompt, image_size {width, height} (or aspect_ratio when the model takes only that), negative_prompt (if taken),
 //          references as image_urls (if taken; otherwise not sent).
+//   video, with a reference half (docs/BLENDER_RFC.md §7) and a model that takes a video:
+//          prompt = the reference prompt then the motion prompt, video_urls (or video_url) = the
+//          layout clip, image_urls = the start frame then the character sheets (image_url = the
+//          start frame when the model takes one image), audio_urls = the shot's voice slice (if
+//          taken; generate_audio on, so mouths follow it; the clip plays muted in the edit).
 //   video: prompt (motion and camera only), image_url = the start frame,
 //          duration = seconds + pad_seconds at each end, rounded up to the
 //          model's nearest allowed value (fal models take enum strings such
@@ -50,6 +55,9 @@ const QUEUE = 'https://queue.fal.run';
 const API = 'https://api.fal.ai/v1';
 const PAGE = 'https://fal.ai/models/';
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const VIDEO_MIME = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
+// shortcut: references go inline as data: URIs; past this size upload them to fal storage instead.
+const INLINE_LIMIT = 20 * 1024 * 1024;
 const AUDIO_MIME = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg' };
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
@@ -92,7 +100,8 @@ export function createFalClient({ fetch: doFetch = globalThis.fetch, env = proce
 
   /** The model's USD price line, or null. */
   async function price(model) {
-    const out = await call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`);
+    // No price line (404, seen 2026-12 on bytedance/seedance-2.5/reference-to-video) is an unpriced model, not an error.
+    const out = await call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`).catch((error) => { if (/failed \(404\)/.test(error.message)) return {}; throw error; });
     const line = out.prices?.find((p) => p.endpoint_id === model);
     return line && String(line.currency).toUpperCase() === 'USD' ? { unit: String(line.unit).toLowerCase().replace(/s$/, ''), unit_price: line.unit_price } : null;
   }
@@ -145,7 +154,9 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
     const props = inputProperties(info?.openapi);
     const video = step === 'video' ? brief.video : null;
     if (step === 'video' && !video) throw new Error(`fal: brief ${brief.id} has no video half`);
-    const seconds = video ? pickDuration(video.seconds + 2 * (video.pad_seconds ?? 0), props?.duration?.enum) : null;
+    const picked = video ? pickDuration(video.seconds + 2 * (video.pad_seconds ?? 0), props?.duration?.enum) : null;
+    // A model whose duration is a number (kling/v4) takes a number, not the enum spelling.
+    const seconds = picked != null && ['integer', 'number'].includes(props?.duration?.type) && !props?.duration?.enum ? Number(picked) : picked;
     return { model, info, props, seconds };
   }
 
@@ -166,7 +177,11 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
     async submit(brief, step, tier, { startFrame, signal } = {}) {
       signal?.throwIfAborted();
       const { model, props, seconds } = await plan(brief, step, tier);
-      const input = step === 'image' ? await imageInput(brief.image, props) : await videoInput(brief, startFrame, seconds, props);
+      const input = step === 'image' ? await imageInput(brief.image, props)
+      : brief.reference && (props?.video_urls || props?.video_url) ? await referenceInput(brief, startFrame, seconds, props)
+        : await videoInput(brief, startFrame, seconds, props);
+    // A model with its own draft mode (seedance-2.5) makes the draft tier cheaply when no draft model is named.
+    if (step === 'video' && tier === 'draft' && !draftVideoModel && props?.draft) input.draft = true;
       const job = { provider: 'fal', model, step, ...(await client.submit(model, input, signal)) };
       // Kept off the job's JSON so a ledger can store the job as is.
       Object.defineProperty(job, 'signal', { value: signal, enumerable: false });
@@ -200,6 +215,32 @@ async function imageInput(image, props) {
 async function videoInput(brief, startFrame, duration, props) {
   if (!startFrame) throw new Error(`fal: the video step for ${brief.id} needs a startFrame (the approved keyframe)`);
   const input = { prompt: brief.video.prompt, image_url: await dataUri(startFrame), duration };
+  framing(input, brief, props);
+  if (brief.video.audio && props?.generate_audio) input.generate_audio = brief.video.audio !== 'none';
+  return input;
+}
+
+// Reference to video: the layout clip to follow, the start frame and sheets, and the voice slice.
+async function referenceInput(brief, startFrame, duration, props) {
+  const ref = brief.reference;
+  const input = { prompt: `${ref.prompt} ${brief.video.prompt}`, duration };
+  const clip = await dataUri(ref.video, { video: true });
+  if (props.video_urls) input.video_urls = [clip];
+  else input.video_url = clip;
+  const images = [startFrame, ...ref.images.map((image) => image.file)].filter(Boolean);
+  if (props.image_urls) input.image_urls = await Promise.all(images.map((file) => dataUri(file)));
+  else if (props.image_url && startFrame) input.image_url = await dataUri(startFrame);
+  if (ref.audio && props.audio_urls) {
+    input.audio_urls = [await dataUri(ref.audio.file, { audio: true })];
+    // The voice is ours; the model speaks it only so the mouths follow it.
+    if (props.generate_audio) input.generate_audio = true;
+  } else if (brief.video.audio && props.generate_audio) input.generate_audio = brief.video.audio !== 'none';
+  framing(input, brief, props);
+  return input;
+}
+
+// Aspect ratio and negative prompt, shared by both video calls.
+function framing(input, brief, props) {
   // The brief's ratio, else the nearest the model offers: "auto" from a 4:5 frame can resolve to a size a model refuses
   // (fal-ai/wan/v2.2-5b, 2026-11), and the card covers and crops the clip anyway.
   const ratio = aspect(brief.image.width, brief.image.height);
@@ -207,9 +248,6 @@ async function videoInput(brief, startFrame, duration, props) {
   const off = (value) => { const [w, h] = value.split(':').map(Number); return Math.abs(Math.log(w / h) - Math.log(brief.image.width / brief.image.height)); };
   if (offered.length) input.aspect_ratio = offered.includes(ratio) ? ratio : offered.reduce((best, value) => (off(value) < off(best) ? value : best));
   if (brief.image.negative && props?.negative_prompt) input.negative_prompt = brief.image.negative;
-  // A story brief's mix is ours: the model's own audio only when the brief keeps its sound effects.
-  if (brief.video.audio && props?.generate_audio) input.generate_audio = brief.video.audio !== 'none';
-  return input;
 }
 
 // The input fields a model takes, from its OpenAPI document.
@@ -237,8 +275,10 @@ function flattenField(prop) {
 // The smallest allowed duration that covers the clip, keeping the model's own
 // spelling ("5", "6s"); the longest when none does. Without a list, whole seconds.
 export function pickDuration(seconds, allowed) {
-  if (!allowed?.length) return String(Math.ceil(seconds));
-  const sorted = [...allowed].sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b));
+  // Only the numeric spellings: "auto" (seedance-2.5) is not a length.
+  const numeric = (allowed ?? []).filter((value) => Number.isFinite(Number.parseFloat(value)));
+  if (!numeric.length) return String(Math.ceil(seconds));
+  const sorted = [...numeric].sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b));
   return sorted.find((value) => Number.parseFloat(value) >= seconds) ?? sorted.at(-1);
 }
 
@@ -248,9 +288,11 @@ function aspect(width, height) {
   return `${width / d}:${height / d}`;
 }
 
-/** A local image (or, with audio: true, a sound file) as a data: URI, which fal accepts for any URL input. */
-export async function dataUri(file, { audio = false } = {}) {
-  const mime = (audio ? AUDIO_MIME : MIME)[path.extname(file).toLowerCase()];
-  if (!mime) throw new Error(audio ? `fal: ${file} is not a wav, mp3, m4a, aac or ogg file` : `fal: ${file} is not a png, jpeg or webp image`);
-  return `data:${mime};base64,${(await readFile(file)).toString('base64')}`;
+/** A local image (or, with audio: true, a sound file; with video: true, a clip) as a data: URI, which fal accepts for any URL input. */
+export async function dataUri(file, { audio = false, video = false } = {}) {
+  const mime = (video ? VIDEO_MIME : audio ? AUDIO_MIME : MIME)[path.extname(file).toLowerCase()];
+  if (!mime) throw new Error(video ? `fal: ${file} is not an mp4, webm or mov file` : audio ? `fal: ${file} is not a wav, mp3, m4a, aac or ogg file` : `fal: ${file} is not a png, jpeg or webp image`);
+  const bytes = await readFile(file);
+  if (bytes.length > INLINE_LIMIT) throw new Error(`fal: ${file} is ${Math.round(bytes.length / 1048576)} MB, over the ${INLINE_LIMIT / 1048576} MB sent inline`);
+  return `data:${mime};base64,${bytes.toString('base64')}`;
 }

@@ -225,7 +225,7 @@ test("keys in the per-user .env reach a command started anywhere, after the shel
   assert.match(text, new RegExp(`keys are read from the shell, then:\\n  ${path.join(cwd, ".env").replace(/[.\\\\]/g, "\\$&")}  found`));
   assert.match(text, /keys set: OPENAI_API_KEY/);
   assert.equal(report.text.available, true);
-  const full = await diagnoseInstallation({ env: { LAUNCHCLIP_HOME: path.join(root, "none") }, cwd, commandAvailable: async () => true, fileAvailable: async () => true, subjectStatus: async () => ({ available: false }), captureStatus: async () => ({ available: true }), comfyuiStatus: async () => ({ available: false }) });
+  const full = await diagnoseInstallation({ env: { LAUNCHCLIP_HOME: path.join(root, "none") }, cwd, commandAvailable: async () => true, fileAvailable: async () => true, subjectStatus: async () => ({ available: false }), captureStatus: async () => ({ available: true }), comfyuiStatus: async () => ({ available: false }), blenderStatus: async () => ({ available: false }) });
   assert.deepEqual(full.env_files.map((entry) => entry.found), [true, false]);
   for (const output of [text, JSON.stringify(report), JSON.stringify(full)]) assert.doesNotMatch(output, /user-file/);
 });
