@@ -194,10 +194,13 @@ const top = (values) => {
 
 /**
  * Learn the sets layer of a set: {dir, videos: [{id, path}]}. A video's place
- * labels are <id>.sets.json beside it. adapters: {measure(file) (measureSets)}.
- * → {schema, ranges, places, rules, picks, unreliable, notes, per_video}
+ * labels are <id>.sets.json beside it. context: the kit contract's (src/learn/index.js);
+ * layers.motion.construction is kept beside the places. adapters: {measure(file) (measureSets)}.
+ * → {data: {schema, construction, ranges, places, rules, picks, per_video}, unreliable, notes},
+ *   with status "unreliable" (the pixel ranges only) when no video has place labels.
  */
-export async function learnSets(set, adapters = {}) {
+export async function learnSets(set, { layers = {}, options = {} } = {}, adapters = {}) {
+  const head = { schema: SETS_SCHEMA, id: options.id ?? null, construction: layers.motion?.construction ?? null };
   const per = [];
   for (const video of set.videos) {
     const file = path.resolve(set.dir ?? ".", video.path);
@@ -221,7 +224,7 @@ export async function learnSets(set, adapters = {}) {
   if (!labelled.length) {
     unreliable.push("sets.places");
     notes.push("no place labels: places, lighting, reveal and connections are not learned (write <id>.sets.json beside each video, then style learn --only sets)");
-    return { schema: SETS_SCHEMA, ranges, places: [], rules: [], picks: [], unreliable, notes, per_video: per };
+    return { status: "unreliable", reason: "no place labels (<id>.sets.json)", data: { ...head, ranges, places: [], rules: [], picks: [], per_video: per }, unreliable, notes };
   }
   const raw = labelled.flatMap((v) => v.labels.raw);
   for (const v of labelled) delete v.labels.raw;
@@ -242,7 +245,7 @@ export async function learnSets(set, adapters = {}) {
   rule("shafts", "light shafts in some places", L.filter((l) => l.shafts_share > 0).length);
   rule("reveal", "a pull-out reveals the place (the figure shrinks 2× or more)", L.filter((l) => (l.reveal ?? 0) >= 2).length);
   const times = top(L.flatMap((l) => l.times));
-  return { schema: SETS_SCHEMA, ranges, places, rules, times: Object.fromEntries(times), picks: picksOf(places, raw, rules, ranges.places), unreliable, notes, per_video: per };
+  return { data: { ...head, ranges, places, rules, times: Object.fromEntries(times), picks: picksOf(places, raw, rules, ranges.places), per_video: per }, unreliable, notes };
 }
 
 /**

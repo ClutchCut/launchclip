@@ -36,7 +36,9 @@ test("learned sets: places and rules from labels, and picks the toon world resol
   const videos = ["a", "b", "c"].map((id) => ({ id, path: `${id}.mp4` }));
   for (const { id } of videos) await writeFile(path.join(dir, `${id}.sets.json`), JSON.stringify({ schema: SETS_LABELS_SCHEMA, world: "one", places: [place(), place({ from: 10, to: 20, enters: "travel", type: "station", time: "interior", indoor: true }), place({ from: 20, to: 30, enters: "travel", type: "desert" })] }));
   const measure = async () => ({ frames: 4, texture: 2, materials: 50, haze: 0.2, glows: 3, value: 0.5, key_x: 0, key_y: 0.2, per_frame: [] });
-  const learned = await learnSets({ dir, videos }, { measure });
+  const { data: learned, unreliable, status } = await learnSets({ dir, videos }, { layers: { motion: { construction: "3d" } } }, { measure });
+  assert.equal(status, undefined);
+  assert.equal(learned.construction, "3d");
   assert.deepEqual(learned.places.map((p) => [p.type, p.build]), [["canyon", "canyon"], ["desert", "canyon"], ["station", "railway"]]);
   assert.ok(learned.rules.some((r) => r.id === "world.one" && r.rule === "rule"));
   assert.ok(learned.rules.some((r) => r.id === "connect.travel"));
@@ -44,9 +46,9 @@ test("learned sets: places and rules from labels, and picks the toon world resol
   assert.deepEqual(learned.picks[0].set, { place: "canyon", spots: 3, time: "golden", dressing: "dense", haze: 0.3, glows: 2, shafts: 4, reveal: 10 });
   assert.equal(learned.picks[1].set.time, "day", "an interior's pick lights it by day");
   for (const { set } of learned.picks) MODULES["toon-world"].resolve({ set, cast: [{ id: "maya" }] }, { id: "w", format: { width: 1080, height: 1920, fps: 30 }, start: 0, duration: 4, brand: { colors: { bg: "#000000", primary: "#3b82f6", accent: "#19e0c0", ink: "#000000", paper: "#ffffff" }, fonts: {} } });
-  assert.ok(learned.unreliable.includes("sets.pixels") && !learned.unreliable.includes("sets.places"));
+  assert.ok(unreliable.includes("sets.pixels") && !unreliable.includes("sets.places"));
   // No labels: the pixel ranges, and the places unreliable.
-  const bare = await learnSets({ dir: await mkdtemp(path.join(tmpdir(), "sets-")), videos }, { measure });
-  assert.deepEqual([bare.places, bare.picks, bare.ranges.pixels.texture.p50], [[], [], 2]);
+  const bare = await learnSets({ dir: await mkdtemp(path.join(tmpdir(), "sets-")), videos }, {}, { measure });
+  assert.deepEqual([bare.status, bare.data.places, bare.data.picks, bare.data.ranges.pixels.texture.p50], ["unreliable", [], [], 2]);
   assert.ok(bare.unreliable.includes("sets.places"));
 });
