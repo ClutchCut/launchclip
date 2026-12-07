@@ -14,7 +14,7 @@
 // an estimated margin is `unreliable` and never becomes a rule or a setting.
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { LEVELS, loudnessMeter, voiceMargins } from "@launchclip/core/sound/levels.mjs";
+import { LEVELS, levelAt, loudnessMeter, voiceMargins, wordDuck } from "@launchclip/core/sound/levels.mjs";
 import { decodeMono } from "../scripts/build-mix.mjs";
 import { analyzeRhythm, AUDIO_RHYTHM } from "../render_audio_analysis.js";
 import { TYPE_FAMILIES } from "../sfx/classify.js";
@@ -333,4 +333,55 @@ export function soundLayer(videos, { calibration = null } = {}) {
   if (heard.some((video) => video.words === "detected")) notes.push("some videos had no transcript: speech phrases stood in for words");
   if (of < videos.length) notes.push(`${videos.length - of} of ${videos.length} videos have no audio`);
   return { schema: SOUND_LAYER_SCHEMA, videos: of, rules, ranges, unreliable, notes, settings, per_video: heard.map(({ id, words, duration_seconds, loudness, margin, sections, ducking, effects, beat, silences, ambience_floor_lu }) => ({ id, words, duration_seconds, loudness, margin, sections, ducking, effects, beat, silences, ambience_floor_lu })) };
+}
+
+// ---------------------------------------------------------------------------
+// The known-stems mix (RFC §5.2): drawn in code, used by test/learn_sound.test.js
+// and `style calibrate`. A pitched "voice" on word times over a noise bed
+// ducked from the word times; 24 s in three 8 s sections.
+
+export const DRAWN_MIX = (() => {
+  const duration = 24, sections = [{ id: "s1", from: 0, to: 8 }, { id: "s2", from: 8, to: 16 }, { id: "s3", from: 16, to: 24 }], words = [];
+  // Phrases of six 0.3 s words 0.2 s apart, a 1.6 s pause between phrases.
+  for (let t = 0.4; t < duration - 3; t += 6 * 0.5 + 1.4) for (let i = 0; i < 6; i += 1) words.push({ text: `w${words.length}`, start: t + i * 0.5, end: t + i * 0.5 + 0.3 });
+  return Object.freeze({ duration, sections, words });
+})();
+
+/** {voice, bed, mix} at `rate`: the bed ducked to `level` around words (LEVELS pre/post), and out over the `out` sections. */
+export function drawnMix(rate, { level = 0.3, out = [] } = {}) {
+  const { duration, sections, words } = DRAWN_MIX;
+  const db = (value) => 10 ** (value / 20);
+  const n = Math.round(duration * rate);
+  const duck = wordDuck(words, { sections, depth: level, duration });
+  let state = 7;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32 * 2 - 1; };
+  const voice = new Float32Array(n), bed = new Float32Array(n), mix = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const t = i / rate;
+    const word = words.find((entry) => t >= entry.start && t < entry.end);
+    const shape = word ? Math.sin(Math.PI * (t - word.start) / (word.end - word.start)) : 0;
+    voice[i] = db(-18) * shape * (Math.sin(2 * Math.PI * 180 * t) + 0.5 * Math.sin(2 * Math.PI * 360 * t) + 0.3 * Math.sin(2 * Math.PI * 900 * t));
+    const silent = out.some((id) => { const s = sections.find((entry) => entry.id === id); return t >= s.from && t < s.to; });
+    bed[i] = silent ? 0 : db(-24) * rand() * levelAt(duck, t);
+    mix[i] = voice[i] + bed[i];
+  }
+  return { voice, bed, mix };
+}
+
+/** The sound measures on the drawn mix, as `style calibrate` checks: margin, ducking depth and timing, dropouts. */
+export function soundCalibrationChecks(check, clip = "drawn-mix") {
+  const R = SOUND_LEARN.rate, level = 0.3, { words, sections } = DRAWN_MIX;
+  const { voice, bed, mix } = drawnMix(R, { level });
+  const truth = voiceMargins({ voice, bed, rate: R, words, sections }).sections;
+  const estimate = estimateMargins({ mix, rate: R, words, sections });
+  const gaps = estimate.map((row) => round(Math.abs(row.integrated_lu - truth.find((entry) => entry.id === row.id).integrated_lu), 2));
+  const duck = measureDucking({ mix, rate: R, words });
+  const depth = -20 * Math.log10(level);
+  const beds = sectionBeds({ mix: drawnMix(R, { out: ["s2"] }).mix, rate: R, words, sections }).map((row) => row.music);
+  return [
+    check("sound.margin", clip, "margin per section within 1 LU of the stems", gaps, gaps.length === truth.length && gaps.every((gap) => gap <= 1)),
+    check("sound.ducking", clip, `duck depth within 1 dB of ${round(depth, 2)} dB`, duck.depth_db, Math.abs(duck.depth_db - depth) <= 1),
+    check("sound.duck_timing", clip, `pre ${LEVELS.pre} s ± 0.05, post ${LEVELS.post} s ± 0.06`, { pre: duck.pre, post: duck.post }, Math.abs(duck.pre - LEVELS.pre) <= 0.05 && Math.abs(duck.post - LEVELS.post) <= 0.06),
+    check("sound.dropout", clip, "the silent section out, the others in", beds, beds.join() === "in,out,in")
+  ];
 }

@@ -20,3 +20,9 @@ test("calibration: decode, a slow push-in, grain on a still, a 4-frame flash, in
   // A subset run lists only what it checked.
   assert.ok(!report.measures.some((entry) => UNCALIBRATED.includes(entry.measure)));
 });
+
+test("calibration: the script detectors and the drawn known-stems mix need no video", async () => {
+  const report = await calibrateMeasures({ clips: ["script", "drawn-mix"] });
+  const status = Object.fromEntries(report.measures.map((entry) => [entry.measure, entry.status]));
+  for (const measure of ["script.mode", "script.ending", "script.moves.pivot", "sound.margin", "sound.ducking", "sound.duck_timing", "sound.dropout"]) assert.equal(status[measure], "pass", measure);
+});
