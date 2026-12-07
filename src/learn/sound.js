@@ -19,6 +19,7 @@ import { decodeMono } from "../scripts/build-mix.mjs";
 import { analyzeRhythm, AUDIO_RHYTHM } from "../render_audio_analysis.js";
 import { TYPE_FAMILIES } from "../sfx/classify.js";
 import { soundFromAudio } from "../style_reference.js";
+import { HABIT_SHARE, RULE_SHARE } from "./shares.js";
 
 export const SOUND_LAYER_SCHEMA = "launchclip.sound-layer.v1";
 
@@ -33,7 +34,7 @@ export const SOUND_LEARN = Object.freeze({
   frame: 0.04, step: 0.02, // the duck-timing envelope
   // A section's bed this far under the video's median section (or under `floorLufs`) is a music dropout.
   dropoutLu: 15, floorLufs: -50,
-  rule: 0.9, habit: 0.6
+  rule: RULE_SHARE, habit: HABIT_SHARE
 });
 
 // The margin estimate against the true stems of 7 of our own plan-only renders

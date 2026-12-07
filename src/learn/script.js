@@ -22,13 +22,13 @@ import { probeMedia } from "../media_trim.js";
 import { normalizeRecordingTranscript } from "../recording_edit.js";
 import { referenceSettings } from "../reference.js";
 import { checkScript } from "../script_check.js";
+import { HABIT_SHARE, ruleOrHabit } from "./shares.js";
 
 export const SCRIPT_LAYER_SCHEMA = "launchclip.script-layer.v1";
 // A pause is a gap between words longer than this (RFC §4.1).
 export const PAUSE_SECONDS = 0.25;
-// Rule or habit (RFC §4.0): a rule holds in nearly all videos, a habit in most.
-export const RULE_SHARE = 0.9;
-export const HABIT_SHARE = 0.5;
+// Rule or habit (RFC §4.0): the shared threshold of every layer.
+export { RULE_SHARE, HABIT_SHARE } from "./shares.js";
 // Fewer references than this give a thin draft (RFC §4).
 export const THIN_SET = 5;
 // A pivot is a sentence of at most this many words.
@@ -38,7 +38,7 @@ const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** pl
 const slug = (value) => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 const bare = (word) => String(word).toLowerCase().replace(/[^a-z0-9'-]/g, "");
 const ranges = (values) => ({ ...percentiles(values, ["p10", "p50", "p90"]), n: values.filter(Number.isFinite).length });
-const strength = (count, of) => (count / of >= RULE_SHARE ? "rule" : count / of >= HABIT_SHARE ? "habit" : null);
+const strength = ruleOrHabit;
 
 // ---------------------------------------------------------------------------
 // Words → sentences and measures
