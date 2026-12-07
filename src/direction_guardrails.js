@@ -12,6 +12,7 @@
 // Each gate → {status: "passed" | "failed" | "skipped", findings: [{rule,
 // severity, at?, ids, detail}]}. Errors fail the gate; warnings do not.
 
+import { kitModuleOf } from "@launchclip/core/kit-modules.mjs";
 import { uiReadingWords } from "@launchclip/core/catalog-i-ui.mjs";
 import { frameState } from "@launchclip/core/catalog-b-view.mjs";
 import { charactersTimeline } from "@launchclip/core/catalog-characters.mjs";
@@ -442,9 +443,11 @@ export function densityGate(story, { rects = [], profile } = {}) {
   // The presenter's window in a split, stacked or framed section is not the plate: it holds them.
   const regionsHeld = !(story?.base && isLongForm(story));
   const windows = storySections(story).filter((section) => PRESENTER_WINDOWS.includes(section.layout)).map((section) => ({ start: section.start, end: section.end, rect: layoutGeometry(section.layout, section.side, canvas, { share: section.share }).window }));
+  const kitWindows = scenesOf(story).filter((scene) => kitModuleOf(story, scene)).map((scene) => ({ start: Number(scene.start), end: Number(scene.end), rect: { x: 0, y: 0, ...canvas } }));
   for (const t of times(0, Math.max(0, duration - 1e-3), DENSITY.step)) {
     const active = rects.filter((element) => filling.includes(element.role) && element.rect && element.id !== "base" && element.start <= t + 1e-6 && element.end > t + 1e-6 && !(element.hide ?? []).some(([from, to]) => from <= t + 1e-6 && to > t + 1e-6));
-    const presenter = windows.filter((entry) => entry.start <= t + 1e-6 && entry.end > t + 1e-6);
+    // A kit module paints the whole frame (src/kit_modules.js): it holds every region.
+    const presenter = [...windows, ...kitWindows].filter((entry) => entry.start <= t + 1e-6 && entry.end > t + 1e-6);
     for (const region of regionsHeld ? regions : []) {
       const key = `region|${region.name}`;
       const empty = ![...active, ...presenter].some((element) => coverShare(element.rect, region) >= DENSITY.cover);

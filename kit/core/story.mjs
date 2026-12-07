@@ -233,7 +233,7 @@ const EPS = 1e-6;
 // light: the story's lighting (a style pack's light; kit/core/lighting.mjs).
 // grade: the colour grade applied to the finished render (a style pack's grade; kit/core/grade.mjs).
 // finish: whole-frame shader passes over the finished render (kit/core/finish.mjs, src/finish_pass.js).
-const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook", "editing_style", "energy"]);
+const TOP_LEVEL = new Set(["grade", "finish", "look", "light", "cover", "variants", "background", "panel", "medium", "schema", "lane", "format", "brand", "audio", "base", "scenes", "overlays", "ending", "title", "notes", "resolved", "meta", "phase", "cinematic_contract", "style", "motion", "camera", "ambient", "layout", "sections", "frame", "cast", "chapters", "world", "skeleton", "plate", "engine", "bible", "direction", "carousel", "hook", "editing_style", "energy", "kit_modules"]);
 
 // ---------------------------------------------------------------------------
 // Anchors

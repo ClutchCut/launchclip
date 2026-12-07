@@ -1,0 +1,39 @@
+{
+  "hash": "sha256:a1e65f08d8aed13a072781f5fdee3e704667d2820196162c302cf911b928c2cb",
+  "renderers": [
+    "hyperframes",
+    "remotion"
+  ],
+  "threshold": {
+    "ssim": 0.97,
+    "darkSsim": 0.9,
+    "darkPsnr": 48
+  },
+  "samples": [
+    {
+      "time": 0.2,
+      "ssim": 1,
+      "psnr": 99,
+      "pass": true
+    },
+    {
+      "time": 0.5,
+      "ssim": 1,
+      "psnr": 61.43,
+      "pass": true
+    },
+    {
+      "time": 1.1,
+      "ssim": 1,
+      "psnr": 69.84,
+      "pass": true
+    },
+    {
+      "time": 1.55,
+      "ssim": 0.9894,
+      "psnr": 28,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "launchclip.style.v3",
+  "name": "rimlit-stick",
+  "description": "Rim-lit black stick figures in low-key, flat-shaded sets lit by one visible key light; parallax depth with a blurred foreground, a slow constant camera drift, letterbox bars by drama and freeze-frame time-stops. Built as a kit: its parts are the kit's own modules.",
+  "brand": {
+    "colors": { "bg": "#0b0912", "paper": "#f4f1ea", "ink": "#07060a", "primary": "#ffc36e", "accent": "#ff7a3d" },
+    "fonts": { "display": "anton", "body": "space-grotesk", "meta": "jetbrains-mono" }
+  },
+  "motion": { "grammar": { "base": "cinematic", "defaultTransition": { "cuts": { "type": "cut" } } }, "transition_preference": ["cut"] },
+  "camera": { "mode": "cuts" },
+  "captions": { "preset": "quiet-accent", "position": "auto" }
+}

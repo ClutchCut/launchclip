@@ -31,6 +31,7 @@ import { learnScript } from "./learn/script.js";
 import { learnSound, soundMeasureOf } from "./learn/sound.js";
 import { analyzeRenderMotion } from "./render_motion_analysis.js";
 import { projectRender } from "./style_commands.js";
+import { kitStandIns } from "./kit_modules.js";
 
 export const GAP_SCHEMA = "launchclip.style-gap.v1";
 export const MAX_ROUNDS = 4;
@@ -332,7 +333,9 @@ export async function measureGap(project, kit, { fromPlan = false, video = null,
   }
   const ours = await (adapters.layers ?? measureLayers)(measured, { transcript, skip: Object.keys(needsRender), metrics }, adapters);
   const gap = compareGap(ours, kit, { needsRender, round: n, source: fromPlan ? "plan" : "render" });
-  return { ...gap, project, video: path.relative(project, measured), sheet: path.relative(out, sheet), seconds: round((performance.now() - started) / 1000, 1) };
+  // Parts drawn by a catalogue stand-in are labelled: the gap is measured on a draft of the style.
+  const standIns = kitStandIns(resolved);
+  return { ...gap, ...(standIns.length ? { stand_ins: standIns } : {}), project, video: path.relative(project, measured), sheet: path.relative(out, sheet), seconds: round((performance.now() - started) / 1000, 1) };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,6 +351,7 @@ export function gapSummary(gap) {
     lines.push(`| ${area} | ${a.owner} | ${a.score ?? "—"} | ${a.in_share === null ? "—" : `${Math.round(a.in_share * 100)}%${a.in_range ? "" : " (no)"}`} | ${out(gap, area).map(([key, m]) => `${key} ${m.ours} (${round(m.range[0])}–${round(m.range[1])})`).join("; ") || "none"} |`);
   }
   if (gap.needs_render.length) lines.push("", `Needs a render: ${gap.needs_render.join(", ")}.`);
+  if (gap.stand_ins?.length) lines.push("", "Draft: stand-ins for the kit's parts:", ...gap.stand_ins.map((entry) => `- ${entry.reason}`));
   if (gap.unreliable.length) lines.push("", `Not checked (unreliable in the kit): ${gap.unreliable.join(", ")}.`);
   if (gap.rounds?.length) {
     lines.push("", "## Rounds", "", "| Round | From | Score | Distance | Applied | Kept | Seconds |", "| --- | --- | --- | --- | --- | --- | --- |");
@@ -533,7 +537,7 @@ export async function styleGapCommand(projectPath, flags = {}, adapters = {}) {
   return {
     stage: "style", action: "gap", status: gap.done ? "within-range" : "gap", kit: kit.id, round: gap.round, source: gap.source,
     score: gap.score, distance: gap.distance, areas: Object.fromEntries(AREA_ORDER.map((area) => [area, gap.areas[area]?.score ?? null])),
-    needs_render: gap.needs_render, ...(result.record ? { applied: result.record.applied.map((fix) => fix.field), kept: result.record.kept, stop: result.stop } : {}),
+    needs_render: gap.needs_render, ...(gap.stand_ins?.length ? { stand_ins: gap.stand_ins.map((entry) => entry.reason) } : {}), ...(result.record ? { applied: result.record.applied.map((fix) => fix.field), kept: result.record.kept, stop: result.stop } : {}),
     brief: result.brief.length, out, files: ["gap.json", "summary.md", "brief.md", "sheet.html"]
   };
 }

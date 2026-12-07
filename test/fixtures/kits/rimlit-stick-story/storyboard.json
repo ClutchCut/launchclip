@@ -1,0 +1,325 @@
+{
+  "schema": "launchclip.story.v1",
+  "title": "Rim-lit stick figures: a first kit build",
+  "lane": "motion",
+  "style": "../rimlit-stick/template",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 12
+  },
+  "brand": {
+    "colors": {
+      "bg": "#0b0912",
+      "paper": "#f4f1ea",
+      "ink": "#07060a",
+      "primary": "#ffc36e",
+      "accent": "#ff7a3d"
+    },
+    "fonts": {
+      "display": "anton",
+      "body": "space-grotesk",
+      "meta": "jetbrains-mono"
+    }
+  },
+  "scenes": [
+    {
+      "id": "arrive",
+      "module": "rimlit-shot",
+      "start": 0,
+      "end": 3.4,
+      "params": {
+        "set": {
+          "place": "street",
+          "seed": 3
+        },
+        "key": {
+          "x": 0.7,
+          "y": 0.3,
+          "color": "#ffc36e"
+        },
+        "camera": {
+          "drift": 20,
+          "push": 0.1
+        },
+        "figures": [
+          {
+            "id": "ada",
+            "x": 0.16,
+            "facing": 1,
+            "item": {
+              "kind": "scarf",
+              "color": "#ff7a3d"
+            },
+            "walks": [
+              {
+                "from": 0.2,
+                "to": 2.7,
+                "x": 0.46
+              }
+            ],
+            "poses": [
+              {
+                "at": 2.9,
+                "pose": "look-up"
+              }
+            ]
+          }
+        ],
+        "letterbox": {
+          "keys": [
+            {
+              "at": 0,
+              "value": 0.3
+            },
+            {
+              "at": 2.4,
+              "value": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "meet",
+      "module": "rimlit-shot",
+      "start": 3.4,
+      "end": 6.4,
+      "params": {
+        "set": {
+          "place": "street",
+          "seed": 8
+        },
+        "key": {
+          "x": 0.5,
+          "y": 0.26,
+          "color": "#ffc36e"
+        },
+        "camera": {
+          "drift": 16,
+          "push": 0.1
+        },
+        "figures": [
+          {
+            "id": "ada",
+            "x": 0.3,
+            "scale": 1.2,
+            "facing": 1,
+            "item": {
+              "kind": "scarf",
+              "color": "#ff7a3d"
+            },
+            "poses": [
+              {
+                "at": 0.3,
+                "pose": "think"
+              }
+            ],
+            "lines": [
+              {
+                "from": 0.6,
+                "to": 1.8,
+                "text": "Is this the place?"
+              }
+            ]
+          },
+          {
+            "id": "bo",
+            "x": 0.9,
+            "scale": 1.2,
+            "facing": -1,
+            "item": {
+              "kind": "cap",
+              "color": "#3fd0c9"
+            },
+            "walks": [
+              {
+                "from": 0.1,
+                "to": 2.1,
+                "x": 0.72
+              }
+            ],
+            "poses": [
+              {
+                "at": 2.2,
+                "pose": "wave"
+              }
+            ],
+            "lines": [
+              {
+                "from": 2.3,
+                "to": 2.95,
+                "text": "Over here"
+              }
+            ]
+          }
+        ],
+        "letterbox": {
+          "keys": [
+            {
+              "at": 0,
+              "value": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "stop",
+      "module": "rimlit-shot",
+      "start": 6.4,
+      "end": 9.6,
+      "params": {
+        "set": {
+          "place": "room",
+          "seed": 2
+        },
+        "key": {
+          "x": 0.78,
+          "y": 0.22,
+          "color": "#ffc36e"
+        },
+        "camera": {
+          "drift": 14,
+          "push": 0.12
+        },
+        "figures": [
+          {
+            "id": "ada",
+            "x": 0.3,
+            "scale": 1.35,
+            "facing": 1,
+            "item": {
+              "kind": "scarf",
+              "color": "#ff7a3d"
+            },
+            "poses": [
+              {
+                "at": 0.3,
+                "pose": "point"
+              }
+            ]
+          },
+          {
+            "id": "bo",
+            "x": 0.74,
+            "scale": 1.35,
+            "facing": -1,
+            "item": {
+              "kind": "cap",
+              "color": "#3fd0c9"
+            },
+            "poses": [
+              {
+                "at": 0,
+                "pose": "wave"
+              },
+              {
+                "at": 0.5,
+                "pose": "shrug"
+              }
+            ],
+            "lines": [
+              {
+                "from": 0.15,
+                "to": 0.95,
+                "text": "You made it"
+              }
+            ]
+          }
+        ],
+        "letterbox": {
+          "keys": [
+            {
+              "at": 0,
+              "value": 0.55
+            },
+            {
+              "at": 0.7,
+              "value": 1
+            },
+            {
+              "at": 2.5,
+              "value": 0.45
+            }
+          ]
+        },
+        "freeze": {
+          "at": 1.0,
+          "hold": 1.3,
+          "label": "Day one",
+          "focus": {
+            "x": 0.5,
+            "y": 0.6
+          }
+        }
+      }
+    },
+    {
+      "id": "cheer",
+      "module": "rimlit-shot",
+      "start": 9.6,
+      "end": 12,
+      "params": {
+        "set": {
+          "place": "room",
+          "seed": 5
+        },
+        "key": {
+          "x": 0.3,
+          "y": 0.3,
+          "color": "#ffcf8a"
+        },
+        "camera": {
+          "drift": 18,
+          "push": 0.1
+        },
+        "figures": [
+          {
+            "id": "ada",
+            "x": 0.42,
+            "facing": 1,
+            "item": {
+              "kind": "scarf",
+              "color": "#ff7a3d"
+            },
+            "poses": [
+              {
+                "at": 0.5,
+                "pose": "cheer"
+              }
+            ]
+          },
+          {
+            "id": "bo",
+            "x": 0.7,
+            "facing": -1,
+            "item": {
+              "kind": "cap",
+              "color": "#3fd0c9"
+            },
+            "poses": [
+              {
+                "at": 0.7,
+                "pose": "cheer"
+              }
+            ]
+          }
+        ],
+        "letterbox": {
+          "keys": [
+            {
+              "at": 0,
+              "value": 0.45
+            },
+            {
+              "at": 0.6,
+              "value": 0.15
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
