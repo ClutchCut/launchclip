@@ -1768,7 +1768,7 @@ function spanMotion(frames, W, H, s, e) {
 }
 
 // Least squares d = t + a·(p − c) + b·perp(p − c), outliers over `outlier` px dropped once.
-function fitSimilarity(matches, cx, cy, outlier = 2, minKept = 6) {
+export function fitSimilarity(matches, cx, cy, outlier = 2, minKept = 6) {
   const solve = (list) => {
     const n = list.length;
     let mx = 0, my = 0, mdx = 0, mdy = 0;
