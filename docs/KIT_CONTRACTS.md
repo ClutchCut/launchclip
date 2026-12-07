@@ -1852,6 +1852,76 @@ the captions over it in both renderers.
   GSAP's eases) and compare stills. `test/custom_module.test.js` does this for
   `test/fixtures/custom-module/`, which is also the worked example.
 
+### Kit modules (`src/kit_modules.js`, `kit/core/kit-modules.mjs`)
+
+A learned-style kit may carry its own modules for parts no catalogue module
+draws (docs/LEARNED_STYLES_RFC.md §10.0). Each is a folder
+`template/modules/<name>/`:
+
+- `module.mjs`: `export const schema` (JSON Schema, type `object`, for the
+  scene's `params`), `export function paint(ctx, f)` (a function
+  declaration), optional `export const helpers = [...]` (named function
+  declarations it calls), `part` and `about`. `f` is `{t, duration, width,
+  height, params, brand: {colors}, modules}`; `t` is seconds into the scene;
+  `modules` holds the kit's painters by name so a module can composite
+  others. A freeze can pass `f.draw` to the painter it wraps.
+- `fixture.json`: `{params, duration, times?}`.
+- `parity.json`: written by `launchclip module check`.
+
+**One painter, both renderers.** The loader serialises `paint` and its
+helpers (`String(fn)`) into one runtime script (`kitRuntime`). HyperFrames
+inlines it in the page and paints a full-canvas `<canvas>` from a GSAP clock
+tween (`kit/hyperframes/kit-module.mjs`); Remotion evaluates the same text
+(`kitPainters`) and paints from the scene frame (`kit/remotion/KitModule.tsx`).
+Anything outside `paint` and `helpers` (module-level variables, imports not
+listed in `helpers`) does not reach the page.
+
+**Story field `kit_modules`.** When the story's style resolves to a kit's
+`template/` dir, `applyProjectStyle` (`src/story_style.js`) attaches
+`{kit, runtime, modules: {<name>: {hash, part, schema}}, refused: {<name>:
+reason}, parts}`. A scene whose `module` is in `modules` is a kit scene: its
+params are validated against the module's schema, it counts as a full-canvas
+window in the density gate, and both compilers draw it. Modules promoted
+into `kit/core/kit-modules/<name>/` load when a scene names one the kit does
+not carry.
+
+**Contracts, checked at load** (`checkKitModules`); a failing module is
+refused with the reason, given as a style warning, and its scenes are not
+drawn:
+
+1. the module imports and exports the shape above;
+2. lint (`KIT_CODE_RULES`): no `Math.random`, clock, timer, download,
+   dynamic code or page globals;
+3. the fixture passes the schema;
+4. frame purity, on a recording 2D context: each fixture time painted
+   forward, in reverse and in a fresh runtime gives the same calls; no
+   non-finite numbers; something is drawn;
+5. a `parity.json` whose `hash` (code, schema, fixture) matches and whose
+   `pass` is true.
+
+`launchclip module check <kit> [--out <dir>]` runs 1–4, then renders a
+fixture story of every module as PNG stills in both renderers and compares
+them (SSIM ≥ 0.97; a dark frame passes at SSIM ≥ 0.9 with PSNR ≥ 48), and
+writes `parity.json`. Stills, not encodes: the two renderers' H.264 encodes of
+the same dark gradient differ by a few grey levels.
+
+**Stand-ins.** `template/parts.json` lists `{part, module}` or `{part,
+stand_in: "<catalogue module>"}`. A scene drawing a part with its stand-in is
+a draft: `finish` warns `draft: …` and adds `stand_ins` to its report, and
+`style gap` lists it.
+
+**Promotion.** `launchclip module promote <kit>/<name>` copies a module into
+`kit/core/kit-modules/<name>/` with its fixture and parity record, only when
+two or more kits (the person's, then community) carry it, it passes its
+contracts and it imports nothing from its kit's own files.
+`test/kit_modules.test.js` checks every promoted module.
+
+**Who writes them.** The skill path (references/learned-styles.md, "Write a
+kit module"). The make path uses a kit's modules but does not write them:
+RFC open question 7 is undecided. Worked example and test kit:
+`test/fixtures/kits/rimlit-stick/` with the story
+`test/fixtures/kits/rimlit-stick-story/`.
+
 ### Fonts (`kit/core/fonts.mjs`)
 
 Both renderers draw text only from bundled font files, so output does not

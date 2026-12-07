@@ -1882,6 +1882,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip module fit <module> [--params params.json] [--aspect 16:9|9:16] [--story storyboard.json] [--brand brand.json] [--duration 4] [--json]
   ```
 
+- `module check`: Check a kit's own modules (template/modules/<name>/: module.mjs, fixture.json) against the kit contracts: a params schema the fixture passes, frame-pure code (no chance, clock, timer, download or page access; each frame painted twice and out of order draws the same), then render every fixture in HyperFrames and Remotion, compare the frames (SSIM 0.97) and write parity.json beside each module. A story using the kit draws only modules that pass, with a parity record for their current code; the rest are refused with the reason. --out keeps the side-by-side frames.
+
+  ```text
+  launchclip module check <kit> [--out <dir>]
+  ```
+
+- `module promote`: Copy a kit module that two or more kits carry (yours, then community) into kit/core/kit-modules/<name>/ with its fixture and parity record, so every story can use it; test/kit_modules.test.js checks each promoted module's contracts.
+
+  ```text
+  launchclip module promote <kit>/<name>
+  ```
+
 - `subject setup`: Download and verify the local person segmentation models the subject stage uses.
 
   ```text
