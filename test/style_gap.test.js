@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { applyFixes, compareGap, finished, gapRound, gapRounds, measureDistance, planFixes, planNeedsRender, shrinks } from "../src/style_gap.js";
+import { applyFixes, compareGap, finished, finishWithGap, gapRound, gapRounds, measureDistance, planFixes, planNeedsRender, shrinks } from "../src/style_gap.js";
 
 const r = (p10, p50, p90, n = 5) => ({ p10, p50, p90, n });
 const KIT = {
@@ -160,4 +160,25 @@ test("a kept round takes back the fixes of an area it left worse, when the rest 
   const story = JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8"));
   assert.equal(story.scenes[1].in, undefined);
   assert.equal(story.brand.colors, undefined);
+});
+
+test("finish with a kit: plan rounds, one render, the render measured; without one, finish as it was", async () => {
+  const { project, kit } = await fixture();
+  const calls = [];
+  const once = async (_, options) => { calls.push(options.planOnly ? "plan" : "render"); return options.planOnly ? { status: "planned" } : { status: "done", final: path.join(project, "renders", "draft.mp4"), warnings: [] }; };
+  assert.equal((await finishWithGap(project, {}, {}, once)).status, "done");
+  assert.deepEqual(calls, ["render"], "minimal-tech is no learned kit");
+  await mkdir(path.join(project, ".launchclip", "styles", "dark-kit"), { recursive: true });
+  await writeFile(path.join(project, ".launchclip", "styles", "dark-kit", "look.json"), JSON.stringify({ id: "dark-kit", ...KIT.look }));
+  await writeFile(path.join(project, "storyboard.json"), JSON.stringify({ style: "dark-kit", brand: { colors: { bg: "#fff" } }, scenes: [{ id: "s1" }] }));
+  calls.length = 0;
+  const measure = async (_, __, { fromPlan, round: n }) => {
+    const story = JSON.parse(await readFile(path.join(project, "storyboard.json"), "utf8"));
+    return { ...compareGap({ look: { value_p50: story.brand?.colors ? 0.8 : 0.3, saturation_p50: 0.5 }, ...(fromPlan ? {} : { sound: { integrated_lufs: -16 } }) }, kit, { needsRender: fromPlan ? { sound: "x" } : {}, round: n, source: fromPlan ? "plan" : "render" }), seconds: 0 };
+  };
+  const report = await finishWithGap(project, {}, { styleGap: { measure } }, once);
+  assert.deepEqual(calls, ["plan", "plan", "render"], "planned, one round re-planned, one render");
+  assert.equal(report.style_gap.kit, "dark-kit");
+  assert.deepEqual(report.style_gap.rounds.map((r) => [r.source, r.kept]), [["plan", true], ["render", true]]);
+  assert.ok(report.warnings.some((line) => line.startsWith("style gap (sound)")), "the sound left out of range is reported, not hidden");
 });
