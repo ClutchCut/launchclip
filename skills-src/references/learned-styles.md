@@ -62,6 +62,26 @@ says so: then build on the skill path with the kit as the style.
 An unreliable measure never reaches the template; it is listed instead. Do
 not argue with a range a measure marked unreliable read (measure-calibration.md).
 
+## From a niche: which style wins
+
+When the person names a niche ("what works for cooking shorts?") rather than a
+set, let the niche's winners pick the styles:
+
+```bash
+launchclip style discover <niche> --rights public-statistics \
+  [--links winners.txt | --videos <folder>] [--brand BRAND.md] [--make "<topic>"]
+```
+
+With `APIFY_TOKEN` set it searches the niche; with no key, give it the
+winners yourself: `--links` (a link a line, then how many times its channel's
+usual views it got) or `--videos` (ratios in `outperformance.json`). It
+measures each video cheaply, groups those whose measures sit close, learns one
+kit a group of 2 or more, and ranks the kits by median outperformance in
+`DISCOVER.md`. A group no format card or skeleton fits is flagged as a **new
+format**: say so, and check its kit's `--format` and `--layout` (taken from
+the nearest card). With `--brand`, it names one kit for the brand and why;
+show the person the ranking and that line, then build with that kit as below.
+
 ## Build with a kit
 
 - **Skill path:** `launchclip format show <id>` for its beats, pace and
