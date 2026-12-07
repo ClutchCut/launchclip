@@ -54,8 +54,10 @@ export function seekVideos(t) {
     const seeked = new Promise((resolve) => { el.addEventListener("seeked", resolve, { once: true }); el.addEventListener("error", resolve, { once: true }); });
     el.pause();
     el.currentTime = target;
-    // A clip the page does not draw (transparent at t) presents no frame, so that wait is short.
-    return Promise.race([seeked, wait(5000)]).then(() => presented && el.readyState >= 2 ? Promise.race([presented, wait(300)]) : null);
+    // Decoded data first: on a slow machine `seeked` can come before it, and the still is the black video layer.
+    const decoded = async () => { for (let ms = 0; el.readyState < 2 && ms < 5000; ms += 20) await wait(20); };
+    // A clip the page does not draw (transparent at t) presents no frame, so that wait is capped; 300 ms was too short on a slow machine.
+    return Promise.race([seeked, wait(5000)]).then(decoded).then(() => presented && el.readyState >= 2 ? Promise.race([presented, wait(1000)]) : null);
   };
   const loaded = (el) => (el.readyState >= 1 ? null : new Promise((resolve) => {
     el.preload = "auto";
