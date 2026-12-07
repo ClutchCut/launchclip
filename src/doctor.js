@@ -48,6 +48,8 @@ export async function diagnoseInstallation(options = {}) {
   const evidenceCapture = await (options.captureStatus ?? (async () => (await import("./research/capture_status.js")).captureRecorderStatus({ env })))();
   // Local footage generation (--generate local:<workflow>): a ComfyUI server the user runs.
   const comfyui = await (options.comfyuiStatus ?? comfyuiStatus)(env);
+  // Blender layout (launchclip layout build): Blender, and the GPL scripts that ship apart.
+  const blender = await (options.blenderStatus ?? blenderStatus)(env);
   const rasterizer = await firstAvailable(["magick", "convert", "sips"], commandAvailable);
   // Packages package.json lists that are not installed: a checkout pulled since its last npm install.
   const notInstalled = (options.missingPackages ?? missingPackages)();
@@ -91,6 +93,7 @@ export async function diagnoseInstallation(options = {}) {
       subject,
       evidence_capture: evidenceCapture,
       comfyui,
+      blender,
       yt_dlp: { available: ytDlp, required_for_rendering: false }
     },
     // Where keys are looked for, in the order read; whether each file is there. Never a value.
@@ -155,6 +158,14 @@ async function subjectStatus(env) {
     model_paths: model.models.map((entry) => entry.path),
     ...(runtime && model.installed ? {} : { hint: runtime ? "run: launchclip subject setup (or let the first subject probe download it)" : "onnxruntime-node did not load; reinstall LaunchClip" })
   };
+}
+
+async function blenderStatus(env) {
+  const { findBlender, findScript } = await import("./layout/run.js");
+  const found = await findBlender({ env });
+  const scripts = findScript({ env });
+  const hint = !found ? "for launchclip layout, install Blender (https://www.blender.org/download/) or set LAUNCHCLIP_BLENDER" : !scripts ? "for launchclip layout, install launchclip-blender (GPL, ships apart) or set LAUNCHCLIP_BLENDER_SCRIPTS" : null;
+  return { available: Boolean(found && scripts), required_for_rendering: false, version: found?.version ?? null, scripts, ...(hint ? { hint } : {}) };
 }
 
 // One GET with a short timeout; never starts or installs anything.

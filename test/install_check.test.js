@@ -19,7 +19,7 @@ test("a package.json dependency that is not installed is found, wherever Node wo
 });
 
 test("doctor names the packages that are not installed and the command that installs them", async () => {
-  const base = { commandAvailable: async () => true, fileAvailable: async () => true, subjectStatus: async () => ({ available: false }), captureStatus: async () => ({ available: true }), comfyuiStatus: async () => ({ available: false }) };
+  const base = { commandAvailable: async () => true, fileAvailable: async () => true, subjectStatus: async () => ({ available: false }), captureStatus: async () => ({ available: true }), comfyuiStatus: async () => ({ available: false }), blenderStatus: async () => ({ available: false }) };
   const report = await diagnoseInstallation({ ...base, missingPackages: () => ["@fontsource-variable/inter-tight", "@fontsource/young-serif"] });
   assert.equal(report.status, "limited");
   assert.deepEqual(report.package.not_installed, ["@fontsource-variable/inter-tight", "@fontsource/young-serif"]);

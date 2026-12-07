@@ -1,6 +1,6 @@
 # RFC: Blender layout for generated shots
 
-Status: draft for review; nothing here is built
+Status: phases 1 and 2 built: `launchclip layout build|approve` (sets, stand-ins, storyboard camera, layout clips, id passes, voice slices, the layout animatic), the brief's reference half and the fal.ai reference call (seedance-2.5 schema checked 2026-12-07). Phase 0 (a paid test shot), anchors (phase 3), the checks (phase 4) and the tracked and performed cameras are open. The first version renders with Workbench, not Eevee, and the starter set comes from the bible's world kind and props, not a model
 Date: 2026-12-07
 Builds on: [ANIMATION_PIPELINE_RFC.md](ANIMATION_PIPELINE_RFC.md) (the
 bible, the animatic, the hand-in contract and its fallback),
