@@ -48,7 +48,7 @@ export const KIT_LAYERS = Object.freeze({
   // The characters: drawing style, proportions, palette, how they act.
   cast: { file: "cast/cast.json", missing: "no character style learned" },
   // The sets: places, their build, props and light.
-  sets: { file: "sets.json", missing: "no sets learned" },
+  sets: { file: "sets.json", missing: "no sets learned", learn: (...args) => import("./sets.js").then((m) => m.learnSets(...args)) },
   // The sound effects: which, how often, on what.
   sfx: { file: "sfx.json", missing: "no sound effects learned" }
 });

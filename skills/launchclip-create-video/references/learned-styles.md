@@ -243,6 +243,30 @@ Not learned yet.
 
 Shot mix, runs of one shot type, cut lead-in and spoken figures on screen: [shot-measures.md](shot-measures.md).
 
+### Sets: the places a kit is built in
+
+`sets.json` in the kit holds the set's places, measured from
+full-resolution frames (texture energy, material count, haze, accent glows,
+key position, value: pixel proxies, kept for checks and listed under
+`sets.pixels` as uncalibrated) and from your place labels. When you label a
+`--from` set (labels-needed.md, "Places"), also write `<id>.sets.json` beside
+each video: `world` (`one` or `separate`) and each place with `from`, `to`,
+`type`, `indoor`, `enters` (`start`, `travel`, `cut`), `layers`, `dressing`,
+`time`, `key`, `glows`, `shafts`, `haze` and `figure` ([closest, widest]
+figure height as a share of the frame height). `style labels check` checks
+them; the finish step learns the sets layer from them (or run
+`launchclip style learn <set> --only sets --id <id>` while the media is
+there). With no labels, the places are `unreliable`.
+
+It keeps place types with their share of places, rules (one world a video,
+travel between places, indoor or outdoor, glows, shafts, reveal), ranges
+(places a video, depth layers, dressing, haze, reveal heights, travel share)
+and `picks`: toon-world `set` params, one a place type built in code. To
+build in the kit's places, give each `toon-world` scene a pick's `set`
+(toon-world.md, "Sets"), stand the cast at spot 0, open close, pull out
+with `distance: "reveal"`, and travel to the next spot when the rules say
+one world with travel.
+
 A kit with no hand-held float (`drift: "none"`) renders with none: the
 modules' hold drift stops too, unless a scene asks for it
 (`ambient: {drift: true}`).

@@ -171,3 +171,39 @@ test("each camera shot and acting cue is an event, so the state gate sees the sc
   assert.ok(times("maya-cue-").includes(10.8) && times("maya-cue-").includes(12.2), "maya's cues, in composition time");
   assert.ok(model.events.filter((event) => event.role === "state").length === 4 && model.events.every((event) => event.cue === undefined), "four state events, and no sound rides on them");
 });
+
+test("a set replaces the town: places built from parts, spots in one world, and a reveal that pulls out over it", () => {
+  for (const place of ["room", "canyon", "railway", "sea"]) {
+    const plan = resolve({ set: { place, spots: 3 }, cast: [{ id: "maya" }] }).content.paint["w-world"];
+    assert.equal(plan.town, undefined, `${place} has no town`);
+    assert.ok(plan.set.parts.length > 20 && plan.set.ground.length && plan.set.scatter.length, `${place} is built from parts`);
+    assert.ok(plan.set.reach >= 20, "the sun's shadow reaches every spot");
+  }
+  assert.ok(resolve({ set: { place: "railway" }, cast: [{ id: "maya" }] }).content.paint["w-world"].set.smoke.length, "the engine smokes");
+  assert.ok(resolve({ set: { place: "street", spots: 3 }, cast: [{ id: "maya" }] }).content.paint["w-world"].town.houses.some((h) => h.x > 36), "the street stretches over its spots");
+  const plan = resolve({ set: { place: "canyon", spots: 2, reveal: 12, time: "golden" }, cast: [{ id: "maya" }, { id: "theo", spot: 1, x: 0 }],
+    camera: [{ at: 0, on: "maya" }, { at: 1.2, distance: "reveal", on: "maya" }, { at: 3, spot: 1, distance: "reveal", travel: 1.5 }] }).content.paint["w-world"];
+  assert.equal(plan.cast[1].x, 18, "theo stands at spot 1, 18 along");
+  const [close, reveal, ahead] = plan.camera;
+  assert.ok(reveal.distance > 4 * close.distance && reveal.lift > close.lift, "the reveal pulls out and up");
+  assert.deepEqual([ahead.target[0], ahead.distance], [18, reveal.distance], "then travels to the spot ahead at the same scale");
+  assert.ok(plan.set.fog[0] > 10, "a long reveal pushes the haze back");
+  assert.equal(plan.sun.color, "#ffc27a");
+  // The painter's camera passes through the world between the two spots.
+  const mid = lwToonCamera(plan, ahead.t - ahead.travel / 2).look[0];
+  assert.ok(mid > 1 && mid < 17, `mid-travel the camera looks between the spots (${mid})`);
+});
+
+test("a set is deterministic, and refuses what it cannot build, naming the path", () => {
+  const a = JSON.stringify(resolve({ set: { place: "sea", seed: 4 }, cast: [{ id: "maya" }] }).content.paint["w-world"].set);
+  assert.equal(a, JSON.stringify(resolve({ set: { place: "sea", seed: 4 }, cast: [{ id: "maya" }] }).content.paint["w-world"].set));
+  assert.throws(() => resolve({ set: { place: "moon" }, cast: [{ id: "maya" }] }), /params\.set\.place/);
+  assert.throws(() => resolve({ set: { place: "room", spots: 2 }, cast: [{ id: "maya", spot: 2 }] }), /params\.cast\[0\]\.spot/);
+  assert.throws(() => resolve({ cast: [{ id: "maya" }], camera: [{ at: 0, on: "maya", spot: 0 }] }), /params\.camera\[0\]\.spot/);
+  // No set: the town as it was, with no set keys in the plan.
+  const plain = resolve(PARAMS).content.paint["w-world"];
+  assert.equal(plain.set, undefined);
+  assert.equal(plain.sun.i, undefined);
+  assert.equal(plain.town.road, undefined);
+  assert.match(WORLD_RUNTIME, /function lwToonSet/);
+});
