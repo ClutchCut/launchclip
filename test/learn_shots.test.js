@@ -71,7 +71,8 @@ test("the motion layer learns shot ranges only for calibrated types", () => {
   assert.ok(layer.unreliable.includes("shot_mix.wide") && layer.unreliable.includes("shot_mix.orbit") && layer.unreliable.includes("numbers_on_screen"));
   assert.equal(layer.ranges["shot_mix.wide"], undefined);
   // An uncalibrated type breaks runs instead of counting.
-  assert.equal(shotRanges([{ shots: { types: ["wide", "wide", "wide"] } }], (type) => type !== "wide").ranges.longest_run.p50, 0);
+  assert.equal(shotRanges([{ shots: { types: ["wide", "wide", "close"] } }], (type) => type !== "wide").ranges.longest_run.p50, 1);
+  assert.equal(shotRanges([{ shots: { types: [null, null] } }], () => true).ranges.longest_run, undefined);
 });
 
 const targets = (extra = {}) => ({ motion: { ranges: { "shot_mix.close": { p10: 0.2, p50: 0.4, p90: 0.6 }, longest_run: { p10: 1, p50: 2, p90: 2 }, shot_lead: { p10: 0.05, p50: 0.15, p90: 0.25 } }, unreliable: [], rules: [], ...extra } });

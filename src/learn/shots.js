@@ -224,6 +224,7 @@ export function scoreShotTypes(planned, measured) {
  */
 export function shotRanges(records, reliable) {
   const unreliable = [...SHOT_TYPES.filter((type) => !reliable(type)), ...UNMEASURED_SHOT_TYPES].map((type) => `shot_mix.${type}`);
+  // A video with no typed shot says nothing about runs or the mix.
   const typed = records.filter((r) => r.shots?.types?.length).map((r) => r.shots.types.map((t) => (t && reliable(t) ? t : null)));
   const ranges = {};
   const range = (values) => { const clean = values.filter(Number.isFinite); return clean.length ? { ...percentiles(clean), n: clean.length } : null; };
@@ -231,7 +232,7 @@ export function shotRanges(records, reliable) {
     const r = range(typed.map((types) => shotMix(types)[type]));
     if (r) ranges[`shot_mix.${type}`] = r;
   }
-  if (SHOT_TYPES.some(reliable)) { const r = range(typed.map(longestRun)); if (r) ranges.longest_run = r; }
+  if (SHOT_TYPES.some(reliable)) { const r = range(typed.filter((types) => types.some(Boolean)).map(longestRun)); if (r) ranges.longest_run = r; }
   else unreliable.push("longest_run");
   const share = typed.length ? round(typed.flat().filter(Boolean).length / Math.max(1, typed.flat().length), 2) : null;
   return { ranges, unreliable, notes: share === null ? [] : [`shot types: ${Math.round(share * 100)}% of shots typed from pixels (sizes only on a flat background; over-shoulder, insert, orbit and diagram are not measured)`] };
