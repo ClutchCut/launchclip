@@ -300,6 +300,10 @@ export async function runCli(argv, io = {}) {
         audioManifest: flags["audio-manifest"],
         qaDir: flags["qa-dir"]
       }, productionAdapters.cinematicCheck);
+    } else if (command === "module" && moduleInvocation.action !== "fit") {
+      // module check <kit> | module promote <kit>/<name>: a kit's own modules (src/kit_modules.js).
+      const kitModules = await import("./kit_modules.js");
+      result = moduleInvocation.action === "check" ? await kitModules.moduleCheckCommand(moduleInvocation.name, flags) : await kitModules.modulePromoteCommand(moduleInvocation.name, flags);
     } else if (command === "module") {
       const { runModuleFit, formatModuleFit } = await import("./module_fit.js");
       const report = await runModuleFit(moduleInvocation.name, flags);
@@ -950,10 +954,10 @@ function parseStyleInvocation(action, rest) {
 }
 
 function parseModuleInvocation(action, rest) {
-  if (action !== "fit") throw new Error("Usage: launchclip module fit <module> [--params params.json] [--aspect 16:9|9:16] [--story storyboard.json] [--brand brand.json] [--duration 4] [--json]");
+  if (!["fit", "check", "promote"].includes(action)) throw new Error("Usage: launchclip module fit <module> [--params params.json] [--aspect 16:9|9:16] [--story storyboard.json] [--brand brand.json] [--duration 4] [--json] | module check <kit> [--out <dir>] | module promote <kit>/<name>");
   const [name, ...flagArgs] = rest;
-  if (!name || name.startsWith("--")) throw new Error("module fit needs a module id, e.g. launchclip module fit checklist --params params.json --aspect 16:9");
-  return { name, flagArgs };
+  if (!name || name.startsWith("--")) throw new Error(action === "fit" ? "module fit needs a module id, e.g. launchclip module fit checklist --params params.json --aspect 16:9" : action === "check" ? "module check needs a kit name or path, e.g. launchclip module check rimlit-stick" : "module promote needs <kit>/<name>, e.g. launchclip module promote rimlit-stick/letterbox");
+  return { action, name, flagArgs };
 }
 
 export function parseFlags(args) {

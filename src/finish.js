@@ -34,6 +34,8 @@ import { customModuleGaps } from "@launchclip/core/custom-modules.mjs";
 import { kickRhythmNotes } from "@launchclip/core/kinetic.mjs";
 import { audioFeatureNeeds, pickAudioFeatures } from "@launchclip/core/audio-react.mjs";
 import { customModuleProblems } from "../kit/hyperframes/custom-module.mjs";
+import { kitModuleOf } from "@launchclip/core/kit-modules.mjs";
+import { kitStandIns } from "./kit_modules.js";
 import { LOOK_MEASURES } from "@launchclip/core/profiles.mjs";
 import { useProjectTemp } from "./render_temp.js";
 import { exportPath, exportPreset, writeExport } from "./export_preset.js";
@@ -1326,6 +1328,8 @@ const STAGES = [
       const invalid = [...second.errors, ...moduleParamErrors(resolved)];
       if (invalid.length) throw new Error(`resolved storyboard is invalid:\n- ${invalid.join("\n- ")}`);
       ctx.warnings.push(...second.warnings);
+      // A catalogue module standing in for a kit's part is a labelled draft (src/kit_modules.js kitStandIns).
+      ctx.warnings.push(...kitStandIns(resolved).map((entry) => `draft: ${entry.reason}`));
       ctx.resolved = resolved;
       ctx.boundaries = deriveBoundaries(resolved);
       // Character stories: the cast resolves and every character is the same
@@ -2519,6 +2523,9 @@ export function placeholderScenes(resolved, { renderer, compileWarnings = [] } =
       if (gap) scenes.push({ id: scene.id, module: scene.module, kind: "custom", reason: gap.reason });
       continue;
     }
+    if (kitModuleOf(resolved, scene)) continue;
+    const refused = resolved?.kit_modules?.refused?.[scene?.module];
+    if (refused) { scenes.push({ id: scene.id, module: scene.module, kind: "kit-module", reason: refused }); continue; }
     if (!known.has(scene?.module)) { scenes.push({ id: scene?.id, module: scene?.module ?? null, kind: "unknown-module", reason: `module "${scene?.module}" is not a known module` }); continue; }
     // The end both renderers resolve with: a scene held through the next one's transition is that long on screen.
     try { resolveModule(scene, resolved, { end: sceneRenderEnd(resolved, scene) }); }
@@ -2606,6 +2613,8 @@ function buildReport(ctx, stages, { seconds, failed }) {
     ...(ctx.prototype ? { prototype: { cut: ctx.prototype.cut ?? null, duration: ctx.prototype.duration ?? null } } : {}),
     ...(ctx.options.scenes?.length ? { scenes: ctx.options.scenes, scene_stills: render?.details?.scene_stills ?? [] } : {}),
     ...(ctx.chapters ? { chapters: ctx.chapters } : {}),
+    // The kit's parts drawn by catalogue stand-ins: the video is a draft of the style until the kit has them.
+    ...(kitStandIns(ctx.resolved).length ? { stand_ins: kitStandIns(ctx.resolved) } : {}),
     ...(ctx.cover ? { cover: ctx.cover, thumbnail: ctx.cover.file } : {}),
     ...(ctx.chapter ? { chapter: { id: ctx.chapter.id, title: ctx.chapter.title, start: ctx.chapter.start, end: ctx.chapter.end, output: ctx.chapter.output ?? null, segments: ctx.chapter.segments ?? null } } : {}),
     seconds,

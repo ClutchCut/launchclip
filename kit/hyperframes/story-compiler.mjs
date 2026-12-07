@@ -64,6 +64,8 @@ import { EMITTERS as CHARACTER_EMITTERS } from './catalog-characters.mjs';
 import { EMITTERS as WORLD_EMITTERS } from './catalog-world.mjs';
 import { WORLD_MODULES } from '../core/world3d.mjs';
 import { customModel, emitCustom, loadCustomModules } from './custom-module.mjs';
+import { KIT_MODULES_FIELD, kitModel, kitModuleOf } from '../core/kit-modules.mjs';
+import { emitKitModule } from './kit-module.mjs';
 import { cameraOverlaps } from '../core/catalog-c.mjs';
 import { needsSubject, roomChanges, roomStateAt, sceneLayerOf, SUBJECT_CAMERA, subjectCameraOps, subjectFilterAt, subjectFilterChanges, subjectSegments, subjectWindows } from '../core/subject-layer.mjs';
 import { storyCaptionZones } from '../core/cast-captions.mjs';
@@ -296,6 +298,10 @@ export async function compileStoryToHyperFrames(story, options = {}) {
         return { model, out: emitCustom(model, custom.fragment, { scene, story }) };
       }
       reason = custom?.error ?? 'custom module has no hyperframes form';
+    } else if (kitModuleOf(story, scene)) {
+      // A kit module (kit-module.mjs) is drawn by the kit's own painter.
+      model = kitModel(scene, story, { end, track });
+      return { model, out: emitKitModule(model, story[KIT_MODULES_FIELD]) };
     } else {
       try { model = resolveModule(scene, story, { track, end }); }
       catch (error) { reason = error.message; }

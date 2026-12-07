@@ -120,4 +120,49 @@ next story in that kit.
 The make path does the same: `launchclip make "<prompt>" --style <id>` runs
 the rounds inside its finish, so the person sees the closed result.
 
-Not yet: `style submit` to share a kit, and a kit's own modules.
+Not yet: `style submit` to share a kit.
+
+## Write a kit module
+
+When no catalogue module draws a part of the style (a character, a set, a
+device such as a freeze-frame), the kit carries its own, in
+`template/modules/<name>/` (docs/LEARNED_STYLES_RFC.md §10.0). A story that
+uses the kit names it like any module (`"module": "<name>"`); both renderers
+draw it from the same code, with no repo rebuild. The skill path writes
+them; the make path only uses those a kit already has (whether it may
+write them is RFC open question 7, undecided). Worked example:
+`test/fixtures/kits/rimlit-stick/`.
+
+- **`module.mjs`**: `export const schema` (JSON Schema for `params`, type
+  `object`), `export function paint(ctx, f)` (a function declaration that
+  paints one frame on a 2D canvas), and optional `helpers` (named function
+  declarations, imported from the kit's `lib/` or `@launchclip/core`),
+  `part` and `about`. `f` is `{t, duration, width, height, params, brand,
+  modules}`: `t` is seconds into the scene, `modules` holds the kit's other
+  painters by name, so one module can composite others.
+- **Frame-pure**: everything from `f`. No `Math.random` (hash a seed), clock,
+  timer, download, `window`/`document`, or state kept outside `paint`. The
+  check paints each sample time twice, in reverse and in a fresh copy, and
+  refuses a module whose frames differ.
+- **`fixture.json`**: `{params, duration, times}`, params that pass the
+  schema; it is both the purity sample and the parity render.
+- **`template/parts.json`** (optional): `[{part, module} | {part, stand_in:
+  "<catalogue module>"}]`. A stand-in is a labelled draft: `finish` warns
+  `draft: …` and `style gap` lists it under "Draft: stand-ins".
+
+Check, then close the gap:
+
+```bash
+launchclip module check <kit dir or id> --out qa/kit-parity  # contracts + both renderers, writes parity.json
+launchclip finish <project> --plan-only
+launchclip style gap <project> --against <kit> --from-plan
+```
+
+A module with no passing `parity.json` for its current code is refused when
+the story loads (the reason is a style warning; the scene is not drawn), so
+re-run `module check` after every change. Cute, rounded characters: no
+squash, no hinge corners (bend limbs with a curve through the joint), no
+jitter, every move eased slow-fast-slow. When two kits carry the same
+module, `launchclip module promote <kit>/<name>` copies it into
+`kit/core/kit-modules/` for every story; it must not import its kit's
+`lib/` (inline those helpers first).

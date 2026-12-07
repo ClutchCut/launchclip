@@ -1,0 +1,107 @@
+{
+  "schema": "launchclip.look-targets.v1",
+  "id": "rimlit-stick",
+  "source": "written from the style's description; there is no reference set, so each range is a judgement of the words, not a measurement (n is the gap's floor of 3, not a count of videos)",
+  "look": {
+    "classes": {
+      "all": {
+        "ranges": {
+          "value_p50": {
+            "p10": 0.04,
+            "p50": 0.11,
+            "p90": 0.18,
+            "n": 3
+          },
+          "value_p95": {
+            "p10": 0.12,
+            "p50": 0.285,
+            "p90": 0.45,
+            "n": 3
+          },
+          "value_p99": {
+            "p10": 0.4,
+            "p50": 0.675,
+            "p90": 0.95,
+            "n": 3
+          },
+          "saturation_p50": {
+            "p10": 0.1,
+            "p50": 0.225,
+            "p90": 0.35,
+            "n": 3
+          },
+          "vignette": {
+            "p10": 0.15,
+            "p50": 0.325,
+            "p90": 0.5,
+            "n": 3
+          },
+          "shading_flat": {
+            "p10": 0.3,
+            "p50": 0.55,
+            "p90": 0.8,
+            "n": 3
+          },
+          "shading_cel": {
+            "p10": 0,
+            "p50": 0.05,
+            "p90": 0.1,
+            "n": 3
+          },
+          "outline_presence": {
+            "p10": 0,
+            "p50": 0.175,
+            "p90": 0.35,
+            "n": 3
+          }
+        }
+      }
+    }
+  },
+  "motion": {
+    "ranges": {
+      "drift": {
+        "p10": 8,
+        "p50": 19.0,
+        "p90": 30,
+        "n": 3
+      },
+      "camera_moving_share": {
+        "p10": 0.75,
+        "p50": 0.875,
+        "p90": 1.0,
+        "n": 3
+      },
+      "shot_seconds": {
+        "p10": 2,
+        "p50": 3.5,
+        "p90": 5,
+        "n": 3
+      },
+      "zoom_kicks_per_10s": {
+        "p10": 0,
+        "p50": 0.25,
+        "p90": 0.5,
+        "n": 3
+      },
+      "kicks_per_10s": {
+        "p10": 0,
+        "p50": 0.25,
+        "p90": 0.5,
+        "n": 3
+      }
+    }
+  },
+  "construction": "drawn",
+  "unreliable": [
+    "drawing.grain",
+    "look.local_contrast",
+    "motion.transitions"
+  ],
+  "notes": [
+    "low-key: most of the frame dark mid-tones, one to three bright accents (the key light, a rim, a signature colour)",
+    "flat shading, no ink outlines: figures read by their rim light",
+    "constant slow camera drift, no zoom kicks",
+    "motion.transitions is unreliable for this kit: on its dark frames the transition classifier found none of the plan's three hard cuts (3.4, 6.4, 9.6 s) and read a cut into a freeze flash as a dip (fixes.md)"
+  ]
+}

@@ -124,6 +124,9 @@ import { moduleComponent } from "./modules";
 import { baseCameraOps, cameraStyle } from "./catalog/CatalogC";
 import { PartsModule } from "./catalog/CatalogE";
 import { Placeholder } from "./Placeholder";
+import { KitModule } from "./KitModule";
+// @ts-ignore plain ESM from kit/core
+import { KIT_MODULES_FIELD, kitModel, kitModuleOf } from "../core/kit-modules.mjs";
 import { WordCaptions } from "./captions/WordCaptions";
 import { BrandFrame } from "./frame/BrandFrame";
 import { SceneStartFrame } from "./clock";
@@ -168,6 +171,15 @@ export function resolveSceneElement(scene: any, story: any, { end, customModules
     if (!Custom) return placeholder(`custom module "${name ?? "(params.component missing)"}" is not registered; pass it in customModules from remotion/entry.tsx`);
     const model = { id: scene.id, module: "custom", start: scene.start, end: end ?? scene.end, duration: (end ?? scene.end) - scene.start, hidesCaptions: Boolean(scene.params?.hidesCaptions) };
     return { model, render: () => <Custom scene={scene} params={scene.params ?? {}} brand={story.brand} format={story.format} model={model} /> };
+  }
+  if (kitModuleOf(story, scene)) {
+    // A kit module (kit/core/kit-modules.mjs) is drawn by the kit's own painter.
+    const model = kitModel(scene, story, { end });
+    return { model, render: () => (
+      <ModuleBoundary fallback={(error) => <Placeholder model={placeholderModel(scene, story, error.message, { end })} />}>
+        <KitModule model={model} runtime={story[KIT_MODULES_FIELD].runtime} />
+      </ModuleBoundary>
+    ) };
   }
   let model: any;
   try { model = resolveModule(scene, story, { end }); }

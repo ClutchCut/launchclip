@@ -12,6 +12,7 @@ import path from "node:path";
 import { applyStyle, storyStyleRequest } from "@launchclip/core/style.mjs";
 import { applySavedCharacters } from "./character_store.js";
 import { loadEditingStyle } from "./editing_style.js";
+import { withKitModules } from "./kit_modules.js";
 import { withLockupTints, withLogoMark } from "./logo_mark.js";
 import { resolveStyleV2 } from "./style_store.js";
 
@@ -22,12 +23,23 @@ import { resolveStyleV2 } from "./style_store.js";
  * invalid.
  */
 export async function applyProjectStyle(story, options = {}) {
-  const merged = await mergeProjectStyle(story, options);
+  const merged = await withKits(await mergeProjectStyle(story, options), options);
   const cast = await applySavedCharacters(merged.story, { projectDir: path.resolve(options.projectDir ?? process.cwd()), home: options.home });
   const result = cast.used.length ? { ...merged, story: cast.story, characters: cast.used } : merged;
   const dir = path.resolve(options.projectDir ?? process.cwd());
   const measured = await withLockupTints(await withLogoMark(result.story, dir), dir);
   return measured === result.story ? result : { ...result, story: measured };
+}
+
+// A kit's own modules (src/kit_modules.js) join the story, checked against their contracts; a refused one is a warning naming why.
+async function withKits(merged, { projectDir = process.cwd(), home, root } = {}) {
+  let dir = merged.style?.dir ?? null;
+  if (!dir && merged.style?.source === "merged") dir = (await resolveStyleV2(merged.style.name, { projectDir: path.resolve(projectDir), home, root }).catch(() => null))?.dir ?? null;
+  const kit = dir && path.basename(dir) === "template" ? dir : null;
+  const { story, refused } = await withKitModules(merged.story, kit);
+  if (story === merged.story) return merged;
+  const warnings = refused.map((entry) => `${entry.reason}; it is not drawn`);
+  return { ...merged, story, style: merged.style ? { ...merged.style, warnings: [...(merged.style.warnings ?? []), ...warnings] } : merged.style };
 }
 
 async function mergeProjectStyle(story, { projectDir = process.cwd(), home, root } = {}) {
@@ -43,6 +55,6 @@ async function mergeProjectStyle(story, { projectDir = process.cwd(), home, root
   const merged = applyStyle(story, loaded.pack, { intro: request.intro, outro: request.outro });
   return {
     story: merged.story,
-    style: { name: loaded.name, source: loaded.source, file: loaded.file, applied: merged.applied, warnings: [...loaded.warnings, ...merged.warnings], ...(Array.isArray(loaded.pack?.segments) ? { segments: loaded.pack.segments } : {}) }
+    style: { name: loaded.name, source: loaded.source, file: loaded.file, dir: loaded.dir, applied: merged.applied, warnings: [...loaded.warnings, ...merged.warnings], ...(Array.isArray(loaded.pack?.segments) ? { segments: loaded.pack.segments } : {}) }
   };
 }

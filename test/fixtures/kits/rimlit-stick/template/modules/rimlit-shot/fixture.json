@@ -1,0 +1,3 @@
+{"params": {"set": {"place": "street", "seed": 3}, "key": {"x": 0.72, "y": 0.3, "color": "#ffc36e"}, "camera": {"drift": 24, "push": 0.04},
+  "figures": [{"id": "ada", "x": 0.3, "facing": 1, "item": {"kind": "scarf", "color": "#ff7a3d"}, "poses": [{"at": 0.2, "pose": "point"}]}],
+  "letterbox": {"keys": [{"at": 0, "value": 0.4}, {"at": 0.8, "value": 1}]}, "freeze": {"at": 1.2, "hold": 0.6, "label": "Now", "focus": {"x": 0.3, "y": 0.62}}}, "duration": 2.4, "times": [0.1, 0.9, 1.4, 2.3]}

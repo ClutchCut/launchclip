@@ -1,0 +1,10 @@
+{
+  "parts": [
+    { "part": "figure", "module": "stick-figure" },
+    { "part": "set", "module": "lowkey-set" },
+    { "part": "letterbox", "module": "letterbox" },
+    { "part": "freeze", "module": "freeze-frame" },
+    { "part": "shot", "module": "rimlit-shot" },
+    { "part": "blueprint", "stand_in": "process-steps" }
+  ]
+}
