@@ -799,6 +799,12 @@ phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 
 6. **Reference stems.** The sound margin needs speech separated from the bed
    in references. Is an estimate good enough, or should the margin be
    measured only on our own renders?
+   *Measured (phase 6):* not good enough. Against the true stems of 7 of our
+   own renders (31 sections), the mix-only estimate is off by a median of
+   2.0 LU and up to 9.1 LU, reading low; music that is not steady and a bed
+   that recovers in pauses defeat it. A reference's margin stays
+   `unreliable` unless a local separator supplies stems; our own renders
+   measure it from their stems.
 7. **Code models on the make path.** Writing a kit module needs a strong code
    model and costs money on the metered path. Should kit builds be skill-path
    only at first, with the make path using a kit's modules once written?
