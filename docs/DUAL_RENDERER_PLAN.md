@@ -321,16 +321,15 @@ What the audit found:
   are written as BT.709 and tagged now, and the light example is
   regenerated.
 
-The two lowered light thresholds are not restored. `light-low-key` (0.87)
-and `light-under` (0.94) measure 0.911 and 0.964 on macOS after the colour
-fix (0.884 and 0.953 before) and failed their lowered thresholds on Linux
-before it (0.726 and 0.867). Two causes remain. Remotion draws every video
-frame two levels darker than HyperFrames, which reproduces the source
-exactly. And under `light-under` the presenter's dark clothing comes out
-eight levels of red lower in Remotion than the light's tone matrix gives
-from Remotion's own unlit pixels, while HyperFrames matches the matrix to
-the level; the colour tags, the operating system and Chrome's GL backend
-are ruled out. The fixtures' notes carry the numbers.
+The two lowered light thresholds are restored to 0.97. Both came from the
+matte: Remotion's `<OffthreadVideo transparent>` hands Chrome PNG frames
+tagged gamma 1/2.2, and Chrome colour-manages them darker in the shadows
+(the navy clothing 36,54,82 reads 28,49,79; opaque frames arrive as BMP and
+are not touched). A dark light's grade widened that to ten levels.
+`SubjectLayer` now draws the matte with `<Html5Video>`, which Chrome decodes
+as HyperFrames does: on macOS `light-low-key` measures 0.995 (0.911 before)
+and `light-under` 0.997 (0.964), and every other subject fixture holds at
+0.977 or above.
 
 Still open, found by reading both code paths (no fixture catches them yet):
 

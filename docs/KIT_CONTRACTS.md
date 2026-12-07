@@ -4352,9 +4352,12 @@ The subject camera is `tl.set(".lc-subject-media", …)`; room changes are
 the subject for the filtered scenes.
 
 **Remotion.** `StoryComposition` renders `BaseLayer` (with `rooms`), the
-behind scenes, `SubjectLayer` (`<OffthreadVideo transparent>` per clip in a
-wrapper moved by `subjectCameraAt`), then the front scenes. `ModuleReview`
-draws a behind module under its matte.
+behind scenes, `SubjectLayer` (`<Html5Video>` per clip in a wrapper moved by
+`subjectCameraAt`), then the front scenes. `ModuleReview` draws a behind
+module under its matte. The matte is not an `<OffthreadVideo transparent>`:
+Remotion hands Chrome those frames as PNGs tagged gamma 1/2.2, and Chrome's
+colour management darkens their shadows (the navy jacket 36,54,82 reads
+28,49,79), which a dark light preset's grade then widens to ten levels.
 
 ### NLE export (`launchclip export`, `src/nle/`)
 
