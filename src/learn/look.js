@@ -73,14 +73,16 @@ export function histQuantile(hist, p) {
 /**
  * The look of one rgb24 frame ({width, height, data}, caption band already
  * removed). Scalars are 0–1 unless named. → {scalars, hist: {y, r, g, b}
- * (non-ink, 256 bins), hues: [{v, rgb}] (saturated non-ink samples)}
+ * (non-ink, 256 bins), hues: Uint8Array of [hue bin, r, g, b] per saturated
+ * non-ink sample (every 4th pixel)}
  */
 export function frameLook(frame) {
   const { width, height, data } = frame;
   const luma = lumaPlane(frame);
   const ink = inkMask(luma, width, height);
   const hist = { y: new Float64Array(256), r: new Float64Array(256), g: new Float64Array(256), b: new Float64Array(256) };
-  const sats = [], hues = [];
+  const sats = [], hues = new Uint8Array(4 * Math.ceil(luma.length / 4));
+  let sampled = 0;
   let inkCount = 0, n = 0, sum = 0, sq = 0, rg = 0, rg2 = 0, yb = 0, yb2 = 0;
   for (let i = 0, p = 0; i < luma.length; i += 1, p += 3) {
     if (ink[i]) { inkCount += 1; continue; }
@@ -93,7 +95,7 @@ export function frameLook(frame) {
     if (max > 0.15 * 255) {
       const s = (max - min) / max;
       sats.push(s);
-      if (s > 0.25 && (i & 3) === 0) hues.push({ h: hueOf(r, g, b, max, min), v: max, rgb: [r, g, b] });
+      if (s > 0.25 && (i & 3) === 0) { hues[sampled] = Math.floor(hueOf(r, g, b, max, min) / (360 / HUE_BINS)) % HUE_BINS; hues[sampled + 1] = r; hues[sampled + 2] = g; hues[sampled + 3] = b; sampled += 4; }
     }
   }
   const mean = n ? sum / n : 0;
@@ -114,7 +116,7 @@ export function frameLook(frame) {
     ink_fraction: inkCount / luma.length,
     ...keyLight(luma, ink, width, height)
   };
-  return { scalars, hist, hues, pixels: n };
+  return { scalars, hist, hues: hues.subarray(0, sampled), pixels: n };
 }
 
 function hueOf(r, g, b, max, min) {
@@ -334,8 +336,47 @@ const VIDEO_RANGES = ["outline_weight", "outline_presence", "shading_cel", "shad
 /** The calibration measure that vouches for a range key (e.g. grain_amount → drawing.grain). */
 export const rangeMeasure = (key) => MEASURE_OF[key.startsWith("value_") ? "value" : key.startsWith("saturation") || key === "colourfulness" ? "colour" : key.startsWith("outline") ? "outline" : key.startsWith("shading") ? "shading" : key.startsWith("grain") ? "grain" : key.startsWith("key") ? "key" : key];
 
-/** One class's section: ranges, rules, palette, hues, outline, key and channel knots. */
-function classSection(entries, unreliable) {
+// A class's saturated samples counted by hue bin, brightness (the top channel) and channel value:
+// counts[((bin × 256 + v) × 3 + channel) × 256 + value]. A fixed 9 MB, so the hues of 20 videos cost what 1 does.
+const hueCounts = () => new Uint32Array(HUE_BINS * 256 * 3 * 256);
+function addHues(counts, hues) {
+  for (let i = 0; i < hues.length; i += 4) {
+    const r = hues[i + 1], g = hues[i + 2], b = hues[i + 3], at = (hues[i] * 256 + Math.max(r, g, b)) * 768;
+    counts[at + r] += 1; counts[at + 256 + g] += 1; counts[at + 512 + b] += 1;
+  }
+}
+
+/**
+ * Per-hue colour from hueCounts: share of saturated non-ink samples in each
+ * 30° bin, and the lit colour (per-channel median of its brightest 30%; the
+ * brightness level the 30% ends in counts by share, so samples tied on
+ * brightness are kept alike rather than by order).
+ */
+function hueSections(counts) {
+  const byLevel = Array.from({ length: HUE_BINS }, (_, bin) => Array.from({ length: 256 }, (_, v) => {
+    let n = 0;
+    for (let x = 0, at = (bin * 256 + v) * 768; x < 256; x += 1) n += counts[at + x];
+    return n;
+  }));
+  const sizes = byLevel.map((levels) => levels.reduce((a, b) => a + b, 0)), sampled = sizes.reduce((a, b) => a + b, 0);
+  return byLevel.map((levels, bin) => {
+    const n = sizes[bin];
+    if (!n) return { hue: bin * 30, share: 0, lit: null };
+    const m = Math.max(1, Math.round(n * 0.3)), weights = new Float64Array(256);
+    for (let v = 255, left = m; v >= 0 && left > 0; v -= 1) if (levels[v]) { const take = Math.min(left, levels[v]); weights[v] = take / levels[v]; left -= take; }
+    const middle = (channel) => {
+      const hist = new Float64Array(256);
+      for (let v = 0; v < 256; v += 1) if (weights[v]) for (let x = 0, at = (bin * 256 + v) * 768 + channel * 256; x < 256; x += 1) hist[x] += weights[v] * counts[at + x];
+      const valueAt = (rank) => { let seen = 0; for (let x = 0; x < 256; x += 1) { seen += hist[x]; if (seen > rank + 1e-9) return x; } return 255; };
+      const at = (m - 1) * 0.5, lo = valueAt(Math.floor(at)), hi = valueAt(Math.ceil(at));
+      return lo + (hi - lo) * (at - Math.floor(at));
+    };
+    return { hue: bin * 30, share: round(n / sampled), lit: hex([0, 1, 2].map(middle)) };
+  });
+}
+
+/** One class's section: ranges, rules, palette, hues (hueCounts), outline, key and channel knots. */
+function classSection(entries, unreliable, counts) {
   const looks = entries.flatMap((entry) => entry.looks);
   const hist = emptyHist();
   for (const look of looks) addHist(hist, look.hist);
@@ -343,16 +384,8 @@ function classSection(entries, unreliable) {
   for (const key of FRAME_RANGES) { const r = range(looks.map((look) => look.scalars[key])); if (r) ranges[key] = r; }
   const readings = entries.map((entry) => entry.reading);
   for (const key of VIDEO_RANGES) { const r = range(readings.map((reading) => reading.numbers[key])); if (r) ranges[key] = r; }
-  // Per-hue colour: share of saturated non-ink samples in each 30° bin, and the lit colour (of its brightest 30%).
-  const bins = Array.from({ length: HUE_BINS }, () => []);
-  for (const look of looks) for (const sample of look.hues) bins[Math.floor(sample.h / (360 / HUE_BINS)) % HUE_BINS].push(sample);
-  const sampled = bins.reduce((sum, bin) => sum + bin.length, 0);
-  const hues = bins.map((bin, i) => {
-    if (!bin.length) return { hue: i * 30, share: 0, lit: null };
-    const lit = [...bin].sort((a, b) => b.v - a.v).slice(0, Math.max(1, Math.round(bin.length * 0.3)));
-    // Per-channel median, so the few blended pixels at a patch's edge (4:2:0 chroma) do not pull it.
-    return { hue: i * 30, share: round(bin.length / sampled), lit: hex([0, 1, 2].map((c) => median(lit.map((sample) => sample.rgb[c])))) };
-  });
+  // Per-channel median, so the few blended pixels at a patch's edge (4:2:0 chroma) do not pull the lit colour.
+  const hues = hueSections(counts);
   const angles = looks.filter((look) => Number.isFinite(look.scalars.key_angle));
   const vx = angles.reduce((sum, look) => sum + look.scalars.key_strength * Math.cos(look.scalars.key_angle * Math.PI / 180), 0) / Math.max(1, looks.length);
   const vy = angles.reduce((sum, look) => sum + look.scalars.key_strength * Math.sin(look.scalars.key_angle * Math.PI / 180), 0) / Math.max(1, looks.length);
@@ -403,7 +436,7 @@ export async function learnLook(set, options = {}, adapters = {}) {
   if (!videos.length) throw new Error("learnLook needs a set with at least one video");
   const unreliable = unreliableMeasures(options.calibration);
   const sample = adapters.frames ?? ((video) => sampleDrawingFrames(path.resolve(set.dir ?? ".", video.path), { image: /\.(png|jpe?g|webp)$/i.test(video.path), count: options.count ?? null }, adapters.run));
-  const byClass = { all: [], day: [], night: [] };
+  const byClass = { all: [], day: [], night: [] }, counts = {};
   let excluded = 0;
   for (const video of videos) {
     let frames = await sample(video);
@@ -421,14 +454,17 @@ export async function learnLook(set, options = {}, adapters = {}) {
     for (const [cls, items] of Object.entries(groups)) {
       if (!items.length) continue;
       const kept = items.map((item) => item.frame);
+      for (const item of items) addHues(counts[cls] ??= hueCounts(), item.look.hues);
       byClass[cls].push({
         id: video.id, looks: items.map((item) => item.look), reading: videoReading(items.map((item) => item.look), kept),
         palette: paletteClusters(samplePixels(kept), { k: 8 }).slice(0, 8)
       });
     }
+    // Only the counts of a video's samples are kept across the set.
+    for (const item of looks) item.look.hues = null;
   }
   const classes = {};
-  for (const [cls, entries] of Object.entries(byClass)) if (entries.length) classes[cls] = classSection(entries, unreliable);
+  for (const [cls, entries] of Object.entries(byClass)) if (entries.length) classes[cls] = classSection(entries, unreliable, counts[cls]);
   const notes = [`light classes by value: night under non-ink median Y' ${NIGHT_BELOW}; ${excluded} blank or fade frames excluded; golden hour and interior are not told apart`];
   if (videos.length < 5) notes.push(`thin: ${videos.length} videos; a rule needs about 20 to be told from a habit`);
   if (!options.calibration) notes.push("no calibration report given: only measures with no clip are marked unreliable");
@@ -458,9 +494,15 @@ export async function learnLook(set, options = {}, adapters = {}) {
 }
 
 // Every 4th pixel of frames, for the palette (k-means over all would be slow at 960 px).
+// One shared [r, g, b] per colour: k-means only reads them, and 12M fresh arrays a class took ~700 MB.
 function samplePixels(frames) {
-  const pixels = [];
-  for (const frame of frames) for (let i = 0; i + 2 < frame.data.length; i += 12) pixels.push([frame.data[i], frame.data[i + 1], frame.data[i + 2]]);
+  const pixels = [], seen = new Map();
+  for (const frame of frames) for (let i = 0; i + 2 < frame.data.length; i += 12) {
+    const r = frame.data[i], g = frame.data[i + 1], b = frame.data[i + 2], key = (r << 16) | (g << 8) | b;
+    let rgb = seen.get(key);
+    if (!rgb) seen.set(key, rgb = [r, g, b]);
+    pixels.push(rgb);
+  }
   return pixels;
 }
 

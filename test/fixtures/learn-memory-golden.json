@@ -1,0 +1,1245 @@
+{
+  "look": {
+    "schema": "launchclip.look-layer.v1",
+    "videos": 3,
+    "rules": [
+      {
+        "id": "look.theme",
+        "value": "light",
+        "says": "light theme in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.blacks",
+        "value": "no true blacks",
+        "says": "no true blacks in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.darks",
+        "value": "cool",
+        "says": "darks lean cool in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.highlights",
+        "value": "warm",
+        "says": "highlights lean warm in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.corners",
+        "value": "even corners",
+        "says": "even corners in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.key",
+        "value": "even",
+        "says": "light even across the frame in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.outline",
+        "value": "none",
+        "says": "lines: none in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      },
+      {
+        "id": "look.shading",
+        "value": "flat",
+        "says": "shading: flat in 3 of 3 videos",
+        "count": 3,
+        "of": 3,
+        "rule": "rule"
+      }
+    ],
+    "ranges": {
+      "value_p1": {
+        "p10": 0.0197,
+        "p50": 0.2191,
+        "p90": 0.2197,
+        "n": 15
+      },
+      "value_p5": {
+        "p10": 0.0401,
+        "p50": 0.2428,
+        "p90": 0.2432,
+        "n": 15
+      },
+      "value_p25": {
+        "p10": 0.0782,
+        "p50": 0.3299,
+        "p90": 0.3307,
+        "n": 15
+      },
+      "value_p50": {
+        "p10": 0.1248,
+        "p50": 0.582,
+        "p90": 0.5886,
+        "n": 15
+      },
+      "value_p75": {
+        "p10": 0.1837,
+        "p50": 0.7748,
+        "p90": 0.7777,
+        "n": 15
+      },
+      "value_p95": {
+        "p10": 0.2283,
+        "p50": 0.8265,
+        "p90": 0.8276,
+        "n": 15
+      },
+      "value_p99": {
+        "p10": 0.2431,
+        "p50": 0.8449,
+        "p90": 0.8462,
+        "n": 15
+      },
+      "value_peak": {
+        "p10": 0.252,
+        "p50": 0.8562,
+        "p90": 0.8576,
+        "n": 15
+      },
+      "value_mean": {
+        "p10": 0.131,
+        "p50": 0.5339,
+        "p90": 0.538,
+        "n": 15
+      },
+      "value_spread": {
+        "p10": 0.0613,
+        "p50": 0.2194,
+        "p90": 0.2216,
+        "n": 15
+      },
+      "saturation_p50": {
+        "p10": 0.764,
+        "p50": 0.7674,
+        "p90": 0.7687,
+        "n": 15
+      },
+      "saturation_p90": {
+        "p10": 0.8422,
+        "p50": 0.8441,
+        "p90": 1,
+        "n": 15
+      },
+      "colourfulness": {
+        "p10": 40.6333,
+        "p50": 152.3841,
+        "p90": 155.376,
+        "n": 15
+      },
+      "local_contrast": {
+        "p10": 0.032,
+        "p50": 0.0808,
+        "p90": 0.0819,
+        "n": 15
+      },
+      "vignette": {
+        "p10": 1.2627,
+        "p50": 1.6851,
+        "p90": 2.0252,
+        "n": 15
+      },
+      "ink_fraction": {
+        "p10": 0.0891,
+        "p50": 0.1301,
+        "p90": 0.1568,
+        "n": 15
+      },
+      "key_strength": {
+        "p10": 0.0971,
+        "p50": 0.2762,
+        "p90": 0.4041,
+        "n": 11
+      },
+      "outline_presence": {
+        "p10": 0.095,
+        "p50": 0.099,
+        "p90": 0.1062,
+        "n": 3
+      },
+      "shading_cel": {
+        "p10": 0.017,
+        "p50": 0.017,
+        "p90": 0.021,
+        "n": 3
+      },
+      "shading_gradient": {
+        "p10": 0.0826,
+        "p50": 0.089,
+        "p90": 0.113,
+        "n": 3
+      },
+      "shading_flat": {
+        "p10": 0.887,
+        "p50": 0.911,
+        "p90": 0.9174,
+        "n": 3
+      },
+      "grain_amount": {
+        "p10": 6.4,
+        "p50": 6.44,
+        "p90": 6.456,
+        "n": 3
+      }
+    },
+    "unreliable": [
+      "drawing.grain",
+      "look.light_class.golden",
+      "look.light_class.interior",
+      "look.local_contrast"
+    ],
+    "notes": [
+      "light classes by value: night under non-ink median Y' 0.22; 0 blank or fade frames excluded; golden hour and interior are not told apart",
+      "thin: 3 videos; a rule needs about 20 to be told from a habit",
+      "no calibration report given: only measures with no clip are marked unreliable",
+      "no base look given: no grade fitted (the cube takes a base render's look to the set's)"
+    ],
+    "light_classes": {
+      "method": "value",
+      "night_below": 0.22,
+      "excluded_frames": 0,
+      "unreliable": [
+        "golden",
+        "interior"
+      ]
+    },
+    "classes": {
+      "all": {
+        "frames": 15,
+        "videos": 3,
+        "ranges": {
+          "value_p1": {
+            "p10": 0.0197,
+            "p50": 0.2191,
+            "p90": 0.2197,
+            "n": 15
+          },
+          "value_p5": {
+            "p10": 0.0401,
+            "p50": 0.2428,
+            "p90": 0.2432,
+            "n": 15
+          },
+          "value_p25": {
+            "p10": 0.0782,
+            "p50": 0.3299,
+            "p90": 0.3307,
+            "n": 15
+          },
+          "value_p50": {
+            "p10": 0.1248,
+            "p50": 0.582,
+            "p90": 0.5886,
+            "n": 15
+          },
+          "value_p75": {
+            "p10": 0.1837,
+            "p50": 0.7748,
+            "p90": 0.7777,
+            "n": 15
+          },
+          "value_p95": {
+            "p10": 0.2283,
+            "p50": 0.8265,
+            "p90": 0.8276,
+            "n": 15
+          },
+          "value_p99": {
+            "p10": 0.2431,
+            "p50": 0.8449,
+            "p90": 0.8462,
+            "n": 15
+          },
+          "value_peak": {
+            "p10": 0.252,
+            "p50": 0.8562,
+            "p90": 0.8576,
+            "n": 15
+          },
+          "value_mean": {
+            "p10": 0.131,
+            "p50": 0.5339,
+            "p90": 0.538,
+            "n": 15
+          },
+          "value_spread": {
+            "p10": 0.0613,
+            "p50": 0.2194,
+            "p90": 0.2216,
+            "n": 15
+          },
+          "saturation_p50": {
+            "p10": 0.764,
+            "p50": 0.7674,
+            "p90": 0.7687,
+            "n": 15
+          },
+          "saturation_p90": {
+            "p10": 0.8422,
+            "p50": 0.8441,
+            "p90": 1,
+            "n": 15
+          },
+          "colourfulness": {
+            "p10": 40.6333,
+            "p50": 152.3841,
+            "p90": 155.376,
+            "n": 15
+          },
+          "local_contrast": {
+            "p10": 0.032,
+            "p50": 0.0808,
+            "p90": 0.0819,
+            "n": 15
+          },
+          "vignette": {
+            "p10": 1.2627,
+            "p50": 1.6851,
+            "p90": 2.0252,
+            "n": 15
+          },
+          "ink_fraction": {
+            "p10": 0.0891,
+            "p50": 0.1301,
+            "p90": 0.1568,
+            "n": 15
+          },
+          "key_strength": {
+            "p10": 0.0971,
+            "p50": 0.2762,
+            "p90": 0.4041,
+            "n": 11
+          },
+          "outline_presence": {
+            "p10": 0.095,
+            "p50": 0.099,
+            "p90": 0.1062,
+            "n": 3
+          },
+          "shading_cel": {
+            "p10": 0.017,
+            "p50": 0.017,
+            "p90": 0.021,
+            "n": 3
+          },
+          "shading_gradient": {
+            "p10": 0.0826,
+            "p50": 0.089,
+            "p90": 0.113,
+            "n": 3
+          },
+          "shading_flat": {
+            "p10": 0.887,
+            "p50": 0.911,
+            "p90": 0.9174,
+            "n": 3
+          },
+          "grain_amount": {
+            "p10": 6.4,
+            "p50": 6.44,
+            "p90": 6.456,
+            "n": 3
+          }
+        },
+        "rules": [
+          {
+            "id": "look.theme",
+            "value": "light",
+            "says": "light theme in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.blacks",
+            "value": "no true blacks",
+            "says": "no true blacks in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.darks",
+            "value": "cool",
+            "says": "darks lean cool in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.highlights",
+            "value": "warm",
+            "says": "highlights lean warm in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.corners",
+            "value": "even corners",
+            "says": "even corners in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.key",
+            "value": "even",
+            "says": "light even across the frame in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.outline",
+            "value": "none",
+            "says": "lines: none in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.shading",
+            "value": "flat",
+            "says": "shading: flat in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          }
+        ],
+        "palette": [
+          {
+            "hex": "#111721",
+            "weight": 0.1682
+          },
+          {
+            "hex": "#533ec0",
+            "weight": 0.1528
+          },
+          {
+            "hex": "#f0d23c",
+            "weight": 0.12
+          },
+          {
+            "hex": "#28c85a",
+            "weight": 0.1179
+          },
+          {
+            "hex": "#3250dc",
+            "weight": 0.1163
+          },
+          {
+            "hex": "#c8c8c8",
+            "weight": 0.1135
+          },
+          {
+            "hex": "#2e2618",
+            "weight": 0.1084
+          },
+          {
+            "hex": "#e63c28",
+            "weight": 0.107
+          }
+        ],
+        "hues": [
+          {
+            "hue": 0,
+            "share": 0.1692,
+            "lit": "#ef3d27"
+          },
+          {
+            "hue": 30,
+            "share": 0.191,
+            "lit": "#f9d23b"
+          },
+          {
+            "hue": 60,
+            "share": 0.0186,
+            "lit": "#394110"
+          },
+          {
+            "hue": 90,
+            "share": 0.0102,
+            "lit": "#273f1d"
+          },
+          {
+            "hue": 120,
+            "share": 0.1834,
+            "lit": "#28d15a"
+          },
+          {
+            "hue": 150,
+            "share": 0.0139,
+            "lit": "#0c3c25"
+          },
+          {
+            "hue": 180,
+            "share": 0.0083,
+            "lit": "#27373e"
+          },
+          {
+            "hue": 210,
+            "share": 0.1911,
+            "lit": "#3250e5"
+          },
+          {
+            "hue": 240,
+            "share": 0.0347,
+            "lit": "#1a1542"
+          },
+          {
+            "hue": 270,
+            "share": 0.1455,
+            "lit": "#7927aa"
+          },
+          {
+            "hue": 300,
+            "share": 0.0084,
+            "lit": "#3c2637"
+          },
+          {
+            "hue": 330,
+            "share": 0.0256,
+            "lit": "#e32f33"
+          }
+        ],
+        "outline": {
+          "color": null
+        },
+        "key": {
+          "angle": 247.3,
+          "strength": 0.0542,
+          "side": "even"
+        },
+        "black_point": "#521475",
+        "white_point": "#cab536",
+        "channels": {
+          "r": [
+            0.0006,
+            0.0424,
+            0.1644,
+            0.253,
+            0.8335,
+            0.9567,
+            0.9904
+          ],
+          "g": [
+            0.0016,
+            0.041,
+            0.1735,
+            0.2728,
+            0.7775,
+            0.8408,
+            0.8732
+          ],
+          "b": [
+            0.002,
+            0.045,
+            0.1675,
+            0.2763,
+            0.6824,
+            0.8743,
+            0.9119
+          ],
+          "pixels": 200985
+        }
+      },
+      "day": {
+        "frames": 11,
+        "videos": 3,
+        "ranges": {
+          "value_p1": {
+            "p10": 0.2187,
+            "p50": 0.2192,
+            "p90": 0.2197,
+            "n": 11
+          },
+          "value_p5": {
+            "p10": 0.2424,
+            "p50": 0.2429,
+            "p90": 0.2432,
+            "n": 11
+          },
+          "value_p25": {
+            "p10": 0.3292,
+            "p50": 0.3301,
+            "p90": 0.3308,
+            "n": 11
+          },
+          "value_p50": {
+            "p10": 0.5783,
+            "p50": 0.5842,
+            "p90": 0.5893,
+            "n": 11
+          },
+          "value_p75": {
+            "p10": 0.774,
+            "p50": 0.776,
+            "p90": 0.7778,
+            "n": 11
+          },
+          "value_p95": {
+            "p10": 0.8261,
+            "p50": 0.8273,
+            "p90": 0.8276,
+            "n": 11
+          },
+          "value_p99": {
+            "p10": 0.8448,
+            "p50": 0.8454,
+            "p90": 0.8462,
+            "n": 11
+          },
+          "value_peak": {
+            "p10": 0.856,
+            "p50": 0.8571,
+            "p90": 0.8577,
+            "n": 11
+          },
+          "value_mean": {
+            "p10": 0.5311,
+            "p50": 0.5342,
+            "p90": 0.538,
+            "n": 11
+          },
+          "value_spread": {
+            "p10": 0.2193,
+            "p50": 0.2197,
+            "p90": 0.2219,
+            "n": 11
+          },
+          "saturation_p50": {
+            "p10": 0.7635,
+            "p50": 0.7677,
+            "p90": 0.7686,
+            "n": 11
+          },
+          "saturation_p90": {
+            "p10": 0.842,
+            "p50": 0.8435,
+            "p90": 0.8443,
+            "n": 11
+          },
+          "colourfulness": {
+            "p10": 152.0627,
+            "p50": 154.0561,
+            "p90": 155.4219,
+            "n": 11
+          },
+          "local_contrast": {
+            "p10": 0.0807,
+            "p50": 0.0812,
+            "p90": 0.082,
+            "n": 11
+          },
+          "vignette": {
+            "p10": 1.2641,
+            "p50": 1.6805,
+            "p90": 1.8225,
+            "n": 11
+          },
+          "ink_fraction": {
+            "p10": 0.13,
+            "p50": 0.1465,
+            "p90": 0.1568,
+            "n": 11
+          },
+          "key_strength": {
+            "p10": 0.0971,
+            "p50": 0.2762,
+            "p90": 0.4041,
+            "n": 11
+          },
+          "outline_presence": {
+            "p10": 0.1036,
+            "p50": 0.106,
+            "p90": 0.1156,
+            "n": 3
+          },
+          "shading_cel": {
+            "p10": 0.011,
+            "p50": 0.015,
+            "p90": 0.0174,
+            "n": 3
+          },
+          "shading_gradient": {
+            "p10": 0.0398,
+            "p50": 0.047,
+            "p90": 0.0638,
+            "n": 3
+          },
+          "shading_flat": {
+            "p10": 0.9362,
+            "p50": 0.953,
+            "p90": 0.9602,
+            "n": 3
+          },
+          "grain_amount": {
+            "p10": 6.354,
+            "p50": 6.37,
+            "p90": 6.378,
+            "n": 3
+          }
+        },
+        "rules": [
+          {
+            "id": "look.theme",
+            "value": "light",
+            "says": "light theme in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.blacks",
+            "value": "no true blacks",
+            "says": "no true blacks in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.darks",
+            "value": "cool",
+            "says": "darks lean cool in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.highlights",
+            "value": "warm",
+            "says": "highlights lean warm in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.corners",
+            "value": "even corners",
+            "says": "even corners in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.key",
+            "value": "even",
+            "says": "light even across the frame in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.outline",
+            "value": "none",
+            "says": "lines: none in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.shading",
+            "value": "flat",
+            "says": "shading: flat in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          }
+        ],
+        "palette": [
+          {
+            "hex": "#f0d23c",
+            "weight": 0.1625
+          },
+          {
+            "hex": "#3250dc",
+            "weight": 0.1616
+          },
+          {
+            "hex": "#28c85a",
+            "weight": 0.1595
+          },
+          {
+            "hex": "#c8c8c8",
+            "weight": 0.1537
+          },
+          {
+            "hex": "#e63c28",
+            "weight": 0.1448
+          },
+          {
+            "hex": "#7828a0",
+            "weight": 0.1413
+          },
+          {
+            "hex": "#171413",
+            "weight": 0.0764
+          }
+        ],
+        "hues": [
+          {
+            "hue": 0,
+            "share": 0.1804,
+            "lit": "#f03d27"
+          },
+          {
+            "hue": 30,
+            "share": 0.211,
+            "lit": "#fad23b"
+          },
+          {
+            "hue": 60,
+            "share": 0,
+            "lit": "#e1e13d"
+          },
+          {
+            "hue": 90,
+            "share": 0,
+            "lit": null
+          },
+          {
+            "hue": 120,
+            "share": 0.2086,
+            "lit": "#28d25a"
+          },
+          {
+            "hue": 150,
+            "share": 0,
+            "lit": null
+          },
+          {
+            "hue": 180,
+            "share": 0,
+            "lit": null
+          },
+          {
+            "hue": 210,
+            "share": 0.2099,
+            "lit": "#3250e6"
+          },
+          {
+            "hue": 240,
+            "share": 0.0043,
+            "lit": "#6c33ae"
+          },
+          {
+            "hue": 270,
+            "share": 0.1774,
+            "lit": "#7927aa"
+          },
+          {
+            "hue": 300,
+            "share": 0,
+            "lit": null
+          },
+          {
+            "hue": 330,
+            "share": 0.0084,
+            "lit": "#f13034"
+          }
+        ],
+        "outline": {
+          "color": null
+        },
+        "key": {
+          "angle": 247.3,
+          "strength": 0.0739,
+          "side": "even"
+        },
+        "black_point": "#6f1b9d",
+        "white_point": "#fae03f",
+        "channels": {
+          "r": [
+            0.1046,
+            0.132,
+            0.2021,
+            0.5311,
+            0.8933,
+            0.9663,
+            0.9931
+          ],
+          "g": [
+            0.1057,
+            0.1363,
+            0.2501,
+            0.7309,
+            0.7995,
+            0.849,
+            0.8757
+          ],
+          "b": [
+            0.1056,
+            0.1355,
+            0.2378,
+            0.4072,
+            0.79,
+            0.8876,
+            0.9145
+          ],
+          "pixels": 144965
+        }
+      },
+      "night": {
+        "frames": 4,
+        "videos": 3,
+        "ranges": {
+          "value_p1": {
+            "p10": 0.0167,
+            "p50": 0.0199,
+            "p90": 0.0213,
+            "n": 4
+          },
+          "value_p5": {
+            "p10": 0.0395,
+            "p50": 0.0402,
+            "p90": 0.0404,
+            "n": 4
+          },
+          "value_p25": {
+            "p10": 0.0769,
+            "p50": 0.0782,
+            "p90": 0.0784,
+            "n": 4
+          },
+          "value_p50": {
+            "p10": 0.1231,
+            "p50": 0.1249,
+            "p90": 0.1251,
+            "n": 4
+          },
+          "value_p75": {
+            "p10": 0.1834,
+            "p50": 0.1837,
+            "p90": 0.1841,
+            "n": 4
+          },
+          "value_p95": {
+            "p10": 0.2279,
+            "p50": 0.2284,
+            "p90": 0.2288,
+            "n": 4
+          },
+          "value_p99": {
+            "p10": 0.2429,
+            "p50": 0.2431,
+            "p90": 0.2432,
+            "n": 4
+          },
+          "value_peak": {
+            "p10": 0.2518,
+            "p50": 0.252,
+            "p90": 0.252,
+            "n": 4
+          },
+          "value_mean": {
+            "p10": 0.1301,
+            "p50": 0.131,
+            "p90": 0.1311,
+            "n": 4
+          },
+          "value_spread": {
+            "p10": 0.0611,
+            "p50": 0.0614,
+            "p90": 0.062,
+            "n": 4
+          },
+          "saturation_p50": {
+            "p10": 0.7651,
+            "p50": 0.7667,
+            "p90": 0.7706,
+            "n": 4
+          },
+          "saturation_p90": {
+            "p10": 1,
+            "p50": 1,
+            "p90": 1,
+            "n": 4
+          },
+          "colourfulness": {
+            "p10": 40.3899,
+            "p50": 40.6333,
+            "p90": 40.7977,
+            "n": 4
+          },
+          "local_contrast": {
+            "p10": 0.0318,
+            "p50": 0.032,
+            "p90": 0.0322,
+            "n": 4
+          },
+          "vignette": {
+            "p10": 1.1825,
+            "p50": 2.0214,
+            "p90": 2.0578,
+            "n": 4
+          },
+          "ink_fraction": {
+            "p10": 0.0856,
+            "p50": 0.0891,
+            "p90": 0.0901,
+            "n": 4
+          },
+          "outline_presence": {
+            "p10": 0.0414,
+            "p50": 0.043,
+            "p90": 0.0654,
+            "n": 3
+          },
+          "shading_cel": {
+            "p10": 0.0314,
+            "p50": 0.041,
+            "p90": 0.0418,
+            "n": 3
+          },
+          "shading_gradient": {
+            "p10": 0.1292,
+            "p50": 0.13,
+            "p90": 0.1852,
+            "n": 3
+          },
+          "shading_flat": {
+            "p10": 0.8148,
+            "p50": 0.87,
+            "p90": 0.8708,
+            "n": 3
+          },
+          "grain_amount": {
+            "p10": 6.492,
+            "p50": 6.54,
+            "p90": 6.572,
+            "n": 3
+          }
+        },
+        "rules": [
+          {
+            "id": "look.theme",
+            "value": "dark",
+            "says": "dark theme in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.blacks",
+            "value": "true blacks",
+            "says": "true blacks in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.darks",
+            "value": "cool",
+            "says": "darks lean cool in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.highlights",
+            "value": "warm",
+            "says": "highlights lean warm in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.corners",
+            "value": "even corners",
+            "says": "even corners in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.key",
+            "value": "even",
+            "says": "light even across the frame in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.outline",
+            "value": "none",
+            "says": "lines: none in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          },
+          {
+            "id": "look.shading",
+            "value": "flat",
+            "says": "shading: flat in 3 of 3 videos",
+            "count": 3,
+            "of": 3,
+            "rule": "rule"
+          }
+        ],
+        "palette": [
+          {
+            "hex": "#0e1436",
+            "weight": 0.2593
+          },
+          {
+            "hex": "#0b3315",
+            "weight": 0.1576
+          },
+          {
+            "hex": "#333232",
+            "weight": 0.1558
+          },
+          {
+            "hex": "#3c350f",
+            "weight": 0.152
+          },
+          {
+            "hex": "#3b1108",
+            "weight": 0.116
+          },
+          {
+            "hex": "#080707",
+            "weight": 0.0743
+          },
+          {
+            "hex": "#2f0716",
+            "weight": 0.0484
+          },
+          {
+            "hex": "#1c0a2c",
+            "weight": 0.0365
+          }
+        ],
+        "hues": [
+          {
+            "hue": 0,
+            "share": 0.1402,
+            "lit": "#45180b"
+          },
+          {
+            "hue": 30,
+            "share": 0.1395,
+            "lit": "#47370c"
+          },
+          {
+            "hue": 60,
+            "share": 0.0666,
+            "lit": "#394110"
+          },
+          {
+            "hue": 90,
+            "share": 0.0367,
+            "lit": "#273f1d"
+          },
+          {
+            "hue": 120,
+            "share": 0.1185,
+            "lit": "#0a3e1a"
+          },
+          {
+            "hue": 150,
+            "share": 0.0497,
+            "lit": "#0c3c25"
+          },
+          {
+            "hue": 180,
+            "share": 0.0298,
+            "lit": "#27373e"
+          },
+          {
+            "hue": 210,
+            "share": 0.1425,
+            "lit": "#0a1942"
+          },
+          {
+            "hue": 240,
+            "share": 0.1133,
+            "lit": "#170e3f"
+          },
+          {
+            "hue": 270,
+            "share": 0.0631,
+            "lit": "#2c1436"
+          },
+          {
+            "hue": 300,
+            "share": 0.0301,
+            "lit": "#3c2637"
+          },
+          {
+            "hue": 330,
+            "share": 0.0701,
+            "lit": "#430814"
+          }
+        ],
+        "outline": {
+          "color": null
+        },
+        "key": {
+          "angle": 0,
+          "strength": 0,
+          "side": "even"
+        },
+        "black_point": "#020007",
+        "white_point": "#44411b",
+        "channels": {
+          "r": [
+            0,
+            0.0017,
+            0.0637,
+            0.1501,
+            0.216,
+            0.2708,
+            0.2873
+          ],
+          "g": [
+            0,
+            0.0057,
+            0.0575,
+            0.1343,
+            0.1988,
+            0.2465,
+            0.2575
+          ],
+          "b": [
+            0,
+            0.0069,
+            0.0613,
+            0.1226,
+            0.1902,
+            0.2481,
+            0.2681
+          ],
+          "pixels": 56020
+        }
+      }
+    }
+  },
+  "palette": {
+    "saturation": 0.12725896520017926,
+    "saturation_p90": 0.2151517621296759,
+    "contrast": 0.6746429412456771,
+    "lightness": 0.500936293265284
+  }
+}
