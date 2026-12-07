@@ -68,7 +68,7 @@ export function castUsage(story, direction = null) {
     if (!CAST_MODULES.includes(scene?.module)) continue;
     const params = scene.params ?? {};
     const seated = SEATED_SETS.includes(params.set);
-    const actors = scene.module === "cast-scene" ? (Array.isArray(params.cast) ? params.cast : []) : [{ ...params, id: params.character }];
+    const actors = scene.module === "character-cameo" ? [{ ...params, id: params.character }] : (Array.isArray(params.cast) ? params.cast : []);
     for (const actor of actors) {
       note(actor?.id, actor?.pose ?? (seated ? "sit" : "stand"), actor?.expression ?? "neutral");
       for (const cue of Array.isArray(actor?.cues) ? actor.cues : []) note(actor.id, cue?.pose, cue?.expression);
