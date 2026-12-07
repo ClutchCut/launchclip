@@ -21,6 +21,8 @@ import { learnSound } from "./sound.js";
 
 export const LAYERS = Object.freeze(["script", "look", "motion", "sound"]);
 export const LOOK_TARGETS_SCHEMA = "launchclip.look-targets.v1";
+// A construction class (motion layer) → the cadence profile format it is checked as.
+const PROFILE_FORMAT = Object.freeze({ drawn: "motion", "3d": "motion", footage: "footage-led", screen: "demo-led" });
 
 // What of the reference draft (src/style_reference.js) rests on each calibrated measure: dropped from the template when it is unreliable.
 export const UNRELIABLE_DROPS = Object.freeze({
@@ -104,7 +106,7 @@ export function templatePack(draft, layers, unreliable, { id } = {}) {
  * path, transcript?, breakdown?}]}. options: {only, calibration (a `style
  * calibrate` report; run once here when left out), base (a look-layer section
  * of renders the grade starts from), out (the template folder the grade cubes
- * are written to), rights, format, language}. adapters: {calibrate(),
+ * are written to), rights, language}. adapters: {calibrate(),
  * script, look, sound (each layer's adapters), motion (measureMotion's),
  * reference (analyzeReference's)}.
  */
@@ -123,7 +125,7 @@ export async function learnStyle(set, options = {}, adapters = {}) {
   if (!options.only) {
     const references = [];
     for (const video of resolved.videos) references.push(await analyzeReference(video.path, {}, { motion: motionPass, transitions: transitionPass, ...adapters.reference }));
-    draft = { ...draftStyleFromReferences(options.id ?? "learned", references, { ...(options.format ? { format: options.format } : {}), ...(options.rights ? { rights: options.rights } : {}) }), references };
+    draft = { ...draftStyleFromReferences(options.id ?? "learned", references, options.rights ? { rights: options.rights } : {}), references };
   }
   let records = null;
   if (want("motion") || want("sound")) {
@@ -131,6 +133,9 @@ export async function learnStyle(set, options = {}, adapters = {}) {
     for (const video of resolved.videos) records.push(await measureMotion(video.path, { id: video.id }, { ...adapters.motion, motion: motionPass, transitions: transitionPass }));
     const base = typeof draft?.pack.motion?.grammar === "string" ? draft.pack.motion.grammar : draft?.pack.motion?.grammar?.base;
     if (want("motion")) layers.motion = learnMotionFromRecords(records, { calibration, ...(base ? { base } : {}) });
+    // The cadence profile's format is how the set is built (§4.6), when that is sure.
+    const built = layers.motion?.construction;
+    if (draft?.pack.profile && built?.reliable && PROFILE_FORMAT[built.class]) draft.pack.profile.format = PROFILE_FORMAT[built.class];
   }
   // The sound layer reads the motion layer's cuts as its sections.
   if (want("sound")) layers.sound = await learnSound({ videos: resolved.videos.map((video, i) => ({ ...video, sections: sectionsOf(records[i]) })) }, { calibration }, adapters.sound);

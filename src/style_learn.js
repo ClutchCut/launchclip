@@ -65,7 +65,7 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
   await rm(staging, { recursive: true, force: true });
   await mkdir(path.join(staging, "template"), { recursive: true });
   try {
-    const learned = await learnStyle(set, { id, only, calibration, base, out: path.join(staging, "template"), rights, format }, adapters);
+    const learned = await learnStyle(set, { id, only, calibration, base, out: path.join(staging, "template"), rights }, adapters);
     const files = kitFiles(learned, { id, format, layout, rights, previous });
     if (!only) await rm(kit, { recursive: true, force: true });
     await mkdir(path.join(kit, "template"), { recursive: true });
