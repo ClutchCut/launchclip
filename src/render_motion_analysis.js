@@ -2137,8 +2137,10 @@ function pearson(a, b) {
   return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
 }
 
-// Staggers: per shot, entrances of one kind with similar sizes and
-// durations, at least three, starting at regular gaps.
+// Staggers: per shot, entrances with similar sizes and durations, at least
+// three, starting at regular gaps. Kind is not required to match: it is the
+// noisiest reading, and one misread word (a blurred scale-in read as a
+// draw-on) would break the chain; the sequence takes its members' commonest kind.
 function staggerSequences(entrances, shots, fps, E) {
   const S = E.stagger, sequences = [];
   const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance * Math.max(a, b);
@@ -2147,7 +2149,7 @@ function staggerSequences(entrances, shots, fps, E) {
     while (remaining.length) {
       const [head] = remaining;
       // The entrances like the first, taken in order while each gap stays near the first gap.
-      const like = remaining.filter((event) => event === head || (event.kind === head.kind && near(event.area, head.area, S.size) && near(event.seconds, head.seconds, S.duration)));
+      const like = remaining.filter((event) => event === head || (near(event.area, head.area, S.size) && near(event.seconds, head.seconds, S.duration)));
       const chain = like.slice(0, 2);
       for (const event of like.slice(2)) if (Math.abs(event.onset - chain.at(-1).onset - (chain[1].onset - head.onset)) <= S.regularity * (chain[1].onset - head.onset)) chain.push(event); else break;
       const gaps = differences(chain.map((event) => event.onset));
@@ -2155,8 +2157,8 @@ function staggerSequences(entrances, shots, fps, E) {
       const std = Math.sqrt(gaps.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, gaps.length));
       if (chain.length < S.min || mean <= 0 || std > S.regularity * mean) { remaining = remaining.slice(1); continue; }
       remaining = remaining.filter((event) => !chain.includes(event));
-      const eases = chain.map((event) => event.ease);
-      sequences.push({ at: chain[0].at, count: chain.length, interval: round(mean / fps, 3), item_seconds: round(median(chain.map((event) => event.seconds)), 3), kind: head.kind,
+      const eases = chain.map((event) => event.ease), kinds = chain.map((event) => event.kind);
+      sequences.push({ at: chain[0].at, count: chain.length, interval: round(mean / fps, 3), item_seconds: round(median(chain.map((event) => event.seconds)), 3), kind: kinds.sort((a, b) => kinds.filter((v) => v === b).length - kinds.filter((v) => v === a).length)[0],
         ease: eases.sort((a, b) => eases.filter((v) => v === b).length - eases.filter((v) => v === a).length)[0] });
     }
   }

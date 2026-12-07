@@ -68,36 +68,39 @@ function mulberry32(seed) {
 }
 
 /**
- * k-means over RGB pixels ([r, g, b] triples, 0–255). Deterministic
- * (k-means++ seeding from a fixed PRNG). → [{hex, weight, rgb}] sorted by weight.
+ * k-means over RGB pixels ([r, g, b] triples, 0–255, or a Uint32Array of
+ * packed 0xRRGGBB, which keeps millions of pixels off the JS heap).
+ * Deterministic (k-means++ seeding from a fixed PRNG). → [{hex, weight, rgb}]
+ * sorted by weight.
  */
 export function kmeansColors(pixels, { k = 8, iterations = 14, seed = 7 } = {}) {
-  const n = pixels.length;
+  const keys = packPixels(pixels), n = keys.length;
   if (!n) return [];
   const random = mulberry32(seed);
   const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-  const centers = [pixels[Math.floor(random() * n)].slice()];
+  const centers = [unpackPixel(keys[Math.floor(random() * n)])];
   const nearest = new Float64Array(n).fill(Infinity);
   while (centers.length < Math.min(k, n)) {
     let total = 0;
-    const last = centers.at(-1);
-    for (let i = 0; i < n; i += 1) { nearest[i] = Math.min(nearest[i], dist2(pixels[i], last)); total += nearest[i]; }
+    const [r, g, b] = centers.at(-1);
+    for (let i = 0; i < n; i += 1) { const p = keys[i]; nearest[i] = Math.min(nearest[i], ((p >> 16) - r) ** 2 + (((p >> 8) & 255) - g) ** 2 + ((p & 255) - b) ** 2); total += nearest[i]; }
     if (total === 0) break;
     let pick = random() * total;
     let index = 0;
     for (; index < n - 1; index += 1) { pick -= nearest[index]; if (pick <= 0) break; }
-    centers.push(pixels[index].slice());
+    centers.push(unpackPixel(keys[index]));
   }
   // Iterate over distinct colours with their counts: a colour's pixels always share a cluster, and integer sums are exact in any order.
-  const { colors, weights } = distinct(pixels);
+  const { colors, weights } = distinct(keys);
   const assign = new Int32Array(colors.length);
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     const sums = centers.map(() => [0, 0, 0, 0]);
     for (let i = 0; i < colors.length; i += 1) {
+      const rgb = unpackPixel(colors[i]);
       let best = 0, bestD = Infinity;
-      for (let c = 0; c < centers.length; c += 1) { const d = dist2(colors[i], centers[c]); if (d < bestD) { bestD = d; best = c; } }
+      for (let c = 0; c < centers.length; c += 1) { const d = dist2(rgb, centers[c]); if (d < bestD) { bestD = d; best = c; } }
       assign[i] = best;
-      const s = sums[best], w = weights[i]; s[0] += colors[i][0] * w; s[1] += colors[i][1] * w; s[2] += colors[i][2] * w; s[3] += w;
+      const s = sums[best], w = weights[i]; s[0] += rgb[0] * w; s[1] += rgb[1] * w; s[2] += rgb[2] * w; s[3] += w;
     }
     let moved = 0;
     sums.forEach((s, c) => {
@@ -124,18 +127,29 @@ export function kmeansColors(pixels, { k = 8, iterations = 14, seed = 7 } = {}) 
   return merged.sort((a, b) => b.count - a.count).map((entry) => ({ hex: rgbToHex(entry.rgb), weight: Math.round((entry.count / n) * 10000) / 10000, rgb: entry.rgb.map(Math.round) }));
 }
 
-// Distinct [r, g, b] (integers 0–255) of pixels, first-seen order, with how many pixels have each.
-function distinct(pixels) {
-  const index = new Map(), colors = [], weights = [];
-  for (const rgb of pixels) {
-    const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], at = index.get(key);
-    if (at === undefined) { index.set(key, colors.length); colors.push(rgb); weights.push(1); } else weights[at] += 1;
-  }
-  return { colors, weights };
+// Distinct packed colours (ascending) of pixels, with how many pixels have each; typed arrays, so millions of colours stay off the JS heap.
+function distinct(keys) {
+  const sorted = Uint32Array.from(keys).sort();
+  const colors = new Uint32Array(sorted.length), weights = new Uint32Array(sorted.length);
+  let m = -1;
+  for (let i = 0; i < sorted.length; i += 1) if (m >= 0 && colors[m] === sorted[i]) weights[m] += 1; else { m += 1; colors[m] = sorted[i]; weights[m] = 1; }
+  return { colors: colors.subarray(0, m + 1), weights: weights.subarray(0, m + 1) };
+}
+
+const packPixels = (pixels) => (pixels instanceof Uint32Array ? pixels : Uint32Array.from(pixels, (rgb) => (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]));
+const unpackPixel = (key) => [key >> 16, (key >> 8) & 255, key & 255];
+// Uint32Array filter that stays off the JS heap (TypedArray#filter gathers the kept values in a JS list first).
+function keepKeys(keys, keep) {
+  let n = 0;
+  for (let i = 0; i < keys.length; i += 1) if (keep(keys[i])) n += 1;
+  const out = new Uint32Array(n);
+  for (let i = 0, o = 0; i < keys.length; i += 1) if (keep(keys[i])) out[o++] = keys[i];
+  return out;
 }
 
 // A test of a colour, run once per distinct colour (the palette filters convert to hex, slow over millions of pixels).
-const perColor = (test) => { const seen = new Map(); return (rgb) => { const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]; let v = seen.get(key); if (v === undefined) seen.set(key, v = test(rgb)); return v; }; };
+// The cache is one byte a possible colour (16 MB, off the JS heap): 0 untested, 1 false, 2 true.
+const perColor = (test) => { const seen = new Uint8Array(1 << 24); return (key) => { if (!seen[key]) seen[key] = test(unpackPixel(key)) ? 2 : 1; return seen[key] === 2; }; };
 
 /**
  * Palette clusters in two passes: the dominant colour first, then k-means over
@@ -144,19 +158,20 @@ const perColor = (test) => { const seen = new Map(); return (rgb) => { const key
  * all pixels.
  */
 export function paletteClusters(pixels, { k = 8 } = {}) {
-  const first = kmeansColors(pixels, { k });
+  const keys = packPixels(pixels);
+  const first = kmeansColors(keys, { k });
   if (!first.length) return [];
   const dominant = first[0];
-  const rest = pixels.filter(perColor((rgb) => colorDistance(rgbToHex(rgb), dominant.hex) > 0.08));
+  const rest = keepKeys(keys, perColor((rgb) => colorDistance(rgbToHex(rgb), dominant.hex) > 0.08));
   if (rest.length < 16) return first;
-  const share = rest.length / pixels.length;
+  const share = rest.length / keys.length;
   const second = kmeansColors(rest, { k, seed: 11 }).map((entry) => ({ ...entry, weight: Math.round(entry.weight * share * 10000) / 10000 }));
   // Third pass over saturated pixels only: accent hues that cover a sliver of
   // the frame (a green tick, a red badge) still get a cluster.
-  const vividPixels = rest.filter(perColor((rgb) => { const { s, l } = hexToHsl(rgbToHex(rgb)); return s > 0.35 && l > 0.2 && l < 0.85; }));
+  const vividPixels = keepKeys(rest, perColor((rgb) => { const { s, l } = hexToHsl(rgbToHex(rgb)); return s > 0.35 && l > 0.2 && l < 0.85; }));
   const out = [{ ...dominant, weight: Math.round((1 - share) * 10000) / 10000 }, ...second];
   if (vividPixels.length >= 16) {
-    const vividShare = vividPixels.length / pixels.length;
+    const vividShare = vividPixels.length / keys.length;
     for (const entry of kmeansColors(vividPixels, { k: 6, seed: 23 })) {
       if (out.some((other) => colorDistance(other.hex, entry.hex) < 0.06)) continue;
       out.push({ ...entry, weight: Math.round(entry.weight * vividShare * 10000) / 10000 });

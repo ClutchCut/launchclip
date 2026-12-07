@@ -496,15 +496,11 @@ export async function learnLook(set, options = {}, adapters = {}) {
 }
 
 // Every 4th pixel of frames, for the palette (k-means over all would be slow at 960 px).
-// One shared [r, g, b] per colour: k-means only reads them, and 12M fresh arrays a class took ~700 MB.
+// Packed 0xRRGGBB in a Uint32Array, off the JS heap: as an array of 12M references a class held ~400 MB of heap at its peak.
 function samplePixels(frames) {
-  const pixels = [], seen = new Map();
-  for (const frame of frames) for (let i = 0; i + 2 < frame.data.length; i += 12) {
-    const r = frame.data[i], g = frame.data[i + 1], b = frame.data[i + 2], key = (r << 16) | (g << 8) | b;
-    let rgb = seen.get(key);
-    if (!rgb) seen.set(key, rgb = [r, g, b]);
-    pixels.push(rgb);
-  }
+  const pixels = new Uint32Array(frames.reduce((sum, frame) => sum + Math.max(0, Math.ceil((frame.data.length - 2) / 12)), 0));
+  let n = 0;
+  for (const frame of frames) for (let i = 0; i + 2 < frame.data.length; i += 12) pixels[n++] = (frame.data[i] << 16) | (frame.data[i + 1] << 8) | frame.data[i + 2];
   return pixels;
 }
 

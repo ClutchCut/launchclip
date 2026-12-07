@@ -537,7 +537,8 @@ export function drawingTraits(numbers) {
   else {
     const presence = pen.boundary + lines.steps ? pen.boundary / (pen.boundary + lines.steps) : 0;
     const share = ridges / crossings;
-    const widths = [...pen.widths].sort((a, b) => a - b);
+    // Typed copies sort off the JS heap: a comparator sort over a set's millions of widths boxes each one (~400 MB at 4 videos).
+    const widths = Float64Array.from(pen.widths).sort();
     const label = presence >= 0.6 ? "outlined" : share >= 0.7 ? "line-art" : presence >= 0.25 ? "partial" : "none";
     const has = label !== "none" && widths.length >= 20;
     traits.outline = {
@@ -558,7 +559,7 @@ export function drawingTraits(numbers) {
     unmeasured.push({ trait: "fill", reason: "no even areas to read: the frames are detail from edge to edge (footage or dense texture)" });
     unmeasured.push({ trait: "grain", reason: "no even areas to read grain in" });
   } else {
-    const residuals = [...fills.residuals].sort((a, b) => a - b);
+    const residuals = Float64Array.from(fills.residuals).sort();
     const coverage = fills.textured / fills.smooth;
     const area = fills.smooth / fills.blocks;
     // Texture in nearly every block is the frame's grain or paper, not a fill: the fills under it are read by slope alone.

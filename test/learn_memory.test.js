@@ -50,6 +50,9 @@ function near(got, want, at = "") {
   } else if (want && typeof want === "object") {
     assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), at);
     for (const key of Object.keys(want)) near(got[key], want[key], `${at}.${key}`);
+  } else if (typeof want === "number" && want !== 0) {
+    // Node 22's and 24+'s Math functions can differ in the last bit, so numbers match to 1e-12, not bit for bit.
+    assert.ok(Math.abs(got - want) <= Math.abs(want) * 1e-12, `${at}: ${got} vs ${want}`);
   } else assert.equal(got, want, at);
 }
 
@@ -59,8 +62,10 @@ test("look layer and drawing palette numbers match the golden", async () => {
   near(got, JSON.parse(readFileSync(GOLDEN, "utf8")));
 });
 
-// 10 clips of 30 s at 1080×1920, 30 fps: three moving sources cut together, a speech-like noise track, a word-timed transcript each.
-const CLIPS = 10, SECONDS = 30, HEAP_MB = 1024;
+// 2 clips of 15 s at 1080×1920, 30 fps: three moving sources cut together, a speech-like noise track, a word-timed transcript each.
+// 15 s already reads the full 30 drawing frames a clip. Larger guards overran CI's 30-minute shard (4 × 15 s took 20 minutes there).
+// Measured locally: this passes at 320 MB, and the code before the palette and drawing sorts left the JS heap fails at 384 MB.
+const CLIPS = 2, SECONDS = 15, HEAP_MB = 384;
 function makeClip(dir, i) {
   const sources = ["testsrc2", "mandelbrot", "life=mold=10:ratio=0.3:death_color=#202060:life_color=#e0c040", "rgbtestsrc", "cellauto=rule=110"];
   const part = SECONDS / 3;
