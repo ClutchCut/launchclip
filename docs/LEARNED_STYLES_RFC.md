@@ -764,6 +764,42 @@ that points to one reference page (`references/learned-styles.md`), so
 SKILL.md stays under its size limit; the page carries the owner workflow of
 §8.
 
+### 12.1 Results, topics and structures
+
+A kit learns how winners look and sound; it does not yet learn why a topic
+won, or what a person's own channel says. Six additions, on both paths:
+
+- **`style results <channel stats>`**: reads the person's own exported stats
+  (the share who stayed to watch rather than swiped, average percentage
+  viewed, and the retention curve per video; a file export first, an API with
+  the person's key later). Each drop in the curve is mapped to the sentence and
+  shot on screen at that second, from the project's word timings and
+  `qa/shots.json`, and written as fixes the next script reads. A low stayed
+  share points at the first second; an average under 100% on a loop points at
+  the ending.
+- **Best against worst**: `style learn --best <n> --worst <n>` learns from a
+  channel's top videos and its bottom ones, and keeps the measures that tell
+  them apart as the kit's rules. Today `score library video --best --worst`
+  only samples both ends.
+- **Topic checks before the script** (extending phase 10's novelty check):
+  - the topic is something the audience has seen, used or lived;
+  - it is not a story most people already know;
+  - it has not already been made in the niche (`style discover`'s library);
+  - the title opens a question rather than naming a topic.
+
+  Each check gives a reason. None blocks a topic on its own.
+- **Story over explainer**: when a topic can be told as a story with a problem,
+  a twist and the answer at the end, the planner prefers it to a "how it works"
+  walk-through, and the critic flags a video that is a story plus a separate
+  lesson.
+- **Structures**: two skeletons join the library, both as recipes that take
+  the person's own ingredients.
+  - A place or world with one strange rule. The rule is shown in the first
+    second, grows with each beat and ends on a twist.
+  - Then, now and the future.
+- **Timing**: a date-aware topic hint (holidays, seasons, known launches in
+  the brand's context) that ranks a topic higher in the weeks before its date.
+
 ## 13. Phases and PRs
 
 | Phase | Lands | Done when |
@@ -783,12 +819,12 @@ SKILL.md stays under its size limit; the page carries the owner workflow of
 | 12 | Drawn figures in a lit 3D world (§10.4) | A two-character story in a code-built town renders in both renderers within parity, with ink, lens blur and lit cards |
 | 13 | Kit builds (§10.0): kit modules, contracts and fixtures, writing them on both paths, stand-in labelling, promotion | A kit whose style no catalogue module draws gets its own module, which passes its fixture and closes to within the kit's ranges |
 | 14 | The goals' entry points: `style learn --from <link>`, `style discover <niche>`, new-format flagging, recommendations from brand context, the footage routes (generated presenter, guided filming) driven by a kit | From one link, a new video in that creator's style; from one niche, ranked kits and a recommendation for a brand |
-
 | 15 | Sharing and sound: `kit/community`, the lookup order, `style submit` and its checks; the sound library grown by synthesis recipes (§10.5) | A kit learned from our own renders passes `style submit` and loads by name from `kit/community`; one with a reference frame or a creator's name is refused |
+| 16 | Results, topics and structures (§12.1): `style results`, best against worst, topic checks, story over explainer, the one-strange-rule and then-now-future skeletons, timing hints | A retention drop in a fixture export is traced to its sentence and fixed in the next script; a known story is flagged before the script |
 
 Phases 3–6 can run side by side after phase 1. Phase 8 needs 4 and 5. Phase
 2 and the parts of phase 11 can start at any time; phase 12 can start beside
-phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 needs 7; its sound half can start at any time.
+phase 1 and is the longest. Phase 13 needs 7 and 8; phase 14 needs 13. Phase 15 needs 7; its sound half can start at any time. Phase 16 needs 10 and 14; its skeletons and timing hints can start at any time.
 
 ## 14. Open questions
 
