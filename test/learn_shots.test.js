@@ -108,3 +108,14 @@ test("a set whose shots are mostly untyped learns no shot mix", async () => {
   assert.deepEqual(out.ranges, {});
   assert.ok(out.unreliable.includes("shot_mix.medium") && out.unreliable.includes("longest_run"));
 });
+
+test("plannedShotTypes: each shot a toon world's camera lands on is a shot of its own, framed by its distance", () => {
+  const scenes = [
+    { id: "w", module: "toon-world", start: 0, end: 10, params: { cast: [{ id: "kid" }], camera: [{ at: 0, on: "kid", distance: "mid" }, { at: 2, on: "kid", distance: "close" }, { at: 5, on: "both" }, { at: 7, distance: "wide" }, { at: 12, on: "kid" }] } },
+    { id: "e", module: "end-card", start: 10, end: 12 }
+  ];
+  const shots = plannedShotTypes({ scenes });
+  assert.deepEqual(shots.map((s) => s.type), ["medium", "close", "medium", "wide", "end"]);
+  assert.deepEqual(shots.map((s) => [s.start, s.end]), [[0, 2], [2, 5], [5, 7], [7, 10], [10, 12]]);
+  assert.equal(longestRun(shots.map((s) => s.type)), 1);
+});

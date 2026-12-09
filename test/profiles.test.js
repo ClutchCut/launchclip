@@ -307,3 +307,19 @@ test("profile measure reads cuts on the beat when the reference's beat is strong
   const weak = await measureProfile(dir, { id: "beat", rights: "own" }, standIns({ cuts: [1, 2, 3.25, 5], frames, rhythm: { beat_strength: 0.1, beats } }));
   assert.equal(weak.references[0].measures.cuts_on_beat_ratio, undefined);
 });
+
+test("storyboard measures count each shot a world scene's camera lands on as a visual change", () => {
+  const story = {
+    format: { width: 1080, height: 1920, fps: 30, duration: 20 },
+    resolved: { duration: 20 },
+    scenes: [
+      { id: "world", module: "toon-world", start: 0, end: 12, params: { cast: [{ id: "kid" }], camera: [{ at: 0 }, { at: 2 }, { at: 4.1 }, { at: 6 }, { at: 6.1 }, { at: 30 }] } },
+      { id: "card", module: "kinetic-text", start: 12, end: 20, params: { words: "hi" } }
+    ]
+  };
+  const measures = storyboardMeasures(story);
+  // 2, 4.1, 6 (6.1 merges into 6; 0 is the scene's own start; 30 is past its end), then the cut at 12.
+  assert.equal(measures.visual_changes_per_min, 12);
+  assert.equal(measures.shot_seconds.count, 5);
+  assert.equal(measures.shot_seconds.p50, 2.1);
+});
