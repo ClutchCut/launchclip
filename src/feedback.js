@@ -39,6 +39,8 @@ export const FEEDBACK_FPS = STILLNESS.fps;
 // The look pass reads a 360-px short side (src/render_look_analysis.js).
 export const FEEDBACK_WIDTH = 360;
 const FEEDBACK_WORKERS = 4;
+// Frames a browser captures before its batch is saved: 3 s of video, so a browser's start-up stays a small share.
+const FEEDBACK_BATCH = 90;
 
 // Measured on three example stories (flow-camera, cinematic-transitions with
 // motion blur, kinetic-feel with camera kicks): the live page at 360 px
@@ -161,14 +163,21 @@ async function captureWindow(project, window, adapters) {
     for (const i of need) missing.push({ i, folder });
     scenes.push({ id: span.id, start: span.start, end: span.end, hash: span.hash, cached: need.length === 0 });
   }
-  // One browser a contiguous chunk, as the renderer runs its workers: a frame costs ~65 ms in one page.
-  const size = Math.ceil(missing.length / FEEDBACK_WORKERS);
-  await Promise.all(Array.from({ length: missing.length ? Math.ceil(missing.length / size) : 0 }, async (_, k) => {
-    const chunk = missing.slice(k * size, (k + 1) * size);
-    const captured = await (adapters.capture ?? captureFrames)({ dir, format, times: chunk.map(({ i }) => i / FEEDBACK_FPS), width: FEEDBACK_WIDTH, sheet: null });
-    for (const [n, { i, folder }] of chunk.entries()) {
-      await mkdir(folder, { recursive: true });
-      await writeFile(path.join(folder, `${i}.png`), captured.frames[n].png);
+  // Workers take short contiguous batches from one queue, each written to the cache as it lands: a long window
+  // shows progress, and a run that is stopped resumes where it stopped instead of starting over.
+  const batches = [];
+  for (let k = 0; k < missing.length; k += FEEDBACK_BATCH) batches.push(missing.slice(k, k + FEEDBACK_BATCH));
+  const progress = adapters.progress ?? ((line) => process.stderr.write(`${line}\n`));
+  let done = 0;
+  await Promise.all(Array.from({ length: Math.min(FEEDBACK_WORKERS, batches.length) }, async () => {
+    for (let batch = batches.shift(); batch; batch = batches.shift()) {
+      const captured = await (adapters.capture ?? captureFrames)({ dir, format, times: batch.map(({ i }) => i / FEEDBACK_FPS), width: FEEDBACK_WIDTH, sheet: null });
+      for (const [n, { i, folder }] of batch.entries()) {
+        await mkdir(folder, { recursive: true });
+        await writeFile(path.join(folder, `${i}.png`), captured.frames[n].png);
+      }
+      done += batch.length;
+      progress(`feedback: ${done}/${missing.length} frames captured`);
     }
   }));
   // Frames of scenes as they no longer are are dropped, so the cache holds one plan's worth.
@@ -198,7 +207,7 @@ export async function contactSheet(strip, file, seconds, portrait, adapters = {}
 
 /**
  * options: {window "a-b", scene, against (style name|path), out}
- * adapters: {capture, buildPreview, run, motion(video) → metrics, style(video, metrics) → style result, faults(video, {shots}) → frame-faults report}
+ * adapters: {capture, buildPreview, progress(line), run, motion(video) → metrics, style(video, metrics) → style result, faults(video, {shots}) → frame-faults report}
  * → the report (also written to <out>/feedback.json and <out>/summary.md)
  */
 export async function measureFeedback(target, options = {}, adapters = {}) {

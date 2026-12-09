@@ -147,3 +147,30 @@ test("the retake check counts the findings that are not minor in the scenes name
   assert.equal(plans, 1);
   assert.equal(await sceneFindings(project, ["z"], {}, adapters), null);
 });
+
+test("a long window is captured in short batches, each saved as it lands, so a stopped run resumes where it stopped", async (t) => {
+  const { project, story, captured, adapters } = await planned(t);
+  story.format.duration = 10;
+  story.scenes[1].end = 10;
+  await writeFile(path.join(project, ".launchclip/finish/story.resolved.json"), JSON.stringify(story));
+  await writeFile(path.join(project, "PLAYER-MANIFEST.json"), JSON.stringify({ story: ".launchclip/finish/story.resolved.json", format: story.format }));
+  const batches = [];
+  const lines = [];
+  const failing = {
+    ...adapters,
+    progress: (line) => lines.push(line),
+    capture: async (options) => {
+      batches.push(options.times.length);
+      // The batch from 6 s fails after the others have landed.
+      if (options.times[0] === 6) { await new Promise((resolve) => setTimeout(resolve, 50)); throw new Error("browser gone"); }
+      return adapters.capture(options);
+    }
+  };
+  await assert.rejects(measureFeedback(project, {}, failing), /browser gone/);
+  assert.ok(Math.max(...batches) <= 90, "no batch over 3 s");
+  assert.ok(lines.some((line) => /\/300 frames captured/.test(line)));
+  captured.length = 0;
+  await measureFeedback(project, {}, { ...adapters, progress: () => {} });
+  assert.equal(captured.length, 90, "only the failed batch again");
+  assert.ok(captured.every((at) => at >= 6 && at < 9));
+});
