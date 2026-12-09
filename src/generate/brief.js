@@ -172,7 +172,7 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     drawing?.anatomy,
     "Match the reference sheets exactly.",
     // Phase 0 (2026-12-10): without this line the keyframe kept the characters but not the layout's framing or props.
-    blocked ? `Compose the frame exactly as the last reference image, a rough block layout: the same camera angle, where each character stands and how big they are in frame${propWords(bible) ? `, and ${propWords(bible)}` : ""}. Take nothing of its look.` : null
+    blocked ? `Compose the frame exactly as the last reference image, a rough block layout: the same camera angle, where each character stands and how big they are in frame. ${propWords(bible) ? `Draw ${propWords(bible)} in the place and size of its grey block. ` : ""}Take nothing of its look: draw no blocks, no grey shapes and no plain floor.` : null
   ].filter(Boolean).join(" ");
   const sheets = shot.who.map((id) => entry(id)?.sheet).filter((sheet) => typeof sheet === "string").map((sheet) => path.resolve(project, sheet));
   // An approved Blender layout (docs/BLENDER_RFC.md) gives the first frame; else the animatic's.
@@ -214,10 +214,11 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
   return { ...body, brief_hash: `sha256:${hashValue(body)}` };
 }
 
-// The bible's story props as the layout draws them (grey blocks, src/layout/plan.js starterSet), in words, or "".
+// The bible's story props, which the layout draws as grey blocks (src/layout/plan.js starterSet), in words ("the starting gate"), or "".
+// Phase 0, 2026-12-10: "the grey block is the starting gate" made the keyframe draw a grey slab; name the thing to draw instead.
 function propWords(bible) {
   const props = (Array.isArray(bible?.world?.props) ? bible.world.props : []).map((entry) => (typeof entry === "string" ? entry : entry?.id)).filter(Boolean).map((id) => id.replace(/-/g, " "));
-  return props.length ? `the grey ${props.length > 1 ? "blocks are" : "block is"} the ${props.join(", the ")}` : "";
+  return props.length ? `the ${props.join(", the ")}` : "";
 }
 
 const COLOUR_NAMES = { "#ff00ff": "magenta", "#00c8ff": "cyan", "#ffb000": "amber", "#00e05a": "green", "#ff3030": "red", "#8040ff": "violet" };
@@ -239,7 +240,7 @@ function referenceHalf(shot, blocked, { entry, sheets, bible }) {
   const prompt = [
     "Video 1 is the layout: follow its camera path, framing, staging and timing exactly. It is a rough block render, so take nothing of its look.",
     key ? `In it ${key}; the small block on each head shows which way that character faces.` : null,
-    propWords(bible) ? `In it ${propWords(bible)}; keep ${(bible.world.props.length > 1) ? "them" : "it"} where the layout has ${(bible.world.props.length > 1) ? "them" : "it"}.` : null,
+    propWords(bible) ? `Its grey ${bible.world.props.length > 1 ? "blocks stand" : "block stands"} for ${propWords(bible)}: draw ${bible.world.props.length > 1 ? "them" : "it"} there, never a grey block.` : null,
     "Image 1 is the start frame.",
     ...images.map((image, i) => `Image ${i + 2} is ${image.tag}.`),
     audio ? `Audio 1 is ${audio.tag}: their mouth moves with it, word for word; ${offscreen.length ? `${offscreen.map(nameOf).join(" and ")} ${offscreen.length > 1 ? "speak" : "speaks"} off screen, and no mouth in frame moves for that` : "nobody else speaks"}.` : null

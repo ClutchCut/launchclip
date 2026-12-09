@@ -400,6 +400,14 @@ Each phase is useful alone.
    - **Start frame:** kept the characters but not the layout's framing, and
      dropped the starting gate. Fixed in the brief: the keyframe is told to
      compose as the layout and the props are named.
+   - **Run 2, same day:** with the keyframe told to compose as the layout,
+     the start frame matched the layout's framing (full figure, left of
+     centre, the prop on the right). "The grey block is the starting gate"
+     made it draw a grey slab; naming the thing to draw in the block's place,
+     and forbidding grey shapes, drew a real gate. The Seedance draft kept
+     the gate and the line (word for word again), but pushed in much further
+     than the layout's slow push: camera fidelity is the next thing to
+     measure.
    - Not yet measured: the follow and mouth checks (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
