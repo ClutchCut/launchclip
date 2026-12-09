@@ -24,7 +24,7 @@ const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a
 test("the contact vocabulary: actions, kinds, props", () => {
   assert.deepEqual(CONTACT_ACTIONS, ["push", "pull", "hit", "catch", "lift", "drop", "throw", "give"]);
   assert.deepEqual(CONTACT_KINDS, ["impact", "grip", "release", "land"]);
-  assert.deepEqual(HAND_PROP_NAMES, ["box", "paper-stack", "ball", "cup", "sign", "coin"]);
+  assert.deepEqual(HAND_PROP_NAMES, ["box", "paper-stack", "ball", "cup", "sign", "coin", "handle"]);
   assert.deepEqual(Object.keys(gripPoints("box", { cx: 100, cy: 50, s: 1 })), ["L", "R"], "a box takes both hands");
   assert.deepEqual(Object.keys(gripPoints("cup", { cx: 100, cy: 50, s: 1, side: "L" })), ["L"], "a cup takes one");
 });

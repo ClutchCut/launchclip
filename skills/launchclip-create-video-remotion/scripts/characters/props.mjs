@@ -22,7 +22,8 @@ export const HAND_PROPS = Object.freeze({
   ball: Object.freeze({w: 90, h: 90, hands: 1, grip: Object.freeze({x: 0, y: 34}), bouncy: true, describe: 'a ball (bounces)'}),
   cup: Object.freeze({w: 64, h: 78, hands: 1, grip: Object.freeze({x: 0, y: 18}), describe: 'a coffee cup'}),
   sign: Object.freeze({w: 200, h: 330, hands: 1, grip: Object.freeze({x: 0, y: 130}), describe: 'a sign on a stick, held up'}),
-  coin: Object.freeze({w: 52, h: 52, hands: 1, grip: Object.freeze({x: 0, y: 14}), describe: 'a coin'})
+  coin: Object.freeze({w: 52, h: 52, hands: 1, grip: Object.freeze({x: 0, y: 14}), describe: 'a coin'}),
+  handle: Object.freeze({w: 70, h: 150, hands: 1, grip: Object.freeze({x: 0, y: -22}), describe: 'a control handle: a ridged grip on a shaft, its base below the hand (one hand)'})
 });
 export const HAND_PROP_NAMES = Object.freeze(Object.keys(HAND_PROPS));
 
@@ -80,6 +81,18 @@ export function drawHandProp(name, colors = {}) {
     shape('rect', {x: -w / 2, y: -h / 2, width: w, height: 120, rx: 8, fill: paper}),
     shape('path', {d: `M${-w / 2 + 30} ${-h / 2 + 46}L${w / 2 - 30} ${-h / 2 + 46}M${-w / 2 + 30} ${-h / 2 + 76}L${w / 2 - 70} ${-h / 2 + 76}`, fill: 'none', stroke: accent, strokeWidth: 10})
   ], layers: []};
+  if (name === 'handle') {
+    // Paths only (a toon-world card draws no <rect>): the base below the fist, the shaft, the ridged grip, a knob on top.
+    // Rounded corners as quadratic curves: the cast's bounds read M, L, Q, C and Z only.
+    const pill = (x, y, pw, ph, r) => `M${x + r} ${y}L${x + pw - r} ${y}Q${x + pw} ${y} ${x + pw} ${y + r}L${x + pw} ${y + ph - r}Q${x + pw} ${y + ph} ${x + pw - r} ${y + ph}L${x + r} ${y + ph}Q${x} ${y + ph} ${x} ${y + ph - r}L${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+    return {body: [
+      shape('path', {d: pill(-w / 2, h / 2 - 26, w, 26, 10), fill: '#5a6270'}),
+      shape('path', {d: `M0 ${h / 2 - 26}L0 ${h / 2 - 54}`, fill: 'none', stroke: '#9aa3ad', strokeWidth: 14}),
+      shape('path', {d: pill(-19, -h / 2 + 22, 38, h - 76, 18), fill: primary}),
+      shape('path', {d: `M-19 ${-h / 2 + 46}L19 ${-h / 2 + 46}M-19 ${-h / 2 + 64}L19 ${-h / 2 + 64}`, fill: 'none', strokeWidth: 3}),
+      shape('circle', {cx: 0, cy: -h / 2 + 16, r: 16, fill: accent})
+    ], layers: []};
+  }
   return {body: [
     shape('circle', {cx: 0, cy: 0, r: w / 2, fill: '#f2c14e'}),
     shape('circle', {cx: 0, cy: 0, r: w / 2 - 12, fill: 'none', strokeWidth: 3})
