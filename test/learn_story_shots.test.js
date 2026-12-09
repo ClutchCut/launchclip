@@ -7,7 +7,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { clausesOf, grammarOf, learnShots, measureStaging, stagingChecks, withCuts } from "../src/learn/staging.js";
+import { clausesOf, grammarOf, learnShots, measureStaging, planStaging, stagingChecks, withCuts } from "../src/learn/staging.js";
 import { learnStory, storySkeleton } from "../src/learn/story.js";
 
 // Words at `step` s a word, punctuation kept on the word.
@@ -146,4 +146,18 @@ test("plan check: no kit, no narration or an unreliable kit checks nothing", () 
   assert.deepEqual(stagingChecks({ story: story([]), words: timed(NARRATION), shots: null }), []);
   assert.deepEqual(stagingChecks({ story: story([]), words: [], shots: SHOTS }), []);
   assert.deepEqual(stagingChecks({ story: story([]), words: timed(NARRATION), shots: { ...SHOTS, unreliable: ["shots.staging"] } }), []);
+});
+
+test("plan staging reads a toon-world set object by its place and spot, and a reveal as a pull-out", () => {
+  // Close on the kid in her room, pull out to the town, travel along the street, arrive at the lab.
+  const world = story([{ id: "one-world", module: "toon-world", start: 0, end: 10, params: {
+    set: { place: "street", spots: 3, inside: [0, 2] },
+    cast: [{ id: "kid", spot: 0 }, { id: "scientist", spot: 2 }], props: [{ id: "robot-foam", spot: 2 }],
+    camera: [{ at: 0, on: "kid", distance: "close" }, { at: 2.6, on: "kid", distance: "reveal" }, { at: 5, spot: 1, distance: "reveal" }, { at: 7.6, on: "robot-foam" }] } }]);
+  const { readings, sequence, locations } = planStaging(world, timed(NARRATION, 0.3));
+  assert.deepEqual(readings.map((r) => r.place), ["street#0", "street#0", "street#1", "street#2"]);
+  assert.deepEqual(readings.map((r) => r.camera), ["hold", "pull-out", "travel", "travel"]);
+  assert.equal(locations, 3, "each spot of the world is a place");
+  assert.deepEqual(sequence.slice(0, 3), ["close", "pull-out", "travel"], "the kit's signature move");
+  assert.ok(!readings.some((r) => /object/.test(r.place)));
 });
