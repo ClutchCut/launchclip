@@ -77,6 +77,7 @@ import { typesetProjectStory } from "./math/index.js";
 import { storyCadence, styleAdherence, styleProfile } from "./style_adherence.js";
 import { kitTargets } from "./learn/shots.js";
 import { kitShots, stagingChecks } from "./learn/staging.js";
+import { placeLearnedEffects, readKitSfx } from "./learn/sfx.js";
 import { analyzeReference } from "./style_reference.js";
 import { resolveStyleV2 } from "./style_store.js";
 import { storyStyleRequest } from "@launchclip/core/style.mjs";
@@ -1458,6 +1459,8 @@ const STAGES = [
       const score = scored ? scoreFor(ctx.resolved) : null;
       const bound = score ? { cues: score.cues, warnings: [] } : sfxOn ? bindCues(ctx.resolved, { models, palette: Boolean(sound.palette), sonify: Boolean(sound.sonify) }) : { cues: [], warnings: [] };
       if (!score) bound.cues = paceCues(applyDensity(bound.cues, density, storyId), density, storyId);
+      // A learned kit's effects where the set puts them: on its share of cuts, leading as it leads; its family on actions.
+      if (sfxOn && !score && ctx.styleSfx) bound.cues = placeLearnedEffects(bound.cues, ctx.resolved, ctx.styleSfx, { storyId, levels: CUE_LEVELS });
       if (sfxOn && !score) ctx.warnings.push(...cuePairNotes(ctx.resolved, bound.cues, models));
       // Sound directing (scenes[i].sound): the story's planned silences, early sound and held breath.
       const direct = directSound(ctx.resolved, { fps: storyFpsOf(ctx.resolved) });
@@ -2579,7 +2582,10 @@ async function stylePack(ctx) {
   if (ctx.stylePack !== undefined) return ctx.stylePack;
   try {
     const request = storyStyleRequest(ctx.story ?? ctx.resolved)?.name ?? ctx.style.name;
-    ctx.stylePack = (await ctx.adapters.resolveStyle(ctx.style.file ?? request, { projectDir: ctx.project })).pack ?? null;
+    const resolved = await ctx.adapters.resolveStyle(ctx.style.file ?? request, { projectDir: ctx.project });
+    ctx.stylePack = resolved.pack ?? null;
+    // A learned kit's sfx.json sits beside its template/ (src/learn/sfx.js).
+    ctx.styleSfx = resolved.dir && path.basename(resolved.dir) === "template" ? await readKitSfx(path.dirname(resolved.dir)) : null;
   } catch { ctx.stylePack = null; }
   return ctx.stylePack;
 }

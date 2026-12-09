@@ -29,6 +29,7 @@ import { rangeMeasure, learnLook } from "./learn/look.js";
 import { learnMotionFromRecords, measureMotion, MOTION_MEASURES } from "./learn/motion.js";
 import { stopOnGaps } from "./learn/index.js";
 import { learnScript } from "./learn/script.js";
+import { learnSfx, readKitSfx } from "./learn/sfx.js";
 import { learnSound, soundMeasureOf } from "./learn/sound.js";
 import { analyzeRenderMotion } from "./render_motion_analysis.js";
 import { projectRender } from "./style_commands.js";
@@ -86,7 +87,7 @@ export function setField(object, field, value) {
 // ---------------------------------------------------------------------------
 // The kit
 
-/** A kit by name (the project's .launchclip/styles/<id>, yours, then kit/community) or folder. → {id, dir, look, card, pack} | null */
+/** A kit by name (the project's .launchclip/styles/<id>, yours, then kit/community) or folder. → {id, dir, look, card, pack, sfx} | null */
 export async function findKit(request, { project = null, env = process.env } = {}) {
   const value = String(request ?? "").trim();
   if (!value) return null;
@@ -94,7 +95,7 @@ export async function findKit(request, { project = null, env = process.env } = {
   const dir = dirs.find((candidate) => candidate && existsSync(path.join(candidate, "look.json")));
   if (!dir) return null;
   const look = await readJson(path.join(dir, "look.json"));
-  return { id: look.id ?? path.basename(dir), dir, look, card: await readJson(path.join(dir, "card.json")), pack: (await readJson(path.join(dir, "template", "style.json"))) ?? {} };
+  return { id: look.id ?? path.basename(dir), dir, look, card: await readJson(path.join(dir, "card.json")), pack: (await readJson(path.join(dir, "template", "style.json"))) ?? {}, sfx: await readKitSfx(dir) };
 }
 
 /** Stop a build whose storyboard names a learned kit with a gap the story uses (kit.json); allow: --allow-gap layers. */
@@ -105,19 +106,19 @@ export async function stopOnKitGaps(project, { allow = [], warn = (line) => proc
   if (kit) await stopOnGaps(kit.dir, { story, allow, warn });
 }
 
-/** The kit's ranges per area: the card's (script) and look.json's (look over every light class, motion, sound). */
+/** The kit's ranges per area: the card's (script), look.json's (look over every light class, motion, sound) and sfx.json's (effects, in sound). */
 export function kitRanges(kit) {
   return {
     look: kit.look?.look?.classes?.all?.ranges ?? kit.look?.look?.ranges ?? {},
     motion: kit.look?.motion?.ranges ?? {},
-    sound: kit.look?.sound?.ranges ?? {},
+    sound: { ...(kit.look?.sound?.ranges ?? {}), ...(kit.sfx?.ranges ?? {}) },
     script: kit.card?.ranges ?? {}
   };
 }
 
 /** Whether the kit marked a range's measure unreliable (calibration or the layer itself). */
 export function kitUnreliable(kit, area, key) {
-  const list = new Set([...(kit.look?.unreliable ?? []), ...(kit.look?.[area]?.unreliable ?? [])]);
+  const list = new Set([...(kit.look?.unreliable ?? []), ...(kit.look?.[area]?.unreliable ?? []), ...(kit.sfx?.unreliable ?? [])]);
   const ids = area === "look" ? [rangeMeasure(key)] : area === "motion" ? [key, ...(MOTION_MEASURES[key] ?? [])] : area === "sound" ? [soundMeasureOf(key)] : [];
   return ids.some((id) => id && [...list].some((entry) => id === entry || id.startsWith(`${entry}.`)));
 }
@@ -307,7 +308,7 @@ export async function measureLayers(video, { transcript = null, skip = [], metri
   }
   if (!skip.includes("look")) ours.look = p50s((await learnLook(set, {}, adapters.look)).ranges);
   if (!skip.includes("script") && transcript) ours.script = p50s((await learnScript(set, {}, adapters.script)).ranges);
-  if (!skip.includes("sound")) ours.sound = p50s((await learnSound(set, {}, adapters.sound)).ranges);
+  if (!skip.includes("sound")) ours.sound = { ...p50s((await learnSound(set, {}, adapters.sound)).ranges), ...p50s((await learnSfx(set, {}, adapters.sfx)).data.ranges) };
   return ours;
 }
 

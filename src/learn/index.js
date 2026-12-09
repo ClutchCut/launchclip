@@ -50,7 +50,7 @@ export const KIT_LAYERS = Object.freeze({
   // The sets: places, their build, props and light.
   sets: { file: "sets.json", missing: "no sets learned", learn: (...args) => import("./sets.js").then((m) => m.learnSets(...args)) },
   // The sound effects: which, how often, on what.
-  sfx: { file: "sfx.json", missing: "no sound effects learned" }
+  sfx: { file: "sfx.json", missing: "no sound effects learned", learn: (...args) => import("./sfx.js").then((m) => m.learnSfx(...args)) }
 });
 export const LAYERS = Object.freeze(Object.keys(KIT_LAYERS));
 const FIRST_LAYERS = ["script", "look", "motion", "sound"];

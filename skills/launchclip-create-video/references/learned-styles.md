@@ -72,6 +72,30 @@ says so: then build on the skill path with the kit as the style.
 An unreliable measure never reaches the template; it is listed instead. Do
 not argue with a range a measure marked unreliable read (measure-calibration.md).
 
+### Sound effects (sfx.json)
+
+The sfx layer finds each video's effects (outside speech on the mix,
+under words on what is left once the voice band is taken out), types them
+with the SFX classifier into library families (whoosh, impact, ding,
+click, pop, keystroke, boing, riser) with a confidence, and gives an
+effect no family plays a synthesis sketch, marked `gap`. Each effect is
+aligned to the nearest cut, camera move or on-screen action (a motion
+burst) within 0.25 s, else a word start: a rule reads "a whoosh on 12/14
+cuts, leading 2 frames". A `<video>.shots.json` beside a video (the story
+and shots layer's) replaces the motion layer's cuts, moves and actions,
+and names the places for the ambience beds.
+
+With the kit named, `finish` places library effects by its cut and action
+rules, and `style gap` checks the render's effects per minute (overall and
+per family) against the set's (`effects_*` in the sound area).
+
+Under a music bed the detector cannot tell an effect from a note (on our
+own renders 1 detection in 11 was a planned cue), so a set with music
+under the voice marks `sfx.effects` unreliable: its rules are kept as
+`unreliable_rules` and neither placed nor checked, and `kit.json` lists
+sfx as unreliable, so a build stops on it unless `--allow-gap sfx`. Read
+the counts; do not build to them.
+
 ### Labelling a set
 
 On the skill path you, not a paid model, label each video's beats and hook;
