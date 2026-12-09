@@ -577,8 +577,8 @@ const DEFS = {
     }
     return out;
   }),
-  robot: P('robot', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key), ROBOT_PARTS),
-  'robot-foam': P('robot holding a foam pad', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key, true), ROBOT_PARTS),
+  robot: P('robot', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key, false, opt.pose), ROBOT_PARTS),
+  'robot-foam': P('robot holding a foam pad', FLOOR, 1.45, 0.8, (k, x, y, s, anchor, opt = {}) => robot(k, x, y, s, opt.key, true, opt.pose), ROBOT_PARTS),
   dumbbell: P('dumbbell', ['floor', 'ground', 'surface'], 0.16, 0.4, (k, x, y, s) => {
     const {p, pal} = k;
     return [shadowUnder(k, x, y, 0.4, s), p.rect(x - 0.16 * s, y - 0.09 * s, 0.32 * s, 0.03 * s, pal.metalShade, {}),
@@ -891,14 +891,15 @@ function startingGate(k, x, y, s, state) {
  * and two arms of two rounded segments, each ending in a gripper. Its parts
  * are joints ({key}-body, -head, -arm, -fore, -hand: the arm on the side it
  * faces) that actions turn; without a key (a sheet) they are drawn still.
- * foam: the working gripper holds a soft foam pad.
+ * foam: the working gripper holds a soft foam pad. pose: rotations of the
+ * moving parts drawn still (a toon-world card's drawing of an action frame).
  */
-function robot(k, x, y, s, key, foam = false) {
+function robot(k, x, y, s, key, foam = false, pose = null) {
   const {p, pal} = k;
   const ctx = {id: key ?? 'robot', static: !key};
   // A joint of the robot; its children flattened, as the view needs (placeProps flattens only the top level).
   const J = (part, jx, jy, rotation, children, o) => joint(ctx, part, jx, jy, {rotation}, children.flat(Infinity).filter(Boolean), o);
-  const rest = ROBOT_PARTS.parts;
+  const rest = ROBOT_PARTS.parts, at = {...rest, ...pose};
   const m = v => v * s;
   const limb = (len, w, c) => p.rect(-m(w) / 2, -m(w) / 2, m(w), m(len + w), c, {rx: m(w) / 2});
   // The gripper, pointing down its forearm: a cuff, a palm and two rounded fingers (closed on the pad when it holds one).
@@ -909,12 +910,13 @@ function robot(k, x, y, s, key, foam = false) {
     p.rect(-m(0.06), 0, m(0.12), m(0.045), pal.primaryShade, {rx: m(0.02)})
   ];
   // An arm from its shoulder: the upper arm, the forearm at the elbow, the gripper at the wrist; the shoulder cap over it.
-  const arm = (side, parts, held) => J(parts && 'arm', side * m(ARM.shoulder[0]), m(ARM.shoulder[1]), rest.arm, [
+  // The working arm takes the pose; the far arm stays at rest.
+  const arm = (side, parts, held, r = side > 0 ? at : rest) => J(parts && 'arm', side * m(ARM.shoulder[0]), m(ARM.shoulder[1]), r.arm, [
     limb(ARM.upper, 0.12, pal.primary),
-    J(parts && 'fore', 0, m(ARM.upper), rest.fore, [
+    J(parts && 'fore', 0, m(ARM.upper), r.fore, [
       limb(ARM.fore, 0.105, pal.primary),
       p.circle(0, 0, m(0.07), pal.metalLight),
-      J(parts && 'hand', 0, m(ARM.fore), rest.hand, gripper(held))
+      J(parts && 'hand', 0, m(ARM.fore), r.hand, gripper(held))
     ]),
     p.circle(0, 0, m(0.085), pal.metalLight)
   ], {mirror: side < 0});
@@ -928,7 +930,7 @@ function robot(k, x, y, s, key, foam = false) {
     p.circle(0, top(0.62), m(0.06), pal.accent, {glow: lit(k)}),
     p.rect(-m(0.07), top(0.99), m(0.14), m(0.1), pal.metalShade, {}),
     // Head: a rounded screen face with two bright eyes, ear bolts and an antenna.
-    J(key && 'head', 0, top(0.95), rest.head, [
+    J(key && 'head', 0, top(0.95), at.head, [
       p.line(0, -m(0.38), 0, -m(0.5), pal.metalShade, 0.012 * s / k.u),
       p.circle(0, -m(0.52), m(0.04), pal.primary, {glow: lit(k)}),
       [-1, 1].map(side => p.circle(side * m(0.3), -m(0.19), m(0.055), pal.metal)),
@@ -944,7 +946,7 @@ function robot(k, x, y, s, key, foam = false) {
     p.rect(x - m(0.08), y - m(0.36), m(0.16), m(0.2), pal.metalShade, {}),
     p.rect(x - m(0.36), y - m(0.24), m(0.72), m(0.16), pal.metal, {rx: m(0.08)}),
     [-1, 1].map(side => [p.circle(x + side * m(0.22), y - m(0.08), m(0.08), pal.black), p.circle(x + side * m(0.22), y - m(0.08), m(0.03), pal.metalLight, {stroke: false})]),
-    J(key && 'body', x, y - m(0.28), rest.body, body)];
+    J(key && 'body', x, y - m(0.28), at.body, body)];
 }
 
 export const PROPS = Object.freeze(DEFS);

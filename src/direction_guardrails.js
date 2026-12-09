@@ -23,6 +23,7 @@ import { profileGeometry } from "@launchclip/core/layout-check.mjs";
 import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { TEXT_FADE, resolveModule } from "@launchclip/core/modules.mjs";
 import { TRANSFORM_KEYS } from "@launchclip/core/physics.mjs";
+import { PROPS } from "@launchclip/core/worlds/props.mjs";
 import { CUTOUT, samePlaceCuts, storySections, twoCopies } from "@launchclip/core/story.mjs";
 import { layoutGeometry } from "@launchclip/core/footage-layout.mjs";
 import { isLongForm } from "@launchclip/core/long-form.mjs";
@@ -101,8 +102,11 @@ export function physicsGate(story) {
     const ops = worldTimeline(model);
     worldOps.set(id, ops);
     const layers = new Set(["back", "mid", "front", "fx"].map((layer) => `${id}-${layer}`));
+    // A prop with actions (a robot) is mobile: its joints turn on their own, in place.
+    const joints = new Set((model.content.propCues ?? []).filter((cue) => cue.action).flatMap((cue) => Object.keys(PROPS[cue.id]?.parts ?? {}).map((part) => `${id}-prop${cue.prop}-${part}`)));
     for (const op of ops) {
       const props = op.type === "set" ? op.props : op.to;
+      if (joints.has(op.target) && Object.keys(props ?? {}).every((key) => key === "rotation")) continue;
       if (op.target === id && transformed(props)) findings.push({ rule: "anchored-moves", severity: "error", at: op.time ?? op.start, ids: [id], detail: `the world plate ${id} itself moves (${Object.keys(props).join(", ")}); only its camera layers may move` });
       else if (op.target !== id && !layers.has(op.target)) findings.push({ rule: "anchored-moves", severity: "error", at: op.time ?? op.start, ids: [id], detail: `the world ${id} animates ${op.target}, which is anchored to its layer; only the camera moves anchored things` });
     }

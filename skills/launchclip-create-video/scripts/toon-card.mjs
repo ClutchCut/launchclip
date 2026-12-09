@@ -34,6 +34,15 @@ export function svgMatrix(attr) {
 
 const INHERITED = ['fill', 'stroke', 'strokeWidth', 'strokeLinecap', 'strokeLinejoin', 'fillRule', 'fillOpacity', 'strokeOpacity'];
 
+/** A <rect>'s attributes (x, y, width, height, rx?, ry?) as path data: a world prop's boxes. */
+export function rectPath({x = 0, y = 0, width, height, rx, ry}) {
+  const [X, Y, w, h] = [x, y, width, height].map(Number);
+  const a = Math.min(w / 2, Number(rx ?? ry ?? 0)), b = Math.min(h / 2, Number(ry ?? rx ?? 0));
+  if (!(a > 0 && b > 0)) return `M${r3(X)} ${r3(Y)}h${r3(w)}v${r3(h)}h${r3(-w)}Z`;
+  const arc = (dx, dy) => `a${r3(a)} ${r3(b)} 0 0 1 ${r3(dx)} ${r3(dy)}`;
+  return `M${r3(X + a)} ${r3(Y)}h${r3(w - 2 * a)}${arc(a, b)}v${r3(h - 2 * b)}${arc(-a, b)}h${r3(2 * a - w)}${arc(-a, -b)}v${r3(2 * b - h)}${arc(a, -b)}Z`;
+}
+
 /** The drawing → draw ops (feet at the origin, rig units). */
 export function toonCardOps(drawing) {
   const defs = new Map();
@@ -44,12 +53,15 @@ export function toonCardOps(drawing) {
     (node.children ?? []).forEach(find);
   })(drawing);
   // shortcut: a gradient paints as its middle stop's colour; fit gradients when a kit measures shading inside the cast.
-  const paint = value => {
+  const stopOf = value => {
     const ref = ID.exec(String(value ?? ''));
-    if (!ref) return value;
+    if (!ref) return null;
     const stops = defs.get(ref[1])?.children ?? [];
-    return stops[Math.floor(stops.length / 2)]?.attrs?.stopColor ?? 'none';
+    return stops[Math.floor(stops.length / 2)]?.attrs ?? {stopColor: 'none'};
   };
+  const paint = value => (stopOf(value) ? stopOf(value).stopColor ?? 'none' : value);
+  // The middle stop's opacity too, so a shading wash (a prop's) stays a wash.
+  const fade = value => Number(stopOf(value)?.stopOpacity ?? 1);
   const walk = (node, m, inherit, alpha) => {
     // The floor shadow is drawn in the world instead (a contact pool and a tail).
     if (!node || typeof node !== 'object' || node[SHADOW] || ['defs', 'clipPath', 'linearGradient', 'radialGradient', 'stop'].includes(node.tag)) return [];
@@ -68,13 +80,14 @@ export function toonCardOps(drawing) {
     }
     const op = {m: here.map(r3)};
     if (node.tag === 'path') op.d = at.d;
+    else if (node.tag === 'rect') op.d = rectPath(at);
     else if (node.tag === 'ellipse') op.e = [at.cx ?? 0, at.cy ?? 0, at.rx, at.ry].map(Number);
     else if (node.tag === 'circle') op.e = [at.cx ?? 0, at.cy ?? 0, at.r, at.r].map(Number);
-    else throw new Error(`toon card: unsupported <${node.tag}> in a cast drawing`);
+    else throw new Error(`toon card: unsupported <${node.tag}> in a drawing`);
     const fill = paint(style.fill ?? '#000000'), stroke = paint(style.stroke ?? 'none');
-    if (fill !== 'none') { op.f = fill; op.a = r3(a * (style.fillOpacity ?? 1)); }
+    if (fill !== 'none') { op.f = fill; op.a = r3(a * (style.fillOpacity ?? 1) * fade(style.fill)); }
     if (stroke !== 'none' && Number(style.strokeWidth ?? 1) > 0) {
-      Object.assign(op, {s: stroke, w: Number(style.strokeWidth ?? 1), sa: r3(a * (style.strokeOpacity ?? 1))});
+      Object.assign(op, {s: stroke, w: Number(style.strokeWidth ?? 1), sa: r3(a * (style.strokeOpacity ?? 1) * fade(style.stroke))});
       if (style.strokeLinecap) op.lc = style.strokeLinecap;
       if (style.strokeLinejoin) op.lj = style.strokeLinejoin;
     }

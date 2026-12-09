@@ -18,7 +18,11 @@ const SPOT_GAP = 18;
 export const SET_PLACES = Object.freeze(['street', 'room', 'canyon', 'railway', 'sea']);
 export const SET_TIMES = Object.freeze(['day', 'golden', 'dusk', 'night']);
 export const SET_DRESSING = Object.freeze(['sparse', 'some', 'dense']);
-export const SET_PARAM = `{place: ${SET_PLACES.join(' | ')}, spots?: 1–4, time?: ${SET_TIMES.join(' | ')}, haze?: 0–1, glows?: 0–8, shafts?: 0–4, dressing?: ${SET_DRESSING.join(' | ')}, seed?: 0–999, reveal?: 4–30}`;
+export const SET_PARAM = `{place: ${SET_PLACES.join(' | ')}, spots?: 1–4, inside?: [spot index] (street only), time?: ${SET_TIMES.join(' | ')}, haze?: 0–1, glows?: 0–8, shafts?: 0–4, dressing?: ${SET_DRESSING.join(' | ')}, seed?: 0–999, reveal?: 4–30}`;
+// An interior on the street (set.inside): a building with its front open to
+// the pavement, in place of the houses there. Its spot stands inside it, so a
+// reveal pulls back out of the room, across the road, to show the town.
+const INSIDE = Object.freeze({half: 6, back: -11.4, front: -3.4, H: 5.6, z: -6});
 
 const r2 = v => Math.round(v * 100) / 100;
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -46,7 +50,7 @@ const STRATA = [['#b85a35', '#d27d45', '#e7a86c', '#c4683c', '#f0c48c'], ['#a24f
 
 /** Resolve a toon-world `set` param → {set (for the painter), place, spots, light, reveal}. */
 export function setOf(raw, check, path = 'params.set') {
-  check.obj(raw, path, ['place', 'spots', 'time', 'haze', 'glows', 'shafts', 'dressing', 'seed', 'reveal'], ['place']);
+  check.obj(raw, path, ['place', 'spots', 'inside', 'time', 'haze', 'glows', 'shafts', 'dressing', 'seed', 'reveal'], ['place']);
   const place = check.oneOf(raw.place, `${path}.place`, SET_PLACES);
   const n = raw.spots === undefined ? 1 : check.int(raw.spots, `${path}.spots`, 1, 4);
   const time = raw.time === undefined ? 'day' : check.oneOf(raw.time, `${path}.time`, SET_TIMES);
@@ -56,18 +60,29 @@ export function setOf(raw, check, path = 'params.set') {
   const density = DENSITY[raw.dressing === undefined ? 'some' : check.oneOf(raw.dressing, `${path}.dressing`, SET_DRESSING)];
   const seed = raw.seed === undefined ? 1 : check.int(raw.seed, `${path}.seed`, 0, 999);
   const reveal = raw.reveal === undefined ? 9 : check.num(raw.reveal, `${path}.reveal`, 4, 30);
-  const spots = Array.from({length: n}, (_, i) => ({x: i * SPOT_GAP, z: 0}));
+  const inside = raw.inside === undefined ? [] : check.arr(raw.inside, `${path}.inside`, 1, n).map((v, i) => check.int(v, `${path}.inside[${i}]`, 0, n - 1));
+  if (inside.length && place !== 'street') check.fail(`${path}.inside`, `puts interiors on a street; a ${place} has none (use place street)`);
+  const spots = Array.from({length: n}, (_, i) => ({x: i * SPOT_GAP, z: inside.includes(i) ? INSIDE.z : 0}));
   const x0 = -SPOT_GAP, x1 = (n - 1) * SPOT_GAP + SPOT_GAP;
   const s = {ground: [], parts: [], scatter: [], glows: [], shafts: [], smoke: []};
   const ctx = {s, n, x0, x1, seed, density, glows, shafts, time, spots};
   if (place !== 'street') BUILD[place](ctx);
-  else streetDressing(ctx);
+  else {
+    streetDressing({...ctx, spots: spots.filter((_, i) => !inside.includes(i))});
+    // Each interior is a room of its own spot, its landmark by its index, so a lab and a bedroom differ.
+    for (const i of inside) {
+      const {x} = spots[i];
+      BUILD.room({...ctx, n: 1, x0: x - INSIDE.half, x1: x + INSIDE.half, spots: [spots[i]], kinds: [(i + seed) % 3], glows: Math.max(1, glows), shell: INSIDE});
+    }
+  }
   const light = LIGHT[time], indoor = PLACE[place].indoor === true;
   // Haze is fog from near to far: none keeps the town's 26–95, full closes it to 6–40, stretched with a long reveal so its figures stay out of it.
   const far = Math.max(1, reveal / 9);
   const fog = [r2((26 - 20 * haze) * far), r2((95 - 55 * haze) * far), indoor ? mix(WALLS[seed % WALLS.length], '#ffffff', 0.4) : light.sky[1]];
   const span = x1 - x0;
-  return {place, spots, reveal, light: {...light, key: indoor ? light.key * 0.75 : light.key, fill: indoor ? light.fill + 0.25 : light.fill},
+  // The ground the interiors stand on: the town keeps its houses, trees and lamps off it.
+  const clear = inside.map(i => [spots[i].x - INSIDE.half - 1, INSIDE.back - 1, spots[i].x + INSIDE.half + 1, INSIDE.front + 0.2]);
+  return {place, spots, reveal, ...(clear.length ? {clear} : {}), light: {...light, key: indoor ? light.key * 0.75 : light.key, fill: indoor ? light.fill + 0.25 : light.fill},
     set: {place, ...s, fog, ambient: r2(indoor ? light.fill + 0.25 : light.fill), bounce: PLACE[place].bounce, reach: r2(Math.max(20, span / 2 + 8)), centre: r2((x0 + x1) / 2)}};
 }
 
@@ -96,28 +111,40 @@ function rockRow({s, x0, x1, seed}, z, [hLo, hHi], bands, k) {
 const row = (from, step, n, size, c) => ({k: 'row', from: from.map(r2), step: step.map(r2), n, s: size.map(r2), c: [c]});
 
 const BUILD = {
-  room({s, n, x0, x1, seed, density, glows, shafts, spots, time}) {
-    const H = 7, back = -9, front = 13, wall = WALLS[seed % WALLS.length], cx = (x0 + x1) / 2, w = x1 - x0;
-    s.ground.push({t: 'plank', c: '#b98a5e', at: [x0, back, x1, front]}, {t: 'tile', c: '#7d8a96', at: [-400, -400, 400, 400], y: -0.02});
-    // One-sided walls face in, so a camera pulled back through one still sees the room (a doll's house).
-    s.parts.push({k: 'wall', p: [r2(cx), H / 2, back], s: [w, H], r: 0, c: wall, t: 'brick'},
-      {k: 'wall', p: [r2(cx), H / 2, front], s: [w, H], r: 180, c: wall, t: 'brick'},
-      {k: 'wall', p: [x0, H / 2, (back + front) / 2], s: [front - back, H], r: 90, c: mix(wall, '#000000', 0.08), t: 'brick'},
-      {k: 'wall', p: [x1, H / 2, (back + front) / 2], s: [front - back, H], r: -90, c: mix(wall, '#000000', 0.08), t: 'brick'},
-      {k: 'ceil', p: [r2(cx), H, (back + front) / 2], s: [w, front - back], c: '#efe9dc', t: 'tile'},
-      box([cx, 0.25, back + 0.08], [w, 0.5, 0.16], mix(wall, '#000000', 0.25)));
+  room({s, n, x0, x1, seed, density, glows, shafts, spots, time, kinds = null, shell = null}) {
+    // shell: an interior on a street (INSIDE): solid walls and a roof, its front open to the pavement.
+    const {H, back, front} = shell ?? {H: 7, back: -9, front: 13}, wall = WALLS[seed % WALLS.length], cx = (x0 + x1) / 2, w = x1 - x0, side = mix(wall, '#000000', 0.08);
+    if (shell) {
+      const outside = mix(wall, '#ffffff', 0.15), d = front - back, mz = (back + front) / 2;
+      s.ground.push({t: 'plank', c: '#b98a5e', at: [x0, back, x1, front], y: 0.012});
+      s.parts.push(box([cx, H / 2, back - 0.15], [w + 0.6, H, 0.3], wall, {t: 'brick'}),
+        box([x0 - 0.15, H / 2, mz], [0.3, H, d], side, {t: 'brick'}), box([x1 + 0.15, H / 2, mz], [0.3, H, d], side, {t: 'brick'}),
+        box([cx, H + 0.15, mz], [w + 0.9, 0.3, d + 0.6], '#efe9dc'), box([cx, H + 0.55, mz - 0.3], [w + 0.4, 0.5, d], pick(['#c9573f', '#56739e', '#7b5a8e'], seed, 3)),
+        // The fascia over the open front and its two corner piers: a shopfront without its glass.
+        box([cx, H - 0.35, front], [w + 0.6, 0.7, 0.3], outside), box([x0, H / 2, front], [0.5, H, 0.4], outside), box([x1, H / 2, front], [0.5, H, 0.4], outside),
+        box([cx, 0.25, back + 0.08], [w, 0.5, 0.16], mix(wall, '#000000', 0.25)));
+    } else {
+      s.ground.push({t: 'plank', c: '#b98a5e', at: [x0, back, x1, front]}, {t: 'tile', c: '#7d8a96', at: [-400, -400, 400, 400], y: -0.02});
+      // One-sided walls face in, so a camera pulled back through one still sees the room (a doll's house).
+      s.parts.push({k: 'wall', p: [r2(cx), H / 2, back], s: [w, H], r: 0, c: wall, t: 'brick'},
+        {k: 'wall', p: [r2(cx), H / 2, front], s: [w, H], r: 180, c: wall, t: 'brick'},
+        {k: 'wall', p: [x0, H / 2, (back + front) / 2], s: [front - back, H], r: 90, c: side, t: 'brick'},
+        {k: 'wall', p: [x1, H / 2, (back + front) / 2], s: [front - back, H], r: -90, c: side, t: 'brick'},
+        {k: 'ceil', p: [r2(cx), H, (back + front) / 2], s: [w, front - back], c: '#efe9dc', t: 'tile'},
+        box([cx, 0.25, back + 0.08], [w, 0.5, 0.16], mix(wall, '#000000', 0.25)));
+    }
     // Windows on the back wall, their light falling in as shafts.
-    const windows = Math.max(1, Math.round(w / 10));
+    const windows = Math.max(1, Math.round(w / 10)), wy = Math.min(4.3, H * 0.62);
     for (let i = 0; i < windows; i++) {
       const x = x0 + (i + 0.5) * w / windows;
       const sky = time === 'night' ? '#2b3a6b' : time === 'dusk' ? '#f3b08c' : '#dff3ff';
-      s.parts.push(box([x, 4.3, back + 0.04], [2.6, 2.4, 0.08], sky, {e: sky, ei: 0.9, ink: false}), box([x, 4.3, back + 0.1], [2.8, 0.14, 0.1], '#f7f3ea'), box([x, 4.3, back + 0.1], [0.14, 2.6, 0.1], '#f7f3ea'), box([x, 3.05, back + 0.2], [3, 0.14, 0.35], '#f7f3ea'));
-      if (i < shafts && time !== 'night') s.shafts.push({p: [r2(x), 4.3, back + 0.2], to: [r2(x + 1.5), 0, back + 6.5], r: [1.3, 2.4], c: '#fff3d6', a: 0.22});
+      s.parts.push(box([x, wy, back + 0.04], [2.6, 2.4, 0.08], sky, {e: sky, ei: 0.9, ink: false}), box([x, wy, back + 0.1], [2.8, 0.14, 0.1], '#f7f3ea'), box([x, wy, back + 0.1], [0.14, 2.6, 0.1], '#f7f3ea'), box([x, wy - 1.25, back + 0.2], [3, 0.14, 0.35], '#f7f3ea'));
+      if (i < shafts && time !== 'night') s.shafts.push({p: [r2(x), wy, back + 0.2], to: [r2(x + 1.5), 0, back + 6.5], r: [1.3, 2.4], c: '#fff3d6', a: 0.22});
     }
     // Pipes along the top of the back wall.
     s.parts.push(cyl([cx, H - 0.6, back + 0.35], [0.12, w, 0.12], '#8a9aa8', {axis: 'x'}), cyl([cx, H - 0.95, back + 0.35], [0.08, w, 0.08], '#c47a4a', {axis: 'x'}));
-    spots.forEach(({x}, i) => {
-      const kind = (i + seed) % 3, z = back + 2.4;
+    spots.forEach(({x, z: at}, i) => {
+      const kind = kinds?.[i] ?? (i + seed) % 3, z = back + 2.4, lz = shell ? at + 1 : 1;
       if (kind === 0) { // a workbench with tools on it
         s.parts.push(box([x, 1.05, z], [4, 0.16, 1.4], '#8b5a3c', {t: 'plank'}));
         for (const dx of [-1.85, 1.85]) for (const dz of [-0.55, 0.55]) s.parts.push(box([x + dx, 0.5, z + dz], [0.14, 1, 0.14], '#5e3c28'));
@@ -134,13 +161,13 @@ const BUILD = {
         s.glows.push(glow([x + 0.9, 1.6, z + 0.58], '#7cf0c0', 0.18, 0.8));
       }
       // A lamp hanging over each spot.
-      s.parts.push(cyl([x, H - 0.7, 1], [0.02, 1.4, 0.02], '#333333'), {k: 'cone', p: [r2(x), H - 1.55, 1], s: [0.55, 0.5, 0.55], c: '#2f4858'});
-      if (i < glows) { s.glows.push(glow([x, H - 1.8, 1], '#ffe2a8', 0.2, 1.2)); s.shafts.push({p: [r2(x), H - 1.75, 1], to: [r2(x), 0, 1], r: [0.45, 2.2], c: '#ffe2a8', a: 0.12}); }
+      s.parts.push(cyl([x, H - 0.7, lz], [0.02, 1.4, 0.02], '#333333'), {k: 'cone', p: [r2(x), H - 1.55, lz], s: [0.55, 0.5, 0.55], c: '#2f4858'});
+      if (i < glows) { s.glows.push(glow([x, H - 1.8, lz], '#ffe2a8', 0.2, 1.2)); s.shafts.push({p: [r2(x), H - 1.75, lz], to: [r2(x), 0, lz], r: [0.45, 2.2], c: '#ffe2a8', a: 0.12}); }
       // Crates and a rug.
       s.parts.push(box([x + 4.5, 0.45, back + 1.5], [0.9, 0.9, 0.9], '#a87b4f', {t: 'plank', r: between(-20, 20, i, seed)}), box([x + 5.2, 0.35, back + 2.6], [0.7, 0.7, 0.7], '#a87b4f', {t: 'plank', r: between(-20, 20, i, seed + 1)}));
-      s.ground.push({t: 'tile', c: pick(['#b5524a', '#3f6e8c', '#6a8a4a'], i, seed), at: [x - 2.2, -1.6, x + 2.2, 1.8], y: 0.01});
+      s.ground.push({t: 'tile', c: pick(['#b5524a', '#3f6e8c', '#6a8a4a'], i, seed), at: [x - 2.2, at - 1.6, x + 2.2, at + 1.8], y: shell ? 0.02 : 0.01});
     });
-    s.scatter.push({k: 'chip', area: [x0 + 0.5, back + 0.5, x1 - 0.5, front - 0.5], n: Math.round(220 * density), s: [0.05, 0.16], c: ['#8b6b4f', '#d8cdbb', '#6d5a4a', '#e7d9b0'], seed});
+    s.scatter.push({k: 'chip', area: [x0 + 0.5, back + 0.5, x1 - 0.5, front - 0.5], n: Math.round(220 * density * (shell ? 0.3 : 1)), s: [0.05, 0.16], c: ['#8b6b4f', '#d8cdbb', '#6d5a4a', '#e7d9b0'], seed});
   },
 
   canyon({s, n, x0, x1, seed, density, glows, spots}) {

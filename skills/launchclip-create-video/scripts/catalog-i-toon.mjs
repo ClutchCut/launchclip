@@ -21,6 +21,10 @@ import {drawingBounds} from './characters/bounds.mjs';
 import {toonCardOps} from './toon-card.mjs';
 import {lwToonAt} from './world3d-toon.mjs';
 import {SET_PARAM, setOf} from './toon-sets.mjs';
+import {PROPS, PROP_ACTIONS, PROP_IDS} from './worlds/props.mjs';
+import {drawPropAt} from './worlds/index.mjs';
+import {propActionOps, PROP_ACTIONS_DOC} from './catalog-world.mjs';
+import {frameState} from './catalog-b-view.mjs';
 
 // Rig units to world units: an adult in the flat style stands about 1.6 tall.
 const RIG = 0.0017;
@@ -33,6 +37,8 @@ const LEAVES = ['#5fae5a', '#79c16a', '#4f9b62'];
 const SUN = {color: '#fff0d4', elevation: 40};
 // A reveal frames the set at its scale: the figure this share of the way up the frame, the camera lifted to look over it.
 const REVEAL = {share: 0.35, lift: 0.22};
+// How far from the camera's place a member still counts as there for a "both" shot: half the gap between spots.
+const SPOT_REACH = 9;
 
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const pick = (list, a, b) => list[Math.floor(hash(a, b) * list.length)];
@@ -56,7 +62,8 @@ export function townOf(door, to = 30, open = false) {
   // open: no houses behind the camera's side of the street, so a set's reveal can pull back across it.
   if (!open) row(12, 180, false, 13);
   for (let i = 0; i < 12 + more; i++) trees.push({x: r2(-27 + i * 5 + 1.6 * hash(i, 21)), z: r2(-4.6 - 0.6 * hash(i, 22)), h: r2(2.4 + 1.2 * hash(i, 23)), leaf: pick(LEAVES, i, 24)});
-  for (let i = 0; i < 10 + more; i++) trees.push({x: r2(-25 + i * 5.5 + 1.4 * hash(i, 25)), z: r2(8.2 + 0.5 * hash(i, 26)), h: r2(2.4 + 1.2 * hash(i, 27)), leaf: pick(LEAVES, i, 28)});
+  // open: nor trees on the near pavement, which a reveal's camera stands behind (a cut-off crown reads as a ball).
+  if (!open) for (let i = 0; i < 10 + more; i++) trees.push({x: r2(-25 + i * 5.5 + 1.4 * hash(i, 25)), z: r2(8.2 + 0.5 * hash(i, 26)), h: r2(2.4 + 1.2 * hash(i, 27)), leaf: pick(LEAVES, i, 28)});
   for (let i = 0; i < 18 + 2 * more; i++) bushes.push({x: r2(-28 + i * 3.3 + hash(i, 31)), z: r2(-5.4 + 0.3 * hash(i, 32)), r: r2(0.35 + 0.25 * hash(i, 33)), leaf: pick(LEAVES, i, 34)});
   for (let i = 0; i < 8 + Math.ceil(more * 5 / 7.4); i++) lamps.push({x: -26 + i * 7.4, z: -3.2});
   for (let i = 0; i < 7; i++) clouds.push({x: r2(-60 + i * 20 + 8 * hash(i, 41)), y: r2(16 + 9 * hash(i, 42)), z: r2(-55 - 15 * hash(i, 43)), s: r2(3 + 3 * hash(i, 44))});
@@ -234,11 +241,70 @@ function cardOf(b, member, raw, i, count, acting, spots) {
     actor: {id: member.id, look: member.look, fingerprint: member.fingerprint, speech: act.speech, states: act.states.map(s => ({time: s.t, pose: s.pose, expression: s.expression}))}};
 }
 
+/**
+ * A world prop as a card, like a cast member's (cardOf): drawn from the prop
+ * library facing right (left: mirrored), standing on its spot at its real size
+ * (metres are world units). A prop with actions acts on its cues: each frame's
+ * pose comes from the world module's own action tweens (propActionOps), so it
+ * moves as it does in a flat world, in drawings on twos.
+ */
+function propCardOf(b, raw, i, spots, time) {
+  const {check} = b, path = `params.props[${i}]`;
+  check.obj(raw, path, ['id', 'spot', 'x', 'z', 'scale', 'face', 'cues'], ['id']);
+  const id = check.oneOf(raw.id, `${path}.id`, PROP_IDS), def = PROPS[id], actions = PROP_ACTIONS[id];
+  const spot = spotOf(check, raw.spot, `${path}.spot`, spots);
+  const size = raw.scale === undefined ? 1 : check.num(raw.scale, `${path}.scale`, 0.25, 4);
+  const x = r2(spot.x + (raw.x === undefined ? 1.5 : check.num(raw.x, `${path}.x`, -12, 12)));
+  const z = r2(spot.z + (raw.z === undefined ? -0.6 : check.num(raw.z, `${path}.z`, -3, 6)));
+  if (raw.cues !== undefined && !actions) check.fail(`${path}.cues`, `${id} has no actions to cue (props with actions: ${Object.keys(PROP_ACTIONS).join(', ')})`);
+  const cues = (raw.cues === undefined ? [] : check.arr(raw.cues, `${path}.cues`, 1, 8)).map((cue, k) => {
+    const where = `${path}.cues[${k}]`;
+    check.obj(cue, where, ['at', 'action', 'dur'], ['at', 'action']);
+    if (typeof cue.at === 'string') check.fail(`${where}.at`, 'has an unresolved word anchor; pass narration words to the story resolver or give seconds');
+    return {at: check.num(cue.at, `${where}.at`, 0, b.duration), action: check.oneOf(cue.action, `${where}.action`, actions), ...(cue.dur === undefined ? {} : {dur: check.num(cue.dur, `${where}.dur`, ACTING.poseTween, b.duration)})};
+  }).sort((a, c) => a.at - c.at);
+  cues.forEach((cue, k) => { if (k && cue.at - cues[k - 1].at < ACTING.poseTween) check.fail(`${path}.cues`, `are ${r2(cue.at - cues[k - 1].at)} s apart at ${cue.at}; a prop's actions need ${ACTING.poseTween} s between cues to move`); });
+  // Card px per metre: the prop and an arm's reach either side of it fit the card.
+  const s = CARD * 0.9 / Math.max(def.h * 1.15, def.w * 2.6);
+  const ops = cues.length ? propActionOps([], 'p', id, cues, b.start, b.end) : [];
+  const poseAt = t => {
+    if (!def.parts) return null;
+    const state = frameState(ops, t);
+    return Object.fromEntries(Object.entries(def.parts).map(([part, rest]) => [part, r2(state.get(`p-${part}`)?.rotation ?? rest)]));
+  };
+  const keys = new Map(), track = [];
+  for (let n = Math.ceil(b.start * b.fps - 1e-6); n / b.fps < b.end - 1e-6; n++) {
+    // On twos, as the cast's drawings change.
+    const t = n / b.fps, pose = poseAt(Math.floor(n / TWOS) * TWOS / b.fps), key = JSON.stringify(pose);
+    if (!keys.has(key)) keys.set(key, {pose, v: keys.size});
+    const v = keys.get(key).v;
+    if (!track.length || track.at(-1)[1] !== v) track.push([rt(Math.max(t, b.start)), v]);
+  }
+  const views = {left: {ops: [], pool: []}, right: {ops: [], pool: []}};
+  for (const {pose} of keys.values()) {
+    const drawn = drawPropAt({id, kind: 'workshop', time, colors: b.colors, x: 0, y: 0, s, pose: pose ?? undefined, key: `${b.id}-${id}`});
+    // The prop's own floor shadow and light pools (radial washes) go: the world lays its contact shadow.
+    const nodes = drawn.nodes.filter(node => !(node?.tag === 'ellipse' && /^url\(/.test(String(node.attrs?.fill ?? ''))));
+    for (const facing of ['left', 'right']) {
+      const list = toonCardOps({tag: 'g', attrs: facing === 'left' ? {transform: 'scale(-1 1)'} : {}, children: [...(drawn.defs ?? []), ...nodes]});
+      const view = views[facing], index = new Map(view.ops.map((op, k) => [JSON.stringify(op), k]));
+      view.pool.push(list.map(op => {
+        const k = JSON.stringify(op);
+        if (!index.has(k)) { index.set(k, view.ops.length); view.ops.push(op); }
+        return index.get(k);
+      }));
+    }
+  }
+  return {id, x, z, height: r2(def.h * size), px: [CARD, CARD], scale: 1, feet: r2(CARD * 0.04), world: r2(size / s * 100000) / 100000, faceRaw: raw.face, views, track, acts: cues.map(cue => rt(b.start + cue.at))};
+}
+
 /** The yaw (degrees, 0 = toward +z) a card faces at t: toward another member where both stand then, or a number. */
 function facingOf(b, card, i, cards, t = b.start) {
   const raw = card.faceRaw, path = `params.cast[${i}].face`;
   if (typeof raw === 'number') return b.check.num(raw, path, -180, 180);
-  const other = raw === undefined ? cards[(i + 1) % cards.length] : cards.find(c => c.id === raw);
+  // Default: the nearest other member where they stand then (one far off at another spot is not in the conversation).
+  const near = (c, d = lwToonAt(card, t)) => Math.hypot(lwToonAt(c, t).x - d.x, lwToonAt(c, t).z - d.z);
+  const other = raw === undefined ? cards.filter(c => c !== card).reduce((a, c) => (!a || near(c) < near(a) ? c : a), null) ?? card : cards.find(c => c.id === raw);
   if (!other) b.check.fail(path, `names no cast member here (${cards.map(c => c.id).join(', ')}) and is not a yaw in degrees`);
   if (other === card) return 0;
   const a = lwToonAt(card, t), o = lwToonAt(other, t);
@@ -251,41 +317,45 @@ function lens(canvas) {
 }
 
 /** A camera key: target, yaw round it, distance and lift, and the view each card shows from there. */
-function keyOf(b, raw, i, cards, keys, place) {
+function keyOf(b, raw, i, cards, keys, place, props = []) {
   const {check} = b, path = `params.camera[${i}]`, l = lens(b.canvas);
   check.obj(raw, path, ['at', 'on', 'spot', 'distance', 'angle', 'travel'], ['at']);
   if (raw.on !== undefined && raw.spot !== undefined) check.fail(`${path}.spot`, 'frames a place; on frames the cast. Give one');
   const spot = raw.spot === undefined ? null : spotOf(check, raw.spot, `${path}.spot`, place?.spots ?? [{x: 0, z: 0}]);
   const on = raw.on === undefined ? 'both' : check.str(raw.on, `${path}.on`, 24);
-  const subject = cards.find(c => c.id === on);
-  if (!subject && on !== 'both') check.fail(`${path}.on`, `names no cast member (${cards.map(c => c.id).join(', ')}) and is not "both"`);
+  const subject = cards.find(c => c.id === on) ?? props.find(c => c.id === on);
+  if (!subject && on !== 'both') check.fail(`${path}.on`, `names no cast member or prop (${[...cards, ...props].map(c => c.id).join(', ')}) and is not "both"`);
   const shot = raw.distance === undefined ? (spot ? 'wide' : subject ? 'close' : 'mid') : check.oneOf(raw.distance, `${path}.distance`, [...Object.keys(SHOTS), 'reveal']);
   const reveal = place?.reveal ?? 9;
   const [visible, share, liftShare] = shot === 'reveal' ? [reveal, REVEAL.share, null] : SHOTS[shot];
   const t = rt(b.start + check.num(raw.at, `${path}.at`, 0, b.duration));
   // Where the group stands when the shot lands; a key on anyone who walks follows them (the painter adds how far they have moved since).
   // A key on a spot frames the place: its landmark, a step behind the spot, at the cast's scale.
-  const group = subject ? [subject] : cards, at = spot ? [{x: spot.x, z: spot.z - 1}] : group.map(c => lwToonAt(c, t));
+  // both: the cast and props where the camera is (near the last shot's target, or the first member), not anyone at another spot.
+  const ref = keys.length ? {x: keys.at(-1).target[0], z: keys.at(-1).target[2]} : lwToonAt(cards[0], t);
+  // An acting prop there (a robot) is in the shot too.
+  const here = [...cards, ...props].filter(c => Math.hypot(lwToonAt(c, t).x - ref.x, lwToonAt(c, t).z - ref.z) <= SPOT_REACH);
+  const group = subject ? [subject] : here.length ? here : cards, at = spot ? [{x: spot.x, z: spot.z - 1}] : group.map(c => lwToonAt(c, t));
   const xs = at.map(c => c.x), zs = at.map(c => c.z), tall = Math.max(...group.map(c => c.height));
   const lift = liftShare ?? r2(REVEAL.lift * visible * tall);
   const target = [r2((Math.min(...xs) + Math.max(...xs)) / 2), r2(tall * share), r2((Math.min(...zs) + Math.max(...zs)) / 2)];
   // One member: from the side it faces, 40° off its line of sight (shot and reverse shot keep the line); several: square on to their line.
   const spread = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-  const ends = [lwToonAt(cards[0], t), lwToonAt(cards.at(-1), t)], yaws = Object.fromEntries(cards.map(c => [c.id, c.yawAt(t)]));
-  const line = cards.length > 1 ? Math.atan2(ends[1].x - ends[0].x, ends[1].z - ends[0].z) * 180 / Math.PI : 90;
+  const ends = [lwToonAt(group[0], t), lwToonAt(group.at(-1), t)], yaws = Object.fromEntries([...cards, ...props].map(c => [c.id, c.yawAt(t)]));
+  const line = group.length > 1 ? Math.atan2(ends[1].x - ends[0].x, ends[1].z - ends[0].z) * 180 / Math.PI : 90;
   const base = spot ? 0 : subject ? yaws[subject.id] - 40 * Math.sign(Math.sin(rad(yaws[subject.id]))) : line - 90;
   const yaw = r2(base + (raw.angle === undefined ? 0 : check.num(raw.angle, `${path}.angle`, -90, 90)));
   const distance = r2(Math.max(visible * tall / (2 * l.tan), (spread + (subject ? 0.6 : 1.2)) / (2 * l.tan * l.aspect)));
   const gap = keys.length ? t - keys.at(-1).t : Infinity;
   if (gap < 0.4) check.fail(`${path}.at`, `comes ${r2(gap)} s after the shot before; keep shots 0.4 s apart and in order`);
   const travel = raw.travel === undefined ? r2(Math.min(1.1, gap * 0.6)) : check.num(raw.travel, `${path}.travel`, 0, Math.min(4, gap));
-  const views = Object.fromEntries(cards.map(c => [c.id, Math.sin(rad(yaws[c.id] - yaw)) >= 0 ? 'right' : 'left']));
+  const views = Object.fromEntries([...cards, ...props].map(c => [c.id, Math.sin(rad(yaws[c.id] - yaw)) >= 0 ? 'right' : 'left']));
   const follow = !spot && group.some(c => c.walks) ? {follow: group.map(c => c.id), anchor: [r2(xs.reduce((a, v) => a + v, 0) / xs.length), r2(zs.reduce((a, v) => a + v, 0) / zs.length)]} : {};
   return {t, travel: keys.length ? travel : 0, target, yaw, distance, lift: r2(lift + target[1]), fov: l.fov, views, ...follow};
 }
 
 function toonResolve(params, ctx) {
-  const b = createHBase('toon-world', params, ctx, {allowed: ['cast', 'camera', 'set'], required: ['cast']});
+  const b = createHBase('toon-world', params, ctx, {allowed: ['cast', 'camera', 'set', 'props'], required: ['cast']});
   const {check} = b, p = b.params;
   const place = p.set === undefined ? null : setOf(p.set, check);
   const spots = place?.spots ?? [{x: 0, z: 0}];
@@ -304,13 +374,32 @@ function toonResolve(params, ctx) {
     // After each walk the card turns to whom it faces from where it stopped.
     for (const walk of card.walks ?? []) walk.yaw = facingOf(b, card, i, cards, walk.t1);
   }
+  // Props stand in the world as cards too, facing a cast member (the nearest by default) or a yaw.
+  const time = ['dusk', 'night'].includes(p.set?.time) ? p.set.time : 'day';
+  const props = (p.props === undefined ? [] : check.arr(p.props, 'params.props', 1, 6)).map((raw, i) => propCardOf(b, raw, i, spots, time));
+  for (const [i, prop] of props.entries()) {
+    if ([...cards, ...props.slice(0, i)].some(c => c.id === prop.id)) check.fail(`params.props[${i}].id`, `${prop.id} is already in the scene; a scene holds one of each prop`);
+    const raw = prop.faceRaw, path = `params.props[${i}].face`;
+    const named = typeof raw === 'string' ? cards.find(c => c.id === raw) : null;
+    if (raw !== undefined && typeof raw !== 'number' && !named) check.fail(path, `names no cast member here (${cards.map(c => c.id).join(', ')}) and is not a yaw in degrees`);
+    if (typeof raw === 'number') check.num(raw, path, -180, 180);
+    // By default it faces whoever is nearest when a shot lands (someone who walks up to it becomes its subject).
+    const far = (c, t) => Math.hypot(lwToonAt(c, t).x - prop.x, lwToonAt(c, t).z - prop.z);
+    prop.yawAt = t => {
+      if (typeof raw === 'number') return raw;
+      const o = lwToonAt(named ?? cards.reduce((a, c) => (far(c, t) < far(a, t) ? c : a)), t);
+      return r2(Math.atan2(o.x - prop.x, o.z - prop.z) * 180 / Math.PI);
+    };
+  }
   const keys = [];
   const rawKeys = p.camera === undefined ? [{at: 0}] : check.arr(p.camera, 'params.camera', 1, 16);
-  rawKeys.forEach((raw, i) => keys.push(keyOf(b, raw, i, cards, keys, place)));
+  rawKeys.forEach((raw, i) => keys.push(keyOf(b, raw, i, cards, keys, place, props)));
   // x: how far right of the first shot's centre each one stands (world units), so the side checks read the order the frame shows.
   const k0 = keys[0], across = [Math.cos(rad(k0.yaw)), -Math.sin(rad(k0.yaw))];
   const actors = cards.map(card => ({...card.actor, x: r2((card.x - k0.target[0]) * across[0] + (card.z - k0.target[2]) * across[1])}));
-  for (const card of cards) { delete card.faceRaw; delete card.yawAt; delete card.actor; }
+  // A prop's action is a state change too, for the state and pace gates.
+  for (const prop of props) prop.acts.forEach((time, j) => { if (time > b.start) b.events.push({id: `${b.id}-${prop.id}-act-${j}`, name: `${prop.id}-act-${j}`, time, role: 'state'}); });
+  for (const card of [...cards, ...props]) { delete card.faceRaw; delete card.yawAt; delete card.actor; delete card.acts; }
   if (keys[0].t > b.start) keys.unshift({...keys[0], t: rt(b.start), travel: 0});
 
   // The sun is fixed for the scene, from the first shot's front left, so faces are lit and shadows fall behind and to the right.
@@ -326,10 +415,16 @@ function toonResolve(params, ctx) {
   // A set's street stretches the town over its spots; any other set replaces the town.
   const lastSpot = spots.at(-1).x, street = !place || place.place === 'street';
   const town = street ? {...townOf(b.colors.primary, Math.max(30, lastSpot + 22), Boolean(place)), ...(lastSpot > 8 ? {road: [r2(lastSpot / 2), r2(80 + lastSpot)]} : {})} : null;
+  // An interior on the street (set.inside) stands where houses, trees and lamps would: they make room for it.
+  if (town && place?.clear) {
+    const off = (x, z, r = 0) => place.clear.some(([x0, z0, x1, z1]) => x + r > x0 && x - r < x1 && z > z0 && z < z1);
+    town.houses = town.houses.filter(h => !off(h.x, h.z, h.w / 2));
+    for (const key of ['trees', 'bushes', 'lamps']) town[key] = town[key].filter(item => !off(item.x, item.z));
+  }
   const plan = {kind: 'world', toon: true, width, height, start: b.start, end: b.end, sun, sky: light.sky, ink: '#2b2233',
     // The story world's look keys: a shadow colour, and occlusion false drops the contact pools (the sun's tails stay).
     shadow: /^#[0-9a-fA-F]{6}$/.test(ctx.world?.shadow ?? '') ? ctx.world.shadow : '#25314f', ...(ctx.world?.occlusion === false ? {occlusion: false} : {}),
-    ground: {grass: '#93c46c', walk: '#ddd3c2', road: '#8e8a93'}, ...(town ? {town} : {}), ...(place ? {set: place.set} : {}), cast: cards, camera: keys};
+    ground: {grass: '#93c46c', walk: '#ddd3c2', road: '#8e8a93'}, ...(town ? {town} : {}), ...(place ? {set: place.set} : {}), cast: [...cards, ...props], camera: keys};
   const sway = driftShare(ctx?.grammar ?? null);
   if (sway !== 1) plan.drift = sway;
   // Each shot the camera lands and each acting cue is a state change, so the state and pace gates count them.
@@ -350,13 +445,14 @@ function toonView(model) {
 
 export const toonWorld = {
   id: 'toon-world',
-  describe: 'Drawn cast members acting in a lit 3D town built in code: houses with gable and hip roofs, flats behind, trees, bushes, street lamps, a road and a pavement under a blue sky with clouds. A low sun casts soft shadows; the world is shaded in two tones with ink outlines, and the lens blurs by depth, so a close-up sharpens on the face and softens the street. Each character is a flat drawing that stands in the world, turns on its upright axis to face the camera, shows a three-quarter view toward the side it faces (fixed for each shot), takes the colour of the sunlight, has a contact shadow and casts its own silhouette across the ground away from the sun. Characters talk (mouths on their own words), blink, change pose and expression on cues (in-betweens on twos, eased slow-fast-slow; gestures such as a wave loop while held) and walk between marks with a gentle bob; a shot on someone who walks follows them. The camera travels between shots slow-fast-slow and creeps in while it holds. With set, the place is not the town but a built set (a room or workshop, a canyon, a railway with a smoking steam engine, a ship at sea, or the street) with textured ground and scatter, layered rock, accent glows, light shafts, haze and a time of day; a set has 1–4 spots in one world, each with its own landmark, so the camera can pull out from a character to reveal the place (distance reveal) and travel to the next spot. For a story between characters in a place; captions on top.',
+  describe: 'Drawn cast members acting in a lit 3D town built in code: houses with gable and hip roofs, flats behind, trees, bushes, street lamps, a road and a pavement under a blue sky with clouds. A low sun casts soft shadows; the world is shaded in two tones with ink outlines, and the lens blurs by depth, so a close-up sharpens on the face and softens the street. Each character is a flat drawing that stands in the world, turns on its upright axis to face the camera, shows a three-quarter view toward the side it faces (fixed for each shot), takes the colour of the sunlight, has a contact shadow and casts its own silhouette across the ground away from the sun. Characters talk (mouths on their own words), blink, change pose and expression on cues (in-betweens on twos, eased slow-fast-slow; gestures such as a wave loop while held) and walk between marks with a gentle bob; a shot on someone who walks follows them. The camera travels between shots slow-fast-slow and creeps in while it holds. With set, the place is not the town but a built set (a room or workshop, a canyon, a railway with a smoking steam engine, a ship at sea, or the street) with textured ground and scatter, layered rock, accent glows, light shafts, haze and a time of day; a set has 1–4 spots in one world, each with its own landmark, so the camera can pull out from a character to reveal the place (distance reveal) and travel to the next spot; on the street, spots listed in inside are rooms with their fronts open to the pavement (a bedroom, a lab), so a reveal pulls out of the room into the town and travels on to the next. World props (a robot with actions) stand in the place as lit cards. For a story between characters in a place; captions on top.',
   params: {
-    set: `${SET_PARAM} (optional): the place, built in code; left out, the town street. spots are places in one world 18 apart along x, each with its landmark (room: workbench, shelves, machine; canyon: arch, boulders, mesa; railway: steam engine, station; sea: a mast on the deck); time sets sky, sun and haze colour; haze 0–1 closes the fog in; glows and shafts are accent lights and light shafts; dressing is how much scatter and set dressing; reveal is how many figure heights a reveal shot shows (default 9; a kit's sets.json gives it)`,
-    cast: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {spot?: 0–3, x?: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default (x and z are from their spot, spot 0 by default); face is who they look at (default: the next one, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} (from a spot when given) at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
-    camera: '[{at: seconds, on?: cast id | both, spot?: 0–3, distance?: close | mid | wide | reveal, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at (seconds or "word:<text>"). spot frames a set\'s spot (its landmark, square on, default wide) instead of the cast; reveal pulls out to show the place at its scale, looking down over it (the set\'s reveal heights); travel from one spot to another is a move through the world. on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the group (default mid); a shot on anyone who walks follows them; angle swings round the subject; travel is how long the move into it takes (default 1.1 s or 60% of the gap). Default: one shot on both'
+    set: `${SET_PARAM} (optional): the place, built in code; left out, the town street. spots are places in one world 18 apart along x, each with its landmark (room: workbench, shelves, machine; canyon: arch, boulders, mesa; railway: steam engine, station; sea: a mast on the deck); time sets sky, sun and haze colour; haze 0–1 closes the fog in; glows and shafts are accent lights and light shafts; dressing is how much scatter and set dressing; reveal is how many figure heights a reveal shot shows (default 9; a kit's sets.json gives it; about 16 shows a whole building from inside it); inside (street only) lists the spots that are interiors: a room 12 wide, its front open, set back off the pavement where the houses stand, its landmark by its index (workbench, shelves or machine, with seed)`,
+    cast: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {spot?: 0–3, x?: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default (x and z are from their spot, spot 0 by default); face is who they look at (default: the nearest other member, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} (from a spot when given) at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
+    props: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, scale?: 0.25–4, face?: cast id | yaw in degrees, cues?: [{at: seconds or "word:<text>", action, dur?}]}] 1–6: world props (${PROP_IDS.length} ids, as the world module's) standing in the place as lit cards at their real size (a robot is 1.45 tall at scale 1), 1.5 right of and 0.6 behind their spot by default, facing the cast member nearest it at each shot; a camera key's on can name one, and a both shot includes the props there. ${PROP_ACTIONS_DOC}`,
+    camera: '[{at: seconds, on?: cast id | prop id | both, spot?: 0–3, distance?: close | mid | wide | reveal, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at (seconds or "word:<text>"). spot frames a set\'s spot (its landmark, square on, default wide) instead of the cast; reveal pulls out to show the place at its scale, looking down over it (the set\'s reveal heights); travel from one spot to another is a move through the world. on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the cast and props where the camera is (within 9 of the last shot\'s target; default mid); a shot on anyone who walks follows them; angle swings round the subject; travel is how long the move into it takes (default 1.1 s or 60% of the gap). Default: one shot on both'
   },
-  events: ['shot-<n>', '<cast id>-cue-<n>'],
+  events: ['shot-<n>', '<cast id>-cue-<n>', '<prop id>-act-<n>'],
   timing: timingRules({rules: ['a shot lands at its at; the move into it takes travel seconds, slow-fast-slow', 'between shots the camera creeps in, never fully still', 'a card switches view (left or right) halfway through the move into a shot, with a short crossfade', 'a pose cue is reached 0.45 s after its at, in drawings on twos; an expression changes behind a blink on its at', 'a walk starts on its at and takes its length at a walking pace, easing in and out over 0.35 s']}),
   variants: ['default'],
   resolve: toonResolve, view: toonView, timeline() {}
