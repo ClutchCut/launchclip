@@ -67,7 +67,7 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
     if (!REFERENCE_RIGHTS.includes(rights)) throw new Error(`style learn needs --rights ${REFERENCE_RIGHTS.join(" | ")}: only videos you have the right to analyse are measured, and only their statistics are kept`);
     if (existsSync(kit) && !flags.force) throw new Error(`a kit ${id} exists in ${kit}: pass --force to learn it again, or --only <layer> to learn one layer again`);
   } else if (!existsSync(path.join(kit, "template", "style.json"))) throw new Error(`--only ${only} learns one layer of an existing kit; ${id} has none yet in ${kit}`);
-  const previous = only ? { card: await readJson(path.join(kit, "card.json")), look: await readJson(path.join(kit, "look.json")), pack: await readJson(path.join(kit, "template", "style.json")), kit: await readJson(path.join(kit, KIT_FILE)) } : {};
+  const previous = only ? { card: await readJson(path.join(kit, "card.json")), look: await readJson(path.join(kit, "look.json")), pack: await readJson(path.join(kit, "template", "style.json")), kit: await readJson(path.join(kit, KIT_FILE)), story: await readJson(path.join(kit, "story.json")) } : {};
   const format = flag(flags.format) ?? previous.card?.format ?? null, layout = flag(flags.layout) ?? previous.card?.layout ?? null;
   if (!only || only === "script") {
     if (!formatNames().some((entry) => entry.id === format)) throw new Error(`style learn needs --format <id> (the set's format): ${formatNames().map((entry) => entry.id).join(", ")}`);
@@ -82,7 +82,7 @@ export async function styleLearnCommand(folder, flags = {}, env = process.env, a
   await rm(staging, { recursive: true, force: true });
   await mkdir(path.join(staging, "template"), { recursive: true });
   try {
-    const learned = await learnStyle(set, { id, only, calibration, base, out: path.join(staging, "template"), rights }, adapters);
+    const learned = await learnStyle(set, { id, only, calibration, base, out: path.join(staging, "template"), rights, previous }, adapters);
     const files = kitFiles(learned, { id, format, layout, rights, previous });
     if (!only) await rm(kit, { recursive: true, force: true });
     await mkdir(path.join(kit, "template"), { recursive: true });
