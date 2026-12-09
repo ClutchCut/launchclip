@@ -55,7 +55,7 @@ export const TYPE_PRECISION = Object.freeze({ whoosh: 0.97, ding: 0.91, click: 0
 // A type → the library family that plays it; hit has no family (it is a gap with a recipe).
 // The detector against known answers. quiet: the planted-effects soundtrack (test/fixtures/sfx-planted.mjs: voice
 // over a low bed). music: 25 of our own renders with a synth bed, their planned cues (qa/sfx.json) as truth, ±0.15 s.
-export const SFX_DETECTION = Object.freeze({ quiet: { planted: 11, found: 11, false: 0 }, music: { renders: 25, detections: 1064, precision: 0.09 } });
+export const SFX_DETECTION = Object.freeze({ quiet: { planted: 11, found: 11, false: 0 }, music: { renders: 25, detections: 1105, precision: 0.09 } });
 const TYPE_FAMILY = Object.freeze({ whoosh: "whoosh", ding: "ding", impact: "impact", click: "click", pop: "pop", typing: "keystroke", hit: null });
 export const ANCHOR_KINDS = Object.freeze(["cut", "move", "action", "word"]);
 
