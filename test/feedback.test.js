@@ -163,6 +163,8 @@ test("a long window is captured in short batches, each saved as it lands, so a s
       batches.push(options.times.length);
       // The batch from 6 s fails after the others have landed.
       if (options.times[0] === 6) { await new Promise((resolve) => setTimeout(resolve, 50)); throw new Error("browser gone"); }
+      // A batch still under way when another fails (a slow machine): it is saved before the run fails.
+      if (options.times[0] === 9) await new Promise((resolve) => setTimeout(resolve, 200));
       return adapters.capture(options);
     }
   };
