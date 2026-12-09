@@ -25,6 +25,7 @@ import {PROPS, PROP_ACTIONS, PROP_IDS} from './worlds/props.mjs';
 import {drawPropAt} from './worlds/index.mjs';
 import {propActionOps, PROP_ACTIONS_DOC} from './catalog-world.mjs';
 import {frameState} from './catalog-b-view.mjs';
+import {HAND_PROPS, drawHandProp} from './characters/props.mjs';
 
 // Rig units to world units: an adult in the flat style stands about 1.6 tall.
 const RIG = 0.0017;
@@ -204,6 +205,10 @@ function frameJoints(f, facing, geometry, params) {
 function cardOf(b, member, raw, i, count, acting, spots) {
   const {check} = b, path = `params.cast[${i}]`;
   const geometry = styleGeometry(member.style, member.params);
+  // A one-hand prop it holds (a control handle, a cup), gripped where the prop says; drawn into every drawing.
+  const ONE_HAND = Object.keys(HAND_PROPS).filter(name => HAND_PROPS[name].hands === 1);
+  const holds = raw.holds === undefined ? null : b.check.oneOf(raw.holds, `params.cast[${i}].holds`, ONE_HAND);
+  const held = holds ? [el('g', null, null, drawHandProp(holds, b.colors).body, {transform: `translate(${-HAND_PROPS[holds].grip.x} ${-HAND_PROPS[holds].grip.y})`})] : null;
   const spot = spotOf(check, raw.spot, `${path}.spot`, spots);
   const x = r2(spot.x + (raw.x === undefined ? (i - (count - 1) / 2) * 1.5 : check.num(raw.x, `${path}.x`, -12, 12)));
   const z = r2(spot.z + (raw.z === undefined ? 0 : check.num(raw.z, `${path}.z`, -3, 6)));
@@ -218,7 +223,8 @@ function cardOf(b, member, raw, i, count, acting, spots) {
   }
   const drawings = {left: [], right: []}, bounds = [];
   for (const {f} of keys.values()) for (const facing of ['left', 'right']) {
-    const drawing = drawCharacter(member.style, member.params, member.colors, {id: `${b.id}-${member.id}-${facing}`, joints: frameJoints(f, facing, geometry, member.params), expression: f.expression, facing, static: true, mouth: VISEMES[f.mouth], blink: f.eyes});
+    // As a held phone: in the hand away from the facing side.
+    const drawing = drawCharacter(member.style, member.params, member.colors, {id: `${b.id}-${member.id}-${facing}`, joints: frameJoints(f, facing, geometry, member.params), expression: f.expression, facing, static: true, mouth: VISEMES[f.mouth], blink: f.eyes, ...(held ? {props: {[facing === 'left' ? 'r' : 'l']: held}} : {})});
     drawings[facing].push(toonCardOps(drawing));
     bounds.push(drawingBounds(drawing));
   }
@@ -363,7 +369,7 @@ function toonResolve(params, ctx) {
   try { cast = resolveStoryCast({cast: ctx.cast ?? null, brand: ctx.brand}); } catch (error) { check.fail('story.cast', error.message); }
   const raws = check.arr(p.cast, 'params.cast', 1, 4);
   const cards = raws.map((raw, i) => {
-    check.obj(raw, `params.cast[${i}]`, ['id', 'spot', 'x', 'z', 'face', 'expression', 'cues', 'says'], ['id']);
+    check.obj(raw, `params.cast[${i}]`, ['id', 'spot', 'x', 'z', 'face', 'expression', 'cues', 'says', 'holds'], ['id']);
     let member;
     try { member = castMember(cast, raw.id, `params.cast[${i}].id`); } catch (error) { check.fail(`params.cast[${i}].id`, error.message.replace(/^\S+ /, '')); }
     return cardOf(b, member, raw, i, raws.length, ctx.acting ?? null, spots);
@@ -448,7 +454,7 @@ export const toonWorld = {
   describe: 'Drawn cast members acting in a lit 3D town built in code: houses with gable and hip roofs, flats behind, trees, bushes, street lamps, a road and a pavement under a blue sky with clouds. A low sun casts soft shadows; the world is shaded in two tones with ink outlines, and the lens blurs by depth, so a close-up sharpens on the face and softens the street. Each character is a flat drawing that stands in the world, turns on its upright axis to face the camera, shows a three-quarter view toward the side it faces (fixed for each shot), takes the colour of the sunlight, has a contact shadow and casts its own silhouette across the ground away from the sun. Characters talk (mouths on their own words), blink, change pose and expression on cues (in-betweens on twos, eased slow-fast-slow; gestures such as a wave loop while held) and walk between marks with a gentle bob; a shot on someone who walks follows them. The camera travels between shots slow-fast-slow and creeps in while it holds. With set, the place is not the town but a built set (a room or workshop, a canyon, a railway with a smoking steam engine, a ship at sea, or the street) with textured ground and scatter, layered rock, accent glows, light shafts, haze and a time of day; a set has 1–4 spots in one world, each with its own landmark, so the camera can pull out from a character to reveal the place (distance reveal) and travel to the next spot; on the street, spots listed in inside are rooms with their fronts open to the pavement (a bedroom, a lab), so a reveal pulls out of the room into the town and travels on to the next. World props (a robot with actions) stand in the place as lit cards. For a story between characters in a place; captions on top.',
   params: {
     set: `${SET_PARAM} (optional): the place, built in code; left out, the town street. spots are places in one world 18 apart along x, each with its landmark (room: workbench, shelves, machine; canyon: arch, boulders, mesa; railway: steam engine, station; sea: a mast on the deck); time sets sky, sun and haze colour; haze 0–1 closes the fog in; glows and shafts are accent lights and light shafts; dressing is how much scatter and set dressing; reveal is how many figure heights a reveal shot shows (default 9; a kit's sets.json gives it; about 16 shows a whole building from inside it); inside (street only) lists the spots that are interiors: a room 12 wide, its front open, set back off the pavement where the houses stand, its landmark by its index (workbench, shelves or machine, with seed)`,
-    cast: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {spot?: 0–3, x?: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default (x and z are from their spot, spot 0 by default); face is who they look at (default: the nearest other member, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} (from a spot when given) at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
+    cast: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, face?: cast id | yaw in degrees, holds?: ${Object.keys(HAND_PROPS).filter(name => HAND_PROPS[name].hands === 1).join(' | ')} (a one-hand prop in the hand away from the facing side, e.g. handle: a control handle), expression?: ${EXPRESSIONS.join(' | ')}, cues?: [{at: seconds, pose?: ${CARD_POSES.join(' | ')}, expression?, walk?: {spot?: 0–3, x?: −12–12, z?: −3–6}}], says?: [{from: seconds, to: seconds}] | "auto"}] 1–4: who stands in the street (a starter id or a story cast id; drawn in the story cast style), spaced 1.5 apart across the pavement by default (x and z are from their spot, spot 0 by default); face is who they look at (default: the nearest other member, from wherever they stand) or a yaw (0 faces the default camera). cues: at (seconds from the scene start, or "word:<text>") the pose or expression changes (keep pose changes 0.45 s apart), or the character walks to {x, z} (from a spot when given) at a walking pace (about 1.25 a second; one step is 0.55) and stands; says: its spoken ranges (left out: its own dialogue words)`,
     props: `[{id, spot?: 0–3, x?: −12–12, z?: −3–6, scale?: 0.25–4, face?: cast id | yaw in degrees, cues?: [{at: seconds or "word:<text>", action, dur?}]}] 1–6: world props (${PROP_IDS.length} ids, as the world module's) standing in the place as lit cards at their real size (a robot is 1.45 tall at scale 1), 1.5 right of and 0.6 behind their spot by default, facing the cast member nearest it at each shot; a camera key's on can name one, and a both shot includes the props there. ${PROP_ACTIONS_DOC}`,
     camera: '[{at: seconds, on?: cast id | prop id | both, spot?: 0–3, distance?: close | mid | wide | reveal, angle?: −90–90, travel?: seconds}] 1–16, at least 0.4 s apart: shots the camera lands on at their at (seconds or "word:<text>"). spot frames a set\'s spot (its landmark, square on, default wide) instead of the cast; reveal pulls out to show the place at its scale, looking down over it (the set\'s reveal heights); travel from one spot to another is a move through the world. on a member: from the side it faces, 40° off its line of sight (default distance close), so shot and reverse shot keep the line; both: square on to the cast and props where the camera is (within 9 of the last shot\'s target; default mid); a shot on anyone who walks follows them; angle swings round the subject; travel is how long the move into it takes (default 1.1 s or 60% of the gap). Default: one shot on both'
   },
