@@ -8,8 +8,8 @@
 // comes from the plan alone. Nothing is downloaded: every house, tree and
 // cloud is a primitive, every card is drawn from the cast's own shapes.
 //
-// Passes: colour (two-tone toon shading, one sun with a soft shadow map drawn
-// once) → normals and a surface kind → ink from depth jumps (near side) and
+// Passes: colour (two-tone toon shading, one sun with a soft shadow map fitted
+// to each shot) → normals and a surface kind → ink from depth jumps (near side) and
 // creases, never on the floor, the horizon or the cards, blended in display
 // gamma → thin-lens blur by depth with a fixed gather pattern → the frame.
 
@@ -59,6 +59,25 @@ function lwToonTarget(plan, k, t) {
   let x = 0, z = 0;
   for (const id of k.follow) { const at = lwToonAt(plan.cast.find(c => c.id === id), t); x += at.x / k.follow.length; z += at.z / k.follow.length; }
   return [k.target[0] + x - k.anchor[0], k.target[1], k.target[2] + z - k.anchor[1]];
+}
+
+/**
+ * The sun's shadow box for a shot: {centre, r}. It covers what a shot at `dist` sees (half-width r, in steps
+ * of 1.25× from 6 up to the world's reach, so a dolly redraws at a few sizes), its centre snapped to the map's
+ * texels in the light's own axes, so a moving camera never makes shadow edges crawl. One box for a whole world
+ * made close-ups' shadow texels many pixels wide.
+ */
+function lwToonShadowFit(look, dist, sun, reach, size) {
+  const want = Math.min(reach, Math.max(6, dist * 1.3 + 3));
+  const r = Math.min(reach, 6 * Math.pow(1.25, Math.ceil(Math.log(want / 6) / Math.log(1.25) - 1e-9)));
+  const n = Math.hypot(...sun), z = sun.map(v => v / n);
+  const up = Math.abs(z[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const x0 = cross(up, z), xn = Math.hypot(...x0), x = x0.map(v => v / xn), y = cross(z, x);
+  const texel = 2 * r / size, snap = v => Math.round(v / texel) * texel;
+  const a = snap(dot(look, x)), b = snap(dot(look, y)), c = dot(look, z);
+  return {centre: [0, 1, 2].map(i => x[i] * a + y[i] * b + z[i] * c), r};
 }
 
 /**
@@ -257,7 +276,7 @@ function lwToonSet(THREE, scene, set, h) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: halo, color: col, transparent: true, opacity: Math.min(1, 0.55 * gl.i), blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
     sprite.position.set(...gl.p); sprite.scale.setScalar(gl.r * 14 * Math.sqrt(gl.i)); scene.add(sprite); decals.push(sprite);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: halo, color: col, transparent: true, opacity: 0.32 * gl.i, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
-    const reach = Math.min(6, 1.5 + gl.p[1] * 0.9); pool.scale.set(reach, 1, reach); pool.position.set(gl.p[0], 0.02, gl.p[2] + 0.3); scene.add(pool); decals.push(pool);
+    const reach = Math.min(6, 1.5 + gl.p[1] * 0.9); pool.scale.set(reach, 1, reach); pool.position.set(gl.p[0], 0.033, gl.p[2] + 0.3); scene.add(pool); decals.push(pool);
   }
   // Shafts: an open cone from p to `to`, brightest at its source and along its axis, never lit or inked.
   for (const sh of set.shafts) {
@@ -265,7 +284,8 @@ function lwToonSet(THREE, scene, set, h) {
     const geo = new THREE.CylinderGeometry(sh.r[0], sh.r[1], len, 32, 1, true).translate(0, -len / 2, 0);
     const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: {color: {value: new THREE.Color(sh.c)}, a: {value: sh.a}},
       vertexShader: 'varying float along, edge; void main() { along = uv.y; vec3 n = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); edge = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 color; uniform float a; varying float along, edge; void main() { gl_FragColor = vec4(color * a * pow(edge, 1.6) * (0.25 + 0.75 * along), 1.0); }'});
+      // edge reaches 0 at the silhouette, where some GPUs' pow gives NaN: the blur then spreads it as black strokes.
+      fragmentShader: 'uniform vec3 color; uniform float a; varying float along, edge; void main() { gl_FragColor = vec4(color * a * pow(clamp(edge, 0.001, 1.0), 1.6) * clamp(0.25 + 0.75 * along, 0.0, 1.0), 1.0); }'});
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), b.clone().sub(a).normalize());
     m.renderOrder = 3; scene.add(m); decals.push(m);
@@ -294,8 +314,8 @@ function lwToonBuild(THREE, canvas, plan) {
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Drawn by lwToonPaint for each frame: from a frame's own shot, with the props where they are at t.
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
   const scene = new THREE.Scene(), solids = [], decals = [], cards = [], flats = [];
   const top = new THREE.Color(plan.sky[0]), low = new THREE.Color(plan.sky[1]);
   const set = plan.set;
@@ -312,13 +332,13 @@ function lwToonBuild(THREE, canvas, plan) {
   const sunDir = new THREE.Vector3(...plan.sun.dir).normalize();
   const key = new THREE.DirectionalLight(plan.sun.color, plan.sun.i ?? 2.6);
   const middle = plan.cast.reduce((v, c) => v.add(new THREE.Vector3(c.x / plan.cast.length, 0, c.z / plan.cast.length)), new THREE.Vector3());
-  // A set's spots spread along x: its shadow reaches all of them, from their middle, at a finer map.
+  // A set's spots spread along x: the shadow box never reaches past all of them (each shot fits its own, lwToonShadowFit).
   if (set) middle.set(set.centre, 0, 0);
-  const reach = set ? set.reach : 20;
-  key.position.copy(middle).addScaledVector(sunDir, set ? 80 : 40);
+  const reach = set ? set.reach : 20, sunAway = set ? 80 : 40;
+  key.position.copy(middle).addScaledVector(sunDir, sunAway);
   key.target.position.copy(middle);
   key.castShadow = true;
-  key.shadow.mapSize.set(set ? 4096 : 2048, set ? 4096 : 2048);
+  key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, {left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: set ? 170 : 90});
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
   scene.add(key, key.target, new THREE.HemisphereLight(plan.sky[0], set ? set.bounce : plan.ground.grass, set ? set.ambient : 1.15));
@@ -374,6 +394,8 @@ function lwToonBuild(THREE, canvas, plan) {
   }
   if (set) tick = lwToonSet(THREE, scene, set, {add, toon, ramp, flats, decals});
 
+  // Shadows and light pools lie at 0.03, above every floor a set lays (planks 0.012, rugs 0.02): under one, the two
+  // fought for depth and the floor showed through in flickering steps.
   // Shadows, in a cool shade: a contact pool under the feet, and each card's own silhouette cast by the sun across the
   // ground away from it, softening with distance from the feet (a decal laid each frame, so it walks and turns with the card).
   const pool = lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0.85)'], [0.55, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]);
@@ -419,7 +441,7 @@ function lwToonBuild(THREE, canvas, plan) {
       scene.add(cast); decals.push(cast); card.casts[facing] = cast;
     }
     const blob = new THREE.Mesh(plane(c.height * 0.55, c.height * 0.3), decal(pool, 0.75));
-    blob.position.set(c.x, 0.012, c.z); card.blob = blob;
+    blob.position.set(c.x, 0.03, c.z); card.blob = blob;
     if (plan.occlusion !== false) { scene.add(blob); decals.push(blob); }
     cards.push(card);
   }
@@ -487,7 +509,7 @@ function lwToonBuild(THREE, canvas, plan) {
       c *= 1.0 - 0.16 * smoothstep(0.55, 1.15, length((u - 0.5) * vec2(1.0, aspect) * 1.6));
       gl_FragColor = vec4(enc(c) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
     }`);
-  return {tick, flats, floor, renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens, slope, away: [away[0] / aw, away[1] / aw]};
+  return {tick, flats, floor, renderer, scene, camera, dome, solids, decals, cards, shot, normals, inked, surface, quad, screen, flatCam, inkPass, blurPass, sunDir, lens, slope, key, reach, sunAway, away: [away[0] / aw, away[1] / aw]};
 }
 
 /** Paint the toon world at absolute time t. */
@@ -506,12 +528,17 @@ function lwToonPaint(THREE, canvas, plan, t) {
   if (state.tick) state.tick(t);
   camera.position.set(...view.pos); camera.fov = view.fov; camera.updateProjectionMatrix(); camera.lookAt(...view.look); camera.updateMatrixWorld();
   dome.position.copy(camera.position);
+  const {key} = state, fit = lwToonShadowFit(view.look, view.focus, [sunDir.x, sunDir.y, sunDir.z], state.reach, key.shadow.mapSize.x);
+  key.target.position.set(...fit.centre); key.position.copy(key.target.position).addScaledVector(sunDir, state.sunAway);
+  key.target.updateMatrixWorld(); key.updateMatrixWorld();
+  Object.assign(key.shadow.camera, {left: -fit.r, right: fit.r, top: fit.r, bottom: -fit.r}); key.shadow.camera.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true;
   const e = camera.matrixWorld.elements, side = Math.max(-1, Math.min(1, (sunDir.x * e[0] + sunDir.z * e[2]) / Math.max(1e-3, Math.hypot(sunDir.x, sunDir.z))));
   const {slope, away} = state;
   for (const {def, views, casts, blob} of cards) {
     const at = lwToonAt(def, t), shown = lwToonShown(def, t);
     const yaw = Math.atan2(view.pos[0] - at.x, view.pos[2] - at.z), w = view.right[def.id], ax = Math.cos(yaw), az = -Math.sin(yaw);
-    blob.position.set(at.x, 0.012, at.z);
+    blob.position.set(at.x, 0.03, at.z);
     for (const [facing, mesh] of Object.entries(views)) {
       const k = facing === 'right' ? w : 1 - w;
       mesh.visible = k > 0.001; mesh.rotation.y = yaw; mesh.position.set(at.x, at.y, at.z);
@@ -520,7 +547,7 @@ function lwToonPaint(THREE, canvas, plan, t) {
       // The silhouette laid on the ground: the card's width along its own axis, its height along the sun's way.
       const cast = casts[facing];
       cast.visible = mesh.visible; cast.material.uniforms.w.value = k;
-      cast.matrix.set(ax, away[0] * slope, 0, at.x, 0, 0, 0, 0.011, az, away[1] * slope, 0, at.z, 0, 0, 0, 1);
+      cast.matrix.set(ax, away[0] * slope, 0, at.x, 0, 0, 0, 0.031, az, away[1] * slope, 0, at.z, 0, 0, 0, 1);
       cast.matrixWorld.copy(cast.matrix);
     }
   }
@@ -547,4 +574,4 @@ function lwToonPaint(THREE, canvas, plan, t) {
   draw(blurPass, inked.texture, null);
 }
 
-export {lwToonEase, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint};
+export {lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint};

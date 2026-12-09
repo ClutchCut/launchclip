@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULES } from "@launchclip/core/catalog-h.mjs";
 import { WORLD_RUNTIME } from "@launchclip/core/world3d.mjs";
-import { lwToonAt, lwToonCamera, lwToonShown } from "@launchclip/core/world3d-toon.mjs";
+import { lwToonAt, lwToonCamera, lwToonShadowFit, lwToonShown } from "@launchclip/core/world3d-toon.mjs";
 import { CAST_MODULES, SPEAKING_MODULES, resolveStory } from "@launchclip/core/story.mjs";
 import { resolveModule } from "@launchclip/core/modules.mjs";
 import { lipSyncGate } from "../src/quality_gates.js";
@@ -206,4 +206,20 @@ test("a set is deterministic, and refuses what it cannot build, naming the path"
   assert.equal(plain.sun.i, undefined);
   assert.equal(plain.town.road, undefined);
   assert.match(WORLD_RUNTIME, /function lwToonSet/);
+});
+
+test("toon-world's shadow box fits each shot: tight for a close-up, the whole reach for a wide, snapped to its texels", () => {
+  const sun = [0.4, 0.6, 0.5], size = 2048;
+  const close = lwToonShadowFit([3, 1, 0], 2, sun, 44, size), wide = lwToonShadowFit([3, 1, 0], 60, sun, 44, size);
+  assert.ok(close.r <= 8, `a close-up's box is a few metres (${close.r})`);
+  assert.equal(wide.r, 44, "a wide shot gets the world's reach, never more");
+  // A small dolly keeps the same size step, and a small pan keeps the centre on the texel grid: edges never crawl.
+  assert.equal(lwToonShadowFit([3, 1, 0], 2.1, sun, 44, size).r, close.r);
+  const texel = 2 * close.r / size, n = Math.hypot(...sun), z = sun.map((v) => v / n);
+  const x0 = [z[2], 0, -z[0]], xn = Math.hypot(...x0), x = x0.map((v) => v / xn);
+  const along = lwToonShadowFit([3.0004, 1, 0], 2, sun, 44, size).centre.reduce((s, v, i) => s + v * x[i], 0) / texel;
+  assert.ok(Math.abs(along - Math.round(along)) < 1e-6, "the centre sits on a texel");
+  // Only the light's sideways axes are snapped: the centre stays on the look point's line along the sun.
+  const d = close.centre.map((v, i) => v - [3, 1, 0][i]), off = Math.hypot(...d.map((v, i) => v - (d[0] * z[0] + d[1] * z[1] + d[2] * z[2]) * z[i]));
+  assert.ok(off <= texel, "within a texel of the look point, across the light");
 });
