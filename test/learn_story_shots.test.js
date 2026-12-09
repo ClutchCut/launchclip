@@ -97,6 +97,20 @@ test("the shots layer rolls the staging up, and the skeleton follows the story w
   assert.deepEqual(skeleton.staging.camera_grammar, ["close", "pull-out", "travel"]);
 });
 
+test("--only shots keeps the kit's story in the skeleton: the story layer is read from story.json when not learned this run", async () => {
+  const { learnStyle } = await import("../src/learn/index.js");
+  const set = await fixtureSet();
+  const story = (await learnStory(set)).data;
+  const learned = await learnStyle({ ...set, videos: set.videos.map((video) => ({ ...video, path: `${video.id}.mp4` })) }, { id: "kit", only: "shots", calibration: { measures: [] }, previous: { story } });
+  assert.equal(learned.layers.story, undefined, "the story layer is not learned again");
+  const skeleton = learned.layers.shots.files["template/storyboard-skeleton.json"];
+  assert.deepEqual(skeleton, storySkeleton(story, learned.layers.shots.data));
+  assert.deepEqual(skeleton.sections.map((s) => s.beat), ["setup", "conflict", "stakes", "reversal", "explanation", "ending"]);
+  // With no story.json (an older kit) the skeleton still has its staging.
+  const bare = (await learnShots(set, { layers: {}, options: {} })).files["template/storyboard-skeleton.json"];
+  assert.deepEqual([bare.sections, bare.staging.camera_grammar], [[], ["close", "pull-out", "travel"]]);
+});
+
 // The kit: a new idea on nearly every clause, nothing held past 4 s, the named thing shown.
 const SHOTS = { schema: "launchclip.shots-layer.v1", videos: 13, labelled: 13, unreliable: [],
   ranges: { ideas_per_minute: { p10: 18, p50: 24, p90: 30 }, literalness: { p10: 0.9, p50: 1, p90: 1 }, longest_hold_seconds: { p10: 2, p50: 3, p90: 4 } },

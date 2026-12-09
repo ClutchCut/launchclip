@@ -143,7 +143,8 @@ export function templatePack(draft, layers, unreliable, { id } = {}) {
  * path, transcript?, breakdown?}]}. options: {only, calibration (a `style
  * calibrate` report; run once here when left out), base (a look-layer section
  * of renders the grade starts from), out (the template folder the grade cubes
- * are written to), rights, language}. adapters: {calibrate(),
+ * are written to), rights, language, previous (under --only, the kit's files:
+ * {story, …}, for a layer that reads one it does not learn)}. adapters: {calibrate(),
  * script, look, sound (each layer's adapters), motion (measureMotion's),
  * reference (analyzeReference's)}.
  */

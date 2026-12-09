@@ -182,11 +182,13 @@ export function withCuts(readings, clauses, cuts) {
   });
 }
 
-/** The shots layer as a kit layer (src/learn/index.js KIT_LAYERS), with the template's storyboard skeleton from it and the story layer learned before it. */
-export async function learnShots(set, { layers = {} } = {}, adapters = {}) {
+/** The shots layer as a kit layer (src/learn/index.js KIT_LAYERS), with the template's storyboard skeleton from it and the story layer learned before it (else the kit's story.json, options.previous.story). */
+export async function learnShots(set, { layers = {}, options = {} } = {}, adapters = {}) {
   const data = await shotsLayer(set, adapters);
   if (!data) return { status: "gap", reason: "no video has staging labels (labels-needed.md)" };
-  return { data, files: { "template/storyboard-skeleton.json": storySkeleton(layers.story?.data ?? null, data, layers.script ?? null) }, notes: data.notes, unreliable: data.unreliable };
+  // --only shots learns no story this run: the skeleton keeps the kit's own story.json.
+  const story = layers.story?.data ?? options.previous?.story ?? null;
+  return { data, files: { "template/storyboard-skeleton.json": storySkeleton(story, data, layers.script ?? null) }, notes: data.notes, unreliable: data.unreliable };
 }
 
 /** The shots layer of a set: each labelled video's staging, rolled up. */
