@@ -253,10 +253,21 @@ function sceneTokens(scene) {
   walk(scene.params, 0);
   return tokens;
 }
-// The place a scene draws: its set, world or location param, else its module.
-const placeOf = (scene) => String(scene.params?.set ?? scene.params?.place ?? scene.params?.location ?? scene.params?.world ?? scene.module ?? scene.id);
+// The place a scene draws: its set, world or location param, else its module. A toon-world set is
+// {place, spots}: the place is its kind and the spot the camera is at (a key's spot, or the spot of whom it frames).
+function placeOf(scene, key = null) {
+  const p = scene.params ?? {};
+  const named = (value) => (value && typeof value === "object" ? value.place ?? value.kind ?? null : value);
+  const base = String(named(p.set) ?? named(p.place) ?? p.location ?? named(p.world) ?? scene.module ?? scene.id);
+  if (!p.set || typeof p.set !== "object" || !key) return base;
+  const spot = key.spot ?? (Array.isArray(p.cast) ? p.cast : []).concat(Array.isArray(p.props) ? p.props : []).find((entry) => entry?.id === key.on)?.spot;
+  return spot === undefined ? base : `${base}#${spot}`;
+}
 const cameraKeys = (scene) => (Array.isArray(scene.params?.camera) ? scene.params.camera : []).filter((key) => Number.isFinite(Number(key?.at))).sort((a, b) => a.at - b.at);
-const DISTANCE = { close: 0, mid: 1, wide: 2 };
+const DISTANCE = { close: 0, mid: 1, wide: 2, reveal: 3 };
+// A key's framing: its distance, else the module default (a spot: wide; both: mid; one subject: close).
+const framingOf = (key) => key.distance ?? (key.spot !== undefined ? "wide" : key.on === "both" || key.on === undefined ? "mid" : "close");
+const subjectOf = (key) => (key.spot !== undefined ? `spot${key.spot}` : key.on ?? "both");
 // Timed cues (an object with a numeric `at` in a list other than the camera's): a pose, a walk, an expression.
 function cuesOf(scene) {
   const out = [];
@@ -287,12 +298,14 @@ export function planStaging(story, words) {
     const keys = main ? cameraKeys(main) : [];
     const landed = keys.filter((key) => main.start + Number(key.at) <= clause.mid);
     const key = landed.at(-1) ?? null, before = landed.at(-2) ?? null;
-    const framing = key?.distance ?? (key ? (key.on === "both" ? "mid" : "close") : null);
+    const framing = key ? framingOf(key) : null;
     const movedHere = key && main.start + Number(key.at) >= clause.start - 0.4;
     let camera = "hold";
     if (movedHere && before) {
-      const from = DISTANCE[before.distance ?? (before.on === "both" ? "mid" : "close")], to = DISTANCE[framing];
-      camera = to > from ? "pull-out" : to < from ? "push-in" : key.on !== before.on ? "travel" : "hold";
+      const from = DISTANCE[framingOf(before)], to = DISTANCE[framing];
+      // A move to another spot of the world is a travel, whatever its framing.
+      const elsewhere = placeOf(main, key) !== placeOf(main, before);
+      camera = elsewhere ? "travel" : to > from ? "pull-out" : to < from ? "push-in" : subjectOf(key) !== subjectOf(before) ? "travel" : "hold";
     }
     const acted = on.some((scene) => cuesOf(scene).some((at) => scene.start + at >= clause.start - 0.2 && scene.start + at <= clause.end));
     const said = contentWords(text(clause));
@@ -300,7 +313,7 @@ export function planStaging(story, words) {
     // A new main scene is a cut, or a dissolve when it says so.
     const transition = previous && main !== previous ? (/dissolve|fade/.test(String(main?.transition?.kind ?? main?.transition ?? "")) ? "dissolve" : "cut") : "continuous";
     previous = main;
-    return { transition, start: clause.start, end: clause.end, text: text(clause), place: on.map(placeOf).join(" + ") || "nothing", framing: framing ? `${framing}${key?.on ? `:${key.on}` : ""}` : null, camera, shows: [...tokens].sort(), action: acted ? `cue@${clause.start}` : "", literal: !said.length || unseen.length < said.length, unseen, new_place: false };
+    return { transition, start: clause.start, end: clause.end, text: text(clause), place: on.map((scene) => placeOf(scene, scene === main ? key : null)).join(" + ") || "nothing", framing: framing ? `${framing}:${subjectOf(key)}` : null, camera, shows: [...tokens].sort(), action: acted ? `cue@${clause.start}` : "", literal: !said.length || unseen.length < said.length, unseen, new_place: false };
   });
   const duration = Number(story?.resolved?.duration ?? story?.format?.duration ?? clauses.at(-1)?.end ?? 0);
   const measured = measureStaging(readings.map((r) => ({ ...r, framing: r.framing ?? r.place })), duration);

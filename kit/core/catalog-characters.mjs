@@ -598,7 +598,7 @@ function sceneFocus(world, ctx, canvas, draw) {
   const props = draw ? draw.props ?? [] : ctx.beneath?.props ?? [];
   let focus;
   try { focus = worldFocus(world.kind, {canvas: {width: canvas.width + 2 * bleed.x, height: canvas.height + 2 * bleed.y}, time: world.time, props}); } catch { return null; }
-  const shift = point => (point ? {...point, x: point.x === null ? null : point.x - bleed.x, y: point.y - bleed.y} : point);
+  const shift = point => (point ? {...point, x: point.x === null ? null : point.x - bleed.x, y: point.y - bleed.y, ...(point.rect ? {rect: {...point.rect, x: point.rect.x - bleed.x, y: point.rect.y - bleed.y}} : {})} : point);
   return {...Object.fromEntries(['far', 'window', 'horizon', 'street', 'skyline'].map(name => [name, shift(focus[name])])), props: focus.props.map(shift)};
 }
 
@@ -737,6 +737,15 @@ function resolveCastScene(params, ctx) {
   // Anchored to a plate, the set never takes the ambient hold drift.
   const wr = content.window ? {x: r2(content.window.x - content.window.r), y: r2(content.window.y - content.window.r), width: r2(2 * content.window.r), height: r2(2 * content.window.r)} : rect;
   model.layout = {...model.layout, rect: wr, role: 'media', minTextPx: null, ...(content.follow ? {drift: false} : {})};
+  // A big world prop (a robot) fills the frame as the cast does: its own media part, so the density check sees it.
+  const big = content.window ? [] : (worldFocusPoints?.props ?? []).filter(prop => prop.rect).map((prop, i) => {
+    const r = prop.rect, at = shot !== 'wide' ? {x: r.x * k.scale + k.x, y: r.y * k.scale + k.y, width: r.width * k.scale, height: r.height * k.scale} : r;
+    const x = Math.max(0, at.x), y = Math.max(0, at.y);
+    return {id: `prop${i}-${prop.id}`, role: 'media', rect: {x: r2(x), y: r2(y), width: r2(Math.min(canvas.width, at.x + at.width) - x), height: r2(Math.min(canvas.height, at.y + at.height) - y)}};
+  }).filter(part => part.rect.width > 0 && part.rect.height >= canvas.height / 6);
+  // Props are drawn into one world: each may overlap the cast and the others.
+  for (const part of big) part.over = ['self', ...big.filter(other => other !== part).map(other => other.id)];
+  if (big.length) model.layout.parts = [...(model.layout.parts ?? []), ...big];
   // Seen close, the set fills the frame like footage: an inset may sit over it (the faces are the author's to keep clear).
   if (shot !== 'wide') model.layout.allowOcclusion = ['*'];
   model.minTextPx = null;

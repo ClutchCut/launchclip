@@ -62,3 +62,19 @@ test("variety: a checklist card is a boxed-list warning; item-list is not", () =
   const free = varietyGate(story([world("w", 0, 6), { id: "list", module: "item-list", track: 1, start: 0, end: 6, params: { items: rows.map((row) => row.label), ticks: true } }]));
   assert.equal(free.findings.some((entry) => entry.rule === "boxed-list"), false);
 });
+
+test("density: a big world prop in a cast scene fills the top third, as the cast does", async () => {
+  const { resolveModule } = await import("@launchclip/core/modules.mjs");
+  const { layoutExtras } = await import("@launchclip/core/layout-check.mjs");
+  // A wide shot of the kid beside a robot twice her height: the kid's own rect stops at her head.
+  const scene = { id: "lab", module: "cast-scene", start: 0, end: 12, params: { set: "standing", backdrop: "world", world: { kind: "workshop", time: "day" }, shot: "wide", cast: [{ id: "maya" }], props: [{ id: "robot-foam", at: 0.5, scale: 2.6 }, { id: "monitor", at: 0.15 }] } };
+  const s = story([scene]);
+  const model = resolveModule(scene, s);
+  const { parts } = layoutExtras(model.layout, { id: "lab", start: 0, end: 12, canvas: { width: 1080, height: 1920 } });
+  assert.deepEqual(parts.map((part) => part.id), ["lab-prop0-robot-foam"], "the robot, not the small monitor");
+  const cast = { id: "lab", role: "media", rect: model.layout.rect, start: 0, end: 12 };
+  const robot = { id: parts[0].id, role: "media", rect: parts[0].rect, start: 0, end: 12 };
+  assert.ok(robot.rect.y < 640 && robot.rect.height > 640, JSON.stringify(robot.rect));
+  assert.ok(densityGate(s, { rects: [cast], profile: "shorts" }).findings.some((f) => /top third/.test(f.detail)), "the kid alone leaves the top third");
+  assert.ok(!densityGate(s, { rects: [cast, robot], profile: "shorts" }).findings.some((f) => /top third/.test(f.detail)), "the robot fills it");
+});

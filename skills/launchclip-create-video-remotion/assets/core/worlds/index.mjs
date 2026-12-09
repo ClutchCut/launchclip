@@ -157,7 +157,7 @@ export const FOCUS_POINTS = Object.freeze(['far', 'window', 'horizon', 'street',
  * skyline above the horizon; `far` is the window when
  * there is one, else the horizon. A point's x is null when the world gives
  * none (a horizon spans the frame): the looker picks its side.
- * props: placed props {id, x, y} (params.props), for a {prop} gaze target.
+ * props: placed props {id, x, y, rect} (params.props), for a {prop} gaze target and the density check.
  * → {far, window, horizon, street, skyline: {x, y, far: boolean} | null, props}
  */
 export function worldFocus(kind, {canvas = {width: 1920, height: 1080}, time = 'day', props = []} = {}) {
@@ -174,7 +174,7 @@ export function worldFocus(kind, {canvas = {width: 1920, height: 1080}, time = '
   const street = g.baseY !== undefined ? {x: null, y: Math.round(H * 0.95), far: true, toward: 'camera'} : win ?? horizon;
   const skyline = {x: horizon.x, y: Math.round(Math.max(0, horizonY - H * 0.12)), far: true};
   let placed = [];
-  try { placed = placeProps(k, g.anchors, props).map(item => ({id: item.id, x: Math.round(item.x), y: Math.round(item.y)})); } catch { placed = []; }
+  try { placed = placeProps(k, g.anchors, props).map(item => ({id: item.id, x: Math.round(item.x), y: Math.round(item.y), rect: item.rect})); } catch { placed = []; }
   return {far: win ?? horizon, window: win, horizon, street, skyline, props: placed};
 }
 
