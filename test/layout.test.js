@@ -103,6 +103,7 @@ test("storyBrief with a layout: its first frame, a reference half that keys the 
   assert.match(brief.reference.prompt, /Video 1 is the layout/);
   assert.match(brief.reference.prompt, /magenta block is/);
   assert.match(brief.video.prompt, /Camera: exactly as Video 1 moves/);
+  assert.match(brief.image.prompt, /Compose the frame exactly as the last reference image/);
   assert.equal(Boolean(brief.reference.audio), speaking.lines.some((line) => line.on_screen));
   const plain = storyBrief(speaking, { bible, project: dir });
   assert.equal(plain.reference, undefined);
