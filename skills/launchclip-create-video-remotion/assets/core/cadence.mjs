@@ -153,9 +153,17 @@ function uiPanelEntrances(scene, format) {
   return out;
 }
 
+// A shot a world scene's camera lands on (toon-world, body-world, hardware, map: params.camera [{at, ...}], at in
+// the scene's seconds) reframes the picture the way a cut does: a world told as one continuous camera has few
+// scenes but many shots, and the pixel measure counts each landing.
+function cameraShots(scene) {
+  if (!Array.isArray(scene.params?.camera)) return [];
+  return scene.params.camera.map((key) => Number(key?.at)).filter((at) => finite(at) && at > 0).map((at) => scene.start + at);
+}
+
 function visualChanges(scenes, duration, format = null) {
   const times = [];
-  for (const scene of scenes) for (const t of [scene.start, scene.end, ...uiPanelEntrances(scene, format).filter((at) => at < scene.end)]) if (t > MERGE_SECONDS && t < duration - MERGE_SECONDS) times.push(t);
+  for (const scene of scenes) for (const t of [scene.start, scene.end, ...[...uiPanelEntrances(scene, format), ...cameraShots(scene)].filter((at) => at < scene.end)]) if (t > MERGE_SECONDS && t < duration - MERGE_SECONDS) times.push(t);
   times.sort((a, b) => a - b);
   const out = [];
   for (const t of times) if (!out.length || t - out.at(-1) > MERGE_SECONDS) out.push(t);

@@ -156,12 +156,19 @@ const FRAMING = Object.freeze({ wide: "wide", medium: "medium", mid: "medium", c
 /**
  * The shots of a resolved story (the scenes on the base track, in order) with
  * the type their module plans: cards and titles by module, a cast or toon
- * shot by its framing, the last title or data card an end. null where the
+ * shot by its framing (each shot a toon world's camera lands on is one), the last title or data card an end. null where the
  * module says nothing about the shot (footage, a photo, a drawn world).
  */
 export function plannedShotTypes(resolved) {
   const scenes = (resolved?.scenes ?? []).filter((scene) => !(Number(scene.track) > 0) && Number.isFinite(Number(scene.start)) && Number.isFinite(Number(scene.end))).sort((a, b) => a.start - b.start);
-  return scenes.map((scene, i) => {
+  const shots = scenes.flatMap((scene) => {
+    const start = Number(scene.start), end = Number(scene.end);
+    // A toon world's camera lands on shot after shot without a cut: each is a shot of its own, framed by its distance.
+    const keys = scene.module === "toon-world" && Array.isArray(scene.params?.camera) ? scene.params.camera.filter((key) => Number.isFinite(Number(key?.at)) && Number(key.at) < end - start).sort((a, b) => a.at - b.at) : [];
+    if (keys.length > 1) {
+      const toon = (key) => FRAMING[key.distance ?? (key.on && key.on !== "both" ? "close" : "mid")] ?? null;
+      return keys.map((key, i) => ({ id: `${scene.id}#${i + 1}`, module: scene.module, start: start + Math.max(0, Number(key.at)), end: i + 1 < keys.length ? start + Number(keys[i + 1].at) : end, type: toon(key) }));
+    }
     let type = PLANNED.find(([, test]) => test.test(scene.module))?.[0] ?? null;
     if (["cast-scene", "character-cameo", "toon-world"].includes(scene.module)) {
       let model = null;
@@ -169,9 +176,11 @@ export function plannedShotTypes(resolved) {
       const camera = Array.isArray(scene.params?.camera) ? scene.params.camera[0] : null;
       type = FRAMING[model?.content?.shot?.name ?? scene.params?.shot ?? camera?.distance ?? (scene.module === "toon-world" ? (camera?.on && camera.on !== "both" ? "close" : "mid") : null)] ?? null;
     }
-    if (i === scenes.length - 1 && (type === "title" || type === "data")) type = "end";
-    return { id: scene.id, module: scene.module, start: Number(scene.start), end: Number(scene.end), type };
+    return [{ id: scene.id, module: scene.module, start, end, type }];
   });
+  const last = shots.at(-1);
+  if (last && (last.type === "title" || last.type === "data")) last.type = "end";
+  return shots;
 }
 
 // ---------------------------------------------------------------------------
