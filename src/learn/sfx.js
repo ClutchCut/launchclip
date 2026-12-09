@@ -55,7 +55,7 @@ export const TYPE_PRECISION = Object.freeze({ whoosh: 0.97, ding: 0.91, click: 0
 // A type → the library family that plays it; hit has no family (it is a gap with a recipe).
 // The detector against known answers. quiet: the planted-effects soundtrack (test/fixtures/sfx-planted.mjs: voice
 // over a low bed). music: 25 of our own renders with a synth bed, their planned cues (qa/sfx.json) as truth, ±0.15 s.
-export const SFX_DETECTION = Object.freeze({ quiet: { planted: 11, found: 10, false: 0 }, music: { renders: 25, detections: 1064, precision: 0.09 } });
+export const SFX_DETECTION = Object.freeze({ quiet: { planted: 11, found: 11, false: 0 }, music: { renders: 25, detections: 1064, precision: 0.09 } });
 const TYPE_FAMILY = Object.freeze({ whoosh: "whoosh", ding: "ding", impact: "impact", click: "click", pop: "pop", typing: "keystroke", hit: null });
 export const ANCHOR_KINDS = Object.freeze(["cut", "move", "action", "word"]);
 
@@ -161,11 +161,13 @@ export function detectEffects(samples, { words = [] } = {}) {
     // With the voice band gone the residual's centroid sits between its two ends: mostly low end is an impact.
     events.push(bottom / total >= 0.5 ? { ...event, type: "impact" } : event);
   }
-  // Swells: a whoosh or riser rises rather than strikes, so the onsets miss most of them. On the level outside the
-  // voice band (50 ms frames), a peak `swellDb` over the frames either side that stays up `swellMin` s: rising
+  // Swells: a whoosh or riser rises rather than strikes, so the onsets miss most of them. On the level (outside the
+  // voice band under words; 50 ms frames), a peak `swellDb` over the frames either side that stays up `swellMin` s: rising
   // `riserMin` s or more it is a riser (at its top, where it lands), else an effect from where it starts to rise.
   const step = Math.max(1, Math.round(0.05 / HOP)), dt = step * HOP, out = [];
-  for (let f = 0; f + step <= frames; f += step) out.push(10 * Math.log10(outside.slice(f, f + step).reduce((a, b) => a + b, 0) / step + 1e-12));
+  // Outside speech the whole band counts (our own whooshes keep most of their energy under 5 kHz).
+  const full = spectra.map((s) => s.reduce((sum, v) => sum + v * v, 0));
+  for (let f = 0; f + step <= frames; f += step) out.push(10 * Math.log10((inSpeech(timeOf(f)) ? outside : full).slice(f, f + step).reduce((a, b) => a + b, 0) / step + 1e-12));
   const top = Math.max(...out), reach = Math.round(L.riserMax / dt);
   for (let e = 1; e + 1 < out.length; e += 1) {
     if (!(out[e] >= out[e - 1] && out[e] > out[e + 1]) || out[e] < top + L.floorDb) continue;
@@ -269,7 +271,7 @@ function wordsOf(doc) {
 /**
  * One video: {id, audio, duration_seconds, events (aligned), anchors: {kind: n}, beats, beds}.
  * video: {id, path, transcript?, breakdown?, shots? (a shots.json), record? (measureMotion's)}.
- * adapters.decode(file, rate) → Float32Array; adapters.gate(event, samples, rate) → keep it?
+ * adapters.decode(file, rate) → Float32Array; adapters.gate (sfxGate's shape) tags each onset.
  */
 export async function measureSfxVideo(video, adapters = {}) {
   const decode = adapters.decode ?? decodeMono;
@@ -279,8 +281,10 @@ export async function measureSfxVideo(video, adapters = {}) {
   const duration = samples.length / R.rate;
   const words = video.transcript ? wordsOf(JSON.parse(await readFile(video.transcript, "utf8"))) : [];
   const found = detectEffects(samples, { words }), rhythm = found.rhythm;
-  // adapters.gate(event, samples, rate) → false drops an onset (a sound-event tagger telling an effect from a note or a voice).
-  const events = adapters.gate ? found.events.filter((event) => adapters.gate(event, samples, R.rate)) : found.events;
+  // adapters.gate(samples, rate) → (event) → false (not an effect: a note, a voice), true, or fields to replace (its family, confidence).
+  const gate = adapters.gate ? await adapters.gate(samples, R.rate) : null;
+  const events = [];
+  for (const event of found.events) { const verdict = gate ? await gate(event) : true; if (verdict) events.push(verdict === true ? event : { ...event, ...verdict }); }
   // The staging: shots.json when the story and shots layer wrote one, else the motion record's cuts, moves and bursts.
   const shots = video.shots && existsSync(video.shots) ? stagingFromShots(JSON.parse(await readFile(video.shots, "utf8"))) : null;
   const staging = { ...stagingFromRecord(video.record ?? { duration_seconds: duration }), ...(shots ?? {}) };
