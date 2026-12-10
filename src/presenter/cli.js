@@ -96,6 +96,11 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
     const voice = route === "lipsync" ? (hooks.voice ?? (await voiceProvider(flags.voice ?? persona.voice?.provider, persona.voice?.voice_id, env))) : null;
     const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : await transcriberFor(flags, env, notice);
     let look = hooks.look ?? null;
+    if (!look && typeof flags.judge === "string" && (flags.judge === "fal" || flags.judge.startsWith("fal:"))) {
+      const { createFalJudge } = await import("./fal.js");
+      const { visionLookCheck } = await import("./checks.js");
+      look = visionLookCheck(createFalJudge({ env, ...(flags.judge.startsWith("fal:") ? { model: flags.judge.slice(4) } : {}) }));
+    }
     if (!look && typeof flags.judge === "string") {
       const { createMakeClient } = await import("../make/models.js");
       const made = createMakeClient(flags.judge);

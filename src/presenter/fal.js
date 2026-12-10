@@ -154,6 +154,47 @@ export function createFalTranscriber({ model = "fal-ai/whisper", language = "en"
   };
 }
 
+/**
+ * A vision judge on fal (openrouter/router/vision), for the look check without a separate LLM key:
+ * a client with runStructured({instructions, input, images, schema}) → {value}, the shape
+ * visionLookCheck takes. model: an OpenRouter vision model id. Its spend is about a hundredth of a
+ * cent a take and is not counted in the presenter quote.
+ */
+export const DEFAULT_FAL_JUDGE_MODEL = "anthropic/claude-haiku-5.5";
+
+export function createFalJudge({ model = DEFAULT_FAL_JUDGE_MODEL, fetch: doFetch = globalThis.fetch, env = process.env, pollMs = 1000 } = {}) {
+  const client = createFalClient({ fetch: doFetch, env });
+  return {
+    model,
+    async runStructured({ instructions, input, images = [], schema, maxOutputTokens = 1500 }) {
+      const job = await client.submit("openrouter/router/vision", {
+        model,
+        system_prompt: `${instructions}\n\nReply with one JSON object and nothing else, matching this JSON schema: ${JSON.stringify(schema)}`,
+        prompt: input,
+        image_urls: images.map((entry) => (typeof entry === "string" ? entry : entry.url)),
+        max_tokens: maxOutputTokens,
+        temperature: 0
+      });
+      for (;;) {
+        const status = await client.poll(job);
+        if (status.state === "done") break;
+        if (status.state === "failed") throw new Error(`fal judge: ${status.error}`);
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
+      }
+      const out = await client.call(job.response_url);
+      return { value: parseJsonReply(out.output), usage: out.usage ?? null };
+    }
+  };
+}
+
+/** The JSON object in a model's reply (bare, or in a ``` fence). */
+export function parseJsonReply(text) {
+  const raw = String(text ?? "");
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fenced ? fenced[1] : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  try { return JSON.parse(body); } catch { throw new Error(`fal judge: the reply is not JSON: ${raw.slice(0, 200)}`); }
+}
+
 /** Whisper chunks [{text, timestamp: [start, end]}] → [{word, start, end}], one entry per spoken word. */
 export function wordsFromChunks(chunks) {
   const words = [];

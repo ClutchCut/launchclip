@@ -118,6 +118,10 @@ export async function renderMotion(out, flags = {}) {
   await writeFile(propsPath, `${JSON.stringify({ timeline: result.timeline, enableSfx }, null, 2)}\n`);
   const output = path.join(out, "video", flags.output ?? "motion.mp4");
   const entryPoint = path.join(PACKAGE_ROOT, "remotion", "index.jsx");
+  // The same browser the other Remotion renders use (LAUNCHCLIP_REMOTION_BROWSER, or LaunchClip's own
+  // headless shell), so the CLI does not try to download one.
+  const { remotionBrowserExecutable } = await import("./renderers/remotion_segments.js");
+  const browser = flags.browserExecutable ?? remotionBrowserExecutable();
   await execFileAsync(
     "npx",
     [
@@ -134,7 +138,8 @@ export async function renderMotion(out, flags = {}) {
       "--codec",
       "h264",
       "--log",
-      "warn"
+      "warn",
+      ...(browser ? ["--browser-executable", browser] : [])
     ],
     { cwd: PACKAGE_ROOT, maxBuffer: 1024 * 1024 * 16 }
   );

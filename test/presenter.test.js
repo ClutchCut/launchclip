@@ -11,8 +11,8 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { parseFlags, runCli } from "../src/cli.js";
 import { readLedger } from "../src/generate/ledger.js";
-import { checkTake, wordDiff } from "../src/presenter/checks.js";
-import { AUDIO_FIELDS, createFalPresenter, pickResolution, takeInput } from "../src/presenter/fal.js";
+import { checkTake, grabFrames, wordDiff } from "../src/presenter/checks.js";
+import { AUDIO_FIELDS, createFalJudge, createFalPresenter, parseJsonReply, pickResolution, takeInput } from "../src/presenter/fal.js";
 import { checkPersona, loadPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
 import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
 import { joinTakes, planPresenter, recordTake, runPresenter } from "../src/presenter/run.js";
@@ -358,6 +358,64 @@ test("runPresenter: a multi-scene video starts each take from its scene's frame 
   assert.equal(manifest.status, "ready");
   assert.deepEqual(provider.submits.map((submit) => path.basename(submit.startFrame)), ["identity.png", "car.png"]);
   assert.deepEqual(manifest.set, ["armchair-night", "car-yap"]);
+});
+
+test("fal judge: a vision model on fal answers the look check as JSON", async () => {
+  const calls = [];
+  const json = (value) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
+    if (init.method === "POST") return json({ request_id: "j1", status_url: "https://queue.fal.run/r/requests/j1/status", response_url: "https://queue.fal.run/r/requests/j1" });
+    if (String(url).endsWith("/status")) return json({ status: "COMPLETED" });
+    return json({ output: '```json\n{"same_person": true, "has_text": true, "malformed": false, "problems": ["subtitle in tile 7"]}\n```' });
+  };
+  const judge = createFalJudge({ fetch, env: { FAL_KEY: "k" }, pollMs: 1 });
+  const out = await judge.runStructured({ instructions: "Check.", input: "Frames.", images: [{ url: "data:image/png;base64,AA" }], schema: { type: "object" } });
+  assert.deepEqual(out.value.problems, ["subtitle in tile 7"]);
+  assert.match(calls[0].url, /openrouter\/router\/vision$/);
+  assert.equal(calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.deepEqual(calls[0].body.image_urls, ["data:image/png;base64,AA"]);
+  assert.match(calls[0].body.system_prompt, /JSON schema/);
+  assert.deepEqual(parseJsonReply('Sure: {"a": 1}'), { a: 1 });
+  assert.throws(() => parseJsonReply("no idea"), /not JSON/);
+});
+
+test("the look check sees the whole take: three frames and a contact sheet", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const clip = await makeClip(path.join(dir, "take.mp4"), 9);
+  const frames = await grabFrames(clip, 9, undefined, { sheet: true });
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  assert.equal(frames.files.length, 3);
+  assert.equal(frames.tiles, 9);
+  assert.ok((await readFile(frames.sheet)).length > 0);
+});
+
+test("a take made without a look check is looked at before it is reused, and made again when it fails", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const ws = path.join(dir, "ws");
+  const options = { script: "Save this so you remember it later.", persona, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 };
+  const first = fakeProvider();
+  assert.equal((await runPresenter(ws, { ...options, provider: first })).status, "ready");
+  // Judged now: the first file fails (a made-up subtitle), the remake passes.
+  const looked = [];
+  const look = async ({ file }) => { looked.push(path.basename(file)); return looked.length === 1 ? { ok: false, problems: ["subtitle text low in the frame"] } : { ok: true, problems: [] }; };
+  const second = fakeProvider();
+  const notes = [];
+  const again = await runPresenter(ws, { ...options, provider: second, look, notice: (line) => notes.push(line) });
+  assert.equal(again.status, "ready");
+  assert.equal(second.submits.length, 1, "the rejected take is made again");
+  assert.ok(notes.some((line) => /looked now: fail \(subtitle/.test(line)));
+  const ledger = await readLedger(ws);
+  const recheck = ledger.find((entry) => entry.recheck);
+  assert.equal(recheck.verdict, "rejected");
+  assert.equal(recheck.cost.amount, 0);
+  assert.equal(again.spend.usd, Math.round(ledger.filter((entry) => !entry.recheck).reduce((sum, entry) => sum + entry.cost.amount, 0) * 10000) / 10000);
+  // A third run reuses the passed remake without looking again.
+  const third = fakeProvider();
+  await runPresenter(ws, { ...options, provider: third, look });
+  assert.equal(third.submits.length, 0);
+  assert.equal(looked.length, 2);
 });
 
 test("planPresenter refuses a testimonial script before anything is made, and writes prompts", async (t) => {

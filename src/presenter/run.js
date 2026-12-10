@@ -139,9 +139,32 @@ async function readPlan(workspace) {
 
 /** The accepted ledger line for a take's current hash whose file is still there, or null. */
 // A lipsync take is only reused with the very audio its lips were made to (audio_sha).
+// A take rejected on a later look (recheck) is not reused.
 async function acceptedTake(workspace, take, audioSha = null) {
-  const entries = (await readLedger(workspace)).reverse();
-  return entries.find((entry) => entry.shot === shotId(take) && entry.step === "presenter" && entry.verdict === "accepted" && entry.brief_hash === take.take_hash && (audioSha == null || entry.audio_sha === audioSha) && entry.file && existsSync(path.resolve(workspace, entry.file))) ?? null;
+  for (const entry of (await readLedger(workspace)).reverse()) {
+    if (entry.shot !== shotId(take) || entry.step !== "presenter" || entry.brief_hash !== take.take_hash) continue;
+    if (entry.verdict === "rejected" && entry.recheck) return null;
+    if (entry.verdict === "accepted" && (audioSha == null || entry.audio_sha === audioSha) && entry.file && existsSync(path.resolve(workspace, entry.file))) return entry;
+  }
+  return null;
+}
+
+/**
+ * A take made before its look was checked (no judge then) is looked at now, before it is reused:
+ * a pass is kept with the look on record, a fail is logged as rejected (costing nothing) and made again.
+ */
+async function recheckLook(workspace, { take, plan, entry, look, say }) {
+  const status = entry.checks?.find((check) => check.id === "look")?.status;
+  if (!look || status === "pass") return entry;
+  const file = path.resolve(workspace, entry.file);
+  const media = await probeMedia(file);
+  const seen = await look({ file, duration: media.duration, identityImage: plan.persona.identity_image }).catch((error) => ({ ok: false, problems: [`the look check could not run: ${String(error?.message ?? error).slice(0, 120)}`] }));
+  const lookCheck = { id: "look", status: seen.ok ? "pass" : "fail", detail: seen.ok ? "same person, no text, hands and face clean" : (seen.problems ?? []).join("; ") || "the vision check failed it" };
+  const checks = [...(entry.checks ?? []).filter((check) => check.id !== "look"), lookCheck];
+  const { ts: _ts, seconds: _seconds, ...kept } = entry;
+  const next = await appendLedger(workspace, { ...kept, cost: { amount: 0, unit: entry.cost?.unit ?? "usd" }, recheck: true, checks, verdict: seen.ok ? "accepted" : "rejected", ...(seen.ok ? {} : { reason: `look: ${lookCheck.detail}` }) });
+  say(`${take.id}: made earlier without a look check; looked now: ${seen.ok ? "pass, reused" : `fail (${lookCheck.detail}), made again`}`);
+  return seen.ok ? next : null;
 }
 
 const audioFiles = (workspace, take) => ({ wav: path.join(workspace, PRESENTER_DIR, "audio", `${take.id}.wav`), meta: path.join(workspace, PRESENTER_DIR, "audio", `${take.id}.json`) });
@@ -219,7 +242,8 @@ export async function runPresenter(workspace, options = {}) {
   const todo = [];
   const reused = new Map();
   for (const take of plan.takes) {
-    const done = await acceptedTake(workspace, take, audio.get(take.id)?.sha ?? null);
+    const found = await acceptedTake(workspace, take, audio.get(take.id)?.sha ?? null);
+    const done = found ? await recheckLook(workspace, { take, plan, entry: found, look, say }) : null;
     if (done) reused.set(take.id, done); else todo.push(take);
   }
   if (reused.size) say(`${reused.size} take(s) already made for this plan, reused`);
@@ -299,6 +323,7 @@ export async function runPresenter(workspace, options = {}) {
   if (options.align) {
     const { alignRecording } = await import("../talking_head.js");
     manifest.align = await alignRecording(workspace, { media: path.join(workspace, joined.recording), words: path.join(workspace, joined.words) });
+    manifest.next = `launchclip motion-render ${workspace}`;
     await writeFile(path.join(workspace, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
   }
   return manifest;
