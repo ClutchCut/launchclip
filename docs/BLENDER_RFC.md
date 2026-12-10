@@ -439,6 +439,14 @@ Each phase is useful alone.
      face barely moves and took a dark mark on the muzzle, and the light
      stays as grey as the render. About $0.80 (two start frames, two VACE
      clips).
+   - **Gallop and light, same day:** legs in pairs a beat apart (diagonal
+     pairs had read as a trot), the body rising and rocking, a sunny sky and
+     standard colour. The run now gallops, with all four feet off the ground
+     at times, and passed the follow check again; the grey block came back
+     as a bench. The selfie lost the muzzle mark and looks like the sheet,
+     but failed the check (it drifted 0.29 down and 21% in against a near
+     still plan), and the mouth still barely moves: speech belongs to the
+     voice line, not the layout. About $0.83.
    - Not yet measured: the mouth check (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout

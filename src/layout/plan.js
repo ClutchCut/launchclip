@@ -39,7 +39,7 @@ export function starterSet(bible) {
         { id: "right-wall", shape: "box", at: [5, 0, 1.4], size: [0.15, 8, 2.8], colour: "#bdb6aa" }
       ]
     : [
-        { id: "ground", shape: "plane", at: [0, 0, 0], size: [60, 60, 1], colour: "#7f9a5e" },
+        { id: "ground", shape: "plane", at: [0, 0, 0], size: [60, 60, 1], colour: "#8fbf5e" },
         // A path along the marks, where the cast stands and runs.
         { id: "path", shape: "plane", at: [0, 0, 0.01], size: [60, 2.2, 1], colour: "#c9b48a" },
         { id: "backdrop", shape: "box", at: [0, 18, 2], size: [60, 0.5, 4], colour: "#56634a" },
@@ -94,7 +94,8 @@ const pick = (colours, pattern, fallback) => Object.entries(colours).find(([labe
  * a model that keeps a layout's shapes (depth, a restyle) keeps the cast too:
  * a block came back as a post or a camera (2026-12-10). Rig-local metres, the
  * face toward -Y. Parts with swing are legs or arms that swing about their top
- * as the stand-in moves (layout.py), in phase 0 or 1.
+ * as the stand-in moves (layout.py), at a phase in half strides: a four-legged figure
+ * gallops (front legs together, back legs together, a beat apart), as diagonal pairs read as a trot (2026-12-10).
  * → {figure: "four-legged" | "two-legged", parts: [{part, shape, at, size, colour, swing?}]}
  */
 export function standinFigure(entry, height) {
@@ -110,9 +111,9 @@ export function standinFigure(entry, height) {
     const leg = h * 0.38, back = leg + h * 0.12;
     return { figure: "four-legged", parts: [
       p("leg-front-left", "cylinder", [-h * 0.09, -h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 0),
-      p("leg-front-right", "cylinder", [h * 0.09, -h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 1),
+      p("leg-front-right", "cylinder", [h * 0.09, -h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 0.2),
       p("leg-back-left", "cylinder", [-h * 0.09, h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 1),
-      p("leg-back-right", "cylinder", [h * 0.09, h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 0),
+      p("leg-back-right", "cylinder", [h * 0.09, h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 1.2),
       p("body", "sphere", [0, 0, back], [h * 0.34, h * 0.56, h * 0.3], coat),
       p("neck", "box", [0, -h * 0.2, back + h * 0.14], [h * 0.13, h * 0.13, h * 0.24], coat),
       p("head", "sphere", [0, -h * 0.25, h * 0.8], [h * 0.4, h * 0.4, h * 0.4], coat),
