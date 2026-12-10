@@ -13,7 +13,7 @@
 // and how, so finish and the uploader can label it.
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -24,6 +24,7 @@ import { loadPersona, resolveSet } from "./persona.js";
 import { keyframePrompt, takePrompt, voicedRoute } from "./prompt.js";
 import { CAMERA_MODES, RIG_VERSION, renderRig, rigParams } from "./rig.js";
 import { DEFAULT_MAX_TAKE_SECONDS, lintScript, splitTakes } from "./script.js";
+import { isolateVoiceElevenLabs } from "../voice_isolation.js";
 
 const run = promisify(execFile);
 
@@ -329,7 +330,7 @@ export async function runPresenter(workspace, options = {}) {
     say(`not every take passed (${missing.map((result) => `${result.take.id}: ${result.reason}`).join("; ")}); the video can fall back to a version without a presenter`);
     return manifest;
   }
-  const joined = await joinTakes(workspace, { plan, results, audio });
+  const joined = await joinTakes(workspace, { plan, results, audio, isolate: options.voiceIsolation ?? null, ...(options.isolation ? { isolation: options.isolation } : {}), notice: options.notice ?? (() => {}) });
   const manifest = await writeManifest(workspace, plan, results, { status: "ready", audio, joined });
   say(`recording: ${joined.recording} (${joined.duration} s), words: ${joined.words}`);
   if (options.align) {
@@ -426,7 +427,7 @@ function parseCost(value) {
  * skill path (presenter join). Lipsync takes keep the clean voice file as their
  * sound; native takes are trimmed to their speech when a transcript is known.
  */
-export async function joinTakes(workspace, { plan = null, results = null, audio = null } = {}) {
+export async function joinTakes(workspace, { plan = null, results = null, audio = null, isolate = null, isolation = isolateVoiceElevenLabs, notice = () => {} } = {}) {
   plan ??= await readPlan(workspace);
   if (!results) {
     results = [];
@@ -448,14 +449,17 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
     let from = 0;
     let to = media.duration;
     let takeWords = [];
-    let delay = 0;
+    let pieces = null;
+    let sound = voiceFile;
     if (voiceFile && existsSync(voiceFile)) {
       const made = audio?.get(take.id) ?? (await keptVoiceAny(workspace, take));
       const voiceSeconds = made?.duration ?? (await probeMedia(voiceFile)).duration;
-      // A reference take plays the line itself, a little late (70 ms in phase 0): the clean voice is laid on with the same delay, so it meets the lips.
-      if (plan.route === "reference" && media.audio) delay = await voiceLag(file, voiceFile);
-      to = Math.min(media.duration, voiceSeconds + delay);
-      takeWords = (made?.words ?? []).map((word) => ({ word: word.text ?? word.word, start: word.start + delay, end: word.end + delay }));
+      const madeWords = (made?.words ?? []).map((word) => ({ word: word.text ?? word.word, start: word.start, end: word.end }));
+      // A reference take plays the line itself, late and sometimes slowed in places: the clean voice is laid on phrase by phrase where the lips say it.
+      pieces = plan.route === "reference" && media.audio ? await voicePlacement(file, voiceFile, madeWords) : [{ from: 0, to: voiceSeconds, lag: 0 }];
+      if (isolate && isolate !== "none") sound = await isolatedVoice(workspace, take.id, voiceFile, voiceSeconds, isolate, isolation, notice);
+      to = Math.min(media.duration, voiceSeconds + pieces.at(-1).lag);
+      takeWords = madeWords.map((word) => ({ word: word.word, start: word.start + lagAt(pieces, word.start), end: word.end + lagAt(pieces, word.start) }));
     } else if (entry.transcript?.length) {
       from = Math.max(0, entry.transcript[0].start - 0.15);
       to = Math.min(media.duration, entry.transcript.at(-1).end + 0.35);
@@ -463,7 +467,7 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
     }
     if (!takeWords.length) takeWords = spreadWords(take.text, 0, to - from);
     for (const word of takeWords) words.push({ word: word.word, start: round3(word.start + offset), end: round3(word.end + offset) });
-    segments.push({ file, from, to, delay, voiceFile: voiceFile && existsSync(voiceFile) ? voiceFile : null, audio: media.audio });
+    segments.push({ file, from, to, pieces, voiceFile: voiceFile && existsSync(voiceFile) ? sound : null, audio: media.audio });
     offset += to - from;
   }
   const out = path.join(workspace, PRESENTER_DIR, "recording.mp4");
@@ -473,28 +477,162 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
   return { recording: path.relative(workspace, out), words: path.relative(workspace, wordsFile), duration: round3(offset), takes: segments.length };
 }
 
+async function envelope(file) {
+  const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 64 << 20 });
+  const out = [];
+  for (let at = 0; at + 160 <= stdout.length; at += 160) {
+    let sum = 0;
+    for (let i = at; i < at + 160; i += 2) sum += stdout.readInt16LE(i) ** 2;
+    out.push(Math.sqrt(sum / 80));
+  }
+  // A 30 ms moving average: short pieces match on their shape, not on single 10 ms peaks.
+  return out.map((_, i) => (out[Math.max(0, i - 1)] + out[i] + out[Math.min(out.length - 1, i + 1)]) / 3);
+}
+
 /**
- * How late a take's own sound runs against the voice file (seconds, 0 to 0.3): the lag that best
+ * How late a take's own sound runs against the voice file (seconds, 0 to 0.8): the lag that best
  * lines up their loudness, 10 ms at a time. 0 when the two do not match well (the model made its own sound).
  */
 export async function voiceLag(takeFile, voiceFile) {
-  const envelope = async (file) => {
-    const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 64 << 20 });
-    const out = [];
-    for (let at = 0; at + 160 <= stdout.length; at += 160) {
-      let sum = 0;
-      for (let i = at; i < at + 160; i += 2) sum += stdout.readInt16LE(i) ** 2;
-      out.push(Math.sqrt(sum / 80));
-    }
-    return out;
-  };
   const [take, voice] = await Promise.all([envelope(takeFile), envelope(voiceFile)]);
+  const best = bestLag(voice, take, 0, 0, voice.length, 0, MAX_LAG);
+  return best.score >= 0.6 ? best.lag / 100 : 0;
+}
+
+// Reference takes have played the line 0.1 to 0.6 s late (live, 2026-12), so the search runs to 0.8 s.
+const MAX_LAG = 80;
+
+function bestLag(voice, take, offset, from, to, lo, hi) {
   let best = { lag: 0, score: -1 };
-  for (let lag = 0; lag <= 30; lag++) {
-    const score = correlation(voice, take.slice(lag));
+  const piece = voice.slice(from, to);
+  for (let lag = lo; lag <= hi; lag++) {
+    const at = from + lag + offset;
+    if (at < 0) continue;
+    const score = correlation(piece, take.slice(at, at + piece.length));
     if (score > best.score) best = { lag, score };
   }
-  return best.score >= 0.6 ? best.lag / 100 : 0;
+  return best;
+}
+
+/**
+ * Where each phrase of the voice file sits in a reference take → [{from, to, lag}] in voice seconds.
+ * The model plays the line late and sometimes slows part of it, and the lips follow its copy, so one
+ * lag for the whole take drifts: each phrase (split at pauses of 0.12 s or more) gets its own, found
+ * near the last. A long phrase that still matches poorly is placed word by word. One piece at lag 0
+ * when the take's sound is not the voice (the model made its own).
+ */
+export async function voicePlacement(takeFile, voiceFile, words = []) {
+  const [take, voice] = await Promise.all([envelope(takeFile), envelope(voiceFile)]);
+  const seconds = voice.length / 100;
+  const whole = bestLag(voice, take, 0, 0, voice.length, 0, MAX_LAG);
+  // A pause the model added mid-line lowers the whole line's match, so its opening counts too.
+  const opening = bestLag(voice, take, 0, 0, Math.min(voice.length, 200), 0, MAX_LAG);
+  if (Math.max(whole.score, opening.score) < 0.6) return [{ from: 0, to: seconds, lag: 0 }];
+  const timed = words.filter((word) => Number.isFinite(word.start) && Number.isFinite(word.end));
+  if (timed.length < 2) return [{ from: 0, to: seconds, lag: whole.lag / 100 }];
+  const groups = [];
+  let current = [timed[0]];
+  for (const [a, b] of timed.slice(0, -1).map((word, i) => [word, timed[i + 1]])) {
+    if (b.start - a.end >= 0.12) { groups.push(current); current = []; }
+    current.push(b);
+  }
+  groups.push(current);
+  const pieces = [];
+  let last = null;
+  // Where speech starts in each: a fair first guess for a single word, which matches too loosely on its own.
+  const onset = (env) => { const peak = Math.max(...env); return env.findIndex((value) => value > peak * 0.05); };
+  const start = Math.max(0, onset(take) - onset(voice));
+  const place = (group, fine) => {
+    const from = Math.max(0, Math.round((group[0].start - (fine ? 0.02 : 0.04)) * 100));
+    const to = Math.min(voice.length, Math.round((group.at(-1).end + (fine ? 0.03 : 0.06)) * 100));
+    if (to - from < 3) return null;
+    const [lo, hi] = fine ? [(last ?? start) - 2, (last ?? start) + 16] : last == null ? [0, MAX_LAG] : [last - 10, last + 45];
+    // A word is scored with 0.15 s either side of it: alone it is too short to match reliably.
+    const pad = fine ? 15 : 0;
+    const best = bestLag(voice, take, 0, Math.max(0, from - pad), Math.min(voice.length, to + pad), Math.max(0, lo), Math.min(MAX_LAG + 40, hi));
+    return { from, to, best };
+  };
+  for (const group of groups) {
+    let found = place(group, false);
+    if (!found) continue;
+    // A long phrase the model slowed part way through: its halves sit at different lags.
+    const half = Math.round((found.from + found.to) / 2);
+    const drifts = group.length > 1 && found.to - found.from > 150 && Math.abs(bestLag(voice, take, 0, found.from, half, found.best.lag - 20, found.best.lag + 40).lag - bestLag(voice, take, 0, half, found.to, found.best.lag - 20, found.best.lag + 40).lag) > 6;
+    if (drifts || (found.best.score < 0.85 && group.length > 1 && found.to - found.from > 150)) {
+      const words = wordPath(voice, take, group, last ?? start);
+      for (const word of words) pieces.push(word);
+      last = Math.round(words.at(-1).lag * 100);
+      continue;
+    }
+    last = found.best.lag;
+    pieces.push({ from: found.from / 100, to: found.to / 100, lag: found.best.lag / 100 });
+  }
+  if (!pieces.length) return [{ from: 0, to: seconds, lag: whole.lag / 100 }];
+  // Pieces cover the whole file: the gaps between them (breaths, room tone) go with the piece before.
+  pieces[0].from = 0;
+  for (let i = 0; i < pieces.length - 1; i++) pieces[i].to = pieces[i + 1].from;
+  pieces.at(-1).to = seconds;
+  return pieces.map((piece) => ({ from: round3(piece.from), to: round3(piece.to), lag: round3(piece.lag) }));
+}
+
+// ElevenLabs isolation refuses audio under 4.6 s, so a short line is padded with silence and trimmed back.
+const ISOLATION_MIN_SECONDS = 5;
+
+/**
+ * The voice with its recorded room taken out (--voice-isolation elevenlabs): some TTS voices are
+ * cloned from roomy recordings and sound like a tiled room outdoors. Paid, cached by input.
+ */
+async function isolatedVoice(workspace, id, voiceFile, seconds, isolate, isolation = isolateVoiceElevenLabs, notice = () => {}) {
+  if (isolate !== "elevenlabs") throw new Error(`--voice-isolation is elevenlabs or none, not ${isolate}`);
+  const dir = path.join(workspace, PRESENTER_DIR, "audio");
+  const padded = path.join(dir, `${id}.pad.wav`);
+  const dry = path.join(dir, `${id}.dry.wav`);
+  const isolated = path.join(dir, `${id}.iso.wav`);
+  // Paid: an isolated file newer than its voice is used again.
+  if (existsSync(dry) && statSync(dry).mtimeMs >= statSync(voiceFile).mtimeMs) return dry;
+  const pad = Math.max(0, ISOLATION_MIN_SECONDS - seconds);
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", voiceFile, "-af", `apad=pad_dur=${round3(pad)}`, "-ar", String(OUTPUT.sampleRate), "-ac", "1", padded]);
+  await isolation(padded, isolated, { durationSeconds: seconds + pad, notice });
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", isolated, "-t", String(round3(seconds)), "-ar", String(OUTPUT.sampleRate), "-ac", "1", dry]);
+  return dry;
+}
+
+/**
+ * Word by word through a phrase the model stretched: every word's match at every lag, then the path
+ * that matches best overall. The lag may jump forward (the model added a pause) but never back more
+ * than 20 ms, and each change costs a little, so one loose word cannot pull the line apart.
+ */
+function wordPath(voice, take, words, from) {
+  const lags = Array.from({ length: MAX_LAG + 41 }, (_, i) => i);
+  const rows = words.map((word) => {
+    const a = Math.max(0, Math.round(word.start * 100) - 3), b = Math.min(voice.length, Math.round(word.end * 100) + 4);
+    return { a, b, scores: lags.map((lag) => (b - a < 3 ? 0 : correlation(voice.slice(a, b), take.slice(a + lag, b + lag)))) };
+  });
+  const cost = (step) => 0.004 * Math.abs(step);
+  let best = lags.map((lag) => rows[0].scores[lag] - cost(lag - from));
+  const back = [];
+  for (const row of rows.slice(1)) {
+    const prev = best, choice = [];
+    best = lags.map((lag) => {
+      let top = -Infinity, pick = lag;
+      for (let p = Math.max(0, lag - 40); p <= Math.min(lags.length - 1, lag + 2); p++) {
+        const value = prev[p] - cost(lag - p);
+        if (value > top) { top = value; pick = p; }
+      }
+      choice.push(pick);
+      return top + row.scores[lag];
+    });
+    back.push(choice);
+  }
+  let lag = best.indexOf(Math.max(...best));
+  const path = [lag];
+  for (const choice of back.reverse()) { lag = choice[lag]; path.unshift(lag); }
+  return rows.map((row, i) => ({ from: row.a / 100, to: row.b / 100, lag: path[i] / 100 }));
+}
+
+/** The lag a word at `time` (voice seconds) is laid on with. */
+export function lagAt(pieces, time) {
+  return (pieces.find((piece) => time < piece.to) ?? pieces.at(-1)).lag;
 }
 
 function correlation(a, b) {
@@ -527,8 +665,15 @@ async function concatSegments(segments, out) {
     if (segment.voiceFile) { args.push("-i", segment.voiceFile); sound = input++; }
     const length = round3(segment.to - segment.from);
     filters.push(`[${video}:v]trim=start=${segment.from}:end=${segment.to},setpts=PTS-STARTPTS,scale=${OUTPUT.width}:${OUTPUT.height}:force_original_aspect_ratio=increase,crop=${OUTPUT.width}:${OUTPUT.height},fps=${OUTPUT.fps},setsar=1,format=yuv420p[v${i}]`);
-    const delay = segment.delay > 0 ? `adelay=${Math.round(segment.delay * 1000)},` : "";
-    if (sound != null) filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,${delay}atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
+    if (sound != null) {
+      // Each piece of the clean voice at its own lag, then every take to the same loudness (takes made apart differ by a few dB).
+      const pieces = segment.pieces ?? [{ from: 0, to: length, lag: 0 }];
+      const split = pieces.length > 1 ? `asplit=${pieces.length}${pieces.map((_, k) => `[s${i}_${k}]`).join("")}` : `anull[s${i}_0]`;
+      filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,${split}`);
+      pieces.forEach((piece, k) => filters.push(`[s${i}_${k}]atrim=start=${piece.from}:end=${piece.to},asetpts=PTS-STARTPTS,adelay=${Math.round((piece.from + piece.lag) * 1000)}[p${i}_${k}]`));
+      const joined = pieces.length > 1 ? `${pieces.map((_, k) => `[p${i}_${k}]`).join("")}amix=inputs=${pieces.length}:normalize=0:duration=longest,` : `[p${i}_0]`;
+      filters.push(`${joined}${pieces.length > 1 ? "" : "anull,"}loudnorm=I=-16:TP=-1.5:LRA=7,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
+    }
     else if (segment.audio) filters.push(`[${video}:a]atrim=start=${segment.from}:end=${segment.to},asetpts=PTS-STARTPTS,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,apad=whole_dur=${length}[a${i}]`);
     else filters.push(`anullsrc=r=${OUTPUT.sampleRate}:cl=mono,atrim=end=${length}[a${i}]`);
     labels.push(`[v${i}][a${i}]`);
