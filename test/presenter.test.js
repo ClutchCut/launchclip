@@ -311,6 +311,39 @@ test("runPresenter stops at the budget, and a priceless provider needs a call ca
   assert.match(asked[0], /at most .* usd if every take needs all 3 attempts/);
 });
 
+test("planPresenter: one scene per paragraph, each with its own set and start frame; one hook and one close", async (t) => {
+  const dir = await tempDir(t);
+  await copyFile(PNG, path.join(dir, "car.png"));
+  const persona = await writePersona(dir, { keyframes: { "car-yap": "car.png" } });
+  const script = "Okay, nobody tells you this. Your front camera lies.\n\nStand by a window instead.\n\nSave this for later.";
+  const plan = await planPresenter(path.join(dir, "ws"), { script, persona, set: "armchair-night,car-yap,kitchen-counter" });
+  assert.deepEqual(plan.scenes.map((scene) => scene.set), ["armchair-night", "car-yap", "kitchen-counter"]);
+  assert.deepEqual(plan.takes.map((take) => [take.id, take.set, take.role]), [["t1", "armchair-night", "hook"], ["t2", "car-yap", "body"], ["t3", "kitchen-counter", "close"]]);
+  assert.equal(path.basename(plan.takes[1].start_frame), "car.png");
+  assert.equal(path.basename(plan.takes[0].start_frame), "identity.png");
+  assert.match(plan.takes[1].prompt, /driver's seat/);
+  assert.match(plan.takes[2].prompt, /kitchen/i);
+  assert.equal(plan.warnings.filter((warning) => /no keyframe/.test(warning)).length, 2);
+  // A take never crosses a scene, and the take hash follows the scene's start frame.
+  assert.notEqual(plan.takes[0].take_hash, (await planPresenter(path.join(dir, "ws2"), { script, persona, set: "car-yap,car-yap,kitchen-counter" })).takes[0].take_hash);
+  await assert.rejects(planPresenter(path.join(dir, "ws3"), { script, persona, set: "armchair-night,car-yap" }), /2 sets were given .* 3 paragraph/);
+  // One set: paragraphs are not scenes, and the plan is as before.
+  const single = await planPresenter(path.join(dir, "ws4"), { script, persona });
+  assert.equal(single.scenes, undefined);
+  assert.ok(single.takes.every((take) => take.set === undefined && take.scene === undefined));
+});
+
+test("runPresenter: a multi-scene video starts each take from its scene's frame and joins them in order", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  await copyFile(PNG, path.join(dir, "car.png"));
+  const persona = await writePersona(dir, { keyframes: { "car-yap": "car.png" } });
+  const provider = fakeProvider();
+  const manifest = await runPresenter(path.join(dir, "ws"), { script: "Save this for later.\n\nThen try it tonight.", persona, set: "armchair-night,car-yap", provider, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(manifest.status, "ready");
+  assert.deepEqual(provider.submits.map((submit) => path.basename(submit.startFrame)), ["identity.png", "car.png"]);
+  assert.deepEqual(manifest.set, ["armchair-night", "car-yap"]);
+});
+
 test("planPresenter refuses a testimonial script before anything is made, and writes prompts", async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);

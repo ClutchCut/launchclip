@@ -96,7 +96,7 @@ export function personaTemplate(id = "my-presenter") {
     identity_image: "identity.png",
     identity_rights: "owned",
     description: "woman in her late twenties, shoulder-length dark brown hair, warm olive skin, slim build",
-    voice: { provider: "elevenlabs", voice_id: "<your ElevenLabs voice id>", brief: "a warm, natural female voice" },
+    voice: { provider: "fal", voice_id: "Jessica", brief: "a warm, natural female voice (an ElevenLabs voice name or id; provider fal, elevenlabs or kokoro)" },
     set: "armchair-night",
     wardrobe: "an oversized cream knitted sweater and loose grey trousers",
     prop: "She holds a small white wired earphone microphone close to her mouth, the cable hanging across her sweater.",

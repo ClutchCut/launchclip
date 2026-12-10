@@ -60,8 +60,8 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
   if (action === "plan") {
     const plan = await planPresenter(workspace, { script: flags.script, persona: flags.persona, set: flags.set ?? null, route, maxTakeSeconds: flags["max-take-seconds"], aspect: flags.aspect ?? "9:16" });
     if (flags.json) return json(plan);
-    stdout.write(`${plan.takes.length} take(s), about ${plan.seconds} s, ${plan.route} route, ${plan.persona.id} on ${plan.set.id}\n`);
-    for (const take of plan.takes) stdout.write(`  ${take.id} ${take.role.padEnd(6)} ${String(take.seconds).padStart(4)} s  ${take.text}\n`);
+    stdout.write(`${plan.takes.length} take(s), about ${plan.seconds} s, ${plan.route} route, ${plan.persona.id} on ${plan.scenes ? plan.scenes.map((scene) => scene.set).join(" → ") : plan.set.id}\n`);
+    for (const take of plan.takes) stdout.write(`  ${take.id} ${take.role.padEnd(6)} ${take.set ? `${take.set.padEnd(16)} ` : ""}${String(take.seconds).padStart(4)} s  ${take.text}\n`);
     for (const warning of plan.warnings) stdout.write(`warning: ${warning}\n`);
     stdout.write(`prompts: ${path.join(workspace, "presenter", "prompts.md")}\n`);
     return;
@@ -141,7 +141,7 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
 }
 
 async function voiceProvider(name, voiceId, env) {
-  if (!name) throw new Error("the lipsync route needs a voice: set voice.provider in the persona or pass --voice elevenlabs|kokoro");
+  if (!name) throw new Error("the lipsync route needs a voice: set voice.provider in the persona or pass --voice fal|elevenlabs|kokoro");
   const { getVoiceProvider } = await import("../voice/index.js");
   return getVoiceProvider(name, { env, ...(voiceId ? { voice: voiceId } : {}) });
 }

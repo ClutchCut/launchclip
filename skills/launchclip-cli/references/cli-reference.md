@@ -1638,13 +1638,13 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `presenter plan`: Check the script (a generated presenter never gives testimonials, claims to be a customer, reviewer or professional, or reads stage directions), split it at sentence ends into takes of at most --max-take-seconds, as evenly as possible, and write presenter/PLAN.json and presenter/prompts.md with each take's prompt and the keyframe prompt. Calls nothing, so the prompts can be pasted into any tool by hand.
 
   ```text
-  launchclip presenter plan <workspace> --script <file|"text"> --persona <persona.json> [--set <id>] [--route lipsync|native] [--max-take-seconds 15] [--json] # split the script into takes and write each take's prompt (presenter/prompts.md); calls nothing
+  launchclip presenter plan <workspace> --script <file|"text"> --persona <persona.json> [--set <id>[,<id>…]] [--route lipsync|native] [--max-take-seconds 15] [--json] # split the script into takes and write each take's prompt (presenter/prompts.md); calls nothing. Several --set ids make one scene per paragraph of the script
   ```
 
 - `presenter voice`: The lipsync route's first step on its own, for the skill path: each take of the plan read by the persona's voice (or --voice) into presenter/audio/<take>.wav with its word timings in <take>.json. A take whose text and voice have not changed keeps its file, so a voice is paid for once and a take already made keeps the audio its lips match.
 
   ```text
-  launchclip presenter voice <workspace> [--voice elevenlabs|kokoro] [--json] # each take read by the persona's voice into presenter/audio/ (lipsync route; kept and reused)
+  launchclip presenter voice <workspace> [--voice fal|elevenlabs|kokoro] [--json] # each take read by the persona's voice into presenter/audio/ (lipsync route; kept and reused)
   ```
 
 - `presenter keyframe`: Make the persona's start frame for a set with an image model that takes reference images (the identity image), save it beside the persona and add it to the persona's keyframes. Look at it before making takes: every take starts from it. PAID.
@@ -1656,7 +1656,7 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `presenter make`: Make the presenter recording: the persona's voice for each take (lipsync route), one quote for every take (a terminal asks; headless needs --budget, or --max-generations when the model has no price), then each take on the --model fal endpoint from the persona's keyframe (or its identity image), checked and retried up to three times, then joined into presenter/recording.mp4 (1080×1920) with presenter/words.json and PRESENTER.json (the takes, checks, spend, source.generated and the upload label). Takes already made for the same plan are reused. --align hands the recording to launchclip align. Keys come from the environment only (FAL_KEY, ELEVENLABS_API_KEY).
 
   ```text
-  launchclip presenter make <workspace> --script <file|"text"> --persona <persona.json> --model <fal endpoint> [--route lipsync|native] [--set <id>] [--voice elevenlabs|kokoro] [--draft-model <fal endpoint>] [--tier draft|final] [--budget <n>usd] [--budget-daily <n>usd] [--max-generations <n>] [--judge <provider:model>] [--transcriber fal|whisper|none] [--align] [--json] # voice, takes, checks and retries, then presenter/recording.mp4 and words.json (PAID); exits 1 when a take never passes
+  launchclip presenter make <workspace> --script <file|"text"> --persona <persona.json> --model <fal endpoint> [--route lipsync|native] [--set <id>[,<id>…]] [--voice fal|elevenlabs|kokoro] [--draft-model <fal endpoint>] [--tier draft|final] [--budget <n>usd] [--budget-daily <n>usd] [--max-generations <n>] [--judge <provider:model>] [--transcriber fal|whisper|none] [--align] [--json] # voice, takes, checks and retries, then presenter/recording.mp4 and words.json (PAID); exits 1 when a take never passes
   ```
 
 - `presenter record`: The skill path: copy a take the agent made with its own tool into the workspace, run the same checks presenter make runs (shape, sound, length, and words when whisper is installed) and log it in qa/generation-log.jsonl; exits 1 when it is rejected. Three attempts per take and tool.

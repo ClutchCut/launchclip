@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Generated presenter: scenes and a fal voice
+
+- **Several scenes in one video.** `presenter plan|make --set
+  armchair-night,car-yap,kitchen-counter` makes one scene per paragraph of the
+  script, each from its own keyframe, quoted, checked and joined as one video.
+- **`--voice fal`.** ElevenLabs speech through fal with the same `FAL_KEY`,
+  with word timings from the provider's alignment; the persona template now
+  uses it.
+
 ### Learned styles: the groundwork
 
 - **Measures read frames correctly.** One shared reader decodes with the

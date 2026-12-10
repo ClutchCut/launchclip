@@ -59,33 +59,52 @@ export async function readScript(value) {
 export async function planPresenter(workspace, { script, persona: personaFile, set: setChoice = null, route = "lipsync", maxTakeSeconds = DEFAULT_MAX_TAKE_SECONDS, aspect = "9:16" } = {}) {
   if (!personaFile) throw new Error("presenter needs --persona <persona.json> (launchclip presenter persona init makes one)");
   const persona = await loadPersona(personaFile);
-  const set = await resolveSet(setChoice ?? persona.set);
   const text = await readScript(script);
+  // Scenes: one set per paragraph of the script (--set armchair-night,car-yap,kitchen-counter).
+  // A take never crosses a scene; each scene starts from its own keyframe.
+  const choices = sceneChoices(setChoice ?? persona.set);
+  const paragraphs = choices.length > 1 ? text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean) : [text];
+  if (paragraphs.length !== choices.length) throw new Error(`${choices.length} sets were given (${choices.join(", ")}) but the script has ${paragraphs.length} paragraph(s): write one paragraph per scene, separated by a blank line`);
+  const sets = await Promise.all(choices.map((choice) => resolveSet(choice)));
   const lint = lintScript(text, { generated: true });
-  const { takes, problems } = splitTakes(text, { maxSeconds: Number(maxTakeSeconds) || DEFAULT_MAX_TAKE_SECONDS });
-  const errors = [...lint.errors, ...problems];
-  if (errors.length) throw new Error(`the script cannot be used for a generated presenter:\n- ${errors.join("\n- ")}`);
+  const errors = [...lint.errors];
   const voiceKey = persona.voice ? `${persona.voice.provider}:${persona.voice.voice_id ?? ""}` : "none";
-  const keyframe = persona.keyframes[set.id] ?? null;
-  const planned = takes.map((take) => {
-    const { prompt, negative, hash } = takePrompt({ persona, set, take, route, aspect });
-    // What the take depends on: its prompt, its words, the voice and the start frame.
-    const takeHash = `sha256:${createHash("sha256").update(JSON.stringify([hash, take.text, route === "lipsync" ? voiceKey : null, keyframe ?? persona.identity_image])).digest("hex")}`;
-    return { ...take, prompt, negative, prompt_hash: hash, take_hash: takeHash };
+  const scenes = [];
+  const all = [];
+  paragraphs.forEach((paragraph, index) => {
+    const { takes, problems } = splitTakes(paragraph, { maxSeconds: Number(maxTakeSeconds) || DEFAULT_MAX_TAKE_SECONDS });
+    errors.push(...problems.map((problem) => (paragraphs.length > 1 ? `scene ${index + 1}: ${problem}` : problem)));
+    const set = sets[index];
+    const keyframe = persona.keyframes[set.id] ?? null;
+    scenes.push({ id: `s${index + 1}`, set, start_frame: keyframe ?? persona.identity_image, start_frame_kind: keyframe ? "keyframe" : "identity-image" });
+    for (const take of takes) all.push({ ...take, scene: `s${index + 1}` });
   });
+  if (errors.length) throw new Error(`the script cannot be used for a generated presenter:\n- ${errors.join("\n- ")}`);
+  // Ids and roles run across the whole video: one hook, one close.
+  all.forEach((take, index) => { take.id = `t${index + 1}`; take.role = all.length === 1 ? "single" : index === 0 ? "hook" : index === all.length - 1 ? "close" : "body"; });
+  const planned = all.map((take) => {
+    const scene = scenes.find((entry) => entry.id === take.scene);
+    const { prompt, negative, hash } = takePrompt({ persona, set: scene.set, take, route, aspect });
+    // What the take depends on: its prompt, its words, the voice and the start frame.
+    const takeHash = `sha256:${createHash("sha256").update(JSON.stringify([hash, take.text, route === "lipsync" ? voiceKey : null, scene.start_frame])).digest("hex")}`;
+    const { scene: _scene, ...rest } = take;
+    return { ...rest, ...(scenes.length > 1 ? { scene: scene.id, set: scene.set.id } : {}), start_frame: scene.start_frame, prompt, negative, prompt_hash: hash, take_hash: takeHash };
+  });
+  const [first] = scenes;
   const plan = {
     schema: "launchclip.presenter-plan.v1",
     persona: { id: persona.id, file: path.resolve(personaFile), identity_rights: persona.identity_rights, identity_image: persona.identity_image, voice: persona.voice ?? null },
-    set,
+    set: first.set,
+    ...(scenes.length > 1 ? { scenes: scenes.map((scene) => ({ id: scene.id, set: scene.set.id, start_frame: scene.start_frame, start_frame_kind: scene.start_frame_kind, takes: planned.filter((take) => take.scene === scene.id).map((take) => take.id) })) } : {}),
     route,
     aspect,
-    start_frame: keyframe ?? persona.identity_image,
-    start_frame_kind: keyframe ? "keyframe" : "identity-image",
-    keyframe_prompt: keyframePrompt({ persona, set, aspect }),
+    start_frame: first.start_frame,
+    start_frame_kind: first.start_frame_kind,
+    keyframe_prompt: keyframePrompt({ persona, set: first.set, aspect }),
     script: text,
     takes: planned,
     seconds: Math.round(planned.reduce((sum, take) => sum + take.seconds, 0) * 10) / 10,
-    warnings: [...lint.warnings, ...(keyframe ? [] : [`no keyframe for set ${set.id}: the identity image is the start frame, so the set comes only from the prompt. Make one with presenter keyframe for a steadier first frame`])]
+    warnings: [...lint.warnings, ...scenes.filter((scene) => scene.start_frame_kind !== "keyframe").map((scene) => `no keyframe for set ${scene.set.id}: the identity image is the start frame, so the set comes only from the prompt. Make one with presenter keyframe --set ${scene.set.id} for a steadier first frame`)]
   };
   await mkdir(path.join(workspace, PRESENTER_DIR), { recursive: true });
   await writeFile(path.join(workspace, PLAN_FILE), `${JSON.stringify(plan, null, 2)}\n`);
@@ -93,12 +112,21 @@ export async function planPresenter(workspace, { script, persona: personaFile, s
   return plan;
 }
 
+/** --set: a preset id, an inline {scene, framing, light}, or several preset ids (comma-separated or a list), one per scene. */
+function sceneChoices(choice) {
+  if (Array.isArray(choice)) return choice.length ? choice : [null];
+  if (typeof choice === "string" && choice.includes(",")) return choice.split(",").map((id) => id.trim()).filter(Boolean);
+  return [choice];
+}
+
 export function promptsMarkdown(plan) {
-  const lines = [`# Presenter prompts: ${plan.persona.id} on ${plan.set.id} (${plan.route})`, "", `Start frame: ${plan.start_frame}`, `Identity rights: ${plan.persona.identity_rights}`, ""];
+  const where = plan.scenes ? plan.scenes.map((scene) => scene.set).join(", ") : plan.set.id;
+  const frames = plan.scenes ? plan.scenes.map((scene) => `Start frame (${scene.id}, ${scene.set}): ${scene.start_frame}`) : [`Start frame: ${plan.start_frame}`];
+  const lines = [`# Presenter prompts: ${plan.persona.id} on ${where} (${plan.route})`, "", ...frames, `Identity rights: ${plan.persona.identity_rights}`, ""];
   if (plan.warnings.length) lines.push("Warnings:", ...plan.warnings.map((warning) => `- ${warning}`), "");
   lines.push("## Keyframe (still) prompt", "", "```text", plan.keyframe_prompt, "```", "");
   for (const take of plan.takes) {
-    lines.push(`## ${take.id} (${take.role}, about ${take.seconds} s, ${take.words} words)`, "", `> ${take.text}`, "", "```text", take.prompt, "```", "", `Negative: ${take.negative}`, "");
+    lines.push(`## ${take.id} (${take.role}${take.set ? `, ${take.set}` : ""}, about ${take.seconds} s, ${take.words} words)`, "", `> ${take.text}`, "", "```text", take.prompt, "```", "", `Negative: ${take.negative}`, "");
   }
   return `${lines.join("\n")}\n`;
 }
@@ -136,7 +164,7 @@ export async function keptVoice(workspace, take, voiceKey) {
  */
 export async function voiceTakes(workspace, { plan = null, voice, notice = () => {} } = {}) {
   plan ??= await readPlan(workspace);
-  if (!voice) throw new Error("the lipsync route needs a voice: set voice.provider in the persona (elevenlabs, kokoro) or pass --voice");
+  if (!voice) throw new Error("the lipsync route needs a voice: set voice.provider in the persona (fal, elevenlabs, kokoro) or pass --voice");
   const voiceKey = plan.persona.voice ? `${plan.persona.voice.provider}:${plan.persona.voice.voice_id ?? ""}` : String(voice.name ?? "voice");
   const audio = new Map();
   let billed = false;
@@ -232,7 +260,7 @@ export async function runPresenter(workspace, options = {}) {
       let made;
       let submitted = false;
       try {
-        const job = await provider.submit(take, tier, { startFrame: plan.start_frame, audio: audio.get(take.id)?.file ?? null });
+        const job = await provider.submit(take, tier, { startFrame: take.start_frame ?? plan.start_frame, audio: audio.get(take.id)?.file ?? null });
         submitted = true;
         say(`${take.id}: attempt ${attempt} submitted`);
         for (;;) {
@@ -412,7 +440,7 @@ async function writeManifest(workspace, plan, results, { status, joined = null }
     schema: PRESENTER_SCHEMA,
     status,
     persona: { id: plan.persona.id, identity_rights: plan.persona.identity_rights },
-    set: plan.set.id,
+    set: plan.scenes ? plan.scenes.map((scene) => scene.set) : plan.set.id,
     route: plan.route,
     takes: results.map(({ take, entry, reason }) => ({ id: take.id, text: take.text, role: take.role, file: entry?.file ?? null, model: entry?.model ?? null, attempt: entry?.attempt ?? null, checks: entry?.checks ?? [], ...(entry ? {} : { reason: reason ?? null }) })),
     ...(joined ? { recording: joined.recording, words: joined.words, duration: joined.duration } : {}),

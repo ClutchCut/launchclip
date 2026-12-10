@@ -24,8 +24,9 @@ launchclip presenter keyframe ws --persona personas/maya/persona.json --model fa
 # 3. See the takes and prompts first (free).
 launchclip presenter plan ws --script script.txt --persona personas/maya/persona.json
 
-# 4. Make it: voice, takes, checks, the joined recording.
-export FAL_KEY=... ELEVENLABS_API_KEY=...
+# 4. Make it: voice, takes, checks, the joined recording. One fal key covers
+#    the face, the voice (persona voice.provider "fal") and the words check.
+export FAL_KEY=...
 launchclip presenter make ws --script script.txt --persona personas/maya/persona.json \
   --model minimax/h3-max/lip-sync/image-to-video --budget 5usd --align
 
@@ -47,7 +48,7 @@ launchclip motion-render ws
   "identity_image": "identity.png",
   "identity_rights": "owned",
   "description": "woman in her late twenties, shoulder-length dark brown hair, warm olive skin, slim build",
-  "voice": { "provider": "elevenlabs", "voice_id": "…", "brief": "a warm, natural female voice" },
+  "voice": { "provider": "fal", "voice_id": "Jessica", "brief": "a warm, natural female voice" },
   "set": "armchair-night",
   "wardrobe": "an oversized cream knitted sweater and loose grey trousers",
   "prop": "She holds a small white wired earphone microphone close to her mouth.",
@@ -61,11 +62,18 @@ launchclip motion-render ws
   or `consented` (a real person who agreed in writing). Public figures are
   refused.
 - **voice** is the same in every video, so a series sounds like one person.
-  `elevenlabs` (with your voice id) or `kokoro` (local, free).
+  `fal` (ElevenLabs v3 on fal with the same `FAL_KEY`, an ElevenLabs voice
+  name or id, about $0.10 per 1,000 characters), `elevenlabs` (your own
+  ElevenLabs key and voice id) or `kokoro` (local, free, less natural).
 - **set** is a preset (`launchclip presenter sets`: armchair-night, car-yap,
   kitchen-counter, bed-sitting, desk-setup, walk-and-talk, getting-ready,
   couch-casual) or your own `{scene, framing, light}`. `--set` picks another
   for one video.
+- **Several scenes:** `--set armchair-night,car-yap,kitchen-counter` makes one
+  scene per paragraph of the script (paragraphs separated by a blank line).
+  Each scene starts from its own keyframe, a take never crosses a scene, and
+  the video has one hook and one close. Make a keyframe for each set from the
+  same identity image so the face holds across scenes.
 - **keyframes** are start frames per set. Without one, the identity image is
   the first frame and the set comes only from the prompt; `presenter
   keyframe` makes one and adds it here.
