@@ -102,7 +102,7 @@ export function createFalClient({ fetch: doFetch = globalThis.fetch, env = proce
   /** The model's USD price line, or null; asked once per model (a batch quote of ten shots hit fal's rate limit, 2026-12-10). */
   function price(model) {
     if (!prices.has(model)) {
-      // No price line (404, seen 2026-12 on bytedance/seedance-2.5/reference-to-video) is an unpriced model, not an error.
+      // No price line (a 404) is an unpriced model, not an error. Seen 2026-12 on bytedance/seedance-2.5/reference-to-video, which is no endpoint: the priced ids carry a tier (/us/, /flash/).
       const asked = call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`).catch((error) => { if (/failed \(404\)/.test(error.message)) return {}; throw error; }).then((out) => {
         const line = out.prices?.find((p) => p.endpoint_id === model);
         return line && String(line.currency).toUpperCase() === 'USD' ? { unit: String(line.unit).toLowerCase().replace(/s$/, ''), unit_price: line.unit_price } : null;

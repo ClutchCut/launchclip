@@ -28,6 +28,14 @@
   The recording is then edited like a filmed take. The takes are counted in
   the video's costs and reused on a rerun.
 
+### AI sitcom shorts
+
+- **A recipe for a recurring generated cast.** The create-video skills now
+  carry `references/ai-sitcom.md`: cast turnaround sheets, empty locations,
+  the episode shape, reference-to-video prompts where the video model speaks
+  the lines, the checks before finishing and a retro-game finish with yellow
+  subtitles. It runs with your agent's own image and video tools.
+
 ### Generated presenter: scenes and a fal voice
 
 - **Several scenes in one video.** `presenter plan|make --set
