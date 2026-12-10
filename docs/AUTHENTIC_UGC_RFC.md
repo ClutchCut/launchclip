@@ -1,14 +1,15 @@
 # RFC: Authentic AI UGC (presenters that obey real physics)
 
-Status: design. The groundwork is built on branch `claude/presenter-fal-voice`
-(§4). Everything from §6 on is proposed and not yet built.
+Status: design. The groundwork is built and merged (#1017, §4). Phase 0 has run
+(§13.1): the reference route works for talk shots. Everything else from §6 on is
+proposed and not yet built.
 Date: 2026-12-10
 Builds on: [GENERATED_PRESENTER_RFC.md](GENERATED_PRESENTER_RFC.md) (`launchclip
 presenter`: persona, voice first, takes checked and retried),
 [BLENDER_RFC.md](BLENDER_RFC.md) (layout clips as references for
 reference-to-video), [GENERATED_FOOTAGE_RFC.md](GENERATED_FOOTAGE_RFC.md) (the
 fal adapter, the ledger, the money gate), the user's **ai-reactions kit**
-(§5; outside the repo, at `~/Downloads/ai-reactions` on the user's Mac)
+(§5; outside the repo, at `~/launchclip-videos/ai-reactions-kit` on the user's Mac)
 
 ## 1. Summary
 
@@ -88,9 +89,9 @@ improved alongside it. Source 1 stays in the design for later.
 | Fast hands smear | Kling smears every fast gesture at every tier. | §4.3 measurements. |
 | Too clean | 1080p pristine output with no grade, grain or re-encode. | Compare the kit's `finish.py`. |
 
-## 4. What is built (branch `claude/presenter-fal-voice`)
+## 4. What is built (merged in #1017)
 
-Six commits on top of `main` (after #960), pushed, no PR yet:
+Six commits, merged into `main` as #1017:
 
 | Commit | What |
 |---|---|
@@ -112,7 +113,7 @@ test/presenter.test.js test/voice_fal.test.js test/cli_help.test.js`).
 | `minimax/h3-max/lip-sync/image-to-video` | lipsync | Face only, hands still, no prompt; about 1 min. | $0.05/s |
 | `fal-ai/kling-video/ai-avatar/v2/standard` | lipsync | Gestures from the prompt, 720×1264, fast hands smear. | $0.0562/s |
 | `fal-ai/kling-video/ai-avatar/v2/pro` | lipsync | 1072×1904, same motion as standard, sharper when still; **fake subtitles** in the armchair scene. | $0.115/s |
-| `alibaba/wan-3.0-prime/reference-to-video` | reference | **Not yet run.** Schema read: `reference_video_urls` (≤5, ≤15 s total, ≥16 fps, input seconds billed too), `reference_image_urls` (≤10), `reference_audio_urls` (≤5, ≤15 s), `audio`, `duration` (null = smart), `resolution` 480p/720p/1080p, `aspect_ratio` adaptive (follows the reference). | $0.05/s |
+| `alibaba/wan-3.0-prime/reference-to-video` | reference | **Phase 0 run (§13.1):** lip-syncs to the reference audio and keeps the reference camera; about 2 min a shot at 720p. Schema: `reference_video_urls` (≤5, ≤15 s total, ≥16 fps, input seconds billed too), `reference_image_urls` (≤10), `reference_audio_urls` (≤5, ≤15 s), `audio`, `duration` (null = smart), `resolution` 480p/720p/1080p, `aspect_ratio` adaptive (follows the reference). | $0.05/s |
 | `fal-ai/elevenlabs/tts/eleven-v3` | voice | Works; timestamps arrive as chunked character alignment. | $0.10 / 1k chars |
 | `openrouter/router/vision` | judge | Claude Haiku 5.5 caught the fake subtitle in the right tiles. Gemini 2.5 Flash is retired on OpenRouter. | ~$0.0001 |
 | `fal-ai/flux-pro/v1.1-ultra` (raw) | identity | Natural phone selfie. | $0.06 |
@@ -487,13 +488,54 @@ spent, as in BLENDER_RFC.
 | 5 | Blind test, eye and skin checks | A 20 s yap video called real by the blind judge on every shot | ~$5 |
 | 6 | Source 1: real clips (`presenter clip add`, rights, text removal, speech-to-speech) | A filmed reaction swapped to a persona | ~$1 |
 
+### 13.1 Phase 0 results (2026-12-10)
+
+One talk shot and one silent reaction of the kit's Mia through
+`alibaba/wan-3.0-prime/reference-to-video` (720p, 9:16, prompt expansion on).
+Video 1 was a warp-rig clip of her portrait (selfie-handheld: sway, tremor, one
+reframe, exposure breathing); Image 1 her sheet, Image 2 her portrait. The talk
+shot's Audio 1 was a 4.99 s fal ElevenLabs v3 line. Prompts follow the kit's
+swap prompt (§5.2), with Video 1 named as "the camera only".
+
+| | Talk (5 s, audio on) | Reaction (3 s, silent) |
+|---|---|---|
+| Time | 107 s | 119 s |
+| Cost (estimated at $0.05/s, input and output) | about $0.50 | about $0.30 |
+| Camera (`src/layout/follow.js` alignment, 6 fps) | 4.2 px a step against the rig's 3.6; 1 of 29 steps still (draft 1: every frame still) | 3.5 px a step against 3.2; 0 of 17 still |
+| Words | Whisper hears the line word for word | — |
+| Voice | The output's track is the reference line (envelope correlation 0.99, 70 ms late), with the lips on it | — |
+| Identity | Face, freckles, mole, hoops and t-shirt held; no extra marks; no text | Same |
+| Eyes | Blinks, two glances away while thinking | Glances down at the phone, then up to the lens |
+| Hands | Out of frame, as asked | Hand over the mouth, no smear |
+| Kit rules | — | **Fails frame 0**: starts neutral, mouths a word, the hand arrives at about 1 s |
+
+What it decides:
+
+1. **Talk shots use the reference route.** Wan does more than take timing from
+   the audio: it lip-syncs to the line and plays it as its own track. No
+   lip-sync pass is needed, and the Kling fallback in the exit test is not
+   needed. To lay the clean voice file over it, delay the voice 70 ms (or keep
+   Wan's track).
+2. **The rig's camera survives the model.** A still moved by the rig came back
+   just as handheld, and nothing was stabilised. This supports building
+   phase 2 before Blender.
+3. **A still cannot carry a reaction's move.** The prompt alone gave the move
+   but added a wind-up. Trimming the first second is the cheap fix to try. The
+   real fix is a reference with the move in it (phase 3's stand-in with arms,
+   or phase 6's filmed clips).
+
+Not yet done: the five-person check, the blind judge, and the cost confirmed on
+fal's dashboard.
+
 ## 14. Risks and open questions
 
-- **Wan 3.0 Prime reference mode with audio:** whether it lip-syncs to
-  `reference_audio_urls` or only takes timing from it is unknown until phase
-  0. If not, talk shots use a lip-sync pass after the reference render
-  (Kling Avatar v2 on the reference output's first frame loses the motion, so
-  prefer a video-to-video lip-sync model; to survey).
+- **Wan 3.0 Prime reference mode with audio:** answered in phase 0
+  (§13.1). It lip-syncs and plays the reference line as its own track.
+  Still open: whether that holds for longer lines, other voices and other
+  personas.
+- **Reactions from a still:** the big move came from the prompt alone and the
+  model added a wind-up before it (§13.1). The frame-0 rule needs a reference
+  with the move in it (Blender stand-in with arms, or a filmed clip).
 - **A grey stand-in as Video 1:** the model may copy the mannequin's flat look.
   Mitigations: tag it explicitly, add a rough texture pass, or render the
   stand-in with the persona's colours.
@@ -510,9 +552,8 @@ spent, as in BLENDER_RFC.
 
 ## 15. Handoff notes for the next session
 
-- Branch: `claude/presenter-fal-voice` (six commits, §4). It needs a PR into
-  `main`.
-- The kit is at `~/Downloads/ai-reactions` on the user's Mac. The cloud copy
+- The groundwork is merged (#1017).
+- The kit is at `~/launchclip-videos/ai-reactions-kit` on the user's Mac. The cloud copy
   was in an ephemeral container.
 - Draft 1 assets (the Nia persona, keyframes, takes, `nia-draft-1.mp4`) lived
   in the old cloud container only. The user has the draft video. Nothing in
@@ -522,5 +563,6 @@ spent, as in BLENDER_RFC.
   `FAL_KEY=proxy-injected`; Remotion needs
   `LAUNCHCLIP_REMOTION_BROWSER=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`.
   On the Mac, a real `FAL_KEY` in the launchclip env file is enough.
-- Start with phase 0. It is about $1 and decides the shape of everything
-  after it.
+- Phase 0 is done (§13.1). Next is phase 2: the camera-rig maths with tests,
+  the warp renderer in LaunchClip, set camera modes and the follows-the-reference
+  check. Phase 0's throwaway `rig.sh` (hand-tuned sines) is the starting point.
