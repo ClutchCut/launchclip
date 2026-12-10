@@ -60,6 +60,7 @@ const SRC = path.join(ROOT, 'skills-src');
 const RENDERERS = ['hyperframes', 'remotion'];
 
 const SHARED_REFERENCES = [
+  'ai-sitcom.md',
   'cinematic-production.md',
   'demo-setup.md',
   'editorial-ui-modules.md',
