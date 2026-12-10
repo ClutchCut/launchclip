@@ -16,7 +16,7 @@ import { checkPersona, loadPersona } from "../src/presenter/persona.js";
 import { characterSpec, importKit, makePersona, portraitPrompt, sheetPrompt } from "../src/presenter/persona_make.js";
 import { takePrompt } from "../src/presenter/prompt.js";
 import { CAMERA_MODES, renderRig, rigAt, rigExtent, rigParams } from "../src/presenter/rig.js";
-import { joinTakes, lagAt, planPresenter, runPresenter, voiceLag, voicePlacement } from "../src/presenter/run.js";
+import { clickPoints, joinTakes, lagAt, placeVoice, planPresenter, removeClicks, runPresenter, voiceLag, voicePlacement } from "../src/presenter/run.js";
 import { resolveSet } from "../src/presenter/persona.js";
 import { wordDiff } from "../src/presenter/checks.js";
 import { createTestVoiceProvider } from "../src/voice/index.js";
@@ -182,6 +182,42 @@ test("voicePlacement follows a take the model slowed part way through: each half
   assert.equal(pieces[0].from, 0);
   assert.equal(pieces.length, 2, "one cut, where the pause is: lags within 40 ms stay one piece");
   assert.ok(pieces[0].to > 1.95 && pieces[0].to < 2.05, `cut in the quiet between "this" and "but" (${pieces[0].to})`);
+});
+
+test("placeVoice: a word the model skipped (the lag steps back) is dropped, not doubled; one gain levels the take", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const voice = path.join(dir, "voice.wav");
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=3", "-af", "volume='0.05*between(t,0.1,0.9)+0.05*between(t,1.0,1.4)+0.05*between(t,1.5,2.8)':eval=frame", voice]);
+  // "and" (1.0–1.4) is not on the lips: the take jumps from 0.3 s late to 0.05 s late.
+  const pieces = [{ from: 0, to: 0.95, lag: 0.3 }, { from: 0.95, to: 1.45, lag: 0.35 }, { from: 1.45, to: 3, lag: 0.05 }];
+  const out = path.join(dir, "placed.wav");
+  const { dropped } = await placeVoice(voice, pieces, 3.2, out);
+  assert.ok(dropped.some(([a, b]) => a <= 1.0 && b >= 1.4), JSON.stringify(dropped));
+  const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", out, "-f", "f32le", "-ac", "1", "-"], { encoding: "buffer", maxBuffer: 64 << 20 });
+  const placed = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.length));
+  const rms = (a, b) => Math.sqrt(placed.slice(a * 48000, b * 48000).reduce((sum, v) => sum + v * v, 0) / ((b - a) * 48000));
+  assert.ok(rms(0.45, 1.15) > 0.05, "the first words, 0.3 s late");
+  assert.ok(rms(1.25, 1.45) < 0.01, "nothing between them: the skipped word is gone");
+  assert.ok(Math.abs(rms(1.6, 2.7) - rms(0.5, 1.1)) < 0.01, "not doubled where the pieces met");
+  assert.ok(Math.abs(rms(0.5, 1.1) - 0.09) < 0.02, `levelled to the speech level (${rms(0.5, 1.1)})`);
+});
+
+test("removeClicks bridges a click isolation added and keeps an edge the clean voice has too", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const clean = path.join(dir, "clean.wav"), noisy = path.join(dir, "noisy.wav");
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=200:sample_rate=48000:duration=1", "-af", "volume=0.1", clean]);
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", clean, "-af", "volume='if(between(t,0.5,0.5002),8,1)':eval=frame", noisy]);
+  const read = async (file) => { const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-f", "f32le", "-ac", "1", "-"], { encoding: "buffer", maxBuffer: 64 << 20 }); return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.length)); };
+  // A spike written straight into the samples: volume=frame works per audio frame, not per sample.
+  const spiked = await read(clean);
+  spiked[24000] = 0.9;
+  const raw = path.join(dir, "spiked.f32");
+  await writeFile(raw, Buffer.from(spiked.buffer));
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", raw, "-c:a", "pcm_s16le", noisy]);
+  assert.ok(clickPoints(await read(noisy)).length > 0);
+  assert.ok(await removeClicks(noisy, clean) > 0);
+  assert.equal(clickPoints(await read(noisy)).length, 0, "the click is gone");
+  assert.equal(await removeClicks(noisy, noisy), 0, "an edge the reference has is left alone");
 });
 
 test("join --voice-isolation: the clean voice is isolated once (short lines padded to the 4.6 s minimum) and kept for the next join", MEDIA, async (t) => {

@@ -14,7 +14,7 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -459,7 +459,12 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
       pieces = plan.route === "reference" && media.audio ? await voicePlacement(file, voiceFile, madeWords) : [{ from: 0, to: voiceSeconds, lag: 0 }];
       if (isolate && isolate !== "none") sound = await isolatedVoice(workspace, take.id, voiceFile, voiceSeconds, isolate, isolation, notice);
       to = Math.min(media.duration, voiceSeconds + pieces.at(-1).lag);
-      takeWords = madeWords.map((word) => ({ word: word.word, start: word.start + lagAt(pieces, word.start), end: word.end + lagAt(pieces, word.start) }));
+      const placed = path.join(workspace, PRESENTER_DIR, "audio", `${take.id}.placed.wav`);
+      const { dropped } = await placeVoice(sound, pieces, to, placed);
+      sound = placed;
+      // A word the model skipped is not said on the lips: it leaves the voice and the captions.
+      takeWords = madeWords.filter((word) => !dropped.some(([a, b]) => word.start >= a - 0.02 && word.end <= b + 0.02))
+        .map((word) => ({ word: word.word, start: word.start + lagAt(pieces, word.start), end: word.end + lagAt(pieces, word.start) }));
     } else if (entry.transcript?.length) {
       from = Math.max(0, entry.transcript[0].start - 0.15);
       to = Math.min(media.duration, entry.transcript.at(-1).end + 0.35);
@@ -475,6 +480,104 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
   const wordsFile = path.join(workspace, PRESENTER_DIR, "words.json");
   await writeFile(wordsFile, `${JSON.stringify(words, null, 2)}\n`);
   return { recording: path.relative(workspace, out), words: path.relative(workspace, wordsFile), duration: round3(offset), takes: segments.length };
+}
+
+/**
+ * The voice laid on at its pieces' lags (6 ms fades where it is cut), written to `out` at the take's
+ * length, and levelled by one gain to a speech level: a moving loudness filter sharpened consonants.
+ * Where a piece would overlap the one before (the model skipped a word, the lag stepped back), the
+ * overlapping voice is dropped. → {dropped: [[from, to] in voice seconds]}
+ */
+export async function placeVoice(voiceFile, pieces, seconds, out) {
+  const rate = OUTPUT.sampleRate;
+  const voice = await samples(voiceFile);
+  const track = new Float32Array(Math.max(1, Math.round(seconds * rate)));
+  const fade = Math.round(0.006 * rate);
+  const dropped = [];
+  // Last to first: a piece ends where the next one starts on the lips. The next starts on a word that
+  // matched, so the earlier piece gives way; one squeezed out entirely is a word the model skipped.
+  const spans = [];
+  let next = Infinity;
+  for (const piece of [...pieces].reverse()) {
+    const from = Math.round(piece.from * rate), lag = Math.round(piece.lag * rate);
+    const whole = Math.min(voice.length, Math.round(piece.to * rate));
+    let to = Math.min(whole, next - lag);
+    // Cut to under half, it would leave a fragment of a word the lips skip: it goes whole.
+    if (to - from < (whole - from) / 2) to = from;
+    if (to < whole) dropped.unshift([round3(Math.max(from, to) / rate), round3(whole / rate)]);
+    if (to > from) { spans.unshift({ from, to, lag }); next = from + lag; }
+  }
+  for (const { from, to, lag } of spans) {
+    for (let i = from; i < to && i + lag < track.length; i++) {
+      const edge = spans.length > 1 ? Math.min(1, (i - from) / fade, (to - 1 - i) / fade) : 1;
+      if (i + lag >= 0) track[i + lag] += voice[i] * edge;
+    }
+  }
+  // Level: the loud 10 ms frames' RMS to -21 dBFS, never past a -1 dB peak.
+  const frames = [];
+  for (let at = 0; at + 480 <= track.length; at += 480) { let sum = 0; for (let i = at; i < at + 480; i++) sum += track[i] ** 2; frames.push(Math.sqrt(sum / 480)); }
+  const top = Math.max(0, ...frames);
+  const speech = frames.filter((value) => value > top * 0.1);
+  const level = speech.length ? Math.sqrt(speech.reduce((sum, value) => sum + value ** 2, 0) / speech.length) : 0;
+  const peak = track.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const gain = level > 0 ? Math.min(0.09 / level, 0.89 / peak) : 1;
+  for (let i = 0; i < track.length; i++) track[i] *= gain;
+  await mkdir(path.dirname(out), { recursive: true });
+  await writeSamples(out, track);
+  return { dropped };
+}
+
+async function samples(file) {
+  const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vn", "-ac", "1", "-ar", String(OUTPUT.sampleRate), "-f", "f32le", "-"], { encoding: "buffer", maxBuffer: 256 << 20 });
+  return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + Math.floor(stdout.length / 4) * 4));
+}
+
+async function writeSamples(file, track) {
+  const raw = `${file}.f32`;
+  await writeFile(raw, Buffer.from(track.buffer, track.byteOffset, track.byteLength));
+  try {
+    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", String(OUTPUT.sampleRate), "-ac", "1", "-i", raw, "-c:a", "pcm_s16le", file]);
+  } finally {
+    await rm(raw, { force: true });
+  }
+}
+
+/** Sample jumps far steeper than the sound around them (5 ms RMS), as indexes. */
+export function clickPoints(track) {
+  const window = 240, out = [];
+  let sum = 0;
+  for (let i = 0; i < Math.min(window, track.length); i++) sum += track[i] ** 2;
+  for (let i = 1; i < track.length; i++) {
+    const lo = i - window / 2 - 1, hi = i + window / 2 - 1;
+    if (hi < track.length && lo >= 0) sum += track[hi] ** 2 - track[lo] ** 2;
+    const level = Math.sqrt(Math.max(0, sum) / window);
+    const jump = Math.abs(track[i] - track[i - 1]);
+    if (jump > 0.02 && jump > 4 * level) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * Isolation adds the odd click the voice never had: each is bridged over 4 ms. A sharp edge the
+ * clean voice has too (a consonant) is left alone.
+ */
+export async function removeClicks(file, reference) {
+  const track = await samples(file);
+  const own = clickPoints(await samples(reference));
+  const rate = OUTPUT.sampleRate, span = Math.round(0.002 * rate), near = Math.round(0.002 * rate);
+  let fixed = 0;
+  // A bridge can leave a smaller edge at its ends: a few passes.
+  for (let pass = 0; pass < 3; pass++) {
+    const found = clickPoints(track).filter((at) => !own.some((point) => Math.abs(point - at) <= near));
+    if (!found.length) break;
+    for (const at of found) {
+      const a = Math.max(0, at - span), b = Math.min(track.length - 1, at + span);
+      for (let i = a + 1; i < b; i++) track[i] = track[a] + ((track[b] - track[a]) * (i - a)) / (b - a);
+    }
+    fixed += found.length;
+  }
+  if (fixed) await writeSamples(file, track);
+  return fixed;
 }
 
 async function envelope(file) {
@@ -546,7 +649,7 @@ export async function voicePlacement(takeFile, voiceFile, words = []) {
     const from = Math.max(0, Math.round((group[0].start - (fine ? 0.02 : 0.04)) * 100));
     const to = Math.min(voice.length, Math.round((group.at(-1).end + (fine ? 0.03 : 0.06)) * 100));
     if (to - from < 3) return null;
-    const [lo, hi] = fine ? [(last ?? start) - 2, (last ?? start) + 16] : last == null ? [0, MAX_LAG] : [last - 10, last + 45];
+    const [lo, hi] = fine ? [(last ?? start) - 2, (last ?? start) + 16] : last == null ? [0, MAX_LAG] : [last - 30, last + 45];
     // A word is scored with 0.15 s either side of it: alone it is too short to match reliably.
     const pad = fine ? 15 : 0;
     const best = bestLag(voice, take, 0, Math.max(0, from - pad), Math.min(voice.length, to + pad), Math.max(0, lo), Math.min(MAX_LAG + 40, hi));
@@ -606,13 +709,15 @@ async function isolatedVoice(workspace, id, voiceFile, seconds, isolate, isolati
   await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", voiceFile, "-af", `apad=pad_dur=${round3(pad)}`, "-ar", String(OUTPUT.sampleRate), "-ac", "1", padded]);
   await isolation(padded, isolated, { durationSeconds: seconds + pad, notice });
   await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", isolated, "-t", String(round3(seconds)), "-ar", String(OUTPUT.sampleRate), "-ac", "1", dry]);
+  await removeClicks(dry, voiceFile);
   return dry;
 }
 
 /**
  * Word by word through a phrase the model stretched: every word's match at every lag, then the path
- * that matches best overall. The lag may jump forward (the model added a pause) but never back more
- * than 20 ms, and each change costs a little, so one loose word cannot pull the line apart.
+ * that matches best overall. The lag may jump forward (the model added a pause) or back up to 0.3 s
+ * (the model skipped a word, which placeVoice then drops). Each change costs a little, so one loose
+ * word cannot pull the line apart.
  */
 function wordPath(voice, take, words, from) {
   const lags = Array.from({ length: MAX_LAG + 41 }, (_, i) => i);
@@ -627,7 +732,7 @@ function wordPath(voice, take, words, from) {
     const prev = best, choice = [];
     best = lags.map((lag) => {
       let top = -Infinity, pick = lag;
-      for (let p = Math.max(0, lag - 40); p <= Math.min(lags.length - 1, lag + 2); p++) {
+      for (let p = Math.max(0, lag - 40); p <= Math.min(lags.length - 1, lag + 30); p++) {
         const value = prev[p] - cost(lag - p);
         if (value > top) { top = value; pick = p; }
       }
@@ -678,20 +783,15 @@ async function concatSegments(segments, out) {
     const length = round3(segment.to - segment.from);
     filters.push(`[${video}:v]trim=start=${segment.from}:end=${segment.to},setpts=PTS-STARTPTS,scale=${OUTPUT.width}:${OUTPUT.height}:force_original_aspect_ratio=increase,crop=${OUTPUT.width}:${OUTPUT.height},fps=${OUTPUT.fps},setsar=1,format=yuv420p[v${i}]`);
     if (sound != null) {
-      // Each piece of the clean voice at its own lag, then every take to the same loudness (takes made apart differ by a few dB).
-      const pieces = segment.pieces ?? [{ from: 0, to: length, lag: 0 }];
-      const split = pieces.length > 1 ? `asplit=${pieces.length}${pieces.map((_, k) => `[s${i}_${k}]`).join("")}` : `anull[s${i}_0]`;
-      filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,${split}`);
-      pieces.forEach((piece, k) => filters.push(`[s${i}_${k}]atrim=start=${piece.from}:end=${piece.to},asetpts=PTS-STARTPTS${pieces.length > 1 ? `,afade=t=in:d=0.006,afade=t=out:st=${round3(Math.max(0, piece.to - piece.from - 0.006))}:d=0.006` : ""},adelay=${Math.round((piece.from + piece.lag) * 1000)}[p${i}_${k}]`));
-      const joined = pieces.length > 1 ? `${pieces.map((_, k) => `[p${i}_${k}]`).join("")}amix=inputs=${pieces.length}:normalize=0:duration=longest,` : `[p${i}_0]`;
-      filters.push(`${joined}${pieces.length > 1 ? "" : "anull,"}loudnorm=I=-16:TP=-1.5:LRA=7,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
+      filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
     }
     else if (segment.audio) filters.push(`[${video}:a]atrim=start=${segment.from}:end=${segment.to},asetpts=PTS-STARTPTS,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,apad=whole_dur=${length}[a${i}]`);
     else filters.push(`anullsrc=r=${OUTPUT.sampleRate}:cl=mono,atrim=end=${length}[a${i}]`);
     labels.push(`[v${i}][a${i}]`);
   }
   filters.push(`${labels.join("")}concat=n=${segments.length}:v=1:a=1[v][a]`);
-  args.push("-filter_complex", filters.join(";"), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out);
+  args.push("-filter_complex", filters.join(";"), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-aac_coder", "twoloop", "-b:a", "192k", "-movflags", "+faststart", out);
+  // twoloop: ffmpeg 9's default AAC coder (nmr) can spin forever on some speech and stall the whole join.
   await mkdir(path.dirname(out), { recursive: true });
   await run("ffmpeg", args, { maxBuffer: 1024 * 1024 * 16 });
 }

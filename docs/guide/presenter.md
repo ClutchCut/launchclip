@@ -85,14 +85,19 @@ portrait; without it, fill them in.
    where the lips say it. The model returns its own copy of the line, late
    (0.1 to 0.6 s) and sometimes slowed or paused part way through, so the
    voice is placed phrase by phrase (split at its pauses), and a phrase whose
-   two halves sit at different lags is placed word by word. Each take is
-   levelled to the same loudness (-16 LUFS), so no line jumps out.
+   two halves sit at different lags is placed word by word. Where the model
+   skipped a word (the lag steps back), that word is dropped from the voice
+   and the captions rather than doubled. Lags within 40 ms count as one, and
+   each cut falls in the quiet between words. Each take is then levelled by
+   one gain to the same speech level, so no line jumps out and consonants
+   keep their shape.
 
 Some cloned voices carry the room they were recorded in, which sounds wrong
 in a car or outdoors. `--voice-isolation elevenlabs` (on `presenter make` and
 `presenter join`, paid, needs `ELEVENLABS_API_KEY`) takes it out of the clean
 voice before it is laid on. A line under 4.6 s, ElevenLabs' minimum, is padded
-with silence and trimmed back. The result is kept in
+with silence and trimmed back, and any click the isolation adds that the clean
+voice doesn't have is smoothed out. The result is kept in
 `presenter/audio/<take>.dry.wav` and used again until the voice changes.
 
 An inline set (an object instead of a set id in `persona.set`) may name its

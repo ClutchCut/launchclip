@@ -8,10 +8,15 @@
   returns its own copy of the line, up to 0.6 s late and sometimes slowed part
   way through. The clean voice is now placed phrase by phrase, and word by
   word through a phrase whose halves sit at different lags, instead of at one
-  delay for the whole take. Every take is levelled to -16 LUFS.
+  delay for the whole take. A word the model skipped is dropped from the
+  voice and the captions, not doubled. Cuts fall in the quiet between words,
+  and every take is levelled by one gain to the same speech level.
 - **`--voice-isolation elevenlabs`** on `presenter make` and `presenter join`
   takes the recorded room out of a cloned voice. Short lines are padded to
-  ElevenLabs' 4.6 s minimum, and the result is kept.
+  ElevenLabs' 4.6 s minimum, the result is kept, and clicks the isolation
+  adds are smoothed out.
+- **The join no longer hangs** on ffmpeg 9, whose default AAC coder can spin
+  forever on some speech.
 - **Inline sets keep their `camera`**, as the built-in sets do.
 - **The words check hears compounds either way**: "blacktype" and "black
   type" no longer fail a take.
