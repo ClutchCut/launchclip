@@ -431,6 +431,14 @@ Each phase is useful alone.
      Next: stand-ins and scenery that read as what they are (a low-poly
      horse in the character's colours, trees with crowns), so a model that
      keeps the motion also keeps the cast.
+   - **Figures, same day:** with rough figures in the cast's colours, eyes,
+     trees with crowns and a path, VACE kept Foal as Foal and kept the
+     camera: both shots passed the follow check (the run: 66% and -0.84
+     against the layout's 60% and -0.72). Left over: the gallop came out as a
+     stiff trot, the grey block came back as a dark green box, the selfie
+     face barely moves and took a dark mark on the muzzle, and the light
+     stays as grey as the render. About $0.80 (two start frames, two VACE
+     clips).
    - Not yet measured: the mouth check (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
