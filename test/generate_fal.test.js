@@ -20,7 +20,7 @@ const OPENAPI = {
   'fal-ai/flux/dev': { components: { schemas: { FluxInput: { properties: { prompt: {}, image_size: {} } } } } },
   'fal-ai/nano-banana': { components: { schemas: { NanoInput: { properties: { prompt: {}, aspect_ratio: { enum: ['1:1', '16:9', '9:16'] } } } } } },
   'bytedance/seedance-2.5/reference-to-video': { components: { schemas: { RefInput: { properties: {
-    prompt: {}, image_urls: {}, video_urls: {}, audio_urls: {}, generate_audio: {}, draft: {}, duration: { enum: ['auto', '4', '5', '8'] }, aspect_ratio: { enum: ['16:9', '9:16'] } } } } } },
+    prompt: {}, image_urls: {}, video_urls: {}, audio_urls: {}, generate_audio: {}, draft: {}, resolution: { enum: ['480p', '720p', '1080p'], default: '720p' }, duration: { enum: ['auto', '4', '5', '8', '15'] }, aspect_ratio: { enum: ['16:9', '9:16'] } } } } } },
   'fal-ai/veo3.1/image-to-video': { components: { schemas: { VeoInput: { properties: {
     prompt: {}, image_url: {}, negative_prompt: {}, generate_audio: {}, duration: { enum: ['4s', '6s', '8s'] }, aspect_ratio: { enum: ['auto', '16:9', '9:16'] } } } } } }
 };
@@ -39,7 +39,7 @@ function mockFal({ statuses = ['IN_QUEUE', 'IN_PROGRESS', 'COMPLETED'], error, p
     }
     if (u.pathname === '/v1/models/pricing') {
       const id = u.searchParams.get('endpoint_id');
-      if (id.includes('seedance')) return json({ detail: 'not found' }, 404);
+      if (id.includes('seedance') && !prices[id]) return json({ detail: 'not found' }, 404);
       return json({ prices: prices[id] ? [{ endpoint_id: id, currency: 'USD', ...prices[id] }] : [] });
     }
     if (u.host === 'queue.fal.run' && init.method === 'POST') {
@@ -137,6 +137,22 @@ test('quote reads fal pricing; unknown unit or no price is null', async () => {
   assert.deepEqual(await provider(mockFal()).quote(BRIEF, 'image', 'final'), { amount: null, unit: 'usd' });
   const odd = provider(mockFal({ prices: { 'fal-ai/flux/dev': { unit: 'compute', unit_price: 1 } } }));
   assert.deepEqual(await odd.quote(BRIEF, 'image', 'final'), { amount: null, unit: 'usd' });
+});
+
+test('quote prices per-token video models on the size and length the model will make', async () => {
+  const seedance = 'bytedance/seedance-2.5/reference-to-video';
+  const fal = provider(mockFal({ prices: { [seedance]: { unit: '1000 tokens', unit_price: 0.0214 } } }), { videoModel: seedance });
+  const near = (got, want) => assert.ok(Math.abs(got.amount - want) < 1e-6, `${got.amount} vs ${want}`);
+  // 16:9 at the default 720p, 5 s (4 s + 0.5 s pad each end): 1280 × 720 × 24 × 5 / 1024 = 108,000 tokens.
+  near(await fal.quote(BRIEF, 'video', 'final'), 108 * 0.0214);
+  // The model's own draft mode renders 480p: 853.3 × 480 × 24 × 5 / 1024 = 48,000 tokens.
+  near(await fal.quote(BRIEF, 'video', 'draft'), 48 * 0.0214);
+  // A 15 s portrait draft: 144,000 tokens, about $3.08.
+  const portrait = { ...BRIEF, image: { ...BRIEF.image, width: 1080, height: 1920 }, video: { ...BRIEF.video, seconds: 14, pad_seconds: 0.5 } };
+  near(await fal.quote(portrait, 'video', 'draft'), 144 * 0.0214);
+  // No resolution in the schema: the size is unknown, so the model stays unpriced.
+  const bare = provider(mockFal({ prices: { 'fal-ai/veo3.1/image-to-video': { unit: '1000 tokens', unit_price: 0.01 } } }));
+  assert.deepEqual(await bare.quote(BRIEF, 'video', 'final'), { amount: null, unit: 'usd' });
 });
 
 test('missing FAL_KEY is a clear error and nothing is sent', async () => {
