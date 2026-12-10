@@ -23,6 +23,10 @@
   `held-by-friend`. `--camera` picks one, and `presenter layout` makes the
   clips on the skill path.
 - `presenter record` takes `--judge`.
+- **`launchclip make "<prompt>" --persona <persona.json> --budget <n>usd`.**
+  make writes the script and the persona says it on the reference route.
+  The recording is then edited like a filmed take. The takes are counted in
+  the video's costs and reused on a rerun.
 
 ### Generated presenter: scenes and a fal voice
 

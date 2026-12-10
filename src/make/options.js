@@ -163,6 +163,10 @@ export const MAKE_FLAGS = Object.freeze([
   // A footage-led base the app already edited (bad takes, pauses): used as is.
   ["base-edited", { boolean: true }],
   ["base-transcript", {}],
+  // A generated presenter says the script (src/make/presenter.js): the persona, the reference model, how the phone is held.
+  ["persona", {}],
+  ["presenter-model", {}],
+  ["camera", {}],
   // The app's hard rules (src/constraints.js): hidden ranges, must_use and never_use media.
   ["constraints", {}],
   ["repo", {}],
@@ -219,6 +223,9 @@ export function makeOptionsFromFlags(flags = {}) {
     captureConcurrency: flags["capture-concurrency"],
     baseEdited: Boolean(flags["base-edited"]),
     baseTranscript: flags["base-transcript"],
+    persona: flags.persona,
+    presenterModel: flags["presenter-model"],
+    camera: flags.camera,
     constraints: flags.constraints,
     music: flags.music,
     renderer: flags.renderer,
@@ -314,6 +321,9 @@ export function validateMakeOptions(options = {}) {
   parseKeyframeCandidates(options.keyframeCandidates);
   parseBudget(options.budget);
   parseBudget(options.budgetDaily, "--budget-daily");
+  if ((options.presenterModel != null || options.camera != null) && !options.persona) throw new Error("--presenter-model and --camera are for a generated presenter: add --persona <persona.json>");
+  if (options.persona != null && !(typeof options.persona === "string" && options.persona.trim())) throw new Error("--persona takes a persona.json (launchclip presenter persona make <dir>)");
+  if (options.persona && (options.baseEdited || options.baseTranscript)) throw new Error("--persona makes its own recording; it does not take --base-edited or --base-transcript");
   if (options.explainer != null) explainerMode(options.explainer);
   if (options.animation != null && typeof options.animation !== "boolean") throw new Error(`--animation takes no value; got ${options.animation}`);
   if (options.engine != null && !(typeof options.engine === "string" && options.engine.trim())) throw new Error("--engine takes the series engine in one sentence: the problem that goes wrong every episode (--engine \"…\" --animation)");

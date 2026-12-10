@@ -262,6 +262,24 @@ take with your tool from that clip (Video 1), the persona's sheet and
 portrait, and `presenter/audio/<take>.wav` (Audio 1), using the prompt in
 `presenter/prompts.md`.
 
+## From one prompt: `launchclip make --persona`
+
+```bash
+launchclip make "A 20-second UGC video: why muting a group chat beats leaving it" \
+  --persona personas/mia/persona.json --budget 3usd
+```
+
+make writes and sizes the script as for any video. Then the persona says it
+on the reference route: the voice, a phone-camera clip per take, and the takes
+on `alibaba/wan-3.0-prime/reference-to-video` (`--presenter-model` for
+another). The look check runs through fal, and so does the words check.
+The joined recording becomes the base, so make edits it as it edits a filmed
+take: captions, zooms, cards and B-roll from `--assets`. The takes are quoted
+and held to `--budget`. They show in the video's costs, and a rerun reuses
+them. The video is 9:16 unless `--aspect` says otherwise. `--camera` sets
+how the phone is held for every take. `--persona` needs the motion route: no
+recording or voiceover in `--assets`, and no `--animation`.
+
 ## In the UGC styles
 
 `launchclip plan <workspace> --style ugc-split --talking-head fal-presenter

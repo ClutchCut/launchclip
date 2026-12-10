@@ -299,3 +299,75 @@ test("launchclip presenter layout is for the reference route; plan prints each t
   assert.match(refused, /reference route/);
   process.exitCode = 0;
 });
+
+test("make --persona: make writes the script, the persona says it on the reference route, and the recording is edited as a footage-led take", MEDIA, async (t) => {
+  const { runMake } = await import("../src/make/index.js");
+  const { DEFAULT_BRAND } = await import("@launchclip/core/planning-prompt.mjs");
+  const { NARRATION, fakeFinish } = await import("./helpers/make_fakes.js");
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const out = path.join(dir, "project");
+  const submits = [];
+  const provider = {
+    id: "fal", route: "reference", model: "fake/reference",
+    async quote(take) { return { amount: 0.1 * Math.ceil(take.audio_seconds ?? take.seconds), unit: "usd" }; },
+    async submit(take, _tier, options) { submits.push({ take: take.id, ...options }); return { id: `${take.id}-${submits.length}`, audio: options.audio, seconds: Math.ceil(take.audio_seconds) }; },
+    async poll() { return { state: "done" }; },
+    async fetch(job, outDir) {
+      await mkdir(outDir, { recursive: true });
+      const file = path.join(outDir, `${job.id}.mp4`);
+      await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=c=gray:s=360x640:d=${job.seconds}:r=30`, "-i", job.audio, "-map", "0:v", "-map", "1:a", "-t", String(job.seconds), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", file]);
+      return { file, model: "fake/reference", licence: "test licence" };
+    }
+  };
+  const planned = [];
+  const client = {
+    provider: "openai",
+    async runStructured(request) {
+      const usage = { input_tokens: 10, output_tokens: 10 };
+      if (request.schemaName === "launchclip_make_script") return { model: "gpt-5.6-luna", value: { title: "Ledgerly", narration: NARRATION }, usage };
+      if (request.schemaName === "launchclip_direction") return { model: "gpt-5.6-luna", value: { direction_json: "" }, usage };
+      planned.push(request.input);
+      const duration = Number(/"duration":([\d.]+)/.exec(request.input)[1]);
+      const board = { schema: "launchclip.story.v1", lane: "footage-led", format: { width: 1080, height: 1920, fps: 30, duration }, brand: DEFAULT_BRAND, audio: { words: "NARRATION.json" }, base: "assets/base-edit.mp4",
+        scenes: [{ id: "c1", module: "emphasis-caption", track: 1, start: "word:Ledgerly", end: "word:invoice", params: { text: "Every payout" } }], overlays: [{ type: "captions", style: "word-highlight" }] };
+      return { model: "gpt-5.6-luna", value: { storyboard_json: JSON.stringify(board) }, usage };
+    }
+  };
+  const inventory = async (inventoryDir) => ({ dir: inventoryDir, entries: [], counts: {}, summary: [] });
+  const adapters = {
+    env: {}, client: { client, provider: "openai", model: "gpt-5.6-luna", spec: "openai:gpt-5.6-luna", vision: false }, inventory, finish: fakeFinish([]), notice() {},
+    subject: { probe: async () => ({ probe: { usable: false, reasons: ["test"], people: "none" }, cached: false }) },
+    presenter: { provider, voice: createTestVoiceProvider(), transcribe: null, look: null, pollMs: 1 }
+  };
+  const options = { out, voice: "test", concepts: "off", persona, camera: "propped", duration: "8" };
+  await assert.rejects(runMake("A short UGC video about Ledgerly", { ...options, budget: undefined }, adapters).then((report) => { if (report.status === "failed") throw new Error(JSON.stringify(report.stages)); }), /budget/);
+  const report = await runMake("A short UGC video about Ledgerly", { ...options, budget: "3usd" }, adapters);
+  assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
+  assert.equal(report.routing.lane, "footage-led");
+  assert.equal(report.routing.aspect, "9:16", "a presenter is portrait unless told otherwise");
+  assert.ok(submits.length >= 1 && submits.every((submit) => /presenter\/rig\/t\d+\.mp4$/.test(submit.reference.video)));
+  assert.equal(report.base_edit.status, "generated");
+  assert.ok(existsSync(path.join(out, "assets/base-edit.mp4")));
+  assert.equal(report.script.source, "model");
+  assert.equal(report.script.presenter.route, "reference");
+  assert.ok(report.costs.items.some((item) => item.stage === "generate" && item.product === "generation-presenter"), "the takes are in make's costs");
+  assert.ok(report.notices.some((line) => /AI-generated/.test(line)));
+  assert.match(planned.at(-1), /base: "assets\/base-edit\.mp4"/);
+  const plan = JSON.parse(await readFile(path.join(out, "presenter/PLAN.json"), "utf8"));
+  assert.ok(plan.takes.every((take) => take.camera === "propped"));
+  // Again: the takes are reused, nothing is paid twice.
+  const before = submits.length;
+  await runMake("A short UGC video about Ledgerly", { ...options, budget: "3usd" }, adapters);
+  assert.equal(submits.length, before);
+});
+
+test("make --persona refuses what it cannot do", async () => {
+  const { makeOptionsFromFlags, validateMakeOptions } = await import("../src/make/options.js");
+  const { presenterRouteProblem } = await import("../src/make/presenter.js");
+  assert.match(presenterRouteProblem({ lane: "footage-led", base: { path: "me.mp4" } }), /already has a recording with speech \(me\.mp4\)/);
+  assert.match(presenterRouteProblem({ lane: "motion" }, { animation: true }), /character story/);
+  assert.equal(presenterRouteProblem({ lane: "motion" }), null);
+  assert.deepEqual([makeOptionsFromFlags({ persona: "p.json", "presenter-model": "m", camera: "tripod" })].map(({ persona, presenterModel, camera }) => ({ persona, presenterModel, camera })), [{ persona: "p.json", presenterModel: "m", camera: "tripod" }]);
+  assert.throws(() => validateMakeOptions({ camera: "tripod" }), /add --persona/);
+});

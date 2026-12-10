@@ -93,6 +93,7 @@ import { plannedSubjectRanges } from "../subject/plan.js";
 import { TRACK_FILE, appFacesTrack, fileProjectMatte, fileProjectTrack, readStoryTrack } from "../subject/project.js";
 import { describeSource, runSubjectMatte, runSubjectProbe, runSubjectTrack } from "../subject/stage.js";
 import { DemoReviewNeeded, demoManifestLines, stageDemo } from "./demo.js";
+import { makePresenterBase, presenterRouteProblem } from "./presenter.js";
 import { auditNarration, noteCaptures, researchBrief, researchEnabled, researchMode, stageMakeMedia } from "../research/make.js";
 import { packCaptionsFor } from "@launchclip/core/style.mjs";
 import { COVER_PATH } from "../cover.js";
@@ -573,6 +574,8 @@ async function brandEntries(ctx, dir) {
 async function stageRoute(ctx) {
   const { report, text } = ctx;
   const route = (options) => routeLane(ctx.inventory, { aspect: options.aspect, duration: options.duration, prompt: text, animation: options.animation === true, suppliedRecording: Boolean(options.baseEdited || options.baseTranscript) });
+  // --persona: a talking head on a phone, so portrait unless an aspect is named.
+  if (ctx.options.persona && !ctx.options.aspect && !aspectFromPrompt(text)) ctx.options = { ...ctx.options, aspect: "9:16" };
   let routing = route(ctx.options);
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
   const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style, style: await requestedStyleName(ctx) });
@@ -593,6 +596,8 @@ async function stageRoute(ctx) {
   }
   ctx.routing = routing;
   report.routing = routing;
+  const presenterProblem = ctx.options.persona ? presenterRouteProblem(routing, { longForm: isLongForm(routing), animation: isAnimation(routing) }) : null;
+  if (presenterProblem) throw new Error(presenterProblem);
   ctx.recentLooks = editing.layout ? await recentLooks(ctx.project) : {};
   report.editing_style = { id: editing.layout?.id ?? null, pinned: editing.pinned, reason: editing.reason };
   if (editing.warning) report.warnings.push(editing.warning);
@@ -934,6 +939,28 @@ async function prepareMotion(ctx) {
   ctx.narration = { text: script.narration, ...narrationVoice(ctx) };
   report.script = { source: "model", file: MAKE_PATHS.script, title: script.title, words: script.word_count, target_words: plan.word_target, plan: script.plan ?? null, passes: script.passes?.length ?? 1, reused: Boolean(reuse), ...(script.draft ? { draft: true } : {}), take: script.take, check: { ok: script.check.ok, errors: script.check.errors.map((error) => error.id), warnings: script.check.warnings.map((warning) => warning.id) }, ...(script.angle ? { angle: { file: MAKE_PATHS.angle, chosen: script.angle.angles[script.angle.chosen]?.angle ?? null } } : {}), ...(script.title_scores ? { titles: script.title_scores.map((entry) => ({ title: entry.title, score: entry.score })) } : {}) };
   if (options.duration == null && routing.duration_source === "default") report.warnings.push("no --duration and none named in the prompt; sized for 30 s");
+  if (options.persona) return presenterFootage(ctx, script.narration);
+  return { status: "done" };
+}
+
+// --persona: the persona says the script on the presenter's reference route, and the joined
+// recording becomes the base, so from here make edits it as a footage-led take.
+async function presenterFootage(ctx, narration) {
+  const { project, report, routing, options } = ctx;
+  const { parseBudget } = await import("../generate/generator.js");
+  ctx.say(`presenter: PAID takes on fal (${options.presenterModel ?? "alibaba/wan-3.0-prime/reference-to-video"}), quoted first and held to --budget; a rerun reuses them`);
+  const made = await makePresenterBase({ project, narration, options, budget: parseBudget(options.budget), daily: parseBudget(options.budgetDaily, "--budget-daily"), notice: ctx.say, hooks: ctx.adapters.presenter ?? {} });
+  await linkOrCopy(made.recording, path.join(project, MAKE_PATHS.base), { replace: true });
+  const scripted = report.script;
+  routing.lane = "footage-led";
+  routing.base = { path: path.basename(MAKE_PATHS.base), kind: "video", role: "talking-head", generated: true };
+  routing.reasons.push(`--persona: ${made.manifest.persona?.id ?? "the persona"} says the script (${made.manifest.takes.length} take(s), ${made.duration}s), and the recording is the base: footage-led`);
+  ctx.base = { src: MAKE_PATHS.base, fit: "cover" };
+  report.base_edit = { source: made.manifest.recording, status: "generated", output: MAKE_PATHS.base, edited_seconds: made.duration };
+  await footageWords(ctx, routing.base, made.words, made.duration);
+  report.script = { ...scripted, presenter: { manifest: "PRESENTER.json", route: made.manifest.route, takes: made.manifest.takes.length, seconds: made.duration, spend: made.manifest.spend } };
+  // A generated person is labelled at upload (docs/GENERATED_PRESENTER_RFC.md).
+  report.notices.push(`presenter: ${made.manifest.disclosure.label}: label it as AI-generated when you upload`);
   return { status: "done" };
 }
 
@@ -1040,6 +1067,7 @@ async function prepareDraftMotion(ctx) {
   report.draft.voice = { sentences: voiced.sentences, at_once: atOnce, joined: Boolean(voiced.sentences) };
   report.script = { source: "model", file: MAKE_PATHS.script, title: script.title, words: script.word_count, target_words: plan.word_target, plan: script.plan ?? null, passes: 1, reused: reuse, draft: true, take: script.take, check: { ok: script.check.ok, errors: script.check.errors.map((error) => error.id), warnings: script.check.warnings.map((warning) => warning.id) } };
   if (options.duration == null && routing.duration_source === "default") report.warnings.push("no --duration and none named in the prompt; sized for 30 s");
+  if (options.persona) return presenterFootage(ctx, script.narration);
   return { status: "done" };
 }
 
