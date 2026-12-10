@@ -416,6 +416,21 @@ Each phase is useful alone.
      Seedance final held still (pass: within the 12% tolerance of a 10%
      push). The repo's camera tracker, built for real footage, could not
      follow these flat cartoon frames.
+   - **Motion test, same day:** a handheld follow of a gallop and a
+     selfie, 4.6 s each, through `fal-ai/wan-vace-14b/depth` (depth from the
+     layout clip, the start frame, the character sheet) and
+     `fal-ai/kling-video/o3/standard/video-to-video/edit` (the layout clip
+     restyled). VACE kept the camera (the selfie passed the follow check; the
+     follow slid the scenery further than planned) but drew each block as
+     what it looks like: Foal became a pale post, the selfie block a camera.
+     Kling kept Foal, his gallop and the look, but held the follow camera
+     nearly still (Foal ran on the spot) and kept the blocks as objects:
+     trees as green poles, a gate as a crate, a spare post beside Foal.
+     Seedance costs about $2.50 a draft, not the $1 assumed; fal lists no
+     price for it, which is what `--assume-cost` is for.
+     Next: stand-ins and scenery that read as what they are (a low-poly
+     horse in the character's colours, trees with crowns), so a model that
+     keeps the motion also keeps the cast.
    - Not yet measured: the mouth check (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
