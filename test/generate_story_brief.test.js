@@ -90,6 +90,9 @@ test("a shot with two actions is refused with a reason", async () => {
   assert.equal(two.actions.length, 2);
   assert.match(storyRefusalReason(two, { bible }), /2 actions .*split it or draw it in code/);
   assert.equal(storyBrief(two, { bible, story, project: dir }), null);
+  // An approved Blender layout stages two actions in order; three are still refused.
+  assert.equal(storyRefusalReason(two, { bible, layout: {} }), null);
+  assert.match(storyRefusalReason({ ...two, actions: [...two.actions, two.actions[0]] }, { bible, layout: {} }), /3 actions/);
   const unknown = { ...shot("gate-opens"), who: ["foal", "stranger"] };
   assert.match(storyRefusalReason(unknown, { bible }), /no description for stranger/);
 });

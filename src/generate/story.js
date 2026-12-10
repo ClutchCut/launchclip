@@ -38,7 +38,7 @@ const castOf = (bible) => (Array.isArray(bible?.cast) ? bible.cast : Array.isArr
  * continuity, soundEffects (storyBriefs' options; undefined leaves the storyboard's generate fields).
  * → {status: "generated" | "awaiting-approval", shots, plates, quotes, stopped, notes}
  */
-export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects } = {}) {
+export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects, only = null } = {}) {
   const root = path.resolve(project);
   if (!existsSync(path.join(root, BIBLE_FILE))) throw new Error(`generating story shots needs a frozen show bible (${BIBLE_FILE}); make one with launchclip bible freeze`);
   const story = JSON.parse(await readFile(path.join(root, "storyboard.json"), "utf8"));
@@ -49,7 +49,8 @@ export async function generateStoryAssets(project, { image, video = null, draft 
   const say = (line) => { notes.push(line); notice(`generate: ${line}`); };
   for (const entry of entries) if (entry.reason) say(`${entry.request.id}: not generated, ${entry.reason}; it is code-drawn`);
   const plates = entries.filter((entry) => entry.request.role === "plate" && entry.place && entry.brief);
-  const shots = entries.filter((entry) => entry.request.role === "story" && entry.brief);
+  // only: shot ids to generate (a test scene, a retake); the rest are left as they are.
+  const shots = entries.filter((entry) => entry.request.role === "story" && entry.brief && (!only || only.includes(entry.request.id)));
   const check = judge ? keyframeCheck(judge, bible, root) : null;
   const quotes = [];
   let stopped = null;

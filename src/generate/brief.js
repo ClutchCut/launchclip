@@ -131,12 +131,13 @@ export const layoutFramePath = (project, id) => path.join(path.resolve(project),
 
 /**
  * Why a story shot is not generated, or null when it may be (§4.1): two
- * actions are split first or drawn in code, and every character in frame
- * needs its bible description to paste word for word.
+ * actions are split first or drawn in code, unless an approved Blender layout
+ * stages them (its clip shows the order and timing the prompt cannot), and
+ * every character in frame needs its bible description to paste word for word.
  */
-export function storyRefusalReason(shot, { bible } = {}) {
+export function storyRefusalReason(shot, { bible, layout = null } = {}) {
   const actions = Array.isArray(shot?.actions) ? shot.actions : [];
-  if (actions.length > 1) return `shot ${shot.id} has ${actions.length} actions (${actions.map((a) => `${a.who} ${a.verb}`).join(", ")}); split it or draw it in code`;
+  if (actions.length > (layout ? 2 : 1)) return `shot ${shot.id} has ${actions.length} actions (${actions.map((a) => `${a.who} ${a.verb}`).join(", ")}); split it or draw it in code`;
   if (!(shot?.who ?? []).length) return `shot ${shot?.id} has nobody in frame; use the place's plate`;
   const cast = castOf(bible);
   const missing = shot.who.filter((id) => !cast.find((entry) => entry?.id === id)?.description);
@@ -152,7 +153,7 @@ export function storyRefusalReason(shot, { bible } = {}) {
  * (size and rate); project: the folder the bible's sheet paths are relative to.
  */
 export function storyBrief(shot, { bible, animatic = null, story = null, project = ".", follows = null, soundEffects = false, layout: blocked = null } = {}) {
-  if (storyRefusalReason(shot, { bible })) return null;
+  if (storyRefusalReason(shot, { bible, layout: blocked })) return null;
   const cast = castOf(bible);
   const entry = (id) => cast.find((member) => member?.id === id);
   const where = (id) => `${nameOf(entry(id), id)}${entry(id)?.position ? ` (${entry(id).position})` : ""}`;
@@ -192,7 +193,7 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     video: {
       prompt: [
         blocked ? "Camera: exactly as Video 1 moves." : `Camera: ${shot.framing ?? "medium"} shot, steady.`,
-        action ? `Action: ${nameOf(entry(action.who), action.who)} ${third(action.verb)}${targetWords(action.target)}.` : null,
+        action ? `Action${shot.actions.length > 1 ? "s, in order, as Video 1 stages them" : ""}: ${shot.actions.map((each) => `${nameOf(entry(each.who), each.who)} ${third(each.verb)}${targetWords(each.target)}`).join(", then ")}.` : null,
         follows ? `The start frame is the last frame of the shot before; carry straight on from it: ${carried.join("; ")}, same side of frame and facing the same way.` : null,
         ...beats,
         beats.length > 1 ? "Play the beats in order, each caused by the one before: every grip, release and contact lands on screen, and what an action changes stays changed." : null,
@@ -408,7 +409,7 @@ async function storyEntries(project, story, { frame = grabFrame, layouts: readLa
   const layouts = await readLayouts(project);
   const out = [];
   for (const [i, shot] of shots.entries()) {
-    const reason = storyRefusalReason(shot, { bible });
+    const reason = storyRefusalReason(shot, { bible, layout: layouts.get(shot.id) ?? null });
     // Chained only to a shot that is generated too: a code-drawn shot has no clip to take a frame from.
     const prev = out[i - 1]?.brief ? shots[i - 1] : null;
     const follows = continuity && continuesFrom(prev, shot, Number(story?.format?.fps) || DEFAULT_FPS) ? prev : null;
