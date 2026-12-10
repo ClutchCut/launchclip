@@ -447,6 +447,14 @@ Each phase is useful alone.
      but failed the check (it drifted 0.29 down and 21% in against a near
      still plan), and the mouth still barely moves: speech belongs to the
      voice line, not the layout. About $0.83.
+   - **Lip-sync, same day:** a 4.1 s Kokoro line on the VACE selfie.
+     `fal-ai/sync-lipsync/v2` ($3/min) returned the clip with the voice and
+     the face all but unchanged: VACE had drawn Foal with no mouth (it kept
+     the figure's plain muzzle, not the start frame's open smile), so there
+     was nothing to move. `fal-ai/kling-video/lipsync/audio-to-video` found
+     no face on a cartoon foal. Both take hosted URLs only, not data: URIs.
+     A talking shot is better made where the voice drives the generation
+     (Seedance with audio, which synced Foal's mouth in the scene run).
    - Not yet measured: the mouth check (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
