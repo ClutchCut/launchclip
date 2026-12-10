@@ -266,3 +266,13 @@ test('reference to video: the layout clip, start frame then sheets, and the voic
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("fal asks for a model's price once, however many shots are quoted", async () => {
+  const { createFalClient } = await import("../src/generate/providers/fal.js");
+  let asked = 0;
+  const fetch = async (url) => { if (String(url).includes("/models/pricing")) asked += 1; return new Response(JSON.stringify({ prices: [{ endpoint_id: "m", unit_price: 0.1, unit: "seconds", currency: "USD" }] }), { status: 200 }); };
+  const client = createFalClient({ fetch, env: { FAL_KEY: "test" } });
+  const lines = await Promise.all([1, 2, 3].map(() => client.price("m")));
+  assert.equal(asked, 1);
+  assert.deepEqual(lines[2], { unit: "second", unit_price: 0.1 });
+});
