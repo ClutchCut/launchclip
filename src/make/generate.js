@@ -7,7 +7,7 @@ import { createGenerator, createProviders, generateSpecs, parseBudget, parseKeyf
 
 /** The --generate* flags as specs, or null when generation is off. */
 export function makeGenerateSpecs(options = {}) {
-  return generateSpecs({ generate: options.generate, image: options.generateImage, video: options.generateVideo, draftVideo: options.generateDraftVideo });
+  return generateSpecs({ generate: options.generate, image: options.generateImage, video: options.generateVideo, draftVideo: options.generateDraftVideo, actionVideo: options.generateActionVideo });
 }
 
 /** → a generator over `library`, or null when no --generate flag is set. */

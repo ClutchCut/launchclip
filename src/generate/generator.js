@@ -221,7 +221,8 @@ export function createGenerator({ project, image, video = null, budget = null, d
     const want = name === "image" ? count : 1;
     for (;;) {
       // The model this step asks for: switching models gets a fresh attempt cap.
-      const askedModel = (name === "video" && tier === "draft" ? provider.models?.draftVideo : null) ?? provider.models?.[name] ?? null;
+      // A provider that picks the model per brief (fal's action model) says which; else the tier's model.
+      const askedModel = provider.modelFor?.(brief, name, tier) ?? (name === "video" && tier === "draft" ? provider.models?.draftVideo : null) ?? provider.models?.[name] ?? null;
       const attempt = await nextAttempt(project, job.request.id, name, askedModel);
       if (attempt == null) { say(`${job.request.id}: ${name} not generated after ${MAX_ATTEMPTS} attempts${askedModel ? ` with ${askedModel}` : ""}; the shot needs simplifying, or another model`); return null; }
       const made = [];
@@ -373,7 +374,7 @@ async function run(provider, brief, step, tier, options, outDir, wait) {
  * values → {image, video} specs {provider, model}. provider is fal,
  * elevenlabs, local (model is a ComfyUI workflow file) or cmd (model is then the command).
  */
-export function generateSpecs({ generate, image, video, draftVideo } = {}) {
+export function generateSpecs({ generate, image, video, draftVideo, actionVideo } = {}) {
   const parse = (value, flag) => {
     if (value == null || value === true || value === "") return value === true ? fail(flag) : null;
     const text = String(value);
@@ -386,9 +387,10 @@ export function generateSpecs({ generate, image, video, draftVideo } = {}) {
   };
   const fail = (flag) => { throw new Error(`${flag} needs a value: ${flag} <provider>[:<model>]`); };
   const base = parse(generate, "--generate");
-  const specs = { image: parse(image, "--generate-image") ?? base, video: parse(video, "--generate-video") ?? base, draftVideo: parse(draftVideo, "--generate-draft-video") };
+  const specs = { image: parse(image, "--generate-image") ?? base, video: parse(video, "--generate-video") ?? base, draftVideo: parse(draftVideo, "--generate-draft-video"), actionVideo: parse(actionVideo, "--generate-action-video") };
   if (!specs.image && (specs.video || specs.draftVideo)) throw new Error("--generate-video needs a keyframe provider too: --generate <provider> or --generate-image <provider>:<model>");
   if (specs.draftVideo && specs.video && specs.draftVideo.provider !== specs.video.provider) throw new Error("--generate-draft-video must use the same provider as the video step");
+  if (specs.actionVideo && (specs.actionVideo.provider !== "fal" || specs.video?.provider !== "fal" || !specs.actionVideo.model)) throw new Error("--generate-action-video takes a fal model and needs fal for the video step: --generate-action-video fal:<model>");
   return specs.image ? specs : null;
 }
 
@@ -415,18 +417,19 @@ export async function createProviders(specs, { env = process.env, fetch, notice,
     if (provider === "elevenlabs") return (await import("./providers/elevenlabs.js")).createElevenLabsProvider({ ...models, env, ...(fetch ? { fetch } : {}) });
     return createCommandProvider(models.command, { env, notice, cwd });
   };
-  const { image, video, draftVideo } = specs;
+  const { image, video, draftVideo, actionVideo } = specs;
+  const extra = { ...(draftVideo ? { draftVideoModel: draftVideo.model } : {}), ...(actionVideo ? { actionVideoModel: actionVideo.model } : {}) };
   const models = (spec, step) => (spec.provider === "cmd" ? { command: spec.model } : { [`${step}Model`]: spec.model ?? undefined });
   // models: what each step asks for, so the ledger caps attempts per model (nextAttempt).
   const named = (adapter, own) => Object.assign(adapter, { models: { ...adapter.models, ...own } });
   const asked = (spec) => spec?.model ?? null;
   if (!video) return { image: named(await make(image.provider, models(image, "image")), { image: asked(image) }), video: null };
-  const videoModels = { video: asked(video), draftVideo: asked(draftVideo) };
+  const videoModels = { video: asked(video), draftVideo: asked(draftVideo), actionVideo: asked(actionVideo) };
   if (video.provider === image.provider && (image.provider !== "cmd" || video.model === image.model)) {
-    const shared = named(await make(image.provider, { ...models(image, "image"), ...models(video, "video"), ...(draftVideo ? { draftVideoModel: draftVideo.model } : {}) }), { image: asked(image), ...videoModels });
+    const shared = named(await make(image.provider, { ...models(image, "image"), ...models(video, "video"), ...extra }), { image: asked(image), ...videoModels });
     return { image: shared, video: shared };
   }
-  return { image: named(await make(image.provider, models(image, "image")), { image: asked(image) }), video: named(await make(video.provider, { ...models(video, "video"), ...(draftVideo ? { draftVideoModel: draftVideo.model } : {}) }), videoModels) };
+  return { image: named(await make(image.provider, models(image, "image")), { image: asked(image) }), video: named(await make(video.provider, { ...models(video, "video"), ...extra }), videoModels) };
 }
 
 /**

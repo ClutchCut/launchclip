@@ -21,6 +21,8 @@ const OPENAPI = {
   'fal-ai/nano-banana': { components: { schemas: { NanoInput: { properties: { prompt: {}, aspect_ratio: { enum: ['1:1', '16:9', '9:16'] } } } } } },
   'bytedance/seedance-2.5/reference-to-video': { components: { schemas: { RefInput: { properties: {
     prompt: {}, image_urls: {}, video_urls: {}, audio_urls: {}, generate_audio: {}, draft: {}, duration: { enum: ['auto', '4', '5', '8'] }, aspect_ratio: { enum: ['16:9', '9:16'] } } } } } },
+  'fal-ai/wan-vace-14b/depth': { components: { schemas: { VaceInput: { properties: {
+    prompt: {}, video_url: {}, first_frame_url: {}, ref_image_urls: {}, preprocess: {}, match_input_num_frames: {}, aspect_ratio: { enum: ['auto', '16:9', '9:16'] } } } } } },
   'fal-ai/veo3.1/image-to-video': { components: { schemas: { VeoInput: { properties: {
     prompt: {}, image_url: {}, negative_prompt: {}, generate_audio: {}, duration: { enum: ['4s', '6s', '8s'] }, aspect_ratio: { enum: ['auto', '16:9', '9:16'] } } } } } }
 };
@@ -275,4 +277,32 @@ test("fal asks for a model's price once, however many shots are quoted", async (
   const lines = await Promise.all([1, 2, 3].map(() => client.price("m")));
   assert.equal(asked, 1);
   assert.deepEqual(lines[2], { unit: "second", unit_price: 0.1 });
+});
+
+test('action model: a layout shot with no voice line goes to it (VACE inputs); a shot with a line stays on the video model', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'fal-action-'));
+  try {
+    const clip = path.join(dir, 's4.mp4'), voice = path.join(dir, 's4.voice.wav');
+    await writeFile(clip, 'mp4 bytes');
+    await writeFile(voice, 'wav bytes');
+    const reference = { video: clip, images: [{ file: PNG, tag: "Foal's character sheet" }], audio: null, prompt: 'Video 1 is the layout.' };
+    const mock = mockFal();
+    const fal = provider(mock, { videoModel: 'bytedance/seedance-2.5/reference-to-video', actionVideoModel: 'fal-ai/wan-vace-14b/depth' });
+    const action = { ...BRIEF, reference };
+    assert.equal(fal.modelFor(action, 'video', 'draft'), 'fal-ai/wan-vace-14b/depth', 'both tiers');
+    await fal.submit(action, 'video', 'final', { startFrame: PNG });
+    const post = mock.requests.find((r) => r.method === 'POST');
+    assert.match(post.url, /wan-vace-14b\/depth/);
+    assert.match(post.body.video_url, /^data:video\/mp4;base64,/);
+    assert.match(post.body.first_frame_url, /^data:image\/png;base64,/);
+    assert.equal(post.body.ref_image_urls.length, 1);
+    assert.equal(post.body.preprocess, true);
+    assert.equal(post.body.match_input_num_frames, true);
+    assert.equal(post.body.duration, undefined, 'the clip sets the length');
+    const talking = { ...BRIEF, reference: { ...reference, audio: { file: voice, tag: "Foal's line" } } };
+    assert.equal(fal.modelFor(talking, 'video', 'final'), 'bytedance/seedance-2.5/reference-to-video');
+    assert.equal(fal.modelFor(BRIEF, 'video', 'final'), 'bytedance/seedance-2.5/reference-to-video', 'no layout, no action model');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

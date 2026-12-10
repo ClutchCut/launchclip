@@ -133,7 +133,7 @@ export async function writeHandIn(root, bible, { plates, shots, attempted }) {
  * → generateStoryAssets()'s result, or null when no --generate flag is set.
  */
 export async function finishGenerate(project, options, adapters = {}) {
-  const specs = generateSpecs({ generate: options.generate, image: options.generateImage, video: options.generateVideo, draftVideo: options.generateDraftVideo });
+  const specs = generateSpecs({ generate: options.generate, image: options.generateImage, video: options.generateVideo, draftVideo: options.generateDraftVideo, actionVideo: options.generateActionVideo });
   if (!specs) return null;
   const notice = adapters.notice ?? (() => {});
   const providers = adapters.generateProviders ?? await createProviders(specs, { env: adapters.env ?? process.env, notice, cwd: project });

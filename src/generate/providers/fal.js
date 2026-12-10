@@ -11,6 +11,10 @@
 // for them: e.g. imageModel 'fal-ai/flux/dev', videoModel
 // 'fal-ai/kling-video/o3/standard/image-to-video' or 'fal-ai/veo3.1/image-to-video'.
 // draftVideoModel, when set, is used for the 'draft' tier of the video step.
+// actionVideoModel, when set, makes the shots that follow a layout and speak no
+// line, at both tiers (e.g. 'fal-ai/wan-vace-14b/depth', which keeps a layout's
+// camera and staging but draws no talking mouth); a shot with a voice line stays
+// on videoModel, which takes the voice (docs/BLENDER_RFC.md, 2026-12-10).
 // The key comes from FAL_KEY in env only; it is sent in the Authorization
 // header to fal and never logged, returned or written anywhere.
 //
@@ -145,19 +149,20 @@ export function createFalClient({ fetch: doFetch = globalThis.fetch, env = proce
   return { call, meta, licence, price, submit, poll, download };
 }
 
-export function createFalProvider({ imageModel, videoModel, draftVideoModel, fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
+export function createFalProvider({ imageModel, videoModel, draftVideoModel, actionVideoModel, fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
   if (!imageModel && !videoModel) throw new Error('fal: name a model, imageModel and/or videoModel (fal endpoint ids, e.g. "fal-ai/flux/dev")');
   const client = createFalClient({ fetch: doFetch, env });
   const { call, meta } = client;
 
-  function modelFor(step, tier) {
-    const model = step === 'image' ? imageModel : (tier === 'draft' && draftVideoModel) || videoModel;
+  function modelFor(step, tier, brief) {
+    const action = step === 'video' && actionVideoModel && brief?.reference && !brief.reference.audio;
+    const model = step === 'image' ? imageModel : action ? actionVideoModel : (tier === 'draft' && draftVideoModel) || videoModel;
     if (!model) throw new Error(`fal: no model set for the ${step} step`);
     return model;
   }
 
   async function plan(brief, step, tier) {
-    const model = modelFor(step, tier);
+    const model = modelFor(step, tier, brief);
     const info = await meta(model);
     const props = inputProperties(info?.openapi);
     const video = step === 'video' ? brief.video : null;
@@ -171,6 +176,7 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
   return {
     id: 'fal',
     steps: [imageModel && 'image', videoModel && 'video'].filter(Boolean),
+    modelFor: (brief, step, tier) => modelFor(step, tier, brief),
 
     async quote(brief, step, tier) {
       const { model, seconds } = await plan(brief, step, tier);
@@ -231,13 +237,25 @@ async function videoInput(brief, startFrame, duration, props) {
 // Reference to video: the layout clip to follow, the start frame and sheets, and the voice slice.
 async function referenceInput(brief, startFrame, duration, props) {
   const ref = brief.reference;
-  const input = { prompt: `${ref.prompt} ${brief.video.prompt}`, duration };
+  const input = { prompt: `${ref.prompt} ${brief.video.prompt}` };
+  // A model that sizes the clip from the layout clip (VACE: match_input_num_frames) has no duration.
+  if (!props || props.duration) input.duration = duration;
+  if (props?.match_input_num_frames) input.match_input_num_frames = true;
+  if (props?.match_input_frames_per_second) input.match_input_frames_per_second = true;
+  // A control model (VACE depth) turns the layout clip into its control signal itself.
+  if (props?.preprocess) input.preprocess = true;
   const clip = await dataUri(ref.video, { video: true });
   if (props.video_urls) input.video_urls = [clip];
   else input.video_url = clip;
   const images = [startFrame, ...ref.images.map((image) => image.file)].filter(Boolean);
   if (props.image_urls) input.image_urls = await Promise.all(images.map((file) => dataUri(file)));
   else if (props.image_url && startFrame) input.image_url = await dataUri(startFrame);
+  else if (props.first_frame_url || props.ref_image_urls) {
+    // VACE: the start frame opens the clip, the sheets keep the cast.
+    if (props.first_frame_url && startFrame) input.first_frame_url = await dataUri(startFrame);
+    const sheets = ref.images.map((image) => image.file).filter(Boolean);
+    if (props.ref_image_urls && sheets.length) input.ref_image_urls = await Promise.all(sheets.map((file) => dataUri(file)));
+  }
   if (ref.audio && props.audio_urls) {
     input.audio_urls = [await dataUri(ref.audio.file, { audio: true })];
     // The voice is ours; the model speaks it only so the mouths follow it.

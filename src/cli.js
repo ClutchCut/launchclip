@@ -491,6 +491,7 @@ export async function runCli(argv, io = {}) {
         generateImage: flags["generate-image"],
         generateVideo: flags["generate-video"],
         generateDraftVideo: flags["generate-draft-video"],
+        generateActionVideo: flags["generate-action-video"],
         budget: flags.budget,
         budgetDaily: flags["budget-daily"],
         maxGenerations: flags["max-generations"],

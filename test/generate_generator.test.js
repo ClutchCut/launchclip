@@ -180,7 +180,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
 test("flags parse into provider specs and budgets", () => {
   assert.equal(generateSpecs({}), null);
-  assert.deepEqual(generateSpecs({ generate: "fal", image: "fal:fal-ai/flux/dev", video: "fal:fal-ai/kling" }), { image: { provider: "fal", model: "fal-ai/flux/dev" }, video: { provider: "fal", model: "fal-ai/kling" }, draftVideo: null });
+  assert.deepEqual(generateSpecs({ generate: "fal", image: "fal:fal-ai/flux/dev", video: "fal:fal-ai/kling" }), { image: { provider: "fal", model: "fal-ai/flux/dev" }, video: { provider: "fal", model: "fal-ai/kling" }, draftVideo: null, actionVideo: null });
+  assert.deepEqual(generateSpecs({ generate: "fal", actionVideo: "fal:fal-ai/wan-vace-14b/depth" }).actionVideo, { provider: "fal", model: "fal-ai/wan-vace-14b/depth" });
+  assert.throws(() => generateSpecs({ generate: "cmd:node gen.mjs", actionVideo: "fal:fal-ai/wan-vace-14b/depth" }), /--generate-action-video takes a fal model/);
   assert.deepEqual(generateSpecs({ generate: "cmd:node gen.mjs --x" }).image, { provider: "cmd", model: "node gen.mjs --x" });
   assert.throws(() => generateSpecs({ generate: "midjourney" }), /must name fal, elevenlabs, local, cmd/);
   assert.throws(() => generateSpecs({ video: "fal:x" }), /keyframe provider/);
