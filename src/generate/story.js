@@ -15,6 +15,7 @@
 // HANDIN.json names the plates and any draft clips, so handin check can look at
 // them); --approve drafts, or a yes when attended, makes the finals from the
 // same keyframes. Plates are made once per place (image only) and reused.
+import { followCheck } from "../layout/follow.js";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -55,7 +56,7 @@ export async function generateStoryAssets(project, { image, video = null, draft 
 
   // One pass of the generator over the requests at one tier; → Map id → shot | null.
   const pass = async (tier, requests) => {
-    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, candidates, check, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
+    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, candidates, check, clipCheck: hooks.clipCheck ?? followCheck, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
     try {
       const answers = await Promise.all(requests.map((request) => generator.findShot(request)));
       const report = generator.report();

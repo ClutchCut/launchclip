@@ -269,3 +269,20 @@ test("continuity: a brief with continue_from starts on the last kept frame of th
   assert.ok(videos.every((entry) => entry.retained.in === 0.3 && entry.retained.out === 2.3));
   assert.ok(!videos.find((entry) => entry.shot === "a").start_frame);
 });
+
+test("a clip the clip check rejects is retried with its changed line; a passing retry is kept", async (t) => {
+  const dir = await project(t);
+  const fake = createFakeProvider({ price: 0.01 });
+  const prompts = [];
+  const submit = fake.submit;
+  fake.submit = (brief, step, ...rest) => { if (step === "video") prompts.push(brief.video.prompt); return submit(brief, step, ...rest); };
+  let calls = 0;
+  const clipCheck = async () => (++calls === 1 ? { ok: false, reason: "the camera does not follow the layout", change: "Hold the camera." } : { ok: true });
+  const request = { id: "x3-abc", scene_id: "x3", shows: "steam rising from a cup", type: "video", format: { width: 1080, height: 1350 }, duration: 3 };
+  const shot = await createGenerator({ project: dir, image: fake, video: fake, budget: { usd: 5 }, clipCheck, pollMs: NO_POLL }).findShot(request);
+  assert.equal(shot.kind, "video");
+  assert.equal(prompts.length, 2);
+  assert.ok(!prompts[0].endsWith("Hold the camera.") && prompts[1].endsWith(" Hold the camera."));
+  const clips = (await readLedger(dir)).filter((entry) => entry.step === "video");
+  assert.deepEqual(clips.map((entry) => entry.verdict), ["rejected", "accepted"]);
+});

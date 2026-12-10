@@ -408,7 +408,15 @@ Each phase is useful alone.
      the gate and the line (word for word again), but pushed in much further
      than the layout's slow push: camera fidelity is the next thing to
      measure.
-   - Not yet measured: the follow and mouth checks (§8), Seedance's real cost
+   - **Follow check built** (`src/layout/follow.js`): the clip's camera,
+     measured by aligning frames six times a second, against the layout's
+     camera keys. On the test clips: the layout clip itself measured a 6%
+     push against 10% planned (passes); run 2's draft a 46% push and a drift
+     (fails, retried with the planned move in the prompt); Kling and the
+     Seedance final held still (pass: within the 12% tolerance of a 10%
+     push). The repo's camera tracker, built for real footage, could not
+     follow these flat cartoon frames.
+   - Not yet measured: the mouth check (§8), Seedance's real cost
      per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
    clips and stills, the layout animatic in the studio, `--stop-after
