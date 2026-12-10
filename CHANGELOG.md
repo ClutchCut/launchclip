@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Seedance 2.5 on fal is quoted
+
+- **Per-token prices.** fal prices Seedance 2.5 per 1000 tokens, which the
+  quote used to treat as unpriced, so `--budget` could not cap it. The quote
+  now counts the tokens the clip will use, from the model's resolution (480p
+  in its own draft mode), the aspect ratio and the length. A 15 s portrait
+  draft quotes about $3.08.
+
 ### Generated presenter: real-looking personas and the reference route
 
 - **`presenter persona make`.** It makes a persona that looks like a real

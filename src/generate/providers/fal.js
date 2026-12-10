@@ -173,13 +173,15 @@ export function createFalProvider({ imageModel, videoModel, draftVideoModel, fet
     steps: [imageModel && 'image', videoModel && 'video'].filter(Boolean),
 
     async quote(brief, step, tier) {
-      const { model, seconds } = await plan(brief, step, tier);
+      const { model, props, seconds } = await plan(brief, step, tier);
       const price = await client.price(model);
       if (!price) return { amount: null, unit: 'usd' };
-      const unit = price.unit;
+      // A unit may carry a count: "1000 tokens" (seedance-2.5) is the price of a thousand.
+      const [, per = '1', unit] = /^(?:(\d+(?:\.\d+)?)\s+)?(.+)$/.exec(price.unit);
       const quantity = { image: step === 'image' ? 1 : null, video: step === 'video' ? 1 : null, second: seconds && Number.parseFloat(seconds),
-        megapixel: step === 'image' ? (brief.image.width * brief.image.height) / 1e6 : null }[unit];
-      return { amount: quantity ? price.unit_price * quantity : null, unit: 'usd' };
+        megapixel: step === 'image' ? (brief.image.width * brief.image.height) / 1e6 : null,
+        token: step === 'video' ? videoTokens(brief, props, seconds, tier === 'draft' && !draftVideoModel && props?.draft) : null }[unit];
+      return { amount: quantity ? (price.unit_price * quantity) / Number(per) : null, unit: 'usd' };
     },
 
     async submit(brief, step, tier, { startFrame, signal } = {}) {
@@ -256,6 +258,20 @@ function framing(input, brief, props) {
   const off = (value) => { const [w, h] = value.split(':').map(Number); return Math.abs(Math.log(w / h) - Math.log(brief.image.width / brief.image.height)); };
   if (offered.length) input.aspect_ratio = offered.includes(ratio) ? ratio : offered.reduce((best, value) => (off(value) < off(best) ? value : best));
   if (brief.image.negative && props?.negative_prompt) input.negative_prompt = brief.image.negative;
+}
+
+// A video's token count as fal bills it (seedance-2.5: width × height × fps × seconds / 1024), or null when the
+// output size is unknown. The size is the one submit gets: the model's default resolution (submit sends none),
+// 480p in the model's own draft mode, at the aspect ratio framing() picks.
+// shortcut: assumes 24 fps (seedance-2.5's output, measured 2026-12); read fps from the schema if a token-priced model differs.
+function videoTokens(brief, props, seconds, ownDraft) {
+  const short = ownDraft ? 480 : Number.parseInt(props?.resolution?.default, 10);
+  const length = Number.parseFloat(seconds);
+  if (!Number.isFinite(short) || !Number.isFinite(length)) return null;
+  const framed = {};
+  framing(framed, brief, props);
+  const [w, h] = (framed.aspect_ratio ?? `${brief.image.width}:${brief.image.height}`).split(':').map(Number);
+  return (short * short * (Math.max(w, h) / Math.min(w, h)) * 24 * length) / 1024;
 }
 
 // The input fields a model takes, from its OpenAPI document.
