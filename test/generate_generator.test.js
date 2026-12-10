@@ -82,7 +82,8 @@ test("a batch is refused without a budget headless, over its budget, or unpriced
   for (const [options, reason] of [
     [{}, /needs --budget/],
     [{ budget: { usd: 0.05 } }, /would pass the budget of 0.05 usd/],
-    [{ budget: { credits: 1000 }, unpriced: true }, /no price in credits and reports no cost.*--max-generations/]
+    [{ budget: { credits: 1000 }, unpriced: true }, /--budget cannot hold this call.*--assume-cost/],
+    [{ unpriced: true }, /no price in credits and reports no cost.*--max-generations/]
   ]) {
     const fake = createFakeProvider({ price: 0.05 });
     const provider = options.unpriced ? { ...fake, quote: async () => ({ amount: null, unit: "credits" }) } : fake;
@@ -211,25 +212,45 @@ test("the vision check passes a keyframe that shows the subject with no text, an
   assert.equal(seen[0].images[0].url, "data:image/png;base64,AA==");
 });
 
-test("an unpriced provider is held to its call cap, even with a budget, across runs", async (t) => {
-  const dir = await project(t);
-  const fake = createFakeProvider({ price: 0 });
+test("an unpriced provider: refused under a budget, held to its call cap without one, counted at --assume-cost", async (t) => {
   // No price, no cost: the shape of a provider whose spend can't be counted.
-  const unpriced = { ...fake, quote: async () => ({ amount: null, unit: "credits" }), fetch: async (...args) => { const { cost: _cost, ...rest } = await fake.fetch(...args); return rest; } };
+  const unpricedProvider = (unit = "credits") => {
+    const fake = createFakeProvider({ price: 0 });
+    return [fake, { ...fake, quote: async () => ({ amount: null, unit }), fetch: async (...args) => { const { cost: _cost, ...rest } = await fake.fetch(...args); return rest; } }];
+  };
+  // A budget can't hold calls that count as nothing (2026-12-10: $10 let about $15 through), even with a call cap.
+  const dir = await project(t);
   const notes = [];
-  const out = await plan(dir, createGenerator({ project: dir, image: unpriced, video: unpriced, budget: { credits: 1000 }, maxCalls: 3, pollMs: NO_POLL, notice: (line) => notes.push(line) }));
+  let [fake, unpriced] = unpricedProvider();
+  await plan(dir, createGenerator({ project: dir, image: unpriced, video: unpriced, budget: { credits: 1000 }, maxCalls: 3, pollMs: NO_POLL, notice: (line) => notes.push(line) }));
+  assert.deepEqual(submits(fake), []);
+  assert.match(notes.join("\n"), /--budget cannot hold this call/);
+
+  // Headless with only a cap, it runs to the cap, and a re-run does not reset it.
+  [fake, unpriced] = unpricedProvider();
+  const capped = [];
+  const out = await plan(dir, createGenerator({ project: dir, image: unpriced, video: unpriced, maxCalls: 3, pollMs: NO_POLL, notice: (line) => capped.push(line) }));
   assert.deepEqual(submits(fake), ["s1:image", "s1:video", "s2:image"]);
   assert.equal(out.shots.length, 2);
-  assert.match(notes.join("\n"), /cap of 3 unpriced call\(s\) is reached/);
-  const ledger = await readLedger(dir);
-  assert.equal(ledger.length, 3);
-  assert.ok(ledger.every((entry) => entry.cost_unknown === true));
+  assert.match(capped.join("\n"), /cap of 3 unpriced call\(s\) is reached/);
+  assert.ok((await readLedger(dir)).every((entry) => entry.cost_unknown === true));
+  [fake, unpriced] = unpricedProvider();
+  await plan(dir, createGenerator({ project: dir, image: unpriced, video: unpriced, maxCalls: 3, pollMs: NO_POLL }));
+  assert.deepEqual(submits(fake), []);
 
-  // Headless with only the cap is allowed, and the cap is not reset by a re-run.
-  const again = createFakeProvider({ price: 0 });
-  const later = { ...again, quote: async () => ({ amount: null, unit: "credits" }) };
-  await plan(dir, createGenerator({ project: dir, image: later, video: later, maxCalls: 3, pollMs: NO_POLL }));
-  assert.deepEqual(submits(again), []);
+  // With --assume-cost each call counts at that amount: a batch past the budget is refused, one inside it is recorded.
+  const fresh = await project(t);
+  [fake, unpriced] = unpricedProvider("usd");
+  const refused = [];
+  await plan(fresh, createGenerator({ project: fresh, image: unpriced, video: unpriced, budget: { usd: 0.15 }, assumeCost: { amount: 0.1, unit: "usd" }, pollMs: NO_POLL, notice: (line) => refused.push(line) }));
+  assert.deepEqual(submits(fake), []);
+  assert.match(refused.join("\n"), /would pass the budget of 0.15 usd/);
+  [fake, unpriced] = unpricedProvider("usd");
+  await plan(fresh, createGenerator({ project: fresh, image: unpriced, video: unpriced, budget: { usd: 1 }, assumeCost: { amount: 0.1, unit: "usd" }, pollMs: NO_POLL }));
+  const ledger = await readLedger(fresh);
+  assert.equal(ledger.length, 6);
+  assert.ok(ledger.every((entry) => entry.cost_assumed === true && entry.cost.amount === 0.1 && !entry.cost_unknown));
+  assert.equal((await ledgerCosts(fresh)).by_unit.usd, 0.6);
 });
 
 test("a provider that spends only local seconds runs headless with no budget, cap or approval", async (t) => {

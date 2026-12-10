@@ -28,6 +28,7 @@ export async function makeGenerator(ctx, { library = null, brand = null, rules =
     daily: parseBudget(ctx.options.budgetDaily, "--budget-daily"),
     tier: specs.draftVideo ? "draft" : "final",
     maxCalls: parseMaxGenerations(ctx.options.maxGenerations),
+    assumeCost: parseAssumeCost(ctx.options.assumeCost),
     candidates,
     // Several candidates are several concepts for who the video is for, not several draws of one prompt.
     concepts: vision && candidates > 1 ? audienceConcepts(ctx.model.client, { count: candidates, prompt: ctx.text, rules, notice: (line) => ctx.say(`generate: ${line}`) }) : null,
@@ -38,6 +39,17 @@ export async function makeGenerator(ctx, { library = null, brand = null, rules =
     fps: Number(ctx.format?.fps) || undefined,
     notice: ctx.say
   });
+}
+
+/**
+ * --assume-cost <n>usd: what one call to a provider that gives no price costs, read off its own billing;
+ * each such call is then counted against --budget at that amount. Nothing → null.
+ */
+export function parseAssumeCost(value) {
+  if (value == null || value === "") return null;
+  const [unit, amount] = Object.entries(parseBudget(value, "--assume-cost") ?? {})[0] ?? [];
+  if (!(amount > 0)) throw new Error(`--assume-cost must be an amount above 0, such as 2.5usd; got ${value}`);
+  return { amount, unit };
 }
 
 /** --max-generations <n>: the cap on paid calls to a provider that gives no price; nothing → null. */

@@ -233,7 +233,7 @@ export async function runCli(argv, io = {}) {
       }
       if (generateInvocation.action === "allow") {
         const { allowCall } = await import("./generate/record.js");
-        const verdict = await allowCall(required(generateInvocation.project, "project path"), { shot: flags.shot, step: flags.step, quote: flags.quote, budget: flags.budget, daily: flags["budget-daily"], maxGenerations: flags["max-generations"] });
+        const verdict = await allowCall(required(generateInvocation.project, "project path"), { shot: flags.shot, step: flags.step, quote: flags.quote, budget: flags.budget, daily: flags["budget-daily"], maxGenerations: flags["max-generations"], assumeCost: flags["assume-cost"] });
         stdout.write(flags.json ? `${JSON.stringify(verdict, null, 2)}\n` : `${verdict.ok ? "allowed" : "refused"}: ${verdict.shot} ${verdict.step}${verdict.attempt ? ` attempt ${verdict.attempt}` : ""}${verdict.reasons.length ? `: ${verdict.reasons.join("; ")}` : ""}\n`);
         if (!verdict.ok) process.exitCode = 1;
         return;
@@ -494,6 +494,7 @@ export async function runCli(argv, io = {}) {
         budget: flags.budget,
         budgetDaily: flags["budget-daily"],
         maxGenerations: flags["max-generations"],
+        assumeCost: flags["assume-cost"],
         keyframeCandidates: flags["keyframe-candidates"],
         generateContinuity: Boolean(flags["generate-continuity"]),
         generateSoundEffects: Boolean(flags["generate-sound-effects"]),

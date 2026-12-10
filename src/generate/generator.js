@@ -25,7 +25,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { MAX_ASSET_PROVIDER_CONCURRENCY, createCommandAssetProvider } from "../asset_provider_cmd.js";
 import { footageBrief, grabFrame, lookParagraph, refusalReason, retainedRange } from "./brief.js";
-import { FREE_UNITS, MAX_ATTEMPTS, appendLedger, checkBudget, nextAttempt, quoteBatch, readLedger, spendGate, spentTotal } from "./ledger.js";
+import { FREE_UNITS, MAX_ATTEMPTS, UNPRICED_UNDER_BUDGET, appendLedger, checkBudget, nextAttempt, quoteBatch, readLedger, spendGate, spentTotal } from "./ledger.js";
 
 export const GENERATED_DIR = path.join("assets", "shots", "generated");
 // Poll pace (the ElevenLabs docs ask for no more than every 2 s for images, 10 s for video).
@@ -35,7 +35,7 @@ export const POLL_MS = Object.freeze({ image: 2000, video: 10_000 });
 // made and the best one is animated. One by default.
 export const MAX_KEYFRAME_CANDIDATES = 6;
 
-export function createGenerator({ project, image, video = null, budget = null, daily = null, tier = "final", maxCalls = null, library = null, check = null, clipCheck = null, approve = null, candidates = 1, concepts = null, look = lookParagraph(null), fps, pollMs = POLL_MS, frame = grabFrame, notice = () => {} }) {
+export function createGenerator({ project, image, video = null, budget = null, daily = null, tier = "final", maxCalls = null, library = null, check = null, clipCheck = null, assumeCost = null, approve = null, candidates = 1, concepts = null, look = lookParagraph(null), fps, pollMs = POLL_MS, frame = grabFrame, notice = () => {} }) {
   if (!project) throw new Error("createGenerator needs a project");
   if (!image) throw new Error("createGenerator needs an image provider (the keyframe step)");
   const notes = [];
@@ -55,6 +55,11 @@ export function createGenerator({ project, image, video = null, budget = null, d
   const clips = new Map();
 
   const providerFor = (step) => (step === "image" ? image : video);
+  // A quote with no price takes assumeCost (--assume-cost) when one is given: the call is then priced, at that amount, and marked assumed.
+  const quoteOf = async (provider, ...args) => {
+    const quote = await provider.quote(...args);
+    return quote?.amount == null && assumeCost && !FREE_UNITS.has(quote?.unit) ? { amount: assumeCost.amount, unit: assumeCost.unit, assumed: true } : quote;
+  };
   // keyframeOnly: a story draft stops at its approved keyframe; the clip is made once the draft is approved.
   const wantsVideo = (job) => Boolean(job.brief.video) && !job.request.keyframeOnly;
 
@@ -115,7 +120,7 @@ export function createGenerator({ project, image, video = null, budget = null, d
       const provider = providerFor(step);
       // A null amount is "no price known": counted as 0 here, and the batch then needs a call cap (maxCalls).
       const quoted = await quoteBatch(items[step], { id: provider.id, quote: async (...args) => {
-        const quote = await provider.quote(...args);
+        const quote = await quoteOf(provider, ...args);
         if (quote?.amount == null && quote?.unit) { (FREE_UNITS.has(quote.unit) ? untimed : unpriced).add(quote.unit); return { amount: 0, unit: quote.unit }; }
         return quote;
       } });
@@ -125,6 +130,7 @@ export function createGenerator({ project, image, video = null, budget = null, d
     const spent = await spentTotal(project);
     quotes.push({ shots: todo.map((job) => job.request.id), totals, unpriced: [...unpriced] });
     // An unpriced provider reports no cost either, so no budget can see its spend: only a cap on its calls bounds it.
+    if (unpriced.size && given) { say(`quote: ${text}; refused: ${UNPRICED_UNDER_BUDGET}`); return false; }
     if (unpriced.size && !(maxCalls > 0)) { say(`quote: ${text}; refused: the provider gives no price in ${[...unpriced].join(", ")} and reports no cost, so its spend can't be counted or held to --budget; pass --max-generations <n> to cap its paid calls`); return false; }
     // Local time is not money: a batch that spends only seconds needs no budget, cap or approval.
     const pricedSpend = Object.entries(totals).some(([unit, amount]) => !unpriced.has(unit) && !FREE_UNITS.has(unit) && amount > 0);
@@ -220,8 +226,8 @@ export function createGenerator({ project, image, video = null, budget = null, d
       if (attempt == null) { say(`${job.request.id}: ${name} not generated after ${MAX_ATTEMPTS} attempts${askedModel ? ` with ${askedModel}` : ""}; the shot needs simplifying, or another model`); return null; }
       const made = [];
       for (let i = 1; i <= want; i += 1) {
-        const quote = await provider.quote(brief, name, tier);
-        const gate = await spendGate({ project, provider: provider.id, quote, budget: limit ?? {}, daily, maxCalls });
+        const quote = await quoteOf(provider, brief, name, tier);
+        const gate = await spendGate({ project, provider: provider.id, quote, budget: limit ?? {}, daily, maxCalls, held: given });
         const { priced } = gate;
         if (!gate.ok) {
           stopped = gate.reasons.join("; ");
@@ -241,12 +247,12 @@ export function createGenerator({ project, image, video = null, budget = null, d
         } catch (error) {
           if (error?.name === "AbortError") throw error;
           // shortcut: a failed call is logged at its quote (or 0 when unpriced); providers that report a refund-free failure can return cost 0 from fetch later.
-          await appendLedger(project, { ...entry, model: error.model ?? null, cost: priced ? cost(quote) : { amount: 0, unit: quote.unit }, ...(priced ? {} : { cost_unknown: true }), seconds: secondsSince(started), verdict: "failed", reason: String(error?.message ?? error).slice(0, 300) });
+          await appendLedger(project, { ...entry, model: error.model ?? null, cost: priced ? cost(quote) : { amount: 0, unit: quote.unit }, ...(priced ? {} : { cost_unknown: true }), ...(quote.assumed ? { cost_assumed: true } : {}), seconds: secondsSince(started), verdict: "failed", reason: String(error?.message ?? error).slice(0, 300) });
           say(`${job.request.id}: ${name} attempt ${attempt}${want > 1 ? ` candidate ${i}` : ""} failed (${String(error?.message ?? error).split("\n")[0]})`);
           continue;
         }
         const spent = result.cost ? cost(result.cost) : priced ? cost(quote) : { amount: 0, unit: quote.unit };
-        made.push({ abs: result.file, concept, base: { ...entry, model: result.model ?? null, seed: result.seed ?? null, cost: spent, ...(!result.cost && !priced ? { cost_unknown: true } : {}), seconds: secondsSince(started), file: path.relative(project, result.file), licence: result.licence ?? null } });
+        made.push({ abs: result.file, concept, base: { ...entry, model: result.model ?? null, seed: result.seed ?? null, cost: spent, ...(!result.cost && !priced ? { cost_unknown: true } : {}), ...(!result.cost && quote.assumed ? { cost_assumed: true } : {}), seconds: secondsSince(started), file: path.relative(project, result.file), licence: result.licence ?? null } });
       }
       if (!made.length) continue;
       if (name !== "image") {

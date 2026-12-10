@@ -140,8 +140,13 @@ export async function beforeCall({ project, budget = {}, daily = null, nextQuote
  * only maxCalls (its unknown-cost calls in the ledger) bounds it. Local time
  * (FREE_UNITS) passes. → {ok, reasons, priced}
  */
-export async function spendGate({ project, provider, quote, budget = {}, daily = null, maxCalls = null, now }) {
+export const UNPRICED_UNDER_BUDGET = "the provider gave no price, so --budget cannot hold this call; pass --assume-cost <n>usd (what one call costs, from the provider's billing) to count each call against the budget at that amount";
+
+export async function spendGate({ project, provider, quote, budget = {}, daily = null, maxCalls = null, held = false, now }) {
   const priced = quote?.amount != null;
+  // held: the user gave a budget. A call with no price would count as nothing against it, so the budget could not hold it
+  // (2026-12-10: a $10 budget let about $15 of an unpriced video model through, capped only by --max-generations).
+  if (!priced && !FREE_UNITS.has(quote?.unit) && held) return { ok: false, priced, reasons: [UNPRICED_UNDER_BUDGET] };
   if (!priced && !FREE_UNITS.has(quote?.unit)) {
     const made = (await readLedger(project)).filter((entry) => entry.cost_unknown && entry.provider === provider).length;
     if (!(maxCalls > 0)) return { ok: false, priced, reasons: ["the provider gave no price and no call cap is set (--max-generations)"] };

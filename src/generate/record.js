@@ -86,17 +86,21 @@ export async function recordShot(project, { shot, step, file, madeWith, licence,
  * A step already accepted for the current brief is refused, so a re-run
  * reuses it instead of paying again.
  */
-export async function allowCall(project, { shot, step, quote = null, budget = null, daily = null, maxGenerations = null } = {}, hooks = {}) {
+export async function allowCall(project, { shot, step, quote = null, budget = null, daily = null, maxGenerations = null, assumeCost = null } = {}, hooks = {}) {
   const { request, brief } = await findBrief(project, shot, step, "generate allow", hooks);
   const done = (await acceptedSteps(project, brief))[step];
   if (done) return { ok: false, shot: request.id, step, reasons: [`${step} is already accepted for this brief (${done.file}); reuse it`], accepted: done.file };
   const attempt = await nextAttempt(project, request.id, step);
   if (attempt == null) return { ok: false, shot: request.id, step, reasons: [`${MAX_ATTEMPTS} ${step} attempts were made; the shot needs simplifying, not another try`] };
-  const asked = parseQuote(quote);
+  const { parseAssumeCost } = await import("../make/generate.js");
+  const assumed = parseAssumeCost(assumeCost);
+  const quoted = parseQuote(quote);
+  // --quote unknown with --assume-cost: the call is counted at the assumed amount, as make --generate counts it.
+  const asked = quoted.amount == null && assumed ? assumed : quoted;
   const limits = parseBudget(budget);
   if (asked.amount != null && !limits) return { ok: false, shot: request.id, step, attempt, reasons: ["a priced call needs --budget: the amount the user agreed to spend"] };
   const { parseMaxGenerations } = await import("../make/generate.js");
-  const gate = await spendGate({ project, provider: AGENT_PROVIDER, quote: asked, budget: limits ?? {}, daily: parseBudget(daily, "--budget-daily"), maxCalls: parseMaxGenerations(maxGenerations) });
+  const gate = await spendGate({ project, provider: AGENT_PROVIDER, quote: asked, budget: limits ?? {}, daily: parseBudget(daily, "--budget-daily"), maxCalls: parseMaxGenerations(maxGenerations), held: Boolean(limits) });
   return { ok: gate.ok, shot: request.id, step, attempt, quote: asked, reasons: gate.reasons };
 }
 

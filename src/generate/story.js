@@ -38,7 +38,7 @@ const castOf = (bible) => (Array.isArray(bible?.cast) ? bible.cast : Array.isArr
  * continuity, soundEffects (storyBriefs' options; undefined leaves the storyboard's generate fields).
  * → {status: "generated" | "awaiting-approval", shots, plates, quotes, stopped, notes}
  */
-export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects, only = null } = {}) {
+export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, assumeCost = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects, only = null } = {}) {
   const root = path.resolve(project);
   if (!existsSync(path.join(root, BIBLE_FILE))) throw new Error(`generating story shots needs a frozen show bible (${BIBLE_FILE}); make one with launchclip bible freeze`);
   const story = JSON.parse(await readFile(path.join(root, "storyboard.json"), "utf8"));
@@ -57,7 +57,7 @@ export async function generateStoryAssets(project, { image, video = null, draft 
 
   // One pass of the generator over the requests at one tier; → Map id → shot | null.
   const pass = async (tier, requests) => {
-    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, candidates, check, clipCheck: hooks.clipCheck ?? followCheck, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
+    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, assumeCost, candidates, check, clipCheck: hooks.clipCheck ?? followCheck, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
     try {
       const answers = await Promise.all(requests.map((request) => generator.findShot(request)));
       const report = generator.report();
@@ -137,7 +137,7 @@ export async function finishGenerate(project, options, adapters = {}) {
   if (!specs) return null;
   const notice = adapters.notice ?? (() => {});
   const providers = adapters.generateProviders ?? await createProviders(specs, { env: adapters.env ?? process.env, notice, cwd: project });
-  const { parseMaxGenerations } = await import("../make/generate.js");
+  const { parseAssumeCost, parseMaxGenerations } = await import("../make/generate.js");
   const attended = Boolean(adapters.ask) || Boolean(process.stdin.isTTY && process.stderr.isTTY);
   const { askYesNo } = attended && !adapters.ask ? await import("../demo/autopilot.js") : {};
   const approvals = String(options.approve ?? "").split(",").map((value) => value.trim().toLowerCase());
@@ -148,6 +148,7 @@ export async function finishGenerate(project, options, adapters = {}) {
     budget: parseBudget(options.budget),
     daily: parseBudget(options.budgetDaily, "--budget-daily"),
     maxCalls: parseMaxGenerations(options.maxGenerations),
+    assumeCost: parseAssumeCost(options.assumeCost),
     candidates: parseKeyframeCandidates(options.keyframeCandidates) ?? 1,
     stopAfter: options.stopAfter ?? null,
     approved: approvals.includes(DRAFTS_STOP),
