@@ -3,6 +3,7 @@
 //   planPresenter  script + persona → takes, prompts and checks; calls nothing
 //   runPresenter   voice (lipsync) → start frame → quote and budget → takes on
 //                  fal → checks, retries → join → the recording and its words
+//   layoutTakes    the reference route's Video 1 per take: the start frame moved by the phone rig
 //   recordTake     the skill path: a take the agent made with its own tool
 //   joinTakes      accepted takes → presenter/recording.mp4 + words.json
 //
@@ -20,7 +21,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { MAX_ATTEMPTS, appendLedger, checkBudget, nextAttempt, readLedger, spendGate, spentTotal } from "../generate/ledger.js";
 import { checkTake, describeDiff, probeMedia, wordDiff } from "./checks.js";
 import { loadPersona, resolveSet } from "./persona.js";
-import { keyframePrompt, takePrompt } from "./prompt.js";
+import { keyframePrompt, takePrompt, voicedRoute } from "./prompt.js";
+import { CAMERA_MODES, RIG_VERSION, renderRig, rigParams } from "./rig.js";
 import { DEFAULT_MAX_TAKE_SECONDS, lintScript, splitTakes } from "./script.js";
 
 const run = promisify(execFile);
@@ -56,7 +58,8 @@ export async function readScript(value) {
  * options: {script, persona: file, set?, route, maxTakeSeconds, aspect, model?}
  * → the plan; throws when the script fails its checks (lint errors) or a take cannot fit.
  */
-export async function planPresenter(workspace, { script, persona: personaFile, set: setChoice = null, route = "lipsync", maxTakeSeconds = DEFAULT_MAX_TAKE_SECONDS, aspect = "9:16" } = {}) {
+export async function planPresenter(workspace, { script, persona: personaFile, set: setChoice = null, route = "lipsync", maxTakeSeconds = DEFAULT_MAX_TAKE_SECONDS, aspect = "9:16", camera = null } = {}) {
+  if (camera != null && !CAMERA_MODES[camera]) throw new Error(`--camera is one of ${Object.keys(CAMERA_MODES).join(", ")}`);
   if (!personaFile) throw new Error("presenter needs --persona <persona.json> (launchclip presenter persona init makes one)");
   const persona = await loadPersona(personaFile);
   const text = await readScript(script);
@@ -84,16 +87,20 @@ export async function planPresenter(workspace, { script, persona: personaFile, s
   all.forEach((take, index) => { take.id = `t${index + 1}`; take.role = all.length === 1 ? "single" : index === 0 ? "hook" : index === all.length - 1 ? "close" : "body"; });
   const planned = all.map((take) => {
     const scene = scenes.find((entry) => entry.id === take.scene);
+    // The reference route's camera: --camera, else the set's, else a phone held in the hand.
+    if (route === "reference") take.camera = camera ?? scene.set.camera ?? "selfie-handheld";
     const { prompt, negative, hash } = takePrompt({ persona, set: scene.set, take, route, aspect });
-    // What the take depends on: its prompt, its words, the voice and the start frame.
-    const takeHash = `sha256:${createHash("sha256").update(JSON.stringify([hash, take.text, route === "lipsync" ? voiceKey : null, scene.start_frame])).digest("hex")}`;
+    // What the take depends on: its prompt, its words, the voice, the start frame (and on the reference route, the camera and its rig).
+    const parts = [hash, take.text, voicedRoute(route) ? voiceKey : null, scene.start_frame];
+    if (route === "reference") parts.push(take.camera, RIG_VERSION, persona.sheet ?? null);
+    const takeHash = `sha256:${createHash("sha256").update(JSON.stringify(parts)).digest("hex")}`;
     const { scene: _scene, ...rest } = take;
     return { ...rest, ...(scenes.length > 1 ? { scene: scene.id, set: scene.set.id } : {}), start_frame: scene.start_frame, prompt, negative, prompt_hash: hash, take_hash: takeHash };
   });
   const [first] = scenes;
   const plan = {
     schema: "launchclip.presenter-plan.v1",
-    persona: { id: persona.id, file: path.resolve(personaFile), identity_rights: persona.identity_rights, identity_image: persona.identity_image, voice: persona.voice ?? null },
+    persona: { id: persona.id, file: path.resolve(personaFile), identity_rights: persona.identity_rights, identity_image: persona.identity_image, ...(persona.sheet ? { sheet: persona.sheet } : {}), voice: persona.voice ?? null },
     set: first.set,
     ...(scenes.length > 1 ? { scenes: scenes.map((scene) => ({ id: scene.id, set: scene.set.id, start_frame: scene.start_frame, start_frame_kind: scene.start_frame_kind, takes: planned.filter((take) => take.scene === scene.id).map((take) => take.id) })) } : {}),
     route,
@@ -237,8 +244,10 @@ export async function runPresenter(workspace, options = {}) {
   for (const warning of plan.warnings) say(`warning: ${warning}`);
   if (plan.route !== provider.route) throw new Error(`the plan's route is ${plan.route} but the provider was made for ${provider.route}`);
 
-  // 1. Voice first (lipsync): one audio file per take, with word timings; kept and reused.
-  const audio = plan.route === "lipsync" ? await voiceTakes(workspace, { plan, voice, notice }) : new Map();
+  // 1. Voice first (lipsync, reference): one audio file per take, with word timings; kept and reused.
+  const audio = voicedRoute(plan.route) ? await voiceTakes(workspace, { plan, voice, notice }) : new Map();
+  // The reference route's Video 1 per take (free, kept while the take and its voice are unchanged).
+  const rigs = plan.route === "reference" ? await layoutTakes(workspace, { plan, audio, notice }) : new Map();
 
   // 2. Quote what is left to make, then the budget or a yes.
   const todo = [];
@@ -286,7 +295,8 @@ export async function runPresenter(workspace, options = {}) {
       let made;
       let submitted = false;
       try {
-        const job = await provider.submit(take, tier, { startFrame: take.start_frame ?? plan.start_frame, audio: audio.get(take.id)?.file ?? null });
+        const reference = rigs.get(take.id) ? { video: rigs.get(take.id).file, images: referenceImages(plan) } : null;
+        const job = await provider.submit(take, tier, { startFrame: take.start_frame ?? plan.start_frame, audio: audio.get(take.id)?.file ?? null, reference });
         submitted = true;
         say(`${take.id}: attempt ${attempt} submitted`);
         for (;;) {
@@ -331,6 +341,38 @@ export async function runPresenter(workspace, options = {}) {
   return manifest;
 }
 
+/** The reference images, in the order the reference prompt names them: the sheet (Image 1) when there is one, then the portrait. */
+const referenceImages = (plan) => [plan.persona.sheet, plan.persona.identity_image].filter(Boolean);
+
+/**
+ * The reference route's Video 1 for each take: its start frame moved by the phone rig for its camera
+ * mode, as long as its voice rounded up to a whole second (presenter/rig/<take>.mp4, with the rig's
+ * numbers in <take>.json). Free; a clip whose take, voice length and rig are unchanged is kept.
+ * Also `presenter layout` on the skill path. → Map(take id → {file, seconds, camera})
+ */
+export async function layoutTakes(workspace, { plan = null, audio = null, notice = () => {} } = {}) {
+  plan ??= await readPlan(workspace);
+  if (plan.route !== "reference") throw new Error("presenter layout is for the reference route (--route reference)");
+  const rigs = new Map();
+  for (const take of plan.takes) {
+    const voiced = audio?.get(take.id) ?? (await keptVoiceAny(workspace, take));
+    if (!voiced) throw new Error(`take ${take.id} has no voice yet: run launchclip presenter voice ${workspace} first (the reference clip is as long as the voice)`);
+    const seconds = Math.max(2, Math.ceil(voiced.duration));
+    const file = path.join(workspace, PRESENTER_DIR, "rig", `${take.id}.mp4`);
+    const meta = file.replace(/\.mp4$/, ".json");
+    const params = rigParams({ mode: take.camera, seed: take.take_hash, seconds });
+    const key = JSON.stringify({ params, seconds, still: take.start_frame ?? plan.start_frame });
+    const kept = existsSync(file) && existsSync(meta) ? JSON.parse(await readFile(meta, "utf8")) : null;
+    if (kept?.key !== key) {
+      await renderRig({ still: take.start_frame ?? plan.start_frame, out: file, seconds, params });
+      await writeFile(meta, `${JSON.stringify({ key, camera: take.camera, seconds, params }, null, 2)}\n`);
+      notice(`presenter: ${take.id}: reference clip ${seconds} s, ${take.camera}`);
+    }
+    rigs.set(take.id, { file, seconds, camera: take.camera });
+  }
+  return rigs;
+}
+
 // 401 unauthorised, 402 payment required, 403 forbidden (fal: "User is locked. Reason: Exhausted balance").
 const ACCOUNT_REFUSED = /\((401|402|403)\)|exhausted balance|insufficient (balance|credit|funds)/i;
 
@@ -363,8 +405,8 @@ export async function recordTake(workspace, { take: id, file, madeWith, licence,
   await mkdir(dir, { recursive: true });
   const kept = path.join(dir, `agent-${attempt}${path.extname(file) || ".mp4"}`);
   await copyFile(file, kept);
-  const audio = plan.route === "lipsync" ? await keptVoiceAny(workspace, take) : null;
-  if (plan.route === "lipsync" && !audio) throw new Error(`take ${id} has no voice yet: run launchclip presenter voice ${workspace} first, and make the take from presenter/audio/${take.id}.wav`);
+  const audio = voicedRoute(plan.route) ? await keptVoiceAny(workspace, take) : null;
+  if (voicedRoute(plan.route) && !audio) throw new Error(`take ${id} has no voice yet: run launchclip presenter voice ${workspace} first, and make the take from presenter/audio/${take.id}.wav`);
   const verdict = await judgeTake(workspace, { take, plan, file: kept, audio, transcribe, look });
   const parsed = parseCost(cost);
   const entry = await appendLedger(workspace, { shot: shotId(take), step: "presenter", tier: "final", provider: "agent", model: madeWith, asked_model: madeWith, attempt, brief_hash: take.take_hash, ...(audio ? { audio_sha: audio.sha } : {}), route: plan.route, cost: parsed ?? { amount: 0, unit: "usd" }, ...(parsed ? {} : { cost_unknown: true }), licence, file: path.relative(workspace, kept), verdict: verdict.ok ? "accepted" : "rejected", ...(verdict.ok ? {} : { reason: failures(verdict) }), checks: verdict.checks, ...(verdict.transcript ? { transcript: verdict.transcript } : {}) });
@@ -389,7 +431,7 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
   if (!results) {
     results = [];
     for (const take of plan.takes) {
-      const kept = plan.route === "lipsync" ? await keptVoiceAny(workspace, take) : null;
+      const kept = voicedRoute(plan.route) ? await keptVoiceAny(workspace, take) : null;
       if (kept) (audio ??= new Map()).set(take.id, kept);
       const entry = await acceptedTake(workspace, take, kept?.sha ?? null);
       if (!entry) throw new Error(`take ${take.id} has no accepted file for the current plan; make or record it first`);
@@ -402,15 +444,18 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
   for (const { take, entry } of results) {
     const file = path.resolve(workspace, entry.file);
     const media = await probeMedia(file);
-    const voiceFile = plan.route === "lipsync" ? (audio?.get(take.id)?.file ?? path.join(workspace, PRESENTER_DIR, "audio", `${take.id}.wav`)) : null;
+    const voiceFile = voicedRoute(plan.route) ? (audio?.get(take.id)?.file ?? path.join(workspace, PRESENTER_DIR, "audio", `${take.id}.wav`)) : null;
     let from = 0;
     let to = media.duration;
     let takeWords = [];
+    let delay = 0;
     if (voiceFile && existsSync(voiceFile)) {
       const made = audio?.get(take.id) ?? (await keptVoiceAny(workspace, take));
       const voiceSeconds = made?.duration ?? (await probeMedia(voiceFile)).duration;
-      to = Math.min(media.duration, voiceSeconds);
-      takeWords = (made?.words ?? []).map((word) => ({ word: word.text ?? word.word, start: word.start, end: word.end }));
+      // A reference take plays the line itself, a little late (70 ms in phase 0): the clean voice is laid on with the same delay, so it meets the lips.
+      if (plan.route === "reference" && media.audio) delay = await voiceLag(file, voiceFile);
+      to = Math.min(media.duration, voiceSeconds + delay);
+      takeWords = (made?.words ?? []).map((word) => ({ word: word.text ?? word.word, start: word.start + delay, end: word.end + delay }));
     } else if (entry.transcript?.length) {
       from = Math.max(0, entry.transcript[0].start - 0.15);
       to = Math.min(media.duration, entry.transcript.at(-1).end + 0.35);
@@ -418,7 +463,7 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
     }
     if (!takeWords.length) takeWords = spreadWords(take.text, 0, to - from);
     for (const word of takeWords) words.push({ word: word.word, start: round3(word.start + offset), end: round3(word.end + offset) });
-    segments.push({ file, from, to, voiceFile: voiceFile && existsSync(voiceFile) ? voiceFile : null, audio: media.audio });
+    segments.push({ file, from, to, delay, voiceFile: voiceFile && existsSync(voiceFile) ? voiceFile : null, audio: media.audio });
     offset += to - from;
   }
   const out = path.join(workspace, PRESENTER_DIR, "recording.mp4");
@@ -426,6 +471,41 @@ export async function joinTakes(workspace, { plan = null, results = null, audio 
   const wordsFile = path.join(workspace, PRESENTER_DIR, "words.json");
   await writeFile(wordsFile, `${JSON.stringify(words, null, 2)}\n`);
   return { recording: path.relative(workspace, out), words: path.relative(workspace, wordsFile), duration: round3(offset), takes: segments.length };
+}
+
+/**
+ * How late a take's own sound runs against the voice file (seconds, 0 to 0.3): the lag that best
+ * lines up their loudness, 10 ms at a time. 0 when the two do not match well (the model made its own sound).
+ */
+export async function voiceLag(takeFile, voiceFile) {
+  const envelope = async (file) => {
+    const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 64 << 20 });
+    const out = [];
+    for (let at = 0; at + 160 <= stdout.length; at += 160) {
+      let sum = 0;
+      for (let i = at; i < at + 160; i += 2) sum += stdout.readInt16LE(i) ** 2;
+      out.push(Math.sqrt(sum / 80));
+    }
+    return out;
+  };
+  const [take, voice] = await Promise.all([envelope(takeFile), envelope(voiceFile)]);
+  let best = { lag: 0, score: -1 };
+  for (let lag = 0; lag <= 30; lag++) {
+    const score = correlation(voice, take.slice(lag));
+    if (score > best.score) best = { lag, score };
+  }
+  return best.score >= 0.6 ? best.lag / 100 : 0;
+}
+
+function correlation(a, b) {
+  const n = Math.min(a.length, b.length);
+  if (n < 20) return 0;
+  let ma = 0, mb = 0;
+  for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+  ma /= n; mb /= n;
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < n; i++) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
 }
 
 // Without timings, spread the words evenly (captions still line up roughly; align re-times them).
@@ -447,7 +527,8 @@ async function concatSegments(segments, out) {
     if (segment.voiceFile) { args.push("-i", segment.voiceFile); sound = input++; }
     const length = round3(segment.to - segment.from);
     filters.push(`[${video}:v]trim=start=${segment.from}:end=${segment.to},setpts=PTS-STARTPTS,scale=${OUTPUT.width}:${OUTPUT.height}:force_original_aspect_ratio=increase,crop=${OUTPUT.width}:${OUTPUT.height},fps=${OUTPUT.fps},setsar=1,format=yuv420p[v${i}]`);
-    if (sound != null) filters.push(`[${sound}:a]atrim=end=${length},asetpts=PTS-STARTPTS,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,apad=whole_dur=${length}[a${i}]`);
+    const delay = segment.delay > 0 ? `adelay=${Math.round(segment.delay * 1000)},` : "";
+    if (sound != null) filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,${delay}atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
     else if (segment.audio) filters.push(`[${video}:a]atrim=start=${segment.from}:end=${segment.to},asetpts=PTS-STARTPTS,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,apad=whole_dur=${length}[a${i}]`);
     else filters.push(`anullsrc=r=${OUTPUT.sampleRate}:cl=mono,atrim=end=${length}[a${i}]`);
     labels.push(`[v${i}][a${i}]`);

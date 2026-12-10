@@ -13,6 +13,10 @@
 // generate_audio on). route "lipsync": an image + audio model
 // (e.g. minimax/h3-max/lip-sync/image-to-video, fal-ai/kling-video/ai-avatar/v2/standard,
 // veed/fabric-1.0): start image + the take's audio (+ prompt where taken).
+// route "reference": a reference-to-video model (alibaba/wan-3.0-prime/reference-to-video):
+// the rig clip as reference_video_urls, the character sheet and portrait as
+// reference_image_urls, the take's audio as reference_audio_urls. Input seconds
+// are billed too, so the quote counts the reference clip.
 //
 // Field names differ between models, so they are read from each model's
 // OpenAPI schema (fal model metadata) and only fields the model takes are
@@ -22,12 +26,13 @@
 import { createFalClient, dataUri, inputProperties, pickDuration } from "../generate/providers/fal.js";
 
 export const IMAGE_FIELDS = Object.freeze(["image_url", "image", "start_image_url", "first_frame_url", "reference_image_url", "face_image_url", "avatar_image_url"]);
+export const REFERENCE_FIELDS = Object.freeze({ video: ["reference_video_urls", "video_urls"], image: ["reference_image_urls", "image_urls"], audio: ["reference_audio_urls", "audio_urls"] });
 export const AUDIO_FIELDS = Object.freeze(["audio_url", "audio", "audio_file_url", "driving_audio_url", "speech_url", "voice_url"]);
 const RESOLUTION_ORDER = ["480p", "540p", "580p", "720p", "1080p", "1440p", "2k", "4k"];
 
 export function createFalPresenter({ model, draftModel = null, route = "lipsync", fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
   if (!model) throw new Error('fal presenter: name a model (a fal endpoint id, e.g. "minimax/h3-max/lip-sync/image-to-video")');
-  if (route !== "lipsync" && route !== "native") throw new Error('fal presenter: route is "lipsync" or "native"');
+  if (!["lipsync", "native", "reference"].includes(route)) throw new Error('fal presenter: route is "lipsync", "native" or "reference"');
   const client = createFalClient({ fetch: doFetch, env });
   const modelFor = (tier) => (tier === "draft" && draftModel) || model;
 
@@ -45,12 +50,22 @@ export function createFalPresenter({ model, draftModel = null, route = "lipsync"
       const price = await client.price(name);
       if (!price) return { amount: null, unit: "usd" };
       const seconds = Number(take.audio_seconds ?? take.seconds);
+      // The reference route bills the reference clip's seconds as well as the output's (both whole seconds).
+      if (route === "reference" && price.unit === "second") return { amount: Math.round(price.unit_price * 2 * Math.max(2, Math.ceil(seconds)) * 10000) / 10000, unit: "usd" };
       const quantity = { second: seconds, video: 1, generation: 1, request: 1 }[price.unit];
       return { amount: quantity ? Math.round(price.unit_price * quantity * 10000) / 10000 : null, unit: "usd" };
     },
 
-    async submit(take, tier = "final", { startFrame, audio = null, seed = null, signal } = {}) {
+    async submit(take, tier = "final", { startFrame, audio = null, reference = null, seed = null, signal } = {}) {
       signal?.throwIfAborted();
+      if (route === "reference") {
+        if (!reference?.video || !reference.images?.length || !audio) throw new Error(`fal presenter: take ${take.id} needs its reference clip, images and audio for the reference route`);
+        const name = modelFor(tier);
+        const input = await referenceTakeInput({ take, props: await propsOf(name), reference, audio, seed, tier, model: name });
+        const job = { provider: "fal", model: name, step: "presenter", ...(await client.submit(name, input, signal)) };
+        Object.defineProperty(job, "signal", { value: signal, enumerable: false });
+        return job;
+      }
       if (!startFrame) throw new Error(`fal presenter: take ${take.id} needs a start frame (the persona's keyframe or identity image)`);
       if (route === "lipsync" && !audio) throw new Error(`fal presenter: take ${take.id} needs its audio for the lipsync route`);
       const name = modelFor(tier);
@@ -108,6 +123,36 @@ export async function takeInput({ take, props, startFrame, audio, seed, route, t
   if (route === "native" && props?.audio?.type === "boolean") input.audio = true;
   // The prompt is written to be followed as is: a model that rewrites prompts (alibaba/wan-3.0) is told not to.
   if (props?.enable_prompt_expansion) input.enable_prompt_expansion = false;
+  if (seed != null && props?.seed) input.seed = Number(seed);
+  return input;
+}
+
+/**
+ * The request body for a reference-route take. reference: {video, images: [sheet?, portrait]}.
+ * Prompt expansion is left at the model's default: phase 0 ran with it on.
+ */
+export async function referenceTakeInput({ take, props, reference, audio, seed = null, tier = "final", model = "the model" }) {
+  const field = (kind) => (props ? REFERENCE_FIELDS[kind].find((name) => Object.hasOwn(props, name)) ?? null : REFERENCE_FIELDS[kind][0]);
+  const [videoField, imageField, audioField] = ["video", "image", "audio"].map(field);
+  if (!videoField || !imageField || !audioField) throw new Error(`fal presenter: ${model} is not a reference-to-video model with video, image and audio references (looked for ${Object.values(REFERENCE_FIELDS).flat().join(", ")})`);
+  const input = {
+    prompt: take.prompt,
+    [videoField]: [await dataUri(reference.video, { video: true })],
+    [imageField]: await Promise.all(reference.images.map((file) => dataUri(file))),
+    [audioField]: [await dataUri(audio, { audio: true })]
+  };
+  // The length is the reference clip's: the voice rounded up to a whole second (at least 2).
+  const seconds = Math.max(2, Math.ceil(Number(take.audio_seconds ?? take.seconds)));
+  if (props?.duration) {
+    const { minimum = -Infinity, maximum = Infinity, enum: allowed } = props.duration;
+    input.duration = allowed?.length ? pickDuration(seconds, allowed) : Math.min(maximum, Math.max(minimum, seconds));
+  } else if (!props) input.duration = seconds;
+  if (props?.aspect_ratio?.enum?.includes("9:16") || (props?.aspect_ratio && !props.aspect_ratio.enum) || !props) input.aspect_ratio = "9:16";
+  // 720p is enough for a phone video, and half the price of 1080p (the ai-reactions kit's rule); a draft takes the lowest.
+  const resolutions = props?.resolution?.enum;
+  if (resolutions?.length) input.resolution = tier === "draft" ? pickResolution(resolutions, "draft") : resolutions.includes("720p") ? "720p" : pickResolution(resolutions, "final");
+  // The model's own sound is asked for so the join can find how late its lips run against the voice.
+  if (props?.audio?.type === "boolean" || !props) input.audio = true;
   if (seed != null && props?.seed) input.seed = Number(seed);
   return input;
 }

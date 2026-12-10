@@ -11,7 +11,99 @@ It is opt-in and paid: takes are made on [fal.ai](https://fal.ai) with the
 model you choose, quoted first and held to your budget. The design is in
 [GENERATED_PRESENTER_RFC.md](../GENERATED_PRESENTER_RFC.md).
 
-## In five commands
+## The realistic way: a made persona and the reference route
+
+This is the route that reads as a real person filming themselves
+([AUTHENTIC_UGC_RFC.md](../AUTHENTIC_UGC_RFC.md)): a persona with the marks
+and details of a real face, and takes whose camera moves like a phone in a
+hand.
+
+```bash
+# 1. A persona that looks like someone: a selfie portrait with freckles, a mole
+#    or a gap in the teeth, one accessory and a lived-in room, then a six-view
+#    character sheet. About $0.30. Look at both images.
+launchclip presenter persona make personas/mia \
+  --brief "22-year-old woman, olive skin, slightly asymmetric dark eyes, long dark wavy frizzy hair" --judge fal
+
+# 2. The takes: the voice first, a phone-camera clip per take, then Wan 3.0 Prime
+#    paints the persona into the clip and lip-syncs to the voice.
+launchclip presenter make ws --script script.txt --persona personas/mia/persona.json \
+  --route reference --model alibaba/wan-3.0-prime/reference-to-video --judge fal --budget 5usd
+
+# 3. Captions.
+launchclip presenter captions ws
+```
+
+### Making a persona
+
+`presenter persona make <dir> --brief "…"` follows the ai-reactions kit's
+character method:
+
+- **The details are written down.** One or two marks (`--marks "light
+  freckles across the nose; a small mole on the left cheek"`), one signature
+  accessory (`--accessory`), plain clothes (`--wardrobe`) and a room
+  (`--room`). Any you leave out are drawn for the persona from a list,
+  seeded by its id, so each persona gets its own and the same id always gets
+  the same. They go into `persona.json` and into every prompt ("do not add
+  marks that are not in the images").
+- **The portrait** is an iPhone front-camera selfie at arm's length, 3:4,
+  neutral face, phone grain, no retouching. `--candidates 2` (the default) are
+  made with `openai/gpt-image-2` (`--model` for another; in the first live
+  run `fal-ai/flux-pro/v1.1-ultra` added lip gloss and eyeliner).
+  With `--judge fal` a vision model keeps the one that looks least like AI
+  (teeth, ears, hair edges, hands, skin texture); without it the first is
+  kept and you look.
+- **The sheet** shows the same person in six views (body and close-up, front,
+  side, back), made from the portrait with `openai/gpt-image-2/edit`
+  (`--sheet-model`). With `--judge fal` it is checked for the same person,
+  the marks kept and no skin smoothing, and made once more if not.
+- `--portrait <file> --rights owned|licensed|consented` uses an image you
+  already have instead of generating one.
+
+A made persona is `identity_rights: "owned"` (a face generated for you). Use
+it in every video of a series and it stays the same person with the same
+voice.
+
+**Ready characters**, such as the kit's: `presenter persona import-kit
+<folder> --rights …` turns every `<name>-portrait` image (with its
+`<name>-sheet`, if there is one) into `personas/<name>/persona.json`. With
+`--judge fal` the description, marks and accessory are read from the
+portrait; without it, fill them in.
+
+### The reference route
+
+`--route reference` makes the motion first and has the model only dress it:
+
+1. The persona's voice reads each take (as on the lipsync route).
+2. Each take's start frame (the set's keyframe, else the portrait) is moved
+   by a simulated phone camera into `presenter/rig/<take>.mp4`, as long as
+   the voice rounded up to a whole second. This is free.
+3. The clip (Video 1), the sheet (Image 1), the portrait (Image 2) and the
+   voice (Audio 1) go to a reference-to-video model. The prompt says Video 1
+   is the camera only.
+4. The take is checked like any other. The clean voice is then laid back on,
+   delayed by however late the model's own copy of the line runs (about
+   70 ms in phase 0), so it meets the lips.
+
+How the phone is held comes from the set (`car-yap` propped on the dashboard,
+`desk-setup` on a tripod, `walk-and-talk` walking, the rest in the hand) or
+`--camera`:
+
+| `--camera` | How it moves |
+|---|---|
+| `selfie-handheld` | slow sway, breathing bob, hand tremor, a quick reframe every few seconds, the arm slowly tiring |
+| `selfie-walking` | the same plus the step bounce and roll |
+| `propped` | almost still: a slight tilt, a fine vibration, one settle |
+| `tripod` | still |
+| `held-by-friend` | a wider, slower sway and larger reframes |
+
+Each take's shake is drawn from its own seed, so no two takes move alike, and
+a take always renders the same. On `alibaba/wan-3.0-prime/reference-to-video`
+a take costs about $0.05 a second for the reference clip plus $0.05 a second
+for the output (720p; `--tier draft` uses the lowest resolution). The quote
+counts both. In phase 0 a 5 s take took about 2 minutes.
+
+## The older routes, in five commands
 
 ```bash
 # 1. A persona: the face, the voice, the set. Fill in the file it writes.
@@ -78,7 +170,7 @@ launchclip motion-render ws
   the first frame and the set comes only from the prompt; `presenter
   keyframe` makes one and adds it here.
 
-## Two routes
+## The other two routes
 
 | | `--route lipsync` (default) | `--route native` |
 |---|---|---|
@@ -161,8 +253,32 @@ launchclip presenter record ws --take t1 --file t1.mp4 --made-with "<tool/model>
 launchclip presenter join ws
 ```
 
-`record` runs the same checks and logs the take; `join` builds the recording
-once every take is accepted.
+`record` runs the same checks and logs the take (`--judge fal` adds the look
+check); `join` builds the recording once every take is accepted.
+
+On the reference route, add `launchclip presenter layout ws` after `voice`.
+It writes each take's camera clip to `presenter/rig/<take>.mp4`. Make each
+take with your tool from that clip (Video 1), the persona's sheet and
+portrait, and `presenter/audio/<take>.wav` (Audio 1), using the prompt in
+`presenter/prompts.md`.
+
+## From one prompt: `launchclip make --persona`
+
+```bash
+launchclip make "A 20-second UGC video: why muting a group chat beats leaving it" \
+  --persona personas/mia/persona.json --budget 3usd
+```
+
+make writes and sizes the script as for any video. Then the persona says it
+on the reference route: the voice, a phone-camera clip per take, and the takes
+on `alibaba/wan-3.0-prime/reference-to-video` (`--presenter-model` for
+another). The look check runs through fal, and so does the words check.
+The joined recording becomes the base, so make edits it as it edits a filmed
+take: captions, zooms, cards and B-roll from `--assets`. The takes are quoted
+and held to `--budget`. They show in the video's costs, and a rerun reuses
+them. The video is 9:16 unless `--aspect` says otherwise. `--camera` sets
+how the phone is held for every take. `--persona` needs the motion route: no
+recording or voiceover in `--assets`, and no `--animation`.
 
 ## In the UGC styles
 

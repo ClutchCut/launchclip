@@ -5,10 +5,15 @@
 //
 //   { id, identity_image, identity_rights: "owned" | "licensed" | "consented",
 //     description, voice: {provider, voice_id, brief?}, set: "<preset id>" | {scene, framing, light},
-//     wardrobe, prop?, energy?, gestures?: "calm" | "lively", keyframes?: {"<set id>": "<still>"} }
+//     wardrobe, prop?, energy?, gestures?: "calm" | "lively", keyframes?: {"<set id>": "<still>"},
+//     portrait?, sheet?, marks?: ["<a freckle, mole or scar>"], accessory?, room? }
 //
 // identity_rights has no default: a persona without it does not load. Paths
-// are relative to the persona file.
+// are relative to the persona file. `portrait` is the face close-up (an alias
+// of identity_image) and `sheet` a six-view character sheet; with both, the
+// reference route shows the model the person from every angle. `marks` and
+// `accessory` are the details that make a face someone in particular, and go
+// into every prompt (docs/AUTHENTIC_UGC_RFC.md §9).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -58,12 +63,17 @@ export function checkPersona(raw, { base = process.cwd() } = {}) {
     problems.push(`identity_rights is required: one of ${Object.keys(IDENTITY_RIGHTS).map((key) => `"${key}" (${IDENTITY_RIGHTS[key]})`).join(", ")}`);
   }
   if (persona.public_figure === true) problems.push("a public figure or celebrity cannot be a generated presenter");
-  if (typeof persona.identity_image !== "string" || !persona.identity_image) problems.push("identity_image: the reference image of the presenter");
-  else {
-    persona.identity_image = path.resolve(base, persona.identity_image);
-    if (!existsSync(persona.identity_image)) problems.push(`identity_image not found: ${persona.identity_image}`);
-    else if (!/\.(png|jpe?g|webp)$/i.test(persona.identity_image)) problems.push("identity_image must be a png, jpeg or webp image");
+  persona.identity_image ??= persona.portrait;
+  for (const field of ["identity_image", "sheet"]) {
+    if (field === "sheet" && persona.sheet == null) continue;
+    if (typeof persona[field] !== "string" || !persona[field]) { problems.push(field === "sheet" ? "sheet: the character sheet image" : "identity_image (or portrait): the reference image of the presenter"); continue; }
+    persona[field] = path.resolve(base, persona[field]);
+    if (!existsSync(persona[field])) problems.push(`${field} not found: ${persona[field]}`);
+    else if (!/\.(png|jpe?g|webp)$/i.test(persona[field])) problems.push(`${field} must be a png, jpeg or webp image`);
   }
+  if (persona.portrait != null) persona.portrait = persona.identity_image;
+  if (persona.marks != null && (!Array.isArray(persona.marks) || !persona.marks.every((mark) => typeof mark === "string" && mark.trim()))) problems.push('marks: a list of short phrases, e.g. ["light freckles across the nose", "a small mole on the left cheek"]');
+  for (const field of ["accessory", "room"]) if (persona[field] != null && (typeof persona[field] !== "string" || !persona[field].trim())) problems.push(`${field}: text`);
   if (typeof persona.description !== "string" || persona.description.trim().split(/\s+/).length < 4) problems.push("description: a sentence of what they look like (age range, hair, skin tone, build), at least four words");
   if (typeof persona.wardrobe !== "string" || !persona.wardrobe.trim()) problems.push("wardrobe: what they wear");
   if (persona.set == null) problems.push("set: a preset id (launchclip presenter sets) or {scene, framing, light}");
@@ -87,6 +97,13 @@ export async function loadPersona(file) {
   const { persona, problems } = checkPersona(raw, { base: path.dirname(path.resolve(file)) });
   if (problems.length) throw new Error(`persona ${file} cannot be used:\n- ${problems.join("\n- ")}`);
   return persona;
+}
+
+/** The details that make the face someone in particular, as one phrase for a prompt, or "" when the persona names none. */
+export function identityDetails(persona) {
+  const marks = (persona.marks ?? []).map((mark) => String(mark).trim().replace(/[.\s]+$/, "")).filter(Boolean);
+  const parts = [...marks, persona.accessory ? String(persona.accessory).trim().replace(/[.\s]+$/, "") : null].filter(Boolean);
+  return parts.join(", ");
 }
 
 /** A starter persona to fill in (launchclip presenter persona init). */
