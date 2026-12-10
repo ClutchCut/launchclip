@@ -325,6 +325,7 @@ test("make --persona: make writes the script, the persona says it on the referen
     provider: "openai",
     async runStructured(request) {
       const usage = { input_tokens: 10, output_tokens: 10 };
+      if (request.schemaName === "launchclip_make_script") assert.match(JSON.stringify(request.input ?? request), /Spoken to camera: one person films themselves/);
       if (request.schemaName === "launchclip_make_script") return { model: "gpt-5.6-luna", value: { title: "Ledgerly", narration: NARRATION }, usage };
       if (request.schemaName === "launchclip_direction") return { model: "gpt-5.6-luna", value: { direction_json: "" }, usage };
       planned.push(request.input);
@@ -340,7 +341,7 @@ test("make --persona: make writes the script, the persona says it on the referen
     subject: { probe: async () => ({ probe: { usable: false, reasons: ["test"], people: "none" }, cached: false }) },
     presenter: { provider, voice: createTestVoiceProvider(), transcribe: null, look: null, pollMs: 1 }
   };
-  const options = { out, voice: "test", concepts: "off", persona, camera: "propped", duration: "8" };
+  const options = { out, voice: "test", persona, camera: "propped", duration: "8" };
   await assert.rejects(runMake("A short UGC video about Ledgerly", { ...options, budget: undefined }, adapters).then((report) => { if (report.status === "failed") throw new Error(JSON.stringify(report.stages)); }), /budget/);
   const report = await runMake("A short UGC video about Ledgerly", { ...options, budget: "3usd" }, adapters);
   assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));
