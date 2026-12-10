@@ -15,6 +15,15 @@ export function presenterRouteProblem(routing, { longForm = false, animation = f
   return null;
 }
 
+/** The persona's voice → {provider, voice_id}: make sizes the script in it. */
+export async function presenterVoice(options) {
+  const { loadPersona } = await import("../presenter/persona.js");
+  const file = path.resolve(options.cwd ?? process.cwd(), String(options.persona));
+  const persona = await loadPersona(file);
+  if (!persona.voice?.provider) throw new Error(`${file} has no voice.provider; the presenter speaks in the persona's own voice`);
+  return { provider: persona.voice.provider, voice_id: persona.voice.voice_id ?? null };
+}
+
 /**
  * The persona says the narration; the recording becomes the base. → {recording, words: [{text, start, end}], duration, manifest}
  * hooks: {provider, voice, transcribe, look} replace fal for tests.

@@ -14,6 +14,7 @@
 // reference route shows the model the person from every angle. `marks` and
 // `accessory` are the details that make a face someone in particular, and go
 // into every prompt (docs/AUTHENTIC_UGC_RFC.md §9).
+import { CAMERA_MODES } from "./rig.js";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -42,7 +43,8 @@ export async function resolveSet(set) {
     for (const field of ["scene", "framing", "light"]) {
       if (typeof set[field] !== "string" || !set[field].trim()) throw new Error(`an inline set needs ${field} (text)`);
     }
-    return { id: set.id ?? "custom", title: set.title ?? "Custom set", scene: set.scene.trim(), framing: set.framing.trim(), light: set.light.trim() };
+    if (set.camera !== undefined && !Object.hasOwn(CAMERA_MODES, set.camera)) throw new Error(`an inline set's camera must be one of ${Object.keys(CAMERA_MODES).join(", ")}`);
+    return { id: set.id ?? "custom", title: set.title ?? "Custom set", scene: set.scene.trim(), framing: set.framing.trim(), light: set.light.trim(), ...(set.camera ? { camera: set.camera } : {}) };
   }
   const sets = await loadSets();
   const found = sets.find((entry) => entry.id === set);

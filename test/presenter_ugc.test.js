@@ -16,7 +16,9 @@ import { checkPersona, loadPersona } from "../src/presenter/persona.js";
 import { characterSpec, importKit, makePersona, portraitPrompt, sheetPrompt } from "../src/presenter/persona_make.js";
 import { takePrompt } from "../src/presenter/prompt.js";
 import { CAMERA_MODES, renderRig, rigAt, rigExtent, rigParams } from "../src/presenter/rig.js";
-import { planPresenter, runPresenter, voiceLag } from "../src/presenter/run.js";
+import { joinTakes, lagAt, planPresenter, runPresenter, voiceLag, voicePlacement } from "../src/presenter/run.js";
+import { resolveSet } from "../src/presenter/persona.js";
+import { wordDiff } from "../src/presenter/checks.js";
 import { createTestVoiceProvider } from "../src/voice/index.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 
@@ -159,6 +161,64 @@ test("voiceLag finds how late a take's own sound runs against the voice", MEDIA,
   const other = path.join(dir, "other.mp4");
   await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=270x480:d=4:r=30", "-f", "lavfi", "-i", "sine=frequency=300:duration=4", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", other]);
   assert.equal(await voiceLag(other, wav), 0, "a sound that is not the voice moves nothing");
+});
+
+test("voicePlacement follows a take the model slowed part way through: each half of the line at its own lag", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  // Words of uneven length and spacing, as speech is (an even beat would match at more than one lag).
+  const spans = [[0.1, 0.3], [0.38, 0.52], [0.6, 1.05], [1.12, 1.3], [1.4, 1.5], [1.56, 1.95], [2.05, 2.2], [2.26, 2.7], [2.78, 2.9], [3.0, 3.45], [3.5, 3.62], [3.7, 4.2]];
+  const names = ["okay", "so", "nobody", "tells", "you", "this", "but", "you", "can", "mute", "it", "anyway"];
+  const words = spans.map(([start, end], i) => ({ word: names[i], start, end }));
+  const wav = path.join(dir, "voice.wav");
+  const gain = spans.map(([start, end], i) => `${0.4 + (i % 3) * 0.3}*between(t,${start},${end})`).join("+");
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=24000:duration=4.5", "-af", `volume='${gain}':eval=frame`, wav]);
+  // 100 ms late, then a 300 ms pause the model added before "but".
+  const take = path.join(dir, "take.mp4");
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=270x480:d=6:r=30", "-i", wav, "-filter_complex", "[1:a]asplit[a][b];[a]atrim=0:2.0,adelay=100[x];[b]atrim=2.0,asetpts=PTS-STARTPTS,adelay=2400[y];[x][y]amix=inputs=2:normalize=0,apad=whole_dur=6[s]", "-map", "0:v", "-map", "[s]", "-t", "6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", take]);
+  const pieces = await voicePlacement(take, wav, words);
+  const at = (word) => lagAt(pieces, words.find((entry) => entry.word === word).start + 0.01);
+  assert.ok(Math.abs(at("nobody") - 0.1) <= 0.03, `before the pause ${at("nobody")}`);
+  assert.ok(Math.abs(at("mute") - 0.4) <= 0.03, `after the pause ${at("mute")}`);
+  assert.equal(pieces[0].from, 0);
+  assert.equal(pieces.length, 2, "one cut, where the pause is: lags within 40 ms stay one piece");
+  assert.ok(pieces[0].to > 1.95 && pieces[0].to < 2.05, `cut in the quiet between "this" and "but" (${pieces[0].to})`);
+});
+
+test("join --voice-isolation: the clean voice is isolated once (short lines padded to the 4.6 s minimum) and kept for the next join", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const ws = path.join(dir, "ws");
+  const provider = {
+    id: "fal", route: "reference", model: "fake/reference",
+    async quote() { return { amount: 0.1, unit: "usd" }; },
+    async submit(take, _tier, options) { return { id: take.id, audio: options.audio, seconds: Math.ceil(take.audio_seconds) }; },
+    async poll() { return { state: "done" }; },
+    async fetch(job, outDir) {
+      await mkdir(outDir, { recursive: true });
+      const file = path.join(outDir, `${job.id}.mp4`);
+      await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=c=gray:s=360x640:d=${job.seconds}:r=30`, "-i", job.audio, "-filter_complex", "[1:a]adelay=100,apad[a]", "-map", "0:v", "-map", "[a]", "-t", String(job.seconds), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", file]);
+      return { file, model: "fake/reference", licence: "test licence" };
+    }
+  };
+  const calls = [];
+  const isolation = async (input, output, { durationSeconds }) => { calls.push({ input, durationSeconds }); await copyFile(input, output); };
+  await runPresenter(ws, { script: "Mute the group chat.", persona, route: "reference", provider, voice: createTestVoiceProvider(), transcribe: null, pollMs: 1, budget: { usd: 5 }, voiceIsolation: "elevenlabs", isolation });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].durationSeconds >= 4.6, `padded to ${calls[0].durationSeconds} s`);
+  assert.ok(existsSync(path.join(ws, "presenter/audio/t1.dry.wav")));
+  await joinTakes(ws, { isolate: "elevenlabs", isolation });
+  assert.equal(calls.length, 1, "the isolated voice is kept");
+  await assert.rejects(joinTakes(ws, { isolate: "studio", isolation }), /elevenlabs or none/);
+});
+
+test("an inline set keeps its camera; the words check hears a compound either way", async () => {
+  const set = { id: "ute-dash", scene: "a ute cab", framing: "chest up", light: "daylight" };
+  assert.equal((await resolveSet({ ...set, camera: "propped" })).camera, "propped");
+  assert.equal((await resolveSet(set)).camera, undefined);
+  await assert.rejects(resolveSet({ ...set, camera: "drone" }), /camera must be one of/);
+  assert.equal(wordDiff("runner and blacktype chances", "runner and black type chances").accuracy, 1);
+  assert.equal(wordDiff("the black type", "the blacktype").accuracy, 1);
+  assert.ok(wordDiff("a cat sat", "a dog sat").accuracy < 1);
 });
 
 test("runPresenter on the reference route: the rig clip, sheet, portrait and voice go to the model; the voice is laid on at the take's lag", MEDIA, async (t) => {
@@ -325,6 +385,7 @@ test("make --persona: make writes the script, the persona says it on the referen
     provider: "openai",
     async runStructured(request) {
       const usage = { input_tokens: 10, output_tokens: 10 };
+      if (request.schemaName === "launchclip_make_script") assert.match(JSON.stringify(request.input ?? request), /Spoken to camera: one person films themselves/);
       if (request.schemaName === "launchclip_make_script") return { model: "gpt-5.6-luna", value: { title: "Ledgerly", narration: NARRATION }, usage };
       if (request.schemaName === "launchclip_direction") return { model: "gpt-5.6-luna", value: { direction_json: "" }, usage };
       planned.push(request.input);
@@ -340,7 +401,7 @@ test("make --persona: make writes the script, the persona says it on the referen
     subject: { probe: async () => ({ probe: { usable: false, reasons: ["test"], people: "none" }, cached: false }) },
     presenter: { provider, voice: createTestVoiceProvider(), transcribe: null, look: null, pollMs: 1 }
   };
-  const options = { out, voice: "test", concepts: "off", persona, camera: "propped", duration: "8" };
+  const options = { out, voice: "test", persona, camera: "propped", duration: "8" };
   await assert.rejects(runMake("A short UGC video about Ledgerly", { ...options, budget: undefined }, adapters).then((report) => { if (report.status === "failed") throw new Error(JSON.stringify(report.stages)); }), /budget/);
   const report = await runMake("A short UGC video about Ledgerly", { ...options, budget: "3usd" }, adapters);
   assert.equal(report.status, "ready-for-review", JSON.stringify(report.stages));

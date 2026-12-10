@@ -54,8 +54,9 @@ const tokens = (text) => String(text ?? "").split(/\s+/).flatMap(spoken);
  * → {expected, heard, inserted: [...], skipped: [...], changed: [[said, heard]], accuracy}
  */
 export function wordDiff(expected, heard) {
-  const a = tokens(expected);
-  const b = tokens(heard);
+  // A compound heard as two words, or two words heard as one ("blacktype" / "black type"), is the same speech.
+  const a = joinCompounds(tokens(expected), new Set(tokens(heard)));
+  const b = joinCompounds(tokens(heard), new Set(a));
   const rows = a.length + 1;
   const cols = b.length + 1;
   const cost = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
@@ -76,6 +77,15 @@ export function wordDiff(expected, heard) {
   }
   const errors = inserted.length + skipped.length + changed.length;
   return { expected: a.length, heard: b.length, inserted, skipped, changed, accuracy: a.length ? Math.max(0, Math.round((1 - errors / a.length) * 1000) / 1000) : 1 };
+}
+
+function joinCompounds(list, other) {
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const both = i + 1 < list.length ? list[i] + list[i + 1] : null;
+    if (both && other.has(both) && !other.has(list[i])) { out.push(both); i++; } else out.push(list[i]);
+  }
+  return out;
 }
 
 /**

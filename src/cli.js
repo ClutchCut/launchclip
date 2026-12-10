@@ -115,7 +115,7 @@ export async function runCli(argv, io = {}) {
   const voiceInvocation = command === "voice" ? (firstArg && !firstArg.startsWith("--") ? { project: firstArg, flagArgs: rest } : { project: null, flagArgs: firstArg ? [firstArg, ...rest] : rest }) : null;
   // launchclip demo record|approve|scene <path> [flags]; plain `demo <repo>` is the packet lane.
   const demoTarget = rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
-  const demoInvocation = command === "demo" && ["record", "approve", "scene", "doctor", "shots"].includes(firstArg) ? { action: firstArg, target: demoTarget, flagArgs: demoTarget ? rest.slice(1) : rest } : null;
+  const demoInvocation = command === "demo" && ["record", "approve", "scene", "doctor", "shots", "phone"].includes(firstArg) ? { action: firstArg, target: demoTarget, flagArgs: demoTarget ? rest.slice(1) : rest } : null;
   // launchclip evidence capture|check|scene <file> [flags]; plain `evidence <workspace>` is the production stage.
   const evidenceTarget = rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const evidenceInvocation = command === "evidence" && ["capture", "check", "scene"].includes(firstArg) ? { action: firstArg, target: evidenceTarget, flagArgs: evidenceTarget ? rest.slice(1) : rest } : null;
@@ -663,7 +663,7 @@ export async function runCli(argv, io = {}) {
       stdout.write(flags.json ? `${JSON.stringify(report, null, 2)}\n` : formatDoctor(report));
       if (!report.ok) throw new Error(`launchclip demo doctor: ${report.summary.fail} check(s) failed`);
       return;
-    } else if (command === "demo" && ["record", "approve", "scene", "shots"].includes(firstArg)) {
+    } else if (command === "demo" && ["record", "approve", "scene", "shots", "phone"].includes(firstArg)) {
       const { runDemoCommand } = await import("./demo/cli.js");
       result = await runDemoCommand(demoInvocation.action, demoInvocation.target, flags, { log: (line) => stderr.write(`demo: ${line}\n`), stdin });
     } else if (command === "demo") {

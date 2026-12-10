@@ -28,7 +28,7 @@ import { askConsent, askYesNo, autopilotPreview, fixturesConsent } from "./autop
 import { detectApp, findTestAccounts, runCommand, startApp, waitForHealthy } from "./app.js";
 import { assertSafeUrl, classifyHost, redactSecrets, redactWith } from "./guardrails.js";
 import { DEFAULT_VIEWPORT, uploadFileProblems, uploadPath, validateDemoPlan } from "./plan.js";
-import { blocksOffOrigin, chooseFile, loadFixtures, locate, matches, prepareContext, readScrubbedHar, recorderAvailability, sessionState, uploadTarget } from "./record.js";
+import { blocksOffOrigin, chooseFile, contextOptions, loadFixtures, locate, matches, prepareContext, readScrubbedHar, recorderAvailability, sessionState, uploadTarget } from "./record.js";
 import { findShots } from "./shots.js";
 
 export const DOCTOR_SCHEMA = "launchclip.demo-doctor.v1";
@@ -407,7 +407,7 @@ export async function checkRecipe(repoPath, flags = {}, { log = () => {}, ask = 
 async function checkFlow(browser, flow, { plan, planDir, url, out, viewport, account, allowHosts, stepTimeout, add, log }) {
   const app = plan.app ?? {};
   const origin = new URL(url).origin;
-  const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1, locale: "en-US", timezoneId: "UTC", colorScheme: "light", acceptDownloads: false, serviceWorkers: "block" });
+  const context = await browser.newContext(contextOptions(viewport, { deviceScaleFactor: 1 }));
   const ledger = [], errors = [];
   const entries = new WeakMap();
   let masks = [];
@@ -423,7 +423,7 @@ async function checkFlow(browser, flow, { plan, planDir, url, out, viewport, acc
     context.on("response", (response) => { const entry = entries.get(response.request()); if (entry) entry.status = response.status(); });
     context.on("requestfailed", (request) => { const entry = entries.get(request); if (entry && entry.how !== "blocked") { entry.how = "failed"; entry.error = request.failure()?.errorText ?? null; } });
     const { secrets } = await prepareContext(context, {
-      app, url, planDir, allowHosts, blockOffOrigin: true, log,
+      app, url, planDir, allowHosts, blockOffOrigin: true, log, touch: Boolean(viewport.touch),
       onRoute: (request, how, error) => {
         const entry = entries.get(request);
         if (!entry) return;

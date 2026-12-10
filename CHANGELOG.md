@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Presenter ads: the voice on the lips, phone apps in a phone
+
+- **The voice where the lips say it.** On the reference route the model
+  returns its own copy of the line, up to 0.6 s late and sometimes slowed part
+  way through. The clean voice is now placed phrase by phrase, and word by
+  word through a phrase whose halves sit at different lags, instead of at one
+  delay for the whole take. Every take is levelled to -16 LUFS.
+- **`--voice-isolation elevenlabs`** on `presenter make` and `presenter join`
+  takes the recorded room out of a cloned voice. Short lines are padded to
+  ElevenLabs' 4.6 s minimum, and the result is kept.
+- **Inline sets keep their `camera`**, as the built-in sets do.
+- **The words check hears compounds either way**: "blacktype" and "black
+  type" no longer fail a take.
+- **Phone recordings.** `demo record` takes a phone viewport (scale up to 3,
+  `touch: true` for a tapped phone with a tap dot instead of the arrow).
+- **`demo phone <clip>`** puts an app recording inside a modern phone,
+  tilted and floating smoothly over a blurred background: a cutaway for a
+  talking-head ad.
+
 ### Seedance 2.5 on fal is quoted
 
 - **Per-token prices.** fal prices Seedance 2.5 per 1000 tokens, which the

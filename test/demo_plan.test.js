@@ -158,3 +158,18 @@ test("uploadFileProblems keeps upload files inside the plan's folder, even from 
   assert.deepEqual(await uploadFileProblems(copy, out, { root: demo }), []);
   assert.match((await uploadFileProblems(copy, out)).join(), /leads outside/);
 });
+
+test("a phone viewport: 390×844 at 3× with touch records 1170×2532; a desktop at 3× is too big; the context is a tapped phone", async () => {
+  const steps = [flow("a", [{ type: "goto", path: "/" }]), flow("b", [{ type: "goto", path: "/b" }])];
+  assert.deepEqual(validateDemoPlan(plan(steps, { viewport: { width: 390, height: 844, deviceScaleFactor: 3, touch: true } })).errors, []);
+  assert.match(validateDemoPlan(plan(steps, { viewport: { width: 1920, height: 1080, deviceScaleFactor: 3 } })).errors.join(), /within 3840 px/);
+  assert.match(validateDemoPlan(plan(steps, { viewport: { width: 390, height: 844, touch: "yes" } })).errors.join(), /touch must be true or false/);
+  const { contextOptions } = await import("../src/demo/record.js");
+  const phone = contextOptions({ width: 390, height: 844, deviceScaleFactor: 3, touch: true });
+  assert.equal(phone.isMobile, true);
+  assert.equal(phone.hasTouch, true);
+  assert.equal(phone.deviceScaleFactor, 3);
+  assert.equal(contextOptions({ width: 1920, height: 1080 }).isMobile, undefined);
+  const { phoneFilter } = await import("../src/demo/phone.js");
+  assert.match(phoneFilter(), /perspective=.*eval=frame/, "the float moves in sub-pixel steps, inside the warp");
+});

@@ -140,7 +140,7 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
       budget: parseBudget(flags.budget), daily: parseBudget(flags["budget-daily"], "--budget-daily"),
       maxCalls: flags["max-generations"] != null ? Number(flags["max-generations"]) : null,
       tier: flags.tier === "draft" ? "draft" : "final",
-      align: Boolean(flags.align), notice, ...(hooks.pollMs != null ? { pollMs: hooks.pollMs } : {})
+      align: Boolean(flags.align), notice, voiceIsolation: str(flags["voice-isolation"]) ?? null, ...(hooks.isolation ? { isolation: hooks.isolation } : {}), ...(hooks.pollMs != null ? { pollMs: hooks.pollMs } : {})
     });
     if (flags.json) json(manifest);
     else {
@@ -162,7 +162,7 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
   }
 
   if (action === "join") {
-    const joined = await joinTakes(workspace);
+    const joined = await joinTakes(workspace, { isolate: flags["voice-isolation"] ?? null, notice, ...(hooks.isolation ? { isolation: hooks.isolation } : {}) });
     return flags.json ? json(joined) : stdout.write(`recording: ${path.join(workspace, joined.recording)} (${joined.duration} s), words: ${path.join(workspace, joined.words)}\n`);
   }
 
