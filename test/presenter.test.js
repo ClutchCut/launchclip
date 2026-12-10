@@ -13,7 +13,7 @@ import { runCli } from "../src/cli.js";
 import { readLedger } from "../src/generate/ledger.js";
 import { checkTake, wordDiff } from "../src/presenter/checks.js";
 import { AUDIO_FIELDS, createFalPresenter, pickResolution, takeInput } from "../src/presenter/fal.js";
-import { checkPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
+import { checkPersona, loadPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
 import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
 import { joinTakes, planPresenter, recordTake, runPresenter } from "../src/presenter/run.js";
 import { estimateSeconds, lintScript, splitTakes } from "../src/presenter/script.js";
@@ -132,6 +132,22 @@ test("takePrompt: lipsync leaves the script out, native puts it in word for word
     assert.match(keyframePrompt({ persona, set }), /mouth closed/);
     assert.throws(() => takePrompt({ persona, set, take, route: "other" }), /route/);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("takePrompt: calm gestures by default (fast hands smear), lively on request; never asks for motion blur", async (t) => {
+  const dir = await tempDir(t);
+  const set = (await loadSets())[0];
+  const persona = await loadPersona(await writePersona(dir));
+  const take = { text: "Save this.", seconds: 3, role: "body" };
+  const calm = takePrompt({ persona, set, take });
+  assert.match(calm.prompt, /moves slowly and smoothly/);
+  assert.match(calm.prompt, /gentle hand movement/);
+  assert.doesNotMatch(calm.prompt, /motion blur/);
+  const lively = takePrompt({ persona: { ...persona, gestures: "lively" }, set, take });
+  assert.match(lively.prompt, /pinches, open palms/);
+  assert.match(lively.prompt, /a little more hand movement/);
+  assert.notEqual(calm.hash, lively.hash);
+  assert.match(checkPersona({ ...JSON.parse(await readFile(path.join(dir, "persona.json"), "utf8")), gestures: "wild" }, { base: dir }).problems.join(" "), /gestures/);
 });
 
 test("checkPersona needs identity rights, a description and a real image, and refuses public figures", async (t) => {

@@ -32,8 +32,16 @@ export const NEVER = Object.freeze([
 const ROLE_BEATS = Object.freeze({
   single: "They start speaking immediately, mid-thought, leaning in slightly, and end with a small smile while holding eye contact for half a second.",
   hook: "They start speaking immediately, mid-thought, leaning in slightly toward the camera as if about to share a secret.",
-  body: "They settle into the explanation, with a little more hand movement on the key words.",
+  body: "They settle into the explanation, with a gentle hand movement on the key words.",
   close: "They finish warmly, with a small nod and a smile, holding eye contact for half a second after the last word."
+});
+
+// How the hands move. Video models smear fast hands (measured on Kling Avatar v2, 2026-12:
+// calm gestures moved about a third less, so fewer frames smeared), so calm is the default;
+// persona.gestures "lively" asks for the bigger, quicker gestures of the original yap prompt.
+export const GESTURES = Object.freeze({
+  calm: "The free hand moves slowly and smoothly, with relaxed, small gestures close to the body: a gentle open palm or a soft point on a key word, then it rests. No fast or sweeping hand movements. Head, shoulders and upper body stay naturally animated. No static posture, no repeated gestures, no robotic movement.",
+  lively: "The free hand makes natural gestures in time with the words: pinches, open palms, small points. Head, shoulders and upper body stay naturally animated. No static posture, no repeated gestures, no robotic movement."
 });
 
 /** The fixed negative, for models that take negative_prompt. */
@@ -55,9 +63,9 @@ export function takePrompt({ persona, set, take, route = "lipsync", aspect = "9:
     "",
     `SET: ${set.scene} They wear ${trimStop(persona.wardrobe)}.${persona.prop ? ` ${sentence(persona.prop)}` : ""}`,
     "",
-    `PERFORMANCE: They talk as if telling a close friend something interesting. Personality: ${trimStop(persona.energy)}. Natural blinking, frequent eyebrow movement, small eye widening, quick spontaneous smiles, head tilts, small nods and the odd glance away from the camera. The free hand makes natural gestures in time with the words: pinches, open palms, small points. Head, shoulders and upper body stay naturally animated. No static posture, no repeated gestures, no robotic movement. ${ROLE_BEATS[take.role] ?? ROLE_BEATS.body}`,
+    `PERFORMANCE: They talk as if telling a close friend something interesting. Personality: ${trimStop(persona.energy)}. Natural blinking, frequent eyebrow movement, small eye widening, quick spontaneous smiles, head tilts, small nods and the odd glance away from the camera. ${GESTURES[persona.gestures] ?? GESTURES.calm} ${(persona.gestures === "lively" ? ROLE_BEATS[take.role]?.replace("a gentle hand movement", "a little more hand movement") : ROLE_BEATS[take.role]) ?? ROLE_BEATS.body}`,
     "",
-    `CAMERA: Handheld-steady iPhone front camera, ${set.framing}. Camera slightly below eye level, with space above the head. ${sentence(set.light)} Realistic skin texture with visible pores, natural shadows, slight low-light noise, phone compression and natural motion blur.`,
+    `CAMERA: Handheld-steady iPhone front camera, ${set.framing}. Camera slightly below eye level, with space above the head. ${sentence(set.light)} Realistic skin texture with visible pores, natural shadows, slight low-light noise and phone compression. Sharp, steady detail on the face and hands.`,
     ""
   ];
   if (route === "native") {
