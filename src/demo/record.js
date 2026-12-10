@@ -213,6 +213,24 @@ export const CURSOR_SCRIPT = `(() => {
   if (document.documentElement) mount(); else addEventListener('DOMContentLoaded', mount);
 })();`;
 
+// A phone is tapped, not pointed at: no arrow, a soft dot where each tap lands.
+export const TOUCH_SCRIPT = `(() => {
+  if (window.__lcCursor) return;
+  window.__lcCursor = true;
+  const mount = () => {
+    const style = document.createElement('style');
+    style.textContent = '.__lc_tap{position:fixed;z-index:2147483646;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.25);animation:__lc_tap .5s ease-out forwards}@keyframes __lc_tap{0%{transform:scale(.6);opacity:.95}60%{transform:scale(1);opacity:.8}100%{transform:scale(1.15);opacity:0}}*{cursor:none!important}';
+    document.documentElement.appendChild(style);
+    addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = '__lc_tap'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.documentElement.appendChild(r); setTimeout(() => r.remove(), 550); }, true);
+  };
+  if (document.documentElement) mount(); else addEventListener('DOMContentLoaded', mount);
+})();`;
+
+/** The browser context options for a plan's viewport (touch: a phone, isMobile and hasTouch). */
+export function contextOptions(viewport, { deviceScaleFactor = viewport.deviceScaleFactor ?? 1 } = {}) {
+  return { viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor, ...(viewport.touch ? { isMobile: true, hasTouch: true } : {}), locale: "en-US", timezoneId: "UTC", colorScheme: "light", acceptDownloads: false, serviceWorkers: "block" };
+}
+
 /**
  * Get a context ready to record: the synthetic cursor in every page, the
  * plan's network setup and its signed-in session (`app`, relative paths
@@ -224,8 +242,8 @@ export const CURSOR_SCRIPT = `(() => {
  * and `onRoute(request, how, detail)` hears how each routed request was
  * handled: "fixture", "fixture-error", "allowed" or "blocked".
  */
-export async function prepareContext(context, { app = {}, url = app.url, planDir = process.cwd(), allowHosts = [], blockOffOrigin, onRoute = () => {}, log = () => {} } = {}) {
-  await context.addInitScript(CURSOR_SCRIPT);
+export async function prepareContext(context, { app = {}, url = app.url, planDir = process.cwd(), allowHosts = [], blockOffOrigin, onRoute = () => {}, log = () => {}, touch = false } = {}) {
+  await context.addInitScript(touch ? TOUCH_SCRIPT : CURSOR_SCRIPT);
   if (!url) return { secrets: [] };
   await routeNetwork(context, app, { origin: new URL(url).origin, planDir, blockOffOrigin, onRoute, log });
   return applySession(context, app.session, { url, planDir, allowHosts });
@@ -687,9 +705,9 @@ export async function recordPlan(plan, { out, url = plan.app?.url, repo = null, 
     for (const flow of plan.flows) {
       if (only && !only.includes(flow.id)) continue;
       // A fresh context per flow: a clean profile, the same starting state.
-      const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.deviceScaleFactor, locale: "en-US", timezoneId: "UTC", colorScheme: "light", acceptDownloads: false, serviceWorkers: "block" });
+      const context = await browser.newContext(contextOptions(viewport));
       try {
-        const { secrets } = await prepareContext(context, { app: plan.app ?? {}, url, planDir, allowHosts, log });
+        const { secrets } = await prepareContext(context, { app: plan.app ?? {}, url, planDir, allowHosts, log, touch: Boolean(viewport.touch) });
         log(`recording ${flow.id} (${flow.steps.length} steps)`);
         const setup = (flow.setup ?? []).map((id) => plan.flows.find((entry) => entry.id === id));
         results.push(await recordFlow(context, flow, { url, out, viewport, account, secrets, fps, allowHosts, setup, planDir, narration, log }));

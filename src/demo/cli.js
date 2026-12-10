@@ -1,5 +1,5 @@
 // `launchclip demo record <repo>`, `launchclip demo approve <dir>`,
-// `launchclip demo scene <dir>` and `launchclip demo shots <docs>`.
+// `launchclip demo scene <dir>`, `launchclip demo shots <docs>` and `launchclip demo phone <clip>`.
 import path from "node:path";
 import { createPlannerClient } from "../storyboard_planner.js";
 import { productDemoParams } from "@launchclip/core/catalog-d.mjs";
@@ -15,6 +15,13 @@ export async function runDemoCommand(action, target, flags = {}, { log = () => {
     return { stage: "demo-approve", out: receipt.out, flows: receipt.flows.map(({ id, review }) => ({ id, review })) };
   }
   if (action === "shots") return runShots(target, flags);
+  if (action === "phone") {
+    const { makePhoneClip } = await import("./phone.js");
+    const num = (key, fallback) => (flags[key] === undefined ? fallback : Number(flags[key]));
+    const out = flags.out ?? path.join(path.dirname(target ?? "."), `${path.basename(target ?? "clip", path.extname(target ?? ""))}.phone.mp4`);
+    const made = await makePhoneClip({ clip: target, out, from: num("from", 0), duration: flags.duration === undefined ? null : num("duration"), speed: num("speed", 1), background: flags.background ?? null, tilt: num("tilt", 0.026), float: num("float", 8), time: flags.time ?? "9:41" });
+    return { stage: "demo-phone", ...made };
+  }
   if (action === "scene") {
     if (!target) throw new Error("launchclip demo scene needs the recording dir");
     const flows = await approvedFlows(target);

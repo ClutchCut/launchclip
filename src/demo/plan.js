@@ -2,7 +2,7 @@
 // flows to record.
 //
 //   {schema: "launchclip.demo-plan.v1", app: {url, fixtures?, har?, blockOffOrigin?, allowOrigins?, session?},
-//    viewport: {width, height, deviceScaleFactor}, flows: [{id, title, goal?, setup?: [flowId], steps: [Step]}]}
+//    viewport: {width, height, deviceScaleFactor, touch?}, flows: [{id, title, goal?, setup?: [flowId], steps: [Step]}]}
 //
 // For an app with no seed data, `app.fixtures` (an ES module exporting
 // route({request, url, method, body})) or `app.har` (a recorded HAR) answers
@@ -205,9 +205,14 @@ export function validateDemoPlan(plan) {
     try { origin = new URL(plan.app.url).origin; } catch { errors.push(`app.url "${plan.app.url}" is not a URL`); }
   }
   const viewport = plan.viewport ?? {};
-  for (const [key, min, max] of [["width", 360, 3840], ["height", 360, 2160], ["deviceScaleFactor", 1, 2]]) {
+  for (const [key, min, max] of [["width", 360, 3840], ["height", 360, 2160], ["deviceScaleFactor", 1, 3]]) {
     if (viewport[key] !== undefined && !(Number.isFinite(viewport[key]) && viewport[key] >= min && viewport[key] <= max)) errors.push(`viewport.${key} must be ${min}–${max}`);
   }
+  // A phone at 3× (390×844 → 1170×2532) is fine; a 4K desktop at 3× is not a video size.
+  const scale = Number.isFinite(viewport.deviceScaleFactor) ? viewport.deviceScaleFactor : 1;
+  if (Math.max(viewport.width ?? DEFAULT_VIEWPORT.width, viewport.height ?? DEFAULT_VIEWPORT.height) * scale > 3840) errors.push("viewport: width and height times deviceScaleFactor must stay within 3840 px");
+  // touch: a phone, tapped (isMobile, hasTouch, a tap dot instead of the mouse arrow).
+  if (viewport.touch !== undefined && typeof viewport.touch !== "boolean") errors.push("viewport.touch must be true or false");
   if (!Array.isArray(plan.flows) || !plan.flows.length) {
     errors.push("flows must be a non-empty array");
     return { errors, warnings };
