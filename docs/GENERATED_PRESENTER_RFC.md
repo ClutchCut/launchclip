@@ -1,6 +1,6 @@
 # RFC: Generated presenter ("yap" and UGC videos)
 
-Status: phases 1 and 3 built (`launchclip presenter`, [guide](guide/presenter.md)); phase 2 (the model shoot-out) and phase 4 (persona tooling in the studio) are open
+Status: phases 1 and 3 built (`launchclip presenter`, [guide](guide/presenter.md)); phase 2 (the model shoot-out) and phase 4 (persona tooling in the studio) are open. The next step for realism (motion from reference clips, Blender camera physics, reactions, the phone finish, a blind test) is [AUTHENTIC_UGC_RFC.md](AUTHENTIC_UGC_RFC.md)
 Date: 2026-12-04
 Builds on: [GENERATED_FOOTAGE_RFC.md](GENERATED_FOOTAGE_RFC.md) (the
 generator, the fal.ai adapter, the ledger and the money gate),
