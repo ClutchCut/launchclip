@@ -92,8 +92,36 @@ const facing = (dx, dy) => (dx || dy ? round(Math.atan2(dx, -dy)) : 0);
 // A run's pace in metres a second: a small cartoon character at a gallop.
 export const RUN_SPEED = 3.2;
 // Camera moves a shot's camera.move may name; push-in is the default.
-export const CAMERA_MOVES = ["push-in", "follow", "arc"];
+// selfie: the subject holds the camera at arm's length, in front of its face, on a wide lens.
+export const CAMERA_MOVES = ["push-in", "follow", "arc", "selfie"];
+// How the camera is held (camera.feel): locked on a tripod, floating on a Steadicam, or in a hand.
+// Each is slow sways at a few rates (metres for place and aim, degrees for roll) plus a step bob; seeded by the shot, so a re-render is the same.
+export const CAMERA_FEELS = Object.freeze({
+  locked: null,
+  steadicam: { sway: 0.05, aim: 0.035, roll: 0.6, bob: 0.012, rates: [0.31, 0.47, 0.73] },
+  handheld: { sway: 0.035, aim: 0.05, roll: 1.6, bob: 0.03, rates: [0.6, 1.1, 2.3] }
+});
+const DEFAULT_FEEL = { "push-in": "locked", follow: "steadicam", arc: "steadicam", selfie: "handheld" };
+const SELFIE = { arm: 0.95, lens: 24, above: 0.15 };
+
+// The held camera's offsets at time t: {at: [x, y, z], aim: [x, y, z], roll: radians}. Sums of sines, so smooth: a sway, never a jitter.
+export function cameraFeel(feel, t, seed) {
+  if (!feel) return { at: [0, 0, 0], aim: [0, 0, 0], roll: 0 };
+  let n = 0;
+  const wave = (amp) => {
+    n += 1;
+    return amp * feel.rates.reduce((sum, rate, i) => sum + Math.sin(2 * Math.PI * rate * t * (1 + 0.13 * n) + seed * (n + 1) * (i + 2)) / (i + 1), 0) / 1.83;
+  };
+  // A step bob near walking pace on top of the sway.
+  const bob = feel.bob * Math.abs(Math.sin(Math.PI * 1.8 * t + seed));
+  return { at: [wave(feel.sway), wave(feel.sway * 0.6), wave(feel.sway * 0.5) + bob], aim: [wave(feel.aim), 0, wave(feel.aim * 0.7)], roll: (wave(feel.roll) * Math.PI) / 180 };
+}
 const smoothstep = (u) => u * u * (3 - 2 * u);
+
+/** A stand-in's facing at a frame: the last key's at or before it. */
+export function facingAt(keys, frame) {
+  return [...keys].reverse().find((key) => key.frame <= frame)?.facing ?? keys[0]?.facing ?? 0;
+}
 
 /** A stand-in's [x, y] at a frame, eased between its keys as Blender's two-key Bezier eases them. */
 export function positionAt(keys, frame) {
@@ -177,22 +205,38 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
   const eye = round(Math.max(EYE, tallest * 0.85));
   const move = CAMERA_MOVES.includes(shot.camera?.move) ? shot.camera.move : "push-in";
   const subject = standins.find((item) => item.id === shot.camera?.subject) ?? standins.find((item) => item.keys.length > 1) ?? standins[0];
-  let keys;
-  if (move === "push-in" || !subject) {
-    // A slow push-in: the move a storyboard with no camera note gets.
-    const at = (distance) => [round(cx), round(cy - distance), eye];
-    keys = [{ frame: 1, at: at(view.distance), look_at: aim, lens_mm: view.lens }, { frame: frames, at: at(view.distance * 0.9), look_at: aim, lens_mm: view.lens }];
-  } else {
-    // follow: a Steadicam alongside the subject, a few frames behind it, so it leads a little when it sets off.
-    // arc: half a quarter-turn around the subject, keeping it centred.
-    const lag = Math.round(fps * 0.15), step = 2;
-    keys = [];
-    for (let frame = 1; frame <= frames; frame = frame >= frames ? frames + 1 : Math.min(frames, frame + step)) {
-      const [x, y] = positionAt(subject.keys, move === "follow" ? Math.max(1, frame - lag) : frame);
-      const angle = move === "arc" ? (-0.45 + 0.9 * smoothstep((frame - 1) / Math.max(1, frames - 1))) : 0;
-      keys.push({ frame, at: [round(x + Math.sin(angle) * view.distance), round(y - Math.cos(angle) * view.distance), eye], look_at: [round(x), round(y), aim[2]], lens_mm: view.lens });
+  const feelName = Object.hasOwn(CAMERA_FEELS, shot.camera?.feel ?? "") ? shot.camera.feel : DEFAULT_FEEL[move];
+  const feel = CAMERA_FEELS[feelName];
+  const seed = (parseInt(hashOf(String(shot.id)).slice(7, 15), 16) % 6283) / 1000;
+  const lens = move === "selfie" ? SELFIE.lens : view.lens;
+  const lag = Math.round(fps * 0.15);
+  // Holding a selfie camera, the subject already faces the way it will go; a turn on the first frames would whip the camera round.
+  if (move === "selfie" && subject?.keys.length > 1) subject.keys[0] = { ...subject.keys[0], facing: subject.keys[1].facing };
+  // The camera's path before the hand: where it is and what it looks at, by frame.
+  const base = (frame) => {
+    if (move === "push-in" || !subject) {
+      // A slow push-in: the move a storyboard with no camera note gets.
+      const distance = view.distance * (1 - 0.1 * smoothstep((frame - 1) / Math.max(1, frames - 1)));
+      return { at: [cx, cy - distance, eye], look_at: aim };
     }
-  }
+    // follow: a Steadicam alongside the subject, a few frames behind it, so it leads a little when it sets off.
+    const [x, y] = positionAt(subject.keys, move === "follow" ? Math.max(1, frame - lag) : frame);
+    if (move === "selfie") {
+      // Held out in front of the face, a little above it, looking back at the head.
+      const height = subject.size[2], face = facingAt(subject.keys, frame);
+      const ahead = [Math.sin(face), -Math.cos(face)];
+      return { at: [x + ahead[0] * SELFIE.arm, y + ahead[1] * SELFIE.arm, height * (0.87 + SELFIE.above)], look_at: [x, y, height * 0.87] };
+    }
+    // arc: half a quarter-turn around the subject, keeping it centred.
+    const angle = move === "arc" ? (-0.45 + 0.9 * smoothstep((frame - 1) / Math.max(1, frames - 1))) : 0;
+    return { at: [x + Math.sin(angle) * view.distance, y - Math.cos(angle) * view.distance, eye], look_at: [x, y, aim[2]] };
+  };
+  // A locked push-in needs only its two ends; anything moving or held is keyed every other frame.
+  const keyed = move === "push-in" && !feel ? [1, frames] : Array.from({ length: Math.ceil(frames / 2) + 1 }, (_, i) => Math.min(frames, 1 + i * 2)).filter((frame, i, all) => all.indexOf(frame) === i);
+  const keys = keyed.map((frame) => {
+    const path = base(frame), hand = cameraFeel(feel, (frame - 1) / fps, seed);
+    return { frame, at: path.at.map((value, i) => round(value + hand.at[i])), look_at: path.look_at.map((value, i) => round(value + hand.aim[i])), lens_mm: lens, ...(hand.roll ? { roll: round(hand.roll) } : {}) };
+  });
   return {
     schema: RENDER_SCHEMA,
     shot: shot.id,
@@ -203,7 +247,7 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
     pad_seconds: pad,
     seconds: Number(shot.seconds),
     standins,
-    camera: { source: "storyboard", move, lens_mm: view.lens, keys }
+    camera: { source: "storyboard", move, feel: feelName, lens_mm: lens, keys }
   };
 }
 

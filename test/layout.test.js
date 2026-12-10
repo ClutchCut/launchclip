@@ -120,7 +120,21 @@ test("a run crosses the set and a follow camera travels with the runner; an arc 
   assert.equal(spec.camera.move, "follow");
   const first = spec.camera.keys[0], last = spec.camera.keys.at(-1);
   assert.ok(last.at[0] - first.at[0] > 10, "the camera travels with the runner");
-  assert.equal(last.at[1] - last.look_at[1], first.at[1] - first.look_at[1], "at the same distance alongside");
+  assert.ok(Math.abs((last.at[1] - last.look_at[1]) - (first.at[1] - first.look_at[1])) < 0.2, "about the same distance alongside, give or take the Steadicam's sway");
+  assert.equal(spec.camera.feel, "steadicam");
+  assert.ok(spec.camera.keys.some((key) => key.roll), "a held camera rolls a little");
+  // Held, not shaken: no key jumps more than 3 cm on top of the run's own travel (3.2 m/s over 2 frames ≈ 21 cm).
+  for (let i = 1; i < spec.camera.keys.length; i += 1) assert.ok(Math.abs(spec.camera.keys[i].at[2] - spec.camera.keys[i - 1].at[2]) < 0.03);
+  // A selfie: wide lens, held out in front of the face, looking back at the head, handheld.
+  const selfie = shotRender({ ...shot, camera: { move: "selfie" } }, { set, bible: BIBLE, format: { fps: 30 } });
+  assert.equal(selfie.camera.lens_mm, 24);
+  assert.equal(selfie.camera.feel, "handheld");
+  const mid = selfie.camera.keys[Math.floor(selfie.camera.keys.length / 2)];
+  assert.ok(Math.hypot(mid.at[0] - mid.look_at[0], mid.at[1] - mid.look_at[1]) < 1, "within arm's length");
+  assert.ok(mid.at[0] > mid.look_at[0], "in front of the runner, who runs to screen right");
+  // A plain push-in is still two keys on a tripod.
+  const still = shotRender({ ...shot, actions: [], camera: undefined }, { set, bible: BIBLE, format: { fps: 30 } });
+  assert.equal(still.camera.keys.length, 2);
   const arc = shotRender({ ...shot, actions: [], camera: { move: "arc", subject: "foal" } }, { set, bible: BIBLE, format: { fps: 30 } });
   assert.ok(arc.camera.keys[0].at[0] < -1 && arc.camera.keys.at(-1).at[0] > 1, "the arc swings from left to right of the subject");
 });
