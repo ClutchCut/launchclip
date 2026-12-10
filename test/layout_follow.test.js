@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareFollow, estimateMove, plannedMove } from "../src/layout/follow.js";
-
-// A layout record with one camera key at each end, as src/layout/plan.js writes it.
-const record = (from, to, lens = 35) => ({ fps: 24, camera: { lens_mm: lens, keys: [{ frame: 1, at: from, look_at: [0, 0, 1] }, { frame: 73, at: to, look_at: [0, 0, 1] }] } });
-
-test("the planned move: a dolly in to 0.9 of the distance is an 11% push-in with no pan", () => {
-  const move = plannedMove(record([0, -4, 1], [0, -3.6, 1]), 0, 3);
-  assert.ok(Math.abs(Math.expm1(move.zoom) - 1 / 0.9 + 1) < 1e-9, move.zoom);
-  assert.ok(Math.abs(move.dx) < 1e-9 && Math.abs(move.dy) < 1e-9);
-});
+import { compareFollow, estimateMove } from "../src/layout/follow.js";
 
 // A textured grey frame (w × h), and the same scene seen by a camera pushed in by s and shifted by (tx, ty) px.
 function scene(w, h, s = 1, tx = 0, ty = 0) {
@@ -33,6 +24,9 @@ test("compareFollow passes a close match, fails a runaway push-in with a changed
   const planned = { zoom: Math.log(1.1), dx: 0, dy: 0 };
   assert.equal(compareFollow(planned, { zoom: Math.log(1.06), dx: 0, dy: 0, tracked: 1 }).ok, true);
   // The second paid test shot (2026-12-10): a planned 10% push measured as a 46% push.
+  // A travelling camera gets room in proportion to its travel: a follow that slides the scenery 70% of the frame passes at 55%.
+  assert.equal(compareFollow({ zoom: 0, dx: -0.7, dy: 0 }, { zoom: Math.log(1.1), dx: -0.55, dy: 0, tracked: 1 }).ok, true);
+  assert.equal(compareFollow({ zoom: 0, dx: -0.7, dy: 0 }, { zoom: 0, dx: 0, dy: 0, tracked: 1 }).ok, false);
   const runaway = compareFollow(planned, { zoom: Math.log(1.46), dx: 0.17, dy: 0.13, tracked: 1 });
   assert.equal(runaway.ok, false);
   assert.match(runaway.reason, /planned a push-in of about 10%, measured a push-in of about 46%/);

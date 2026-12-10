@@ -1,7 +1,7 @@
 // Does a generated clip follow its layout's camera? (docs/BLENDER_RFC.md §8)
-// The layout's camera is known exactly (its keys in layout/<shot>.layout.json),
-// so only the generated clip is measured: frames a few times a second, each
-// aligned to the one before by a search over scale and shift (estimateMove).
+// Both clips, the layout's and the generated one, are measured the same way:
+// frames a few times a second, each aligned to the one before by a search over
+// scale and shift (estimateMove), and the moves summed.
 // The camera track of src/render_motion_analysis.js is built for real footage;
 // on flat cartoon fills with a moving character it tracked under 10% of a
 // clip with an obvious push-in. Compared over the part of the clip the edit
@@ -9,53 +9,16 @@
 //   zoom: the total scale change, planned against measured, in log scale;
 //   shift: the content's total travel across the frame (a pan or tilt), as a share of the frame.
 //
-//   followCheck({file, brief}) → {ok, reason?, change?, measured?, expected?}
+//   followCheck({file, brief}) → {ok, reason?, change?, planned?, measured?}
+//   (planned: the layout clip measured as the generated clip is)
 //     the generator's clip check; a clip with no layout, or one the tracker
 //     cannot follow (too little texture), passes unmeasured.
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 // Tolerances: a 12% zoom difference and 12% of the frame of drift before a clip is retried.
 export const FOLLOW = Object.freeze({ fps: 6, shortSide: 96, maxZoomError: Math.log(1.12), maxShift: 0.12, minTracked: 0.5, maxStep: 0.12, border: 0.12, maxError: 40 });
-const SENSOR_MM = 36; // Blender's default sensor width; with fit "auto" it spans the frame's long side.
-
-const smoothstep = (u) => u * u * (3 - 2 * u);
-const sub = (a, b) => a.map((value, i) => value - b[i]);
-const length = (v) => Math.hypot(...v);
-
-/**
- * The layout camera at time t (seconds from the clip's first frame): its
- * distance to what it looks at, its lens, and its view direction (yaw, pitch).
- * Between keys Blender's two-key Bezier with flat handles is a smoothstep.
- */
-export function layoutCamera(record, t) {
-  const keys = record.camera.keys;
-  const frame = 1 + t * record.fps;
-  let i = keys.findIndex((key) => key.frame >= frame);
-  if (i <= 0) i = i === 0 ? 1 : keys.length - 1;
-  const a = keys[Math.max(0, i - 1)], b = keys[Math.min(keys.length - 1, i)];
-  const u = b.frame === a.frame ? 1 : smoothstep(Math.min(1, Math.max(0, (frame - a.frame) / (b.frame - a.frame))));
-  const mix = (x, y) => x.map((value, k) => value + (y[k] - value) * u);
-  const at = mix(a.at, b.at), aim = mix(a.look_at, b.look_at);
-  const view = sub(aim, at);
-  const lens = (a.lens_mm ?? record.camera.lens_mm) + ((b.lens_mm ?? record.camera.lens_mm) - (a.lens_mm ?? record.camera.lens_mm)) * u;
-  return { distance: length(view), lens, yaw: Math.atan2(view[0], view[1]), pitch: Math.atan2(view[2], Math.hypot(view[0], view[1])) };
-}
-
-/** The planned move between two times: zoom (log scale) and the content's shift as a share of width and height. */
-export function plannedMove(record, from, to, { width = 16, height = 9 } = {}) {
-  const a = layoutCamera(record, from), b = layoutCamera(record, to);
-  const zoom = Math.log((b.lens / a.lens) * (a.distance / b.distance));
-  // Field of view across the long side; the short side's follows from the aspect.
-  const long = Math.max(width, height);
-  const fovW = 2 * Math.atan((SENSOR_MM / 2) / a.lens * (width / long));
-  const fovH = 2 * Math.atan((SENSOR_MM / 2) / a.lens * (height / long));
-  // Turning right moves the content left; tilting up moves it down.
-  return { zoom, dx: -(b.yaw - a.yaw) / fovW, dy: (b.pitch - a.pitch) / fovH };
-}
-
 // Mean absolute difference between frame a and frame b mapped back by scale s and shift (tx, ty) px about the centre,
 // over the frame less its border; Infinity when too little of it overlaps.
 function alignError(a, b, w, h, s, tx, ty, step = 1) {
@@ -143,7 +106,11 @@ export function compareFollow(planned, measured) {
   if (measured.tracked < FOLLOW.minTracked) return { ok: true, unmeasured: true, reason: `the camera could not be tracked in ${Math.round((1 - measured.tracked) * 100)}% of the clip; not checked` };
   const zoomError = Math.abs(measured.zoom - planned.zoom);
   const shiftError = Math.max(Math.abs(measured.dx - planned.dx), Math.abs(measured.dy - planned.dy));
-  if (zoomError <= FOLLOW.maxZoomError && shiftError <= FOLLOW.maxShift) return { ok: true };
+  // A travelling camera slides the scenery a frame's width or more; a quarter of its travel is allowed, as the model's scenery sits at other depths.
+  const travel = Math.hypot(planned.dx, planned.dy);
+  const allowed = Math.max(FOLLOW.maxShift, 0.25 * travel);
+  // Parallax reads as zoom while the camera travels (near ground slides faster than far trees), so the zoom allowance grows with the travel too.
+  if (zoomError <= FOLLOW.maxZoomError + 0.2 * travel && shiftError <= allowed) return { ok: true };
   return {
     ok: false,
     reason: `the camera does not follow the layout: planned ${describe(planned)}, measured ${describe(measured)}`,
@@ -154,10 +121,11 @@ export function compareFollow(planned, measured) {
 /** The generator's clip check for a brief with a layout reference. */
 export async function followCheck({ file, brief }, { run = exec } = {}) {
   if (!brief?.reference?.video || !brief.video) return { ok: true };
-  const record = JSON.parse(await readFile(brief.reference.video.replace(/\.mp4$/, ".layout.json"), "utf8"));
   const from = brief.video.pad_seconds ?? 0, to = from + brief.video.seconds;
   const measured = await measureClipCamera(file, { from, to, run });
-  const planned = plannedMove(record, from, to, { width: measured.width, height: measured.height });
+  // The layout clip measured the same way: the frame alignment's errors (parallax read as zoom, a push read short) fall on both sides alike.
+  // plannedMove from the camera keys agreed on push-ins but missed travelling moves by a quarter or more (2026-12-10).
+  const planned = measuredMove(await measureClipCamera(brief.reference.video, { from, to, run }));
   const got = measuredMove(measured);
   return { ...compareFollow(planned, got), planned, measured: got };
 }
