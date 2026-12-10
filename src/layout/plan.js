@@ -40,7 +40,9 @@ export function starterSet(bible) {
       ]
     : [
         { id: "ground", shape: "plane", at: [0, 0, 0], size: [60, 60, 1], colour: "#6f7d5c" },
-        { id: "backdrop", shape: "box", at: [0, 18, 2], size: [60, 0.5, 4], colour: "#56634a" }
+        { id: "backdrop", shape: "box", at: [0, 18, 2], size: [60, 0.5, 4], colour: "#56634a" },
+        // Trees in two staggered rows behind the action, so a camera that travels (a follow, an arc) has scenery to slide past.
+        ...Array.from({ length: 13 }, (_, i) => ({ id: `tree-${i + 1}`, shape: "cylinder", at: [-24 + i * 4, i % 2 ? 9 : 6.5, 1.3], size: [0.5, 0.5, 2.6], colour: i % 2 ? "#4f6b3f" : "#5d7a48" }))
       ];
   // The props the story turns on (bible freeze --props), as grey blocks in a row behind the cast.
   const props = (Array.isArray(bible?.world?.props) ? bible.world.props : []).map((entry) => (typeof entry === "string" ? entry : entry?.id)).filter(Boolean);
@@ -87,6 +89,20 @@ export function renderSize(format) {
 
 // Rotation about Z that turns a stand-in's face (local -Y) toward (dx, dy).
 const facing = (dx, dy) => (dx || dy ? round(Math.atan2(dx, -dy)) : 0);
+// A run's pace in metres a second: a small cartoon character at a gallop.
+export const RUN_SPEED = 3.2;
+// Camera moves a shot's camera.move may name; push-in is the default.
+export const CAMERA_MOVES = ["push-in", "follow", "arc"];
+const smoothstep = (u) => u * u * (3 - 2 * u);
+
+/** A stand-in's [x, y] at a frame, eased between its keys as Blender's two-key Bezier eases them. */
+export function positionAt(keys, frame) {
+  const next = keys.findIndex((key) => key.frame >= frame);
+  if (next <= 0) return [...(next === 0 ? keys[0] : keys.at(-1)).at];
+  const a = keys[next - 1], b = keys[next];
+  const u = smoothstep((frame - a.frame) / (b.frame - a.frame));
+  return [a.at[0] + (b.at[0] - a.at[0]) * u, a.at[1] + (b.at[1] - a.at[1]) * u];
+}
 
 /**
  * One shot (src/story_shots.js shotList) → the render spec for layout.py.
@@ -131,7 +147,15 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
       const [from, to] = lineTime(action);
       const target = who.find((other) => other !== id && String(action.target ?? "").toLowerCase().includes(other));
       const last = keys.at(-1);
-      if (action.verb === "walk-to") {
+      if (action.verb === "run-to") {
+        // A run crosses the set: toward the one named, else to screen right, as far as its time at RUN_SPEED.
+        const toward = target ? home.get(target) : [last.at[0] + 1, last.at[1]];
+        const dx = toward[0] - last.at[0], dy = toward[1] - last.at[1], length = Math.hypot(dx, dy) || 1;
+        const reach = RUN_SPEED * Math.max(0.5, to - from);
+        const end = [round(last.at[0] + (dx / length) * reach), round(last.at[1] + (dy / length) * reach)];
+        const turn = facing(end[0] - last.at[0], end[1] - last.at[1]);
+        keys.push({ frame: frameAt(from), at: last.at, facing: turn }, { frame: frameAt(to), at: end, facing: turn });
+      } else if (action.verb === "walk-to") {
         const goal = target ? home.get(target) : [last.at[0] * 0.5, last.at[1] - 1.2];
         const end = [round(last.at[0] + (goal[0] - last.at[0]) * 0.7), round(last.at[1] + (goal[1] - last.at[1]) * 0.7)];
         const turn = facing(end[0] - last.at[0], end[1] - last.at[1]);
@@ -150,8 +174,25 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
   // Aim at chest height of the tallest in frame, so a large character keeps its head in a medium shot.
   const tallest = Math.max(1, ...standins.map((item) => item.size[2]));
   const aim = [round(cx), round(cy), round(tallest * 0.62)];
-  // A slow push-in: the move a storyboard with no camera note gets.
-  const at = (distance) => [round(cx), round(cy - distance), round(Math.max(EYE, tallest * 0.85))];
+  const eye = round(Math.max(EYE, tallest * 0.85));
+  const move = CAMERA_MOVES.includes(shot.camera?.move) ? shot.camera.move : "push-in";
+  const subject = standins.find((item) => item.id === shot.camera?.subject) ?? standins.find((item) => item.keys.length > 1) ?? standins[0];
+  let keys;
+  if (move === "push-in" || !subject) {
+    // A slow push-in: the move a storyboard with no camera note gets.
+    const at = (distance) => [round(cx), round(cy - distance), eye];
+    keys = [{ frame: 1, at: at(view.distance), look_at: aim, lens_mm: view.lens }, { frame: frames, at: at(view.distance * 0.9), look_at: aim, lens_mm: view.lens }];
+  } else {
+    // follow: a Steadicam alongside the subject, a few frames behind it, so it leads a little when it sets off.
+    // arc: half a quarter-turn around the subject, keeping it centred.
+    const lag = Math.round(fps * 0.15), step = 2;
+    keys = [];
+    for (let frame = 1; frame <= frames; frame = frame >= frames ? frames + 1 : Math.min(frames, frame + step)) {
+      const [x, y] = positionAt(subject.keys, move === "follow" ? Math.max(1, frame - lag) : frame);
+      const angle = move === "arc" ? (-0.45 + 0.9 * smoothstep((frame - 1) / Math.max(1, frames - 1))) : 0;
+      keys.push({ frame, at: [round(x + Math.sin(angle) * view.distance), round(y - Math.cos(angle) * view.distance), eye], look_at: [round(x), round(y), aim[2]], lens_mm: view.lens });
+    }
+  }
   return {
     schema: RENDER_SCHEMA,
     shot: shot.id,
@@ -162,10 +203,7 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
     pad_seconds: pad,
     seconds: Number(shot.seconds),
     standins,
-    camera: { source: "storyboard", lens_mm: view.lens, keys: [
-      { frame: 1, at: at(view.distance), look_at: aim, lens_mm: view.lens },
-      { frame: frames, at: at(view.distance * 0.9), look_at: aim, lens_mm: view.lens }
-    ] }
+    camera: { source: "storyboard", move, lens_mm: view.lens, keys }
   };
 }
 

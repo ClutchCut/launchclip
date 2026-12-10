@@ -22,7 +22,8 @@ const shot = (extra) => ({ id: "s1", start: 10, end: 13, seconds: 3, who: ["foal
 test("starter sets: ground outside, walls inside, the bible's props as blocks; setErrors names bad blocks", () => {
   const park = starterSet(BIBLE);
   assert.equal(park.place, "park");
-  assert.deepEqual(park.blocks.map((block) => block.id), ["ground", "backdrop", "starting-gate"]);
+  assert.deepEqual(park.blocks.map((block) => block.id).filter((id) => !id.startsWith("tree-")), ["ground", "backdrop", "starting-gate"]);
+  assert.equal(park.blocks.filter((block) => block.id.startsWith("tree-")).length, 13, "scenery for a travelling camera");
   assert.deepEqual(setErrors(park), []);
   const office = starterSet({ world: { kind: "office" } });
   assert.ok(office.blocks.some((block) => block.id === "back-wall"));
@@ -108,4 +109,18 @@ test("storyBrief with a layout: its first frame, a reference half that keys the 
   const plain = storyBrief(speaking, { bible, project: dir });
   assert.equal(plain.reference, undefined);
   assert.notEqual(plain.brief_hash, brief.brief_hash);
+});
+
+test("a run crosses the set and a follow camera travels with the runner; an arc turns around it", () => {
+  const set = starterSet(BIBLE);
+  const shot = { id: "run", start: 0, end: 4, seconds: 4, who: ["foal"], framing: "wide", actions: [{ verb: "run-to", who: "foal" }], camera: { move: "follow" } };
+  const spec = shotRender(shot, { set, bible: BIBLE, format: { fps: 30 } });
+  const runner = spec.standins[0].keys;
+  assert.ok(runner.at(-1).at[0] - runner[0].at[0] > 10, "a 4 s run covers more than 10 m");
+  assert.equal(spec.camera.move, "follow");
+  const first = spec.camera.keys[0], last = spec.camera.keys.at(-1);
+  assert.ok(last.at[0] - first.at[0] > 10, "the camera travels with the runner");
+  assert.equal(last.at[1] - last.look_at[1], first.at[1] - first.look_at[1], "at the same distance alongside");
+  const arc = shotRender({ ...shot, actions: [], camera: { move: "arc", subject: "foal" } }, { set, bible: BIBLE, format: { fps: 30 } });
+  assert.ok(arc.camera.keys[0].at[0] < -1 && arc.camera.keys.at(-1).at[0] > 1, "the arc swings from left to right of the subject");
 });
