@@ -568,10 +568,22 @@ export async function voicePlacement(takeFile, voiceFile, words = []) {
     pieces.push({ from: found.from / 100, to: found.to / 100, lag: found.best.lag / 100 });
   }
   if (!pieces.length) return [{ from: 0, to: seconds, lag: whole.lag / 100 }];
-  // Pieces cover the whole file: the gaps between them (breaths, room tone) go with the piece before.
-  pieces[0].from = 0;
-  for (let i = 0; i < pieces.length - 1; i++) pieces[i].to = pieces[i + 1].from;
-  pieces.at(-1).to = seconds;
+  // Lags within 40 ms of each other look the same on the lips: one piece, so no cut where none is needed.
+  const merged = [pieces[0]];
+  for (const piece of pieces.slice(1)) {
+    if (Math.abs(piece.lag - merged.at(-1).lag) <= 0.04) merged.at(-1).to = piece.to;
+    else merged.push(piece);
+  }
+  // Pieces cover the whole file, cut at the quietest 10 ms between them: a cut inside a sound is heard as a break.
+  merged[0].from = 0;
+  for (let i = 0; i < merged.length - 1; i++) {
+    const a = Math.round(Math.min(merged[i].to, merged[i + 1].from) * 100) - 3, b = Math.round(Math.max(merged[i].to, merged[i + 1].from) * 100) + 3;
+    let quiet = a;
+    for (let k = Math.max(0, a); k <= Math.min(voice.length - 1, b); k++) if (voice[k] < voice[quiet] || quiet < 0) quiet = k;
+    merged[i].to = merged[i + 1].from = quiet / 100;
+  }
+  merged.at(-1).to = seconds;
+  pieces.splice(0, pieces.length, ...merged);
   return pieces.map((piece) => ({ from: round3(piece.from), to: round3(piece.to), lag: round3(piece.lag) }));
 }
 
@@ -670,7 +682,7 @@ async function concatSegments(segments, out) {
       const pieces = segment.pieces ?? [{ from: 0, to: length, lag: 0 }];
       const split = pieces.length > 1 ? `asplit=${pieces.length}${pieces.map((_, k) => `[s${i}_${k}]`).join("")}` : `anull[s${i}_0]`;
       filters.push(`[${sound}:a]aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,${split}`);
-      pieces.forEach((piece, k) => filters.push(`[s${i}_${k}]atrim=start=${piece.from}:end=${piece.to},asetpts=PTS-STARTPTS,adelay=${Math.round((piece.from + piece.lag) * 1000)}[p${i}_${k}]`));
+      pieces.forEach((piece, k) => filters.push(`[s${i}_${k}]atrim=start=${piece.from}:end=${piece.to},asetpts=PTS-STARTPTS${pieces.length > 1 ? `,afade=t=in:d=0.006,afade=t=out:st=${round3(Math.max(0, piece.to - piece.from - 0.006))}:d=0.006` : ""},adelay=${Math.round((piece.from + piece.lag) * 1000)}[p${i}_${k}]`));
       const joined = pieces.length > 1 ? `${pieces.map((_, k) => `[p${i}_${k}]`).join("")}amix=inputs=${pieces.length}:normalize=0:duration=longest,` : `[p${i}_0]`;
       filters.push(`${joined}${pieces.length > 1 ? "" : "anull,"}loudnorm=I=-16:TP=-1.5:LRA=7,aresample=${OUTPUT.sampleRate},aformat=channel_layouts=mono,atrim=end=${length},asetpts=PTS-STARTPTS,apad=whole_dur=${length}[a${i}]`);
     }

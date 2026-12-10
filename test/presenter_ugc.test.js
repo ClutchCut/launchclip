@@ -180,6 +180,8 @@ test("voicePlacement follows a take the model slowed part way through: each half
   assert.ok(Math.abs(at("nobody") - 0.1) <= 0.03, `before the pause ${at("nobody")}`);
   assert.ok(Math.abs(at("mute") - 0.4) <= 0.03, `after the pause ${at("mute")}`);
   assert.equal(pieces[0].from, 0);
+  assert.equal(pieces.length, 2, "one cut, where the pause is: lags within 40 ms stay one piece");
+  assert.ok(pieces[0].to > 1.95 && pieces[0].to < 2.05, `cut in the quiet between "this" and "but" (${pieces[0].to})`);
 });
 
 test("join --voice-isolation: the clean voice is isolated once (short lines padded to the 4.6 s minimum) and kept for the next join", MEDIA, async (t) => {
