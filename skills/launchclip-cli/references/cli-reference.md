@@ -1664,7 +1664,7 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `presenter make`: Make the presenter recording: the persona's voice for each take (lipsync and reference routes; the reference route also makes each take's phone-camera clip, as presenter layout does, and sends it with the sheet, the portrait and the voice to a reference-to-video model such as alibaba/wan-3.0-prime/reference-to-video, whose quote counts the clip's seconds too), one quote for every take (a terminal asks; headless needs --budget, or --max-generations when the model has no price), then each take on the --model fal endpoint from the persona's keyframe (or its identity image), checked and retried up to three times, then joined into presenter/recording.mp4 (1080×1920) with presenter/words.json and PRESENTER.json (the takes, checks, spend, source.generated and the upload label). Takes already made for the same plan are reused. --align hands the recording to launchclip align. Keys come from the environment only (FAL_KEY, ELEVENLABS_API_KEY).
 
   ```text
-  launchclip presenter make <workspace> --script <file|"text"> --persona <persona.json> --model <fal endpoint> [--route lipsync|native|reference] [--camera <mode>] [--set <id>[,<id>…]] [--voice fal|elevenlabs|kokoro] [--draft-model <fal endpoint>] [--tier draft|final] [--budget <n>usd] [--budget-daily <n>usd] [--max-generations <n>] [--judge fal[:<model>]|<provider:model>] [--transcriber fal|whisper|none] [--align] [--json] # voice, takes, checks and retries, then presenter/recording.mp4 and words.json (PAID); exits 1 when a take never passes
+  launchclip presenter make <workspace> --script <file|"text"> --persona <persona.json> --model <fal endpoint> [--route lipsync|native|reference] [--camera <mode>] [--set <id>[,<id>…]] [--voice fal|elevenlabs|kokoro] [--draft-model <fal endpoint>] [--tier draft|final] [--budget <n>usd] [--budget-daily <n>usd] [--max-generations <n>] [--judge fal[:<model>]|<provider:model>] [--transcriber fal|whisper|none] [--voice-isolation elevenlabs|none] [--align] [--json] # voice, takes, checks and retries, then presenter/recording.mp4 and words.json, the clean voice laid on phrase by phrase where the lips say it and each take levelled (PAID); exits 1 when a take never passes
   ```
 
 - `presenter record`: The skill path: copy a take the agent made with its own tool into the workspace, run the same checks presenter make runs (shape, sound, length, and words when whisper is installed) and log it in qa/generation-log.jsonl; exits 1 when it is rejected. Three attempts per take and tool.
@@ -1676,7 +1676,7 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 - `presenter join`: Join every take accepted for the current plan into presenter/recording.mp4 (1080×1920, 30 fps) and presenter/words.json, trimmed to the speech; lipsync takes keep the clean voice file as their sound.
 
   ```text
-  launchclip presenter join <workspace> [--json]     # accepted takes → presenter/recording.mp4 and words.json
+  launchclip presenter join <workspace> [--voice-isolation elevenlabs|none] [--json] # accepted takes → presenter/recording.mp4 and words.json; --voice-isolation elevenlabs takes a roomy TTS voice's room out (paid, cached)
   ```
 
 - `presenter captions`: Burn captions into presenter/recording.mp4 from its word timings, the way a creator's own phone edit looks: a few words at a time, bold white with a dark outline, the spoken word highlighted (clean), in upper case (bold) or without a highlight (plain), in the lower third above the platform's own buttons. Writes presenter/captioned.mp4 and presenter/captions.ass.
@@ -2291,6 +2291,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
 
   ```text
   launchclip evidence scene <id>.evidence.json [--src assets/evidence/<id>.mp4] [--frame glass|none]
+  ```
+
+- `demo phone`: An app recording (portrait, any size) inside a modern phone: rim, bezel, island, buttons and a status bar, tilted a little and floating in sub-pixel steps, over a blurred background video or a plain colour. 1080×1920, 30 fps, silent: a cutaway for a talking-head ad that shows the whole screen. The screen sits in the top 82% of the frame, so captions go below it.
+
+  ```text
+  launchclip demo phone <clip> [--out <file>] [--from 0] [--duration <s>] [--speed 1] [--background <video>|#rrggbb] [--tilt 0.026] [--float 8] [--time 9:41]
   ```
 
 - `demo scene`: Print product-demo scene params for an approved flow (its action log turned into scene-relative actions, callouts and the clip window).

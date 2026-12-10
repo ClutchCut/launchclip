@@ -68,6 +68,25 @@ Steps are `goto`, `click`, `type`, `wait-for`, `assert-visible`, `upload` and `p
 
 An `upload` step puts a real file into the app: `{"type": "upload", "text": "Add a cover image", "file": "sample-files/cover.png"}`. It moves the cursor to the control and clicks it, so the click shows in the video, then answers the file chooser with `file`. The file path is relative to the plan file and must stay inside its folder (symlinks are followed when that's checked). The `selector` can also point straight at an `input[type=file]`: when the input is hidden, the recorder clicks its visible `<label>`, or sets the file without a click when nothing on screen opens it. Keep sample files made up and small, such as a stock photo or a one-page PDF.
 
+## A phone app
+
+A plan's viewport can be a phone: `"viewport": {"width": 390, "height": 844,
+"deviceScaleFactor": 3, "touch": true}` records 1170×2532. `touch` makes the
+page a phone (`isMobile`, `hasTouch`) and shows a soft dot where each tap lands
+instead of the mouse arrow. Width and height times the scale stay within
+3840 px.
+
+`launchclip demo phone <clip>` puts a recording inside a modern phone (rim,
+bezel, island, buttons, a status bar), tilted a little and floating, over a
+blurred background video or a colour: a 1080×1920 cutaway that shows the
+whole screen, for a talking-head ad. The screen fills the top 82% of the
+frame, so captions go below it.
+
+```bash
+launchclip demo phone assets/demo/score.mp4 --from 1 --duration 4 --speed 1.3 \
+  --background takes/reaction.mp4 --out cutaways/score.mp4
+```
+
 ## Apps with no seed data or SSO sign-in
 
 Some apps can't be seeded locally: their data comes from an outside API, or the interesting state (a full inbox, orders waiting to ship) doesn't exist right now. And apps that sign in through SSO (WorkOS, Auth0, Okta…) have no password field for autopilot to fill. Give the plan two things instead, kept in a `demo/` folder in your repo:

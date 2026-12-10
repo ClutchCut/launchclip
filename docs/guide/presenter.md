@@ -81,9 +81,30 @@ portrait; without it, fill them in.
 3. The clip (Video 1), the sheet (Image 1), the portrait (Image 2) and the
    voice (Audio 1) go to a reference-to-video model. The prompt says Video 1
    is the camera only.
-4. The take is checked like any other. The clean voice is then laid back on,
-   delayed by however late the model's own copy of the line runs (about
-   70 ms in phase 0), so it meets the lips.
+4. The take is checked like any other. The clean voice is then laid back on
+   where the lips say it. The model returns its own copy of the line, late
+   (0.1 to 0.6 s) and sometimes slowed or paused part way through, so the
+   voice is placed phrase by phrase (split at its pauses), and a phrase whose
+   two halves sit at different lags is placed word by word. Each take is
+   levelled to the same loudness (-16 LUFS), so no line jumps out.
+
+Some cloned voices carry the room they were recorded in, which sounds wrong
+in a car or outdoors. `--voice-isolation elevenlabs` (on `presenter make` and
+`presenter join`, paid, needs `ELEVENLABS_API_KEY`) takes it out of the clean
+voice before it is laid on. A line under 4.6 s, ElevenLabs' minimum, is padded
+with silence and trimmed back. The result is kept in
+`presenter/audio/<take>.dry.wav` and used again until the voice changes.
+
+An inline set (an object instead of a set id in `persona.set`) may name its
+`camera` too, as the built-in sets do, and `keyframes` key on its `id`:
+
+```json
+"set": [{ "id": "ute-dash", "scene": "the cab of a dusty ute", "framing": "chest up, phone on the dash", "light": "afternoon sun through the windscreen", "camera": "propped" }],
+"keyframes": { "ute-dash": "keyframes/ute-dash.jpg" }
+```
+
+The words check hears a compound either way: "blacktype" and "black type" are
+the same speech, so a take is not failed for how the transcriber spelt it.
 
 How the phone is held comes from the set (`car-yap` propped on the dashboard,
 `desk-setup` on a tripod, `walk-and-talk` walking, the rest in the hand) or
