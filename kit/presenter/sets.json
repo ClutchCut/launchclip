@@ -1,62 +1,70 @@
 {
   "schema": "launchclip.presenter-sets.v1",
-  "note": "Set presets for a generated presenter (docs/GENERATED_PRESENTER_RFC.md §6.2). Each fills the prompt's SET framing and light. A persona may name its own set inline instead of one of these.",
+  "note": "Set presets for a generated presenter (docs/GENERATED_PRESENTER_RFC.md \u00a76.2). Each fills the prompt's SET framing and light. A persona may name its own set inline instead of one of these. camera is how the phone is held on the reference route (src/presenter/rig.js); --camera overrides it.",
   "sets": [
     {
       "id": "armchair-night",
       "title": "Armchair at night",
       "scene": "They sit casually in a textured beige armchair with one knee raised toward the chest. Floor-to-ceiling grey curtains and dark wooden wall panels behind. The room is cosy, intimate and slightly dim.",
       "framing": "medium-wide seated framing showing the head, upper body, hands and raised knee",
-      "light": "Warm amber LED lighting from the side."
+      "light": "Warm amber LED lighting from the side.",
+      "camera": "selfie-handheld"
     },
     {
       "id": "car-yap",
       "title": "Parked car",
       "scene": "They sit in the driver's seat of a parked car, seatbelt on, one hand resting on the steering wheel. The car interior is ordinary and lived-in.",
       "framing": "medium close-up from a phone propped on the dashboard, head and shoulders",
-      "light": "Soft daylight through the windscreen with gentle shadows."
+      "light": "Soft daylight through the windscreen with gentle shadows.",
+      "camera": "propped"
     },
     {
       "id": "kitchen-counter",
       "title": "Kitchen counter",
       "scene": "They lean on a kitchen counter at home, a mug beside them, an ordinary lived-in kitchen behind.",
       "framing": "medium shot, waist up",
-      "light": "Morning window light from one side."
+      "light": "Morning window light from one side.",
+      "camera": "selfie-handheld"
     },
     {
       "id": "bed-sitting",
       "title": "Sitting on the bed",
       "scene": "They sit cross-legged on an unmade bed with pillows behind them, a plain bedroom wall in the background.",
       "framing": "medium-wide framing, head to knees",
-      "light": "A warm bedside lamp; the rest of the room is dim."
+      "light": "A warm bedside lamp; the rest of the room is dim.",
+      "camera": "selfie-handheld"
     },
     {
       "id": "desk-setup",
       "title": "Home desk",
       "scene": "They sit at a home desk with a monitor glowing behind them, a plant and a few everyday objects on the desk.",
       "framing": "medium shot, chest up",
-      "light": "Cool monitor light mixed with a warm desk lamp."
+      "light": "Cool monitor light mixed with a warm desk lamp.",
+      "camera": "tripod"
     },
     {
       "id": "walk-and-talk",
       "title": "Walk and talk",
       "scene": "They walk slowly along a quiet residential street, holding the phone out at arm's length.",
       "framing": "selfie at arm's length, head and shoulders, with a gentle walking bob",
-      "light": "Late-afternoon sun with a soft backlight."
+      "light": "Late-afternoon sun with a soft backlight.",
+      "camera": "selfie-walking"
     },
     {
       "id": "getting-ready",
       "title": "Getting ready",
       "scene": "They stand at a bathroom counter getting ready, everyday toiletries on the counter, tiled wall behind. The mirror is behind the phone, out of frame.",
       "framing": "medium close-up, head and shoulders, phone propped on the counter",
-      "light": "Bright, even vanity light from above the mirror."
+      "light": "Bright, even vanity light from above the mirror.",
+      "camera": "propped"
     },
     {
       "id": "couch-casual",
       "title": "On the couch",
       "scene": "They sit sideways on a living-room couch with a throw blanket, one arm on the backrest, a lamp and shelves behind.",
       "framing": "medium shot, head to waist",
-      "light": "Soft evening lamp light with a warm tone."
+      "light": "Soft evening lamp light with a warm tone.",
+      "camera": "selfie-handheld"
     }
   ]
 }

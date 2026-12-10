@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Generated presenter: real-looking personas and the reference route
+
+- **`presenter persona make`.** It makes a persona that looks like a real
+  person: an iPhone selfie portrait with one or two marks and one accessory,
+  plain clothes and a lived-in room. Details you don't give are seeded by the
+  persona's id. It makes portrait candidates (with `--judge fal`, the least
+  AI-looking is kept) and a six-view character sheet, checked for the same
+  person and no skin smoothing. `presenter persona import-kit` turns ready
+  characters into personas.
+- **Personas carry `portrait`, `sheet`, `marks` and `accessory`.** The marks
+  and accessory go into every route's prompt. A persona without them keeps
+  its prompts and its takes.
+- **`--route reference`.** The voice comes first. Each take's start frame is
+  then moved by a simulated phone camera into a reference clip. The clip, the
+  sheet, the portrait and the voice go to a reference-to-video model
+  (`alibaba/wan-3.0-prime/reference-to-video`), and the clean voice is laid
+  back on at the model's measured lag. Sets name how the phone is held:
+  `selfie-handheld`, `selfie-walking`, `propped`, `tripod` or
+  `held-by-friend`. `--camera` picks one, and `presenter layout` makes the
+  clips on the skill path.
+- `presenter record` takes `--judge`.
+
 ### Generated presenter: scenes and a fal voice
 
 - **Several scenes in one video.** `presenter plan|make --set

@@ -89,7 +89,7 @@ export function checkTake({ take, route, media, audioSeconds = null, transcript 
   const add = (id, status, detail) => checks.push({ id, status, detail });
   if (aspect === "9:16") add("shape", media.height > media.width ? "pass" : "fail", `${media.width}×${media.height}`);
   add("audio", media.audio ? "pass" : "fail", media.audio ? "has a sound track" : "no sound track: the take has no speech");
-  if (route === "lipsync") {
+  if (route === "lipsync" || route === "reference") {
     if (audioSeconds == null) add("length", "not-checked", "no audio length given");
     else add("length", media.duration + tolerance >= audioSeconds ? "pass" : "fail", `clip ${media.duration} s for ${round(audioSeconds)} s of audio`);
   } else if (transcript?.length) {
