@@ -220,7 +220,8 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const { voice: chosenVoice, renderer, quality, script: scriptOptions } = validateMakeOptions(options);
   // --persona: the script is sized in the voice that will say it (and Kokoro's onnxruntime never loads beside the subject probe's).
   const personaVoice = options.persona ? await presenterVoice(options) : null;
-  if (personaVoice) options = { ...options, voiceId: personaVoice.voice_id ?? undefined };
+  // The concept tournament picks visual concepts; a talking head says one plain idea (--concepts on brings it back).
+  if (personaVoice) options = { ...options, voiceId: personaVoice.voice_id ?? undefined, concepts: options.concepts ?? "off" };
   const voiceProvider = personaVoice?.provider ?? chosenVoice;
   const speed = makeSpeed(options.speed);
   // A draft and its refine end at the plan-only stop (--stop-after storyboard): the project is left playable, and nothing is rendered.
@@ -3141,9 +3142,13 @@ function rulesText(ctx) {
   return [rules, ctx.taste && `What this person changed in past scripts (write it their way the first time):\n${ctx.taste}`, ctx.reference && `Reference (the rules above and the brief win over it):\n${referenceRules(ctx.reference, { sameStyle: sameStyleAsReference(ctx) })}`].filter(Boolean).join("\n\n").slice(0, 8000) || null;
 }
 
+// --persona: one person says every word to their phone, so the script is speech, not narration over pictures.
+const PRESENTER_NOTE = "Spoken to camera: one person films themselves on their phone and says every word of the script, in the first person, casually, as they would tell a friend. Write only what they say: no numbered steps read aloud, no scene or picture references, no sentence fragments that only make sense over visuals. They are not a customer giving a testimonial and make no claim of having used the product for years or of a profession.";
+
 async function notesText(ctx) {
   const notes = [];
   for (const entry of ctx.inventory?.entries ?? []) if (entry.kind === "notes" && entry.text) notes.push(entry.text.trim());
+  if (ctx.options.persona) notes.push(PRESENTER_NOTE);
   return notes;
 }
 
