@@ -127,7 +127,7 @@ export async function buildLayout(project, { shot: only = null, force = false, e
     if (voice) await sliceVoice(run, voice, Number(entry.start) - spec.pad_seconds, spec.frames / spec.fps, path.join(root, files.voice));
     const record = {
       schema: "launchclip.layout.v1", shot: entry.id, set: set.place, seconds: spec.seconds, pad_seconds: spec.pad_seconds, fps: spec.fps,
-      camera: spec.camera, standins: spec.standins.map(({ id, name, colour }) => ({ id, name, colour })), files, spec_hash, layout_hash, blender: blender.version
+      camera: spec.camera, standins: spec.standins.map(({ id, name, colour, figure }) => ({ id, name, colour, ...(figure ? { figure } : {}) })), files, spec_hash, layout_hash, blender: blender.version
     };
     await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
     done.push(record);

@@ -237,10 +237,11 @@ function referenceHalf(shot, blocked, { entry, sheets, bible }) {
   const speakers = [...new Set((shot.lines ?? []).filter((line) => line.on_screen && line.speaker).map((line) => line.speaker))];
   const offscreen = [...new Set((shot.lines ?? []).filter((line) => !line.on_screen && line.speaker && line.speaker !== "narrator" && !speakers.includes(line.speaker)).map((line) => line.speaker))];
   const audio = speakers.length && blocked.files.voice ? { file: blocked.files.voice, tag: `${speakers.map(nameOf).join(" and ")}'s ${speakers.length > 1 ? "lines" : "line"}` } : null;
-  const key = blocked.standins.map((item) => `the ${COLOUR_NAMES[item.colour] ?? item.colour} block is ${item.name}`).join(", ");
+  // A figure stand-in is a rough model of the character in its own colours; an older layout has plain coloured blocks.
+  const key = blocked.standins.map((item) => (item.figure ? `the rough ${item.figure} figure ${blocked.standins.filter((other) => other.figure === item.figure).length > 1 ? `in ${item.name}'s colours ` : ""}is ${item.name}` : `the ${COLOUR_NAMES[item.colour] ?? item.colour} block is ${item.name}`)).join(", ");
   const prompt = [
     "Video 1 is the layout: follow its camera path, framing, staging and timing exactly. It is a rough block render, so take nothing of its look.",
-    key ? `In it ${key}; the small block on each head shows which way that character faces.` : null,
+    key ? `In it ${key}; ${blocked.standins.some((item) => item.figure) ? "each figure faces the way its head points, and its legs show its gait" : "the small block on each head shows which way that character faces"}.` : null,
     propWords(bible) ? `Its grey ${bible.world.props.length > 1 ? "blocks stand" : "block stands"} for ${propWords(bible)}: draw ${bible.world.props.length > 1 ? "them" : "it"} there, never a grey block.` : null,
     "Image 1 is the start frame.",
     ...images.map((image, i) => `Image ${i + 2} is ${image.tag}.`),

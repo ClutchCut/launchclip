@@ -39,10 +39,19 @@ export function starterSet(bible) {
         { id: "right-wall", shape: "box", at: [5, 0, 1.4], size: [0.15, 8, 2.8], colour: "#bdb6aa" }
       ]
     : [
-        { id: "ground", shape: "plane", at: [0, 0, 0], size: [60, 60, 1], colour: "#6f7d5c" },
+        { id: "ground", shape: "plane", at: [0, 0, 0], size: [60, 60, 1], colour: "#7f9a5e" },
+        // A path along the marks, where the cast stands and runs.
+        { id: "path", shape: "plane", at: [0, 0, 0.01], size: [60, 2.2, 1], colour: "#c9b48a" },
         { id: "backdrop", shape: "box", at: [0, 18, 2], size: [60, 0.5, 4], colour: "#56634a" },
-        // Trees in two staggered rows behind the action, so a camera that travels (a follow, an arc) has scenery to slide past.
-        ...Array.from({ length: 13 }, (_, i) => ({ id: `tree-${i + 1}`, shape: "cylinder", at: [-24 + i * 4, i % 2 ? 9 : 6.5, 1.3], size: [0.5, 0.5, 2.6], colour: i % 2 ? "#4f6b3f" : "#5d7a48" }))
+        // Trees, trunk and round crown, in two staggered rows behind the action, so a camera that travels (a follow, an arc)
+        // has scenery to slide past, and a model that keeps the shapes draws trees, not poles (2026-12-10).
+        ...Array.from({ length: 13 }, (_, i) => {
+          const at = [-24 + i * 4, i % 2 ? 9 : 6.5];
+          return [
+            { id: `tree-${i + 1}`, shape: "cylinder", at: [...at, 0.8], size: [0.35, 0.35, 1.6], colour: "#6b4e32" },
+            { id: `tree-${i + 1}-crown`, shape: "sphere", at: [...at, 2.3], size: [2, 2, 1.8], colour: i % 2 ? "#4f7a3a" : "#5f8b45" }
+          ];
+        }).flat()
       ];
   // The props the story turns on (bible freeze --props), as grey blocks in a row behind the cast.
   const props = (Array.isArray(bible?.world?.props) ? bible.world.props : []).map((entry) => (typeof entry === "string" ? entry : entry?.id)).filter(Boolean);
@@ -70,6 +79,68 @@ export function setErrors(set) {
   }
   for (const [name, mark] of Object.entries(set?.marks ?? {})) if (!Array.isArray(mark) || mark.length !== 2 || !mark.every(Number.isFinite)) errors.push(`marks.${name} must be [x, y]`);
   return errors;
+}
+
+// The bible description's "Colours: coat #7d4325, mane and tail #efe4cf, …" → {label: hex}, labels lower case.
+function describedColours(entry) {
+  const text = String(entry?.description ?? "").match(/colou?rs?:([^.]*)/i)?.[1] ?? "";
+  return Object.fromEntries([...text.matchAll(/([a-z][a-z ()]*?)\s+(#[0-9a-f]{6}|#[0-9a-f]{3})\b/gi)].map(([, label, hex]) => [label.trim().toLowerCase(), hex]));
+}
+const EYE_COLOUR = "#1c1c1c";
+const pick = (colours, pattern, fallback) => Object.entries(colours).find(([label]) => pattern.test(label))?.[1] ?? fallback;
+
+/**
+ * A stand-in drawn as a rough figure of the character, in its own colours, so
+ * a model that keeps a layout's shapes (depth, a restyle) keeps the cast too:
+ * a block came back as a post or a camera (2026-12-10). Rig-local metres, the
+ * face toward -Y. Parts with swing are legs or arms that swing about their top
+ * as the stand-in moves (layout.py), in phase 0 or 1.
+ * → {figure: "four-legged" | "two-legged", parts: [{part, shape, at, size, colour, swing?}]}
+ */
+export function standinFigure(entry, height) {
+  const h = height, colours = describedColours(entry);
+  const coat = pick(colours, /coat|skin|body|fur/, Object.values(colours)[0] ?? "#9a8a7a");
+  const hair = pick(colours, /mane|hair|tail/, coat);
+  const legs = pick(colours, /leg|points|trouser|pants|shoe|boot/, coat);
+  const top = pick(colours, /top|shirt|jacket|dress|hoodie|coat\b/, coat);
+  const fourLegged = /\bfour legs\b|\bhorse\b|\bfoal\b|\bpony\b|\bdog\b|\bpuppy\b|\bcat\b|\bkitten\b|\bcow\b|\bcalf\b|\bon all fours\b/i.test(String(entry?.description ?? entry?.kind ?? ""));
+  const p = (part, shape, at, size, colour, swing) => ({ part, shape, at: at.map((v) => round(v)), size: size.map((v) => round(v)), colour, ...(swing != null ? { swing } : {}) });
+  if (fourLegged) {
+    // Chibi: a head about 0.4 of the height on a short body and long legs.
+    const leg = h * 0.38, back = leg + h * 0.12;
+    return { figure: "four-legged", parts: [
+      p("leg-front-left", "cylinder", [-h * 0.09, -h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 0),
+      p("leg-front-right", "cylinder", [h * 0.09, -h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 1),
+      p("leg-back-left", "cylinder", [-h * 0.09, h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 1),
+      p("leg-back-right", "cylinder", [h * 0.09, h * 0.15, leg / 2], [h * 0.09, h * 0.09, leg], legs, 0),
+      p("body", "sphere", [0, 0, back], [h * 0.34, h * 0.56, h * 0.3], coat),
+      p("neck", "box", [0, -h * 0.2, back + h * 0.14], [h * 0.13, h * 0.13, h * 0.24], coat),
+      p("head", "sphere", [0, -h * 0.25, h * 0.8], [h * 0.4, h * 0.4, h * 0.4], coat),
+      p("muzzle", "sphere", [0, -h * 0.43, h * 0.71], [h * 0.2, h * 0.16, h * 0.15], hair),
+      // Eyes, so a model (and a person) can tell the face from the back of the head.
+      p("eye-left", "sphere", [-h * 0.09, -h * 0.43, h * 0.84], [h * 0.07, h * 0.04, h * 0.08], EYE_COLOUR),
+      p("eye-right", "sphere", [h * 0.09, -h * 0.43, h * 0.84], [h * 0.07, h * 0.04, h * 0.08], EYE_COLOUR),
+      p("ear-left", "box", [-h * 0.1, -h * 0.22, h * 1.0], [h * 0.06, h * 0.04, h * 0.12], coat),
+      p("ear-right", "box", [h * 0.1, -h * 0.22, h * 1.0], [h * 0.06, h * 0.04, h * 0.12], coat),
+      p("mane", "box", [0, -h * 0.14, h * 0.92], [h * 0.08, h * 0.24, h * 0.1], hair),
+      // A fluffy round tail: an upright cylinder read as a post.
+      p("tail", "sphere", [0, h * 0.33, back + h * 0.02], [h * 0.12, h * 0.16, h * 0.18], hair)
+    ] };
+  }
+  // Two-legged chibi: a big round head on a small body.
+  const leg = h * 0.3;
+  return { figure: "two-legged", parts: [
+    p("leg-left", "cylinder", [-h * 0.07, 0, leg / 2], [h * 0.1, h * 0.1, leg], legs, 0),
+    p("leg-right", "cylinder", [h * 0.07, 0, leg / 2], [h * 0.1, h * 0.1, leg], legs, 1),
+    p("body", "cylinder", [0, 0, leg + h * 0.15], [h * 0.28, h * 0.2, h * 0.3], top),
+    p("arm-left", "cylinder", [-h * 0.18, 0, leg + h * 0.2], [h * 0.07, h * 0.07, h * 0.24], top, 1),
+    p("arm-right", "cylinder", [h * 0.18, 0, leg + h * 0.2], [h * 0.07, h * 0.07, h * 0.24], top, 0),
+    p("head", "sphere", [0, 0, h * 0.8], [h * 0.4, h * 0.38, h * 0.4], coat),
+    p("hair", "sphere", [0, h * 0.03, h * 0.88], [h * 0.42, h * 0.38, h * 0.26], hair),
+    p("nose", "sphere", [0, -h * 0.19, h * 0.78], [h * 0.06, h * 0.06, h * 0.06], coat),
+    p("eye-left", "sphere", [-h * 0.08, -h * 0.18, h * 0.83], [h * 0.06, h * 0.03, h * 0.07], EYE_COLOUR),
+    p("eye-right", "sphere", [h * 0.08, -h * 0.18, h * 0.83], [h * 0.06, h * 0.03, h * 0.07], EYE_COLOUR)
+  ] };
 }
 
 // shortcut: height from the bible's size words only; read a measured height when the bible carries one.
@@ -194,7 +265,9 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
       }
     }
     keys.sort((a, b) => a.frame - b.frame);
-    return { id, name: entry?.name ?? id, colour: STANDIN_COLOURS[index % STANDIN_COLOURS.length], size: standinSize(entry), keys };
+    const size = standinSize(entry);
+    // colour: the id pass's flat colour; the figure's parts carry the character's own colours.
+    return { id, name: entry?.name ?? id, colour: STANDIN_COLOURS[index % STANDIN_COLOURS.length], size, ...standinFigure(entry, size[2]), keys };
   });
 
   const view = FRAMING[shot.framing] ?? FRAMING.medium;
@@ -222,10 +295,13 @@ export function shotRender(shot, { set, bible, format = {} } = {}) {
     // follow: a Steadicam alongside the subject, a few frames behind it, so it leads a little when it sets off.
     const [x, y] = positionAt(subject.keys, move === "follow" ? Math.max(1, frame - lag) : frame);
     if (move === "selfie") {
-      // Held out in front of the face, a little above it, looking back at the head.
+      // Held out in front of the face, a little above it, looking back at the head (where the figure has one).
       const height = subject.size[2], face = facingAt(subject.keys, frame);
       const ahead = [Math.sin(face), -Math.cos(face)];
-      return { at: [x + ahead[0] * SELFIE.arm, y + ahead[1] * SELFIE.arm, height * (0.87 + SELFIE.above)], look_at: [x, y, height * 0.87] };
+      const head = subject.parts?.find((part) => part.part === "head");
+      const forward = head ? -head.at[1] : 0, z = head ? head.at[2] : height * 0.87;
+      const hx = x + ahead[0] * forward, hy = y + ahead[1] * forward;
+      return { at: [hx + ahead[0] * SELFIE.arm, hy + ahead[1] * SELFIE.arm, z + height * SELFIE.above], look_at: [hx, hy, z] };
     }
     // arc: half a quarter-turn around the subject, keeping it centred.
     const angle = move === "arc" ? (-0.45 + 0.9 * smoothstep((frame - 1) / Math.max(1, frames - 1))) : 0;

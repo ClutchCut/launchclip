@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { renderSize, setErrors, shotRender, starterSet, STANDIN_COLOURS } from "../src/layout/plan.js";
+import { renderSize, setErrors, shotRender, standinFigure, starterSet, STANDIN_COLOURS } from "../src/layout/plan.js";
 import { approvedLayouts, approveLayout, LAYOUT_FILE, layoutInputs, SET_FILE, specHash } from "../src/layout/run.js";
 import { storyBrief, storyRefusalReason } from "../src/generate/brief.js";
 import { storyProject } from "./helpers/hand_in_project.js";
@@ -22,8 +22,8 @@ const shot = (extra) => ({ id: "s1", start: 10, end: 13, seconds: 3, who: ["foal
 test("starter sets: ground outside, walls inside, the bible's props as blocks; setErrors names bad blocks", () => {
   const park = starterSet(BIBLE);
   assert.equal(park.place, "park");
-  assert.deepEqual(park.blocks.map((block) => block.id).filter((id) => !id.startsWith("tree-")), ["ground", "backdrop", "starting-gate"]);
-  assert.equal(park.blocks.filter((block) => block.id.startsWith("tree-")).length, 13, "scenery for a travelling camera");
+  assert.deepEqual(park.blocks.map((block) => block.id).filter((id) => !id.startsWith("tree-")), ["ground", "path", "backdrop", "starting-gate"]);
+  assert.equal(park.blocks.filter((block) => /^tree-\d+-crown$/.test(block.id)).length, 13, "trees with crowns, for a travelling camera");
   assert.deepEqual(setErrors(park), []);
   const office = starterSet({ world: { kind: "office" } });
   assert.ok(office.blocks.some((block) => block.id === "back-wall"));
@@ -137,4 +137,19 @@ test("a run crosses the set and a follow camera travels with the runner; an arc 
   assert.equal(still.camera.keys.length, 2);
   const arc = shotRender({ ...shot, actions: [], camera: { move: "arc", subject: "foal" } }, { set, bible: BIBLE, format: { fps: 30 } });
   assert.ok(arc.camera.keys[0].at[0] < -1 && arc.camera.keys.at(-1).at[0] > 1, "the arc swings from left to right of the subject");
+});
+
+test("stand-ins are rough figures in the character's own colours: four-legged for a foal, two-legged for a person", () => {
+  const set = starterSet(BIBLE);
+  const spec = shotRender({ id: "s", start: 0, end: 3, seconds: 3, who: ["foal"], framing: "medium", actions: [] }, { set, bible: BIBLE, format: { fps: 30 } });
+  const foal = spec.standins[0];
+  assert.equal(foal.figure, "four-legged");
+  assert.equal(foal.parts.filter((part) => part.swing != null).length, 4);
+  const coat = BIBLE.cast.characters.find((entry) => entry.id === "foal").description.match(/coat (#[0-9a-f]{6})/i)?.[1];
+  if (coat) assert.equal(foal.parts.find((part) => part.part === "body").colour, coat);
+  assert.equal(foal.colour, STANDIN_COLOURS[0], "the id pass keeps its flat colour");
+  const person = standinFigure({ description: "Sam is a person. Colours: skin #c68863, hair #2b1d14, top #3a6ea5, trousers #222222." }, 1.7);
+  assert.equal(person.figure, "two-legged");
+  assert.equal(person.parts.find((part) => part.part === "hair").colour, "#2b1d14");
+  assert.equal(person.parts.find((part) => part.part === "leg-left").colour, "#222222");
 });
