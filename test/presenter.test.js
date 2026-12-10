@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { runCli } from "../src/cli.js";
+import { parseFlags, runCli } from "../src/cli.js";
 import { readLedger } from "../src/generate/ledger.js";
 import { checkTake, wordDiff } from "../src/presenter/checks.js";
 import { AUDIO_FIELDS, createFalPresenter, pickResolution, takeInput } from "../src/presenter/fal.js";
@@ -410,6 +410,8 @@ test("launchclip presenter: sets, persona init and check, plan", async (t) => {
   await runCli(["presenter", "plan", path.join(dir, "ws"), "--script", SCRIPT, "--persona", persona], io);
   assert.match(out.join(""), /take\(s\), about/);
   process.exitCode = 0;
+  // --align is a switch, also as the last flag (the guide's quick start ends with it).
+  assert.equal(parseFlags(["--budget", "5usd", "--align"]).align, true);
 });
 
 test("the voice is made once per take and kept; a take is reused only with the audio its lips match", MEDIA, async (t) => {
