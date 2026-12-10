@@ -383,6 +383,41 @@ Each phase is useful alone.
    The answers set §7.1 and the thresholds in §8. If mouths do not follow,
    phase 4 adds a lip-sync pass (the presenter's fal lip-sync route) before
    anything else.
+   **Run 2026-12-10** on one shot (Foal speaks, Mare answers off screen;
+   2.5 s, a 3.1 s layout clip, a Kokoro voice slice). Start frame by
+   `fal-ai/nano-banana/edit`; video by `bytedance/seedance-2.5/reference-to-video`
+   (draft mode, then 480p) and `kling/v4/reference-to-video` (1080p, 4 s at
+   $0.157 a second, the only one of the two with a listed price).
+   - **Voice:** Seedance spoke the reference line word for word (Whisper
+     matches it), Foal's mouth moved on Foal's line and closed for Mare's
+     off-screen line. Kling has no audio input and invented speech; muted in
+     the edit, but its mouths do not match the voice. Voice-first works on
+     Seedance; Kling needs the lip-sync pass for any speaking shot.
+   - **Camera and staging:** both kept the character, the style and the turn
+     toward the off-screen speaker. Seedance kept the start frame's framing
+     over the layout's and pushed in; Kling kept the full figure closer to the
+     layout's framing.
+   - **Start frame:** kept the characters but not the layout's framing, and
+     dropped the starting gate. Fixed in the brief: the keyframe is told to
+     compose as the layout and the props are named.
+   - **Run 2, same day:** with the keyframe told to compose as the layout,
+     the start frame matched the layout's framing (full figure, left of
+     centre, the prop on the right). "The grey block is the starting gate"
+     made it draw a grey slab; naming the thing to draw in the block's place,
+     and forbidding grey shapes, drew a real gate. The Seedance draft kept
+     the gate and the line (word for word again), but pushed in much further
+     than the layout's slow push: camera fidelity is the next thing to
+     measure.
+   - **Follow check built** (`src/layout/follow.js`): the clip's camera,
+     measured by aligning frames six times a second, against the layout's
+     camera keys. On the test clips: the layout clip itself measured a 6%
+     push against 10% planned (passes); run 2's draft a 46% push and a drift
+     (fails, retried with the planned move in the prompt); Kling and the
+     Seedance final held still (pass: within the 12% tolerance of a 10%
+     push). The repo's camera tracker, built for real footage, could not
+     follow these flat cartoon frames.
+   - Not yet measured: the mouth check (§8), Seedance's real cost
+     per call (see the fal dashboard), a 720p or 1080p Seedance final.
 1. **Sets and layout.** `SET.json`, the GPL package, `layout build`, layout
    clips and stills, the layout animatic in the studio, `--stop-after
    layout`. Useful alone: better image references for today's generator.

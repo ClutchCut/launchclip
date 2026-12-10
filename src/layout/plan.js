@@ -20,6 +20,7 @@ export const STANDIN_COLOURS = ["#ff00ff", "#00c8ff", "#ffb000", "#00e05a", "#ff
 // Lens and distance per framing (metres from the subject).
 const FRAMING = { wide: { lens: 28, distance: 7.5 }, medium: { lens: 35, distance: 4.2 }, close: { lens: 50, distance: 2.4 }, "close-up": { lens: 50, distance: 2.4 } };
 const EYE = 1.5;
+export const MIN_REFERENCE_SECONDS = 3;
 // The reference does not need full size: the long edge at most this.
 const MAX_EDGE = 1280;
 
@@ -97,7 +98,8 @@ const facing = (dx, dy) => (dx || dy ? round(Math.atan2(dx, -dy)) : 0);
 export function shotRender(shot, { set, bible, format = {} } = {}) {
   const fps = Number(format.fps) || DEFAULT_FPS;
   const pad = EDGE_PAD_SECONDS;
-  const frames = Math.max(1, Math.round((Number(shot.seconds) + 2 * pad) * fps));
+  // Reference models refuse a clip under MIN_REFERENCE_SECONDS (kling/v4: 3 s); a short shot holds its last pose longer at the end.
+  const frames = Math.max(1, Math.round(Math.max(Number(shot.seconds) + 2 * pad, MIN_REFERENCE_SECONDS) * fps));
   const frameAt = (storySeconds) => Math.min(frames, Math.max(1, 1 + Math.round((storySeconds - Number(shot.start) + pad) * fps)));
   const cast = castOf(bible);
   const marks = set?.marks ?? {};

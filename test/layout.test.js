@@ -57,6 +57,8 @@ test("shotRender: a walk moves on its line's time; a gaze at someone in the shot
   const mare = spec.standins.find((item) => item.id === "mare");
   assert.ok(mare.keys[1].facing < 0, "turns left, toward Foal");
   assert.deepEqual(renderSize({ width: 1080, height: 1920 }), { width: 720, height: 1280 });
+  const short = shotRender(shot({ seconds: 1.5, end: 11.5 }), { set, bible: BIBLE, format: { fps: 30 } });
+  assert.equal(short.frames, 90, "a short shot's clip is still 3 s, the shortest reference a model takes");
 });
 
 async function approvedProject() {
@@ -101,6 +103,7 @@ test("storyBrief with a layout: its first frame, a reference half that keys the 
   assert.match(brief.reference.prompt, /Video 1 is the layout/);
   assert.match(brief.reference.prompt, /magenta block is/);
   assert.match(brief.video.prompt, /Camera: exactly as Video 1 moves/);
+  assert.match(brief.image.prompt, /Compose the frame exactly as the last reference image/);
   assert.equal(Boolean(brief.reference.audio), speaking.lines.some((line) => line.on_screen));
   const plain = storyBrief(speaking, { bible, project: dir });
   assert.equal(plain.reference, undefined);

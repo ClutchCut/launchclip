@@ -131,12 +131,13 @@ export const layoutFramePath = (project, id) => path.join(path.resolve(project),
 
 /**
  * Why a story shot is not generated, or null when it may be (§4.1): two
- * actions are split first or drawn in code, and every character in frame
- * needs its bible description to paste word for word.
+ * actions are split first or drawn in code, unless an approved Blender layout
+ * stages them (its clip shows the order and timing the prompt cannot), and
+ * every character in frame needs its bible description to paste word for word.
  */
-export function storyRefusalReason(shot, { bible } = {}) {
+export function storyRefusalReason(shot, { bible, layout = null } = {}) {
   const actions = Array.isArray(shot?.actions) ? shot.actions : [];
-  if (actions.length > 1) return `shot ${shot.id} has ${actions.length} actions (${actions.map((a) => `${a.who} ${a.verb}`).join(", ")}); split it or draw it in code`;
+  if (actions.length > (layout ? 2 : 1)) return `shot ${shot.id} has ${actions.length} actions (${actions.map((a) => `${a.who} ${a.verb}`).join(", ")}); split it or draw it in code`;
   if (!(shot?.who ?? []).length) return `shot ${shot?.id} has nobody in frame; use the place's plate`;
   const cast = castOf(bible);
   const missing = shot.who.filter((id) => !cast.find((entry) => entry?.id === id)?.description);
@@ -152,7 +153,7 @@ export function storyRefusalReason(shot, { bible } = {}) {
  * (size and rate); project: the folder the bible's sheet paths are relative to.
  */
 export function storyBrief(shot, { bible, animatic = null, story = null, project = ".", follows = null, soundEffects = false, layout: blocked = null } = {}) {
-  if (storyRefusalReason(shot, { bible })) return null;
+  if (storyRefusalReason(shot, { bible, layout: blocked })) return null;
   const cast = castOf(bible);
   const entry = (id) => cast.find((member) => member?.id === id);
   const where = (id) => `${nameOf(entry(id), id)}${entry(id)?.position ? ` (${entry(id).position})` : ""}`;
@@ -170,7 +171,9 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     drawing?.drawing,
     drawing?.place,
     drawing?.anatomy,
-    "Match the reference sheets exactly."
+    "Match the reference sheets exactly.",
+    // Phase 0 (2026-12-10): without this line the keyframe kept the characters but not the layout's framing or props.
+    blocked ? `Compose the frame exactly as the last reference image, a rough block layout: the same camera angle, where each character stands and how big they are in frame. ${propWords(bible) ? `Draw ${propWords(bible)} in the place and size of its grey block. ` : ""}Take nothing of its look: draw no blocks, no grey shapes and no plain floor.` : null
   ].filter(Boolean).join(" ");
   const sheets = shot.who.map((id) => entry(id)?.sheet).filter((sheet) => typeof sheet === "string").map((sheet) => path.resolve(project, sheet));
   // An approved Blender layout (docs/BLENDER_RFC.md) gives the first frame; else the animatic's.
@@ -190,7 +193,7 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
     video: {
       prompt: [
         blocked ? "Camera: exactly as Video 1 moves." : `Camera: ${shot.framing ?? "medium"} shot, steady.`,
-        action ? `Action: ${nameOf(entry(action.who), action.who)} ${third(action.verb)}${targetWords(action.target)}.` : null,
+        action ? `Action${shot.actions.length > 1 ? "s, in order, as Video 1 stages them" : ""}: ${shot.actions.map((each) => `${nameOf(entry(each.who), each.who)} ${third(each.verb)}${targetWords(each.target)}`).join(", then ")}.` : null,
         follows ? `The start frame is the last frame of the shot before; carry straight on from it: ${carried.join("; ")}, same side of frame and facing the same way.` : null,
         ...beats,
         beats.length > 1 ? "Play the beats in order, each caused by the one before: every grip, release and contact lands on screen, and what an action changes stays changed." : null,
@@ -208,8 +211,15 @@ export function storyBrief(shot, { bible, animatic = null, story = null, project
       fps: Number(story?.format?.fps) || DEFAULT_FPS
     }
   };
-  if (blocked) body.reference = referenceHalf(shot, blocked, { entry, sheets });
+  if (blocked) body.reference = referenceHalf(shot, blocked, { entry, sheets, bible });
   return { ...body, brief_hash: `sha256:${hashValue(body)}` };
+}
+
+// The bible's story props, which the layout draws as grey blocks (src/layout/plan.js starterSet), in words ("the starting gate"), or "".
+// Phase 0, 2026-12-10: "the grey block is the starting gate" made the keyframe draw a grey slab; name the thing to draw instead.
+function propWords(bible) {
+  const props = (Array.isArray(bible?.world?.props) ? bible.world.props : []).map((entry) => (typeof entry === "string" ? entry : entry?.id)).filter(Boolean).map((id) => id.replace(/-/g, " "));
+  return props.length ? `the ${props.join(", the ")}` : "";
 }
 
 const COLOUR_NAMES = { "#ff00ff": "magenta", "#00c8ff": "cyan", "#ffb000": "amber", "#00e05a": "green", "#ff3030": "red", "#8040ff": "violet" };
@@ -220,7 +230,7 @@ const COLOUR_NAMES = { "#ff00ff": "magenta", "#00c8ff": "cyan", "#ffb000": "ambe
  * a speaker is on screen. Images are numbered after the start frame, which the
  * provider sends as image 1.
  */
-function referenceHalf(shot, blocked, { entry, sheets }) {
+function referenceHalf(shot, blocked, { entry, sheets, bible }) {
   const nameOf = (id) => entry(id)?.name ?? id;
   const sheeted = shot.who.filter((id) => typeof entry(id)?.sheet === "string");
   const images = sheets.map((file, i) => ({ file, tag: `${nameOf(sheeted[i])}'s character sheet` }));
@@ -231,6 +241,7 @@ function referenceHalf(shot, blocked, { entry, sheets }) {
   const prompt = [
     "Video 1 is the layout: follow its camera path, framing, staging and timing exactly. It is a rough block render, so take nothing of its look.",
     key ? `In it ${key}; the small block on each head shows which way that character faces.` : null,
+    propWords(bible) ? `Its grey ${bible.world.props.length > 1 ? "blocks stand" : "block stands"} for ${propWords(bible)}: draw ${bible.world.props.length > 1 ? "them" : "it"} there, never a grey block.` : null,
     "Image 1 is the start frame.",
     ...images.map((image, i) => `Image ${i + 2} is ${image.tag}.`),
     audio ? `Audio 1 is ${audio.tag}: their mouth moves with it, word for word; ${offscreen.length ? `${offscreen.map(nameOf).join(" and ")} ${offscreen.length > 1 ? "speak" : "speaks"} off screen, and no mouth in frame moves for that` : "nobody else speaks"}.` : null
@@ -398,7 +409,7 @@ async function storyEntries(project, story, { frame = grabFrame, layouts: readLa
   const layouts = await readLayouts(project);
   const out = [];
   for (const [i, shot] of shots.entries()) {
-    const reason = storyRefusalReason(shot, { bible });
+    const reason = storyRefusalReason(shot, { bible, layout: layouts.get(shot.id) ?? null });
     // Chained only to a shot that is generated too: a code-drawn shot has no clip to take a frame from.
     const prev = out[i - 1]?.brief ? shots[i - 1] : null;
     const follows = continuity && continuesFrom(prev, shot, Number(story?.format?.fps) || DEFAULT_FPS) ? prev : null;

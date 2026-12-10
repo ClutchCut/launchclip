@@ -68,6 +68,7 @@ const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'vi
  */
 export function createFalClient({ fetch: doFetch = globalThis.fetch, env = process.env } = {}) {
   const metadata = new Map();
+  const prices = new Map();
 
   function headers() {
     const key = env.FAL_KEY;
@@ -98,12 +99,19 @@ export function createFalClient({ fetch: doFetch = globalThis.fetch, env = proce
     return info?.metadata?.license_type ? `${info.metadata.license_type} (fal metadata); see provider terms: ${page}` : `see provider terms: ${page}`;
   }
 
-  /** The model's USD price line, or null. */
-  async function price(model) {
-    // No price line (404, seen 2026-12 on bytedance/seedance-2.5/reference-to-video) is an unpriced model, not an error.
-    const out = await call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`).catch((error) => { if (/failed \(404\)/.test(error.message)) return {}; throw error; });
-    const line = out.prices?.find((p) => p.endpoint_id === model);
-    return line && String(line.currency).toUpperCase() === 'USD' ? { unit: String(line.unit).toLowerCase().replace(/s$/, ''), unit_price: line.unit_price } : null;
+  /** The model's USD price line, or null; asked once per model (a batch quote of ten shots hit fal's rate limit, 2026-12-10). */
+  function price(model) {
+    if (!prices.has(model)) {
+      // No price line (404, seen 2026-12 on bytedance/seedance-2.5/reference-to-video) is an unpriced model, not an error.
+      const asked = call(`${API}/models/pricing?endpoint_id=${encodeURIComponent(model)}`).catch((error) => { if (/failed \(404\)/.test(error.message)) return {}; throw error; }).then((out) => {
+        const line = out.prices?.find((p) => p.endpoint_id === model);
+        return line && String(line.currency).toUpperCase() === 'USD' ? { unit: String(line.unit).toLowerCase().replace(/s$/, ''), unit_price: line.unit_price } : null;
+      });
+      // A failed ask (a 429) is asked again next time, not remembered.
+      asked.catch(() => prices.delete(model));
+      prices.set(model, asked);
+    }
+    return prices.get(model);
   }
 
   async function submit(model, input, signal) {

@@ -15,6 +15,7 @@
 // HANDIN.json names the plates and any draft clips, so handin check can look at
 // them); --approve drafts, or a yes when attended, makes the finals from the
 // same keyframes. Plates are made once per place (image only) and reused.
+import { followCheck } from "../layout/follow.js";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -37,7 +38,7 @@ const castOf = (bible) => (Array.isArray(bible?.cast) ? bible.cast : Array.isArr
  * continuity, soundEffects (storyBriefs' options; undefined leaves the storyboard's generate fields).
  * → {status: "generated" | "awaiting-approval", shots, plates, quotes, stopped, notes}
  */
-export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects } = {}) {
+export async function generateStoryAssets(project, { image, video = null, draft = false, budget = null, daily = null, maxCalls = null, candidates = 1, stopAfter = null, approved = false, ask = null, judge = null, notice = () => {}, hooks = {}, continuity, soundEffects, only = null } = {}) {
   const root = path.resolve(project);
   if (!existsSync(path.join(root, BIBLE_FILE))) throw new Error(`generating story shots needs a frozen show bible (${BIBLE_FILE}); make one with launchclip bible freeze`);
   const story = JSON.parse(await readFile(path.join(root, "storyboard.json"), "utf8"));
@@ -48,14 +49,15 @@ export async function generateStoryAssets(project, { image, video = null, draft 
   const say = (line) => { notes.push(line); notice(`generate: ${line}`); };
   for (const entry of entries) if (entry.reason) say(`${entry.request.id}: not generated, ${entry.reason}; it is code-drawn`);
   const plates = entries.filter((entry) => entry.request.role === "plate" && entry.place && entry.brief);
-  const shots = entries.filter((entry) => entry.request.role === "story" && entry.brief);
+  // only: shot ids to generate (a test scene, a retake); the rest are left as they are.
+  const shots = entries.filter((entry) => entry.request.role === "story" && entry.brief && (!only || only.includes(entry.request.id)));
   const check = judge ? keyframeCheck(judge, bible, root) : null;
   const quotes = [];
   let stopped = null;
 
   // One pass of the generator over the requests at one tier; → Map id → shot | null.
   const pass = async (tier, requests) => {
-    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, candidates, check, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
+    const generator = createGenerator({ project: root, image, video, budget, daily, tier, maxCalls, candidates, check, clipCheck: hooks.clipCheck ?? followCheck, approve: ask, notice, fps: Number(story.format?.fps) || undefined, ...(hooks.frame ? { frame: hooks.frame } : {}) });
     try {
       const answers = await Promise.all(requests.map((request) => generator.findShot(request)));
       const report = generator.report();

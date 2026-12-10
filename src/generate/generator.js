@@ -35,7 +35,7 @@ export const POLL_MS = Object.freeze({ image: 2000, video: 10_000 });
 // made and the best one is animated. One by default.
 export const MAX_KEYFRAME_CANDIDATES = 6;
 
-export function createGenerator({ project, image, video = null, budget = null, daily = null, tier = "final", maxCalls = null, library = null, check = null, approve = null, candidates = 1, concepts = null, look = lookParagraph(null), fps, pollMs = POLL_MS, frame = grabFrame, notice = () => {} }) {
+export function createGenerator({ project, image, video = null, budget = null, daily = null, tier = "final", maxCalls = null, library = null, check = null, clipCheck = null, approve = null, candidates = 1, concepts = null, look = lookParagraph(null), fps, pollMs = POLL_MS, frame = grabFrame, notice = () => {} }) {
   if (!project) throw new Error("createGenerator needs a project");
   if (!image) throw new Error("createGenerator needs an image provider (the keyframe step)");
   const notes = [];
@@ -153,7 +153,7 @@ export function createGenerator({ project, image, video = null, budget = null, d
     }
     if (wantsVideo(job) && !job.cached.video) {
       const startFrame = (await chainedFrame(job)) ?? path.resolve(project, job.cached.image.file);
-      job.cached.video = await step(job, "video", brief, { startFrame, signal }, null);
+      job.cached.video = await clip(job, startFrame);
       if (!job.cached.video) return null;
     }
     return finished(job);
@@ -191,6 +191,19 @@ export function createGenerator({ project, image, video = null, budget = null, d
       if (made.verdict === "accepted") return made;
       changed = made.change;
       brief = { ...job.brief, image: { ...job.brief.image, prompt: `${job.brief.image.prompt} ${changed}` } };
+    }
+  }
+
+  // The clip, checked when the run has a clip check (a layout's camera, src/layout/follow.js): a rejection retries with its one changed line.
+  async function clip(job, startFrame) {
+    let brief = job.brief;
+    let changed = null;
+    for (;;) {
+      const made = await step(job, "video", brief, { startFrame, signal: job.signal }, changed);
+      if (!made) return null;
+      if (made.verdict === "accepted") return made;
+      changed = made.change;
+      brief = { ...job.brief, video: { ...job.brief.video, prompt: `${job.brief.video.prompt} ${changed}` } };
     }
   }
 
@@ -236,7 +249,13 @@ export function createGenerator({ project, image, video = null, budget = null, d
         made.push({ abs: result.file, concept, base: { ...entry, model: result.model ?? null, seed: result.seed ?? null, cost: spent, ...(!result.cost && !priced ? { cost_unknown: true } : {}), seconds: secondsSince(started), file: path.relative(project, result.file), licence: result.licence ?? null } });
       }
       if (!made.length) continue;
-      if (name !== "image") return await appendLedger(project, { ...made[0].base, verdict: "accepted" });
+      if (name !== "image") {
+        const verdict = await checkClip(made[0].abs, brief, job.request);
+        if (verdict.ok) return await appendLedger(project, { ...made[0].base, verdict: "accepted", ...(verdict.note ? { check: verdict.note } : {}) });
+        await appendLedger(project, { ...made[0].base, verdict: "rejected", reason: verdict.reason });
+        say(`${job.request.id}: clip attempt ${attempt} rejected (${verdict.reason})`);
+        return { verdict: "rejected", change: verdict.change };
+      }
       const { best, verdicts, change } = await chooseKeyframe(made.map((entry) => entry.abs), brief, job.request, made.map((entry) => entry.concept));
       let accepted = null;
       for (const [i, entry] of made.entries()) {
@@ -275,6 +294,18 @@ export function createGenerator({ project, image, video = null, budget = null, d
       // A check that cannot run (the model is down) would fail every retry the same way: the first paid keyframe is kept.
       say(`${request.id}: the keyframe check failed (${String(error?.message ?? error).split("\n")[0]}); the keyframe is accepted unchecked`);
       return { best: 0, verdicts: files.map(() => ({ ok: true })), change: null };
+    }
+  }
+
+  // → {ok, reason?, change?, note?}. A check that cannot run keeps the paid clip, as with keyframes.
+  async function checkClip(file, brief, request) {
+    if (!clipCheck) return { ok: true };
+    try {
+      const verdict = await clipCheck({ file, brief, request });
+      return verdict.ok ? { ok: true, ...(verdict.unmeasured ? { note: verdict.reason } : {}) } : verdict;
+    } catch (error) {
+      say(`${request.id}: the clip check failed (${String(error?.message ?? error).split("\n")[0]}); the clip is accepted unchecked`);
+      return { ok: true };
     }
   }
 
