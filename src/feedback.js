@@ -168,18 +168,23 @@ async function captureWindow(project, window, adapters) {
   const batches = [];
   for (let k = 0; k < missing.length; k += FEEDBACK_BATCH) batches.push(missing.slice(k, k + FEEDBACK_BATCH));
   const progress = adapters.progress ?? ((line) => process.stderr.write(`${line}\n`));
-  let done = 0;
+  let done = 0, failure = null;
+  // A failed batch stops the queue, but the batches already under way finish and are saved before the run fails:
+  // failing at once left them half written, and a run started straight after raced their last writes.
   await Promise.all(Array.from({ length: Math.min(FEEDBACK_WORKERS, batches.length) }, async () => {
-    for (let batch = batches.shift(); batch; batch = batches.shift()) {
-      const captured = await (adapters.capture ?? captureFrames)({ dir, format, times: batch.map(({ i }) => i / FEEDBACK_FPS), width: FEEDBACK_WIDTH, sheet: null });
-      for (const [n, { i, folder }] of batch.entries()) {
-        await mkdir(folder, { recursive: true });
-        await writeFile(path.join(folder, `${i}.png`), captured.frames[n].png);
-      }
+    for (let batch = batches.shift(); batch && !failure; batch = batches.shift()) {
+      try {
+        const captured = await (adapters.capture ?? captureFrames)({ dir, format, times: batch.map(({ i }) => i / FEEDBACK_FPS), width: FEEDBACK_WIDTH, sheet: null });
+        for (const [n, { i, folder }] of batch.entries()) {
+          await mkdir(folder, { recursive: true });
+          await writeFile(path.join(folder, `${i}.png`), captured.frames[n].png);
+        }
+      } catch (error) { failure ??= error; continue; }
       done += batch.length;
       progress(`feedback: ${done}/${missing.length} frames captured`);
     }
   }));
+  if (failure) throw failure;
   // Frames of scenes as they no longer are are dropped, so the cache holds one plan's worth.
   const current = new Set(spans.map((span) => span.hash));
   for (const name of await readdir(path.join(project, CACHE_DIR)).catch(() => [])) if (!current.has(name)) await rm(path.join(project, CACHE_DIR, name), { recursive: true, force: true });
