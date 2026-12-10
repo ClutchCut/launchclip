@@ -9,11 +9,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { runCli } from "../src/cli.js";
+import { parseFlags, runCli } from "../src/cli.js";
 import { readLedger } from "../src/generate/ledger.js";
-import { checkTake, wordDiff } from "../src/presenter/checks.js";
-import { AUDIO_FIELDS, createFalPresenter, pickResolution, takeInput } from "../src/presenter/fal.js";
-import { checkPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
+import { checkTake, grabFrames, probeMedia, wordDiff } from "../src/presenter/checks.js";
+import { burnCaptions, captionChunks, captionsAss } from "../src/presenter/captions.js";
+import { AUDIO_FIELDS, createFalJudge, createFalPresenter, parseJsonReply, pickResolution, takeInput } from "../src/presenter/fal.js";
+import { checkPersona, loadPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
 import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
 import { joinTakes, planPresenter, recordTake, runPresenter } from "../src/presenter/run.js";
 import { estimateSeconds, lintScript, splitTakes } from "../src/presenter/script.js";
@@ -132,6 +133,22 @@ test("takePrompt: lipsync leaves the script out, native puts it in word for word
     assert.match(keyframePrompt({ persona, set }), /mouth closed/);
     assert.throws(() => takePrompt({ persona, set, take, route: "other" }), /route/);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("takePrompt: calm gestures by default (fast hands smear), lively on request; never asks for motion blur", async (t) => {
+  const dir = await tempDir(t);
+  const set = (await loadSets())[0];
+  const persona = await loadPersona(await writePersona(dir));
+  const take = { text: "Save this.", seconds: 3, role: "body" };
+  const calm = takePrompt({ persona, set, take });
+  assert.match(calm.prompt, /moves slowly and smoothly/);
+  assert.match(calm.prompt, /gentle hand movement/);
+  assert.doesNotMatch(calm.prompt, /motion blur/);
+  const lively = takePrompt({ persona: { ...persona, gestures: "lively" }, set, take });
+  assert.match(lively.prompt, /pinches, open palms/);
+  assert.match(lively.prompt, /a little more hand movement/);
+  assert.notEqual(calm.hash, lively.hash);
+  assert.match(checkPersona({ ...JSON.parse(await readFile(path.join(dir, "persona.json"), "utf8")), gestures: "wild" }, { base: dir }).problems.join(" "), /gestures/);
 });
 
 test("checkPersona needs identity rights, a description and a real image, and refuses public figures", async (t) => {
@@ -311,6 +328,136 @@ test("runPresenter stops at the budget, and a priceless provider needs a call ca
   assert.match(asked[0], /at most .* usd if every take needs all 3 attempts/);
 });
 
+test("planPresenter: one scene per paragraph, each with its own set and start frame; one hook and one close", async (t) => {
+  const dir = await tempDir(t);
+  await copyFile(PNG, path.join(dir, "car.png"));
+  const persona = await writePersona(dir, { keyframes: { "car-yap": "car.png" } });
+  const script = "Okay, nobody tells you this. Your front camera lies.\n\nStand by a window instead.\n\nSave this for later.";
+  const plan = await planPresenter(path.join(dir, "ws"), { script, persona, set: "armchair-night,car-yap,kitchen-counter" });
+  assert.deepEqual(plan.scenes.map((scene) => scene.set), ["armchair-night", "car-yap", "kitchen-counter"]);
+  assert.deepEqual(plan.takes.map((take) => [take.id, take.set, take.role]), [["t1", "armchair-night", "hook"], ["t2", "car-yap", "body"], ["t3", "kitchen-counter", "close"]]);
+  assert.equal(path.basename(plan.takes[1].start_frame), "car.png");
+  assert.equal(path.basename(plan.takes[0].start_frame), "identity.png");
+  assert.match(plan.takes[1].prompt, /driver's seat/);
+  assert.match(plan.takes[2].prompt, /kitchen/i);
+  assert.equal(plan.warnings.filter((warning) => /no keyframe/.test(warning)).length, 2);
+  // A take never crosses a scene, and the take hash follows the scene's start frame.
+  assert.notEqual(plan.takes[0].take_hash, (await planPresenter(path.join(dir, "ws2"), { script, persona, set: "car-yap,car-yap,kitchen-counter" })).takes[0].take_hash);
+  await assert.rejects(planPresenter(path.join(dir, "ws3"), { script, persona, set: "armchair-night,car-yap" }), /2 sets were given .* 3 paragraph/);
+  // One set: paragraphs are not scenes, and the plan is as before.
+  const single = await planPresenter(path.join(dir, "ws4"), { script, persona });
+  assert.equal(single.scenes, undefined);
+  assert.ok(single.takes.every((take) => take.set === undefined && take.scene === undefined));
+});
+
+test("runPresenter: a multi-scene video starts each take from its scene's frame and joins them in order", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  await copyFile(PNG, path.join(dir, "car.png"));
+  const persona = await writePersona(dir, { keyframes: { "car-yap": "car.png" } });
+  const provider = fakeProvider();
+  const manifest = await runPresenter(path.join(dir, "ws"), { script: "Save this for later.\n\nThen try it tonight.", persona, set: "armchair-night,car-yap", provider, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 });
+  assert.equal(manifest.status, "ready");
+  assert.deepEqual(provider.submits.map((submit) => path.basename(submit.startFrame)), ["identity.png", "car.png"]);
+  assert.deepEqual(manifest.set, ["armchair-night", "car-yap"]);
+});
+
+test("fal judge: a vision model on fal answers the look check as JSON", async () => {
+  const calls = [];
+  const json = (value) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
+    if (init.method === "POST") return json({ request_id: "j1", status_url: "https://queue.fal.run/r/requests/j1/status", response_url: "https://queue.fal.run/r/requests/j1" });
+    if (String(url).endsWith("/status")) return json({ status: "COMPLETED" });
+    return json({ output: '```json\n{"same_person": true, "has_text": true, "malformed": false, "problems": ["subtitle in tile 7"]}\n```' });
+  };
+  const judge = createFalJudge({ fetch, env: { FAL_KEY: "k" }, pollMs: 1 });
+  const out = await judge.runStructured({ instructions: "Check.", input: "Frames.", images: [{ url: "data:image/png;base64,AA" }], schema: { type: "object" } });
+  assert.deepEqual(out.value.problems, ["subtitle in tile 7"]);
+  assert.match(calls[0].url, /openrouter\/router\/vision$/);
+  assert.equal(calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.deepEqual(calls[0].body.image_urls, ["data:image/png;base64,AA"]);
+  assert.match(calls[0].body.system_prompt, /one JSON object/);
+  assert.deepEqual(parseJsonReply('Sure: {"a": 1}'), { a: 1 });
+  assert.throws(() => parseJsonReply("no idea"), /no answer object/);
+  // Seen live (2026-12): the model echoed the schema, then answered.
+  const echoed = '{"type":"object","additionalProperties":false,"required":["has_text"],"properties":{"has_text":{"type":"boolean"}}}\n{"has_text": true, "problems": ["a {brace} in text"]}';
+  assert.deepEqual(parseJsonReply(echoed, ["has_text"]), { has_text: true, problems: ["a {brace} in text"] });
+});
+
+test("the look check sees the whole take: three frames and a contact sheet", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const clip = await makeClip(path.join(dir, "take.mp4"), 9);
+  const frames = await grabFrames(clip, 9, undefined, { sheet: true });
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  assert.equal(frames.files.length, 3);
+  assert.equal(frames.tiles, 9);
+  assert.ok((await readFile(frames.sheet)).length > 0);
+});
+
+test("a take made without a look check is looked at before it is reused, and made again when it fails", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  const persona = await writePersona(dir);
+  const ws = path.join(dir, "ws");
+  const options = { script: "Save this so you remember it later.", persona, voice: createTestVoiceProvider(), transcribe: null, budget: { usd: 5 }, pollMs: 1 };
+  const first = fakeProvider();
+  assert.equal((await runPresenter(ws, { ...options, provider: first })).status, "ready");
+  // Judged now: the first file fails (a made-up subtitle), the remake passes.
+  const looked = [];
+  const look = async ({ file }) => { looked.push(path.basename(file)); return looked.length === 1 ? { ok: false, problems: ["subtitle text low in the frame"] } : { ok: true, problems: [] }; };
+  const second = fakeProvider();
+  const notes = [];
+  const again = await runPresenter(ws, { ...options, provider: second, look, notice: (line) => notes.push(line) });
+  assert.equal(again.status, "ready");
+  assert.equal(second.submits.length, 1, "the rejected take is made again");
+  assert.ok(notes.some((line) => /looked now: fail \(subtitle/.test(line)));
+  const ledger = await readLedger(ws);
+  const recheck = ledger.find((entry) => entry.recheck);
+  assert.equal(recheck.verdict, "rejected");
+  assert.equal(recheck.cost.amount, 0);
+  assert.equal(again.spend.usd, Math.round(ledger.filter((entry) => !entry.recheck).reduce((sum, entry) => sum + entry.cost.amount, 0) * 10000) / 10000);
+  // A look check that cannot run changes nothing: no rejection, no spend, the take is reused.
+  const broken = async () => { throw new Error("judge offline"); };
+  const fourth = fakeProvider();
+  const kept = await runPresenter(path.join(dir, "ws-b"), { ...options, provider: fakeProvider() });
+  assert.equal(kept.status, "ready");
+  const reused = await runPresenter(path.join(dir, "ws-b"), { ...options, provider: fourth, look: broken });
+  assert.equal(fourth.submits.length, 0);
+  assert.equal(reused.status, "ready");
+  // A new take whose look cannot run is accepted with look not-checked, not retried.
+  const fresh = fakeProvider();
+  const unjudged = await runPresenter(path.join(dir, "ws-c"), { ...options, provider: fresh, look: broken });
+  assert.equal(fresh.submits.length, 1);
+  assert.match(unjudged.takes[0].checks.find((check) => check.id === "look").status, /not-checked/);
+  // A third run reuses the passed remake without looking again.
+  const third = fakeProvider();
+  await runPresenter(ws, { ...options, provider: third, look });
+  assert.equal(third.submits.length, 0);
+  assert.equal(looked.length, 2);
+});
+
+test("captions: a few words at a time, never ending on a small word, the spoken word highlighted", () => {
+  const words = "Here's what actually works. Sit facing a window, honestly.".split(" ").map((word, index) => ({ word, start: index * 0.4, end: index * 0.4 + 0.3 }));
+  const chunks = captionChunks(words).map((chunk) => chunk.words.map((entry) => entry.word).join(" "));
+  assert.deepEqual(chunks, ["Here's what", "actually works.", "Sit facing", "a window,", "honestly."]);
+  const ass = captionsAss(captionChunks(words));
+  assert.match(ass, /PlayResX: 1080/);
+  assert.equal(ass.split("\n").filter((line) => line.startsWith("Dialogue:")).length, words.length);
+  assert.match(ass, /\{\\c&H004DE1FF\}works\./);
+  assert.match(captionsAss(captionChunks(words), { style: "bold" }), /HONESTLY\./);
+  assert.throws(() => captionsAss([], { style: "neon" }), /caption style/);
+});
+
+test("presenter captions burns the captions into the recording", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  await makeClip(path.join(dir, "presenter", "recording.mp4"), 2);
+  await writeFile(path.join(dir, "presenter", "words.json"), JSON.stringify([{ word: "Save", start: 0.1, end: 0.4 }, { word: "this.", start: 0.5, end: 0.9 }]));
+  const made = await burnCaptions(dir);
+  assert.equal(made.chunks, 1);
+  const probe = await probeMedia(made.file);
+  assert.equal(probe.width, 1080);
+  assert.equal(probe.height, 1920);
+});
+
 test("planPresenter refuses a testimonial script before anything is made, and writes prompts", async (t) => {
   const dir = await tempDir(t);
   const persona = await writePersona(dir);
@@ -361,6 +508,8 @@ test("launchclip presenter: sets, persona init and check, plan", async (t) => {
   await runCli(["presenter", "plan", path.join(dir, "ws"), "--script", SCRIPT, "--persona", persona], io);
   assert.match(out.join(""), /take\(s\), about/);
   process.exitCode = 0;
+  // --align is a switch, also as the last flag (the guide's quick start ends with it).
+  assert.equal(parseFlags(["--budget", "5usd", "--align"]).align, true);
 });
 
 test("the voice is made once per take and kept; a take is reused only with the audio its lips match", MEDIA, async (t) => {

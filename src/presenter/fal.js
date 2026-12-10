@@ -154,6 +154,72 @@ export function createFalTranscriber({ model = "fal-ai/whisper", language = "en"
   };
 }
 
+/**
+ * A vision judge on fal (openrouter/router/vision), for the look check without a separate LLM key:
+ * a client with runStructured({instructions, input, images, schema}) → {value}, the shape
+ * visionLookCheck takes. model: an OpenRouter vision model id. Its spend is about a hundredth of a
+ * cent a take and is not counted in the presenter quote.
+ */
+export const DEFAULT_FAL_JUDGE_MODEL = "anthropic/claude-haiku-5.5";
+
+export function createFalJudge({ model = DEFAULT_FAL_JUDGE_MODEL, fetch: doFetch = globalThis.fetch, env = process.env, pollMs = 1000 } = {}) {
+  const client = createFalClient({ fetch: doFetch, env });
+  return {
+    model,
+    async runStructured({ instructions, input, images = [], schema, maxOutputTokens = 1500 }) {
+      const job = await client.submit("openrouter/router/vision", {
+        model,
+        system_prompt: `${instructions}\n\nReply with one JSON object and nothing else: your answer, not the schema. ${exampleOf(schema)}`,
+        prompt: input,
+        image_urls: images.map((entry) => (typeof entry === "string" ? entry : entry.url)),
+        max_tokens: maxOutputTokens,
+        temperature: 0
+      });
+      for (;;) {
+        const status = await client.poll(job);
+        if (status.state === "done") break;
+        if (status.state === "failed") throw new Error(`fal judge: ${status.error}`);
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
+      }
+      const out = await client.call(job.response_url);
+      return { value: parseJsonReply(out.output, schema?.required ?? []), usage: out.usage ?? null };
+    }
+  };
+}
+
+// The shape of the answer, as an example with the schema's keys and types.
+function exampleOf(schema) {
+  const props = schema?.properties ?? {};
+  const sample = Object.fromEntries(Object.entries(props).map(([key, value]) => [key, value.type === "boolean" ? false : value.type === "array" ? [] : value.type === "number" ? 0 : ""]));
+  return Object.keys(sample).length ? `Its keys and types: ${JSON.stringify(sample)}` : "";
+}
+
+/**
+ * The answer in a model's reply: of the JSON objects in it (bare or fenced), the last that has every
+ * required key. A model that echoes the schema before answering is read correctly.
+ */
+export function parseJsonReply(text, required = []) {
+  const raw = String(text ?? "");
+  const objects = [];
+  for (let start = raw.indexOf("{"); start !== -1; start = raw.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let index = start; index < raw.length; index++) {
+      const char = raw[index];
+      if (inString) { if (char === "\\") index++; else if (char === '"') inString = false; continue; }
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}" && --depth === 0) {
+        try { objects.push(JSON.parse(raw.slice(start, index + 1))); } catch { /* not an object */ }
+        break;
+      }
+    }
+  }
+  const fits = objects.filter((value) => value && typeof value === "object" && !Array.isArray(value) && required.every((key) => Object.hasOwn(value, key)) && !(value.type === "object" && value.properties));
+  if (!fits.length) throw new Error(`fal judge: the reply has no answer object: ${raw.slice(0, 200)}`);
+  return fits.at(-1);
+}
+
 /** Whisper chunks [{text, timestamp: [start, end]}] → [{word, start, end}], one entry per spoken word. */
 export function wordsFromChunks(chunks) {
   const words = [];

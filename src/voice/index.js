@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const factories = new Map();
-const LAZY = Object.freeze({ kokoro: "./kokoro.js", elevenlabs: "./elevenlabs.js", supplied: "./supplied.js" });
+const LAZY = Object.freeze({ kokoro: "./kokoro.js", elevenlabs: "./elevenlabs.js", fal: "./fal.js", supplied: "./supplied.js" });
 
 export function registerVoiceProvider(name, factory) {
   const key = providerKey(name);

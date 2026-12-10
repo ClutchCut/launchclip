@@ -5,7 +5,7 @@
 //
 //   { id, identity_image, identity_rights: "owned" | "licensed" | "consented",
 //     description, voice: {provider, voice_id, brief?}, set: "<preset id>" | {scene, framing, light},
-//     wardrobe, prop?, energy?, keyframes?: {"<set id>": "<still>"} }
+//     wardrobe, prop?, energy?, gestures?: "calm" | "lively", keyframes?: {"<set id>": "<still>"} }
 //
 // identity_rights has no default: a persona without it does not load. Paths
 // are relative to the persona file.
@@ -76,6 +76,7 @@ export function checkPersona(raw, { base = process.cwd() } = {}) {
     keyframes[set] = resolved;
   }
   persona.keyframes = keyframes;
+  if (persona.gestures != null && persona.gestures !== "calm" && persona.gestures !== "lively") problems.push('gestures: "calm" (the default: slow, small hand movements, which smear less) or "lively"');
   persona.energy = typeof persona.energy === "string" && persona.energy.trim() ? persona.energy.trim() : DEFAULT_ENERGY;
   return { persona, problems };
 }
@@ -96,7 +97,7 @@ export function personaTemplate(id = "my-presenter") {
     identity_image: "identity.png",
     identity_rights: "owned",
     description: "woman in her late twenties, shoulder-length dark brown hair, warm olive skin, slim build",
-    voice: { provider: "elevenlabs", voice_id: "<your ElevenLabs voice id>", brief: "a warm, natural female voice" },
+    voice: { provider: "fal", voice_id: "Jessica", brief: "a warm, natural female voice (an ElevenLabs voice name or id; provider fal, elevenlabs or kokoro)" },
     set: "armchair-night",
     wardrobe: "an oversized cream knitted sweater and loose grey trousers",
     prop: "She holds a small white wired earphone microphone close to her mouth, the cable hanging across her sweater.",

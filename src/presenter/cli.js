@@ -9,13 +9,14 @@
 //   presenter make <workspace> --script --persona --model <fal endpoint> …
 //   presenter record <workspace> --take t1 --file … the skill path
 //   presenter join <workspace>                      accepted takes → recording
+//   presenter captions <workspace> [--style clean|bold|plain]   burned-in captions → presenter/captioned.mp4
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checkPersona, loadPersona, loadSets, personaTemplate } from "./persona.js";
 import { joinTakes, makeKeyframe, planPresenter, recordTake, runPresenter, voiceTakes } from "./run.js";
 
-export const PRESENTER_ACTIONS = Object.freeze(["sets", "persona", "plan", "voice", "keyframe", "make", "record", "join"]);
+export const PRESENTER_ACTIONS = Object.freeze(["sets", "persona", "plan", "voice", "keyframe", "make", "record", "join", "captions"]);
 
 export async function runPresenterCommand(action, args, flags, { stdout = process.stdout, stderr = process.stderr, env = process.env, hooks = {} } = {}) {
   const json = (value) => stdout.write(`${JSON.stringify(value, null, 2)}\n`);
@@ -60,8 +61,8 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
   if (action === "plan") {
     const plan = await planPresenter(workspace, { script: flags.script, persona: flags.persona, set: flags.set ?? null, route, maxTakeSeconds: flags["max-take-seconds"], aspect: flags.aspect ?? "9:16" });
     if (flags.json) return json(plan);
-    stdout.write(`${plan.takes.length} take(s), about ${plan.seconds} s, ${plan.route} route, ${plan.persona.id} on ${plan.set.id}\n`);
-    for (const take of plan.takes) stdout.write(`  ${take.id} ${take.role.padEnd(6)} ${String(take.seconds).padStart(4)} s  ${take.text}\n`);
+    stdout.write(`${plan.takes.length} take(s), about ${plan.seconds} s, ${plan.route} route, ${plan.persona.id} on ${plan.scenes ? plan.scenes.map((scene) => scene.set).join(" → ") : plan.set.id}\n`);
+    for (const take of plan.takes) stdout.write(`  ${take.id} ${take.role.padEnd(6)} ${take.set ? `${take.set.padEnd(16)} ` : ""}${String(take.seconds).padStart(4)} s  ${take.text}\n`);
     for (const warning of plan.warnings) stdout.write(`warning: ${warning}\n`);
     stdout.write(`prompts: ${path.join(workspace, "presenter", "prompts.md")}\n`);
     return;
@@ -96,6 +97,11 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
     const voice = route === "lipsync" ? (hooks.voice ?? (await voiceProvider(flags.voice ?? persona.voice?.provider, persona.voice?.voice_id, env))) : null;
     const transcribe = hooks.transcribe !== undefined ? hooks.transcribe : await transcriberFor(flags, env, notice);
     let look = hooks.look ?? null;
+    if (!look && typeof flags.judge === "string" && (flags.judge === "fal" || flags.judge.startsWith("fal:"))) {
+      const { createFalJudge } = await import("./fal.js");
+      const { visionLookCheck } = await import("./checks.js");
+      look = visionLookCheck(createFalJudge({ env, ...(flags.judge.startsWith("fal:") ? { model: flags.judge.slice(4) } : {}) }));
+    }
     if (!look && typeof flags.judge === "string") {
       const { createMakeClient } = await import("../make/models.js");
       const made = createMakeClient(flags.judge);
@@ -137,11 +143,17 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
     return flags.json ? json(joined) : stdout.write(`recording: ${path.join(workspace, joined.recording)} (${joined.duration} s), words: ${path.join(workspace, joined.words)}\n`);
   }
 
+  if (action === "captions") {
+    const { burnCaptions } = await import("./captions.js");
+    const made = await burnCaptions(workspace, { style: flags.style ?? "clean", ...(typeof flags.font === "string" ? { font: flags.font } : {}) });
+    return flags.json ? json(made) : stdout.write(`captioned: ${made.file} (${made.chunks} caption(s), ${made.style}). Label it as AI-generated when you upload.\n`);
+  }
+
   throw new Error(`Unknown presenter action: ${action ?? "(none)"}. Actions: ${PRESENTER_ACTIONS.join(", ")}`);
 }
 
 async function voiceProvider(name, voiceId, env) {
-  if (!name) throw new Error("the lipsync route needs a voice: set voice.provider in the persona or pass --voice elevenlabs|kokoro");
+  if (!name) throw new Error("the lipsync route needs a voice: set voice.provider in the persona or pass --voice fal|elevenlabs|kokoro");
   const { getVoiceProvider } = await import("../voice/index.js");
   return getVoiceProvider(name, { env, ...(voiceId ? { voice: voiceId } : {}) });
 }

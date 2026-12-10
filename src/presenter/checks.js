@@ -105,8 +105,9 @@ export function checkTake({ take, route, media, audioSeconds = null, transcript 
     const ok = route === "native" ? diff.inserted.length + diff.skipped.length + diff.changed.length === 0 : diff.accuracy >= 0.85;
     add("words", ok ? "pass" : "fail", detail);
   } else add("words", "not-checked", "no transcript: run with whisper installed or pass a transcriber");
-  if (look) add("look", look.ok ? "pass" : "fail", look.ok ? "same person, no text, hands and face clean" : (look.problems ?? []).join("; ") || "the vision check failed it");
-  else add("look", "not-checked", "no vision model: pass --judge <provider:model> to check identity, text and hands");
+  if (look?.error) add("look", "not-checked", `the look check could not run: ${look.error}`);
+  else if (look) add("look", look.ok ? "pass" : "fail", look.ok ? "same person, no text, hands and face clean" : (look.problems ?? []).join("; ") || "the vision check failed it");
+  else add("look", "not-checked", "no vision model: pass --judge fal (or <provider:model>) to check identity, text and hands");
   return { ok: checks.every((check) => check.status !== "fail"), checks };
 }
 
@@ -119,7 +120,7 @@ export function describeDiff(diff) {
 }
 
 /** Grab frames at the given fractions of the clip → png paths in a temp folder (caller removes `dir`). */
-export async function grabFrames(file, duration, fractions = [0.05, 0.5, 0.95]) {
+export async function grabFrames(file, duration, fractions = [0.05, 0.5, 0.95], { sheet = false } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), "launchclip-presenter-frames-"));
   const files = [];
   for (const [index, fraction] of fractions.entries()) {
@@ -127,8 +128,16 @@ export async function grabFrames(file, duration, fractions = [0.05, 0.5, 0.95]) 
     await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(Math.max(0, duration * fraction)), "-i", file, "-frames:v", "1", out]);
     files.push(out);
   }
-  return { dir, files };
+  if (!sheet) return { dir, files };
+  // A contact sheet through the whole take, about a tile a second (at most 16), so something on
+  // screen for a few seconds between the three frames (a model's made-up subtitle) is seen too.
+  const tiles = Math.min(SHEET_TILES, Math.max(4, Math.ceil(duration)));
+  const out = path.join(dir, "sheet.jpg");
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vf", `fps=${tiles}/${Math.max(0.1, duration)},scale=240:-2,tile=4x${Math.ceil(tiles / 4)}`, "-frames:v", "1", "-q:v", "4", out]);
+  return { dir, files, sheet: out, tiles };
 }
+
+const SHEET_TILES = 16;
 
 const LOOK_SCHEMA = Object.freeze({
   type: "object",
@@ -144,13 +153,13 @@ const LOOK_SCHEMA = Object.freeze({
  */
 export function visionLookCheck(client) {
   return async ({ file, duration, identityImage }) => {
-    const frames = await grabFrames(file, duration);
+    const frames = await grabFrames(file, duration, undefined, { sheet: true });
     try {
       const image = async (entry) => ({ url: `data:image/${/\.jpe?g$/i.test(entry) ? "jpeg" : /\.webp$/i.test(entry) ? "webp" : "png"};base64,${(await readFile(entry)).toString("base64")}`, detail: "low" });
       const result = await client.runStructured({
-        instructions: "You check a generated phone video of a person talking to camera. Image 1 is the identity reference; images 2-4 are frames from the start, middle and end of the video. Say whether every frame shows the same person as the reference (face, hair, skin tone); whether any frame shows text, captions, subtitles or a logo; and whether any frame has malformed hands, extra or missing fingers, or a distorted face. List each problem in a short phrase.",
-        input: "Check the frames against the reference.",
-        images: await Promise.all([identityImage, ...frames.files].map(image)),
+        instructions: "You check a generated phone video of a person talking to camera. Image 1 is the identity reference; images 2-4 are frames from the start, middle and end of the video; image 5 is a contact sheet of frames taken through the whole video, left to right, top to bottom. Say whether every frame shows the same person as the reference (face, hair, skin tone); whether any frame or any tile of the sheet shows text, captions, subtitles, letters in any script or a logo (look closely at every tile: made-up subtitles are often small and low in the frame); and whether any frame has malformed hands, extra or missing fingers, or a distorted face (ignore ordinary motion blur on a moving hand). List each problem in a short phrase, naming the tile when it is on the sheet.",
+        input: "Check the frames and the sheet against the reference.",
+        images: await Promise.all([identityImage, ...frames.files, frames.sheet].map(image)),
         schema: LOOK_SCHEMA,
         schemaName: "launchclip_presenter_look",
         maxOutputTokens: 2000
