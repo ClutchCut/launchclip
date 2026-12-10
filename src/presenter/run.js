@@ -325,7 +325,7 @@ export async function runPresenter(workspace, options = {}) {
   if (options.align) {
     const { alignRecording } = await import("../talking_head.js");
     manifest.align = await alignRecording(workspace, { media: path.join(workspace, joined.recording), words: path.join(workspace, joined.words) });
-    manifest.next = `launchclip motion-render ${workspace}`;
+    manifest.next = `launchclip presenter captions ${workspace}`;
     await writeFile(path.join(workspace, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
   }
   return manifest;
@@ -475,7 +475,7 @@ async function writeManifest(workspace, plan, results, { status, joined = null }
     source: { made_with: [...new Set(entries.map((entry) => `${entry.provider}:${entry.model}`))].join(", ") || null, licence: [...new Set(entries.map((entry) => entry.licence).filter(Boolean))].join("; ") || null, generated: true, persona: plan.persona.id },
     disclosure: DISCLOSURE,
     spend,
-    next: status === "ready" ? `launchclip align ${workspace} --media ${path.join(workspace, joined.recording)} --words ${path.join(workspace, joined.words)}` : "fix the failing takes (see takes[].reason), or make the video without a presenter",
+    next: status === "ready" ? `launchclip presenter captions ${workspace} (creator captions), or launchclip align ${workspace} --media ${path.join(workspace, joined.recording)} --words ${path.join(workspace, joined.words)} for a motion edit` : "fix the failing takes (see takes[].reason), or make the video without a presenter",
     written_at: new Date().toISOString()
   };
   await writeFile(path.join(workspace, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);

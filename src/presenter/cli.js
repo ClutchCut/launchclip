@@ -9,13 +9,14 @@
 //   presenter make <workspace> --script --persona --model <fal endpoint> …
 //   presenter record <workspace> --take t1 --file … the skill path
 //   presenter join <workspace>                      accepted takes → recording
+//   presenter captions <workspace> [--style clean|bold|plain]   burned-in captions → presenter/captioned.mp4
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checkPersona, loadPersona, loadSets, personaTemplate } from "./persona.js";
 import { joinTakes, makeKeyframe, planPresenter, recordTake, runPresenter, voiceTakes } from "./run.js";
 
-export const PRESENTER_ACTIONS = Object.freeze(["sets", "persona", "plan", "voice", "keyframe", "make", "record", "join"]);
+export const PRESENTER_ACTIONS = Object.freeze(["sets", "persona", "plan", "voice", "keyframe", "make", "record", "join", "captions"]);
 
 export async function runPresenterCommand(action, args, flags, { stdout = process.stdout, stderr = process.stderr, env = process.env, hooks = {} } = {}) {
   const json = (value) => stdout.write(`${JSON.stringify(value, null, 2)}\n`);
@@ -140,6 +141,12 @@ export async function runPresenterCommand(action, args, flags, { stdout = proces
   if (action === "join") {
     const joined = await joinTakes(workspace);
     return flags.json ? json(joined) : stdout.write(`recording: ${path.join(workspace, joined.recording)} (${joined.duration} s), words: ${path.join(workspace, joined.words)}\n`);
+  }
+
+  if (action === "captions") {
+    const { burnCaptions } = await import("./captions.js");
+    const made = await burnCaptions(workspace, { style: flags.style ?? "clean", ...(typeof flags.font === "string" ? { font: flags.font } : {}) });
+    return flags.json ? json(made) : stdout.write(`captioned: ${made.file} (${made.chunks} caption(s), ${made.style}). Label it as AI-generated when you upload.\n`);
   }
 
   throw new Error(`Unknown presenter action: ${action ?? "(none)"}. Actions: ${PRESENTER_ACTIONS.join(", ")}`);

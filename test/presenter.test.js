@@ -11,7 +11,8 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { parseFlags, runCli } from "../src/cli.js";
 import { readLedger } from "../src/generate/ledger.js";
-import { checkTake, grabFrames, wordDiff } from "../src/presenter/checks.js";
+import { checkTake, grabFrames, probeMedia, wordDiff } from "../src/presenter/checks.js";
+import { burnCaptions, captionChunks, captionsAss } from "../src/presenter/captions.js";
 import { AUDIO_FIELDS, createFalJudge, createFalPresenter, parseJsonReply, pickResolution, takeInput } from "../src/presenter/fal.js";
 import { checkPersona, loadPersona, loadSets, resolveSet } from "../src/presenter/persona.js";
 import { NEVER, keyframePrompt, takePrompt } from "../src/presenter/prompt.js";
@@ -432,6 +433,29 @@ test("a take made without a look check is looked at before it is reused, and mad
   await runPresenter(ws, { ...options, provider: third, look });
   assert.equal(third.submits.length, 0);
   assert.equal(looked.length, 2);
+});
+
+test("captions: a few words at a time, never ending on a small word, the spoken word highlighted", () => {
+  const words = "Here's what actually works. Sit facing a window, honestly.".split(" ").map((word, index) => ({ word, start: index * 0.4, end: index * 0.4 + 0.3 }));
+  const chunks = captionChunks(words).map((chunk) => chunk.words.map((entry) => entry.word).join(" "));
+  assert.deepEqual(chunks, ["Here's what", "actually works.", "Sit facing", "a window,", "honestly."]);
+  const ass = captionsAss(captionChunks(words));
+  assert.match(ass, /PlayResX: 1080/);
+  assert.equal(ass.split("\n").filter((line) => line.startsWith("Dialogue:")).length, words.length);
+  assert.match(ass, /\{\\c&H004DE1FF\}works\./);
+  assert.match(captionsAss(captionChunks(words), { style: "bold" }), /HONESTLY\./);
+  assert.throws(() => captionsAss([], { style: "neon" }), /caption style/);
+});
+
+test("presenter captions burns the captions into the recording", MEDIA, async (t) => {
+  const dir = await tempDir(t);
+  await makeClip(path.join(dir, "presenter", "recording.mp4"), 2);
+  await writeFile(path.join(dir, "presenter", "words.json"), JSON.stringify([{ word: "Save", start: 0.1, end: 0.4 }, { word: "this.", start: 0.5, end: 0.9 }]));
+  const made = await burnCaptions(dir);
+  assert.equal(made.chunks, 1);
+  const probe = await probeMedia(made.file);
+  assert.equal(probe.width, 1080);
+  assert.equal(probe.height, 1920);
 });
 
 test("planPresenter refuses a testimonial script before anything is made, and writes prompts", async (t) => {

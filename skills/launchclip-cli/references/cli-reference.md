@@ -1671,6 +1671,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip presenter join <workspace> [--json]     # accepted takes → presenter/recording.mp4 and words.json
   ```
 
+- `presenter captions`: Burn captions into presenter/recording.mp4 from its word timings, the way a creator's own phone edit looks: a few words at a time, bold white with a dark outline, the spoken word highlighted (clean), in upper case (bold) or without a highlight (plain), in the lower third above the platform's own buttons. Writes presenter/captioned.mp4 and presenter/captions.ass.
+
+  ```text
+  launchclip presenter captions <workspace> [--style clean|bold|plain] [--font "Inter Display"] [--json] # burned-in creator-style captions → presenter/captioned.mp4
+  ```
+
 - `collection new`: Create <root>/<id>/ with collection.json, a seeded style in styles/ that every video shares (unless --style names one), brand/ for logos and brand.json, recipes/ and a RULES.md the script pass, planner and critic read. isolation is strict: the brand folder and rules stay inside the collection.
 
   ```text
