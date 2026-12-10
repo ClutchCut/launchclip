@@ -105,7 +105,8 @@ export function checkTake({ take, route, media, audioSeconds = null, transcript 
     const ok = route === "native" ? diff.inserted.length + diff.skipped.length + diff.changed.length === 0 : diff.accuracy >= 0.85;
     add("words", ok ? "pass" : "fail", detail);
   } else add("words", "not-checked", "no transcript: run with whisper installed or pass a transcriber");
-  if (look) add("look", look.ok ? "pass" : "fail", look.ok ? "same person, no text, hands and face clean" : (look.problems ?? []).join("; ") || "the vision check failed it");
+  if (look?.error) add("look", "not-checked", `the look check could not run: ${look.error}`);
+  else if (look) add("look", look.ok ? "pass" : "fail", look.ok ? "same person, no text, hands and face clean" : (look.problems ?? []).join("; ") || "the vision check failed it");
   else add("look", "not-checked", "no vision model: pass --judge fal (or <provider:model>) to check identity, text and hands");
   return { ok: checks.every((check) => check.status !== "fail"), checks };
 }

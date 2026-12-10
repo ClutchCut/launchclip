@@ -375,9 +375,12 @@ test("fal judge: a vision model on fal answers the look check as JSON", async ()
   assert.match(calls[0].url, /openrouter\/router\/vision$/);
   assert.equal(calls[0].body.model, "anthropic/claude-haiku-5.5");
   assert.deepEqual(calls[0].body.image_urls, ["data:image/png;base64,AA"]);
-  assert.match(calls[0].body.system_prompt, /JSON schema/);
+  assert.match(calls[0].body.system_prompt, /one JSON object/);
   assert.deepEqual(parseJsonReply('Sure: {"a": 1}'), { a: 1 });
-  assert.throws(() => parseJsonReply("no idea"), /not JSON/);
+  assert.throws(() => parseJsonReply("no idea"), /no answer object/);
+  // Seen live (2026-12): the model echoed the schema, then answered.
+  const echoed = '{"type":"object","additionalProperties":false,"required":["has_text"],"properties":{"has_text":{"type":"boolean"}}}\n{"has_text": true, "problems": ["a {brace} in text"]}';
+  assert.deepEqual(parseJsonReply(echoed, ["has_text"]), { has_text: true, problems: ["a {brace} in text"] });
 });
 
 test("the look check sees the whole take: three frames and a contact sheet", MEDIA, async (t) => {
@@ -411,6 +414,19 @@ test("a take made without a look check is looked at before it is reused, and mad
   assert.equal(recheck.verdict, "rejected");
   assert.equal(recheck.cost.amount, 0);
   assert.equal(again.spend.usd, Math.round(ledger.filter((entry) => !entry.recheck).reduce((sum, entry) => sum + entry.cost.amount, 0) * 10000) / 10000);
+  // A look check that cannot run changes nothing: no rejection, no spend, the take is reused.
+  const broken = async () => { throw new Error("judge offline"); };
+  const fourth = fakeProvider();
+  const kept = await runPresenter(path.join(dir, "ws-b"), { ...options, provider: fakeProvider() });
+  assert.equal(kept.status, "ready");
+  const reused = await runPresenter(path.join(dir, "ws-b"), { ...options, provider: fourth, look: broken });
+  assert.equal(fourth.submits.length, 0);
+  assert.equal(reused.status, "ready");
+  // A new take whose look cannot run is accepted with look not-checked, not retried.
+  const fresh = fakeProvider();
+  const unjudged = await runPresenter(path.join(dir, "ws-c"), { ...options, provider: fresh, look: broken });
+  assert.equal(fresh.submits.length, 1);
+  assert.match(unjudged.takes[0].checks.find((check) => check.id === "look").status, /not-checked/);
   // A third run reuses the passed remake without looking again.
   const third = fakeProvider();
   await runPresenter(ws, { ...options, provider: third, look });

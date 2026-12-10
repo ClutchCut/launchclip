@@ -158,7 +158,9 @@ async function recheckLook(workspace, { take, plan, entry, look, say }) {
   if (!look || status === "pass") return entry;
   const file = path.resolve(workspace, entry.file);
   const media = await probeMedia(file);
-  const seen = await look({ file, duration: media.duration, identityImage: plan.persona.identity_image }).catch((error) => ({ ok: false, problems: [`the look check could not run: ${String(error?.message ?? error).slice(0, 120)}`] }));
+  const seen = await look({ file, duration: media.duration, identityImage: plan.persona.identity_image }).catch((error) => ({ error: String(error?.message ?? error).slice(0, 160) }));
+  // A look that could not run changes nothing: the take is reused as it was.
+  if (seen.error) { say(`${take.id}: the look check could not run (${seen.error}); reused, look not checked`); return entry; }
   const lookCheck = { id: "look", status: seen.ok ? "pass" : "fail", detail: seen.ok ? "same person, no text, hands and face clean" : (seen.problems ?? []).join("; ") || "the vision check failed it" };
   const checks = [...(entry.checks ?? []).filter((check) => check.id !== "look"), lookCheck];
   const { ts: _ts, seconds: _seconds, ...kept } = entry;
@@ -337,7 +339,8 @@ export async function judgeTake(workspace, { take, plan, file, audio = null, tra
   const media = await probeMedia(file);
   // A transcriber that fails leaves the words check "not-checked", never "pass".
   const transcript = transcribe ? await transcribe(file).catch(() => null) : null;
-  const seen = look ? await look({ file, duration: media.duration, identityImage: plan.persona.identity_image }).catch((error) => ({ ok: false, problems: [`the look check could not run: ${String(error?.message ?? error).slice(0, 120)}`] })) : null;
+  // A look check that could not run is "not-checked": it neither passes nor fails (and so never pays for a retake).
+  const seen = look ? await look({ file, duration: media.duration, identityImage: plan.persona.identity_image }).catch((error) => ({ error: String(error?.message ?? error).slice(0, 160) })) : null;
   const verdict = checkTake({ take, route: plan.route, media, audioSeconds: audio?.duration ?? take.audio_seconds ?? null, transcript, look: seen, aspect: plan.aspect });
   return { ...verdict, media, transcript: transcript?.map((word) => ({ word: word.word ?? word.text, start: word.start, end: word.end })) ?? null };
 }

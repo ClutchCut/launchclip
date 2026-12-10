@@ -169,7 +169,7 @@ export function createFalJudge({ model = DEFAULT_FAL_JUDGE_MODEL, fetch: doFetch
     async runStructured({ instructions, input, images = [], schema, maxOutputTokens = 1500 }) {
       const job = await client.submit("openrouter/router/vision", {
         model,
-        system_prompt: `${instructions}\n\nReply with one JSON object and nothing else, matching this JSON schema: ${JSON.stringify(schema)}`,
+        system_prompt: `${instructions}\n\nReply with one JSON object and nothing else: your answer, not the schema. ${exampleOf(schema)}`,
         prompt: input,
         image_urls: images.map((entry) => (typeof entry === "string" ? entry : entry.url)),
         max_tokens: maxOutputTokens,
@@ -182,17 +182,42 @@ export function createFalJudge({ model = DEFAULT_FAL_JUDGE_MODEL, fetch: doFetch
         await new Promise((resolve) => setTimeout(resolve, pollMs));
       }
       const out = await client.call(job.response_url);
-      return { value: parseJsonReply(out.output), usage: out.usage ?? null };
+      return { value: parseJsonReply(out.output, schema?.required ?? []), usage: out.usage ?? null };
     }
   };
 }
 
-/** The JSON object in a model's reply (bare, or in a ``` fence). */
-export function parseJsonReply(text) {
+// The shape of the answer, as an example with the schema's keys and types.
+function exampleOf(schema) {
+  const props = schema?.properties ?? {};
+  const sample = Object.fromEntries(Object.entries(props).map(([key, value]) => [key, value.type === "boolean" ? false : value.type === "array" ? [] : value.type === "number" ? 0 : ""]));
+  return Object.keys(sample).length ? `Its keys and types: ${JSON.stringify(sample)}` : "";
+}
+
+/**
+ * The answer in a model's reply: of the JSON objects in it (bare or fenced), the last that has every
+ * required key. A model that echoes the schema before answering is read correctly.
+ */
+export function parseJsonReply(text, required = []) {
   const raw = String(text ?? "");
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = fenced ? fenced[1] : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
-  try { return JSON.parse(body); } catch { throw new Error(`fal judge: the reply is not JSON: ${raw.slice(0, 200)}`); }
+  const objects = [];
+  for (let start = raw.indexOf("{"); start !== -1; start = raw.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let index = start; index < raw.length; index++) {
+      const char = raw[index];
+      if (inString) { if (char === "\\") index++; else if (char === '"') inString = false; continue; }
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}" && --depth === 0) {
+        try { objects.push(JSON.parse(raw.slice(start, index + 1))); } catch { /* not an object */ }
+        break;
+      }
+    }
+  }
+  const fits = objects.filter((value) => value && typeof value === "object" && !Array.isArray(value) && required.every((key) => Object.hasOwn(value, key)) && !(value.type === "object" && value.properties));
+  if (!fits.length) throw new Error(`fal judge: the reply has no answer object: ${raw.slice(0, 200)}`);
+  return fits.at(-1);
 }
 
 /** Whisper chunks [{text, timestamp: [start, end]}] → [{word, start, end}], one entry per spoken word. */
