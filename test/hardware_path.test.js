@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MODULES } from "@launchclip/core/catalog-h.mjs";
+import { WORLD_RUNTIME, worldShotCamera } from "@launchclip/core/world3d.mjs";
+import { lwPathAt } from "@launchclip/core/world3d-path.mjs";
+
+const brand = { colors: { bg: "#05070b", primary: "#4f8cff", accent: "#2fd0c8", ink: "#000000", paper: "#ffffff" }, fonts: {} };
+const CAMERA = [{ at: 0, on: "path" }, { at: 2, on: "stop.1" }, { at: 4, on: "stop.2", travel: 1.5 }, { at: 6, on: "path" }];
+const resolve = (params = {}) => {
+  const model = MODULES["hardware-world"].resolve({ finish: "cinematic", stage: "neon", path: { stops: [{}, {}, {}, {}] }, camera: CAMERA, ...params }, { id: "w", format: { width: 1080, height: 1920, fps: 30 }, start: 10, duration: 8, brand });
+  return { plan: model.content.paint["w-world"], model };
+};
+// How far a point [x, z] is from the road's centre line.
+const offRoad = (path, [x, z]) => Math.min(...Array.from({ length: 400 }, (_, i) => { const p = lwPathAt(path, (i / 400) * path.total); return Math.hypot(p.x - x, p.z - z); }));
+
+test("a path needs no devices: its stops are spaced evenly along the road and wake as the camera first lands", () => {
+  const { plan, model } = resolve();
+  assert.deepEqual(plan.devices, []);
+  assert.equal(plan.path.stops.length, 4);
+  const gaps = plan.path.stops.map((s, i, all) => ((all[(i + 1) % 4].s - s.s + plan.path.total) % plan.path.total));
+  for (const g of gaps) assert.ok(Math.abs(g - plan.path.total / 4) < 0.02);
+  for (const s of plan.path.stops) assert.ok(offRoad(plan.path, [s.pos[0], s.pos[2]]) < 0.05);
+  assert.deepEqual(plan.path.stops.map((s) => s.t), [12, 14, null, null]);
+  assert.deepEqual(model.events.filter((e) => e.name === "stop").map((e) => e.time), [12, 14]);
+  assert.deepEqual(plan.path.stops.map((s) => s.label), ["1", "2", "3", "4"]);
+});
+
+test("between two stops the camera drives the road, forward, and lands looking the way it runs", () => {
+  const { plan } = resolve();
+  // Mid-move the look point is on the road, not on the straight line between the stops.
+  for (const t of [12.9, 13.2, 13.5]) assert.ok(offRoad(plan.path, [worldShotCamera(plan, t).look[0], worldShotCamera(plan, t).look[2]]) < 0.06, `on the road at ${t}`);
+  const [a, b] = plan.path.stops, landed = worldShotCamera(plan, 14);
+  assert.deepEqual([landed.look[0], landed.look[2]], [b.pos[0], b.pos[2]]);
+  // The camera stands behind the stop: the road runs from the camera through the stop.
+  const p = lwPathAt(plan.path, b.s), back = [landed.pos[0] - b.pos[0], landed.pos[2] - b.pos[2]];
+  assert.ok(back[0] * p.tx + back[1] * p.tz < 0);
+  // A move from a stop to the overview is an ordinary blend: it leaves the road.
+  assert.ok(worldShotCamera(plan, 15.5).pos[1] > worldShotCamera(plan, 14).pos[1]);
+  assert.ok(a.s < b.s);
+});
+
+test("the overview frames the whole road, and wide means the overview when the path is all there is", () => {
+  const { plan } = resolve({ camera: [{ at: 0, on: "wide" }, { at: 3, on: "path" }] });
+  assert.deepEqual(plan.camera[0].look, plan.camera[1].look);
+  assert.equal(plan.camera[0].dist, 15.75);
+  assert.ok(Math.abs(plan.camera[1].rise - (66 * Math.PI) / 180) < 1e-6);
+});
+
+test("a move to or from the path turns the short way round", () => {
+  const { plan } = resolve({ camera: [{ at: 0, on: "stop.3" }, { at: 2, on: "path", angle: 170 }, { at: 4, on: "stop.1" }] });
+  for (let i = 1; i < plan.camera.length; i++) assert.ok(Math.abs(plan.camera[i].yaw - plan.camera[i - 1].yaw) <= Math.PI + 1e-9);
+});
+
+test("the neon stage is near-black whatever the brand; the grid stage is unchanged", () => {
+  const { plan } = resolve();
+  assert.deepEqual([plan.stage, plan.bg, plan.floor, plan.glow, plan.bloom], ["neon", "#020202", "#050505", "#ffffff", [0.12, 0.7]]);
+  const grid = MODULES["hardware-world"].resolve({ devices: [{ id: "a" }] }, { id: "g", format: { width: 1080, height: 1920, fps: 30 }, start: 0, duration: 4, brand }).content.paint["g-world"];
+  assert.equal(grid.stage, undefined);
+  assert.equal(grid.bloom, undefined);
+  assert.equal(grid.glow, brand.colors.accent);
+});
+
+test("a path refuses what is not there", () => {
+  assert.throws(() => resolve({ camera: [{ at: 0, on: "path" }, { at: 2, on: "stop.5" }] }), /names nothing in the world/);
+  assert.throws(() => resolve({ path: { stops: [{}] } }), /params\.path\.stops/);
+  assert.throws(() => resolve({ path: { shape: "spiral", stops: [{}, {}] } }), /params\.path\.shape/);
+  assert.throws(() => resolve({ stage: "glow" }), /params\.stage/);
+  assert.throws(() => MODULES["hardware-world"].resolve({ path: { stops: [{}, {}] } }, { id: "w", format: { width: 1080, height: 1920, fps: 30 }, start: 0, duration: 4, brand }), /needs finish "cinematic"/);
+});
+
+test("the painter carries the path into the inline runtime", () => {
+  assert.match(WORLD_RUNTIME, /function lwPath\(/);
+  assert.match(WORLD_RUNTIME, /function lwPathAt\(/);
+  assert.doesNotThrow(() => new Function("window", WORLD_RUNTIME));
+});
