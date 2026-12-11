@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### A road of light: the neon stage and the path in `hardware-world`
+
+- **`stage: "neon"`** makes the 3D world near-black whatever the brand: black
+  air, a matte black floor with no grid, white light, a wider glow and film
+  grain. Tuned against a measured reference: median brightness 0.082
+  (reference 0.081) and a glow that keeps a quarter of its core 15 px out.
+- **`path`** lays a closed road of light on the floor, an eight or a ring,
+  with 2–8 numbered stops (one per chapter); no devices are needed. The camera
+  takes `on: "path"` for the whole road from above and `on: "stop.N"` for a
+  stop, and between two stops it drives the road instead of cutting across. A
+  stop's number is an outline until the camera first arrives, then a filled
+  disc, with a `stop` event for sound.
+
 ### Presenter ads: the voice on the lips, phone apps in a phone
 
 - **The voice where the lips say it.** On the reference route the model

@@ -8002,6 +8002,20 @@ expect many seconds a frame. It adds:
   second (2); `sky` names them. `parts` gives a letter the colour of what it means, `back`
   shows the wall behind a shop where its power comes in, and `tram` carries a camera move. Seen whole (the camera on the shop's id), at angle 0 and height 0, its
   bar covers x 140–940, y 1000–1016 of a portrait frame: the bar of a `plate`.
+- `path` (`path-plan.mjs`, drawn by `world3d-path.mjs`): a closed road of light on
+  the floor, an `eight` or a `ring`, with 2–8 numbered stops spaced evenly along it
+  (one per chapter); `devices` may then be left out. The road is sampled once in the
+  plan as a polyline with its running length, so the painter and the camera read it
+  through one function (`lwPathAt`). The camera takes `path` (the whole road from
+  above, framed to fit the 42° horizontal lens) and `stop.N` (counting from 1, above
+  the road just behind the stop, looking the way it runs); between two stops it drives
+  the road forward instead of cutting across. A stop wakes over the last 0.2 s of the
+  move that first lands on it (a jump in one frame reads as a cut), with a `stop` event.
+- `stage: neon`: near-black whatever the brand (bg, air and a matte floor), no grid,
+  white glow, the grade's bloom weighted to its wide blur (`plan.bloom`
+  `[0.12, 0.7]` against the default `[0.30, 0.22]`) and film grain (`plan.grain`, from a
+  hash with no lattice: the default dither bands into rings of dots on near-black). Tuned against a measured
+  reference: a line's glow keeps about a quarter of its core 15 px out at 360 wide.
 - `figures` (numbers, optionally on a column of light), `tokens` (badges and
   crowns that drop, hop and fall) and `light` cues.
 - A camera whose shots land at their `at` after `travel` seconds, with
@@ -8015,7 +8029,7 @@ Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 
 | Module | Params | Events | Motion |
 | --- | --- | --- | --- |
-| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12 and the longer camera shots (above) | build (a landing), seat, plug, figure, dive | Above. Layout role `media`, `live`, occluded by anything |
+| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12, `street`, `path` and the longer camera shots (above); `stage` grid · neon | build (a landing), seat, plug, figure, dive, stop | Above. Layout role `media`, `live`, occluded by anything |
 
 Card looks: a terminal is a shell (a `❯` prompt in the accent for lines
 starting `$ `, grey output, a glowing block cursor, scanlines); a window is
@@ -8034,7 +8048,7 @@ Profile: `hardware-explainer` (measured from one public reference,
 `match.named`, so a story picks it with `"profile": "hardware-explainer"`
 and selection by fit never does).
 
-Parity fixtures: `test/fixtures/parity/h-hardware-world-default-*.json`.
+Parity fixtures: `test/fixtures/parity/h-hardware-world-default-*.json`, `h-hardware-world-path-portrait.json`.
 Example: `examples/story/hardware-explainer-9x16`.
 
 ### Motion titles (`catalog-h-text.mjs`)

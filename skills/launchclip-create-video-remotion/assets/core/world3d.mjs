@@ -4,7 +4,7 @@
 // paintWorld(THREE, canvas, plan, t) with the absolute composition time on
 // every frame, the way the particle engine is called (docs/KIT_CONTRACTS.md,
 // "Hardware world"). THREE is handed in, so HyperFrames can inline
-// it as a string (WORLD_RUNTIME), the street's half (world3d-street.mjs) and the
+// it as a string (WORLD_RUNTIME), the street's half (world3d-street.mjs), the path (world3d-path.mjs) and the
 // toon world (world3d-toon.mjs) included.
 //
 // Frame-pure: every animated value is a closed-form function of (plan, t),
@@ -29,6 +29,7 @@ function lwRgba(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16); retur
 
 // Gravity: a thing falls from `height` and hits the floor at at + fall (accelerating, no ease-in cheat).
 import {lwStreet} from './world3d-street.mjs';
+import {lwPath, lwPathAt} from './world3d-path.mjs';
 import {lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint} from './world3d-toon.mjs';
 
 const LW_FALL = 0.5;
@@ -1055,18 +1056,29 @@ function lwShotCamera(plan, t) {
       for (const s of [a, b]) if (!s.inside) { s.look = s.look.map((v, k) => door.to[k] + (v - door.pos[k]) * door.scale); s.dist *= door.scale; }
     }
     const dist = Math.exp(mix(Math.log(a.dist), Math.log(b.dist)));
+    // Between two stops on the path the camera drives the road (always forward), looking the way it runs.
+    if (plan.path && keys[i - 1].s !== undefined && keys[i].s !== undefined) {
+      const to = keys[i].s + (keys[i].s <= keys[i - 1].s ? plan.path.total : 0), at = lwPathAt(plan.path, keys[i - 1].s + (to - keys[i - 1].s) * u);
+      p = {look: [at.x, mix(a.look[1], b.look[1]), at.z], yaw: Math.atan2(-at.tx, -at.tz) + 0.014 * Math.max(0, t - keys[i - 1].t) * (1 - u), rise: mix(a.rise, b.rise), dist, fov: mix(a.fov, b.fov), roll: mix(a.roll, b.roll), inside: false};
+      return lwShotView(plan, keys[i], p, t);
+    }
     // Through a door the aim follows the distance, so the camera goes out or in by the middle of it.
     const aim = door ? (dist - a.dist) / (b.dist - a.dist || 1) : u;
     p = {look: a.look.map((v, k) => v + (b.look[k] - v) * aim), yaw: mix(a.yaw, b.yaw), rise: mix(a.rise, b.rise), dist, fov: mix(a.fov, b.fov), roll: mix(a.roll, b.roll), inside: b.inside};
     p.rise = Math.min(1.52, p.rise);
   }
-  const d = plan.drift ?? 1, sway = door || keys[i].ride ? 0 : 0.012 * p.dist * d, c = Math.cos(p.rise) * p.dist;
-  const pos = [p.look[0] + Math.sin(p.yaw) * c + Math.sin(t * 0.61 + 0.4) * sway, p.look[1] + Math.sin(p.rise) * p.dist + Math.sin(t * 0.47 + 1.3) * sway * 0.6, p.look[2] + Math.cos(p.yaw) * c];
-  const view = {pos, look: p.look, fov: p.fov, roll: p.roll, inside: p.inside, near: p.dist};
+  const view = lwShotView(plan, door || keys[i].ride ? null : keys[i], p, t);
   if (!door) return view;
-  if (pos[2] < door.to[2] + 0.07 * door.scale) return {...view, inside: true};
+  if (view.pos[2] < door.to[2] + 0.07 * door.scale) return {...view, inside: true};
   const out = v => v.map((x, k) => door.pos[k] + (x - door.to[k]) / door.scale);
-  return {...view, pos: out(pos), look: out(p.look), near: p.dist / door.scale, inside: false, through: door, eye: view, open};
+  return {...view, pos: out(view.pos), look: out(p.look), near: p.dist / door.scale, inside: false, through: door, eye: view, open};
+}
+
+/** Where the camera stands for a framing p ({look, yaw, rise, dist, …}), with its hand-held sway unless key is null. */
+function lwShotView(plan, key, p, t) {
+  const sway = key ? 0.012 * p.dist * (plan.drift ?? 1) : 0, c = Math.cos(p.rise) * p.dist;
+  const pos = [p.look[0] + Math.sin(p.yaw) * c + Math.sin(t * 0.61 + 0.4) * sway, p.look[1] + Math.sin(p.rise) * p.dist + Math.sin(t * 0.47 + 1.3) * sway * 0.6, p.look[2] + Math.cos(p.yaw) * c];
+  return {pos, look: p.look, fov: p.fov, roll: p.roll, inside: p.inside, near: p.dist};
 }
 
 function lwBuild(THREE, canvas, plan) {
@@ -1098,11 +1110,16 @@ function lwBuild(THREE, canvas, plan) {
   const sun = {key, fill};
 
   // Floor, a two-weight grid (fine lines every half unit, brighter ones every four) and a pool of light under the action.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color: new THREE.Color(plan.floor).multiplyScalar(plan.finish ? 0.3 : 1), roughness: plan.finish ? 0.95 : 0.82, metalness: 0.0}));
+  // The neon stage is a matte black floor with no grid: a glossy one catches the key light as a grey wash
+  // over the bottom of the frame (measured against the reference: the floor there stays under 0.09 grey).
+  const neon = plan.stage === 'neon';
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color: new THREE.Color(plan.floor).multiplyScalar(plan.finish && !neon ? 0.3 : 1), roughness: neon ? 0.9 : plan.finish ? 0.95 : 0.82, metalness: 0.0}));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({map: lwRadialTexture(THREE, [[0, `rgba(255,255,255,${plan.finish ? 0.016 : 0.13})`], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false}));
   pool.rotation.x = -Math.PI / 2; pool.position.y = 0.001;
+  // Not on the neon stage: at its faint opacity the browser dithers the gradient into rings of dots on black.
+  pool.visible = !neon;
   scene.add(pool);
   // The grid is a mipmapped texture, not GL lines: one-pixel lines vanish at video sizes and shimmer as the camera moves.
   const tile = lwCanvas(512, 512), gctx = tile.getContext('2d');
@@ -1114,6 +1131,7 @@ function lwBuild(THREE, canvas, plan) {
   gridTex.colorSpace = THREE.SRGBColorSpace; gridTex.wrapS = gridTex.wrapT = THREE.RepeatWrapping; gridTex.repeat.set(20, 20); gridTex.anisotropy = 8;
   const grid = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshBasicMaterial({map: gridTex, transparent: true, opacity: 0.85, depthWrite: false}));
   grid.rotation.x = -Math.PI / 2; grid.position.set(2, 0.002, 2);
+  grid.visible = !neon;
   scene.add(grid);
   const shadowTex = lwRadialTexture(THREE, [[0, 'rgba(0,0,0,0.85)'], [1, 'rgba(0,0,0,0)']]);
   const ringTex = lwRadialTexture(THREE, [[0, 'rgba(255,255,255,0)'], [0.7, 'rgba(255,255,255,0)'], [0.86, 'rgba(255,255,255,1)'], [0.93, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']], 256);
@@ -1291,12 +1309,13 @@ function lwBuild(THREE, canvas, plan) {
   const shop = plan.shop ? lwShop(THREE, scene, plan) : null;
   const room = plan.room ? lwRoom(THREE, scene, [floor, pool, grid, dome], plan.photos?.lift ?? 0) : null, photos = plan.photos ? lwPhotos(THREE, scene, plan.photos, plan.display) : null;
   const street = plan.street ? lwStreet(THREE, scene, plan, [floor, pool, grid, dome]) : null;
+  const path = plan.path ? lwPath(THREE, scene, plan) : null;
   const figures = (plan.figures || []).map(f => lwFigure(THREE, scene, f, plan.display, mono));
   const tokens = (plan.tokens || []).map(k => lwToken(THREE, scene, k, plan.display));
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, sun, room, photos, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, sun, room, photos, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, path, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1502,6 +1521,7 @@ function lwPoseParts(THREE, state, plan, t, shake) {
   if (state.shop) { state.shop.g.visible = view.inside || Boolean(view.through); if (state.shop.g.visible) state.shop.update(t); }
   lwAim(state, plan, cam, view, shake);
   if (state.street) state.street(t, state);
+  if (state.path) state.path(t);
   for (const f of state.figures) {
     const d = f.def, gone = d.out === undefined ? 0 : lwInOut(lwSpan(t, d.out, 0.2)), land = lwOut(lwSpan(t, d.t, 0.3)), h = d.column ? d.column * lwOut(lwSpan(t, d.t, d.dur)) : 0;
     f.g.visible = t >= d.t && gone < 1;
@@ -1576,16 +1596,19 @@ ${body}`});
   const add = pass({map: null, k: 1}, 'uniform float k; void main() { gl_FragColor = vec4(min(texture2D(map, u).rgb, vec3(12.0)) * k, 1.0); }', {blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation});
   const bright = pass({map: null}, 'void main() { vec3 c = texture2D(map, u).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.85, 1.9, l) / (1.0 + 0.25 * l), 1.0); }');
   const blur = pass({map: null, dir: new THREE.Vector2()}, 'uniform vec2 dir; void main() { vec3 c = vec3(0.0); float n = 0.0; for (int i = -10; i <= 10; i++) { float w = exp(-float(i * i) / 36.0); c += texture2D(map, u + dir * float(i)).rgb * w; n += w; } gl_FragColor = vec4(c / n, 1.0); }');
-  const grade = pass({map: null, a: null, b: null, exposure: plan.exposure ?? 1.05, light: 1, pool: new THREE.Vector3(0.5, 0.5, 0), aspect: H / W, seed: 0, plate: null, cover: 0}, `uniform sampler2D a, b, plate; uniform float exposure, light, aspect, seed, cover; uniform vec3 pool;
+  const grade = pass({map: null, a: null, b: null, ka: plan.bloom?.[0] ?? 0.30, kb: plan.bloom?.[1] ?? 0.22, grain: plan.grain ?? 0, exposure: plan.exposure ?? 1.05, light: 1, pool: new THREE.Vector3(0.5, 0.5, 0), aspect: H / W, seed: 0, plate: null, cover: 0}, `uniform sampler2D a, b, plate; uniform float ka, kb, grain, exposure, light, aspect, seed, cover; uniform vec3 pool;
     vec3 aces(vec3 c) { mat3 m = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777), n = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
       c = m * c; c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081); return clamp(n * c, 0.0, 1.0); }
     void main() {
-      vec3 c = texture2D(map, u).rgb + 0.30 * texture2D(a, u).rgb + 0.22 * texture2D(b, u).rgb;
+      vec3 c = texture2D(map, u).rgb + ka * texture2D(a, u).rgb + kb * texture2D(b, u).rgb;
       float near = pool.z > 0.0 ? 1.0 - smoothstep(pool.z * 0.55, pool.z, length((u - pool.xy) * vec2(1.0, aspect))) : 0.0;
       c *= 1.0 - 0.45 * smoothstep(0.45, 0.95, length((u - vec2(0.5, 0.52)) * vec2(1.15, 1.0)));
       c = aces(c * exposure / 0.6 * mix(light, 1.0, near));
       c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-      c += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
+      // Film grain where the plan asks for it, from a hash with no lattice (the sine hash below bands into rings of
+      // dots on near-black); otherwise the old dither, unchanged.
+      vec3 q = fract(vec3(gl_FragCoord.xy, seed) * 0.1031); q += dot(q, q.yzx + 33.33);
+      c += grain > 0.0 ? (fract((q.x + q.y) * q.z) - 0.5) * grain : (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
       gl_FragColor = vec4(mix(c, texture2D(plate, u).rgb, cover), 1.0);
     }`);
   const pc = plan.plate ? lwCanvas(W, H).getContext('2d') : null, plate = pc ? new THREE.CanvasTexture(pc.canvas) : null;
@@ -1657,7 +1680,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwShotView, lwPath, lwPathAt, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;
