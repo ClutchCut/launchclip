@@ -14,6 +14,20 @@
   stop, and between two stops it drives the road instead of cutting across. A
   stop's number is an outline until the camera first arrives, then a filled
   disc, with a `stop` event for sound.
+- **`props`** stand up to 48 outline icons or short words in light beside the
+  stops (or anywhere on the floor). Each draws itself on at its time, and the
+  camera can take a prop's id for a close look.
+- **Panels and sets.** A prop can be a `panel`: a dark card edged in light
+  whose title, lines (numbered, ticked, crossed or typed), stamp and pill build
+  in with the voice. A prop placed by `x` and `z` is a set of its own: the
+  camera faces it with the road behind the lens, the road dims while the camera
+  is there, and the mascot stands beside it. One idea is on screen at a time and
+  nothing bright sits behind the text.
+- **`mascot`** brings LaunchClip's pixel host into the world, in the accent
+  colour. It rides the road where the camera looks, hops along while the camera
+  drives, cheers as a stop wakes, and takes poses on cue.
+- The built-in sound effects now play the `hit` cues that many modules use,
+  which were silent before.
 
 ### Presenter ads: the voice on the lips, phone apps in a phone
 

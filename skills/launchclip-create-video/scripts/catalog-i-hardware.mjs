@@ -16,7 +16,7 @@ import {timingRules} from './catalog-b-base.mjs';
 import {createHBase, mixColor, r2, rt, toneColor} from './catalog-h-base.mjs';
 import {abs, el} from './catalog-h-view.mjs';
 import {streetOf, streetShot} from './street-plan.mjs';
-import {pathOf, pathShot} from './path-plan.mjs';
+import {mascotOf, pathOf, pathShot, propShot, propsOf} from './path-plan.mjs';
 import {WORLD_FALL, worldPortAt} from './world3d.mjs';
 import {driftShare} from './grammar.mjs';
 
@@ -214,7 +214,7 @@ function shotsOf(b, raw, world, figures, tokens) {
     const [id, part] = on.split('.'), d = devices.find(x => x.id === id), l = lanes.find(x => x.id === id), f = figures.find(x => x.id === id), k = tokens.find(x => x.id === id), ls = shop?.lists.find(x => x.id === id), local = p => [r2(p[0] - SHOP[0]), p[1], p[2]];
     // With only a path in the world, wide is the whole road from above.
     if (on === 'wide') return devices.length || !world.path ? {look: targetOf('wide', devices, []).map((v, i) => (i === 1 ? 1 : v)), dist: 8} : pathShot(world.path, 'path');
-    const road = pathShot(world.path, on);
+    const road = pathShot(world.path, on) || propShot(world.props, on);
     if (road) return road;
     if (shop && on === 'shop') return {look: [0, 0, -6], dist: 30, inside: true};
     if (shop && on === 'aisles') return {look: [0, 1, AISLES - 20], dist: 24, inside: true};
@@ -239,13 +239,13 @@ function shotsOf(b, raw, world, figures, tokens) {
     const lens = num('lens', 12, 110, 42), t = rt(b.start + check.num(s.at, `${path}.at`, 0, b.duration));
     return {t, travel: i ? num('travel', 0.03, 4, 0.8) : 0.001, look: to.look.map((v, k) => r2(v + o[k] - (k === 2 && to.ride ? to.ride.speed * Math.max(0, t - to.ride.t) : 0))), dist: typeof s.distance === 'string' ? DISTANCE[check.oneOf(s.distance, `${path}.distance`, Object.keys(DISTANCE))] : num('distance', 0.3, 120, to.dist),
       yaw: num('angle', -180, 180, to.yaw ?? (i % 2 ? 16 : -14)) * deg, rise: num('height', -20, 88, to.rise ?? 18) * deg, fov: lens === 42 ? fov : r2(2 * Math.atan(Math.tan(lens * deg / 2) * b.canvas.height / b.canvas.width) / deg), roll: num('roll', -90, 90, 0) * deg, ride: num('ride', -60, 60, to.ride?.speed ?? 0), ...(s.creep === undefined ? {} : {creep: num('creep', 0, 0.3)}), inside: Boolean(to.inside),
-      ...(to.grow ? {grow: to.grow} : {}), ...(to.s === undefined ? {} : {s: to.s, stop: to.stop}), ...(s.through === undefined ? {} : {through: check.str(s.through, `${path}.through`, 24)})};
+      ...(to.grow ? {grow: to.grow} : {}), ...(to.s === undefined ? {} : {s: to.s, stop: to.stop}), ...(to.set ? {set: true, beside: to.beside} : {}), ...(s.through === undefined ? {} : {through: check.str(s.through, `${path}.through`, 24)})};
   });
   keys.sort((x, y) => x.t - y.t);
   keys.forEach((k, i) => {
     if (!i) return;
-    // A move to or from the path turns the short way round.
-    if (k.s !== undefined || keys[i - 1].s !== undefined) k.yaw = r2(k.yaw - 2 * Math.PI * Math.round((k.yaw - keys[i - 1].yaw) / (2 * Math.PI)));
+    // A move to or from the path or a set turns the short way round.
+    if (k.s !== undefined || keys[i - 1].s !== undefined || k.set || keys[i - 1].set) k.yaw = r2(k.yaw - 2 * Math.PI * Math.round((k.yaw - keys[i - 1].yaw) / (2 * Math.PI)));
     k.travel = Math.min(k.travel, r2(k.t - keys[i - 1].t));
     if (k.t - keys[i - 1].t < 0.1) check.fail('params.camera', `two shots land at ${r2(k.t - b.start)} s`);
     if (k.inside === keys[i - 1].inside) return;
@@ -453,6 +453,12 @@ function cinemaOf(b, p, devices) {
   const {check} = b, list = (key, max) => (p[key] === undefined ? [] : check.arr(p[key], `params.${key}`, 1, max));
   const lanes = lanesOf(b, list('lanes', 4), p.shop?.lists ? 4.6 : 2);
   const shop = lanes.length || p.shop !== undefined ? shopOf(b, p.shop ?? {}, lanes) : undefined, street = p.street === undefined ? undefined : streetOf(b, p.street), path = p.path === undefined ? undefined : pathOf(b, p.path), world = {devices, lanes, shop, street, path};
+  world.props = propsOf(b, list('props', 48), path);
+  world.props.forEach((pr, i) => b.events.push({id: `${b.id}-prop-${i}`, name: 'prop', time: pr.t, endTime: rt(pr.t + 0.5), role: 'emphasis', cue: 'pop-soft'}));
+  // A panel's lines tick in (a typed one clicks), and its stamp lands.
+  world.props.forEach((pr, i) => pr.panel && [...pr.panel.lines.map((ln, k) => ['line-' + k, ln.t, pr.panel.style === 'type' ? 'tick' : 'pop-soft']), ...(pr.panel.stamp ? [['stamp', pr.panel.stamp.t, 'hit-soft']] : []), ...(pr.panel.pill ? [['pill', pr.panel.pill.t, 'pop-soft']] : [])]
+    .forEach(([part, time, cue]) => b.events.push({id: `${b.id}-prop-${i}-${part}`, name: 'prop', time, endTime: rt(time + 0.3), role: 'emphasis', cue})));
+  const mascot = p.mascot === undefined ? undefined : mascotOf(b, p.mascot, path);
   const figures = list('figures', 16).map((f, i) => figureOf(b, f, i, world)), tokens = list('tokens', 6).map((k, i) => tokenOf(b, k, i, world, figures));
   const light = list('light', 12).map((c, i) => {
     const path = `params.light[${i}]`;
@@ -489,11 +495,11 @@ function cinemaOf(b, p, devices) {
     if (!d) check.fail('params.photos', 'needs a laptop whose bar opens into a film: its picture fills the last frame');
     photos = {photos: {t: rt(b.start + check.num(ph.at, 'params.photos.at', 0, b.duration)), dur: ph.dur === undefined ? 4 : check.num(ph.dur, 'params.photos.dur', 1, 30), lands: d.screen.film, from: barOf(d).pos, pitch: 1.96, y: 1.95, lift: 3.6}};
   }
-  return {finish: true, start: b.start, ...room, ...photos, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), ...(street ? {street} : {}), ...(path ? {path} : {}), figures, tokens, light, camera};
+  return {finish: true, start: b.start, ...room, ...photos, ...(plate.length ? {plate} : {}), display: b.fonts.display, lanes, ...(shop ? {shop} : {}), ...(street ? {street} : {}), ...(path ? {path} : {}), ...(world.props.length ? {props: world.props} : {}), ...(mascot ? {mascot} : {}), figures, tokens, light, camera};
 }
 
 function worldResolve(params, ctx) {
-  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street', 'path', 'stage'], required: params?.street === undefined && params?.path === undefined ? ['devices'] : []});
+  const b = createHBase('hardware-world', params, ctx, {allowed: ['devices', 'cables', 'trunks', 'cards', 'camera', 'finish', 'room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street', 'path', 'stage', 'props', 'mascot'], required: params?.street === undefined && params?.path === undefined ? ['devices'] : []});
   const {check} = b, p = b.params;
   const ids = new Set();
   const devices = (p.devices === undefined ? [] : check.arr(p.devices, 'params.devices', 1, SLOTS.length)).map((raw, i) => deviceOf(b, raw, i, ids));
@@ -507,7 +513,7 @@ function worldResolve(params, ctx) {
   if (cables.length > 40) check.fail('params.trunks', `make ${cables.length} cables with params.cables; keep it to 40`);
   const cards = (p.cards === undefined ? [] : check.arr(p.cards, 'params.cards', 0, 6)).map((raw, i) => cardOf(b, raw, i, devices, ids));
   const finish = p.finish === undefined ? null : check.oneOf(p.finish, 'params.finish', ['cinematic']);
-  if (!finish) for (const key of ['room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street', 'path']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
+  if (!finish) for (const key of ['room', 'photos', 'lanes', 'shop', 'figures', 'tokens', 'light', 'plate', 'street', 'path', 'props', 'mascot']) if (p[key] !== undefined) check.fail(`params.${key}`, 'needs finish "cinematic"');
   const cinema = finish ? cinemaOf(b, p, devices) : {camera: cameraOf(b, p.camera, devices, cables, cards)};
 
   for (const d of devices) if (d.at >= b.start) b.events.push({id: `${b.id}-${d.id}-land`, name: 'build', time: rt(d.at + WORLD_FALL), endTime: rt(d.at + WORLD_FALL + 0.4), role: 'emphasis', cue: 'hit-soft'});
@@ -551,7 +557,7 @@ function worldTimeline() {}
 
 export const hardwareWorld = {
   id: 'hardware-world',
-  describe: 'A full-frame lit 3D world for hardware explainers: devices on a dark grid floor under a lit horizon (a rounded box with ports and an optional socket on top, a small aluminium mini, or a rack of units with status lights) that fall in under gravity and send a luminous wave across the grid; cables that run in along a curve and plug into a port with a burst of sparks (legacy ones copper; live ones in the accent, primary ones in the brand primary, power ones amber, all glowing with beads of light running in the direction of flow); trunk cables that split at a junction into a branch per device; a module that drops into a socket; UI cut-out cards standing in the world (a glossy window of rows, a terminal typing, an odometer counter, a document with a highlighted clause, a cutaway of a device\'s insides with data flowing between its parts); and a camera that travels between them without ever stopping. Built to run one scene for a whole short, captions on top. With a path (and the neon stage) it is a world drawn in light: a glowing road in an eight or a ring with numbered stops, one per chapter, the camera pulling up to see the whole road and driving down it to the next stop.',
+  describe: 'A full-frame lit 3D world for hardware explainers: devices on a dark grid floor under a lit horizon (a rounded box with ports and an optional socket on top, a small aluminium mini, or a rack of units with status lights) that fall in under gravity and send a luminous wave across the grid; cables that run in along a curve and plug into a port with a burst of sparks (legacy ones copper; live ones in the accent, primary ones in the brand primary, power ones amber, all glowing with beads of light running in the direction of flow); trunk cables that split at a junction into a branch per device; a module that drops into a socket; UI cut-out cards standing in the world (a glossy window of rows, a terminal typing, an odometer counter, a document with a highlighted clause, a cutaway of a device\'s insides with data flowing between its parts); and a camera that travels between them without ever stopping. Built to run one scene for a whole short, captions on top. With a path (and the neon stage) it is a world drawn in light: a glowing road in an eight or a ring with numbered stops, one per chapter, the camera pulling up to see the whole road and driving down it to the next stop, with props drawn in light that draw themselves on beside the stops and a pixel mascot in the accent riding the road with the camera.',
   params: {
     devices: '[{id, form?: box | mini | rack | laptop, size?: hero | small, units?: integer 1–8, tone?: paper | primary | accent | #rrggbb, ports?: integer 0–8, label?: string ≤ 18, logo?: {tiles?, text?}, socket?: {at, host?}, screen?: {text?, to?, at?, dur?, fill?, label?, suffix?, tone?, bar?: [{at?, to: 0–1, dur?}], score?: {value, at, out?, label?}, warm?: seconds, film?: seconds, done?: seconds}, sticker?: string ≤ 14, glint?, peel?, fall?, shut?: seconds, open?: seconds, landed?: boolean, at?: seconds, x?, z?}] 1–10, required when there is no street: the devices, the first the centre; size is for a box (default hero first, small after); units is a rack\'s height (one port each); tone colours the body (a brand colour); label is printed on the floor in front; logo.tiles 1–5 colours and logo.text ≤ 8 are printed on the top; socket (box or mini): a module drops into the top at its at, host ≤ 32 printed on it; laptop only: screen (text, or to: a value counting up over a progress bar that ends at fill, 0–1; or bar: a progress bar 1–24 keys move, the camera\'s way into the shop, turning amber and lighting the room at warm, opening into a home film at film, marked DONE until done; a score replaces the percentage), sticker ("name-model" on the palm rest; with finish cinematic it catches the light at glint, lifts an edge at peel, and has slid off onto the table at fall) and open (when the lid opens); landed: already standing when the scene starts',
     cables: '[{device, port?: integer 0–7, top?, kind?: legacy | live | primary | power, from?: front | left | right | back, flow?: in | out | none, at: seconds, dur?: seconds 0.4–4, out?: seconds}] up to 16: each runs in along a curve and plugs into a port (or, top: true, into the device\'s socket); legacy cables are copper, the others glow (live in the accent, primary in the brand primary, power amber) with beads of light running toward the device (flow in, the default) or away from it (out); out unplugs it',
@@ -569,9 +575,11 @@ export const hardwareWorld = {
     light: '[{at: seconds, to: 0–1.5, dur?, on?: token id, radius?}] up to 12: the light of the whole world, keeping a pool round one token; to 0 with on leaves that token alone in the dark',
     stage: 'grid (default) | neon: neon is a near-black stage whatever the brand, a matte black floor with no grid, black air, white light and a wider glow, for a world drawn in light',
     path: '{stops: [{label?: string ≤ 10, at?: seconds}] 2–8, shape?: eight | ring, size?: units 3–40 (default 9 wide), width?: units 0.3–3, tone?, at?: seconds, draw?: seconds}: a closed road on the floor in light (finish cinematic), a dark band with two glowing edge lines and a dashed centre, and the stops spaced evenly along it, each a ring on the road and its number (or label) floating above, an outline until the stop wakes and then a filled disc; a stop is dim until it wakes, at its at or when the camera first lands on it; draw reveals the road from its at over that many seconds. The camera takes "path" (the whole road from above) and "stop.N" (counting from 1: above the road just behind the stop, looking the way it runs), and drives the road between two stops; devices are optional with a path',
-    camera: '[{at: seconds, on?, distance?: close | mid | wide | number, angle?: number −180–180}] 2–32 (without finish cinematic: 2–16, distance a word, angle −75–75; with it also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the lane, creep: the share of its distance it comes closer each second (0.014), and through: the laptop whose progress bar it dives through between the world and the shop; on may also be "shop", "aisles", "melon", "errand", "laptop.bar", "laptop.sticker", or a lanes, list, figure or token id): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
+    props: '[{id?, icon: an icon name (kit/core/icons.mjs ICON_NAMES) | text: string ≤ 6 | panel: {title?: ≤ 24, lines?: 1–6 of {text ≤ 34, at?, mark?: num | check | cross | dot | none, tone?}, style?: list | type | plain, stamp?: {text ≤ 14, at?, tone?}, pill?: {text ≤ 20, at?, tone?}} (a dark card edged in light whose parts build in; may also take an icon), placed by x and z it is a set: faced from the middle outwards, the road dims while the camera is there and the mascot stands beside it; label?: string ≤ 18, near?: "stop.N", side?: left | right | ahead | ahead-left | ahead-right, x?, z?, size?: units 0.2–6 (default 1.2 tall), tone?, at: seconds, out?: seconds}] up to 48 (finish cinematic): outline icons or words in light that stand on the floor and draw themselves on at at (the prop event), beside a stop of the path where its shot frames them (side, default right) or at x and z; a label sits under one; out fades it; the camera takes a prop id for a close look',
+    mascot: '{at?: seconds, tone?: (default accent), size?: units 0.2–2 (default 0.5 tall), poses?: [{at, pose: idle | hop | point-left | point-right | cheer | surprised, dur?: seconds (default 1.6)}] up to 32}: the pixel host riding the road (needs path): it stays where the camera looks on the road, hops along while the camera drives, cheers as a stop wakes, idles with a bob and a blink, and takes poses on cue',
+    camera: '[{at: seconds, on?, distance?: close | mid | wide | number, angle?: number −180–180}] 2–32 (without finish cinematic: 2–16, distance a word, angle −75–75; with it also height, lens and roll in degrees, distance in units, offset [x, y, z], travel: seconds the move takes, ride: units a second down the lane, creep: the share of its distance it comes closer each second (0.014), and through: the laptop whose progress bar it dives through between the world and the shop; on may also be "shop", "aisles", "melon", "errand", "laptop.bar", "laptop.sticker", or a lanes, list, figure, token or prop id): shots the camera travels through without stopping; on is a device or card id or "wide"; angle is the yaw in degrees (default: a shot for each landing, socket, card and the first live cable)'
   },
-  events: ['build', 'seat', 'plug', 'figure', 'dive', 'stop'],
+  events: ['build', 'seat', 'plug', 'figure', 'dive', 'stop', 'prop'],
   timing: timingRules({rules: ['a device falls for 0.5 s from its at and hits the floor (the build event), with a wave across the grid', 'a socket module seats 0.45 s after its at', 'a cable plugs in at at + dur, with sparks', 'a trunk\'s branches plug in one after another once the trunk lands', 'the camera never rests: between shots it keeps moving, and after the last it creeps forward', 'between two stops of the path the camera drives the road forward; a stop wakes (the stop event) as the camera first lands on it', 'with finish cinematic a shot lands at its at, travel seconds after it sets off']}),
   variants: ['default'],
   resolve: worldResolve, view: worldView, timeline: worldTimeline
