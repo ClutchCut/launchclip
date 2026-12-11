@@ -8011,6 +8011,19 @@ expect many seconds a frame. It adds:
   the road just behind the stop, looking the way it runs); between two stops it drives
   the road forward instead of cutting across. A stop wakes over the last 0.2 s of the
   move that first lands on it (a jump in one frame reads as a cut), with a `stop` event.
+- `props` (≤ 48, `path-plan.mjs` `propsOf`, drawn by `world3d-props.mjs`): outline
+  icons (any name in `ICON_NAMES`; the plan carries the path data) or words ≤ 6 in
+  light. Each stands upright beside a stop, on the side its shot frames (`left`,
+  `right`, `ahead`, `ahead-left`, `ahead-right`), or at `x`, `z`. It rises out of
+  the floor while its strokes draw themselves on, then flares once and settles
+  (`prop` event). An optional `label` sits under it, `out` fades it, and the camera
+  takes a prop id for a close look.
+- `mascot`: the pixel host of `ui-host.mjs` (the same grid the 2D scenes draw) on a
+  sprite in crisp cells, in the accent, with its colour spilling onto the road. It
+  stands where the camera looks on the road (`lwPathS`: it holds the last stop shot
+  and moves with the camera's own easing), so while the camera drives it rides in
+  frame. It hops along while moving and cheers as a stop wakes. Otherwise it idles
+  with a bob and a blink and takes `poses` on cue.
 - `stage: neon`: near-black whatever the brand (bg, air and a matte floor), no grid,
   white glow, the grade's bloom weighted to its wide blur (`plan.bloom`
   `[0.12, 0.7]` against the default `[0.30, 0.22]`) and film grain (`plan.grain`, from a
@@ -8029,7 +8042,7 @@ Remotion renders it with `chromiumOptions.gl`: `angle` (GPU) on macOS,
 
 | Module | Params | Events | Motion |
 | --- | --- | --- | --- |
-| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12, `street`, `path` and the longer camera shots (above); `stage` grid · neon | build (a landing), seat, plug, figure, dive, stop | Above. Layout role `media`, `live`, occluded by anything |
+| `hardware-world` | `devices` 1–10 `{id, form? box · mini · rack · laptop, size? hero · small (box), units? 1–8 (rack), tone? paper · primary · accent · #hex, ports?, label? ≤ 18, logo?, socket? {at, host? ≤ 32} (box, mini), at?, x?, z?}`; `cables` ≤ 16 `{device, port? or top, kind? legacy · live · primary · power, from?, flow? in · out · none, at, dur? 0.4–4, out?}`; `trunks` ≤ 4 `{to [device or {device, port?}] 1–8, kind?, from? left · right · front, flow?, at, dur?, split? {x, z}}` (40 cables in all); `cards` ≤ 6 `{kind window · terminal · counter · document · cutaway, title?, theme? dark · light (window), lines? 1–7, parts? 2–5 (cutaway), counter?, near?, side? left · right · above · front, at, out?}`; `camera` 2–16 `{at, on?, distance? close · mid · wide, angle?}` (default: a shot per landing, socket, card and first live cable); with `finish: cinematic` also `room: table`, `lanes` ≤ 4, `shop`, `plate` ≤ 4, `figures` ≤ 16, `tokens` ≤ 6, `light` ≤ 12, `street`, `path`, `props` ≤ 48, `mascot` and the longer camera shots (above); `stage` grid · neon | build (a landing), seat, plug, figure, dive, stop, prop | Above. Layout role `media`, `live`, occluded by anything |
 
 Card looks: a terminal is a shell (a `❯` prompt in the accent for lines
 starting `$ `, grey output, a glowing block cursor, scanlines); a window is
@@ -8048,7 +8061,7 @@ Profile: `hardware-explainer` (measured from one public reference,
 `match.named`, so a story picks it with `"profile": "hardware-explainer"`
 and selection by fit never does).
 
-Parity fixtures: `test/fixtures/parity/h-hardware-world-default-*.json`, `h-hardware-world-path-portrait.json`.
+Parity fixtures: `test/fixtures/parity/h-hardware-world-default-*.json`, `h-hardware-world-path-portrait.json`, `h-hardware-world-props-portrait.json`.
 Example: `examples/story/hardware-explainer-9x16`.
 
 ### Motion titles (`catalog-h-text.mjs`)

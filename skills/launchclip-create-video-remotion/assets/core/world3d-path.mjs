@@ -20,6 +20,26 @@ function lwPathAt(path, s) {
   return {x: c[0], z: c[1], tx: dx / m, tz: dz / m};
 }
 
+/**
+ * Where on the road (running length) the camera's attention is at t: it holds the last stop shot, and while
+ * the camera travels to a stop it moves there forward along the road with the camera's own easing, so a
+ * mascot standing here rides exactly where a driving camera looks. Before the first stop shot it waits there.
+ */
+function lwPathS(plan, t) {
+  const keys = plan.camera;
+  let i = 0;
+  while (i < keys.length - 1 && t >= keys[i + 1].t - keys[i + 1].travel) i++;
+  let j = i;
+  while (j >= 0 && keys[j].s === undefined) j--;
+  if (j < 0) return keys.find(k => k.s !== undefined)?.s ?? 0;
+  let from = j - 1;
+  while (from >= 0 && keys[from].s === undefined) from--;
+  if (j !== i || t >= keys[i].t || from < 0) return keys[j].s;
+  const w = lwSpan(t, keys[i].t - keys[i].travel, keys[i].travel), u = 1 - Math.pow(1 - Math.pow(w, 1.8), 3);
+  const a = keys[from].s, to = keys[i].s + (keys[i].s <= a ? plan.path.total : 0);
+  return a + (to - a) * u;
+}
+
 /** Build the road and its stops. → update(t): how much of the road is drawn, and how awake each stop is. */
 function lwPath(THREE, scene, plan) {
   const P = plan.path, steps = P.pts.length * 2, half = P.width / 2;
@@ -102,4 +122,4 @@ function lwPath(THREE, scene, plan) {
   };
 }
 
-export {lwPath, lwPathAt};
+export {lwPath, lwPathAt, lwPathS};
