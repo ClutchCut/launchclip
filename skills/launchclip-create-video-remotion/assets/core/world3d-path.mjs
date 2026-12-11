@@ -4,7 +4,7 @@
 // plan.path (path-plan.mjs) and its cinematic camera drives along it with lwPathAt.
 // Frame-pure, like world3d.mjs; both files are inlined into the page together.
 
-import {lwCanvas, lwOut, lwSpan} from './world3d.mjs';
+import {lwCanvas, lwInOut, lwOut, lwSpan} from './world3d.mjs';
 
 /** A point on the road at running length s (wrapping round) and its direction of travel {x, z, tx, tz}. */
 function lwPathAt(path, s) {
@@ -40,6 +40,15 @@ function lwPathS(plan, t) {
   return a + (to - a) * u;
 }
 
+/** How far the camera is at a set (a free prop's shot) at t, 0–1, eased over the move in and out: the road fades by it. */
+function lwPathSet(plan, t) {
+  const keys = plan.camera;
+  let i = 0;
+  while (i < keys.length - 1 && t >= keys[i + 1].t - keys[i + 1].travel) i++;
+  const now = keys[i].set ? 1 : 0, was = i ? (keys[i - 1].set ? 1 : 0) : now;
+  return was + (now - was) * lwInOut(lwSpan(t, keys[i].t - keys[i].travel, keys[i].travel));
+}
+
 /** Build the road and its stops. → update(t): how much of the road is drawn, and how awake each stop is. */
 function lwPath(THREE, scene, plan) {
   const P = plan.path, steps = P.pts.length * 2, half = P.width / 2;
@@ -63,7 +72,7 @@ function lwPath(THREE, scene, plan) {
     const line = new THREE.Mesh(new THREE.TubeGeometry(curve, steps, 0.024, 8, true), new THREE.MeshBasicMaterial({color: bright(2.6), toneMapped: false}));
     const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, steps, 0.09, 8, true), new THREE.MeshBasicMaterial({color: bright(1), transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
     scene.add(line, halo);
-    parts.push({mesh: line, per: 8 * 6}, {mesh: halo, per: 8 * 6});
+    parts.push({mesh: line, per: 8 * 6, k: 2.6}, {mesh: halo, per: 8 * 6, k: 1});
   }
   // The dashed centre line: a dash every 0.7 units, drawn in road order so it reveals with the rest.
   const dashes = [], n = Math.floor(P.total / 0.7);
@@ -76,7 +85,7 @@ function lwPath(THREE, scene, plan) {
   const dashGeo = new THREE.BufferGeometry(); dashGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashPos, 3));
   const dash = new THREE.Mesh(dashGeo, new THREE.MeshBasicMaterial({color: bright(1.5), toneMapped: false, side: THREE.DoubleSide}));
   scene.add(dash);
-  parts.push({mesh: dash, per: 6});
+  parts.push({mesh: dash, per: 6, k: 1.5});
 
   // A stop: a ring of light on the road and its number in a ring, floating above it, always facing the camera.
   const stops = P.stops.map((st) => {
@@ -102,24 +111,27 @@ function lwPath(THREE, scene, plan) {
 
   return (t) => {
     const shown = P.draw > 0 ? lwOut(lwSpan(t, P.t, P.draw)) : (t >= P.t ? 1 : 0);
+    // Light on black fades by dimming: while the camera is at a set, the road goes dark behind it.
+    const lit = 1 - lwPathSet(plan, t);
     for (const p of parts) {
       // Every part is laid down in road order, a segment (per vertices or indices) at a time.
       const g = p.mesh.geometry, count = g.index ? g.index.count : g.attributes.position.count;
-      p.mesh.visible = shown > 0;
+      p.mesh.visible = shown > 0 && lit > 0.01;
+      if (p.k) p.mesh.material.color.copy(bright(p.k * lit));
       g.setDrawRange(0, Math.floor((count / p.per) * shown) * p.per);
     }
     for (const {st, ring, mark} of stops) {
-      const on = shown >= st.s / P.total;
+      const on = shown >= st.s / P.total && lit > 0.01;
       ring.visible = mark.visible = on;
       // Dim until the camera arrives; it brightens over the last 0.2 s of the move (a jump in one frame reads as a cut),
       // flares and settles to full light.
       const rise = st.t === null ? 0 : lwOut(lwSpan(t, st.t - 0.2, 0.2)), flare = rise * Math.exp(-Math.max(0, t - (st.t ?? t)) / 0.3);
       const wake = 0.32 + 0.68 * rise + 1.2 * flare;
-      ring.material.color.copy(bright(1.7 * wake)); mark.material.color.copy(bright(1.3 * wake));
+      ring.material.color.copy(bright(1.7 * wake * lit)); mark.material.color.copy(bright(1.3 * wake * lit));
       mark.material.map = rise > 0.5 ? mark.userData.disc : mark.userData.outline;
       mark.scale.setScalar(0.62 * (1 + 0.2 * flare));
     }
   };
 }
 
-export {lwPath, lwPathAt, lwPathS};
+export {lwPath, lwPathAt, lwPathS, lwPathSet};

@@ -8018,6 +8018,16 @@ expect many seconds a frame. It adds:
   the floor while its strokes draw themselves on, then flares once and settles
   (`prop` event). An optional `label` sits under it, `out` fades it, and the camera
   takes a prop id for a close look.
+  A prop may instead (or with an icon) be a `panel`: a near-black card edged in its
+  colour (it hides whatever is behind it) with a `title`, 1–6 `lines` that build in
+  at their own times (`style` `list` numbered, `type` typed with a caret, or
+  `plain`; each line's `mark` `num`, `check`, `cross`, `dot` or `none`), a `stamp`
+  that slams down and a `pill`. Each line, the stamp and the pill send a `prop`
+  event. A prop placed by `x`, `z` is a set: it is faced from the middle of the world
+  outwards, so the road is behind the lens; its camera shot carries `set` and
+  `beside`. While the camera is at a set the road dims to dark (`lwPathSet`, eased
+  over the moves in and out) and the mascot stands at the set's front left.
+  One idea at a time on black, as a measured reference does it.
 - `mascot`: the pixel host of `ui-host.mjs` (the same grid the 2D scenes draw) on a
   sprite in crisp cells, in the accent, with its colour spilling onto the road. It
   stands where the camera looks on the road (`lwPathS`: it holds the last stop shot

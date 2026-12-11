@@ -29,7 +29,7 @@ function lwRgba(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16); retur
 
 // Gravity: a thing falls from `height` and hits the floor at at + fall (accelerating, no ease-in cheat).
 import {lwStreet} from './world3d-street.mjs';
-import {lwPath, lwPathAt, lwPathS} from './world3d-path.mjs';
+import {lwPath, lwPathAt, lwPathS, lwPathSet} from './world3d-path.mjs';
 import {lwMascot, lwProps} from './world3d-props.mjs';
 import {uiHostGrid, uiHostMix} from './ui-host.mjs';
 import {lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint} from './world3d-toon.mjs';
@@ -1684,7 +1684,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwShotView, lwPath, lwPathAt, lwPathS, lwProps, lwMascot, uiHostGrid, uiHostMix, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwShotView, lwPath, lwPathAt, lwPathS, lwPathSet, lwProps, lwMascot, uiHostGrid, uiHostMix, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;

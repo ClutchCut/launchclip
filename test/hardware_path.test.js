@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULES } from "@launchclip/core/catalog-h.mjs";
 import { WORLD_RUNTIME, worldShotCamera } from "@launchclip/core/world3d.mjs";
-import { lwPathAt, lwPathS } from "@launchclip/core/world3d-path.mjs";
+import { lwPathAt, lwPathS, lwPathSet } from "@launchclip/core/world3d-path.mjs";
 
 const brand = { colors: { bg: "#05070b", primary: "#4f8cff", accent: "#2fd0c8", ink: "#000000", paper: "#ffffff" }, fonts: {} };
 const CAMERA = [{ at: 0, on: "path" }, { at: 2, on: "stop.1" }, { at: 4, on: "stop.2", travel: 1.5 }, { at: 6, on: "path" }];
@@ -71,7 +71,7 @@ test("a path refuses what is not there", () => {
 test("the painter carries the path into the inline runtime", () => {
   assert.match(WORLD_RUNTIME, /function lwPath\(/);
   assert.match(WORLD_RUNTIME, /function lwPathAt\(/);
-  for (const fn of ["lwPathS", "lwProps", "lwMascot", "uiHostGrid", "uiHostMix"]) assert.match(WORLD_RUNTIME, new RegExp(`function ${fn}\\(`));
+  for (const fn of ["lwPathS", "lwPathSet", "lwProps", "lwMascot", "uiHostGrid", "uiHostMix"]) assert.match(WORLD_RUNTIME, new RegExp(`function ${fn}\\(`));
   assert.doesNotThrow(() => new Function("window", WORLD_RUNTIME));
 });
 
@@ -104,6 +104,39 @@ test("the mascot rides the road where the camera looks: it waits at the first st
   }
   // Pulled back to the whole road, it stays at the last stop.
   assert.equal(lwPathS(plan, 16.5), plan.path.stops[1].s);
+});
+
+test("a panel builds its lines, stamp and pill at their times; a free one is a set the road fades behind and the mascot stands beside", () => {
+  const panel = { title: "Stakes", lines: [{ text: "A person", at: 3 }, { text: "Something to lose" }, { text: "A clock", mark: "check", tone: "accent" }], stamp: { text: "Go", at: 4.5 }, pill: { text: "14 days" } };
+  const props = [{ id: "card", icon: "spade", x: 0, z: 10, size: 2, at: 2.5, out: 5.5, panel }];
+  const { plan, model } = resolve({ props, mascot: {}, camera: [{ at: 0, on: "stop.1" }, { at: 3, on: "card", travel: 1 }, { at: 6, on: "stop.1", travel: 1 }] });
+  const [pr] = plan.props, P = pr.panel;
+  assert.equal(P.style, "list");
+  assert.deepEqual(P.lines.map((l) => [l.t, l.mark]), [[13, "num"], [13.55, "num"], [14.1, "check"]]);
+  assert.equal(P.lines[2].color, brand.colors.accent);
+  assert.deepEqual([P.stamp.t, P.stamp.text, P.pill.t], [14.5, "Go", 14.65]);
+  assert.deepEqual(model.events.filter((e) => e.name === "prop").map((e) => e.time), [12.5, 13, 13.55, 14.1, 14.5, 14.65]);
+  // Faced from the middle outwards: the camera stands between the road and the set.
+  const key = plan.camera[1];
+  assert.equal(key.set, true);
+  assert.ok(worldShotCamera(plan, 13).pos[2] < pr.pos[2]);
+  // The road is lit on the stop, dark at the set, and fades over the moves.
+  assert.deepEqual([10, 13, 14.9, 16].map((t) => lwPathSet(plan, t)), [0, 1, 1, 0]);
+  assert.ok(lwPathSet(plan, 12.5) > 0 && lwPathSet(plan, 12.5) < 1);
+  // The mascot stands at the set's front left: nearer the camera than the card, and to the frame's left.
+  const cam = worldShotCamera(plan, 13), [bx, bz] = key.beside;
+  assert.ok(Math.hypot(bx - cam.pos[0], bz - cam.pos[2]) < Math.hypot(pr.pos[0] - cam.pos[0], pr.pos[2] - cam.pos[2]));
+  assert.ok(bx > pr.pos[0]); // looking along +z, the frame's left is +x
+});
+
+test("a panel refuses what is not there", () => {
+  const bad = (panel, re) => assert.throws(() => resolve({ props: [{ x: 0, z: 9, at: 1, panel }] }), re);
+  bad({ style: "slide" }, /style/);
+  bad({ lines: [{ text: "x".repeat(35) }] }, /lines\[0\]\.text/);
+  bad({ lines: [{ text: "a", mark: "star" }] }, /mark/);
+  bad({ stamp: { text: "x".repeat(15) } }, /stamp\.text/);
+  bad({ lines: [{ text: "a", at: 0.5 }] }, /lines\[0\]\.at/);
+  assert.throws(() => resolve({ props: [{ x: 0, z: 9, at: 1, text: "A", panel: {} }] }), /panel/);
 });
 
 test("props and the mascot refuse what is not there", () => {

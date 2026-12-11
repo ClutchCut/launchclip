@@ -62,13 +62,45 @@ export const PROP_SIDES = Object.freeze(['left', 'right', 'ahead', 'ahead-left',
 // [forward along the road, to its right] in units from the stop, inside the stop shot's frame.
 const SIDE = {left: [0.15, -1.15], right: [0.15, 1.15], ahead: [1.3, 0], 'ahead-left': [0.9, -1.05], 'ahead-right': [0.9, 1.05]};
 
-/** params.props → [{id, d | text, label, pos, size, color, t, out, yaw}]: each stands at its pos, upright. */
+export const PANEL_STYLES = Object.freeze(['list', 'type', 'plain']);
+export const PANEL_MARKS = Object.freeze(['num', 'check', 'cross', 'dot', 'none']);
+
+/** A prop's panel: a dark card edged in light whose title, lines, stamp and pill build in at their own times. */
+function panelOf(b, raw, p, t) {
+  const {check} = b, sec = (v, key, d) => (v === undefined ? d : rt(b.start + check.num(v, `${p}.${key}`, r2(t - b.start), b.duration)));
+  check.obj(raw, p, ['title', 'lines', 'style', 'stamp', 'pill'], []);
+  const style = raw.style === undefined ? 'list' : check.oneOf(raw.style, `${p}.style`, PANEL_STYLES);
+  let next = rt(t + 0.5);
+  const lines = (raw.lines === undefined ? [] : check.arr(raw.lines, `${p}.lines`, 1, 6)).map((ln, k) => {
+    const lp = `${p}.lines[${k}]`;
+    check.obj(ln, lp, ['text', 'at', 'mark', 'tone'], ['text']);
+    const text = check.str(ln.text, `${lp}.text`, 34), at = sec(ln.at, `lines[${k}].at`, next);
+    // A typed line takes as long as its letters; the next one starts after it, unless it has a time of its own.
+    const dur = style === 'type' ? r2(Math.min(1.6, 0.15 + text.length * 0.035)) : 0.3;
+    next = rt(at + dur + 0.25);
+    return {text, t: at, dur, mark: ln.mark === undefined ? (style === 'list' ? 'num' : 'none') : check.oneOf(ln.mark, `${lp}.mark`, PANEL_MARKS), ...(ln.tone === undefined ? {} : {color: toneColor(b, ln.tone, `${lp}.tone`)})};
+  });
+  const badge = (key, max, tone) => {
+    if (raw[key] === undefined) return {};
+    const r = check.obj(raw[key], `${p}.${key}`, ['text', 'at', 'tone'], ['text']);
+    return {[key]: {text: check.str(r.text, `${p}.${key}.text`, max), t: sec(r.at, `${key}.at`, next), color: toneColor(b, r.tone, `${p}.${key}.tone`, tone)}};
+  };
+  return {style, title: raw.title === undefined ? '' : check.str(raw.title, `${p}.title`, 24), lines, ...badge('stamp', 14, 'accent'), ...badge('pill', 20, 'accent')};
+}
+
+/**
+ * params.props → [{id, d | text | panel, label, pos, size, color, t, out, yaw, free}]: each stands at its pos, upright.
+ * One placed by x and z (free) is a set of its own off the road: the camera faces it from the road's side, so the
+ * road is behind the lens, and the road fades while the camera is there (lwPathSet).
+ */
 export function propsOf(b, list, path) {
   const {check} = b, ids = new Set();
   return list.map((raw, i) => {
     const p = `params.props[${i}]`;
-    check.obj(raw, p, ['id', 'icon', 'text', 'label', 'near', 'side', 'x', 'z', 'size', 'tone', 'at', 'out'], ['at']);
-    if ((raw.icon === undefined) === (raw.text === undefined)) check.fail(p, 'needs an icon or a text (one of them)');
+    check.obj(raw, p, ['id', 'icon', 'text', 'label', 'near', 'side', 'x', 'z', 'size', 'tone', 'at', 'out', 'panel'], ['at']);
+    if (raw.icon !== undefined && raw.text !== undefined) check.fail(p, 'takes an icon or a text, not both');
+    if (raw.icon === undefined && raw.text === undefined && raw.panel === undefined) check.fail(p, 'needs an icon, a text or a panel');
+    if (raw.text !== undefined && raw.panel !== undefined) check.fail(`${p}.panel`, 'takes no text: give the panel a title');
     let d = null;
     if (raw.icon !== undefined) { try { d = iconPath(check.str(raw.icon, `${p}.icon`, 40)); } catch (e) { check.fail(`${p}.icon`, e.message); } }
     const id = raw.id === undefined ? `prop${i + 1}` : check.str(raw.id, `${p}.id`, 24);
@@ -84,18 +116,28 @@ export function propsOf(b, list, path) {
     } else {
       if (raw.x === undefined || raw.z === undefined) check.fail(p, 'needs near (a stop) or x and z');
       x = check.num(raw.x, `${p}.x`, -30, 30); z = check.num(raw.z, `${p}.z`, -30, 30);
+      // Faced from the middle of the world outwards.
+      yaw = Math.hypot(x, z) > 0.5 ? r2(Math.atan2(-x, -z) * 180 / Math.PI) : 0;
     }
     const t = rt(b.start + check.num(raw.at, `${p}.at`, 0, b.duration));
     return {id, d, text: raw.text === undefined ? null : check.str(raw.text, `${p}.text`, 6), label: raw.label === undefined ? null : check.str(raw.label, `${p}.label`, 18),
       pos: [r2(x), 0, r2(z)], size: raw.size === undefined ? 1.2 : check.num(raw.size, `${p}.size`, 0.2, 6), color: toneColor(b, raw.tone, `${p}.tone`, 'paper'), t,
-      ...(raw.out === undefined ? {} : {out: rt(b.start + check.num(raw.out, `${p}.out`, r2(t - b.start) + 0.3, b.duration))}), yaw};
+      ...(raw.out === undefined ? {} : {out: rt(b.start + check.num(raw.out, `${p}.out`, r2(t - b.start) + 0.3, b.duration))}), yaw,
+      ...(raw.near === undefined ? {free: true} : {}), ...(raw.panel === undefined ? {} : {panel: panelOf(b, raw.panel, `${p}.panel`, t)})};
   });
 }
 
-/** What the camera sees of a prop: close and a little above, facing it from the road's side. */
+/**
+ * What the camera sees of a prop (a panel is framed high, so the captions under it fall on black): close and a little above, facing it from the road's side. A free prop is a set:
+ * its shot carries set (the road fades) and beside, the spot at its front left where the mascot stands.
+ */
 export function propShot(props, on) {
   const pr = (props || []).find(x => x.id === on);
-  return pr ? {look: [pr.pos[0], r2(pr.size * 0.55), pr.pos[2]], dist: r2(Math.max(2.2, pr.size * 3.4)), rise: 14, yaw: pr.yaw} : null;
+  if (!pr) return null;
+  const a = pr.yaw * Math.PI / 180, out = pr.size * 0.42, near = 0.25;
+  // The camera stands at look + (sin, cos) of its yaw, so the frame's left is (-cos, sin); the mascot stands at the card's front left corner.
+  const set = pr.free ? {set: true, beside: [r2(pr.pos[0] - Math.cos(a) * out + Math.sin(a) * near), r2(pr.pos[2] + Math.sin(a) * out + Math.cos(a) * near)]} : {};
+  return {look: [pr.pos[0], r2(pr.size * (pr.panel ? 0.5 : 0.55)), pr.pos[2]], dist: r2(Math.max(2.2, pr.size * (pr.panel ? 2 : 3.4))), rise: pr.panel ? 6 : 14, yaw: pr.yaw, ...set};
 }
 
 // The mascot (params.mascot): the pixel host (ui-host.mjs) riding the road with the camera, in the accent.
