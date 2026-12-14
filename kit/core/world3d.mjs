@@ -29,7 +29,9 @@ function lwRgba(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16); retur
 
 // Gravity: a thing falls from `height` and hits the floor at at + fall (accelerating, no ease-in cheat).
 import {lwStreet} from './world3d-street.mjs';
-import {lwPath, lwPathAt} from './world3d-path.mjs';
+import {lwPath, lwPathAt, lwPathS, lwPathSet} from './world3d-path.mjs';
+import {lwMascot, lwProps} from './world3d-props.mjs';
+import {uiHostGrid, uiHostMix} from './ui-host.mjs';
 import {lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint} from './world3d-toon.mjs';
 
 const LW_FALL = 0.5;
@@ -1309,13 +1311,13 @@ function lwBuild(THREE, canvas, plan) {
   const shop = plan.shop ? lwShop(THREE, scene, plan) : null;
   const room = plan.room ? lwRoom(THREE, scene, [floor, pool, grid, dome], plan.photos?.lift ?? 0) : null, photos = plan.photos ? lwPhotos(THREE, scene, plan.photos, plan.display) : null;
   const street = plan.street ? lwStreet(THREE, scene, plan, [floor, pool, grid, dome]) : null;
-  const path = plan.path ? lwPath(THREE, scene, plan) : null;
+  const path = plan.path ? lwPath(THREE, scene, plan) : null, props = plan.props ? lwProps(THREE, scene, plan) : null, mascot = plan.mascot ? lwMascot(THREE, scene, plan) : null;
   const figures = (plan.figures || []).map(f => lwFigure(THREE, scene, f, plan.display, mono));
   const tokens = (plan.tokens || []).map(k => lwToken(THREE, scene, k, plan.display));
   const camera = new THREE.PerspectiveCamera(plan.camera[0].fov, plan.width / plan.height, 0.05, 160);
   const posCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.pos)), false, 'centripetal') : null;
   const lookCurve = !plan.finish && plan.camera.length > 1 ? new THREE.CatmullRomCurve3(plan.camera.map(k => new THREE.Vector3(...k.look)), false, 'centripetal') : null;
-  return {renderer, scene, camera, dome, sun, room, photos, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, path, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
+  return {renderer, scene, camera, dome, sun, room, photos, warm: new THREE.Color('#ffb765'), bg: new THREE.Color(plan.bg), sunrise: ['#ff9d5c', '#ffc07f', '#ffd9a0'].map(c => new THREE.Color(c)), shop, street, path, props, mascot, figures, tokens, finish: plan.finish ? lwFinish(THREE, renderer, plan) : null, devices, junctions, cables, cards, sparks, sparkGeo, waves, posCurve, lookCurve, font, mono};
 }
 
 /** Paint the hardware world at absolute time t onto canvas. */
@@ -1522,6 +1524,8 @@ function lwPoseParts(THREE, state, plan, t, shake) {
   lwAim(state, plan, cam, view, shake);
   if (state.street) state.street(t, state);
   if (state.path) state.path(t);
+  if (state.props) state.props(t);
+  if (state.mascot) state.mascot(t);
   for (const f of state.figures) {
     const d = f.def, gone = d.out === undefined ? 0 : lwInOut(lwSpan(t, d.out, 0.2)), land = lwOut(lwSpan(t, d.t, 0.3)), h = d.column ? d.column * lwOut(lwSpan(t, d.t, d.dur)) : 0;
     f.g.visible = t >= d.t && gone < 1;
@@ -1680,7 +1684,7 @@ ${body}`});
   };
 }
 
-const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwShotView, lwPath, lwPathAt, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
+const RUNTIME_FUNCTIONS = [lwStreet, lwToonEase, lwToonShadowFit, lwToonAt, lwToonShown, lwToonHold, lwToonTarget, lwToonCamera, lwToonCard, lwToonTexture, lwToonSet, lwToonBuild, lwToonPaint, lwOut, lwBack, lwInOut, lwSpan, lwHash, lwRgba, lwDrop, lwSettle, lwRoundedBox, lwEnvironment, lwCanvas, lwRound, lwRadialTexture, lwTextTexture, lwGloss, lwTitleBar, lwGlowBar, lwDrawCard, lwCameraAt, lwPortAt, lwDeviceBody, lwNumber, lwLaptop, lwDrawScreen, lwDriven, lwProgress, lwPerson, lwFilm, lwMemory, lwPhotos, lwPlate, lwRoom, lwPeople, lwShop, lwFigure, lwDrawFigure, lwToken, lwTokenAt, lwShotAt, lwShotCamera, lwShotView, lwPath, lwPathAt, lwPathS, lwPathSet, lwProps, lwMascot, uiHostGrid, uiHostMix, lwBuild, lwPose, lwPoseParts, lwAim, lwFinish, paintWorld];
 
 /** The painter as one inline script for HyperFrames: window.lcPaintWorld(THREE, canvas, plan, t). */
 export const WORLD_RUNTIME = `window.lcPaintWorld = window.lcPaintWorld || (function () {\nconst LW_FALL = ${LW_FALL};\n${RUNTIME_FUNCTIONS.map(String).join('\n')}\nreturn paintWorld;\n})();`;

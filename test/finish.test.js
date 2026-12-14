@@ -195,6 +195,8 @@ test("bindCues binds every hit and cue-carrying module event to a kit cue", () =
   assert.equal(defaultCueFor("gap-bar-1"), "tick");
   assert.equal(defaultCueFor("hello"), "pop");
   assert.deepEqual(kitCue("whoosh-soft"), { cue: "whoosh", gain: 0.6, modifiers: ["soft"] });
+  assert.deepEqual(kitCue("hit-soft"), { cue: "impact", gain: 0.6, modifiers: ["soft"] });
+  assert.equal(kitCue("history"), null);
   assert.equal(kitCue("kazoo"), null);
   assert.throws(() => bindCues({ scenes: [{ id: "s1", hits: [{ at: "word:x", event: "e" }] }] }, { models: {} }), /resolved story/);
 });

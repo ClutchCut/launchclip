@@ -286,11 +286,12 @@ export function defaultCueFor(event, { palette = false } = {}) {
 }
 
 /**
- * "whoosh-soft" → {cue: "whoosh", gain: 0.6}; unknown base names → null.
+ * "whoosh-soft" → {cue: "whoosh", gain: 0.6}; "hit-soft" → impact, quieter; unknown base names → null.
  * Modifiers: -soft (quieter), -short (a shorter variant; same kit file).
  */
 export function kitCue(name) {
-  const lower = String(name ?? "").toLowerCase();
+  // Modules cue "hit" (a soft emphasis hit); the kit's nearest sound is impact.
+  const lower = String(name ?? "").toLowerCase().replace(/^hit(?=-|$)/, "impact");
   // Longest family first, so "keystroke-space-soft" is keystroke-space + soft.
   const base = Object.keys(CUE_LEVELS).sort((a, b) => b.length - a.length).find((family) => lower === family || lower.startsWith(`${family}-`));
   if (!base) return null;
