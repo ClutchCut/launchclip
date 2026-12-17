@@ -98,10 +98,10 @@ export class ChatCompletionsStructuredClient {
     if (this.provider === "openrouter") {
       const dynamicFreeRouter = model === "openrouter/free";
       body.provider = { require_parameters: !dynamicFreeRouter, allow_fallbacks: dynamicFreeRouter };
-      if (options.reasoningEffort && (options.reasoningEffort !== "none" || model === "openrouter/free")) {
-        body.reasoning = { effort: options.reasoningEffort };
-      }
-      else if (!options.reasoningEffort && this.lowReasoning.has(model)) body.reasoning = { effort: "low" };
+      const effort = options.reasoningEffort;
+      // A model that has already thought out its limit keeps the small budget, whatever effort the caller asked for.
+      if (this.lowReasoning.has(model) && effort !== "none") body.reasoning = { effort: "low" };
+      else if (effort && (effort !== "none" || dynamicFreeRouter)) body.reasoning = { effort };
       // A model named in LAUNCHCLIP_OPENROUTER_PRIORITY_MODELS asks for its host's priority tier (dearer, and it
       // seldom queues); if that tier cannot take the call, a standard host does.
       if (this.priorityModels.has(model)) {
@@ -129,9 +129,11 @@ export class ChatCompletionsStructuredClient {
         } else throw error;
       }
     }
-    // A model that thinks by default can spend the whole output limit on reasoning and return nothing, or a reply cut
-    // off mid-JSON. Asked again with a small reasoning budget it answers; the client then keeps that budget for the model.
-    if (this.provider === "openrouter" && !body.reasoning && thoughtOutTheLimit(payload)) {
+    // A model can spend the whole output limit on reasoning and return nothing, or a reply cut off mid-JSON, by
+    // default or even at the effort asked for (Gemini 4 at medium). Asked again with a small reasoning budget it
+    // answers; the client then keeps that budget for the model.
+    const sentEffort = body.reasoning?.effort;
+    if (this.provider === "openrouter" && sentEffort !== "low" && sentEffort !== "none" && thoughtOutTheLimit(payload)) {
       this.lowReasoning.add(model);
       body.reasoning = { effort: "low" };
       payload = await this.request("/chat/completions", { method: "POST", body: JSON.stringify(body) });

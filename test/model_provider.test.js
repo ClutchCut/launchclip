@@ -126,6 +126,22 @@ test("a model that spends its output limit on reasoning is asked again with a sm
   assert.deepEqual(bodies.map((body) => body.reasoning?.effort ?? null), [null, "low", "low"]);
 });
 
+test("a model that thinks out its limit at the effort asked for is asked again at low, and keeps low", async () => {
+  const bodies = [];
+  const client = createStructuredClient({ provider: "openrouter", model: "example/deep-thinker", reasoning: "medium", apiKey: "router-test" }, {
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      bodies.push(body);
+      if (body.reasoning?.effort !== "low") return new Response(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "" } }], usage: { completion_tokens: 6000, completion_tokens_details: { reasoning_tokens: 6000 } } }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "{\"ok\":true}" } }] }), { status: 200 });
+    }
+  });
+  const first = await client.runStructured({ schema: { type: "object" }, schemaName: "result", input: "go", maxOutputTokens: 6000, reasoningEffort: "medium" });
+  assert.deepEqual(first.value ?? first.output, { ok: true });
+  await client.runStructured({ schema: { type: "object" }, schemaName: "result", input: "again", reasoningEffort: "medium" });
+  assert.deepEqual(bodies.map((body) => body.reasoning?.effort ?? null), ["medium", "low", "low"]);
+});
+
 test("allows prompt-validated provider fallback for the dynamic OpenRouter free route", async () => {
   let body;
   const client = createStructuredClient({ provider: "openrouter", model: "openrouter/free", reasoning: "none", apiKey: "router-test" }, {
