@@ -8,6 +8,8 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 ## Steps
 
+Start with the viewer, what they already know and what changes for them. Preserve explicit choices. Otherwise consider observation (notice a change), reversal (earn a reaction), demonstration (show the sign it worked), investigation (test an explanation) or promotion (prove the outcome). Use the observation and reversal skeletons with story, demonstration with explainer. Choose pace from the brief before applying format defaults.
+For observation, reversal and demonstration, the selected sequence takes priority over the generic short-video hook, escalation, share and CTA rules below. End on the image, result or reaction unless an action is requested. Test clarity with the intended viewer. Keep the chosen concept through all revisions.
 0. **Angle and feeling, written down first.** With a reference (`launchclip reference check`), read its beats first: the angle and the feeling are chosen to fit its beat roles, never before them. Then research a fact for each beat (references/research.md, "With a reference"); a beat research marks none verified is a known gap, filled with its substitute and noted in `SCRIPT.md`, never with a borrowed claim. Before you open the skeleton library, write `ANGLE.json` in this order: `crowded` (how everyone tells this, one sentence), `inventory` (eight to twelve concrete things only this subject has), `angles` (three objects `{angle, differs}`: the angle in one sentence, and how it differs from `crowded`), `chosen` (the index, 0-2, of the angle you write on), then `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after} for the chosen angle. The three angles differ in who it happens to, where they are and what they want, not only in which fact comes first: if two share the person, the place or the want, replace one. The first person and moment that come to mind (you, at home, annoyed at yourself) are the ones every other writer picks too; use one only when it is plainly the best of three real options. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.
 1. **Format.** Use the user's words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference's `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer keeps its own skeleton (or the reference's beats); a numbered list is short-form's default, not a how/why answer's.
 2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.
@@ -37,6 +39,27 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 - **`promo`**: Open on the problem or the outcome (≤ 12 words), not the logo; say the product name by about 5 s unless the awareness rule says otherwise. Exactly one call to action: one verb, one destination, spoken in the same words the end card shows. It comes after the hook's promise is paid. For Product Hunt, invite people to try it and give feedback; never ask for upvotes.
 
 ## Skeletons
+
+### `observation`: Establish → notice → change → return
+
+- **Establish** (~20%): Open on one specific sight or sound in its place.
+- **Notice** (~30%): Find a small detail the viewer could easily miss.
+- **Change** (~30%): Show the action or passage of time that changes that detail.
+- **Return** (~20%): Revisit the opening with its meaning changed. Leave space to hear the place.
+
+### `reversal`: Expectation → commitment → reversal → reaction
+
+- **Expectation** (~25%): Establish one ordinary expectation.
+- **Commitment** (~35%): Show someone following that logic all the way.
+- **Reversal** (~25%): Expose the contradiction in one action or line.
+- **Reaction** (~15%): Hold for the reaction. Never explain the joke.
+
+### `demonstration`: Result → action → telltale sign → check
+
+- **Result** (~15%): Show the result or the specific difficulty.
+- **Action** (~40%): Keep the same subject in view through the useful steps in order.
+- **Telltale sign** (~30%): Show the visible or audible sign that the step worked.
+- **Check** (~15%): End with the test the viewer can repeat.
 
 ### `stakes-list`: Stakes hook → open loop → numbered list → pattern interrupt → payoff → CTA
 
@@ -147,7 +170,7 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 - Write for the ear: contractions, "you", subject-verb-object order, no parentheses. Spell symbols as spoken ("per cent", not "%").
 - Spell for the captions, respell for the voice: the script's text is what the captions show, so write every word correctly ("staph", never "staff"). When the voice says one wrong, add it to `audio.narration.pronunciation` (`{"staph": "staff"}`; `pronunciation.json` for make): the voice says the respelling and the captions keep the text.
 - Simplify spoken numbers ("4 in 10", not "43.7%") and keep to one number per sentence; the exact figure can go on screen.
-- Plain words: about grade 7 or below for consumers and cold audiences (a 16-year-old who has never met the subject follows every line), grade 9 or below for business and technical buyers; define any harder word in the same line.
+- Use plain words, around grade 7 for a general audience. Explain unfamiliar terms in context and keep the precise vocabulary a specialist audience needs.
 - Exactly one call to action, worded the same when spoken and when shown.
 - No stock cadence: no "nobody checks", no "Not X. Y.", no "X. No Y.", no "here's the thing". Name the specific thing instead.
 - Never invent facts: every number, name, customer, quote, rating, user count, price, deadline and guarantee must come from the brief, notes, assets or transcripts. No placeholder testimonials, no urgency or scarcity unless the brief gives a real deadline or limit. Illustrative numbers must be framed as examples. When the brief has no proof, use honest substitutes: a demo of the outcome, a plain product fact, "launching today".
@@ -171,6 +194,6 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 - Say it one way: avoid a word the voice can read two ways ("read", "use", "record"), or check how it is said with launchclip script check.
 - Earn every claim: the payoff and the last line may only claim what an earlier beat showed. "Time matters more than the rate" needs a beat that compares them; otherwise say what was shown.
 - End on the payoff, not a slogan: the last spoken line names the specific result or the one act, with its number or its when ("oil it every 12 months and it lasts 30 years"), never a motto ("Start small. Start now.").
-- The 16-year-old test: write for a sharp 16-year-old who has never met the subject. Every word is one they would say; any term they would not know is shown or explained in the same line; the stakes are ones they can feel (their own money, time, phone, first job), not only an adult's.
-- Self-check before you answer (before the voice is made): read the script top to bottom as that 16-year-old scrolling. At 2 s, do they know what this is and why it matters to them? At 10 s, have they learned one thing they did not know and been given a reason to stay? At every later line, would they keep watching? Rewrite each line where the answer is no, then check the hook's three parts still point at one thing.
+- Audience test: use the vocabulary of this viewer. Explain a term when it is new to them. Ground the stakes in their experience and respect what they already know.
+- Self-check: at the opening can this viewer tell what is changing? Does each later line reward their attention or build toward the payoff? Rewrite any line that fails.
 - A call to action built into the story, never bolted on: when the plan names a comment keyword, end on it; otherwise give a reason to follow or save that follows from the last idea ("save this before your next build"). Never promise to send something the brief does not offer.

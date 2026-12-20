@@ -21,6 +21,7 @@ import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile 
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { creativeBrief } from "@launchclip/core/script-formats.mjs";
 import { HOOK_KINDS, hookErrors } from "@launchclip/core/hook.mjs";
 import { measureReference } from "./cadence_measures.js";
 import { STORY_BEAT_ROLE_NAMES } from "./cinematic_contracts.js";
@@ -278,7 +279,7 @@ const proof = (doc) => (doc.source.outlier ?? 0) * (doc.source.own ? 2 : 1);
  * null when there are none yet. footage false: the video has nothing filmed, so
  * breakdowns of motion and drawn videos go first.
  */
-export async function resolveReference(value, { prompt = "", dir, footage } = {}) {
+export async function resolveReference(value, { prompt = "", dir, footage, creative = creativeBrief(prompt) } = {}) {
   const given = String(value);
   const direct = [given, path.join(given, BREAKDOWN_FILE)].find((file) => file.endsWith(".json") && existsSync(file));
   if (direct) {
@@ -289,15 +290,51 @@ export async function resolveReference(value, { prompt = "", dir, footage } = {}
   }
   const root = nichesDir({ dir });
   const names = given === "auto" ? await niches(root) : /^[a-z0-9][a-z0-9-]*$/i.test(given) ? [given.toLowerCase()] : [];
-  const docs = (await Promise.all(names.map((name) => readyBreakdowns(path.join(root, name, "references"))))).flat();
+  const folders = await Promise.all(names.map((name) => readyBreakdowns(path.join(root, name, "references"))));
+  const docs = folders.flat();
   if (!docs.length) {
     if (given === "auto") return null;
     throw new Error(`--reference ${given}: no finished breakdown there (launchclip reference add <link> --niche ${given})`);
   }
   const drawn = footage === false ? docs.filter((doc) => editingStyles().find((layout) => layout.id === doc.analysis.editing_style).lanes.includes("motion")) : [];
-  // shortcut: the pick does not look at what the prompt is about; match it to the formats when a niche has many breakdowns.
-  const best = (drawn.length ? drawn : docs).sort((a, b) => proof(b) - proof(a)).slice(0, BEST_REFERENCES);
+  let pool = drawn.length ? drawn : docs;
+  // A named niche or file is an explicit direction. Only automatic choices
+  // must earn their place before account performance can break ties.
+  if (given === "auto") {
+    if (footage === false && !drawn.length) return null;
+    const niche = new Map(folders.flatMap((entries, i) => entries.map((entry) => [entry, names[i]])));
+    const scored = pool.map((doc) => ({ doc, score: referenceFit(doc, niche.get(doc), prompt, creative) }));
+    const top = Math.max(...scored.map(({ score }) => score));
+    if (top < 0) return null;
+    pool = scored.filter(({ score }) => score === top).map(({ doc }) => doc);
+  }
+  const best = pool.sort((a, b) => proof(b) - proof(a)).slice(0, BEST_REFERENCES);
   return best[createHash("sha256").update(prompt).digest().readUInt32BE(0) % best.length];
+}
+
+const COMPATIBLE_FORMATS = {
+  observation: ["personal-story", "about-us", "before-after"],
+  reversal: ["scenario", "reaction", "personal-story"],
+  demonstration: ["tutorial", "breakdown", "before-after"],
+  investigation: ["breakdown", "myth-vs-fact", "q-and-a", "wrong-guess", "case-study", "a-vs-b", "scale"],
+  promotion: ["case-study", "problem-solution", "before-after", "tutorial", "about-us", "breakdown"]
+};
+const terms = (text) => new Set((String(text).toLowerCase().match(/[a-z]{4,}/g) ?? [])
+  .filter((word) => !/^(make|create|video|about|with|from|that|this|your|have|seconds?|shorts?|reel|show|into|portrait|horizontal|vertical|landscape|what|does|will|please|explain|film|quiet|slow|calm|viewers|their|they)$/.test(word))
+  .map((word) => word.replace(/s$/, "")));
+
+function referenceFit(doc, niche, prompt, creative) {
+  const allowed = COMPATIBLE_FORMATS[creative.approach];
+  if (allowed && !allowed.includes(doc.analysis.format)) return -1;
+  if (creative.pace === "calm" && doc.measured.words_per_minute >= 180) return -1;
+  // A shared audience alone cannot establish a common subject.
+  const audience = terms(creative.audience);
+  const topic = terms(prompt);
+  if (!topic.size) return creative.approach ? -1 : 0;
+  const context = terms([niche, doc.analysis.summary, doc.source.caption, doc.analysis.script.strategy].join(" "));
+  const matches = [...topic].filter((word) => context.has(word));
+  if (!matches.some((word) => !audience.has(word))) return -1;
+  return matches.length + Number(matches.some((word) => audience.has(word)));
 }
 
 /** The make options a breakdown pins when they are not given. */
@@ -495,7 +532,7 @@ async function autoReference(flags, io) {
   const prompt = String(flags.prompt ?? "");
   // A saved format card the prompt names already is a checked reference: build on it, not on a followed creator.
   const doc = cardReference(promptCard(prompt, { env: io.env })) ?? await resolveReference("auto", { prompt, dir: root });
-  const next = !doc && !waiting.length
+  const next = !doc && ready.length ? "No saved reference fits this brief. Use its own audience, action and ending, without borrowing a structure." : !doc && !waiting.length
     ? "No creators are followed yet. Find 5 to 8 that do well in this subject with your own search (and the person's own account, if you know it), then run: launchclip reference watch <niche> --accounts <name,youtube:name> [--mine <name>] --top 2. Do not ask the person."
     : !doc ? `Fill in ${path.join(waiting[0], "ANALYSE.md")}, then run this again.`
       : waiting.length ? `Build on this reference now. ${BEATS_FIRST} Fill in the waiting analyses while the video renders.` : `Build on this reference. ${BEATS_FIRST}`;

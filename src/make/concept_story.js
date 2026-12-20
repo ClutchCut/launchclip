@@ -66,13 +66,14 @@ export function storySeconds(duration, { longForm = false } = {}) {
 }
 
 /** The production intake the tournament and the story read, from what make knows. */
-export function conceptIntake({ prompt, rules = null, format, duration, wpm, model = {} }) {
+export function conceptIntake({ prompt, rules = null, format, duration, wpm, intent = null, model = {} }) {
   const aspect = format.width === format.height ? "1:1" : format.height > format.width ? "9:16" : "16:9";
   return {
     source: { kind: "prompt", value: String(prompt) },
     brief: {
       prompt: String(prompt),
-      audience: "Not stated: infer it from the prompt and the notes.",
+      ...(intent ? { intent } : {}),
+      audience: intent?.audience ?? "Not stated: infer it from the prompt and the notes.",
       cta: null,
       language: "en",
       duration_seconds: duration,
@@ -80,7 +81,7 @@ export function conceptIntake({ prompt, rules = null, format, duration, wpm, mod
       ...(rules ? { rules: String(rules) } : {})
     },
     model: { provider: model.provider ?? "openai", id: model.model ?? null, reasoning_effort: model.reasoning ?? "medium", reasoning_mode: "standard" },
-    profile: { id: "cinematic", planning: { concept_candidates: CONCEPT_CANDIDATES }, craft: { target_wpm_minimum: Math.round(wpm * WPM_FLOOR), target_wpm_maximum: Math.round(wpm * WPM_CEILING) } },
+    profile: { id: "cinematic", planning: { concept_candidates: CONCEPT_CANDIDATES }, craft: { ...(intent ? { intent } : {}), target_wpm_minimum: Math.round(wpm * WPM_FLOOR), target_wpm_maximum: Math.round(wpm * WPM_CEILING) } },
     policies: {},
     resources: []
   };
@@ -134,7 +135,7 @@ export async function planConceptStory(options = {}, adapters = {}) {
   // A fresh workspace each time the inputs change: the job store there caches by input, and an interrupted job cannot be resumed headless.
   await rm(workspace, { recursive: true, force: true });
   await mkdir(path.join(workspace, "production"), { recursive: true });
-  await writeJson(path.join(workspace, PRODUCTION_PATHS.intake), { workspace, ...conceptIntake({ prompt, rules, format, duration, wpm, model: options.model }) });
+  await writeJson(path.join(workspace, PRODUCTION_PATHS.intake), { workspace, ...conceptIntake({ prompt, rules, format, duration, wpm, intent: options.intent, model: options.model }) });
   await writeJson(path.join(workspace, PRODUCTION_PATHS.evidence), conceptEvidence({ prompt, notes, rules, assets }));
   const calls = [];
   const stage = { client: stageClient(client, calls, { ...(options.budgetSeconds != null ? { budget: Number(options.budgetSeconds) } : {}), ...(adapters.now ? { now: adapters.now } : {}) }) };
@@ -186,7 +187,17 @@ export function hookLookLines(hook) {
   return hook?.visual ? [`- First frame (${hook.visual.kind}): ${hook.visual.describe}. It shows what the opening line claims; never a title card or a logo.`] : [];
 }
 
-const beatLine = (beat) => `- ${beat.role}: ${beat.spoken_text} (turn: ${beat.narrative_turn}; on screen: ${beat.visual_noun})`;
+const beatLine = (beat) => `- ${beat.role}: ${beat.spoken_text} (turn: ${beat.narrative_turn}; on screen: ${beat.visual_noun}${beat.viewer_question ? ", viewer asks " + beat.viewer_question : ""})`;
+
+function soundLines(concept) {
+  const world = concept.art_direction_seed?.sound_world;
+  const cues = (concept.causal_beats ?? []).filter((beat) => beat.sound_opportunity);
+  return [
+    ...(world ? [`Sound world: ${world}`] : []),
+    ...cues.map((beat) => `- ${beat.role} (${beat.turn}): ${beat.sound_opportunity}`),
+    ...(world || cues.length ? ["Reserve room for these sounds. Do not read cues aloud. Use only cues supported by the chosen action."] : [])
+  ];
+}
 
 /** The story as a section of the script pass's prompt. */
 export function storyScriptSection({ concept, story }) {
@@ -199,6 +210,7 @@ export function storyScriptSection({ concept, story }) {
     "",
     "Its beats, in order:",
     ...story.narration.beats.map(beatLine),
+    ...soundLines(concept),
     "",
     "Keep its hook, its order of turns and its payoff, and say each beat's fact once. Fit them to this format's beats and word budget, tightening the wording where the format needs it. Add no fact the story does not have."
   ];
@@ -226,6 +238,8 @@ export function conceptLookLines({ concept, story }) {
   if (!seed) return [];
   return [
     ...hookLookLines(story?.hook),
+    ...soundLines(concept),
+    ...(story?.narration?.beats ?? []).map((beat) => `- ${beat.role}: ${beat.narrative_turn} | ${beat.visual_noun} | ${beat.desired_emotion ?? ""}`),
     `- Concept: ${concept.title}. ${concept.thesis}`,
     `- Visual metaphor: ${seed.visual_metaphor}`,
     `- The world it happens in: ${seed.spatial_world}`,

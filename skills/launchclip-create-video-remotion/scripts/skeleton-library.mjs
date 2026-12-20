@@ -776,6 +776,7 @@ export function skeletonScriptPlan(options, skeleton) {
   const plan = chooseScriptPlan({ ...options, format: options.format ?? skeleton.script_format });
   return {
     ...plan,
+    creative: { ...plan.creative, skeleton: null },
     skeleton: skeleton.id,
     beats: skeletonPlanBeats(skeleton, { duration: plan.duration, words: plan.word_target }),
     reasons: [...plan.reasons, `skeleton ${skeleton.id}: the ${skeleton.title} structure from the skeleton library`],

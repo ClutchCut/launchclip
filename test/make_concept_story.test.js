@@ -1,4 +1,5 @@
 // Concept and story before the script (docs/MAKE_SKILL_PARITY.md, phase 3).
+import { createTestVoiceProvider } from "../src/voice/index.js";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -54,17 +55,29 @@ test("the story reaches the script and the outline as its beats, in order", () =
   assert.match(outline, /the chapters follow its turns in order/);
 });
 
-async function shortMake(t, { options = {}, wrap = (model) => model } = {}) {
+async function shortMake(t, { options = {}, voiceProvider, wrap = (model) => model } = {}) {
   const assets = await assetsDir();
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-concepts-make-"));
   t.after(() => Promise.all([rm(assets, { recursive: true, force: true }), rm(cwd, { recursive: true, force: true })]));
   const seen = [];
   const fake = fakeModel();
   const model = wrap(withConcepts(fake.model, seen));
-  const adapters = { env: {}, client: model, inventory: fakeInventory, finish: fakeFinish([]), notice() {} };
+  const adapters = { env: {}, client: model, voiceProvider, inventory: fakeInventory, finish: fakeFinish([]), notice() {} };
   const run = (extra = {}) => runMake(PROMPT, { assets, voice: "test", music: "synth", cwd, out: "video", ...options, ...extra }, adapters);
   return { run, seen, project: path.join(cwd, "video") };
 }
+
+test("a slow take keeps the winning concept and its sound in the resize request", async (t) => {
+  const voice = createTestVoiceProvider();
+  const voiceProvider = () => ({ synthesize: (request) => voice.synthesize({ ...request, speed: 0.5 }) });
+  const { run, seen } = await shortMake(t, { voiceProvider });
+  await run();
+  const resize = seen.find((call) => call.schemaName === "launchclip_make_script" && call.input.includes("## Resize"));
+  assert.ok(resize);
+  assert.match(resize.input, /Sound world: Paper and a soft click/);
+  assert.match(resize.input, /The ledger that closes itself 2/);
+  assert.match(resize.instructions, /chosen concept is authoritative/);
+});
 
 test("short form: five concepts are judged, the winner becomes a story, and the script is written on it", async (t) => {
   const { run, seen, project } = await shortMake(t);
@@ -79,6 +92,9 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   assert.equal(seen[0].model, undefined, "the stage runs on make's own model, not the production route's");
   const script = seen[4].input;
   assert.match(script, /## Story \(five concepts were judged/);
+  assert.equal(JSON.parse(seen[0].input).brief.intent.goal, "convert");
+  assert.match(script, /Sound world: Paper and a soft click/);
+  assert.match(seen[4].instructions, /chosen concept is authoritative/);
   assert.match(script, /Concept: The ledger that closes itself 2\./);
   assert.match(script, /- hook: Beat1/);
   assert.deepEqual(report.concept.selected, { id: "concept-2", title: "The ledger that closes itself 2", hook: "Payouts hide mismatch number 2.", engine: "transformation", hook_parts: fakeHookOptions(2)[1] });
@@ -94,6 +110,8 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   // The planner's brief carries the concept's world.
   const brief = await readFile(path.join(project, "BRIEF.md"), "utf8");
   assert.match(brief, /## Concept \(five were judged and this one won/);
+  assert.match(brief, /Sound world: Paper and a soft click/);
+  assert.match(brief, /proof accent/);
   assert.match(brief, /Visual metaphor: A ledger that folds shut 2/);
   // The judged three-part hook: the writer gets the line and the words, the planner the first frame, and both files keep it.
   const hook = fakeHookOptions(2)[1];

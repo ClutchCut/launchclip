@@ -55,27 +55,48 @@ script anyway.
 
 ## Picking fast
 
-- **Editing style**: the prompt names it or implies it (`launchclip layouts`
-  lists each with the words people use). A faceless video with no footage is
-  `motion-graphics`; with supplied clips, `faceless-footage`; drawn
-  characters, `animated-explainer`; pictures of things flying in on black as
-  they are named, or a reference built that way, `object-explainer` (9:16,
-  about 75 s, on the `wrong-guess` skeleton; it brings its own look, so leave
-  `"style"` out, and copy the worked storyboard in storyboard-modules.md,
-  "Object explainers"). Set `"editing_style"` and leave the pace, motion feel,
-  transitions and sound to it.
-- **Format**: one from `kit/formats/catalogue.json` (breakdown, listicle,
-  tutorial, a-vs-b, …). Its skeleton is the order of beats: hook, the parts,
-  the payoff, the call to action.
-- **One concept**. Write the angle in one line in `BRIEF.md` and go.
+- **Audience and experience.** What should this person notice or be able
+  to do at the end? Write the observable change in `BRIEF.md`. Compare two
+  approaches quickly, then keep one. A named format or style stays in force.
+- **Structure.** Use the format catalogue or a skeleton from script-formats.
+  A ferry crossing can end with the ramp empty. Hold that view and let the
+  engine fade. A software walkthrough can follow the same invoice from a
+  pending status to its real approval record. Keep native labels readable,
+  moving closer only when the timestamp matters. An automatic reference is
+  useful only when its approach fits the brief.
+- **Editing style.** Choose from `launchclip layouts`. A high-energy faceless
+  explainer may suit `motion-graphics`. For a quiet subject use a compatible
+  theme such as `warm-documentary` on its own. A requested `object-explainer`
+  brings its own look, so omit `style` and use its example in storyboard-modules.
+- **Sequence.** Plan the entry state, change, exit state and handoff before
+  choosing modules. Use changes of focus within the same scene when a comparison
+  continues. Reserve transition effects for changes they help the viewer see.
 - **No evidence pass** for a topic from common knowledge. A product, a
   repository or a claim about a real company still needs `EVIDENCE.md`
   ("Freeze the brief and evidence" in workflow.md).
 
 ## A worked storyboard
 
-The one from the measured run. Copy its shape; change the words, numbers and
-modules to the topic.
+This illustration uses a fixed hypothetical rate. Carry the same balance
+through the calculation. Keep the final curve in view while the viewer checks
+the result. Retime to the measured take. One possible section in the map:
+
+```json
+{
+  "subject": "the same initial deposit",
+  "place": "one ledger, unchanged scale and ink colours",
+  "entry": "the starting balance",
+  "change": "interest joins the principal each year",
+  "exit": "the curve reaches the final balance",
+  "camera": "hold",
+  "edit": "Keep the curve visible while the viewer compares the years",
+  "type": "small year labels and one prominent balance",
+  "sound": "a soft tick at each marked year, then leave the ending quiet",
+  "mix": { "space": "dry", "focus": "voice" }
+}
+```
+
+Put that object under `sections[i].sequence` beside its timed lines.
 
 ```json
 {
@@ -83,16 +104,15 @@ modules to the topic.
   "title": "Why your money snowballs",
   "lane": "voiceover-motion",
   "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 28.6, "platform": "youtube-shorts" },
-  "style": "seed-a220c59f",
-  "editing_style": "motion-graphics",
-  "audio": { "narration": { "text": "Put away a thousand dollars at eight percent, and in thirty years it grows to over ten thousand. Not because you added more. Because the interest earns interest. Year one, a thousand earns eighty. That eighty joins the pile, so year two earns a little more. At eight percent, money doubles about every nine years: two thousand, four thousand, eight thousand. The rate matters. Time matters more. So start small, and start now.", "speed": 1.1 } },
+  "camera": { "mode": "cuts" },
+  "motion": { "feel": false },
+  "audio": { "narration": { "text": "Imagine a thousand dollars invested at eight percent annually for thirty years. Not because you added more. Because the interest earns interest. Year one, a thousand earns eighty. That eighty joins the pile, so year two earns a little more. At eight percent, money doubles about every nine years: two thousand, four thousand, eight thousand. The original thousand becomes about ten thousand and sixty-three dollars without another deposit.", "speed": 1.1 } },
   "scenes": [
     { "id": "s1", "module": "count-up", "start": 0, "end": "word:Not", "params": { "value": 10063, "from": 1000, "prefix": "$", "label": "$1,000 at 8% for 30 years", "countAt": 0.02, "countDuration": 1.6, "hit": "both" } },
-    { "id": "s2", "module": "equation-lockup", "start": "word:Not", "end": "word:Year", "in": { "type": "whip-pan", "dur": 0.26, "direction": "left" }, "params": { "equation": "$1,000 × 1.08^years", "name": "Compound interest", "note": "the interest earns interest", "highlight": "1.08^years", "highlightAt": 2.0, "at": 0.3 } },
-    { "id": "s3", "module": "coin-stack", "start": "word:Year", "end": "word:At#2", "in": { "type": "dot-wipe", "dur": 0.5 }, "params": { "title": "The $80 joins the pile", "stacks": [{ "label": "Start", "value": 1000 }, { "label": "Year 1", "value": 1080 }, { "label": "Year 2", "value": 1166.4 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 }, "highlight": 2 } },
-    { "id": "s4", "module": "bar-chart", "start": "word:At#2", "end": "word:The#3", "in": { "type": "whip-pan", "dur": 0.26, "direction": "right" }, "params": { "title": "Doubles about every 9 years", "data": [{ "label": "Yr 0", "value": 1000 }, { "label": "Yr 9", "value": 2000 }, { "label": "Yr 18", "value": 4000 }, { "label": "Yr 27", "value": 8000 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 } } },
-    { "id": "s5", "module": "function-chart", "start": "word:The#3", "end": "word:So#2", "in": { "type": "dot-wipe", "dur": 0.5 }, "params": { "fn": "1000 * 1.08^t", "x": { "min": 0, "max": 30, "unit": "yr" }, "y": { "min": 0, "max": 11000 }, "draw": { "at": 0.4 }, "gap_bars": [{ "x": 10, "label": "$2,159", "at": 1.0 }, { "x": 20, "label": "$4,661", "at": 1.4 }, { "x": 30, "label": "$10,063", "at": 1.8 }] } },
-    { "id": "s6", "module": "end-card", "start": "word:So#2", "end": 28.6, "in": { "type": "whip-pan", "dur": 0.26, "direction": "left" }, "params": { "layout": "last-line", "headline": "Start small. Start now.", "emphasis": "now" } }
+    { "id": "s2", "module": "equation-lockup", "start": "word:Not", "end": "word:Year", "params": { "equation": "$1,000 × 1.08^years", "name": "Compound interest", "note": "the interest earns interest", "highlight": "1.08^years", "highlightAt": 2.0, "at": 0.3 } },
+    { "id": "s3", "module": "coin-stack", "start": "word:Year", "end": "word:At#2", "params": { "title": "The $80 joins the pile", "stacks": [{ "label": "Start", "value": 1000 }, { "label": "Year 1", "value": 1080 }, { "label": "Year 2", "value": 1166.4 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 }, "highlight": 2 } },
+    { "id": "s4", "module": "bar-chart", "start": "word:At#2", "end": "word:The#3", "params": { "title": "Doubles about every 9 years", "data": [{ "label": "Yr 0", "value": 1000 }, { "label": "Yr 9", "value": 2000 }, { "label": "Yr 18", "value": 4000 }, { "label": "Yr 27", "value": 8000 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 } } },
+    { "id": "s5", "module": "function-chart", "start": "word:The#3", "end": 28.6, "params": { "fn": "1000 * 1.08^t", "x": { "min": 0, "max": 30, "unit": "yr" }, "y": { "min": 0, "max": 11000 }, "draw": { "at": 0.4 }, "gap_bars": [{ "x": 10, "label": "$2,159", "at": 1.0 }, { "x": 20, "label": "$4,661", "at": 1.4 }, { "x": 30, "label": "$10,063", "at": 1.8 }] } }
   ]
 }
 ```
