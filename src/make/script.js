@@ -186,7 +186,9 @@ export function sentenceStream() {
 /** The script schema for a plan: a short video's adds the angle, the title scores and the post caption. */
 export function scriptSchema(plan) {
   if (!isShort(plan)) return SCRIPT_SCHEMA;
-  return { ...SCRIPT_SCHEMA, required: [...SCRIPT_SCHEMA.required, "angle", "title_scores", "post_caption"], properties: { ...SCRIPT_SCHEMA.properties, angle: ANGLE_SCHEMA, title_scores: TITLE_SCORES_SCHEMA, post_caption: POST_CAPTION_SCHEMA } };
+  return { ...SCRIPT_SCHEMA, required: [...SCRIPT_SCHEMA.required, "angle", "title_scores", "post_caption"], properties: { ...SCRIPT_SCHEMA.properties, angle: ANGLE_SCHEMA, title_scores: TITLE_SCORES_SCHEMA, post_caption: payoffEnding(plan)
+    ? { type: "string", description: "A short caption about the result, image or reaction, using only supplied facts." }
+    : POST_CAPTION_SCHEMA } };
 }
 
 const isShort = (plan) => Number(plan?.duration) <= SHORT_VIDEO_SECONDS;
@@ -207,7 +209,10 @@ const TITLE_LINES = [
   "- title_scores: score every title option 0-10 on curiosity (a gap that carries self-interest, never confusion or a tease), clarity (what the video is, at a glance) and match (it fits the opening image and the hook). Be strict; the order is computed from these."
 ];
 
-const POST_LINES = (plan) => [
+const POST_LINES = (plan) => payoffEnding(plan) ? [
+  "## Post caption",
+  "- post_caption: carry the final image, result or reaction into a short caption. Include an action only when requested."
+] : [
   "## Post caption",
   "",
   `- post_caption: the text posted under the video, so a viewer can save it: line 1 the hook; then every list item or step, numbered, one per line, each with its specific; then the call to action${plan?.cta?.keyword ? ` ("Comment ${plan.cta.keyword} and I'll send you ${plan.cta.offer ?? "…"}")` : plan?.series?.choices?.length ? ` ("Comment ${plan.series.choices.join(", ")}. One word.")` : ""} worded as in the narration; last, "Save this" and why (before your next build, before you pick a builder). Only facts the narration states.`
@@ -217,8 +222,8 @@ const ROLE = `You write voiceover scripts for short product, explainer and story
 
 Write narration that will be read aloud by a text-to-speech voice:
 - Plain spoken sentences. No headings, bullet points, emoji, stage directions, sound cues or speaker labels.
-- Each sentence can own a scene: make every one concrete, and keep product names exactly as given.
-- Teach something: for every option, step or item you name, say at least one thing about it the viewer can use (what it is good at, its trade-off, what it needs). Naming options and moving on says nothing.
+- Write concrete lines that can share a scene as its action develops. Keep product names exactly as given.
+- For a list or comparison, for every option, step or item you name, say at least one thing about it the viewer can use (what it is good at, its trade-off, what it needs). Naming options and moving on says nothing.
 - One concrete fact per point: each item of a list or comparison gets a number, an object or a consequence the viewer could picture ("chair legs dent it", "the sun greys it in a summer"), never only a category word ("the cheapest", "low maintenance", "premium").`;
 
 const output = (titles, plan) => `Output:

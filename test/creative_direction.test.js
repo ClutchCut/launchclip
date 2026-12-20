@@ -5,7 +5,7 @@ import test from "node:test";
 import { chooseScriptPlan, scriptRuleLines } from "@launchclip/core/script-formats.mjs";
 import { applySequenceDefaults, directionJson, validateDirection } from "@launchclip/core/direction.mjs";
 import { runCli } from "../src/cli.js";
-import { ensureCallToAction } from "../src/make/script.js";
+import { ensureCallToAction, scriptInstructions, scriptSchema } from "../src/make/script.js";
 import { fakeInventory, PROMPT } from "./helpers/make_fakes.js";
 import { animaticAdapters } from "./helpers/finish_offline.js";
 import { recordedRun } from "./helpers/make_recorded_run.js";
@@ -27,17 +27,32 @@ test("the experience determines the structure before a portrait aspect supplies 
     assert.deepEqual([result.skeleton, result.wpm], [skeleton, wpm], prompt);
     if (result.creative.skeleton) {
       assert.doesNotMatch(scriptRuleLines(result).join(" "), /Exactly one call to action|Share line:/);
+      assert.doesNotMatch(scriptInstructions(result), /sharp call-out|Save this/);
+      assert.doesNotMatch(scriptSchema(result).properties.post_caption.description, /Save this/);
       assert.equal(ensureCallToAction({ narration: "The wheel stops." }, result).added, null);
     }
   }
   const pinned = plan(potter, { format: "short-form", skeleton: "call-out-pas", pace: "fast" });
   assert.deepEqual([pinned.format, pinned.skeleton, pinned.pace], ["short-form", "call-out-pas", "fast"]);
+  assert.equal(pinned.creative.pace, "fast");
+  const science = scriptInstructions(plan("Why does bread rise? For food science students"));
+  assert.match(science, /Viewer: food science students/);
+  assert.doesNotMatch(science, /16-year-old/);
   assert.equal(plan("A recipe for beginner bakers").creative.audience, "beginner bakers");
   assert.equal(ensureCallToAction({ narration: "The wheel stops." }, plan(potter, { goal: "convert" })).added, "Try it today.");
 });
 
 test("make CLI takes a judged concept through the playable plan offline", async (t) => {
-  const fixture = await recordedRun({ screenshots: [] });
+  const sequence = {
+    subject: "ledger", place: "one desk", entry: "payout", change: "match the invoice", exit: "closed ledger",
+    camera: "hold", edit: "cut after the match", type: "amount first", sound: "one click", mix: { music: "out" }
+  };
+  const direction = { schema: "launchclip.direction-map.v1", sections: [{ id: "desk", sequence, lines: [
+    { words: [0, 4], intent: "hook", treatment: "insert", scenes: ["s1"] },
+    { words: [5, 11], intent: "claim", treatment: "insert", scenes: ["s2"] },
+    { words: [12, 14], intent: "cta", treatment: "insert", scenes: ["s3"] }
+  ] }] };
+  const fixture = await recordedRun({ screenshots: [], direction });
   t.after(fixture.cleanup);
   const make = { env: {}, client: fixture.model, inventory: fakeInventory,
     finishAdapters: { ...animaticAdapters(), renderer() { assert.fail("unexpected render"); } } };
@@ -50,6 +65,10 @@ test("make CLI takes a judged concept through the playable plan offline", async 
   assert.equal(report.creative.approach, "promotion");
   assert.equal(report.concept.status, "done");
   assert.match(await read("BRIEF.md"), /Paper and a soft click/);
+  const story = JSON.parse(await read("storyboard.json"));
+  assert.equal(story.camera.mode, "cuts");
+  assert.equal(story.scenes[0].sound.music, "out");
+  assert.equal(JSON.parse(await read("DIRECTION.json")).sections[0].sequence.place, "one desk");
   assert.ok(JSON.parse(await read("PLAYER-MANIFEST.json")).files.length);
 });
 

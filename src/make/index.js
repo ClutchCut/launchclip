@@ -1476,7 +1476,8 @@ async function stageConceptStory(ctx, { notes, rules, assets, duration, wpm }) {
   const plan = ctx.scriptPlan;
   const intent = { ...(plan?.creative ?? ctx.creative), ...(plan ? {
     format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace,
-    skeleton: plan.skeleton, beats: plan.beats.map((beat) => beat.id), target_words: plan.word_target
+    skeleton: plan.skeleton, beats: plan.beats.map((beat) => beat.id), target_words: plan.word_target,
+    ...(plan.cta ? { cta: plan.cta } : {}), ...(plan.series ? { series: plan.series } : {})
   } : {}) };
   const hash = hashValue({ prompt: ctx.text, notes, rules, assets, duration, wpm, format, intent, model: ctx.model.spec, v: 2 });
   let result = state.concept?.hash === hash ? await readConceptStory(project) : null;

@@ -214,6 +214,7 @@ test("automatic references need a relevant topic and structure, while named refe
   assert.equal(await resolveReference("auto", { dir, prompt }), null, "too fast");
   await save({ ...match, measured: { ...MEASURED, words_per_minute: 125 } });
   assert.equal((await resolveReference("auto", { dir, prompt })).id, "potter");
+  assert.equal(await resolveReference("auto", { dir, prompt: "A quiet portrait of a ferry for potter students" }), null, "audience alone is insufficient");
 });
 
 test("evidence is how a post's numbers differ from its creator's others", () => {

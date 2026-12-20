@@ -327,12 +327,13 @@ function referenceFit(doc, niche, prompt, creative) {
   const allowed = COMPATIBLE_FORMATS[creative.approach];
   if (allowed && !allowed.includes(doc.analysis.format)) return -1;
   if (creative.pace === "calm" && doc.measured.words_per_minute >= 180) return -1;
+  // A shared audience alone cannot establish a common subject.
+  const audience = terms(creative.audience);
   const topic = terms(prompt);
-  if (!topic.size) return 0;
+  if (!topic.size) return creative.approach ? -1 : 0;
   const context = terms([niche, doc.analysis.summary, doc.source.caption, doc.analysis.script.strategy].join(" "));
   const matches = [...topic].filter((word) => context.has(word));
-  if (!matches.length) return -1;
-  const audience = terms(creative.audience);
+  if (!matches.some((word) => !audience.has(word))) return -1;
   return matches.length + Number(matches.some((word) => audience.has(word)));
 }
 

@@ -337,7 +337,6 @@ function hasProductMedia(assets) {
   return (Array.isArray(assets) ? assets : []).some((item) => PRODUCT_MEDIA_ROLES.has(typeof item === 'string' ? item : item?.role));
 }
 
-/** The format the brief implies, with the reason. Explicit options win over this. */
 // Resolve the audience and the experience before a reference or a format can
 // supply defaults. Leave ambiguous briefs open for the existing planner.
 export function creativeBrief(prompt, options = {}) {
@@ -353,7 +352,7 @@ export function creativeBrief(prompt, options = {}) {
   else if (HOW_WHY_QUESTION.test(text) || DATA_WORDS.test(text) || /\bscience (?:lesson|explainer)\b/i.test(text)) approach = 'investigation';
   const format = { observation: 'story', reversal: 'story', demonstration: 'explainer', investigation: DATA_WORDS.test(text) ? 'data-explainer' : 'explainer' }[approach];
   const skeleton = SCRIPT_SKELETONS[approach] && (!options.format || options.format === format) ? approach : null;
-  const pace = /\b(fast[- ]paced|rapid[- ]fire)\b/i.test(text) ? 'fast' : calm ? 'calm' : null;
+  const pace = options.pace ?? (/\b(fast[- ]paced|rapid[- ]fire)\b/i.test(text) ? 'fast' : calm ? 'calm' : null);
   return {
     audience: audience ?? 'Infer the viewer and their prior knowledge from this brief and its evidence.',
     approach, format, skeleton, pace,
@@ -367,6 +366,7 @@ export function creativeBrief(prompt, options = {}) {
   };
 }
 
+/** The format the brief implies, with the reason. Explicit options win over this. */
 function guessFormat({ prompt, duration, aspect, assets }) {
   const text = String(prompt ?? '');
   if (duration >= LONG_FORM_SECONDS) return ['long-form', `${duration}s is ${LONG_FORM_SECONDS / 60} minutes or more`];
@@ -431,8 +431,7 @@ export function chooseScriptPlan(options = {}) {
     reasons.push(`awareness ${awareness}: ${awareness === 'most' && MOST_AWARE_WORDS.test(text) ? 'the brief targets people who already know the offer' : `the default for ${format}`}`);
   }
   const spec = SCRIPT_FORMATS[format];
-  const creative = creativeBrief(text, { format, goal });
-  if (options.skeleton && SCRIPT_SKELETONS[options.skeleton]) creative.skeleton = options.skeleton;
+  const creative = creativeBrief(text, { format, goal, pace: explicit.pace });
   const pace = explicit.pace ?? creative.pace ?? DEFAULT_PACE[format];
   reasons.push(`pace ${pace}: ${explicit.pace ? '--pace' : creative.pace ? 'the brief' : `the default for ${format}`}`);
   const cta = ctaPlanOptions(options);
@@ -444,7 +443,7 @@ export function chooseScriptPlan(options = {}) {
   if (pinned) reasons.push(`skeleton ${pinned}: --skeleton`);
   const skeleton = SCRIPT_SKELETONS[skeletonId];
   // Explicit and library structures keep their own opening and ending.
-  if (!['observation', 'reversal', 'demonstration'].includes(skeletonId)) creative.skeleton = null;
+  creative.skeleton = ['observation', 'reversal', 'demonstration'].includes(skeletonId) ? skeletonId : null;
   const budget = wordBudget(duration, format, pace);
   const target = options.words != null ? Math.min(budget.ceiling, Math.max(8, Math.round(Number(options.words)))) : budget.target;
   const beats = skeleton.beats.map((entry) => ({ id: entry.id, label: entry.label, share: entry.share, words: Math.max(3, Math.round(target * entry.share)), seconds: round1(duration * entry.share), rule: entry.rule }));
@@ -488,7 +487,9 @@ export function scriptPlanLines(plan) {
   const lines = [
     `Format: ${plan.format}, ${spec.label}.`,
     ...(plan.creative ? [`Viewer: ${plan.creative.audience}`, plan.creative.direction] : []),
-    GOAL_RULES[plan.goal],
+    plan.goal === 'reach' && plan.creative?.skeleton
+      ? 'Goal: reach. Earn attention with the first concrete detail and pay off the change the viewer came to see.'
+      : GOAL_RULES[plan.goal],
     `Awareness: ${AWARENESS_OPENINGS[plan.awareness]}`,
     `Word budget: about ${plan.word_target} words (${plan.wpm} words a minute over ${plan.duration} s${spec.coverage ? `, narration over about ${Math.round(spec.coverage * 100)}% of the runtime so wordless beats can land` : ''}); never more than ${plan.word_ceiling}.`,
     ...(plan.pace && PACES[plan.pace] ? [`Pace: ${PACES[plan.pace].rule}`] : []),
@@ -556,8 +557,8 @@ export const SHORT_VIDEO_RULES = Object.freeze([
   'Say it one way: avoid a word the voice can read two ways ("read", "use", "record"), or check how it is said with launchclip script check.',
   'Earn every claim: the payoff and the last line may only claim what an earlier beat showed. "Time matters more than the rate" needs a beat that compares them; otherwise say what was shown.',
   'End on the payoff, not a slogan: the last spoken line names the specific result or the one act, with its number or its when ("oil it every 12 months and it lasts 30 years"), never a motto ("Start small. Start now.").',
-  'The 16-year-old test: write for a sharp 16-year-old who has never met the subject. Every word is one they would say; any term they would not know is shown or explained in the same line; the stakes are ones they can feel (their own money, time, phone, first job), not only an adult\'s.',
-  'Self-check before you answer (before the voice is made): read the script top to bottom as that 16-year-old scrolling. At 2 s, do they know what this is and why it matters to them? At 10 s, have they learned one thing they did not know and been given a reason to stay? At every later line, would they keep watching? Rewrite each line where the answer is no, then check the hook\'s three parts still point at one thing.',
+  'Audience test: use the vocabulary of this viewer. Explain a term when it is new to them. Ground the stakes in their experience and respect what they already know.',
+  'Self-check: at the opening can this viewer tell what is changing? Does each later line reward their attention or build toward the payoff? Rewrite any line that fails.',
   'A call to action built into the story, never bolted on: when the plan names a comment keyword, end on it; otherwise give a reason to follow or save that follows from the last idea ("save this before your next build"). Never promise to send something the brief does not offer.'
 ]);
 
@@ -584,7 +585,7 @@ export function scriptRuleLines(plan = null) {
     'Write for the ear: contractions, "you", subject-verb-object order, no parentheses. Spell symbols as spoken ("per cent", not "%").',
     'Spell for the captions, respell for the voice: the script\'s text is what the captions show, so write every word correctly ("staph", never "staff"). When the voice says one wrong, add it to `audio.narration.pronunciation` (`{"staph": "staff"}`; `pronunciation.json` for make): the voice says the respelling and the captions keep the text.',
     'Simplify spoken numbers ("4 in 10", not "43.7%") and keep to one number per sentence; the exact figure can go on screen.',
-    'Plain words: about grade 7 or below for consumers and cold audiences (a 16-year-old who has never met the subject follows every line), grade 9 or below for business and technical buyers; define any harder word in the same line.',
+    'Use plain words, around grade 7 for a general audience. Explain unfamiliar terms in context and keep the precise vocabulary a specialist audience needs.',
     payoffEnding(plan) ? 'The call to action is optional.' : 'Exactly one call to action, worded the same when spoken and when shown.',
     'No stock cadence: no "nobody checks", no "Not X. Y.", no "X. No Y.", no "here\'s the thing". Name the specific thing instead.',
     'Never invent facts: every number, name, customer, quote, rating, user count, price, deadline and guarantee must come from the brief, notes, assets or transcripts. No placeholder testimonials, no urgency or scarcity unless the brief gives a real deadline or limit. Illustrative numbers must be framed as examples. When the brief has no proof, use honest substitutes: a demo of the outcome, a plain product fact, "launching today".'
