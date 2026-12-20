@@ -280,15 +280,18 @@ export const STORY_BEAT_ROLE_NAMES = Object.freeze([...STORY_BEAT_ROLES]);
  * lines a writer can follow before it writes (the same rules, stated up
  * front, so a draft passes first time instead of meeting them as errors).
  */
-export function storyStructureRules(duration) {
+const sequenceStory = (skeleton) => ["observation", "reversal", "demonstration"].includes(skeleton);
+
+export function storyStructureRules(duration, skeleton) {
   const seconds = Number(duration);
   const rules = [
     `Every beat's role is one of: ${STORY_BEAT_ROLES.join(", ")}.`,
     'The first beat has role "hook".',
     'At least one beat has role "proof" and at least one has role "payoff".'
   ];
-  if (seconds >= 20) rules.push('At least one beat near the middle has role "rehook", and open_loop.midpoint_rehook_beat_id is its id.', 'At least one beat has role "escalation" (the stakes or the scale rise after the rehook).');
-  if (seconds >= 30) rules.push("At least six beats.");
+  if (sequenceStory(skeleton)) rules.push("Use the order of intent.beats. A visible change, the sign that a step worked or a contradiction can serve as proof. Leave midpoint_rehook_beat_id null when there is no rehook.");
+  else if (seconds >= 20) rules.push('At least one beat near the middle has role "rehook", and open_loop.midpoint_rehook_beat_id is its id.', 'At least one beat has role "escalation" (the stakes or the scale rise after the rehook).');
+  if (!sequenceStory(skeleton) && seconds >= 30) rules.push("At least six beats.");
   rules.push(
     `Beat timings start at 0, each beat starts where the one before it ends, and the last ends at ${seconds}.`,
     "narration.full_text is the beats' spoken_text joined in order, and narration.target_wpm is its word count over the duration.",
@@ -367,9 +370,9 @@ export function validateCinematicStory(value, context = {}) {
   if (beats[0]?.role !== "hook") errors.push("the first story beat must be the hook");
   if (!beats.some((beat) => beat.role === "proof")) errors.push("story must contain a proof beat");
   if (!beats.some((beat) => beat.role === "payoff")) errors.push("story must contain a payoff beat");
-  if (duration >= 20 && !beats.some((beat) => beat.role === "rehook")) errors.push("stories of 20 seconds or longer require a midpoint rehook");
-  if (duration >= 20 && !beats.some((beat) => beat.role === "escalation")) errors.push("stories of 20 seconds or longer require escalation");
-  if (duration >= 30 && beats.length < 6) errors.push("stories of 30 seconds or longer require at least six narrative beats");
+  if (!sequenceStory(context.skeleton) && duration >= 20 && !beats.some((beat) => beat.role === "rehook")) errors.push("stories of 20 seconds or longer require a midpoint rehook");
+  if (!sequenceStory(context.skeleton) && duration >= 20 && !beats.some((beat) => beat.role === "escalation")) errors.push("stories of 20 seconds or longer require escalation");
+  if (!sequenceStory(context.skeleton) && duration >= 30 && beats.length < 6) errors.push("stories of 30 seconds or longer require at least six narrative beats");
   let cursor = 0;
   for (const [index, beat] of beats.entries()) {
     const start = Number(beat.target_start_seconds);

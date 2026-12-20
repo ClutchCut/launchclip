@@ -79,6 +79,9 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   assert.equal(seen[0].model, undefined, "the stage runs on make's own model, not the production route's");
   const script = seen[4].input;
   assert.match(script, /## Story \(five concepts were judged/);
+  assert.equal(JSON.parse(seen[0].input).brief.intent.goal, "convert");
+  assert.match(script, /Sound world: Paper and a soft click/);
+  assert.match(seen[4].instructions, /chosen concept is authoritative/);
   assert.match(script, /Concept: The ledger that closes itself 2\./);
   assert.match(script, /- hook: Beat1/);
   assert.deepEqual(report.concept.selected, { id: "concept-2", title: "The ledger that closes itself 2", hook: "Payouts hide mismatch number 2.", engine: "transformation", hook_parts: fakeHookOptions(2)[1] });
@@ -94,6 +97,8 @@ test("short form: five concepts are judged, the winner becomes a story, and the 
   // The planner's brief carries the concept's world.
   const brief = await readFile(path.join(project, "BRIEF.md"), "utf8");
   assert.match(brief, /## Concept \(five were judged and this one won/);
+  assert.match(brief, /Sound world: Paper and a soft click/);
+  assert.match(brief, /proof accent/);
   assert.match(brief, /Visual metaphor: A ledger that folds shut 2/);
   // The judged three-part hook: the writer gets the line and the words, the planner the first frame, and both files keep it.
   const hook = fakeHookOptions(2)[1];

@@ -198,6 +198,24 @@ test("auto prefers what worked for your own account, and drawn videos when nothi
   for (let i = 0; i < 12; i += 1) assert.match((await resolveReference("auto", { dir, prompt: `${i}` })).id, /^own/);
 });
 
+test("automatic references need a relevant topic and structure, while named references remain authoritative", async (t) => {
+  const dir = await temp(t);
+  const save = async (entry) => {
+    const folder = path.join(dir, "craft", "references", entry.id);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, "BREAKDOWN.json"), JSON.stringify(entry));
+  };
+  const prompt = "A quiet portrait of a potter trimming a bowl";
+  await save(doc("popular", 1000));
+  assert.equal(await resolveReference("auto", { dir, prompt }), null);
+  assert.equal((await resolveReference("craft", { dir, prompt })).id, "popular");
+  const match = { ...doc("potter"), analysis: { ...ANALYSIS, format: "personal-story", summary: "A potter trims a bowl." } };
+  await save(match);
+  assert.equal(await resolveReference("auto", { dir, prompt }), null, "too fast");
+  await save({ ...match, measured: { ...MEASURED, words_per_minute: 125 } });
+  assert.equal((await resolveReference("auto", { dir, prompt })).id, "potter");
+});
+
 test("evidence is how a post's numbers differ from its creator's others", () => {
   const post = (id, saves, duration) => ({ platform: "tiktok", account: "a", id, metrics: { views: 100, likes: 10, saves }, raw: { videoMeta: { duration } } });
   const library = ["1", "2", "3", "4", "5"].map((id) => post(id, 2, 60));

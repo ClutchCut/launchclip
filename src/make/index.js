@@ -79,7 +79,7 @@ import { conceptLookLines, conceptSummary, conceptsMode, planConceptStory, readC
 import { needsResize, planVoiceSpeed, RULES_HEADING, runsShort, SCRIPT_VERSION, takeClock, WORDS_PER_MINUTE, writeScript } from "./script.js";
 import { checkScript, splitSentences } from "../script_check.js";
 import { checkStorage, interruptedByStorage } from "../storage_check.js";
-import { SCRIPT_SKELETONS, chooseScriptPlan, scriptPlanOptions } from "@launchclip/core/script-formats.mjs";
+import { SCRIPT_SKELETONS, creativeBrief, chooseScriptPlan, scriptPlanOptions } from "@launchclip/core/script-formats.mjs";
 import { chooseSkeleton, skeletonPlanLines, skeletonScriptPlan, storyboardStructureErrors } from "@launchclip/core/skeleton-library.mjs";
 import { loadSkeletonLibrary } from "../skeletons.js";
 import { talkingHeadLayout } from "../talking_head_layout.js";
@@ -191,6 +191,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     if (kit) await (await import("../learn/index.js")).stopOnGaps(kit.dir, { allow: options.allowGap, warn: notice });
   }
   const text = pinned.text;
+  const creative = creativeBrief(text, options);
   const cwd = path.resolve(options.cwd ?? process.cwd());
   // Inside a library (options.library, src/library.js) a project without
   // --out goes under storage.projects, and its drive is checked first.
@@ -210,12 +211,12 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     : previousState.reference?.given === wanted ? previousState.reference.doc
       : wanted === fromCard ? pinned.reference
       : wanted === "auto" && begun ? null
-        : await resolveReference(wanted, { prompt: text, dir: nichesFolder, footage: Boolean(options.assets) });
+        : await resolveReference(wanted, { prompt: text, creative, dir: nichesFolder, footage: Boolean(options.assets) });
   if (wanted !== "none") await refreshStale(nichesFolder, adapters.refreshReferences).catch(() => {});
   if (reference) {
     const { pace, ...structure } = referenceSettings(reference);
     // One structure only: a format or skeleton already chosen keeps its own.
-    options = { ...options, reference: wanted, ...(options.pace == null && pace ? { pace } : {}), ...(options.format == null && options.skeleton == null ? structure : {}) };
+    options = { ...options, reference: wanted, ...(options.pace == null && pace ? { pace: wanted === "auto" ? creative.pace ?? pace : pace } : {}), ...(options.format == null && options.skeleton == null ? structure : {}) };
   }
   const { voice: chosenVoice, renderer, quality, script: scriptOptions } = validateMakeOptions(options);
   // --persona: the script is sized in the voice that will say it (and Kokoro's onnxruntime never loads beside the subject probe's).
@@ -236,6 +237,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     schema_version: MAKE_VERSION,
     status: "running",
     prompt: text,
+    creative,
     ...(pinned.card || pinned.format ? { format_card: { card: pinned.card?.id ?? null, format: pinned.format?.id ?? null, settings: pinned.settings } } : {}),
     ...(reference ? { reference: { id: reference.id, url: reference.source.url ?? null, format: reference.analysis.format, editing_style: reference.analysis.editing_style, outlier: reference.source.outlier } } : {}),
     project,
@@ -269,7 +271,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
-  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference, taste };
+  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference, taste, creative };
   // A milestone is the first time something is ready in this run, in seconds from its start.
   const milestones = {};
   ctx.mark = (name) => { milestones[`${name}_seconds`] ??= round1((now() - started) / 1000); return milestones[`${name}_seconds`]; };
@@ -584,6 +586,14 @@ async function stageRoute(ctx) {
   let routing = route(ctx.options);
   // The editing style (docs/FORMATS_CATALOGUE_RFC.md §6): named in the prompt pins it, else chosen from what there is.
   const editing = chooseEditingStyle(text, { lane: routing.lane, animation: isAnimation(routing), reference: ctx.reference?.analysis.editing_style, style: await requestedStyleName(ctx) });
+  // A quiet motion brief needs the documentary theme's own pacing and
+  // sound. The high-energy fallback would replace its grammar and add kicks.
+  if (!editing.pinned && !ctx.reference && !ctx.options.style && !routing.style && !isAnimation(routing)
+      && routing.lane === "motion" && editing.layout?.id === "motion-graphics"
+      && (ctx.options.pace ?? ctx.creative.pace) === "calm") {
+    editing.layout = null;
+    editing.reason = "quiet brief: follow the theme's own motion and sound";
+  }
   ctx.editingStyle = editing.layout;
   if (ctx.noModel && editing.layout?.id !== PLAIN_YAP) throw ctx.noModel;
   // An editing style that is a whole kind of video (kit/layouts: skeleton, aspect, duration, pace) fills what was left open.
@@ -888,7 +898,7 @@ async function prepareMotion(ctx) {
   const planChecks = { format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace, ...(plan.cta?.keyword ? { ctaKeyword: plan.cta.keyword } : {}), ...(plan.series?.choices ? { choices: plan.series.choices } : {}) };
   // Concept and story first (docs/MAKE_SKILL_PARITY.md, phase 3): five concepts judged in a fresh context, the winner written and edited as a story.
   const conceptStory = refine ? skipConceptStory(ctx, "--refine: the draft's script is kept") : await stageConceptStory(ctx, { notes, rules, assets: assetLines, duration: target, wpm: plan.wpm });
-  const scriptHash = hashValue({ prompt: ctx.text, notes, assets: assetLines, target, model: ctx.model.spec, voice: voiceProvider, ...(options.voiceId ? { voice_id: String(options.voiceId) } : {}), plan: [plan.format, plan.goal, plan.awareness, plan.pace, plan.cta ?? null, plan.series ?? null], skeleton: [plan.skeleton, skeleton?.version ?? null], ...(rules ? { rules } : {}), ...(conceptStory ? { story: hashValue(conceptStory.story.narration) } : {}), v: 3 });
+  const scriptHash = hashValue({ prompt: ctx.text, notes, assets: assetLines, target, model: ctx.model.spec, voice: voiceProvider, ...(options.voiceId ? { voice_id: String(options.voiceId) } : {}), plan: [plan.format, plan.goal, plan.awareness, plan.pace, plan.cta ?? null, plan.series ?? null], skeleton: [plan.skeleton, skeleton?.version ?? null], ...(rules ? { rules } : {}), ...(conceptStory ? { story: hashValue([conceptStory.story, conceptStory.concept]) } : {}), v: 3 });
   let script = await readJson(path.join(project, MAKE_PATHS.script));
   const reuse = refine || (script && state.script?.hash === scriptHash && script.narration);
   if (!reuse) {
@@ -910,7 +920,7 @@ async function prepareMotion(ctx) {
   if (!reuse && needsResize(take.duration, target)) {
     ctx.say(`script: the take runs ${take.duration}s, over the ${target}s target; one resize pass (PAID call to ${ctx.model.provider} ${ctx.model.model})`);
     const measuredWpm = take.words.length / Math.max(1, take.duration) * 60;
-    const resized = await writeScript({ client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, prompt: ctx.text, notes, rules, assets: assetLines, duration: target, plan, skeleton, angle: script.angle, words: Math.max(8, Math.round(target * measuredWpm / 60)), resize: { previous: script.narration, measured_seconds: take.duration, measured_words: take.words.length } });
+    const resized = await writeScript({ client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, prompt: ctx.text, notes, rules, assets: assetLines, duration: target, plan, skeleton, angle: script.angle, ...(conceptStory ? { story: conceptStory } : {}), words: Math.max(8, Math.round(target * measuredWpm / 60)), resize: { previous: script.narration, measured_seconds: take.duration, measured_words: take.words.length } });
     addCost(report, "script-resize", ctx.model, resized);
     script = { ...resized, passes: [...(script.passes ?? []), { kind: "resize", words: resized.word_count, measured_seconds: take.duration, cost_usd: resized.cost_usd }] };
     take = await synthesize(ctx, script.narration);
@@ -1463,12 +1473,17 @@ async function stageConceptStory(ctx, { notes, rules, assets, duration, wpm }) {
   ctx.conceptStory = null;
   if (conceptsMode(options.concepts) === "off") { report.concept = { status: "off", reason: "--concepts off" }; return null; }
   const format = { width: ctx.routing.format.width, height: ctx.routing.format.height };
-  const hash = hashValue({ prompt: ctx.text, notes, rules, assets, duration, wpm, format, model: ctx.model.spec, v: 1 });
+  const plan = ctx.scriptPlan;
+  const intent = { ...(plan?.creative ?? ctx.creative), ...(plan ? {
+    format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace,
+    skeleton: plan.skeleton, beats: plan.beats.map((beat) => beat.id), target_words: plan.word_target
+  } : {}) };
+  const hash = hashValue({ prompt: ctx.text, notes, rules, assets, duration, wpm, format, intent, model: ctx.model.spec, v: 2 });
   let result = state.concept?.hash === hash ? await readConceptStory(project) : null;
   const reused = Boolean(result);
   if (!result) {
     try {
-      result = await (ctx.adapters.conceptStory ?? planConceptStory)({ project, client: ctx.model.client, model: { provider: ctx.model.provider, model: ctx.model.model, reasoning: ctx.model.reasoning }, prompt: ctx.text, notes, rules, assets, format, duration, wpm, say: ctx.say });
+      result = await (ctx.adapters.conceptStory ?? planConceptStory)({ project, client: ctx.model.client, model: { provider: ctx.model.provider, model: ctx.model.model, reasoning: ctx.model.reasoning }, prompt: ctx.text, notes, rules, assets, format, duration, wpm, intent, say: ctx.say });
     } catch (error) {
       for (const call of error?.calls ?? []) addCost(report, call.stage, ctx.model, call);
       const reason = String(error?.message ?? error).split("\n")[0];
@@ -1611,7 +1626,7 @@ function chooseMakeSkeleton(ctx, target) {
   const { skeletons, problems } = loadSkeletonLibrary({ project });
   for (const problem of problems) report.warnings.push(`skeleton library: ${problem}`);
   const medium = skeletonMedium(ctx);
-  const requested = options.skeleton ?? "auto";
+  const requested = options.skeleton ?? (!ctx.reference && (options.format || ctx.creative.skeleton) ? "none" : "auto");
   const choice = chooseSkeleton({ prompt: ctx.text, duration: target, aspect: routing.aspect, medium, requested: SCRIPT_SKELETONS[requested] ? "none" : requested, skeletons });
   if (choice.unknown) throw new Error(`unknown skeleton ${choice.unknown}; run launchclip skeletons list (or use auto or none)`);
   const skeleton = choice.skeleton;
@@ -2088,6 +2103,9 @@ export function finalizeStory(storyboard, ctx) {
   const look = ctx.editingStyle && !story.meta?.look ? lookNames(ctx.editingStyle, story, ctx.recentLooks) : null;
   // A draft that had to take one-line captions (planDraft) keeps them over the look's preset.
   if (ctx.draftCaptions) for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.preset !== "none" && overlay.style !== "none") overlay.preset = ctx.draftCaptions;
+  if (!story.camera?.mode && !ctx.editingStyle && ctx.loadedStyle?.pack?.camera?.mode) {
+    story.camera = { ...story.camera, mode: ctx.loadedStyle.pack.camera.mode };
+  }
   const world = worldLook(story, ctx.text);
   if (world.length) ctx.report.notices.push(`world look: ${world.join("; ")}`);
   story.meta = { ...(story.meta ?? {}), ...(look && Object.keys(look).length ? { look } : {}), made_by: "launchclip make", prompt: ctx.text };
@@ -3101,8 +3119,10 @@ async function composeBrief(ctx, manifest) {
   if (lane === "motion" && !animation && ctx.script?.beats?.length) lines.push(`## Script beats (${ctx.script.plan?.format ?? "script"}, ${ctx.script.plan?.skeleton ?? "skeleton"}; follow them in order)`, "", ...ctx.script.beats.map((entry) => `- ${entry.beat}${entry.role ? ` (${entry.role})` : ""}: ${entry.text}`), "");
   // Titles best first (scored in the script pass): the cover echoes the first.
   if (lane === "motion" && ctx.script?.title_scores?.length) lines.push("## Titles (best first; the cover echoes the first)", "", ...ctx.script.title_options.map((title, index) => `${index + 1}. ${title}`), "");
+  const creative = ctx.scriptPlan?.creative ?? ctx.creative;
+  if (creative && !animation) lines.push("## Creative brief", "", creative.audience, creative.direction, "");
   const angle = ctx.script?.angle;
-  if (lane === "motion" && angle) lines.push("## Angle (the script is written on it; the visuals follow it, never the crowded take)", "", ...(angle.feeling ? [`- What the viewer feels: ${angle.feeling.who ?? ""}. It starts as "${angle.feeling.start ?? ""}", turns on "${angle.feeling.turn ?? ""}" and ends as "${angle.feeling.end ?? ""}". Scale, pace, light and sound follow it: the busiest frames build towards the turn, and the turn itself is the emptiest, stillest frame.`] : []), `- Crowded take to avoid: ${angle.crowded}`, `- Angle: ${angle.angles[angle.chosen]?.angle ?? angle.angles[0].angle}`, ...(angle.inventory.length ? [`- What only this subject has (build scenes from these): ${angle.inventory.join("; ")}`] : []), "");
+  if (lane === "motion" && angle) lines.push("## Angle (the script is written on it; the visuals follow it, never the crowded take)", "", ...(angle.feeling ? [`- What the viewer feels: ${angle.feeling.who ?? ""}. It starts as "${angle.feeling.start ?? ""}", turns on "${angle.feeling.turn ?? ""}" and ends as "${angle.feeling.end ?? ""}". Scale, pace, light and sound follow it: choose the contrast the turn earns. It can be an impact, a pause, a new detail or a reaction.`] : []), `- Crowded take to avoid: ${angle.crowded}`, `- Angle: ${angle.angles[angle.chosen]?.angle ?? angle.angles[0].angle}`, ...(angle.inventory.length ? [`- What only this subject has (build scenes from these): ${angle.inventory.join("; ")}`] : []), "");
   if (lane === "motion" && ctx.conceptStory) lines.push("## Concept (five were judged and this one won; the visuals follow its world, never a slideshow of its lines)", "", ...conceptLookLines(ctx.conceptStory), "");
   if (ctx.skeleton) lines.push(`## Skeleton: ${ctx.skeleton.title} (build every scene on it; the structure gate checks the opening image and the key shot)`, "", ...skeletonPlanLines(ctx.skeleton).map((line) => `- ${line}`), "");
   if (lane === "voiceover-motion") lines.push("## Voiceover transcript (the supplied voiceover; time scenes to its words)", "", ctx.narrationText, "");
@@ -3176,7 +3196,9 @@ async function loadStyle(ctx) {
   if (!request) {
     // A seeded look only when asked for (--seed, "surprise me") or already the project's; else a designed theme that fits, used as if named.
     if (options.seed != null || asksForNewLook(ctx.text) || ctx.state.style?.generated || (!ctx.editingStyle?.style && (routing.brand || routing.logos?.length))) return seededStyle(ctx);
-    picked = ctx.state.style?.theme ? { name: ctx.state.style.theme, reason: "this project's theme" } : pickTheme(ctx.text, { editingStyle: ctx.editingStyle });
+    picked = ctx.state.style?.theme ? { name: ctx.state.style.theme, reason: "this project's theme" } : !ctx.editingStyle && (options.pace ?? ctx.creative?.pace) === "calm"
+      ? { name: "warm-documentary", reason: "the brief asks for a quiet treatment" }
+      : pickTheme(ctx.text, { editingStyle: ctx.editingStyle });
     request = picked.name;
     ctx.state.style = { theme: picked.name };
     ctx.say(`style: ${picked.name} (${picked.reason}); say "surprise me" for a generated look`);

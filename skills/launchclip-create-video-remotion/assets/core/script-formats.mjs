@@ -57,6 +57,33 @@ const beat = (id, label, share, rule) => Object.freeze({ id, label, share, rule 
 
 // Named skeletons: ordered beats with a rough share of the runtime (sums to 1).
 export const SCRIPT_SKELETONS = Object.freeze({
+  observation: Object.freeze({
+    id: 'observation', name: 'Establish → notice → change → return',
+    beats: Object.freeze([
+      beat('hook', 'Establish', 0.2, 'Open on one specific sight or sound in its place.'),
+      beat('notice', 'Notice', 0.3, 'Find a small detail the viewer could easily miss.'),
+      beat('change', 'Change', 0.3, 'Show the action or passage of time that changes that detail.'),
+      beat('payoff', 'Return', 0.2, 'Revisit the opening with its meaning changed. Leave space to hear the place.')
+    ])
+  }),
+  reversal: Object.freeze({
+    id: 'reversal', name: 'Expectation → commitment → reversal → reaction',
+    beats: Object.freeze([
+      beat('hook', 'Expectation', 0.25, 'Establish one ordinary expectation.'),
+      beat('commit', 'Commitment', 0.35, 'Show someone following that logic all the way.'),
+      beat('turn', 'Reversal', 0.25, 'Expose the contradiction in one action or line.'),
+      beat('payoff', 'Reaction', 0.15, 'Hold for the reaction. Never explain the joke.')
+    ])
+  }),
+  demonstration: Object.freeze({
+    id: 'demonstration', name: 'Result → action → telltale sign → check',
+    beats: Object.freeze([
+      beat('hook', 'Result', 0.15, 'Show the result or the specific difficulty.'),
+      beat('action', 'Action', 0.4, 'Keep the same subject in view through the useful steps in order.'),
+      beat('proof', 'Telltale sign', 0.3, 'Show the visible or audible sign that the step worked.'),
+      beat('payoff', 'Check', 0.15, 'End with the test the viewer can repeat.')
+    ])
+  }),
   // The structure explainer reels that travel share: stakes, an open loop, a
   // numbered list where every item lands a specific, a pattern interrupt, the
   // payoff, and a call to action that follows from the last idea.
@@ -186,7 +213,7 @@ export const SCRIPT_FORMATS = Object.freeze({
     label: 'an explainer of how or why something works',
     wpm: WPM.default,
     skeleton: 'misconception-first',
-    skeletons: Object.freeze(['misconception-first', 'before-after-bridge']),
+    skeletons: Object.freeze(['misconception-first', 'before-after-bridge', 'demonstration']),
     sentences: SENTENCES.default,
     hook: `The first sentence (≤ ${HOOK_MAX_WORDS} words) asks the question the video answers or names the viewer's confusion. Introduce any key term in a short early line before using it.`,
     cta: CTA_ONE
@@ -207,7 +234,7 @@ export const SCRIPT_FORMATS = Object.freeze({
     label: 'a story or parable (a fable, a verse, a quote, a brand story)',
     wpm: WPM.dense,
     skeleton: 'story-spine',
-    skeletons: Object.freeze(['story-spine']),
+    skeletons: Object.freeze(['story-spine', 'observation', 'reversal']),
     sentences: SENTENCES.default,
     // Narration covers only part of the runtime: wordless beats let the image land.
     coverage: 0.75,
@@ -311,6 +338,35 @@ function hasProductMedia(assets) {
 }
 
 /** The format the brief implies, with the reason. Explicit options win over this. */
+// Resolve the audience and the experience before a reference or a format can
+// supply defaults. Leave ambiguous briefs open for the existing planner.
+export function creativeBrief(prompt, options = {}) {
+  const text = String(prompt ?? '');
+  const audience = text.match(/\b(?:aimed at|intended for|targeting|audience[: ]+|for)\s+((?:[\w-]+ ){0,4}(?:beginners|kids|children|teens|parents|students|teachers|developers|engineers|founders|customers|buyers|professionals|bakers|chefs|artists|experts|designers|teams|viewers|makers|owners|managers|fans|newcomers))\b/i)?.[1];
+  const calm = /\b(quiet|slow[- ]paced|calm|meditative|unhurried|gentle|contemplative|observational)\b|\bslow (?:film|portrait|documentary|pace)\b/i.test(text);
+  const sell = options.goal === 'convert' || options.format === 'promo' || (!options.format && (PROMO_WORDS.test(text) || CONVERT_WORDS.test(text)));
+  let approach = null;
+  if (sell) approach = 'promotion';
+  else if (/\b(comedy|sketch comedy|sitcom|comedic|deadpan|punchline|skit)\b/i.test(text)) approach = 'reversal';
+  else if (/\b(recipe|cooking tutorial|step.by.step demonstration)\b/i.test(text) && !HOW_WHY_QUESTION.test(text)) approach = 'demonstration';
+  else if (/\b(observational|cin[eé]ma v[eé]rit[eé]|day in the life)\b/i.test(text) || (calm && /\b(portrait|documentary|film|study of|vignette|slice of life)\b/i.test(text))) approach = 'observation';
+  else if (HOW_WHY_QUESTION.test(text) || DATA_WORDS.test(text) || /\bscience (?:lesson|explainer)\b/i.test(text)) approach = 'investigation';
+  const format = { observation: 'story', reversal: 'story', demonstration: 'explainer', investigation: DATA_WORDS.test(text) ? 'data-explainer' : 'explainer' }[approach];
+  const skeleton = SCRIPT_SKELETONS[approach] && (!options.format || options.format === format) ? approach : null;
+  const pace = /\b(fast[- ]paced|rapid[- ]fire)\b/i.test(text) ? 'fast' : calm ? 'calm' : null;
+  return {
+    audience: audience ?? 'Infer the viewer and their prior knowledge from this brief and its evidence.',
+    approach, format, skeleton, pace,
+    direction: {
+      observation: 'Let the viewer notice a change in one place. Hold for texture and location sound. Return to the same framing.',
+      reversal: 'Set up one expectation. Save the revealing detail for the reversal. Hold the reaction and let the joke end.',
+      demonstration: 'Show a repeatable action and the sensory sign it worked. Keep tools, viewpoint and labels consistent.',
+      investigation: 'Start with a puzzle. Test an explanation against evidence. Keep scale and labels stable while the mechanism changes.',
+      promotion: 'Follow a real obstacle through a demonstrable action to a verified outcome. Give the viewer the requested next step.'
+    }[approach] ?? 'Choose the experience that best serves this viewer. Name the change and the evidence or action that earns it.'
+  };
+}
+
 function guessFormat({ prompt, duration, aspect, assets }) {
   const text = String(prompt ?? '');
   if (duration >= LONG_FORM_SECONDS) return ['long-form', `${duration}s is ${LONG_FORM_SECONDS / 60} minutes or more`];
@@ -319,6 +375,8 @@ function guessFormat({ prompt, duration, aspect, assets }) {
   if (PROMO_WORDS.test(text)) return ['promo', 'the brief launches or introduces a product'];
   if (STORY_SOFT_WORDS.test(text)) return ['story', 'the brief asks for a story'];
   if (HOW_WHY_QUESTION.test(text)) return ['explainer', 'the brief asks how or why something works'];
+  const creative = creativeBrief(text);
+  if (creative.format) return [creative.format, creative.approach];
   if (isPortrait(aspect) && duration <= SHORT_FORM_MAX_SECONDS) return ['short-form', `portrait and ${SHORT_FORM_MAX_SECONDS}s or less`];
   if (EXPLAIN_WORDS.test(text)) return ['explainer', 'the brief explains how or why something works'];
   if (hasProductMedia(assets)) return ['promo', 'the assets show a product'];
@@ -373,21 +431,26 @@ export function chooseScriptPlan(options = {}) {
     reasons.push(`awareness ${awareness}: ${awareness === 'most' && MOST_AWARE_WORDS.test(text) ? 'the brief targets people who already know the offer' : `the default for ${format}`}`);
   }
   const spec = SCRIPT_FORMATS[format];
-  const pace = explicit.pace ?? DEFAULT_PACE[format];
-  reasons.push(`pace ${pace}: ${explicit.pace ? '--pace' : `the default for ${format}`}`);
+  const creative = creativeBrief(text, { format, goal });
+  if (options.skeleton && SCRIPT_SKELETONS[options.skeleton]) creative.skeleton = options.skeleton;
+  const pace = explicit.pace ?? creative.pace ?? DEFAULT_PACE[format];
+  reasons.push(`pace ${pace}: ${explicit.pace ? '--pace' : creative.pace ? 'the brief' : `the default for ${format}`}`);
   const cta = ctaPlanOptions(options);
   const series = seriesPlanOptions(options);
   // An explicit skeleton (--skeleton call-out-pas) wins; short-form for a viewer
   // who already wants the result reads better as before-after-bridge.
   const pinned = options.skeleton && SCRIPT_SKELETONS[options.skeleton] ? options.skeleton : null;
-  const skeletonId = pinned ?? (format === 'short-form' && ['solution', 'product'].includes(awareness) ? 'before-after-bridge' : spec.skeleton);
+  const skeletonId = pinned ?? creative.skeleton ?? (format === 'short-form' && ['solution', 'product'].includes(awareness) ? 'before-after-bridge' : spec.skeleton);
   if (pinned) reasons.push(`skeleton ${pinned}: --skeleton`);
   const skeleton = SCRIPT_SKELETONS[skeletonId];
+  // Explicit and library structures keep their own opening and ending.
+  if (!['observation', 'reversal', 'demonstration'].includes(skeletonId)) creative.skeleton = null;
   const budget = wordBudget(duration, format, pace);
   const target = options.words != null ? Math.min(budget.ceiling, Math.max(8, Math.round(Number(options.words)))) : budget.target;
   const beats = skeleton.beats.map((entry) => ({ id: entry.id, label: entry.label, share: entry.share, words: Math.max(3, Math.round(target * entry.share)), seconds: round1(duration * entry.share), rule: entry.rule }));
   const plan = {
     schema: SCRIPT_PLAN_VERSION,
+    creative,
     format,
     goal,
     awareness,
@@ -424,11 +487,12 @@ export function scriptPlanLines(plan) {
   const skeleton = SCRIPT_SKELETONS[plan.skeleton] ?? { name: plan.structure ? `${plan.structure.title} (the skeleton library)` : plan.skeleton };
   const lines = [
     `Format: ${plan.format}, ${spec.label}.`,
+    ...(plan.creative ? [`Viewer: ${plan.creative.audience}`, plan.creative.direction] : []),
     GOAL_RULES[plan.goal],
     `Awareness: ${AWARENESS_OPENINGS[plan.awareness]}`,
     `Word budget: about ${plan.word_target} words (${plan.wpm} words a minute over ${plan.duration} s${spec.coverage ? `, narration over about ${Math.round(spec.coverage * 100)}% of the runtime so wordless beats can land` : ''}); never more than ${plan.word_ceiling}.`,
     ...(plan.pace && PACES[plan.pace] ? [`Pace: ${PACES[plan.pace].rule}`] : []),
-    `Hook: ${spec.hook}`,
+    `Hook: ${SCRIPT_SKELETONS[plan.creative?.skeleton]?.beats[0].rule ?? spec.hook}`,
     `Call to action: ${ctaLine(plan) ?? (plan.structure ? 'as the skeleton\'s last beat says: a loop back into the hook, or one action with one destination.' : spec.cta)}`,
     ...seriesLines(plan),
     ...(spec.note ? [spec.note] : []),
@@ -442,7 +506,13 @@ export function scriptPlanLines(plan) {
 }
 
 /** The plan's call to action as a prompt line, when the host set a keyword or a viewer choice; else null. */
+export function payoffEnding(plan) {
+  return plan?.goal !== 'convert' && !plan?.cta && !plan?.series?.choices?.length &&
+    (plan?.format === 'story' || plan?.skeleton === 'demonstration');
+}
+
 export function ctaLine(plan) {
+  if (payoffEnding(plan)) return 'Optional. End on the result, image or reaction unless the brief requests an action.';
   const choices = plan?.series?.choices;
   if (choices?.length) return `a viewer choice, built into the story's last line: "Comment ${joinOr(choices)}. One word." Say that the most-picked one happens in the next episode. Name every option once in the story before you ask, so the viewer knows who or what they are choosing. No other call to action.`;
   const cta = plan?.cta;
@@ -495,6 +565,14 @@ export const SHORT_VIDEO_RULES = Object.freeze([
 export function scriptRuleLines(plan = null) {
   const sentences = (plan && SCRIPT_FORMATS[plan.format]?.sentences) ?? SENTENCES.default;
   const short = plan && Number(plan.duration) <= SHORT_VIDEO_SECONDS;
+  if (plan?.creative?.skeleton) return [
+    plan.creative.direction,
+    'Use the viewer’s own vocabulary. Tie each line to what changes on screen. Leave room for an action or sound to complete the thought.',
+    'Open on a specific detail. Let the picture, speech and any label agree. Do not force a numbered list, an escalation or a share line.',
+    'Keep the narrative order, the proof and the payoff when tightening. Cut repeated explanations first.',
+    'Never invent facts, results, people or quotes. Use supplied material for every specific claim. Preserve exact supplied speech.',
+    payoffEnding(plan) ? 'Leave call_to_action empty unless asked.' : 'End on the requested action.'
+  ];
   return [
     ...FEELING_RULES,
     ...(short ? SHORT_VIDEO_RULES : []),
@@ -507,7 +585,7 @@ export function scriptRuleLines(plan = null) {
     'Spell for the captions, respell for the voice: the script\'s text is what the captions show, so write every word correctly ("staph", never "staff"). When the voice says one wrong, add it to `audio.narration.pronunciation` (`{"staph": "staff"}`; `pronunciation.json` for make): the voice says the respelling and the captions keep the text.',
     'Simplify spoken numbers ("4 in 10", not "43.7%") and keep to one number per sentence; the exact figure can go on screen.',
     'Plain words: about grade 7 or below for consumers and cold audiences (a 16-year-old who has never met the subject follows every line), grade 9 or below for business and technical buyers; define any harder word in the same line.',
-    'Exactly one call to action, worded the same when spoken and when shown.',
+    payoffEnding(plan) ? 'The call to action is optional.' : 'Exactly one call to action, worded the same when spoken and when shown.',
     'No stock cadence: no "nobody checks", no "Not X. Y.", no "X. No Y.", no "here\'s the thing". Name the specific thing instead.',
     'Never invent facts: every number, name, customer, quote, rating, user count, price, deadline and guarantee must come from the brief, notes, assets or transcripts. No placeholder testimonials, no urgency or scarcity unless the brief gives a real deadline or limit. Illustrative numbers must be framed as examples. When the brief has no proof, use honest substitutes: a demo of the outcome, a plain product fact, "launching today".'
   ];
@@ -526,6 +604,8 @@ export function scriptFormatsReference() {
     '',
     '## Steps',
     '',
+    'Start with the viewer, what they already know and what changes for them. Preserve explicit choices. Otherwise consider observation (notice a change), reversal (earn a reaction), demonstration (show the sign it worked), investigation (test an explanation) or promotion (prove the outcome). Use the observation and reversal skeletons with story, demonstration with explainer. Choose pace from the brief before applying format defaults.',
+    'For observation, reversal and demonstration, the selected sequence takes priority over the generic short-video hook, escalation, share and CTA rules below. End on the image, result or reaction unless an action is requested. Test clarity with the intended viewer. Keep the chosen concept through all revisions.',
     '0. **Angle and feeling, written down first.** With a reference (`launchclip reference check`), read its beats first: the angle and the feeling are chosen to fit its beat roles, never before them. Then research a fact for each beat (references/research.md, "With a reference"); a beat research marks none verified is a known gap, filled with its substitute and noted in `SCRIPT.md`, never with a borrowed claim. Before you open the skeleton library, write `ANGLE.json` in this order: `crowded` (how everyone tells this, one sentence), `inventory` (eight to twelve concrete things only this subject has), `angles` (three objects `{angle, differs}`: the angle in one sentence, and how it differs from `crowded`), `chosen` (the index, 0-2, of the angle you write on), then `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after} for the chosen angle. The three angles differ in who it happens to, where they are and what they want, not only in which fact comes first: if two share the person, the place or the want, replace one. The first person and moment that come to mind (you, at home, annoyed at yourself) are the ones every other writer picks too; use one only when it is plainly the best of three real options. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.',
     '1. **Format.** Use the user\'s words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference\'s `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer keeps its own skeleton (or the reference\'s beats); a numbered list is short-form\'s default, not a how/why answer\'s.',
     '2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.',

@@ -10,7 +10,7 @@
 // (the crowded take, the subject inventory, three fresh angles; ANGLE.json)
 // and scores its five title options, in the same call; the titles are then
 // ordered best first by a deterministic score.
-import { MAX_WORDS_PER_SECOND, PACES, SHORT_VIDEO_SECONDS, chooseScriptPlan, scriptPlanLines, scriptRuleLines } from "@launchclip/core/script-formats.mjs";
+import { MAX_WORDS_PER_SECOND, PACES, SHORT_VIDEO_SECONDS, chooseScriptPlan, payoffEnding, scriptPlanLines, scriptRuleLines } from "@launchclip/core/script-formats.mjs";
 import { NARRATED_SCRIPT_VERSION, SCREENPLAY_VERSION } from "@launchclip/core/screenplay.mjs";
 import { skeletonScriptPlan } from "@launchclip/core/skeleton-library.mjs";
 import { estimateModelUsageCost } from "../cost_tracker.js";
@@ -94,10 +94,10 @@ const ANGLE_SCHEMA = Object.freeze({
   required: ["crowded", "inventory", "angles", "chosen", "feeling"],
   properties: {
     crowded: { type: "string", description: "How this topic is usually done, in one sentence." },
-    inventory: { type: "array", description: "Eight to twelve concrete things only this subject has: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
+    inventory: { type: "array", description: "Concrete details the evidence supports: its place, its numbers, its constraint, the objects in its world.", items: { type: "string" } },
     angles: {
       type: "array",
-      description: "Three fresh angles, each built from the inventory, that differ from each other in who it happens to, where and what they want, not only in which fact leads.",
+      description: "Use the chosen concept first when supplied, otherwise three distinct angles based on the inventory.",
       items: { type: "object", additionalProperties: false, required: ["angle", "differs"], properties: { angle: { type: "string", description: "The angle in one sentence." }, differs: { type: "string", description: "How it differs from the crowded take." } } }
     },
     chosen: { type: "integer", description: "The index (0-2) of the angle the script is written on." },
@@ -143,7 +143,7 @@ export function draftScriptInstructions(plan) {
   return [ROLE, "", "## Plan", "", ...scriptPlanLines(plan), "", "## Rules", "", ...scriptRuleLines(plan).map((line) => `- ${line}`), "", `Output:
 - title: a short working title.
 - beats: the narration split by beat id, in the plan's order; their text joined is the whole script. Plain spoken sentences only.
-- call_to_action: the sentence the narration ends on that asks the viewer to act, word for word.
+- call_to_action: ${payoffEnding(plan) ? "empty unless asked" : "the sentence the narration ends on that asks the viewer to act, word for word"}.
 - title_options: ${titleCount(plan) === 5 ? "five" : "three"} publish-ready titles the video pays off, the best first, a line each.
 - Length is a hard limit: ${plan.word_ceiling} words at most, about ${plan.word_target} is right. Tooling cuts whole sentences from a script that is over.
 - Return only the JSON object.`].join("\n");
@@ -223,7 +223,7 @@ Write narration that will be read aloud by a text-to-speech voice:
 
 const output = (titles, plan) => `Output:
 - narration: the whole script. beats: the same sentences split by beat id, in the plan's order; their text joined is the narration.
-- call_to_action: the sentence the narration ends on that asks the viewer to act, word for word. A script without one is not finished: tooling adds a plain one.
+- call_to_action: ${payoffEnding(plan) ? "empty unless asked" : "the sentence the narration ends on that asks the viewer to act, word for word"}.
 - points: for each item of every list or comparison of two or more items, {item, fact, kind: number|object|consequence, words}; words are the narration's own words for the fact, copied exactly. [] when the script lists nothing.
 - title: a short working title. title_options: ${titles} publish-ready titles the video pays off.
 - Length is a hard limit: ${plan?.word_ceiling ? `${plan.word_ceiling} words at most, about ${plan.word_target} is right` : "the plan's ceiling"}. Count the words of the narration before you answer and cut until it fits; tooling cuts whole sentences from a script that is over, and it will not choose as well as you.
@@ -233,8 +233,13 @@ const output = (titles, plan) => `Output:
 export const titleCount = (plan) => (Number(plan?.duration) <= SHORT_VIDEO_SECONDS ? 5 : 3);
 
 /** The script pass instructions for a plan (chooseScriptPlan() or skeletonScriptPlan()). */
-export function scriptInstructions(plan) {
-  const short = isShort(plan) ? ["", ...ANGLE_LINES, "", ...TITLE_LINES, "", ...POST_LINES(plan)] : [];
+export function scriptInstructions(plan, { winner = false } = {}) {
+  const angle = winner || plan.creative?.skeleton ? [
+    "## Angle",
+    winner ? "The chosen concept is authoritative. Record it as angle 0, chosen 0. Do not audition a replacement." : "Record the specific angle of the planned sequence.",
+    "Use only the available details for inventory. Give the change in perception or reaction as the feeling. Alternatives may vary framing within the same story."
+  ] : ANGLE_LINES;
+  const short = isShort(plan) ? ["", ...angle, "", ...TITLE_LINES, "", ...POST_LINES(plan)] : [];
   return [ROLE, "", "## Plan", "", ...scriptPlanLines(plan), "", "## Rules", "", ...scriptRuleLines(plan).map((line) => `- ${line}`), ...short, "", output(titleCount(plan) === 5 ? "five, the best first," : "three", plan)].join("\n");
 }
 
@@ -269,7 +274,7 @@ export function parseAngle(value) {
 // The plan's inputs the script checks read (src/script_check.js).
 const planChecks = (plan) => ({ format: plan.format, goal: plan.goal, awareness: plan.awareness, pace: plan.pace, ...(plan.cta?.keyword ? { ctaKeyword: plan.cta.keyword } : {}), ...(plan.series?.choices ? { choices: plan.series.choices } : {}) });
 const sentencesOf = (text) => splitSentences(String(text ?? "")).map((sentence) => sentence.text.trim()).filter(Boolean);
-// A reach script's missing ask is only a note to a writer; make still ends every non-story script on one.
+// A missing ask can be a note, so check both severities when an ask is wanted.
 const hasNoCta = (narration, plan) => { const report = checkScript({ narration, duration: plan.duration, ...planChecks(plan) }); return [...report.errors, ...report.notes].some((item) => item.id === "cta-missing"); };
 const joinOr = (items) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
 
@@ -291,7 +296,7 @@ export function defaultCallToAction(plan) {
 export function ensureCallToAction(script, plan, callToAction = "") {
   const narration = String(script?.narration ?? "").trim();
   const beats = Array.isArray(script?.beats) ? script.beats : [];
-  if (!narration || !plan || plan.format === "story" || !hasNoCta(narration, plan)) return { narration, beats, added: null };
+  if (!narration || !plan || payoffEnding(plan) || !hasNoCta(narration, plan)) return { narration, beats, added: null };
   const own = sentencesOf(cleanNarration(callToAction)).slice(0, 1).join(" ");
   const sentence = [own, defaultCallToAction(plan)].filter(Boolean).map((text) => (/[.!?]$/.test(text) ? text : `${text}.`)).find((text) => !hasNoCta(`${narration} ${text}`, plan));
   if (!sentence) return { narration, beats, added: null };
@@ -332,7 +337,9 @@ export function fitWordBudget(script, plan) {
       const from = index === 0 ? 1 : 0;
       if (mine.length <= from || (spare && mine.length < 2)) return;
       const words = mine.reduce((n, text) => n + countWords(text), 0);
-      const over = words - (budgets.get(group.entry.beat) ?? words / 2);
+      // Keep the proof or turn until less consequential material is exhausted.
+      const protect = plan.creative?.skeleton && mine.length === 1 && ["proof", "payoff", "turn", "change"].includes(group.entry.beat);
+      const over = words - (budgets.get(group.entry.beat) ?? words / 2) - (protect ? total() : 0);
       if (!pick || over > pick.over) pick = { group, at: mine.length - 1, over };
     });
     if (!pick) break;
@@ -387,7 +394,7 @@ export async function writeScript(options = {}) {
     lines.push("", "## Angle (keep it)", "", ...(options.angle.feeling ? [`Feeling: ${JSON.stringify(options.angle.feeling)}`] : []), `Crowded take to avoid: ${options.angle.crowded}`, `The angle this script is written on: ${chosen.angle} (${chosen.differs})`, "Return the same angle object.");
   }
   if (resize?.previous) {
-    lines.push("", "## Resize", "", `Your previous narration (${resize.measured_words} words) measured ${resize.measured_seconds}s when spoken; the target is ${duration}s. Rewrite it to about ${words} words, keeping its beats, hook and call to action.`, "", resize.previous);
+    lines.push("", "## Resize", "", `Your previous narration (${resize.measured_words} words) measured ${resize.measured_seconds}s when spoken; the target is ${duration}s. Rewrite it to about ${words} words, keeping its hook, causal proof, payoff and any requested action.`, "", resize.previous);
   }
   if (repair?.previous) {
     const errors = [repair.errors ?? []].flat().map((error, index) => `${index + 1}. ${typeof error === "string" ? error : `[${error.id}] ${error.message} Fix: ${error.fix}`}`);
@@ -398,7 +405,7 @@ export async function writeScript(options = {}) {
   const stream = draft ? sentenceStream() : null;
   const result = await client.runStructured(draft
     ? { instructions: draftScriptInstructions(plan), input: `${lines.join("\n")}\n`, schema: DRAFT_SCRIPT_SCHEMA, schemaName: "launchclip_make_draft_script", model: draft.model ?? undefined, maxOutputTokens: 3000, ...(draft.reasoning ? { reasoningEffort: draft.reasoning } : {}), onDelta: (piece) => { for (const sentence of stream.feed(piece)) draft.onSentence?.(sentence); } }
-    : { instructions: scriptInstructions(plan), input: `${lines.join("\n")}\n`, schema: scriptSchema(plan), schemaName: "launchclip_make_script", model: undefined, maxOutputTokens: 6000 });
+    : { instructions: scriptInstructions(plan, { winner: Boolean(options.story?.concept) }), input: `${lines.join("\n")}\n`, schema: scriptSchema(plan), schemaName: "launchclip_make_script", model: undefined, maxOutputTokens: 6000 });
   const value = result?.value && typeof result.value === "object" ? result.value : parseText(result?.text);
   // Each beat keeps its role from the plan (a library skeleton's share beat is how the structure gate finds it).
   const beats = parseBeats(value?.beats).map((entry) => {
@@ -407,7 +414,7 @@ export async function writeScript(options = {}) {
   });
   const written = cleanNarration(value?.narration) || cleanNarration(beats.map((entry) => entry.text).join(" "));
   if (!written) throw new Error("the script pass returned no narration text");
-  // The two things a script cannot get wrong: it ends on a call to action, and it fits the word ceiling (cut by whole sentences).
+  // Apply the ending policy before fitting the word ceiling.
   const asked = ensureCallToAction({ narration: written, beats }, plan, value?.call_to_action);
   const fitted = fitWordBudget(asked, plan);
   const narration = fitted.narration;
