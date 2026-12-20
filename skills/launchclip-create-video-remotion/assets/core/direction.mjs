@@ -19,7 +19,7 @@
 //
 // Pure ESM; imports only kit/core siblings. Canonical copy: kit/core/direction.mjs.
 
-import { SPEAKING_MODULES, bibleRefErrors, storyBase } from './story.mjs';
+import { SPEAKING_MODULES, bibleRefErrors, sceneSoundProblems, storyBase } from './story.mjs';
 import { CAMERA_ONLY_MODULES, isGraphicScene, storyboardMeasures } from './cadence.mjs';
 import { ACTIONS } from './characters/actions.mjs';
 import { POSES } from './characters/rig.mjs';
@@ -157,7 +157,21 @@ export function validateDirection(map, options = {}) {
   map.sections.forEach((section, s) => {
     const where = `sections[${s}]${section?.id ? ` (${section.id})` : ''}`;
     if (!isObject(section)) { err(`${where} must be an object`); return; }
-    for (const key of Object.keys(section)) if (!['id', 'title', 'start', 'end', 'layout', 'beat', 'lines', 'why', 'set', 'segment'].includes(key)) err(`${where} has unknown field "${key}"`);
+    for (const key of Object.keys(section)) if (!['id', 'title', 'start', 'end', 'layout', 'beat', 'lines', 'why', 'set', 'segment', 'sequence'].includes(key)) err(`${where} has unknown field "${key}"`);
+    if (section.sequence !== undefined) {
+      const seq = section.sequence;
+      const fields = ['subject', 'place', 'entry', 'change', 'exit', 'camera', 'edit', 'type', 'sound'];
+      if (!isObject(seq)) err(`${where}.sequence must be an object`);
+      else {
+        for (const key of fields) if (!nonEmpty(seq[key])) err(`${where}.sequence.${key} must be a non-empty string`);
+        for (const key of Object.keys(seq)) if (!fields.includes(key) && key !== 'mix') err(`${where}.sequence has unknown field "${key}"`);
+        if (!['hold', 'reframe', 'travel'].includes(seq.camera)) err(`${where}.sequence.camera must be hold, reframe or travel`);
+        for (const issue of sceneSoundProblems(seq.mix, {path: `${where}.sequence.mix`}).errors) err(issue);
+        if (isObject(seq.mix)) for (const key of Object.keys(seq.mix)) {
+          if (!['music', 'space', 'focus'].includes(key)) err(`${where}.sequence.mix.${key} belongs on an individual scene`);
+        }
+      }
+    }
     if (section.segment !== undefined) {
       if (!nonEmpty(section.segment)) err(`${where}.segment must name one of the style's segment formats`);
       else if (Array.isArray(options.segments) && !options.segments.some((entry) => entry?.id === section.segment)) err(`${where}.segment "${section.segment}" is not one of the style's segment formats (${options.segments.map((entry) => entry?.id).join(', ') || 'none'})`);
@@ -471,6 +485,36 @@ export function draftDirectionMap(story, words, { profile = null, sectionSeconds
     ...(profile ? { profile } : {}),
     sections: sections.map(({ index, ...section }) => ({ ...section, layout: 'full' }))
   };
+}
+
+// Applied to the planner's private copy before storyboard validation. An
+// existing map needs no migration. Scene and style choices take precedence.
+export function applySequenceDefaults(story, map, style = null) {
+  if (!Array.isArray(map?.sections) || !Array.isArray(story?.scenes)) return;
+  const base = story.scenes.filter((scene) => scene && (scene.track ?? 0) === 0);
+  const byId = new Map(base.map((scene) => [scene.id, scene]));
+  const held = new Set();
+  for (const section of map.sections) {
+    const seq = section?.sequence;
+    if (!isObject(seq) || !Array.isArray(section.lines)) continue;
+    for (const line of section.lines) {
+      if (!Array.isArray(line?.scenes)) continue;
+      for (const id of line.scenes) {
+        const scene = byId.get(id);
+        if (!scene) continue;
+        if (seq.camera === 'hold') held.add(id);
+        if (isObject(seq.mix) && (scene.sound === undefined || isObject(scene.sound))) {
+          const mix = {};
+          for (const key of ['music', 'space', 'focus']) if (seq.mix[key] !== undefined) mix[key] = seq.mix[key];
+          scene.sound = { ...mix, ...scene.sound };
+        }
+      }
+    }
+  }
+  if (!base.length || held.size !== base.length || story.lane === 'footage-led' || story.camera?.mode || style?.camera?.mode === 'world') return;
+  if (base.some((scene) => scene.in && !['cut', 'fade'].includes(scene.in.type))) return;
+  story.camera = { ...story.camera, mode: 'cuts' };
+  if (story.motion?.feel === undefined && !style?.motion?.feel) story.motion = { ...story.motion, feel: false };
 }
 
 /** DIRECTION.json text: two-space JSON with one line per map line. */

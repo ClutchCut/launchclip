@@ -99,6 +99,25 @@ test("the director's scenes are made to tile the video", () => {
   assert.deepEqual(tileScenes(null, 12).scenes, []);
 });
 
+test("directed scenes choose cuts, camera and music independently of the hit list", async () => {
+  const director = [{ ...PLAN, scenes: PLAN.scenes.map((entry, i) => ({
+    ...entry, camera: ["push", "hold", "accent"][i], transition: ["cut", "cut", "fade"][i],
+    mix: ["voice", "out", "fx"][i], handoff: "Keep the same notch on the left."
+  })) }];
+  const client = fakeClient({ director });
+  const result = await plan(client);
+  assert.equal(result.status, "passed");
+  const { scenes, camera, motion } = result.storyboard;
+  assert.deepEqual([camera.mode, motion.feel], ["cuts", false]);
+  assert.deepEqual(scenes.map((entry) => entry.in?.type), [undefined, "cut", "fade"]);
+  assert.deepEqual(scenes.map((entry) => entry.params.kicks), [[], [], [8.5]]);
+  assert.deepEqual(scenes[1].sound, { music: "out" });
+  assert.match(result.fragments[0].html, /scale: 1\.07/);
+  assert.doesNotMatch(result.fragments[1].html, /scale: 1\.07/);
+  assert.match(client.calls[1].input, /same notch/);
+  assert.deepEqual(checkStoryboard(result.storyboard, { words: WORDS, tier: "bespoke", direction: result.direction }).errors, []);
+});
+
 test("one direction call, then every scene drawn at once, each as its own fragment", async () => {
   const client = fakeClient({ wait: 30 });
   const result = await plan(client);

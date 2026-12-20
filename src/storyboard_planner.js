@@ -20,7 +20,7 @@
 import { STORY_LANES, resolveStory, validateStory } from "@launchclip/core/story.mjs";
 import { validateModuleParams } from "@launchclip/core/module-schemas.mjs";
 import { isEditorialKind, knownModules, formatAspect, resolveModule, sceneRenderEnd, subjectDensityWarnings } from "@launchclip/core/modules.mjs";
-import { DIRECTION_LANES, directionMeasures, draftDirectionMap, validateDirection, withSubjects } from "@launchclip/core/direction.mjs";
+import { applySequenceDefaults, DIRECTION_LANES, directionMeasures, draftDirectionMap, validateDirection, withSubjects } from "@launchclip/core/direction.mjs";
 import { isLongForm, structureLongForm } from "@launchclip/core/long-form.mjs";
 import { compareMeasures } from "@launchclip/core/profiles.mjs";
 import { captionBandAt, checkLayout, elementsFromEditorialLayout, elementsFromStory, layoutExtras } from "@launchclip/core/layout-check.mjs";
@@ -340,6 +340,7 @@ export async function planStoryboard(options = {}) {
         if (explainer) direction = { ...direction, cast: explainer.cast };
         if (normalized.changed.length) pinned.warnings = [...pinned.warnings, ...normalized.changed.map((entry) => `cast: tooling mapped DIRECTION.json ${entry}`)];
       }
+      applySequenceDefaults(pinned.storyboard, direction, style);
       let shotErrors = [];
       let shotCounts = null;
       let shotMedia = [];

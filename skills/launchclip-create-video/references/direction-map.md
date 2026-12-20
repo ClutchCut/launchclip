@@ -8,7 +8,7 @@ Write `DIRECTION.json` (launchclip.direction-map.v1) beside `storyboard.json` be
 
 1. Read the narration words (`NARRATION.json`, or the edited transcript for footage) and split them into lines at sentence ends. Number the words from 0.
 2. Pick the cadence profile for the story (`launchclip profile list`; `references/profiles.md`) and note its coverage target and undressed limit.
-3. Classify each line with the intent rules below, then choose its treatment. Dress every line whose intent calls for a visual; hold a line on the presenter only on purpose, and say why.
+3. Sketch the sequence first. Hold a place across multiple lines and name the visible change, the shot that reveals it and the sound it earns. Then classify each line with the intent rules below, then choose its treatment. Dress every line whose intent calls for a visual; hold a line on the presenter only on purpose, and say why.
 4. Name the scene ids each dress or insert line will get, then author `storyboard.json` with those scenes on those words.
 5. `launchclip story validate storyboard.json` checks the map: every word in a line, every named scene present and overlapping its words, and coverage, face time and the longest undressed run against the profile band.
 
@@ -16,6 +16,10 @@ Write `DIRECTION.json` (launchclip.direction-map.v1) beside `storyboard.json` be
 
 - schema: "launchclip.direction-map.v1" (exactly); profile: the cadence profile id (given).
 - sections: [{id ("s1"…), title, layout?, lines: [...]}]: topics in order (story beats for a character story). A section holds one footage layout: "full", "split-left", "split-right", "framed", "stacked", "insert" (footage-led only; "full" is today's overlays-over-the-recording).
+- For new narrated stories, plan a visual sequence per section before assigning lines. Add sequence: {subject, place, entry, change, exit, camera, edit, type, sound, mix?}. All fields except mix are short strings. Older maps can omit sequence.
+- subject names the persistent object or evidence. place fixes geography, screen direction, materials and light. entry and exit describe visible states. change is the action between them. Carry identity and exit state into the next section or explain what changes.
+- camera is hold, reframe or travel. In edit, name the detail that motivates a move or cut and the handoff to the next shot. Use hold while an action or a comparison reads. Use travel only for a real spatial relationship. type assigns the hierarchy of labels, numbers and captions, including what stays off screen.
+- sound describes one audible cause or intentional absence and the voice or music around it. Optional mix defaults {focus: voice | music | fx, space: dry | room | hall, music: "out"} apply to its base scenes. Omit unused keys. Put timed pauses, tails and prelaps directly on scene.sound.
 - lines: [{words: [first, last], intent, treatment, scenes?, why?, subject?}]. subject is the fact the line shows (tooling writes it from the script's points). words are inclusive indexes into the narration words, so the map survives re-timing. Every word belongs to exactly one line, in order.
 - intent: one of hook, claim, problem, turn, proof, number, list, process, product, personal, quote, cta (see the intent rules).
 - treatment: dress (a visual alongside the presenter), insert (a full-frame visual over the voice), face (hold on the presenter on purpose), camera (a punch-in or camera move only).
@@ -63,7 +67,7 @@ A line may carry `subject`: the fact of the script point it says (SCRIPT.json `p
 - transitions: [{from, to, type, demonstrates}]: one entry for every scene change that is not a cut. demonstrates says in a few words what the change itself proves ("the stream stops mid-word and picks up where it stopped"); a change that proves nothing is a cut. At most one fade per 30 s.
 - signature: {at, describe}: the one shot a viewer will remember, in a section between a quarter and 85% of the way through. Describe what the viewer sees happen, with no effect names (no glow, blur, particles or transition names).
 - feeling: {from, to, turn, beats: [{at, feels, light, space, movement, sound}]}. Write it first, whenever someone speaks: it decides everything after it. Facts alone make a slideshow; this is what makes a film. from and to are what the viewer feels at the start and the end (about a person, or an object they care about), turn the section where that changes. One beat per section, in order: feels in plain words ("foolish", "fond of it"), then what carries it: light (colour, brightness, and who it falls on), space (one small thing alone in the dark, or a frame full edge to edge), movement (who or what moves, how heavily, and why the camera moves), sound (what the music, the voice and the pauses do together).
-- Make the beats differ: save the warmest light and the fullest music for the end, and go nearly still and silent at the turn. Give one object in the film a want (a bar that wants to fill, a tune that breaks off) and grant it at the end, picture and music landing together. Earn the feeling through what happens; never state it, beg for it or exaggerate. Scenes, motion, transitions, music and sound then follow their beat; an element that serves no beat is cut.
+- Make the beats differ in ways the subject earns. A quiet process may end on a scrape, a joke on an unscored reaction, a demonstration on an unchanged frame with a changed result. Choose where sound or movement leads and where it yields. Earn the feeling through what happens; never state it, beg for it or exaggerate. Scenes, motion, transitions, music and sound then follow their beat; an element that serves no beat is cut.
 
 ## Narrative maps
 

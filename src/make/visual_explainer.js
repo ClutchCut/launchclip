@@ -49,7 +49,10 @@ const DIRECTOR_TOKENS = 30000;
 // A scene is a few thousand tokens of code; the limit is also what a provider holds against the account while the call is in flight.
 const SCENE_TOKENS = 14000;
 const PROPS_TOKENS = 12000;
-// The cuts between scenes, in turn: the kit's own transitions.
+// Plans written before explicit shot direction retain their original cuts.
+const CAMERAS = ["hold", "push", "accent"];
+const CUTS = ["cut", "push", "whip", "fade"];
+const MIXES = ["voice", "music", "fx", "out"];
 const TRANSITIONS = Object.freeze([{ type: "whip", dur: 0.36, direction: "left" }, { type: "push", dur: 0.34, direction: "up" }, { type: "push", dur: 0.34, direction: "left" }, { type: "whip", dur: 0.36, direction: "up" }, { type: "fade", dur: 0.2 }]);
 
 /** --explainer: visual (default) or characters. */
@@ -144,7 +147,7 @@ Text: S('text', { x, y, 'font-size': n, 'text-anchor': 'middle', class: 'd' }, p
 
 const QUALITY = `What makes it good:
 - Every scene is a picture of what the narration is saying at that moment. Show the thing itself (the object, its parts, how it works, what goes wrong, the comparison), drawn for this topic the way someone who works with it would recognise. Never a generic icon beside the words, never a character reacting, never a text card standing in for a picture.
-- It is fast and dense: something new lands on almost every phrase, at the exact second the word is spoken. Things slam, slide, drop, draw on, get crossed out, get ringed, count up. Nothing sits still for more than a second: once an element is in, keep the scene alive (a slow drift, a rotation, a sweep, a pulse).
+- Match movement to the viewer's task. Keep a comparison steady. Animate the cause before its result. Allow a quiet reaction or a pause to read. Reuse the same props, viewpoint and light when the subject continues.
 - Short labels, numbers and stamps are part of the picture. Big type where a word is the point.`;
 
 function toolNotes({ area, palette, helpers }) {
@@ -180,7 +183,7 @@ export const DIRECTOR_SCHEMA = Object.freeze({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["id", "heading", "start", "end", "captions", "brief", "beats", "hits"],
+        required: ["id", "heading", "start", "end", "captions", "brief", "beats", "hits", "camera", "transition", "mix", "handoff"],
         properties: {
           id: { type: "string" },
           heading: { type: "string" },
@@ -188,6 +191,10 @@ export const DIRECTOR_SCHEMA = Object.freeze({
           end: { type: "number" },
           captions: { type: "string", enum: ["show", "hide"] },
           brief: { type: "string" },
+          camera: { type: "string", enum: CAMERAS },
+          transition: { type: "string", enum: CUTS },
+          mix: { type: "string", enum: MIXES },
+          handoff: { type: "string" },
           beats: { type: "array", items: { type: "object", additionalProperties: false, required: ["at", "what"], properties: { at: { type: "number" }, what: { type: "string" } } } },
           hits: { type: "array", items: { type: "object", additionalProperties: false, required: ["at", "cue"], properties: { at: { type: "number" }, cue: { type: "string", enum: [...CUES] } } } }
         }
@@ -204,7 +211,7 @@ function directorInstructions({ format, tools }) {
   return `You are the director of a ${format.height > format.width ? "vertical" : "widescreen"} video (${format.width}x${format.height}, ${round2(format.duration)} seconds) for social media. There is no footage: every scene is animated SVG in an editorial-illustration style (flat colour, bold ink outlines, hand-made shapes, clear labels). You plan it; a team of illustrators then draws all the scenes at the same time, each seeing only your plan. They must come out looking like one video.
 
 ${QUALITY}
-- A new scene every ${SCENE_SECONDS[0]} to ${SCENE_SECONDS[1]} seconds, each with its own composition. Scenes tile the whole video: the first starts at 0, the last ends at ${round2(format.duration)}, each starts where the one before ends, on the start of a spoken phrase.
+- A new scene every ${SCENE_SECONDS[0]} to ${SCENE_SECONDS[1]} seconds, when attention changes. A sequence may continue in the same composition. Scenes tile the whole video: the first starts at 0, the last ends at ${round2(format.duration)}, each starts where the one before ends, on the start of a spoken phrase.
 - The first scene's main picture is already there on the very first frame (drawn with no entrance); only what is added to it animates in.
 
 ${tools}
@@ -212,6 +219,8 @@ ${tools}
 Answer with:
 - look: the rules every illustrator follows so the scenes match: how headings are set (position, size, class), line weights, how labels and stamps look, the colour each recurring thing always has, how elements enter, the mood. Specific enough to follow without seeing the other scenes.
 - scenes: for each, id (short, lower-case, hyphens), heading (the two to four words that name it on screen), start and end (seconds), captions (show, or hide in a scene whose own big type puts the spoken key words on screen, so the picture has the whole frame; never the first scene, and at most half the scenes), brief (exactly what the scene shows and how it is composed: where each thing sits in the frame, and which shared props it uses), beats (at: the second, what: what lands at that moment and on which word), hits (the moments that get a sound: at, and cue pop, impact, whoosh, tick or success).
+- camera: hold for a stable view, push to inspect a detail, accent to punch in on hits. transition: cut for a new thought, push for continuation, whip for a sudden displacement or fade for elapsed time. mix: voice, music or fx leads, or out drops music. Leave hits empty when nothing earns a cue.
+- handoff: describe the previous exit and this entry, what persists in place, why the cut or move helps and what changes in sound. Make the final image clear enough for the next illustrator to continue it.
 - props: JavaScript source. Constants for this topic's own colours, and a few functions for the things that recur across scenes (how each recurring object is drawn), so every illustrator draws them the same way. Each function takes a parent group, a position and a size, returns its group, and has a one-line comment giving its arguments and what it draws. Name them prop followed by a capital (propSomething). Only definitions: nothing is drawn at the top level.`;
 }
 
@@ -228,7 +237,7 @@ Answer with code: the JavaScript that draws your scene and schedules its motion 
 const spoken = (words, from, to) => words.filter((word) => word.start >= from && word.start < to).map((word) => `${word.text ?? word.word}@${round2(word.start)}`).join(" ");
 
 function sceneInput({ brief, plan, scene, words, first }) {
-  const outline = plan.scenes.map((entry) => `- ${entry.id} (${entry.start}-${entry.end} s): ${entry.brief}`).join("\n");
+  const outline = plan.scenes.map((entry) => `- ${entry.id} (${entry.start}-${entry.end} s): ${entry.brief} ${entry.handoff ?? ""}`).join("\n");
   return `${brief}
 
 The director's look:
@@ -242,6 +251,7 @@ ${outline}
 
 YOUR SCENE: ${scene.id} ("${scene.heading}"), from ${scene.start} s to ${scene.end} s.
 What it shows: ${scene.brief}
+${scene.camera ? `The outer camera already handles ${scene.camera}. Draw only the action inside the scene. ${scene.handoff}` : ""}
 Beats:
 ${scene.beats.map((beat) => `- ${beat.at} s: ${beat.what}`).join("\n") || "- (none given: time each thing to the word that names it)"}
 The words spoken during it, with their times: ${spoken(words, scene.start - 0.3, scene.end)}
@@ -303,6 +313,12 @@ export function tileScenes(raw, duration) {
     return {
       id,
       heading: String(scene.heading ?? "").trim() || id.replace(/-/g, " "),
+      ...(scene.camera || scene.transition || scene.mix ? {
+        camera: CAMERAS.includes(scene.camera) ? scene.camera : "hold",
+        transition: CUTS.includes(scene.transition) ? scene.transition : "cut",
+        mix: MIXES.includes(scene.mix) ? scene.mix : "voice",
+        handoff: String(scene.handoff ?? "")
+      } : {}),
       captions: scene.captions === "hide" ? "hide" : "show",
       start: scene.start,
       end,
@@ -345,8 +361,7 @@ ${helpers}
 stage.style.setProperty('--ve-ink', INK);
 ${props}
 ${body}
-// The camera never stops: a slow push for the whole scene, and a punch in on each hit that eases back.
-tl.fromTo(stage, { scale: 1, transformOrigin: '50% 45%' }, { scale: ${PUSH}, duration: scene.duration, ease: 'none', ...O }, scene.start);
+${!scene.camera || scene.camera === "push" ? `tl.fromTo(stage, { scale: 1, transformOrigin: '50% 45%' }, { scale: ${PUSH}, duration: scene.duration, ease: 'none', ...O }, scene.start);` : ""}
 for (const at of params.kicks || []) {
   tl.to(svg, { scale: ${KICK}, svgOrigin: '${whole(canvas.width / 2)} ${whole(canvas.height * 0.45)}', duration: 0.2, ease: 'power2.inOut', ...O }, at);
   tl.to(svg, { scale: 1, svgOrigin: '${whole(canvas.width / 2)} ${whole(canvas.height * 0.45)}', duration: 0.5, ease: 'power2.inOut', ...O }, at + 0.2);
@@ -355,7 +370,14 @@ for (const at of params.kicks || []) {
 `;
 }
 
+function entryTransition(scene, index) {
+  if (!scene.transition) return { ...TRANSITIONS[(index - 1) % TRANSITIONS.length] };
+  if (scene.transition === "cut") return { type: "cut", dur: 0.04 };
+  return { ...TRANSITIONS.find((item) => item.type === scene.transition) };
+}
+
 function kicks(scene) {
+  if (scene.camera && scene.camera !== "accent") return [];
   const out = [];
   for (const hit of scene.hits) if (hit.at >= scene.start + 0.4 && hit.at <= scene.end - 0.8 && (!out.length || hit.at - out.at(-1) >= KICK_GAP)) out.push(hit.at);
   return out;
@@ -364,13 +386,15 @@ function kicks(scene) {
 /** The storyboard of a directed video: one custom scene per directed scene. base: the fixed inputs ({lane, format, brand, audio}). */
 export function visualStoryboard({ base, scenes, area, title = null }) {
   const rect = { ...area.text };
+  const directed = scenes.some((scene) => scene.camera);
   return {
     schema: "launchclip.story.v1",
     ...(title ? { title } : {}),
     lane: base.lane,
     format: base.format,
     brand: base.brand,
-    audio: { ...(base.audio ?? {}), sfx: "auto", sfx_density: "high" },
+    audio: { sfx: "auto", sfx_density: directed ? "normal" : "high", ...base.audio },
+    ...(directed ? { camera: { mode: "cuts" }, motion: { feel: false } } : {}),
     base: null,
     scenes: scenes.map((scene, index) => ({
       id: scene.id,
@@ -378,7 +402,8 @@ export function visualStoryboard({ base, scenes, area, title = null }) {
       source: { hyperframes: `${VISUAL_DIR}/${scene.id}.html` },
       start: scene.start,
       end: scene.end,
-      ...(index ? { in: { ...TRANSITIONS[(index - 1) % TRANSITIONS.length] } } : {}),
+      ...(index ? { in: entryTransition(scene, index) } : {}),
+      ...(scene.mix ? { sound: scene.mix === "out" ? { music: "out" } : { focus: scene.mix } } : {}),
       // rect: where the scene's text sits, for the layout and density checks (the drawing itself is the fragment's).
       // kicks: the hits the camera punches in on, far enough apart for each to land and settle.
       params: { component: `Visual${index + 1}`, heading: scene.heading, rect, kicks: kicks(scene), ...(scene.captions === "hide" ? { hidesCaptions: true } : {}) },
@@ -401,7 +426,7 @@ export function visualDirection(scenes, words, { profile = null } = {}) {
     const spokenHere = words.map((word, index) => ({ word, index })).filter(({ word }) => word.start >= scene.start && word.start < scene.end);
     if (!spokenHere.length) continue;
     const said = spokenHere.map(({ word }) => word.text ?? word.word).join(" ");
-    sections.push({ id: `v${sections.length + 1}`, title: scene.heading, layout: "full", lines: [{ words: [spokenHere[0].index, spokenHere.at(-1).index], intent: classifyIntent(said, { index: sections.length }), treatment: "dress", scenes: [scene.id], why: scene.brief }] });
+    sections.push({ id: `v${sections.length + 1}`, title: scene.heading, layout: "full", lines: [{ words: [spokenHere[0].index, spokenHere.at(-1).index], intent: classifyIntent(said, { index: sections.length }), treatment: "dress", scenes: [scene.id], why: [scene.brief, scene.handoff].filter(Boolean).join(" ") }] });
   }
   return { schema: DIRECTION_SCHEMA, ...(profile ? { profile } : {}), sections };
 }

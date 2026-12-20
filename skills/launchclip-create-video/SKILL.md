@@ -34,33 +34,31 @@ on its beats, hook and pace (`script check --wpm <its rate>`;
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 
-1. **Start the clock.** Make `.launchclip/agent-<slug>` and run
-   `launchclip timings <project> --mark start`. Ask nothing a prompt already
-   answers; write a three-line `BRIEF.md` (topic, length and aspect, delivery).
-2. **Pick, don't deliberate.** One concept, not a tournament (the five-concept
-   tournament is for long-form or when asked). Editing style from the prompt
-   (`launchclip layouts`; a faceless video with no footage is
-   `motion-graphics`), format from the formats catalogue (a how-it-works
-   prompt is a breakdown). First run
-   `launchclip reference auto --prompt "<prompt>"` and do what its `next`
-   says: it gives a proven video to build like. A link to remix: `launchclip
-   reference add <link>`. Structure only, never its words. No style given: set `"style"` to the designed
-   theme that fits ("No style given" in the style reference); a seeded
-   style only when the user asks for a new look.
-3. **Script, once.** Write the narration in one pass (about 2.6 words a
-   second) straight into `storyboard.json` `audio.narration.text`; never
-   invent numbers or claims. Run the self-check in the script formats
-   reference (a 16-year-old at 2 s and 10 s). **Then the script stop**
-   (storyboard-first reference): people write better openings than you.
-4. **Voice.** `launchclip voice <project>` (local Kokoro, cached); set
-   `format.duration` to the take plus a short tail.
-5. **Storyboard.** Scenes from the format's skeleton, one catalogue module a
-   beat ([references/storyboard-modules.md](references/storyboard-modules.md)),
-   `editing_style` set (it brings the pace, motion and sound), starts anchored
-   to words (`word:<text>`, `word:<text>#2` for a repeat). Write
-   `DIRECTION.json` ([direction-map.md](references/direction-map.md)). Run
-   `launchclip finish <project> --plan-only --music synth` (voice, captions,
-   music bed and SFX, the player; seconds, no render). It records the storyboard time.
+1. Make `.launchclip/agent-<slug>` and run
+   `launchclip timings <project> --mark start`. In `BRIEF.md` record the
+   audience, prior knowledge, intended change, proof, length, aspect,
+   delivery and last image or sound. Skip questions the brief answers.
+2. Compare two approaches in one sentence each. Choose one. Honor named
+   formats, styles, scripts and references (`launchclip reference add <link>`
+   for a remix). Otherwise run `launchclip reference auto --prompt "<prompt>"`.
+   Borrow structure only if audience, evidence and pace fit. Otherwise
+   build from the brief. Then pick skeleton and look. Hold for observation,
+   show the check in a demo, delay a comic reveal and hold the reaction.
+3. Budget with [script-formats.md](references/script-formats.md), allowing
+   action, pauses and location sound. Write `audio.narration.text` in
+   `storyboard.json` or use lines with gaps. End on the result or reaction
+   unless an action is requested. Use the script stop in storyboard-first.
+4. Run `launchclip voice <project>` (local Kokoro). Set `format.duration`
+   to the take plus a short tail.
+5. Write `DIRECTION.json` per [direction-map.md](references/direction-map.md).
+   Map each section's `sequence` to scenes. Keep place, light, props and
+   type hierarchy consistent. Change state within a scene where possible.
+   Then select [modules](references/storyboard-modules.md) and a compatible
+   `editing_style`. Anchor to `word:<text>` or `word:<text>#2`. Move to
+   reveal, cut on a shift of attention and sync sound to its cause. Encode
+   states, camera, transitions and `scene.sound` in the storyboard.
+   Run `launchclip finish <project> --plan-only --music synth` for the
+   player with captions, music and SFX. It records the storyboard time.
 6. **Hand over, then stop.** Run `launchclip studio .` in the background:
    it joins the studio already running (one per machine) or starts it. Give the person the link it
    prints, as the Storyboard page (`…/shoot?b=<project relative to the

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { chooseScriptPlan, scriptRuleLines } from "@launchclip/core/script-formats.mjs";
+import { applySequenceDefaults, directionJson, validateDirection } from "@launchclip/core/direction.mjs";
 import { runCli } from "../src/cli.js";
 import { ensureCallToAction } from "../src/make/script.js";
 import { fakeInventory, PROMPT } from "./helpers/make_fakes.js";
@@ -50,4 +51,56 @@ test("make CLI takes a judged concept through the playable plan offline", async 
   assert.equal(report.concept.status, "done");
   assert.match(await read("BRIEF.md"), /Paper and a soft click/);
   assert.ok(JSON.parse(await read("PLAYER-MANIFEST.json")).files.length);
+});
+
+test("make CLI chooses a restrained treatment for a ferry without overriding a named look or pace", async (t) => {
+  for (const named of [false, true]) {
+    const fixture = await recordedRun({ screenshots: [] });
+    t.after(fixture.cleanup);
+    const inventory = async (dir) => {
+      const files = await fakeInventory(dir);
+      files.entries = files.entries.filter((entry) => entry.role === "screen-recording");
+      return files;
+    };
+    const make = { env: {}, client: fixture.model, inventory, finishAdapters: animaticAdapters() };
+    const args = ["make", ferry, "--assets", fixture.assets, "--voice", "test", "--music", "synth", "--sfx", "kit",
+      "--concepts", "off", "--reference", "none", "--research", "off", "--stop-after", "storyboard", "--out", fixture.project, "--json"];
+    if (named) args.push("--style", "bold-creator", "--pace", "fast");
+    await assert.rejects(runCli(args, { stdout: { write() {} }, stderr: { write() {} }, productionAdapters: { make } }), { exitCode: 3 });
+    const report = JSON.parse(await readFile(path.join(fixture.project, "MAKE.json"), "utf8"));
+    assert.equal(report.script.plan.skeleton, "observation");
+    assert.equal(report.script.plan.pace, named ? "fast" : "calm");
+    assert.equal(report.style.name, named ? "bold-creator" : "warm-documentary");
+    if (!named) assert.equal(report.editing_style.id, null);
+  }
+});
+
+test("sequence direction survives serialization and fills only open choices", () => {
+  const sequence = {
+    subject: "the bowl", place: "rim left, side light", entry: "a rough foot", change: "the blade lifts a ribbon",
+    exit: "a smooth foot", camera: "hold", edit: "stay until the ribbon breaks", type: "maker credit",
+    sound: "scrape", mix: { space: "room", focus: "fx" }
+  };
+  const lines = [{ words: [0, 1], intent: "hook", treatment: "dress", scenes: ["bowl"] }];
+  const map = { schema: "launchclip.direction-map.v1", sections: [{ id: "s1", lines }] };
+  const story = { lane: "motion", scenes: [{ id: "bowl", sound: { focus: "voice" } }] };
+  const original = structuredClone(story);
+  applySequenceDefaults(story, map);
+  assert.deepEqual(story, original);
+  map.sections[0].sequence = sequence;
+  const copy = JSON.parse(directionJson(map));
+  assert.deepEqual(validateDirection(copy).errors, []);
+  applySequenceDefaults(story, copy);
+  assert.deepEqual(story.camera, { mode: "cuts" });
+  assert.equal(story.motion.feel, false);
+  assert.deepEqual(story.scenes[0].sound, { focus: "voice", space: "room" });
+  story.camera.mode = "world";
+  story.motion.feel = "steady";
+  story.scenes[0].in = { type: "push", dur: 0.4 };
+  const explicit = structuredClone(story);
+  applySequenceDefaults(story, copy);
+  assert.deepEqual(story, explicit);
+  sequence.mix.prelap = 0.5;
+  sequence.camera = "spin";
+  assert.match(validateDirection(map).errors.join(" "), /sequence.camera.*sequence.mix.prelap/);
 });
