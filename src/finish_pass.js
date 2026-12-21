@@ -78,6 +78,7 @@ function acceptSocket(req, socket, onMessage) {
 
 // The page: compiles each pass, then per frame uploads the input, draws the
 // chain through two framebuffers and sends the last one back.
+const IN_FLIGHT = 3;
 const PAGE = `<!doctype html><meta charset="utf-8"><canvas id="c"></canvas><script>
 window.finishRun = async () => {
   const cfg = await (await fetch('/config')).json();
@@ -135,6 +136,12 @@ window.finishRun = async () => {
   const ws = new WebSocket('ws://' + location.host + '/out');
   ws.binaryType = 'arraybuffer';
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('finish pass: the frame socket did not open')); });
+  // Acks come back in send order. A few frames in flight let the browser, the
+  // socket and the encoder overlap; one at a time made a CPU-only finish ~4x slower.
+  const acks = [], inflight = [];
+  let closed = false;
+  ws.onmessage = () => acks.shift()?.ok();
+  ws.onclose = () => { closed = true; for (const ack of acks.splice(0)) ack.no(new Error('finish pass: the frame socket closed')); };
   let next = fetchIn(), n = 0;
   for (;;) {
     const frame = await next;
@@ -169,10 +176,15 @@ window.finishRun = async () => {
     });
     const pixels = new Uint8Array(size);
     gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    // The next input is already on its way; waiting for the ack keeps one frame in flight.
-    await new Promise((ok, no) => { ws.onmessage = ok; ws.onclose = () => no(new Error('finish pass: the frame socket closed')); ws.send(pixels); });
+    if (closed) throw new Error('finish pass: the frame socket closed');
+    const acked = new Promise((ok, no) => acks.push({ ok, no }));
+    acked.catch(() => {});
+    ws.send(pixels);
+    inflight.push(acked);
+    if (inflight.length >= ${IN_FLIGHT}) await inflight.shift();
     n += 1;
   }
+  await Promise.all(inflight);
   ws.close();
   return n;
 };

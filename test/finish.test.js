@@ -1506,8 +1506,13 @@ test("finish plates caption lines that do not read on the render, renders once m
         const bad = stubborn || !(overlay.plates ?? []).includes(id);
         return { lines: [{ id, text: "first line", time: 0.5, plated: (overlay.plates ?? []).includes(id), found: true, contrast: bad ? 1.4 : 7, camouflage: 0.1, legible: !bad }], failed: bad ? [id] : [] };
       };
+      // The finish runs once, after the re-render, and the captions are measured again on its frames.
+      const finished = [];
+      adapters.grade = async () => { finished.push({ renders: adapters.calls["render:remotion"], measured: seen.length }); return { passes: ["grain"] }; };
       const report = await runFinish(project, {}, adapters);
       assert.equal(adapters.calls["render:remotion"], 2, `one re-render with the plate (${JSON.stringify({ seen, warnings: report.warnings, render: report.stages.find((stage) => stage.name === "render") })})`);
+      assert.deepEqual(finished, [{ renders: 2, measured: 2 }]);
+      assert.equal(seen.length, 3);
       assert.deepEqual(seen.at(-1), ["cap-001"]);
       const saved = JSON.parse(await readFile(path.join(project, PATHS.captionLegibility), "utf8"));
       assert.deepEqual(saved.measured_plates, ["cap-001"]);

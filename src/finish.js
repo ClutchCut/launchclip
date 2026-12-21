@@ -2141,15 +2141,17 @@ async function runRender(ctx) {
   const before = scenes.length && existsSync(ctx.raw) ? await sceneStills(ctx.resolved, ctx.raw, scenes, stillsDir, { suffix: "before", tools }).catch(() => []) : [];
   // --chapter: every segment inside the chapter re-renders; the rest come from the cache and the master is stitched from all of them.
   if (ctx.options.chapter) ctx.chapter = chapterWindow(ctx.resolved, ctx.options.chapter);
-  const segments = await renderStory(ctx, adapter, { output: ctx.raw, scenes, range: ctx.chapter?.frames ?? null });
+  // The finish (story.finish, story.grade) runs once, after any caption plates:
+  // in a CPU-only container the shader pass costs ~10 min a render, so a
+  // second finish just to measure captions doubled the step.
+  const segments = await renderUngraded(ctx, adapter, { output: ctx.raw, scenes, range: ctx.chapter?.frames ?? null });
   if (scenes.length && segments?.mode === "whole") ctx.warnings.push(`partial rendering is Remotion-only: --scene ${scenes.join(",")} re-rendered the whole ${ctx.rendererName} video`);
   if (ctx.chapter && segments?.mode === "whole") ctx.warnings.push(`partial rendering is Remotion-only: --chapter ${ctx.chapter.id} re-rendered the whole ${ctx.rendererName} video`);
   if (ctx.chapter) ctx.chapter.segments = segments ? { forced: segments.forced, reused: segments.reused, total: segments.segments } : null;
   const details = { renderer: ctx.rendererName, concurrency: ctx.concurrency, raw: rel(ctx.project, ctx.raw), ...(ctx.rendererName === "hyperframes" ? { compiled: PATHS.hyperframes } : {}), ...(segments ? { segments } : {}) };
-  if (scenes.length) details.scene_stills = await compareStills(ctx, scenes, before, stillsDir, tools);
-  // Measure every caption line on the frames; plate the ones that do not
-  // read and render once more (a whole render only: a partial one keeps
-  // its plates for the next full pass).
+  // Measure every caption line on the frames before the finish; plate the
+  // ones that do not read and render once more (a whole render only: a
+  // partial one keeps its plates for the next full pass).
   const legibility = await measureCaptions(ctx);
   if (legibility?.failed.length && !scenes.length && !ctx.chapter) {
     // A line on a flat backdrop (the brand surface) takes colours picked for
@@ -2162,12 +2164,16 @@ async function runRender(ctx) {
       ctx.resolved = withAudioFeatures(resolveStory(ctx.copy, { words: ctx.words ?? [], beats: ctx.beats ?? null, edl: ctx.edl ?? null, subject: ctx.subject ?? null, track: ctx.track ?? null }), ctx.audioFeatures);
       await writeResolvedCopy(ctx);
       details.segments_first_pass = segments ?? null;
-      await renderStory(ctx, adapter, { output: ctx.raw, scenes, range: null });
+      await renderUngraded(ctx, adapter, { output: ctx.raw, scenes, range: null });
       details.captions_replated = added;
       if (surface.length) details.captions_on_surface = surface;
       ctx.captionLegibility = await measureCaptions(ctx);
     }
   }
+  // The report and the layout gate read the finished frames: a grade that
+  // costs a line its contrast fails the gate instead of passing unseen.
+  if (await finishFile(ctx, ctx.raw) && ctx.captionLegibility) await measureCaptions(ctx);
+  if (scenes.length) details.scene_stills = await compareStills(ctx, scenes, before, stillsDir, tools);
   if (ctx.captionLegibility) {
     await writeCaptionPlates(ctx, ctx.captionLegibility, []);
     details.captions = captionSummary(ctx);
@@ -2191,13 +2197,16 @@ export function previewPath(sceneId) {
 // story directly.
 async function renderStory(ctx, adapter, options) {
   const segments = await renderUngraded(ctx, adapter, options);
-  // The finish (story.finish and story.grade; src/finish_pass.js) goes over the
-  // finished picture, so the caption legibility pass that follows measures the
-  // finished frames. A preview starts at its scene's first frame, where its
-  // per-scene grade windows (scene.grade) are measured from.
-  const fps = Number(ctx.resolved?.resolved?.fps ?? ctx.resolved?.format?.fps ?? 30);
-  await ctx.adapters.grade(ctx.project, ctx.resolved, options.output, { offset: options.previewScene ? (segments?.frames?.start ?? 0) / fps : 0 });
+  await finishFile(ctx, options.output, options.previewScene ? segments : null);
   return segments;
+}
+
+// The finish (story.finish and story.grade; src/finish_pass.js) over a
+// rendered file. A preview starts at its scene's first frame, where its
+// per-scene grade windows (scene.grade) are measured from. → truthy when it applied
+function finishFile(ctx, file, previewSegments = null) {
+  const fps = Number(ctx.resolved?.resolved?.fps ?? ctx.resolved?.format?.fps ?? 30);
+  return ctx.adapters.grade(ctx.project, ctx.resolved, file, { offset: previewSegments ? (previewSegments.frames?.start ?? 0) / fps : 0 });
 }
 
 async function renderUngraded(ctx, adapter, { output, scenes = [], previewScene = null, range = null }) {
