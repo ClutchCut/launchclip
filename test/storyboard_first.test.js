@@ -15,7 +15,13 @@ const REFERENCE = new URL("../skills-src/references/storyboard-first.md", import
 
 test("the reference's worked storyboard plans with the commands it names, and records the time to the storyboard", async (t) => {
   const reference = await readFile(REFERENCE, "utf8");
-  const story = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(reference)[1]);
+  // The reference also has a JSON example for a sequence inside a shot map.
+  const examples = Array.from(reference.matchAll(/```json\n([\s\S]*?)\n```/g), ([, json]) => JSON.parse(json));
+  const stories = examples.filter((example) => example?.schema === "launchclip.story.v1");
+  assert.equal(stories.length, 1, "the reference must contain one complete worked storyboard");
+  const [story] = stories;
+  const seed = /^seed-([0-9a-f]+)$/.exec(story.style);
+  assert.ok(seed, "the worked storyboard must name its generated style seed");
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-storyboard-first-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const project = path.join(dir, ".launchclip", "agent-compound-interest");
@@ -25,7 +31,7 @@ test("the reference's worked storyboard plans with the commands it names, and re
 
   await cli("timings", project, "--mark", "start");
   // The style the example names, made the way the reference says.
-  await cli("style", "generate", "--project", project, "--seed", story.style.replace(/^seed-/, ""));
+  await cli("style", "generate", "--project", project, "--seed", seed[1]);
   // The offline test voice speaks evenly with no pauses; at 0.8 it runs about as long as the Kokoro take the example was sized to.
   story.audio.narration.speed = 0.8;
   await writeFile(path.join(project, "storyboard.json"), JSON.stringify(story, null, 2));

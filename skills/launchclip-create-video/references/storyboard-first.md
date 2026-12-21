@@ -96,7 +96,9 @@ the result. Retime to the measured take. One possible section in the map:
 }
 ```
 
-Put that object under `sections[i].sequence` beside its timed lines.
+Put that object under `sections[i].sequence` beside its timed lines. For the
+complete storyboard below, generate its named style with
+`launchclip style generate --project <project> --seed a220c59f`.
 
 ```json
 {
@@ -104,6 +106,7 @@ Put that object under `sections[i].sequence` beside its timed lines.
   "title": "Why your money snowballs",
   "lane": "voiceover-motion",
   "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 28.6, "platform": "youtube-shorts" },
+  "style": "seed-a220c59f",
   "camera": { "mode": "cuts" },
   "motion": { "feel": false },
   "audio": { "narration": { "text": "Imagine a thousand dollars invested at eight percent annually for thirty years. Not because you added more. Because the interest earns interest. Year one, a thousand earns eighty. That eighty joins the pile, so year two earns a little more. At eight percent, money doubles about every nine years: two thousand, four thousand, eight thousand. The original thousand becomes about ten thousand and sixty-three dollars without another deposit.", "speed": 1.1 } },
