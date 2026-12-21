@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { rename, rm } from "node:fs/promises";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import { FINISH_PROTECT_FEATHER, FINISH_PROTECT_MAX, resolveFinish } from "@launchclip/core/finish.mjs";
+import { FINISH_PROTECT_FEATHER, FINISH_PROTECT_MAX, activeRects, resolveFinish } from "@launchclip/core/finish.mjs";
+import { cubeText } from "@launchclip/core/grade.mjs";
+import { cpuChain, grainPool } from "./finish_cpu.js";
 import { applyGrade, storyGradeCube } from "./grade.js";
 import { VERTEX, fragmentShader, passProtects, passUniforms, preShader } from "./finish_shaders.js";
 
@@ -16,8 +19,8 @@ import { VERTEX, fragmentShader, passProtects, passUniforms, preShader } from ".
 // The plan (which passes, the protect mask): kit/core/finish.mjs.
 
 // ffmpeg as a child whose `done` settles when it exits.
-function ffmpeg(args, { input = false } = {}) {
-  const child = spawn("ffmpeg", args, { stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
+function ffmpeg(args, { input = false, cwd } = {}) {
+  const child = spawn("ffmpeg", args, { cwd, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
   let err = "";
   child.stderr.on("data", (chunk) => { err = (err + chunk).slice(-4000); });
   child.done = new Promise((ok, fail) => {
@@ -209,13 +212,15 @@ async function launchChromium() {
  * %d pattern. frameStart is the first input frame's number in the story.
  * → frames drawn
  */
-export async function runFinishPass({ input, output, chain, width, height, fps, frameStart = 0, rects = [], cube = null, kind = "video" }) {
+export async function runFinishPass({ input, output, chain, width, height, fps, frameStart = 0, rects = [], cube = null, kind = "video", cpu = cpuChain(chain) }) {
   const size = width * height * 4;
-  const decoder = ffmpeg(["-hide_banner", "-loglevel", "error", "-i", input, "-vf", `scale=${width}:${height}:in_color_matrix=bt709:in_range=tv,format=rgba`, "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"]);
+  const decode = (filter = "", cwd) => ffmpeg(["-hide_banner", "-loglevel", "error", "-i", input, "-vf", `scale=${width}:${height}:in_color_matrix=bt709:in_range=tv,format=rgba${filter}`, "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"], { cwd });
   const raw = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0"];
   const encodeArgs = kind === "image"
     ? ["-hide_banner", "-loglevel", "error", "-y", ...raw, ...(output.includes("%") ? ["-start_number", String(frameStart)] : ["-frames:v", "1"]), output]
     : ["-hide_banner", "-loglevel", "error", "-y", ...raw, "-i", input, "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "copy", "-movflags", "+faststart", output];
+  if (cpu) return runCpuFinish({ decode, encodeArgs, chain, size, width, height, fps, frameStart, rects, cube });
+  const decoder = decode();
   const encoder = ffmpeg(encodeArgs, { input: true });
   const next = frameReader(decoder.stdout, size);
   // The cube as RGBA floats, (N·N)×N, red fastest: the layout the grade shader reads.
@@ -252,6 +257,44 @@ export async function runFinishPass({ input, output, chain, width, height, fps, 
   } finally {
     await browser.close().catch(() => {});
     server.close();
+  }
+}
+
+// runFinishPass for a grade-and-grain chain (src/finish_cpu.js): the grade in
+// the decoder as lut3d, the grain on each frame here. → frames drawn
+async function runCpuFinish({ decode, encodeArgs, chain, size, width, height, fps, frameStart, rects, cube }) {
+  const grain = chain.find((entry) => entry.pass === "grain")?.params ?? null;
+  const graded = cube && chain.some((entry) => entry.pass === "grade");
+  const dir = graded ? await mkdtemp(path.join(os.tmpdir(), "launchclip-finish-")) : null;
+  let decoder = null, encoder = null, pool = null;
+  try {
+    if (graded) await writeFile(path.join(dir, "grade.cube"), cubeText(cube));
+    decoder = decode(graded ? ",lut3d=file=grade.cube:interp=tetrahedral" : "", dir ?? undefined);
+    encoder = ffmpeg(encodeArgs, { input: true });
+    const next = frameReader(decoder.stdout, size);
+    const write = async (pixels) => { if (!encoder.stdin.write(pixels)) await new Promise((resolve) => encoder.stdin.once("drain", resolve)); };
+    if (grain) pool = grainPool(width, height, grain, FINISH_PROTECT_FEATHER);
+    // A frame per worker in flight, written in order as each comes back.
+    const inflight = [];
+    let n = 0;
+    for (let frame = await next(); frame; frame = await next()) {
+      const index = frameStart + n;
+      if (pool) inflight.push(pool.grain(frame, index, activeRects(rects, index / fps)));
+      else await write(frame);
+      if (inflight.length >= pool?.size) await write(await inflight.shift());
+      n += 1;
+    }
+    while (inflight.length) await write(await inflight.shift());
+    encoder.stdin.end();
+    await Promise.all([decoder.done, encoder.done]);
+    if (!n) throw new Error("finish pass: ffmpeg decoded no frames");
+    return n;
+  } catch (error) {
+    decoder?.kill("SIGKILL"); encoder?.kill("SIGKILL");
+    throw error;
+  } finally {
+    await pool?.close();
+    if (dir) await rm(dir, { recursive: true, force: true });
   }
 }
 

@@ -143,6 +143,26 @@ test("seek purity: frame N alone equals frame N in a sequence (grain, aberration
   assert.ok(!rgbOf(path.join(dir, "seq004.png")).equals(rgbOf(path.join(dir, "seq003.png"))), "grain is a fresh field each frame");
 });
 
+test("a grade-and-grain chain on the CPU matches the WebGL pass, and is seek-pure", { skip: media, timeout: 120_000 }, async (t) => {
+  const dir = await scratch(t);
+  const rect = { x: 10, y: 60, width: 70, height: 30, start: 0, end: 1 };
+  for (const mono of [true, false]) {
+    const { chain, cube } = await finishChain(dir, {}, resolveFinish({ grade: "warm-film", finish: [{ pass: "grain", amount: 0.4, size: 2, mono }] }));
+    const run = (cpu, input, output, extra = {}) => runFinishPass({ input: path.join(dir, input), output: path.join(dir, output), chain, cube, width: W, height: H, fps: 30, rects: [rect], kind: "image", cpu, ...extra });
+    await run(false, "in%03d.png", "gl%03d.png");
+    await run(true, "in%03d.png", "cpu%03d.png");
+    for (const n of ["000", "003", "007"]) {
+      const a = rgbOf(path.join(dir, `gl${n}.png`)), b = rgbOf(path.join(dir, `cpu${n}.png`));
+      // float32 on the GPU, float64 here: a level or two now and then.
+      let max = 0;
+      for (let i = 0; i < a.length; i += 1) max = Math.max(max, Math.abs(a[i] - b[i]));
+      assert.ok(max <= 2, `mono ${mono} frame ${n}: CPU and WebGL differ by ${max} levels`);
+    }
+    await run(true, "in005.png", "alone.png", { frameStart: 4 });
+    assert.ok(rgbOf(path.join(dir, "cpu004.png")).equals(rgbOf(path.join(dir, "alone.png"))), "frame 4 differs between the sequence and a seek");
+  }
+});
+
 test("segment seam: burn and zoom-blur hits land on the same frames when finished in pieces", { skip: media, timeout: 120_000 }, async (t) => {
   const dir = await scratch(t);
   // Hits inside the clip: 0.1 s is frame 3 of 8.
