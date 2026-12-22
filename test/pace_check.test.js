@@ -33,6 +33,9 @@ test('the format follows the profile, the lane and the runtime', () => {
   assert.equal(paceFormat({duration: 40, footage: true}), 'talking-head');
   assert.equal(paceFormat({duration: 30, profile: 'story-characters'}), 'animated');
   assert.equal(paceFormat({duration: 400, footage: true}), 'long-form');
+  assert.equal(paceFormat({duration: 115, profile: 'explainer-motion', vertical: true}), 'short-form', 'a vertical video under three minutes is a Short');
+  assert.equal(paceFormat({duration: 181, profile: 'explainer-motion', vertical: true}), 'motion-graphics');
+  assert.equal(paceFormat({duration: 40, profile: {id: 'learned', provenance: {kind: 'measured'}}, vertical: true}), 'motion-graphics', 'a measured style keeps its own pace');
 });
 
 test('a steady short passes', () => {
@@ -67,6 +70,25 @@ test('a frozen frame warns past max_still, and fails past the treatment\'s own h
   assert.deepEqual(rules(paceFindings({events: steady, duration: 20, pace: cadenceTarget('talking-head').pace, frozen: [[5, 9]]})), []);
 });
 
+test('a Short under its visual changes a minute fails, on the plan and on the render', () => {
+  const every = (seconds) => Array.from({length: Math.floor(40 / seconds)}, (_, i) => i * seconds);
+  const slowPace = (events, extra = {}) => rules(paceFindings({events, duration: 40, pace: short, ...extra})).filter(r => r.endsWith('slow-pace'));
+  assert.deepEqual(slowPace(every(2.4)), ['error:slow-pace'], '25 a minute, with no gap over the limit');
+  assert.deepEqual(slowPace(every(2.4), {source: 'render'}), ['error:slow-pace']);
+  assert.deepEqual(slowPace(every(1.5)), []);
+  assert.deepEqual(slowPace(every(1), {changes: every(2.4), source: 'render'}), ['error:slow-pace'], 'a render counts its cuts and bursts, not every flow onset');
+  assert.ok(!rules(paceFindings({events: every(1), duration: 40, pace: short})).some(r => r.endsWith('flat-hook')), 'a fast body does not make a fast hook flat');
+  assert.deepEqual(slowPace(every(2.4), {pace: cadenceTarget('short-form', 'calm').pace}), [], 'calm asks for fewer');
+  assert.deepEqual(slowPace(every(2.4), {opaque: [[0, 30]]}), [], 'a plan that is mostly footage is left to the render');
+  assert.deepEqual(slowPace(every(2.4), {pace: cadenceTarget('motion-graphics').pace}), []);
+});
+
+test('a calm story is held to the calm band', () => {
+  const story = {format: {width: 1080, height: 1920, duration: 30}, scenes: []};
+  assert.equal(paceGate({resolved: story}).style, 'default');
+  assert.equal(paceGate({resolved: {...story, energy: 'calm'}}).style, 'calm');
+});
+
 const examples = readdirSync('examples/story').filter(name => existsSync(`examples/story/${name}/storyboard.json`));
 const load = (name) => {
   const file = `examples/story/${name}/NARRATION.json`;
@@ -77,12 +99,16 @@ const load = (name) => {
   return {story, map, profile: gateProfile(story, {direction: map, project: `examples/story/${name}`}).profile};
 };
 
+// Demos that hold each look or transition long enough to compare: not Shorts to post.
+const SHOWCASES = ['caption-plates-9x16', 'comic-print-9x16', 'footage-transitions-9x16', 'ui-parity-9x16'];
+
 test('the shipped example stories pass the pace gate', () => {
   assert.ok(examples.length > 30);
   for (const name of examples) {
     const {story, map, profile} = load(name);
     const gate = paceGate({resolved: story, profile, map});
-    assert.equal(gate.status, 'passed', `${name}: ${JSON.stringify(gate.findings.filter(f => f.severity === 'error'))}`);
+    const errors = gate.findings.filter(f => f.severity === 'error' && !(f.rule === 'slow-pace' && SHOWCASES.includes(name)));
+    assert.deepEqual(errors, [], name);
   }
 });
 

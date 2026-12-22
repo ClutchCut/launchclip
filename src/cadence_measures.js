@@ -35,6 +35,12 @@ const BEAT_STRENGTH = 0.3;
 // largest reference values (aggregateMeasures).
 export const EXTREME_BAND_REFERENCES = 10;
 
+/** When what is on screen changes: a video's cuts and motion bursts (visual_changes_per_min). */
+export function visualChangeSeconds(motion) {
+  const bursts = (motion?.motion?.bursts ?? []).map((entry) => entry.start_seconds);
+  return mergeTimes([...(motion?.cuts ?? []), ...bursts].map(Number).filter(Number.isFinite), 0.25);
+}
+
 /** Motion measures from a render-motion report (src/render_motion_analysis.js). */
 export function motionMeasures(motion) {
   if (!motion) return {};
@@ -104,8 +110,7 @@ export async function measureReference(file, options = {}, adapters = {}) {
   const shots = [];
   const edges = [0, ...cuts, duration];
   for (let i = 1; i < edges.length; i += 1) if (edges[i] > edges[i - 1]) shots.push(edges[i] - edges[i - 1]);
-  const bursts = (motion.motion?.bursts ?? []).map((entry) => Number(entry.start_seconds)).filter(Number.isFinite);
-  const changes = mergeTimes([...cuts, ...bursts], 0.25);
+  const changes = visualChangeSeconds(motion);
   const measures = {
     shot_seconds: distribution(shots).p50,
     visual_changes_per_min: duration > 0 ? round((changes.length / duration) * 60, 2) : null,

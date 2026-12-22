@@ -194,6 +194,12 @@ What shipped, and where it departs from the text above:
   Phase 3 now measures tempo, beats and cuts on beat on references; the
   gate does not read them yet.
 
+- **`slow-pace`** (added later): a Short with fewer visual changes a minute than
+  `per_min.min` fails, on the plan and on the render. A render counts its cuts
+  and motion bursts, as `reference add` counts a reference. The band (30, aim
+  40, 60) comes from nine Shorts and Reels with at least three times their
+  creator's usual views: median 39 a minute.
+
 ### Built so far (phase 7, the render)
 
 - **Gate on renders.** `renderPaceGate` in `src/quality_gates.js`, filed by

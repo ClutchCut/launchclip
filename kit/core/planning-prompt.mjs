@@ -22,6 +22,8 @@ import { PROFILE_MEASURES, profilePromptLines } from './profiles.mjs';
 import { DIRECTION_INTENTS, DIRECTION_LAYOUTS, DIRECTION_SCHEMA, DIRECTION_TREATMENTS, INTENT_RULES, NARRATIVE_BEATS, VISUAL_INTENTS, intentHints } from './direction.mjs';
 import { BANNED_CHECKS, CONCEPT_MAX_WORDS, DEFAULT_BANNED } from './treatment.mjs';
 import { LONG_FORM_SECONDS, longFormLines } from './long-form.mjs';
+import { CADENCE_TARGETS } from './cadence.mjs';
+import { SHORT_SECONDS } from './pace-check.mjs';
 import { WORLD_KINDS, WORLD_TIMES } from './worlds/index.mjs';
 import { physicsPromptLines } from './physics.mjs';
 import { ACTIONS, actingPromptLines } from './characters/actions.mjs';
@@ -999,6 +1001,22 @@ function directionPlanLines(direction) {
 // Direction map (docs/VIDEO_QUALITY_RFC.md §6): the planner's first call and
 // the skills' reference.
 
+/** How a Short holds attention: the rules the pace gate cannot measure, beside the rate it does. */
+function shortFormPaceLines() {
+  const { min, target } = CADENCE_TARGETS['short-form'].pace.per_min;
+  return [
+    `Aim for ${target} visual changes a minute, about one every ${Math.round(600 / target) / 10} s. The pace gate fails under ${min} (slow-pace). A change is a new shot, a state, an action or a reaction. Drift and caption words do not count. If a line gives you nothing to show, cut the line.`,
+    'Open one question in the first 3 s and answer it in the last section, on screen. Name the question in the first section\'s sequence.change and the answer in the last section\'s sequence.exit.',
+    'Give each claim a cause, a hit and a reaction: the weight lands, the wheel squashes, the dog\'s face falls. The reaction is its own shot or state.',
+    'Land the layers of a hit on the same spoken word: the action, the camera, the number, the caption\'s key word and the sound. One of them leads and the others support it.',
+    'Change the shot size or the angle at each cut: wide, the detail that proves it, the face that feels it.',
+    'Leave one quiet: take the music out just before the biggest turn and bring it back on the turn.',
+    'Keep captions and cards off the face or object that carries the line.',
+    'A learned style keeps the pace measured from its references. When the brief asks for a calm or observational piece, set the story\'s energy to "calm".'
+  ];
+}
+const isShort = (format) => Number(format?.height) > Number(format?.width) && !(Number(format?.duration) > SHORT_SECONDS);
+
 function directionContractLines({ lane } = {}) {
   const motion = lane && lane !== 'footage-led';
   return [
@@ -1063,6 +1081,7 @@ export function directionPrompt({ lane, format, profile = null, words, subject =
     '',
     ...section('Fixed inputs', [`lane: ${lane ?? '(given)'}`, `format: ${format ? JSON.stringify(format) : '(given)'}`, `profile: ${profile?.id ?? '(none)'}`]),
     ...section('Contract', directionContractLines({ lane }).map((line) => `- ${line}`)),
+    ...(isShort(format) ? section('Short-form pace', shortFormPaceLines().map((line) => `- ${line}`)) : []),
     ...section('Intent rules (first match wins)', intentRuleLines()),
     ...section('Treatment (the film\'s idea and rules)', treatmentLines({ avoid, required: tier === 'bespoke' }).map((line) => `- ${line}`)),
     ...(profile ? section(`Cadence profile (${profile.id})`, [...cadenceLines(profile).map((line) => `- ${line}`), '- Coverage comes from the treatments: plan enough dress and insert lines to land near the coverage target, and no run of face or camera lines longer than the undressed limit.', ...(lane === 'footage-led' && profile.measures?.face_time?.p90 < 1 ? ['- Face time comes from the treatments too: only insert lines take the presenter off screen. Make the lines that name something the viewer could see (a thing, a place, a step) insert lines, so face time lands near its target and never above its ceiling.'] : [])]) : []),
@@ -1134,6 +1153,7 @@ export function directionMapReference() {
       '5. `launchclip story validate storyboard.json` checks the map: every word in a line, every named scene present and overlapping its words, and coverage, face time and the longest undressed run against the profile band.'
     ]),
     ...section('Contract', directionContractLines().map((line) => `- ${line}`)),
+    ...section('Short-form pace', ['For a vertical video of up to three minutes:', '', ...shortFormPaceLines().map((line) => `- ${line}`)]),
     ...section('Intent rules (first match wins)', intentRuleLines()),
     ...section('Subjects', ['A line may carry `subject`: the fact of the script point it says (SCRIPT.json `points`; make writes it). `routeSubjects(map, {media, points})` in `scripts/planning-prompt.mjs` says where each one resolves, the same function `launchclip make` uses, so follow its answer.', '', ...subjectResolutionLines().map((line) => `- ${line}`)]),
     ...section('Treatment', ['`treatment` sits beside `sections`: the film\'s idea and its rules, written before the storyboard (design: `docs/PLAN_AND_PACE_RFC.md` §1). `story validate` and the direction gate check every field against the storyboard. Optional on the structured and guided tiers; required on bespoke.', '', ...treatmentLines().map((line) => `- ${line}`)]),
