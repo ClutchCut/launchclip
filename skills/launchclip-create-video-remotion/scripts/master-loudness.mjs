@@ -79,7 +79,10 @@ async function measureLoudnorm(input, prefix, { lufs, tp, lra }) {
   return parseLoudnormJson(stderr);
 }
 
-const encode = (input, output, filter) => run('ffmpeg', ['-hide_banner', '-nostats', '-y', '-i', input, '-map', '0:v?', '-map', '0:a:0', '-c:v', 'copy', '-af', filter, '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', output], { maxBuffer: 1 << 26 });
+/** FFmpeg's arguments for the delivery encode. twoloop: FFmpeg 9's default AAC coder (nmr) can turn a limited attack into a peak several dB over full scale. */
+export const encodeArgs = (input, output, filter) => ['-hide_banner', '-nostats', '-y', '-i', input, '-map', '0:v?', '-map', '0:a:0', '-c:v', 'copy', '-af', filter, '-ar', '48000', '-c:a', 'aac', '-aac_coder', 'twoloop', '-b:a', '256k', '-movflags', '+faststart', output];
+
+const encode = (input, output, filter) => run('ffmpeg', encodeArgs(input, output, filter), { maxBuffer: 1 << 26 });
 
 export async function masterLoudness(input, output, { lufs = -14, tp = -1, lra = 11, attempts = 3 } = {}) {
   const warnings = [];

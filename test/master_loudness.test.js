@@ -5,12 +5,18 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
-import { masterFilter, masterLoudness, nextLimit, preGain } from "../src/scripts/master-loudness.mjs";
+import { encodeArgs, masterFilter, masterLoudness, nextLimit, preGain } from "../src/scripts/master-loudness.mjs";
 
 test("the master chain runs loudnorm, then a 4x oversampled limiter that keeps sounds on their frames", () => {
   const chain = masterFilter({ loudnorm: "loudnorm=I=-14", limit: -1.6, pad: 4 });
   assert.match(chain, /^loudnorm=I=-14,aresample=192000,alimiter=limit=0\.831764:attack=10:release=200:level=disabled:latency=1,aresample=48000,apad=whole_dur=4$/);
   assert.match(masterFilter({ gain: -24.2, limit: -1.6 }), /^volume=-24\.2dB,aresample=192000/);
+});
+
+test("the delivery encode names the twoloop AAC coder, not FFmpeg's own default", () => {
+  const args = encodeArgs("in.mp4", "out.mp4", "anull");
+  assert.equal(args[args.indexOf("-c:a") + 1], "aac");
+  assert.equal(args[args.indexOf("-aac_coder") + 1], "twoloop");
 });
 
 test("a peak over the ceiling lowers the limiter by the overshoot plus a margin; a compliant peak stops", () => {
