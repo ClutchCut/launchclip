@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Mastering no longer turns a good mix down on FFmpeg 9
+
+- FFmpeg 9 changed its default AAC coder, which can turn one sharp sound into a
+  peak several dB over full scale. The master answered by lowering its limiter,
+  and the whole video came out too quiet. The delivery encode now names the
+  `twoloop` coder.
+
 ### A road of light: the neon stage and the path in `hardware-world`
 
 - **`stage: "neon"`** makes the 3D world near-black whatever the brand: black
