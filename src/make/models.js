@@ -212,6 +212,12 @@ async function askOllama(env, { fetch: fetchImpl = globalThis.fetch, timeoutMs =
   }
 }
 
+/** --critic-model, else LAUNCHCLIP_CRITIC_MODEL, else null (the run's model reviews its own work). */
+export function criticModelSpec(flag, env = process.env) {
+  const spec = flag != null && flag !== true && String(flag).trim() ? String(flag).trim() : String(env?.LAUNCHCLIP_CRITIC_MODEL ?? "").trim();
+  return spec || null;
+}
+
 /** --script-model, else LAUNCHCLIP_SCRIPT_MODEL, else null (the run's model writes the script too). */
 export function scriptModelSpec(flag, env = process.env) {
   const spec = flag != null && flag !== true && String(flag).trim() ? String(flag).trim() : String(env?.LAUNCHCLIP_SCRIPT_MODEL ?? "").trim();

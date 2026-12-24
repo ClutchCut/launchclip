@@ -41,6 +41,14 @@ function gateLines(gate) {
   return lines;
 }
 
+// Layout warnings about how the frame is filled. They never fail a plan on their own: only a look at the frame says whether space is empty or calm.
+const PHONE_RULES = new Set(["lower-third-empty", "centre-of-mass"]);
+
+/** What the layout check measured about a plan's use of the frame, one line each. */
+export function phoneNotes(gates) {
+  return [...new Set(list(gates?.layout?.findings).filter((finding) => PHONE_RULES.has(finding?.rule) && finding.severity === "warning").map((finding) => oneLine(finding.detail)).filter(Boolean))].slice(0, MAX_PER_CHECK);
+}
+
 /** The failed gates of a plan → the planner's known problems, each prefixed with its check. */
 export function planProblems(gates, failed) {
   return failed.flatMap((name) => gateLines(gates[name]).slice(0, MAX_PER_CHECK).map((line) => `check (${name}): ${line}`)).slice(0, MAX_PROBLEMS);

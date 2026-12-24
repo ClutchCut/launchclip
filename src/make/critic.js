@@ -123,6 +123,8 @@ Rules:
 - Keep each message actionable: what is wrong, where, and the smallest fix.
 - keep: up to five things that work and must survive any repair (a moment, a move, a line of type), each with where it is.
 
+- Motion strips, when attached, are eight moments a fraction of a second apart. Judge movement from them alone: an entrance that jumps or never settles, elements that cross or collide on the way, a transition that is a blur of nothing, an opening where nothing moves. Cite the evidence id of the tile nearest in time.
+
 Return only the JSON object.`;
 
 const TOOLING_INSTRUCTIONS = `You are the same critic, second pass. You have already judged the contact sheets; your findings are listed. Tooling measured the findings below from the storyboard and the pixels. For each tooling finding, look at the tiles near its time and answer "agree" when the frames show it, or "false-positive" when they do not, with a one-line note on what you see. Judge every id listed and nothing else. Return only the JSON object.`;
@@ -178,9 +180,10 @@ Return only the JSON object.`;
  * review; qa/animatic-critic.json). referenceSheets: false leaves the show
  * bible's sheets out; shots: the shot list's shots (src/story_shots.js), given
  * to the model as text when present.
+ * strips: motion strips of the render (src/make/motion_strips.js motionStrips).
  * → {status: "written"|"skipped"|"failed", file, verdict, findings, keep, reviewed, warnings, usage, cost_usd, reference_sheets, reason?}
  */
-export async function runHeadlessCritic({ project, client, model = null, provider = null, maxSheets = 12, quality = [], tells = [], prior = null, rules = null, review = "final", referenceSheets = true, shots = null } = {}) {
+export async function runHeadlessCritic({ project, client, model = null, provider = null, maxSheets = 12, quality = [], tells = [], prior = null, rules = null, review = "final", referenceSheets = true, shots = null, strips = [] } = {}) {
   if (!CRITIC_REVIEWS.includes(review)) throw new Error(`review must be one of ${CRITIC_REVIEWS.join(", ")}; got ${review}`);
   const staging = review === "animatic";
   const manifestFile = path.join(project, "qa/temporal-evidence/manifest.json");
@@ -227,6 +230,14 @@ export async function runHeadlessCritic({ project, client, model = null, provide
   }
   const shotLines = shotListLines(shots);
   if (shotLines.length) lines.push("", "The shot list (who is in each shot, what is said, the poses planned):", ...shotLines);
+  // Moments of the render side by side (src/make/motion_strips.js): what the sheets' stills cannot show.
+  const stripUrls = await Promise.all(strips.map(async (strip) => { try { return await dataUrl(path.join(project, strip.file)); } catch { return null; } }));
+  if (stripUrls.some(Boolean)) lines.push("", "Motion strips (eight frames each, left to right; not evidence ids, cite the sheet tile nearest in time):");
+  for (const [index, strip] of strips.entries()) {
+    if (!stripUrls[index]) continue;
+    images.push({ url: stripUrls[index], detail: "low" });
+    lines.push(`  Image ${images.length}: ${strip.what}, ${strip.from}–${strip.to} s, one frame every ${strip.step} s`);
+  }
   if (!staging) lines.push(...await directionLines(project));
   if (rules && String(rules).trim()) lines.push("", `${RULES_HEADING.replace(/^## /, "")}. A breach you can see is a finding:`, "", String(rules).trim().slice(0, 8000));
   const shownSamples = new Set(sheets.flatMap((sheet) => sheet.samples ?? []));

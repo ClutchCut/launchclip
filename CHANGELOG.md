@@ -124,6 +124,14 @@
   The recording is then edited like a filmed take. The takes are counted in
   the video's costs and reused on a rerun.
 
+### A reviewer of its own, that sees movement
+
+- **`--critic-model provider:model`** (or `LAUNCHCLIP_CRITIC_MODEL`): the model
+  that reviews the render, and the plan with `--plan-review`. The default is
+  still the run's own model.
+- The headless critic also gets motion strips: eight moments of the opening
+  two seconds and of up to three transitions, in `qa/motion-strips/`.
+
 ### AI sitcom shorts
 
 - **A recipe for a recurring generated cast.** The create-video skills now
@@ -148,6 +156,13 @@
 - **`--voice fal`.** ElevenLabs speech through fal with the same `FAL_KEY`,
   with word timings from the provider's alignment; the persona template now
   uses it.
+
+### Empty and top-heavy frames get a second look
+
+- With `--plan-review`, the reviewer is told where the layout check measured an
+  empty lower half or a top-heavy frame, and says whether it looks empty or
+  calm. Before, both were warnings nothing acted on. A repair round gets the
+  same notes. Neither costs a round on its own.
 
 ### Learned styles: the groundwork
 
