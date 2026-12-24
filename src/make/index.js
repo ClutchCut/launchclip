@@ -88,6 +88,7 @@ import { ANIMATIC_FILE, ANIMATIC_VIDEO, readAnimatic } from "../animatic.js";
 import { redirectShots, retakeProject, runRetakes } from "./retakes.js";
 import { placeActions } from "../acting_place.js";
 import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticImproved, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, findingScenes } from "./critic_repair.js";
+import { planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
 import { readProjectStory } from "../story_loader.js";
 import { plannedSubjectRanges } from "../subject/plan.js";
 import { TRACK_FILE, appFacesTrack, fileProjectMatte, fileProjectTrack, readStoryTrack } from "../subject/project.js";
@@ -243,7 +244,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
-    options: { ...(reference && wanted !== "auto" && wanted !== fromCard ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
+    options: { ...(reference && wanted !== "auto" && wanted !== fromCard ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), plan_repairs: planRepairBudget(options.planRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
     model: null,
     model_access: null,
     routing: null,
@@ -1546,7 +1547,7 @@ async function stageLongFormStoryboard(ctx) {
     if (round && !review.size) throw new Error("the critic's findings name no scene the model directed");
     for (const chunk of map.chunks) if (review?.has(chunk.id)) directed.delete(chunk.key);
     direct = await directLongFormVisuals({ client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, map, notes: ctx.longForm.notes, assets: ctx.longForm.assets ?? [], format: { width, height }, brand, done: directed, say: ctx.say, ...(review ? { review } : {}) });
-    for (const chunk of direct.chunks) if (!chunk.reused && chunk.usage) addCost(report, `${round ? `critic-${round.round}-` : ""}direct-${chunk.id}`, ctx.model, chunk);
+    for (const chunk of direct.chunks) if (!chunk.reused && chunk.usage) addCost(report, `${round ? `${roundLabel(round)}-` : ""}direct-${chunk.id}`, ctx.model, chunk);
     for (const chunk of direct.chunks) if (chunk.failed) report.warnings.push(`visual direction for chunk ${chunk.id} failed (${chunk.failed}); it keeps the rule-made cards`);
   }
   // The copy pass: the model rewrites the on-screen words of chunks it did not direct; chunks rewritten before (same key) are kept.
@@ -1845,7 +1846,7 @@ async function planStage(ctx) {
   if (laidOut) report.layout = { name: laidOut, sections: (plan.storyboard?.sections ?? []).map((section) => ({ id: section.id, layout: section.layout, start: section.start, end: section.end })) };
   // Card backdrops: which full-screen cards sit on footage, how it measured, and which kept a stock plate.
   if (cardBackdrops) report.card_backdrops = { mode: cardBackdrops, placed: (plan.shots ?? []).filter((shot) => shot.slot === "backdrop").map((shot) => ({ scene_id: shot.scene_id, src: shot.src, kind: shot.kind, ...(shot.treatment ? { treatment: shot.treatment } : {}), ...(shot.footage ? { footage: shot.footage } : {}) })), kept_stock: (plan.warnings ?? []).filter((warning) => /keeps the story's plate$/.test(warning)).length };
-  const costPrefix = round ? `critic-${round.round}-` : "";
+  const costPrefix = round ? `${roundLabel(round)}-` : "";
   // A draft's plan is rule-made: its attempts are no model calls (its one direction call is counted where it is made).
   if (!drafting) for (const attempt of plan.direction_attempts ?? []) addCost(report, `${costPrefix}${attempt.kind}-${attempt.attempt}`, ctx.model, { cost_usd: attempt.cost_usd, usage: attempt.usage, model: attempt.model });
   if (!drafting) for (const attempt of plan.attempts) addCost(report, `${costPrefix}storyboard-${attempt.kind}-${attempt.attempt}`, ctx.model, { cost_usd: attempt.cost_usd, usage: attempt.usage, model: attempt.model });
@@ -2648,20 +2649,12 @@ function stopsAtPlan(ctx) {
 async function stagePlan(ctx) {
   const { project, report, options } = ctx;
   if (!stopsAtPlan(ctx)) return { status: "skipped", reason: `approved (--approve ${PLAN_STOP}): the planned story is rendered` };
-  const { finishOptions, finishAdapters, run, musicNote, sfxNote } = await finishInputs(ctx, "plan");
+  const inputs = await finishInputs(ctx, "plan");
+  const { finishOptions, musicNote, sfxNote } = inputs;
   ctx.say(`plan: voice, captions and sound for a browser player, and the checks that need no render; nothing is rendered; music: ${musicNote}; sfx: ${sfxNote}`);
-  const finish = await run(project, { ...finishOptions, planOnly: true }, finishAdapters);
+  const { finish, gates, failedChecks } = await planRepairs(ctx, inputs, await makePlan(ctx, inputs));
   report.warnings.push(...(finish.warnings ?? []));
-  addSoundCosts(report, finish);
   const stages = finish.stages ?? [];
-  if (finish.status === "failed" || !finish.plan) {
-    const failed = stages.find((stage) => stage.status === "failed");
-    throw new Error(`the plan failed at the ${failed?.name ?? "unknown"} step: ${errorSummary(failed?.error ?? "finish wrote no plan")}`);
-  }
-  const gates = Object.fromEntries(Object.entries(finish.plan.checks.gates ?? {}).map(([name, gate]) => [name, { status: gate.status, ...(gate.error ? { error: String(gate.error).split("\n")[0] } : {}), ...(gate.reason ? { reason: gate.reason } : {}), ...(gate.errors?.length ? { errors: gate.errors.slice(0, 8) } : {}), ...(gate.findings?.length ? { findings: gate.findings.slice(0, 8) } : {}), ...(gate.summary ? { summary: gate.summary, at: gate.at } : {}) }]));
-  if (ctx.baseEditQa) gates.base_edit_qa = ctx.baseEditQa;
-  if (ctx.researchGate) gates.research = ctx.researchGate;
-  const failedChecks = Object.entries(gates).filter(([, gate]) => gate.status === "failed").map(([name]) => name);
   report.plan = {
     status: "planned",
     story: finish.plan.story,
@@ -2696,6 +2689,90 @@ async function stagePlan(ctx) {
     ]
   };
   return { status: "done" };
+}
+
+// finish up to its render: the playable plan's files, and the checks that need no pixels. → {finish, gates, failedChecks}
+async function makePlan(ctx, { finishOptions, finishAdapters, run }) {
+  const { project, report } = ctx;
+  const finish = await run(project, { ...finishOptions, planOnly: true }, finishAdapters);
+  addSoundCosts(report, finish);
+  if (finish.status === "failed" || !finish.plan) {
+    const failed = (finish.stages ?? []).find((stage) => stage.status === "failed");
+    throw new Error(`the plan failed at the ${failed?.name ?? "unknown"} step: ${errorSummary(failed?.error ?? "finish wrote no plan")}`);
+  }
+  const gates = Object.fromEntries(Object.entries(finish.plan.checks.gates ?? {}).map(([name, gate]) => [name, { status: gate.status, ...(gate.error ? { error: String(gate.error).split("\n")[0] } : {}), ...(gate.reason ? { reason: gate.reason } : {}), ...(gate.errors?.length ? { errors: gate.errors.slice(0, 8) } : {}), ...(gate.findings?.length ? { findings: gate.findings.slice(0, 8) } : {}), ...(gate.summary ? { summary: gate.summary, at: gate.at } : {}) }]));
+  if (ctx.baseEditQa) gates.base_edit_qa = ctx.baseEditQa;
+  if (ctx.researchGate) gates.research = ctx.researchGate;
+  return { finish, gates, failedChecks: Object.entries(gates).filter(([, gate]) => gate.status === "failed").map(([name]) => name) };
+}
+
+// Why a plan's failed checks cannot go back to the planner, or null when they can.
+function noPlanRepairs(ctx) {
+  if (ctx.draft) return "a draft is the fast first plan; --refine plans it in full";
+  if (isAnimation(ctx.routing)) return "a character story is repaired a shot at a time, from its animatic";
+  if (ctx.visual) return "a visual explainer's scenes are drawn for the video, and a repair round cannot redraw them yet";
+  if (ctx.longForm) return "long form is directed in chunks, which only the critic's findings can name";
+  if (ctx.editingStyle?.id === PLAIN_YAP) return "a plain yap is the recording as filmed";
+  return null;
+}
+
+/**
+ * --plan-repairs rounds (src/make/plan_repair.js): while the planned story's
+ * checks fail and rounds remain, what they said goes back to the planner as a
+ * targeted repair, and the plan is made and checked again. A round that fails
+ * or is no better is undone and the rounds stop. Each round lands in
+ * report.plan_repairs. → the plan to show.
+ */
+async function planRepairs(ctx, inputs, first) {
+  const { project, report, options } = ctx;
+  const budget = planRepairBudget(options.planRepairs);
+  // The recording's own edit and the research are not the storyboard's to fix.
+  const checks = (plan) => plan.finish.plan.checks.gates ?? {};
+  const fixable = (plan) => plan.failedChecks.filter((name) => checks(plan)[name]);
+  if (!budget || !fixable(first).length) return first;
+  const skipped = noPlanRepairs(ctx);
+  if (skipped) { ctx.say(`plan repairs skipped: ${skipped}`); return first; }
+  let plan = first;
+  report.plan_repairs = [];
+  for (let round = 1; round <= budget && fixable(plan).length; round += 1) {
+    const before = planScore(checks(plan), fixable(plan));
+    const entry = { round, failed_before: fixable(plan), score_before: before, kept: false };
+    report.plan_repairs.push(entry);
+    ctx.say(`plan repair ${round} of ${budget}: the planned story fails ${entry.failed_before.join(", ")}, so the planner fixes it before it is shown (model: PAID calls to ${ctx.model.provider} ${ctx.model.model})`);
+    const t0 = performance.now();
+    const snapshot = await snapshotRound(ctx);
+    const kept = { repairs: report.repairs, warnings: [...report.warnings] };
+    try {
+      ctx.criticRound = { round, label: `plan-${round}`, mode: "repair", problems: planProblems(checks(plan), entry.failed_before), keep: [], findings: [], storyboard: await readJson(path.join(project, MAKE_PATHS.story)), direction: await readJson(path.join(project, MAKE_PATHS.direction)) };
+      await stageStoryboard(ctx);
+      const next = await makePlan(ctx, inputs);
+      const after = planScore(checks(next), fixable(next));
+      Object.assign(entry, { failed_after: fixable(next), score_after: after, kept: planImproved(before, after) });
+      if (entry.kept) plan = next;
+    } catch (error) {
+      entry.error = String(error?.message ?? error).split("\n")[0];
+    } finally {
+      ctx.criticRound = null;
+      entry.seconds = round1((performance.now() - t0) / 1000);
+    }
+    if (entry.kept) {
+      // The planner's own repair record stays the first plan's; the round's is in the entry.
+      entry.repairs = report.repairs;
+      report.repairs = kept.repairs;
+      ctx.say(`plan repair ${round}: kept (failed checks ${before.checks} → ${entry.score_after.checks}, problems ${before.problems} → ${entry.score_after.problems}) in ${entry.seconds}s`);
+      continue;
+    }
+    await restoreRound(ctx, snapshot);
+    report.warnings.splice(0, report.warnings.length, ...kept.warnings);
+    const why = entry.error ?? `no better (${entry.failed_after.join(", ")} still fail)`;
+    report.warnings.push(`plan repair ${round}: undone, the first plan is kept (${why})`);
+    ctx.say(`plan repair ${round}: undone, keeping the earlier plan (${why}) after ${entry.seconds}s`);
+    // The player's files (the captions, the mix, the manifest) are the undone plan's: made again from the kept story.
+    plan = await makePlan(ctx, inputs);
+    break;
+  }
+  await rm(path.join(project, ".launchclip", "critic-repair"), { recursive: true, force: true });
+  return plan;
 }
 
 async function stageFinish(ctx) {
@@ -2816,6 +2893,9 @@ async function critiqueOf(ctx, result) {
   if (result?.critique) return result.critique;
   return await readJson(path.join(ctx.project, "qa/critic.json")) ?? { verdict: result?.verdict ?? null, findings: [] };
 }
+
+// What a repair round's model calls are filed under in the costs: "critic-1", or "plan-1" for a plan's own checks.
+const roundLabel = (round) => round.label ?? `critic-${round.round}`;
 
 // The files a critic round may overwrite, and the report fields it may change.
 const CRITIC_ROUND_FILES = ["storyboard.json", "BEATMAP.json", "DIRECTION.json", "BRIEF.md", "finish.json", "publish.json", "qa", "renders", ".launchclip/finish", ".launchclip/storyboard-plan.json"];

@@ -27,7 +27,8 @@ const real = (finishAdapters) => ({ adapters: { finish: undefined, finishAdapter
 const noRender = () => ({
   ...real({ ...animaticAdapters(), renderer: () => { throw new Error("plan-only asked for a renderer"); }, withSlot: () => { throw new Error("plan-only asked for a render slot"); }, master: () => { throw new Error("plan-only mastered"); }, buildEvidence: () => { throw new Error("plan-only built evidence"); } })
 });
-const PLAN = { stopAfter: "storyboard", critic: false };
+// One plan per run: the repair rounds a failing plan gets have tests of their own (make_plan_repairs.test.js).
+const PLAN = { stopAfter: "storyboard", critic: false, planRepairs: 0 };
 
 async function planned() {
   const fixture = await recordedRun({ screenshots: [] });

@@ -96,6 +96,7 @@ Useful flags:
 | `--concepts` | `on` | `off` skips the five concepts and the story, and writes the script from the brief in one pass. |
 | `--no-critic` | critic on when the model takes images | Skip the automatic visual review. OpenAI, Anthropic and OpenRouter models take images; a local Ollama model does not. |
 | `--critic-repairs <n>` | `3` | Rounds of repair the critic may ask for (0–3; `0` ships its verdict as is). |
+| `--plan-repairs <n>` | `1` | Rounds of repair for a planned story whose own checks fail, before it is shown (0–3; with `--stop-after storyboard` only). |
 | `--allow-needs-repair` | off | Exit 0 even when the video is `needs-repair` (see [Exit codes](#exit-codes)). |
 | `--layout <name>` | `full` | A talking head's layout for the whole video: `full` (the planner picks footage layouts per section) or `stacked` (9:16: the presenter stays in the lower 45% under a graphics panel that changes every sentence, with close-ups on personal lines and one-word captions on the seam) or `overlay` (one continuous full-frame take, graphics in the free space around the presenter, some behind them, one-word captions at chest height). |
 | `--base-edited` | off | The talking-head recording or voiceover in `--assets` is already edited by your app: make skips its own edit (bad takes, pauses) and only levels the audio. |
@@ -207,6 +208,13 @@ the mix) are made, the story is resolved, and the checks that need no
 rendered pixels run. No renderer and no browser starts. `MAKE.json` ends
 `status: "awaiting-approval"` with `stopped.after: "storyboard"`, and
 `next_steps` says how to render.
+
+A plan that fails one of those checks would fail it on the render too, so it
+goes back to the planner first: `--plan-repairs` (1 round by default, `0` for
+none) hands over what the checks said, the plan is made and checked again, and
+the better of the two is the one you see. Each round is in `MAKE.json`
+`plan_repairs`; a round that is no better is undone. A draft, a character
+story, a visual explainer and long form keep their first plan.
 
 The second command is the first plus `--approve storyboard`. It reuses every
 finished step (the script, the voice, the storyboard, the captions, the
