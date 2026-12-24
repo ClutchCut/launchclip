@@ -68,7 +68,7 @@ import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
 import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
-import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
+import { checkModelAccess, createMakeClient, criticModelSpec, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
 import { alternativeTransition, candidatesMode, comparisonEntry, designOpening, judgeCandidates, meanScore, openingScene, renderCandidate, rendererStill, riskyBoundary, sceneResolves, sceneTimes, selectCandidate, storyWith, transitionTimes, writeReceipt } from "./candidates.js";
 import { characterLed, explainerContent, explainerSeed } from "./explainer.js";
@@ -90,6 +90,7 @@ import { placeActions } from "../acting_place.js";
 import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, cutImproved, findingScenes, repairableChecks } from "./critic_repair.js";
 import { planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
 import { PLAN_REVIEW_FILE, reviewPlan, reviewProblems } from "./plan_review.js";
+import { motionStrips } from "./motion_strips.js";
 import { readProjectStory } from "../story_loader.js";
 import { plannedSubjectRanges } from "../subject/plan.js";
 import { TRACK_FILE, appFacesTrack, fileProjectMatte, fileProjectTrack, readStoryTrack } from "../subject/project.js";
@@ -421,6 +422,14 @@ async function stageModel(ctx) {
     report.script_model = { spec: ctx.scriptModel.spec, source: ctx.scriptModel.source, provider: ctx.scriptModel.provider, model: ctx.scriptModel.model, reasoning: ctx.scriptModel.reasoning ?? null };
     ctx.say(`model: the script is written by ${ctx.scriptModel.provider} ${ctx.scriptModel.model}; the storyboard and the rest by ${ctx.model.provider} ${ctx.model.model}`);
   }
+  // The reviewer's own model (--critic-model or LAUNCHCLIP_CRITIC_MODEL): a model is a poor judge of its own plan.
+  const criticSpec = adapters.criticClient ? null : adapters.client ? null : criticModelSpec(options.criticModel, env);
+  if (adapters.criticClient) ctx.criticModel = { ...adapters.criticClient, spec: adapters.criticClient.spec ?? `${adapters.criticClient.provider}:${adapters.criticClient.model}`, source: "adapter", client: ctx.gate.wrap(adapters.criticClient.client) };
+  else if (criticSpec && criticSpec !== ctx.model.spec) {
+    const made = createMakeClient(criticSpec, adapters.clientOptions ?? {});
+    ctx.criticModel = { ...made, spec: criticSpec, source: options.criticModel != null && options.criticModel !== true ? "--critic-model" : "LAUNCHCLIP_CRITIC_MODEL", client: ctx.gate.wrap(made.client) };
+  }
+  if (ctx.criticModel) report.critic_model = { spec: ctx.criticModel.spec, source: ctx.criticModel.source, provider: ctx.criticModel.provider, model: ctx.criticModel.model, reasoning: ctx.criticModel.reasoning ?? null };
   report.model = { spec: ctx.model.spec, source: ctx.model.source, provider: ctx.model.provider, model: ctx.model.model, reasoning: ctx.model.reasoning ?? null, vision: Boolean(ctx.model.vision) };
   // Which roles this run's model can play (text and vision), so an app can
   // show what the run will and will not check. No paid call (models.js).
@@ -2718,24 +2727,28 @@ function noPlanRepairs(ctx) {
   return null;
 }
 
+// Who reviews: --critic-model, else the run's own model.
+const reviewerOf = (ctx) => ctx.criticModel ?? ctx.model;
+
 const withoutCost = ({ cost: _cost, status: _status, ...review }) => review;
 
 // Look at a made plan (src/make/plan_review.js) → the review, or null with a warning: a plan is never lost to its review.
 async function planReview(ctx, plan, stage) {
   const { project, report, state } = ctx;
-  if (!ctx.model.vision) { report.warnings.push(`plan review skipped: ${ctx.model.spec} cannot take images`); return null; }
+  const reviewer = reviewerOf(ctx);
+  if (!reviewer.vision) { report.warnings.push(`plan review skipped: ${reviewer.spec} cannot take images`); return null; }
   try {
     const story = await readJson(path.join(project, plan.finish.plan.story));
-    const key = hashValue({ story, model: ctx.model.spec });
+    const key = hashValue({ story, model: reviewer.spec });
     if (state.plan_review?.key === key) return state.plan_review.review;
-    ctx.say(`plan review: a still of every scene, then model: PAID call to ${ctx.model.provider} ${ctx.model.model}`);
+    ctx.say(`plan review: a still of every scene, then model: PAID call to ${reviewer.provider} ${reviewer.model}`);
     const still = ctx.adapters.candidateStill ?? await rendererStill({ project, renderer: ctx.renderer });
-    const review = await reviewPlan({ project, story, still, client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, prompt: ctx.text, limiter: createLimiter(sideBySide(ctx, 2, "plan review stills")) });
-    addCost(report, stage, ctx.model, review.cost);
+    const review = await reviewPlan({ project, story, still, client: reviewer.client, model: reviewer.model, provider: reviewer.provider, prompt: ctx.text, limiter: createLimiter(sideBySide(ctx, 2, "plan review stills")) });
+    addCost(report, stage, reviewer, review.cost);
     state.plan_review = { key, review: withoutCost(review) };
     return state.plan_review.review;
   } catch (error) {
-    if (error.cost) addCost(report, stage, ctx.model, error.cost);
+    if (error.cost) addCost(report, stage, reviewer, error.cost);
     report.warnings.push(`plan review: not done (${String(error?.message ?? error).split("\n")[0]}); the plan's checks stand alone`);
     return null;
   }
@@ -2809,7 +2822,7 @@ async function planRepairs(ctx, inputs, first) {
     plan = { ...await makePlan(ctx, inputs), ...(review ? { review } : {}) };
     if (review) {
       await writeJson(path.join(project, PLAN_REVIEW_FILE), review);
-      state.plan_review = { key: hashValue({ story: await readJson(path.join(project, plan.finish.plan.story)), model: ctx.model.spec }), review };
+      state.plan_review = { key: hashValue({ story: await readJson(path.join(project, plan.finish.plan.story)), model: reviewerOf(ctx).spec }), review };
     }
     break;
   }
@@ -2878,9 +2891,9 @@ async function stageCritic(ctx) {
     return skipped;
   }
   if (options.critic === false) return criticPending(ctx, "--no-critic");
-  if (!ctx.model.vision) {
-    const why = ctx.report.model_access?.vision?.reason;
-    return criticPending(ctx, `${ctx.model.spec} cannot take images${why ? ` (${why})` : ""}`);
+  if (!reviewerOf(ctx).vision) {
+    const why = ctx.criticModel ? null : ctx.report.model_access?.vision?.reason;
+    return criticPending(ctx, `${reviewerOf(ctx).spec} cannot take images${why ? ` (${why})` : ""}`);
   }
   const result = await runCritic(ctx);
   if (result.status !== "written") return criticPending(ctx, result.reason ?? "the critic did not run");
@@ -2902,13 +2915,20 @@ function criticPending(ctx, reason) {
 // prior: the critique a repair round answers (the verdict pass scores its findings).
 async function runCritic(ctx, label = "critic", prior = null) {
   const { project, report } = ctx;
-  ctx.say(`model: PAID call to ${ctx.model.provider} ${ctx.model.model} (headless critic over qa/critic-sheets/)`);
+  const reviewer = reviewerOf(ctx);
+  ctx.say(`model: PAID call to ${reviewer.provider} ${reviewer.model} (headless critic over qa/critic-sheets/)`);
   const quality = [...(ctx.finish?.gates?.coverage?.findings ?? []), ...await referenceFindings(ctx)];
   const tells = ctx.finish?.gates?.tells?.findings ?? [];
   // A character story's critic reads the shot list beside the frames (and the bible's reference sheets, which it finds itself).
   const shots = isAnimation(ctx.routing) ? { shots: (await retakeProject(project)).shots } : {};
-  const result = await (ctx.adapters.critic ?? runHeadlessCritic)({ project, client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, quality, tells, ...(prior ? { prior } : {}), rules: rulesText(ctx), ...shots });
-  if (result.cost_usd !== undefined) addCost(report, label, ctx.model, { cost_usd: result.cost_usd, usage: result.usage, model: result.model });
+  // How the opening and the busiest transitions move, which the sheets' stills cannot show.
+  const video = ctx.finish?.final;
+  let strips = [];
+  if (video && existsSync(video)) {
+    try { strips = await motionStrips({ project, video, story: (await readProjectStory(project)).resolved }); } catch (error) { report.warnings.push(`motion strips: not made (${String(error?.message ?? error).split("\n")[0]}); the critic sees the sheets alone`); }
+  }
+  const result = await (ctx.adapters.critic ?? runHeadlessCritic)({ project, client: reviewer.client, model: reviewer.model, provider: reviewer.provider, ...(strips.length ? { strips } : {}), quality, tells, ...(prior ? { prior } : {}), rules: rulesText(ctx), ...shots });
+  if (result.cost_usd !== undefined) addCost(report, label, reviewer, { cost_usd: result.cost_usd, usage: result.usage, model: result.model });
   if (result.status !== "written") return result;
   report.critic = { status: "written", file: "qa/critic.json", verdict: result.verdict, findings: result.findings, ...(result.keep?.length ? { keep: result.keep } : {}), reviewed: result.reviewed, unreviewed: result.unreviewed, warnings: result.warnings, model: result.model, note: "headless model critic over contact sheets; a human or fresh-agent review is still the definition of done" };
   if (report.gates) report.gates.critic = { status: result.verdict === "ship" ? "passed" : "failed", verdict: result.verdict, findings: result.findings, source: "qa/critic.json (headless)" };

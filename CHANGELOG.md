@@ -107,6 +107,14 @@
   The recording is then edited like a filmed take. The takes are counted in
   the video's costs and reused on a rerun.
 
+### A reviewer of its own, that sees movement
+
+- **`--critic-model provider:model`** (or `LAUNCHCLIP_CRITIC_MODEL`): the model
+  that reviews the render, and the plan with `--plan-review`. The default is
+  still the run's own model.
+- The headless critic also gets motion strips: eight moments of the opening
+  two seconds and of up to three transitions, in `qa/motion-strips/`.
+
 ### AI sitcom shorts
 
 - **A recipe for a recurring generated cast.** The create-video skills now

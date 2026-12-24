@@ -84,6 +84,7 @@ Useful flags:
 | `--model-concurrency <n>` | `4` | How many model calls may be in flight at once (1–32), or set `LAUNCHCLIP_MODEL_CONCURRENCY`. `1` sends one call at a time. The video is the same at any value. See [What runs at the same time](#what-runs-at-the-same-time). |
 | `--speed` | `standard` | `draft` makes a fast draft: a planned, playable video in about the time it takes to write and voice the script, with nothing rendered. See [A fast draft](#a-fast-draft-with---speed-draft). |
 | `--script-model <provider:model[@effort]>` | the run's model | The model that writes the script (the concepts, the judge, the story, the script and its repairs), or set `LAUNCHCLIP_SCRIPT_MODEL`. Every other stage keeps `--model`, so a fast writer can be paired with the model that plans the storyboard. `MAKE.json` names it under `script_model`. |
+| `--critic-model <provider:model[@effort]>` | the run's model | The model that reviews the finished frames and, with `--plan-review`, the plan, or set `LAUNCHCLIP_CRITIC_MODEL`. A different model from the planner's is less forgiving of its plan. It must take images. `MAKE.json` names it under `critic_model`. |
 | `LAUNCHCLIP_OPENROUTER_PRIORITY_MODELS` (environment only) | none | OpenRouter model ids, comma-separated, whose calls ask the host for its priority tier (for example `google/gemini-4-carbon`). The tier costs more per token and rarely queues, so a call that sometimes waits a minute or more to start answers in seconds. Models not listed are sent as before, and a listed model falls back to a standard host when the priority one cannot take the call. |
 | `--draft-model <provider:model[@effort]>` | the run's model at `low` reasoning | The model a draft's calls use, or set `LAUNCHCLIP_DRAFT_MODEL`. |
 | `--refine` | off | Continue a draft project to the full-quality plan, keeping its script and its voice. |
@@ -169,7 +170,9 @@ Useful flags:
    mastering to −14 LUFS, and quality gates.
 7. **Reviews the frames** with the model when it can see images (OpenAI,
    Anthropic or an OpenRouter route; a local Ollama model needs `--critic`), and
-   writes `qa/critic.json`. When the critic asks for a repair, its findings go
+   writes `qa/critic.json`. Beside the contact sheets it sees motion strips:
+   eight moments of the opening two seconds and of up to three transitions
+   (`qa/motion-strips/`). When the critic asks for a repair, its findings go
    back to the planner with what the failed checks said (`--critic-repairs`, up to
    three rounds by default; one when only checks failed): the scenes
    it named are fixed and rendered again, or the plan is redone when the
