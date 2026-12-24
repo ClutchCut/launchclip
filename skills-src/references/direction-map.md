@@ -28,6 +28,19 @@ Write `DIRECTION.json` (launchclip.direction-map.v1) beside `storyboard.json` be
 - A character story's line with cast cues names its key action, and every beat (section) has at least one: action {verb: look-far | turn-to-look | gaze-at | point-at | walk-to | stand-up | stretch | a pose, who, target?}. It is what a character does on screen to show the line (looking far away, standing up, pointing at the proof). The acting gate fails when no cast scene performs it on that line.
 - A character story keeps a speaking character on screen: while a character (not the narrator) speaks a line, a scene that draws that character is up for those words. To hold the picture elsewhere (the listener's reaction, a prop), give the line a why ("we stay on Maya as it sinks in"). A line may also carry line: the id of the script line it plays (SCRIPT.json, "l3") when the story has a script; the word range stays the source of timing.
 
+## Short-form pace
+
+For a vertical video of up to three minutes:
+
+- Aim for 40 visual changes a minute, about one every 1.5 s. The pace gate fails under 30 (slow-pace). A change is a new shot, a state, an action or a reaction. Drift and caption words do not count. If a line gives you nothing to show, cut the line.
+- Open one question in the first 3 s and answer it in the last section, on screen. Name the question in the first section's sequence.change and the answer in the last section's sequence.exit.
+- Give each claim a cause, a hit and a reaction: the weight lands, the wheel squashes, the dog's face falls. The reaction is its own shot or state.
+- Land the layers of a hit on the same spoken word: the action, the camera, the number, the caption's key word and the sound. One of them leads and the others support it.
+- Change the shot size or the angle at each cut: wide, the detail that proves it, the face that feels it.
+- Leave one quiet: take the music out just before the biggest turn and bring it back on the turn.
+- Keep captions and cards off the face or object that carries the line.
+- A learned style keeps the pace measured from its references. When the brief asks for a calm or observational piece, set the story's energy to "calm".
+
 ## Intent rules (first match wins)
 
 | Intent | The line… |

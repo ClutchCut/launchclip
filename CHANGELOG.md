@@ -12,6 +12,21 @@
   background far enough to break up small type. The contrast check could not
   see this, because every colour under the text passed its own ratio.
 
+### Shorts hold a faster pace
+
+- The pace gate now fails a Short with fewer than 30 visual changes a minute
+  (`slow-pace`), on the plan and on the render, and aims for 40. The editing
+  styles already named a rate, but nothing checked it. An editing style's own
+  `per_min` still wins, and a story with `energy: "calm"` is asked for less.
+- A fast body no longer fails a hook that is itself at the target rate
+  (`flat-hook`).
+- A vertical video of up to three minutes is held to the short-form pace.
+  Before, one over 75 s was held to the slower motion-graphics pace. A
+  profile measured from references keeps the pace of those references.
+- The direction map has a **Short-form pace** section, for the skills and for
+  `make`: one open question, a cause, a hit and a reaction for each claim,
+  layers that land on the same word, and one planned quiet.
+
 ### Mastering no longer turns a good mix down on FFmpeg 9
 
 - FFmpeg 9 changed its default AAC coder, which can turn one sharp sound into a

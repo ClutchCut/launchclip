@@ -9,6 +9,8 @@
 // Rules (severity on a render; on a plan see below):
 //   slow-hook    (error)   fewer than hook_events events in the opening hook_window
 //   flat-hook    (error)   the hook's event rate is under hook_ratio × the body's
+//                          (a hook at per_min.target passes: a fast body is not a fault)
+//   slow-pace    (error)   the whole video has fewer events a minute than per_min.min
 //   event-gap    (warning over gap_warn, error over gap_fail) a stretch after the hook with no new event
 //   frozen-frame (error)   nothing on screen moves for longer than max_still
 // On a plan (source "plan") slow-hook, flat-hook and frozen-frame warn: a
@@ -31,22 +33,29 @@ import { CALM_CUT, cutMotionScore, curveP90, beatPeriod } from './calm-cut.mjs';
 export const PACE_MERGE_SECONDS = 0.25;
 // Profiles cut to the short-motion band (the reel profiles); other motion stories take the explainer band.
 export const SHORT_MOTION_PROFILES = Object.freeze(['short-motion', 'animated-explainer-reel']);
+// The longest a vertical video still plays as a Short.
+export const SHORT_SECONDS = 180;
 const CHARACTER_PROFILES = /character/;
 
 const round = (value, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits;
 const finding = (rule, severity, at, ids, detail) => ({ rule, severity, at: Number.isFinite(at) ? round(at, 3) : null, ids, detail });
 
 /** The cadence format whose pace band a story is held to. profile: the cadence profile id or object. */
-export function paceFormat({ duration = 0, footage = false, profile = null } = {}) {
+export function paceFormat({ duration = 0, footage = false, profile = null, vertical = false } = {}) {
   const id = typeof profile === 'string' ? profile : profile?.id ?? '';
   if (id === 'youtube-long-form' || duration >= LONG_FORM_SECONDS) return 'long-form';
   if (footage) return 'talking-head';
   if (SHORT_MOTION_PROFILES.includes(id)) return 'short-form';
   if (CHARACTER_PROFILES.test(id)) return 'animated';
+  // A vertical video of three minutes or less is a Short, whatever its profile; a
+  // profile measured from references keeps the pace those references have.
+  if (vertical && duration <= SHORT_SECONDS && profile?.provenance?.kind !== 'measured') return 'short-form';
   return 'motion-graphics';
 }
 
 /**
+ * changes: the times slow-pace counts, when they differ from events (a render's
+ * cuts and motion bursts, the way the reference videos were counted);
  * events: event times in seconds (scene entrances, states, module events,
  * camera moves); duration: the runtime; frozen: [[from, to]] spans where
  * nothing on screen moves, with the ids on screen ([[from, to, ids]]); pace:
@@ -54,7 +63,7 @@ export function paceFormat({ duration = 0, footage = false, profile = null } = {
  * (the treatment's banned `hold>N`); opaque: [[from, to]] spans whose own
  * events only the render shows; source: "plan" or "render" (the severities).
  */
-export function paceFindings({ events = [], opaque = [], duration, frozen = [], pace, maxStill = null, source = 'plan' } = {}) {
+export function paceFindings({ events = [], changes = events, opaque = [], duration, frozen = [], pace, maxStill = null, source = 'plan' } = {}) {
   const findings = [];
   const hard = source === 'render' ? 'error' : 'warning';
   if (!(duration > 0) || !pace) return findings;
@@ -68,7 +77,17 @@ export function paceFindings({ events = [], opaque = [], duration, frozen = [], 
   const body = duration - window;
   if (body >= window) {
     const hookRate = hook.length / window, bodyRate = (times.length - hook.length) / body;
-    if (bodyRate > 0 && hookRate < pace.hook_ratio * bodyRate - 1e-9) findings.push(finding('flat-hook', hard, 0, [], `the hook runs ${round(hookRate * 60, 1)} events a minute and the body ${round(bodyRate * 60, 1)}; open at least ${pace.hook_ratio}× faster than the rest`));
+    if (bodyRate > 0 && hookRate < pace.hook_ratio * bodyRate - 1e-9 && !(hookRate * 60 >= pace.per_min?.target)) findings.push(finding('flat-hook', hard, 0, [], `the hook runs ${round(hookRate * 60, 1)} events a minute and the body ${round(bodyRate * 60, 1)}; open at least ${pace.hook_ratio}× faster than the rest`));
+  }
+
+  // The whole video's rate. A plan counts more events than its render shows,
+  // so a plan under the floor is slow for certain; one that is mostly opaque
+  // is left to the render.
+  const floor = pace.per_min?.min;
+  const unseen = hidden(0, duration), seen = duration - unseen;
+  if (floor > 0 && seen > duration / 2) {
+    const count = mergeEvents(changes.filter((t) => t >= 0 && t < duration), PACE_MERGE_SECONDS).filter((t) => !opaque.some(([a, b]) => t > a && t < b)).length, rate = (count / seen) * 60;
+    if (rate < floor - 1e-9) findings.push(finding('slow-pace', 'error', null, [], `${round(rate, 1)} visual changes a minute; this format needs at least ${floor} and aims for ${pace.per_min.target}: give each spoken idea its own shot, state or reaction, or cut words`));
   }
 
   // The longest stretch after the hook with nothing new.

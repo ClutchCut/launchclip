@@ -159,7 +159,8 @@ export function planEvents(story) {
     for (const zoom of Array.isArray(entry.scene?.zooms) ? entry.scene.zooms : []) out.push(Number(zoom?.at), Number(zoom?.until));
     const model = entries.get(entry.id)?.model;
     // Playing footage and a travelling camera make their own events, which only the render can count.
-    if (model?.layout?.live === true || model?.camera || entry.transitionIn?.camera) opaque.push([entry.start, entry.renderEnd]);
+    // So does a module the plan has no model of.
+    if (!model || model.layout?.live === true || model.camera || entry.transitionIn?.camera) opaque.push([entry.start, entry.renderEnd]);
     for (const event of model?.events ?? []) if (Number.isFinite(event?.time)) out.push(event.time);
     // An element entering (fading up from nothing) or a word typed on is an entrance.
     for (const op of (model && modelOps(model)) ?? []) {

@@ -32,7 +32,7 @@ import { compareMeasures } from "@launchclip/core/profiles.mjs";
 import { CUTOUT, SPEAKING_MODULES, storyBase, storySections } from "@launchclip/core/story.mjs";
 import { resolveModule } from "@launchclip/core/modules.mjs";
 import { wordVisemes } from "@launchclip/core/characters/acting.mjs";
-import { faceIntervalsFromProbe } from "./cadence_measures.js";
+import { faceIntervalsFromProbe, visualChangeSeconds } from "./cadence_measures.js";
 import { profileForStory } from "./profile_store.js";
 import { directionFileFor } from "./story_cli.js";
 import { PROJECT_CONSTRAINTS_FILE, checkConstraints, loadConstraints } from "./constraints.js";
@@ -100,6 +100,11 @@ export async function constraintsGate({ project, resolved, words, map = null, st
   return { status: errors.length ? "failed" : "passed", file: PROJECT_CONSTRAINTS_FILE, ...check.summary, errors: errors.slice(0, 20), warnings: check.warnings, ...(advisory.length ? { advisory } : {}) };
 }
 
+const isVertical = (resolved) => Number(resolved?.format?.height) > Number(resolved?.format?.width);
+
+// The cadence style of a story that asks to be calm (an editing style scales its own numbers).
+const storyPace = (resolved) => resolved?.energy === "calm" ? "calm" : "default";
+
 // Closing cards: the pace gate lets them hold to the end.
 const CLOSING_MODULES = Object.freeze(["cta", "end-card", "brand-lockup"]);
 
@@ -110,11 +115,11 @@ const CLOSING_MODULES = Object.freeze(["cta", "end-card", "brand-lockup"]);
  * `hold>N` when it bans one). The format follows the profile, the lane and
  * the runtime; style: a cadence style (calm stretches the seconds).
  */
-export function paceGate({ resolved, profile = null, map = null, media = {}, style = "default" }) {
+export function paceGate({ resolved, profile = null, map = null, media = {}, style = storyPace(resolved) }) {
   const duration = Number(resolved?.resolved?.duration ?? resolved?.format?.duration) || 0;
   if (!(duration > 0)) return { status: "skipped", reason: "no runtime" };
   if (resolved?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed has its own pace" };
-  const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
+  const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile, vertical: isVertical(resolved) });
   // An editing style's spec is binding: its pace replaces the format's band.
   const pace = { ...cadenceTarget(format, style).pace, ...(resolved?.meta?.edit?.pace ?? {}) };
   const maxStill = bannedHold(map?.treatment);
@@ -138,11 +143,11 @@ export function paceGate({ resolved, profile = null, map = null, media = {}, sty
  * curve: the render's 12 fps motion curve (src/motion_curve.js) or null;
  * beats: the music's beat times or null.
  */
-export function renderPaceGate({ resolved, motion, curve = null, beats = null, profile = null, map = null, style = "default" }) {
+export function renderPaceGate({ resolved, motion, curve = null, beats = null, profile = null, map = null, style = storyPace(resolved) }) {
   const duration = Number(motion?.duration_seconds ?? resolved?.resolved?.duration) || 0;
   if (!(duration > 0) || !motion) return { status: "skipped", reason: "no render motion report" };
   if (resolved?.meta?.edit?.as_filmed) return { status: "skipped", reason: "a recording kept as filmed has its own pace" };
-  const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile });
+  const format = paceFormat({ duration, footage: Boolean(storyBase(resolved)), profile, vertical: isVertical(resolved) });
   const pace = { ...profilePace(cadenceTarget(format, style).pace, profile), ...(resolved?.meta?.edit?.pace ?? {}) };
   const maxStill = bannedHold(map?.treatment);
   const measured = hookEventSeconds(motion, duration);
@@ -151,7 +156,7 @@ export function renderPaceGate({ resolved, motion, curve = null, beats = null, p
   const opaque = CLOSING_MODULES.includes(last?.module) ? [[Number(last.start), duration]] : [];
   const cuts = [...new Set((resolved?.scenes ?? []).filter((scene) => !(Number(scene?.track) > 0)).map((scene) => Number(scene.start)).filter((t) => t > 0.05 && t < duration - 0.05))].sort((a, b) => a - b);
   const findings = [
-    ...paceFindings({ events: measured, opaque, duration, pace, maxStill, frozen, source: "render" }),
+    ...paceFindings({ events: measured, changes: visualChangeSeconds(motion), opaque, duration, pace, maxStill, frozen, source: "render" }),
     ...renderPaceFindings({ planned: planEvents(resolved).events, cuts, measured, measuredCuts: (motion.cuts ?? []).map(Number), curve, beats, pace, duration })
   ];
   const errors = findings.filter((entry) => entry.severity === "error").length;

@@ -53,7 +53,8 @@ rules in docs/CAROUSELS_RFC.md.
    unless an action is requested. Use the script stop in storyboard-first.
 4. Run `launchclip voice <project>` (local Kokoro). Set `format.duration`
    to the take plus a short tail.
-5. Write `DIRECTION.json` per [direction-map.md](references/direction-map.md).
+5. Write `DIRECTION.json` per [direction-map.md](references/direction-map.md);
+   a vertical Short follows its *Short-form pace*.
    Map each section's `sequence` to scenes. Keep place, light, props and
    type hierarchy consistent. Change state within a scene where possible.
    Then select [modules](references/storyboard-modules.md) and a compatible
