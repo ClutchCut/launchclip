@@ -63,6 +63,7 @@ const GATES = {
   rig: "A character's body moves in a way that looks wrong",
   captions: "Captions are hidden behind graphics in places",
   loudness: "The sound is too quiet or too loud",
+  file_size: "The file is much bigger than it should be",
   motion: "Parts of the video barely move",
   audio: "Something is off with the sound",
   voice_margin: "The voice is buried under the music or effects in places",

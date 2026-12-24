@@ -702,8 +702,9 @@ candidate for promotion once kits need it.
 - **Character drawing**: an ink taper set by the light (thick side away from
   it), seeded head contours, a 3.5-head build, a soft (blurred) shading
   crescent, face layout parameters, blush and eye highlights as options.
-- Film grain warns when it inflates the file (2.5% grain made a 67 s file
-  910 MB instead of about 250 MB).
+- Film grain warns from 2.5% up (2.5% grain made a 67 s file 910 MB instead of
+  about 250 MB; the finish encode now bounds the file, see
+  `src/delivery_encode.js`).
 
 ### 10.4 Drawn figures in a lit 3D world
 

@@ -129,7 +129,7 @@
   "loop": true,
   "theme": {
     "texture": {
-      "grain": 0.04,
+      "grain": 0.02,
       "background": {
         "kind": "halftone",
         "params": {

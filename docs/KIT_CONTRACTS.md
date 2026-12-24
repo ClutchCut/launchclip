@@ -3288,6 +3288,13 @@ entry, else `story.grade`) only when another pass is listed; a grade alone
 stays the `lut3d` pass. The GL grade samples the same cube tetrahedrally
 and truncates to 8 bits as `lut3d` does (ΔE2000 under 1 on a chart).
 
+The encode (`src/delivery_encode.js`) is CRF 16. A chain with a pass that
+draws new noise on each frame (`NOISE_PASSES`: grain, dust, scratches,
+photocopy) is CRF 20 under `deliveryBitrate()`: 8 Mbit/s at 1080p30, linear in
+pixels, 1.5 times at twice the frame rate. The `file_size` gate measures the
+delivered video's bitrate: over the ceiling it fails a noisy finish and warns
+on any other video.
+
 Every value is a function of the absolute frame number, the size and the
 params (grain hashes cell, frame and seed; hits are absolute seconds), so
 frame N finished alone equals frame N in a sequence and segment joins never

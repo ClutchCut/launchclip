@@ -140,7 +140,7 @@
           "colour": "#ff4fd8"
         }
       ],
-      "grain": 0.03,
+      "grain": 0.02,
       "background": {
         "kind": "grain-gradient"
       }

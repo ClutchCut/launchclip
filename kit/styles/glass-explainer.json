@@ -118,6 +118,7 @@
   "theme": {
     "texture": {
       "finish": "soft-glow",
+      "grain": 0.02,
       "background": {
         "kind": "bokeh"
       }

@@ -261,7 +261,7 @@ A **finish** is a set of passes over the finished picture: film grain, a colour 
 Or list the passes yourself:
 
 ```json
-"finish": [{ "pass": "grain", "amount": 0.05 }, { "pass": "aberration", "px": 1 }]
+"finish": [{ "pass": "grain", "amount": 0.02 }, { "pass": "aberration", "px": 1 }]
 ```
 
 Four passes give a theme its texture. Each is seeded (`seed`, 0 by default), so the same frame always comes out the same:
@@ -273,6 +273,8 @@ Four passes give a theme its texture. Each is seeded (`seed`, 0 by default), so 
 | `photocopy` | Crushed contrast, boiling toner noise, dark specks and drum streaks. Made for light paper. | `amount`, `toner`, `streaks` |
 | `light-leak` | Warm light drifting in from the edges, screened over the picture. | `amount`, `colour`, `speed` |
 
+Grain, dust, scratches and photocopy draw new noise on every frame, which a video file cannot compress. A finish that uses one is delivered under a bitrate ceiling (8 Mbit/s at 1080p30, more for bigger frames and higher frame rates), so the file stays a sensible size. Keep grain at 0.02 or below: more takes bits the picture needs, and finish warns about it.
+
 `node scripts/finish-sheet.mjs` draws every pass side by side.
 
 A video's own `finish` in its `storyboard.json` (a name or a list) replaces the pack's whole, and `"finish": []` turns it off for that video. The style pack's `look` and `background` work the same way: the pack fills them only when the video sets none.
@@ -283,7 +285,7 @@ A style pack can be a **theme**: it owns the texture of every scene and the tran
 
 ```json
 "theme": {
-  "texture": { "finish": "subtle-film", "grain": 0.05, "background": { "kind": "paper" } },
+  "texture": { "finish": "subtle-film", "grain": 0.02, "background": { "kind": "paper" } },
   "transitions": ["fade", "light-leak", "push", "pan"],
   "pieces": []
 }

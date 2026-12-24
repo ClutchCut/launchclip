@@ -12,6 +12,7 @@ import { execFile } from "node:child_process";
 import { rename } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { deliveryVideoArgs } from "./delivery_encode.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -38,16 +39,16 @@ export function exportSize(preset, { width, height }) {
 export const exportPath = (output, preset) => path.join(path.dirname(output), `${path.basename(output, path.extname(output))}-${preset}${path.extname(output) || ".mp4"}`);
 
 /** ffmpeg arguments for the scaled copy: lanczos, the master's encode settings, audio and chapters copied. */
-export function exportArgs(input, output, { width, height }) {
-  return ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-map", "0", "-vf", `scale=${width}:${height}:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "copy", "-movflags", "+faststart", output];
+export function exportArgs(input, output, { width, height, fps, noisy = false }) {
+  return ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-map", "0", "-vf", `scale=${width}:${height}:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p`, ...deliveryVideoArgs({ width, height, fps, noisy }), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "copy", "-movflags", "+faststart", output];
 }
 
-/** Write the preset's copy of `input`. → {preset, file, width, height} */
-export async function writeExport(input, preset, format, { ffmpeg = (args) => execFileAsync("ffmpeg", args, { maxBuffer: 1 << 24 }) } = {}) {
+/** Write the preset's copy of `input` (format: its {width, height, fps}; noisy: its finish draws per-frame noise). → {preset, file, width, height} */
+export async function writeExport(input, preset, format, { noisy = false, ffmpeg = (args) => execFileAsync("ffmpeg", args, { maxBuffer: 1 << 24 }) } = {}) {
   const size = exportSize(preset, format);
   const file = exportPath(input, preset);
   const temporary = path.join(path.dirname(file), `.${path.basename(file)}`);
-  await ffmpeg(exportArgs(path.resolve(input), path.resolve(temporary), size));
+  await ffmpeg(exportArgs(path.resolve(input), path.resolve(temporary), { ...size, fps: format.fps, noisy }));
   await rename(temporary, file);
   return { preset, file, ...size };
 }

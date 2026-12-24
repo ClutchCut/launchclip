@@ -212,6 +212,18 @@
   Paper hosts (PubMed Central, PubMed, bioRxiv, medRxiv and a few paper-only
   journals) count as primary sources, as arXiv does.
 
+### Designed looks no longer make huge files
+
+- Film grain, dust, scratches and photocopy change every pixel of every frame,
+  so a fixed-quality encode spent the file on noise: a 26 second vertical video
+  in `bold-creator` was 91 MB instead of 5 MB. A finish that draws noise is now
+  encoded under a bitrate ceiling (8 Mbit/s at 1080p30), and so is its `2k`
+  copy. A finish without noise encodes as before.
+- The built-in styles use grain at 0.02 (it was 0.03 to 0.05), which leaves the
+  bits to the picture.
+- New `file_size` gate: a finished video over its ceiling fails when its finish
+  draws noise, and warns otherwise.
+
 ### Chibi is the default character style
 
 - A new cast or character with no drawing style named is drawn `chibi`
