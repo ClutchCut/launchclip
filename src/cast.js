@@ -22,7 +22,7 @@ import { STARTER_CAST } from "@launchclip/core/characters/cast.mjs";
 import { castPlacement } from "@launchclip/core/characters/placement.mjs";
 import { SEATED_SETS } from "@launchclip/core/characters/sets.mjs";
 import { KOKORO_VOICES, castConsistency, castMember, resolveStoryCast, validateCastCues } from "@launchclip/core/characters/cues.mjs";
-import { EXPRESSIONS, POSES } from "@launchclip/core/characters/rig.mjs";
+import { EXPRESSIONS, FACIAL_HAIR, POSES } from "@launchclip/core/characters/rig.mjs";
 import { sceneJoints } from "@launchclip/core/characters/acting.mjs";
 import { drawCharacter, styleGeometry, styleHeight } from "@launchclip/core/characters/styles.mjs";
 import { characterView } from "@launchclip/core/characters/view.mjs";
@@ -244,6 +244,25 @@ export async function runCastCommand(action, name, flags = {}) {
  * (characters/placement.mjs), and a speaking character's voice is a known
  * local Kokoro voice. → {status: "passed" | "failed" | "skipped", findings, characters}
  */
+// What tells a grown-up from a child in the drawn styles, where every head is large and size is lost as soon as a shot is close or somebody sits.
+const GROWN = {
+  height: ["tall", "very-tall"],
+  hair: ["balding", "bald"],
+  worn: [...FACIAL_HAIR, "glasses", "round-glasses", "cat-eye-glasses", "lanyard", "tie", "bowtie", "stethoscope", "watch"],
+  top: ["blazer", "shirt", "coat", "scrubs", "lab-coat", "chef-coat"],
+  over: ["apron", "hi-vis"]
+};
+const looksGrown = ({ height, hair = {}, accessories = [], outfit = {} }) => GROWN.height.includes(height) || GROWN.hair.includes(hair.style) || accessories.some((item) => GROWN.worn.includes(item)) || GROWN.top.includes(outfit.top) || GROWN.over.includes(outfit.over);
+
+/** Advice for a cast with a child in it: each adult who has nothing but size to look grown up. */
+export function ageNotes(members) {
+  const people = [...members].filter((member) => member.params && !member.params.kind);
+  const child = people.find((member) => member.params.age === "child");
+  if (!child) return [];
+  return people.filter((member) => (member.params.age ?? "adult") === "adult" && !looksGrown(member.params))
+    .map((member) => `${member.name} is an adult beside ${child.name}, a child, and only their size says so, which a close or seated shot hides. Give ${member.name} something grown up: stubble or a beard, glasses, a balding head, a coat, or height: "tall"`);
+}
+
 export function castGate(story, { direction = null } = {}) {
   const scenes = (Array.isArray(story?.scenes) ? story.scenes : []).filter((scene) => CAST_MODULES.includes(scene?.module));
   const lines = (Array.isArray(direction?.sections) ? direction.sections : []).flatMap((section, s) => (Array.isArray(section?.lines) ? section.lines : []).map((line, l) => ({ line, path: `DIRECTION.json sections[${s}].lines[${l}]` }))).filter(({ line }) => line?.cast || line?.set);
@@ -267,5 +286,6 @@ export function castGate(story, { direction = null } = {}) {
   const characters = [...new Set(models.flatMap((model) => model.content.actors.map((actor) => actor.id)))];
   // A scene that asked for the per-frame rig but plays on the op list (kit/core/characters/rig-compile.mjs rigFallback).
   const warnings = models.filter((model) => model.content.rigFallback).map((model) => `${model.id}: the per-frame rig falls back to the op list: ${model.content.rigFallback}`);
+  if (resolved) warnings.push(...ageNotes(resolved.members.values()));
   return { status: findings.length ? "failed" : "passed", findings, characters, ...(warnings.length ? { warnings } : {}) };
 }

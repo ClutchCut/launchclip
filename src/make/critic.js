@@ -112,7 +112,7 @@ Judge density and style too, not only polish:
 - missed-opportunity: a line whose intent calls for a visual (a claim, a number, a list, a process, the product, proof, a quote, the hook or the call to action) plays with nothing on screen but the presenter.
 - sparseness: a long stretch with no designed graphic, past what the format allows.
 - brand-consistency: a scene that breaks the style (palette, type, caption treatment) or drops the brand frame the other scenes carry.
-- acting and character-consistency (character stories only): a pose or expression that does not match its line, a character holding still while the story moves, or a character who looks different between shots.
+- acting and character-consistency (character stories only): a pose or expression that does not match its line, a character holding still while the story moves, or a character who looks different between shots. An adult who could be taken for a child in the tiles, or a child for an adult, is a character-consistency finding: major when the story turns on who is the parent.
 - lip-sync (character stories only): a mouth that does not match its line: closed in every tile while that character speaks, open while it is silent, or the wrong character's mouth moving. You see stills, so report it only when the tiles of a spoken line show it.
 - When reference sheets are attached, each one is how that character must look in every shot (hair, skin, clothes, build, what they wear or carry). A character who does not match their sheet is a character-consistency finding. Never cite a reference sheet as evidence; cite the tile that shows the mismatch.
 
@@ -147,7 +147,7 @@ Judge:
 - composition (staging): is the speaker on screen and easy to find, are the characters framed and facing each other, does the framing change when the story turns, is anyone cropped, hidden or standing on a caption?
 - timing: a shot that outstays its line, or one too short to read.
 - acting: a pose or expression that does not match its line, or a character holding still while the story moves.
-- character-consistency: a character who looks different between shots, or unlike their reference sheet. Each attached reference sheet is how that character must look in every shot.
+- character-consistency: a character who looks different between shots, or unlike their reference sheet, or an adult who could be taken for a child (major when the story turns on who is the parent). Each attached reference sheet is how that character must look in every shot.
 - lip-sync: a mouth closed in every tile of that character's line, open while silent, or the wrong character's mouth moving. You see stills, so report it only when the tiles of a spoken line show it.
 
 Do not judge polish: draft encoding, type refinement, colour, music or sound. Do not judge audio; you cannot hear it.
