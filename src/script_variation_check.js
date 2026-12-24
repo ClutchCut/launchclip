@@ -28,6 +28,7 @@
 //   thread-lost       the thing that keeps coming back does not, or never changes
 //   lecture           the script teaches at the viewer instead of happening to someone
 //   sums              a sum cannot be worked out, or the spoken figure is not its result
+//   figure-pile       more figures in one line than anybody can hold by ear
 //   untraced          a figure that is not in the brief or the sums
 //   assumption-hidden a figure built on an assumption, with no small print when it is first used
 //   stock             a stock phrase, an explained joke or a stated moral
@@ -49,7 +50,7 @@ const CLOCK_SLACK = 1.05;
 /** The breath between two spoken beats, when neither holds its picture. */
 export const BEAT_GAP = 0.25;
 // Slips a rewrite of a line can cause and fix. They do not count against a script as a weak story does.
-export const SMALL_FAULTS = new Set(["too-long", "sums", "untraced", "assumption-hidden", "thread-lost", "shape", "truth-unsaid", "sentence-length"]);
+export const SMALL_FAULTS = new Set(["too-long", "figure-pile", "sums", "untraced", "assumption-hidden", "thread-lost", "shape", "truth-unsaid", "sentence-length"]);
 const PICTURE_WORDS = 8;
 const SAME_PICTURE = 0.6;
 const SHOWS_WHAT_IT_SAYS = 0.5;
@@ -223,6 +224,8 @@ export function checkVariation({ script, slot, plan, brief = "" }) {
 
   // Taught at, or explained.
   for (const beat of beats) {
+    const figures = numberClaims(String(beat.say ?? "")).filter((claim) => (!claim.trivial || /dollar|per ?cent|pound|euro/i.test(claim.text)) && !/^\s*(?:days?|weeks?|months?|years?) ago\b/i.test(beat.say.slice(claim.end)));
+    if (figures.length > 3) error("figure-pile", `${figures.length} figures in one line (${figures.map((claim) => claim.text).join(", ")}): nobody can hold them by ear.`, "Keep the two that matter in the voice. Put the rest in the picture or the small print, or give one a beat of its own.", beat.beat);
     const lecture = LECTURE.exec(String(beat.say ?? ""));
     if (lecture) (slot.tone === "plain" ? warn : error)("lecture", `"${lecture[0]}" teaches at the viewer.`, "Let it happen to someone in the scene.", beat.beat);
     const stock = STOCK.exec(`${beat.say ?? ""}`);
@@ -287,6 +290,18 @@ const PARTS = [[/\btwo[- ]thirds?\b/i, 2 / 3], [/\bthree[- ]quarters?\b/i, 0.75]
 /** Whether the words say this figure: true, false, or null when they hold no figure to compare. Other figures in the same words are left to their own sums. */
 function saysFigure(said, value) {
   const v = Math.abs(value);
+  // "A fifteenth of a second", "one ten-millionth".
+  const small = SMALL_PART.exec(said);
+  if (small) return Math.abs(v - 1 / (TENS[small[1]?.toLowerCase()] ?? 1) / ORDINALS[small[2].toLowerCase()]) <= v * 0.12;
+  // A sum worked in millions gives 78.9 for "seventy-nine million".
+  const scale = Object.entries(SCALES).find(([word]) => new RegExp(`\\b${word}\\b`, "i").test(said))?.[1];
+  return (scale && v > 0 && v < 1000 ? saysPlainly(said, v * scale) : null) || saysPlainly(said, v);
+}
+const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15 };
+const TENS = { ten: 10, hundred: 100 };
+const ORDINALS = { fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, twelfth: 12, fifteenth: 15, twentieth: 20, thirtieth: 30, fortieth: 40, fiftieth: 50, hundredth: 100, thousandth: 1e3, millionth: 1e6, billionth: 1e9 };
+const SMALL_PART = new RegExp(`\\b(?:an?|one) (?:(ten|hundred)[- ])?(${Object.keys(ORDINALS).join("|")})\\b(?= of\\b|$)`, "i");
+function saysPlainly(said, v) {
   // "Four and a half million" and "three and a half years" are one figure each.
   const half = /\b([a-z]+|\d+) and a half( thousand| million| billion)?\b/i.exec(said);
   if (half) {
@@ -305,11 +320,14 @@ function saysFigure(said, value) {
     // A round figure within 3% needs no "about": two hundred for 205.71.
     if (Math.abs(v - claim.value) <= v * 0.03 && /^[1-9]0+$/.test(String(claim.value))) return true;
     if (claim.trivial) return Math.abs(v - claim.value) <= 0.5 || (v <= 1 && Math.abs(v * 100 - claim.value) <= 0.5);
-    return !checkScript({ narration: `${claim.hedge === "about" ? "about " : ""}${claim.text}`, brief: figureForms(value), format: "story" }).errors.some((item) => item.id === "fact-trace");
+    return !checkScript({ narration: `${claim.hedge === "about" ? "about " : ""}${claim.text}`, brief: figureForms(v), format: "story" }).errors.some((item) => item.id === "fact-trace");
   });
 }
 function mentionsValue(text, input) {
   const v = Math.abs(Number(input.value));
+  // "28 million" is 28,000,000, and a "70-tonne jet" 70,000 kg.
+  const scaled = [["thousand|tonnes?|k(?:ms?|ilomet(?:re|er)s?)", 1e3], ["million|m", 1e6], ["billion|bn", 1e9], ["trillion", 1e12]].filter(([, size]) => v >= size);
+  if (scaled.some(([words, size]) => new RegExp(`(?<![\\d.])${String(round2(v / size)).replace(".", "\\.")}[ -]?(?:${words})\\b`, "i").test(String(text).replace(/,/g, "")))) return true;
   const forms = [v, round2(v * 100)].map(String);
   return forms.some((form) => new RegExp(`(?<![\\d.])${form.replace(".", "\\.")}(?![\\d])`).test(String(text).replace(/,/g, "")));
 }

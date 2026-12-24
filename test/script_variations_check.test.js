@@ -43,6 +43,7 @@ test("each fault is named for what it is", () => {
     lecture: (s) => { s.beats[1].say = "Here's how it works. It goes back in."; },
     stock: (s) => { s.beats[3].say = "Plot twist, everybody else has left."; },
     sums: (s) => { s.sums = { inputs: [{ name: "a", value: 2, from: "story", note: "" }], steps: [{ name: "b", sum: "a * 3", said: "Nine ducks" }] }; s.beats[3].say = "Nine ducks have left."; },
+    "figure-pile": (s) => { s.beats[3].say = "One pays $10, two pay $20, three pay $30 and four pay $40."; },
     untraced: (s) => { s.beats[3].say = "It has cost her $4,000. Even the ducks have left."; }
   };
   for (const [id, change] of Object.entries(cases)) assert.ok(ids(checkStory(change)).includes(id), `${id}: ${ids(checkStory(change))}`);
@@ -68,6 +69,13 @@ test("figures come from the sums, are rounded the way people say them, and show 
   assert.ok(ids(withSum("nearly nine hundred dollars", "The tent has cost her nearly nine hundred dollars.")).includes("sums"));
   const hidden = withSum("about $1,150", "The tent has cost her about $1,150.", "");
   assert.deepEqual(ids(hidden), ["assumption-hidden"]);
+  // An assumption in millions or tonnes is on screen however the small print writes it.
+  const people = (print) => checkStory((script) => {
+    script.sums = { inputs: [{ name: "tents", value: 56_000_000, from: "story", note: "tents" }, { name: "people", value: 28_000_000, from: "assumption", note: "people in the country" }], steps: [{ name: "each", sum: "tents / people", said: "two" }] };
+    script.beats[3].say = "That is two tents for everybody in the country."; script.beats[3].small_print = print;
+  });
+  assert.ok(ids(people("")).includes("assumption-hidden"));
+  for (const print of ["About 28 million people", "28,000,000 people"]) assert.ok(!ids(people(print)).includes("assumption-hidden"), print);
   assert.match(hidden.errors[0].fix, /"worse" beat's small print, with its figure \(0\.05 or 0\.05% or 5%\)|5%/);
   const half = checkStory((script) => {
     script.sums = { inputs: [{ name: "years", value: 3.52, from: "known", note: "years" }], steps: [{ name: "same", sum: "years * 1", said: "three and a half years" }] };
@@ -75,6 +83,15 @@ test("figures come from the sums, are rounded the way people say them, and show 
     script.sums.steps[0].said = "three and a half years";
   });
   assert.ok(!ids(half).includes("sums"));
+  const part = (said, value) => checkStory((script) => {
+    script.sums = { inputs: [{ name: "v", value, from: "known", note: "v" }], steps: [{ name: "same", sum: "v * 1", said }] };
+    script.beats[3].say = `It was late by ${said}.`;
+  });
+  assert.ok(!part("a ten-millionth of a second", 1e-7).errors.length && !part("a ten-millionth of a second", 1e-7).warnings.some((item) => item.id === "sums"));
+  assert.ok(ids(part("a thousandth of a second", 0.01)).includes("sums"));
+  // A sum worked in millions.
+  assert.ok(!ids(part("nearly seventy-nine million years", 78.9)).includes("sums"));
+  assert.ok(ids(part("nearly ninety million years", 78.9)).includes("sums"));
 });
 
 test("scripts in a set, and recent ones, may not share people, a running thing or a scene", () => {
