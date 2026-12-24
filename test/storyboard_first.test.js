@@ -24,7 +24,7 @@ test("the reference's worked storyboard plans with the commands it names, and re
   assert.ok(seed, "the worked storyboard must name its generated style seed");
   const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-storyboard-first-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const project = path.join(dir, ".launchclip", "agent-compound-interest");
+  const project = path.join(dir, ".launchclip", "agent-last-kernels");
   await mkdir(project, { recursive: true });
   const quiet = { write() {} };
   const cli = (...argv) => runCli(argv, { stdout: quiet, stderr: quiet, productionAdapters: { finish: animaticAdapters() } });

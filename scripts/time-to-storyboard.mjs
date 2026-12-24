@@ -21,9 +21,10 @@ import { readTimings } from "../src/timings.js";
 const { values } = parseArgs({ options: { budget: { type: "string", default: "60" }, keep: { type: "boolean", default: false } } });
 const budget = Number(values.budget);
 const reference = await readFile(new URL("../skills-src/references/storyboard-first.md", import.meta.url), "utf8");
-const story = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(reference)[1]);
+// The reference has a sequence example before the storyboard.
+const story = Array.from(reference.matchAll(/```json\n([\s\S]*?)\n```/g), ([, json]) => JSON.parse(json)).find((example) => example.schema === "launchclip.story.v1");
 const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-time-to-storyboard-"));
-const project = path.join(dir, ".launchclip", "agent-compound-interest");
+const project = path.join(dir, ".launchclip", "agent-last-kernels");
 await mkdir(project, { recursive: true });
 
 const quiet = { write() {} };

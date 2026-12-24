@@ -15,8 +15,8 @@ machine time; a render costs minutes. Show the plan first.
 
 ## The steps and their time
 
-Measured on an Apple-silicon Mac for "a 30-second faceless video about how
-compound interest works" (motion-graphics, Kokoro voice, synth bed):
+Measured on an Apple-silicon Mac for a 30-second faceless explainer
+(motion-graphics, Kokoro voice, synth bed), after the script was picked:
 
 | Step | Command | Time |
 |---|---|---|
@@ -33,25 +33,37 @@ Storyboard in 1m 24s from the prompt in that run. `launchclip timings
 ## The script stop
 
 You gather evidence well. You are weak at two things, so the person does them:
-writing lines that hold a stranger, and seeing why a video worked. Before the
-voice, send one short message and end your turn:
+choosing the idea a stranger would stop for, and seeing why a video worked. So
+before the voice, give them whole scripts to choose from, not one script with
+three opening lines. No model key is needed: you write them.
 
-- the reference's link, to watch, with its `evidence` (measured) and your
-  `guesses` (marked as guesses)
-- three openings that differ in kind, not wording; one plain
-- the whole script, with the lines you are least sure of marked
+1. `launchclip script variations "<topic>" --out <project>` deals six kinds of
+   script for this topic. Follow `scripts/WRITE.md`: pitch all six, write the
+   best three.
+2. `launchclip script variations check <project>` holds them to the rules and
+   works out the sums. Rewrite what it sends back.
+3. Give `scripts/READER.md`, and nothing else, to a sub-agent that has not seen
+   you write. Save its answer and check again.
+4. Send the person the scripts in `scripts/SCRIPTS.md`, the one-line idea of
+   each first, the facts to look up, and your pick with one reason. With a
+   reference, add its link, its `evidence` (measured) and your `guesses`
+   (marked as guesses). One question: "Which one, and what would you say
+   differently?" End your turn.
+5. `launchclip script variations pick <project> <letter>` keeps their choice.
+   Build the storyboard from its pictures.
 
-Then one question: "Which opening, and what would you say differently? Or say
-go." Never ask for more than that. Use their words as they wrote them, then
-run `launchclip timings <project> --mark start` again, so the clock leaves out
+[script-variations.md](script-variations.md) has the kinds, the tones and the
+rules. Use their words as they wrote them, then run
+`launchclip timings <project> --mark start` again, so the clock leaves out
 their reading.
 
-Add a line to `niches/TASTE.md` for each thing they changed: the old line, the
-new one, and their reason if they gave one. `reference auto` gives it back as
-`taste`: write that way the first time. No reference yet? Send the openings and
-script anyway.
+Add a line to `niches/TASTE.md` for each thing they changed or turned down: the
+old line, the new one, and their reason if they gave one. `reference auto` gives
+it back as `taste`: write that way the first time.
 
-**Skip the stop** when they said "just make it" or there is no one to answer.
+**One script, not three**, when they gave you theirs, or asked for a lesson, a
+plain demo or long form. **Skip the stop** when they said "just make it" or
+there is no one to answer: make the one the reader put first.
 
 ## Picking fast
 
@@ -77,45 +89,61 @@ script anyway.
 
 ## A worked storyboard
 
-This illustration uses a fixed hypothetical rate. Carry the same balance
-through the calculation. Keep the final curve in view while the viewer checks
-the result. Retime to the measured take. One possible section in the map:
+"Why the last few popcorn kernels never pop", from a picked script. Look at what
+it does before you look at the JSON:
+
+- **The first line is a small true thing nobody told you**, about something
+  the viewer does. It is not "Imagine…", a definition or a question.
+- **Somebody is living it.** Grandad waits at the stove in the first picture and
+  is still waiting in the last. He gets one line, and it is the joke.
+- **The mechanism is a character with a job.** The drop of water is sealed in,
+  pushes, and either bursts out or strolls off. No diagram, no chart.
+- **It ends on what somebody would repeat**, and on what to do tonight.
+
+A chart, an equation and a curve that draws itself can all be correct and still
+be a lecture. Use them when the number is the news.
+
+One possible section in the map:
 
 ```json
 {
-  "subject": "the same initial deposit",
-  "place": "one ledger, unchanged scale and ink colours",
-  "entry": "the starting balance",
-  "change": "interest joins the principal each year",
-  "exit": "the curve reaches the final balance",
+  "subject": "the drop of water",
+  "place": "inside one kernel, bare stage, same scale both times",
+  "entry": "sealed in, worried",
+  "change": "a crack in the shell lets it out",
+  "exit": "it waves and leaves; nothing pops",
   "camera": "hold",
-  "edit": "Keep the curve visible while the viewer compares the years",
-  "type": "small year labels and one prominent balance",
-  "sound": "a soft tick at each marked year, then leave the ending quiet",
+  "edit": "cut back to the stove once it has gone",
+  "type": "captions only",
+  "sound": "pressure building, then a small hiss and quiet",
   "mix": { "space": "dry", "focus": "voice" }
 }
 ```
 
 Put that object under `sections[i].sequence` beside its timed lines. For the
 complete storyboard below, generate its named style with
-`launchclip style generate --project <project> --seed a220c59f`.
+`launchclip style generate --project <project> --seed a220c59f`, and retime it
+to the measured take.
 
 ```json
 {
   "schema": "launchclip.story.v1",
-  "title": "Why your money snowballs",
+  "title": "Why the last few kernels never pop",
   "lane": "voiceover-motion",
-  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 28.6, "platform": "youtube-shorts" },
+  "format": { "width": 1080, "height": 1920, "fps": 30, "duration": 33, "platform": "youtube-shorts" },
   "style": "seed-a220c59f",
   "camera": { "mode": "cuts" },
   "motion": { "feel": false },
-  "audio": { "narration": { "text": "Imagine a thousand dollars invested at eight percent annually for thirty years. Not because you added more. Because the interest earns interest. Year one, a thousand earns eighty. That eighty joins the pile, so year two earns a little more. At eight percent, money doubles about every nine years: two thousand, four thousand, eight thousand. The original thousand becomes about ten thousand and sixty-three dollars without another deposit.", "speed": 1.1 } },
+  "cast": { "style": "flat", "characters": [{ "id": "percy", "position": "center" }, { "id": "drip", "position": "center" }] },
+  "world": { "kind": "kitchen", "time": "dusk" },
+  "audio": { "narration": { "text": "The last few popcorn kernels aren't slow. Most of them have a leak. A good kernel is sealed, with a drop of water inside. Heat it up, and that's steam with nowhere to go, so it blows. But put one tiny crack in the shell, and the steam just wanders off. No pressure, no pop. So one more minute only burns the good popcorn. When the pops are two seconds apart, stop. Grandad's giving it one more minute.", "speed": 1.1 } },
   "scenes": [
-    { "id": "s1", "module": "count-up", "start": 0, "end": "word:Not", "params": { "value": 10063, "from": 1000, "prefix": "$", "label": "$1,000 at 8% for 30 years", "countAt": 0.02, "countDuration": 1.6, "hit": "both" } },
-    { "id": "s2", "module": "equation-lockup", "start": "word:Not", "end": "word:Year", "params": { "equation": "$1,000 × 1.08^years", "name": "Compound interest", "note": "the interest earns interest", "highlight": "1.08^years", "highlightAt": 2.0, "at": 0.3 } },
-    { "id": "s3", "module": "coin-stack", "start": "word:Year", "end": "word:At#2", "params": { "title": "The $80 joins the pile", "stacks": [{ "label": "Start", "value": 1000 }, { "label": "Year 1", "value": 1080 }, { "label": "Year 2", "value": 1166.4 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 }, "highlight": 2 } },
-    { "id": "s4", "module": "bar-chart", "start": "word:At#2", "end": "word:The#3", "params": { "title": "Doubles about every 9 years", "data": [{ "label": "Yr 0", "value": 1000 }, { "label": "Yr 9", "value": 2000 }, { "label": "Yr 18", "value": 4000 }, { "label": "Yr 27", "value": 8000 }], "format": { "style": "currency", "currency": "USD", "decimals": 0 } } },
-    { "id": "s5", "module": "function-chart", "start": "word:The#3", "end": 28.6, "params": { "fn": "1000 * 1.08^t", "x": { "min": 0, "max": 30, "unit": "yr" }, "y": { "min": 0, "max": 11000 }, "draw": { "at": 0.4 }, "gap_bars": [{ "x": 10, "label": "$2,159", "at": 1.0 }, { "x": 20, "label": "$4,661", "at": 1.4 }, { "x": 30, "label": "$10,063", "at": 1.8 }] } }
+    { "id": "listening", "module": "cast-scene", "start": 0, "end": "word:A", "params": { "set": "kitchen-counter", "shot": "medium", "props": [{ "id": "pot", "at": "right" }], "cast": [{ "id": "percy", "pose": "lean-in", "expression": "focused", "cues": [{ "at": "word:leak.", "pose": "think", "expression": "confused" }] }] } },
+    { "id": "sealed", "module": "cast-scene", "start": "word:A", "end": "word:But", "params": { "set": "standing", "shot": "medium", "world": { "kind": "void-stage" }, "cast": [{ "id": "drip", "pose": "stand", "expression": "worried", "cues": [{ "at": "word:Heat", "expression": "angry", "squash": { "amount": -0.3 } }, { "at": "word:blows.", "pose": "cheer", "expression": "delighted" }] }] } },
+    { "id": "leak", "module": "cast-scene", "start": "word:But", "end": "word:So#2", "params": { "set": "standing", "shot": "wide", "world": { "kind": "void-stage" }, "cast": [{ "id": "drip", "pose": "stand", "expression": "smirk", "cues": [{ "at": "word:wanders", "pose": "wave", "expression": "happy" }] }] } },
+    { "id": "burnt", "module": "illustration", "start": "word:So#2", "end": "word:When", "params": { "subject": { "object": "pot" }, "change": "cause", "force": "heat", "plate": "metal", "text": "Only the good ones burn", "at": 1.2 } },
+    { "id": "two-seconds", "module": "illustration", "start": "word:When", "end": "word:Grandad's", "params": { "subject": { "object": "clock" }, "change": "measure", "value": 4, "reading": "2", "unit": "seconds", "plate": "paper", "text": "Between pops", "at": 1.0 } },
+    { "id": "one-more", "module": "cast-scene", "start": "word:Grandad's", "end": 33, "params": { "set": "kitchen-counter", "shot": "close", "props": [{ "id": "pot", "at": "right" }], "cast": [{ "id": "percy", "pose": "arms-crossed", "expression": "deadpan" }] } }
   ]
 }
 ```
@@ -124,8 +152,8 @@ complete storyboard below, generate its named style with
 
 - **No `style`**: validate fails with "brand must be an object with colors and
   fonts". Generate one (above) and name it.
-- **A repeated word**: `word:At` is the first "at" in the narration, wherever
-  it is. Count, and write `word:At#2`; a scene that starts before it ends
+- **A repeated word**: `word:So` is the first "so" in the narration, wherever
+  it is. Count, and write `word:So#2`; a scene that starts before it ends
   fails as "start must be before end" and overlaps its neighbours.
 - **A highlight before its term lands** (equation-lockup `highlightAt`):
   move it later.
@@ -164,7 +192,7 @@ render, a repair re-renders only the scene it touches:
   `--separate` to get a studio of your own: the person keeps one tab.
 - The link: `<studio address>shoot?b=<project path relative to the folder,
   URL-encoded>&view=storyboard&v=video`, for example
-  `…/shoot?b=.launchclip%2Fagent-compound-interest&view=storyboard&v=video`
+  `…/shoot?b=.launchclip%2Fagent-last-kernels&view=storyboard&v=video`
   (`…/review?p=<project>` lands there too while nothing is rendered). It is
   the Storyboard page every video uses: a card a scene, each playing in
   place, a note on any card, and **Approve → render** at the top, which
