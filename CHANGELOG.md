@@ -9,6 +9,16 @@
   and the whole video came out too quiet. The delivery encode now names the
   `twoloop` coder.
 
+### A plan is repaired, and looked at, before anyone sees it
+
+- **`--plan-repairs N`** (default 1, up to 3): with `--stop-after storyboard`,
+  a planned story whose checks fail goes back to the planner with what failed,
+  and the better of the two plans is kept. A run that renders keeps
+  `--critic-repairs`. `--plan-repairs 0` is the old behaviour.
+- **`--plan-review`** (off by default) also draws a still of every scene and
+  has the model look at them, so problems no check measures are repaired too.
+  Needs a browser and a model that takes images.
+
 ### A road of light: the neon stage and the path in `hardware-world`
 
 - **`stage: "neon"`** makes the 3D world near-black whatever the brand: black
