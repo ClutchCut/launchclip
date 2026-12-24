@@ -132,6 +132,13 @@
   with word timings from the provider's alignment; the persona template now
   uses it.
 
+### Empty and top-heavy frames get a second look
+
+- With `--plan-review`, the reviewer is told where the layout check measured an
+  empty lower half or a top-heavy frame, and says whether it looks empty or
+  calm. Before, both were warnings nothing acted on. A repair round gets the
+  same notes. Neither costs a round on its own.
+
 ### Learned styles: the groundwork
 
 - **Measures read frames correctly.** One shared reader decodes with the
