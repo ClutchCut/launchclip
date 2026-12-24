@@ -44,7 +44,7 @@ const INSTRUCTIONS = `You are a fresh-context art director looking at a short vi
 
 Judge what the stills show, as a viewer on a phone would:
 - hook: the first image gives no reason to stay. It is blank, a bare title, or does not show the subject or the promise.
-- legibility: text too small, too low in contrast, clipped, or covered by something else.
+- legibility: text too small, too low in contrast, clipped, or covered by something else. The phone shows the whole frame about 7 cm wide, so check labels, units, axis text and notes, not only the headline.
 - composition: elements that overlap or crowd each other, no clear focal point, or everything pushed into one part of the frame.
 - sparseness: most of the frame is empty and nothing in it earns the space.
 - sameness: several scenes in a row share one layout and backdrop, so the video looks like one slide.
@@ -87,7 +87,7 @@ export function reviewProblems(review) {
  * still(story, seconds, outFile, {dir}) renders one frame (src/make/candidates.js rendererStill).
  * → {status: "written", findings, summary, stills, dropped, cost}, also written to qa/plan-review.json.
  */
-export async function reviewPlan({ project, story, still, client, model = null, provider = null, prompt = "", limiter = (job) => job() }) {
+export async function reviewPlan({ project, story, still, client, model = null, provider = null, prompt = "", notes = [], limiter = (job) => job() }) {
   const dir = path.join(project, PLAN_REVIEW_DIR);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -101,6 +101,7 @@ export async function reviewPlan({ project, story, still, client, model = null, 
   const bytes = await Promise.all(stills.map((entry) => readFile(path.join(project, entry.file))));
   const lines = [`The video: ${String(prompt).replace(/\s+/g, " ").trim().slice(0, 1500)}`, "", "The stills, in order:"];
   for (const [index, entry] of stills.entries()) lines.push(`  Image ${index + 1}: scene ${entry.scene} (${entry.module ?? "scene"}) at ${entry.at} s${entry.first ? ", the viewer's first look" : ""}`);
+  if (notes.length) lines.push("", "The layout check measured this. Look at the stills there: when the frame does look empty or top-heavy, report the scene; when the space is calm on purpose, leave it:", ...notes.map((note) => `  ${note}`));
   const result = await client.runStructured({
     instructions: INSTRUCTIONS, input: `${lines.join("\n")}\n`, schema: SCHEMA, schemaName: "launchclip_make_plan_review", maxOutputTokens: 4000,
     images: bytes.map((data) => ({ url: `data:image/png;base64,${data.toString("base64")}`, detail: "high" }))

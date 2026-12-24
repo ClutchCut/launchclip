@@ -43,6 +43,24 @@ export function criticImproved(before, after) {
   return after.blocking + after.major < before.blocking + before.major;
 }
 
+// Checks a new storyboard cannot fix: the sound, the evidence, the files the user gave, and the critic itself.
+const NOT_THE_PLANNERS = new Set(["critic", "loudness", "audio", "voice_margin", "temporal_evidence", "frame_faults", "placeholders", "base_edit_qa", "research"]);
+
+/** The failed gates of a render that the planner can act on: a gate that broke (an error and nothing found) says nothing about the story. */
+export function repairableChecks(gates) {
+  return Object.entries(gates ?? {}).filter(([name, gate]) => gate?.status === "failed" && !NOT_THE_PLANNERS.has(name) && ((gate.findings?.length ?? 0) > 0 || (Array.isArray(gate.errors) && gate.errors.length > 0))).map(([name]) => name);
+}
+
+/**
+ * Whether a round's cut is the one to keep: the critic likes it better, or
+ * likes it as well while fewer of the planner's checks fail.
+ */
+export function cutImproved(before, after, failedBefore = [], failedAfter = []) {
+  if (criticImproved(before, after)) return true;
+  if (!after?.verdict || after.verdict === "recapture" || (before.verdict === "ship" && after.verdict !== "ship")) return false;
+  return after.blocking + after.major <= before.blocking + before.major && failedAfter.length < failedBefore.length;
+}
+
 /** The base-track scene playing at `seconds` in a resolved story, else the overlay scene there. */
 export function sceneAt(scenes, seconds) {
   const at = Number(seconds);

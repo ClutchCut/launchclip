@@ -84,6 +84,7 @@ Useful flags:
 | `--model-concurrency <n>` | `4` | How many model calls may be in flight at once (1–32), or set `LAUNCHCLIP_MODEL_CONCURRENCY`. `1` sends one call at a time. The video is the same at any value. See [What runs at the same time](#what-runs-at-the-same-time). |
 | `--speed` | `standard` | `draft` makes a fast draft: a planned, playable video in about the time it takes to write and voice the script, with nothing rendered. See [A fast draft](#a-fast-draft-with---speed-draft). |
 | `--script-model <provider:model[@effort]>` | the run's model | The model that writes the script (the concepts, the judge, the story, the script and its repairs), or set `LAUNCHCLIP_SCRIPT_MODEL`. Every other stage keeps `--model`, so a fast writer can be paired with the model that plans the storyboard. `MAKE.json` names it under `script_model`. |
+| `--critic-model <provider:model[@effort]>` | the run's model | The model that reviews the finished frames and, with `--plan-review`, the plan, or set `LAUNCHCLIP_CRITIC_MODEL`. A different model from the planner's is less forgiving of its plan. It must take images. `MAKE.json` names it under `critic_model`. |
 | `LAUNCHCLIP_OPENROUTER_PRIORITY_MODELS` (environment only) | none | OpenRouter model ids, comma-separated, whose calls ask the host for its priority tier (for example `google/gemini-4-carbon`). The tier costs more per token and rarely queues, so a call that sometimes waits a minute or more to start answers in seconds. Models not listed are sent as before, and a listed model falls back to a standard host when the priority one cannot take the call. |
 | `--draft-model <provider:model[@effort]>` | the run's model at `low` reasoning | The model a draft's calls use, or set `LAUNCHCLIP_DRAFT_MODEL`. |
 | `--refine` | off | Continue a draft project to the full-quality plan, keeping its script and its voice. |
@@ -95,7 +96,7 @@ Useful flags:
 | `--comp` | none | The comp to keep, 1 to 3, on the run after `--comps` stopped. The comps are reused, not designed again. |
 | `--concepts` | `on` | `off` skips the five concepts and the story, and writes the script from the brief in one pass. |
 | `--no-critic` | critic on when the model takes images | Skip the automatic visual review. OpenAI, Anthropic and OpenRouter models take images; a local Ollama model does not. |
-| `--critic-repairs <n>` | `3` | Rounds of repair the critic may ask for (0–3; `0` ships its verdict as is). |
+| `--critic-repairs <n>` | `3` | Rounds of repair for the critic's findings and the failed checks a new storyboard can fix (0–3; `0` ships its verdict as is). A cut the critic ships with a failed check gets one round. |
 | `--plan-repairs <n>` | `1` | Rounds of repair for a planned story whose own checks fail, before it is shown (0–3; with `--stop-after storyboard` only). |
 | `--plan-review` | off | Look at a planned story before it is shown (with `--stop-after storyboard`): a second opening is compared, a still of every scene goes to the model, and what a viewer would notice is repaired with the failed checks. Needs a browser and a model that takes images. |
 | `--allow-needs-repair` | off | Exit 0 even when the video is `needs-repair` (see [Exit codes](#exit-codes)). |
@@ -169,11 +170,15 @@ Useful flags:
    mastering to −14 LUFS, and quality gates.
 7. **Reviews the frames** with the model when it can see images (OpenAI,
    Anthropic or an OpenRouter route; a local Ollama model needs `--critic`), and
-   writes `qa/critic.json`. When the critic asks for a repair, its findings go
-   back to the planner (`--critic-repairs`, up to three rounds by default): the scenes
+   writes `qa/critic.json`. Beside the contact sheets it sees motion strips:
+   eight moments of the opening two seconds and of up to three transitions
+   (`qa/motion-strips/`). When the critic asks for a repair, its findings go
+   back to the planner with what the failed checks said (`--critic-repairs`, up to
+   three rounds by default; one when only checks failed): the scenes
    it named are fixed and rendered again, or the plan is redone when the
    critic asks for a replan or the hook is the problem. The critic then looks
-   again. A round that doesn't lower the blocking and major findings is
+   again. A round that doesn't lower the blocking and major findings, or
+   the number of failed checks, is
    undone and the rounds stop, so make never ships a worse cut than the one it
    had. In a long video, a round re-directs the chunks that hold the scenes
    the critic named. Each round is in `MAKE.json` `critic_repairs`. A video
@@ -222,7 +227,9 @@ and has the model look at them the way the critic looks at a render: whether
 the first frame gives a reason to stay, what is unreadable, crowded, empty or
 the same as the scene before. Findings a viewer would notice join the failed
 checks in the repair rounds, and the repaired plan is looked at again. The
-candidates stage runs too, so a second opening is compared. It adds two or
+candidates stage runs too, so a second opening is compared. The layout
+check's warnings about an empty lower half or a top-heavy frame go to it too, so
+it can say whether the space is calm or just empty. It adds two or
 three model calls and about a dozen stills to the plan, and no video render.
 The findings are in `MAKE.json` `plan.review` and `qa/plan-review.json`. Use it
 when the plan will be rendered later with `launchclip finish`, which runs no

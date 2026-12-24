@@ -76,6 +76,18 @@ test("the plan is looked at, what a viewer would notice is fixed, and the new pl
   assert.deepEqual(again.report.plan.review, report.plan.review);
 });
 
+test("what the layout check measured about the frame is given to the reviewer, and to a repair that happens anyway", async (t) => {
+  const layout = { status: "passed", errors: 0, findings: [{ rule: "lower-third-empty", severity: "warning", at: 0, ids: [], detail: "nothing but captions or decor below y 865 for 8s (0s–8s)" }, { rule: "hero-fill", severity: "warning", detail: "hero fills 100%" }] };
+  const { reviews, asked } = await run(t, (text) => (text === HEADLINE ? [] : [finding("s2")]), { gates: () => ({ layout }) });
+  assert.match(reviews[0].input, /The layout check measured this[\s\S]*nothing but captions or decor below y 865 for 8s/);
+  assert.doesNotMatch(reviews[0].input, /hero fills/);
+  assert.match(asked[0], /while you are there \(layout\): nothing but captions or decor below y 865/);
+  // The measurement alone is no reason to spend a round.
+  const calm = await run(t, () => [], { gates: () => ({ layout }) });
+  assert.equal(calm.asked.length, 0);
+  assert.equal(calm.report.plan_repairs, undefined);
+});
+
 test("a repair the review likes no better is undone, and the first plan's review stands", async (t) => {
   const { fixture, report, headline } = await run(t, (text) => (text === HEADLINE ? [finding("s2"), finding("s3")] : [finding("s2")]));
   assert.notEqual(await headline(), HEADLINE);

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runMake } from "../src/make/index.js";
-import { RETAKES_SCHEMA, changedScenes, criticImproved, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, failingShots, findingScenes, retakeProblems, retakeRound, retakeStep, retakesDocument, sceneAt, scopedRetake } from "../src/make/critic_repair.js";
+import { RETAKES_SCHEMA, changedScenes, criticImproved, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, cutImproved, failingShots, findingScenes, repairableChecks, retakeProblems, retakeRound, retakeStep, retakesDocument, sceneAt, scopedRetake } from "../src/make/critic_repair.js";
 import { MAKE_EXIT_CODES, MAKE_NEEDS_REPAIR_EXIT, makeExitCode, parseFlags, runCli } from "../src/cli.js";
 import { makeOptionsFromFlags } from "../src/make/options.js";
 import { PROMPT, assetsDir, fakeFinish, fakeInventory, fakeModel } from "./helpers/make_fakes.js";
@@ -21,7 +21,7 @@ function repairingModel() {
   const repairs = [];
   fake.model.client.runStructured = async (request) => {
     const result = await inner(request);
-    if (request.schemaName !== "launchclip_storyboard" || !/critic \(|A reviewer watched the last cut/.test(request.input)) return result;
+    if (request.schemaName !== "launchclip_storyboard" || !/critic \(|check \(|A reviewer watched the last cut/.test(request.input)) return result;
     repairs.push(request.input);
     const board = JSON.parse(result.value.storyboard_json);
     board.scenes[1].params.headline = HEADLINES[(repairs.length - 1) % HEADLINES.length];
@@ -30,7 +30,7 @@ function repairingModel() {
   return { ...fake, repairs };
 }
 
-async function make(t, { critic, criticRepairs } = {}) {
+async function make(t, { critic, criticRepairs, gates = null } = {}) {
   const assets = await assetsDir();
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-critic-repairs-"));
   t.after(() => Promise.all([rm(assets, { recursive: true, force: true }), rm(cwd, { recursive: true, force: true })]));
@@ -39,7 +39,10 @@ async function make(t, { critic, criticRepairs } = {}) {
   const criticCalls = [];
   const verdicts = [...critic];
   const criticAdapter = async (args) => { criticCalls.push(args); return verdicts.shift() ?? critiqueResult("ship"); };
-  const report = await runMake(PROMPT, { assets, voice: "test", music: "synth", candidates: "off", cwd, out: "video", ...(criticRepairs !== undefined ? { criticRepairs } : {}) }, { env: {}, client: fake.model, inventory: fakeInventory, finish: fakeFinish(finishCalls), critic: criticAdapter, notice() {} });
+  // gates: what each finish's checks say, on top of the fake's (which all pass).
+  const inner = fakeFinish(finishCalls);
+  const finish = async (...args) => { const result = await inner(...args); const own = gates?.[finishCalls.length - 1]; return own ? { ...result, gates: { ...result.gates, ...own } } : result; };
+  const report = await runMake(PROMPT, { assets, voice: "test", music: "synth", candidates: "off", cwd, out: "video", ...(criticRepairs !== undefined ? { criticRepairs } : {}) }, { env: {}, client: fake.model, inventory: fakeInventory, finish, critic: criticAdapter, notice() {} });
   const story = JSON.parse(await readFile(path.join(cwd, "video", "storyboard.json"), "utf8"));
   return { report, story, finishCalls, criticCalls, repairs: fake.repairs };
 }
@@ -71,6 +74,51 @@ test("three rounds by default: each round that helps is kept, and a cut that sti
   assert.equal(report.critic.verdict, "repair");
   assert.equal(report.gates.critic.status, "failed");
   assert.equal(report.status, "needs-repair");
+});
+
+const longHold = { holds: { status: "failed", errors: 1, findings: [{ rule: "long-hold", severity: "error", at: 4, ids: ["s2"], detail: "the card holds too long" }] } };
+
+test("a failed check gets a round even when the critic ships the cut", async (t) => {
+  const { report, repairs, finishCalls, criticCalls, story } = await make(t, { critic: [critiqueResult("ship"), critiqueResult("ship")], gates: [longHold] });
+  assert.equal(finishCalls.length, 2);
+  assert.match(repairs[0], /check \(holds\): the card holds too long \(at 4 s\) \[s2\]/);
+  assert.equal(story.scenes[1].params.headline, "Every payout, matched");
+  assert.equal(criticCalls[1].prior, undefined, "with no findings to score, the critic judges the new cut afresh");
+  assert.deepEqual(report.critic_repairs.map(({ kept, checks_before, checks_after }) => [kept, checks_before, checks_after]), [[true, ["holds"], []]]);
+  assert.equal(report.gates.holds, undefined);
+  assert.ok(["ready", "ready-for-review"].includes(report.status), report.status);
+});
+
+test("a round for the checks alone is one round, and is undone when the critic no longer ships or nothing passes", async (t) => {
+  const still = await make(t, { critic: [critiqueResult("ship"), critiqueResult("ship")], gates: [longHold, longHold, longHold] });
+  assert.equal(still.finishCalls.length, 2);
+  assert.equal(still.report.critic_repairs[0].kept, false);
+  assert.match(still.report.warnings.join("\n"), /critic repair 1: undone.*failed checks 1 → 1/);
+  assert.equal(still.report.status, "needs-repair");
+  const worse = await make(t, { critic: [critiqueResult("ship"), critiqueResult("repair", [finding("major")])], gates: [longHold] });
+  assert.equal(worse.report.critic_repairs[0].kept, false);
+  assert.equal(worse.report.critic.verdict, "ship");
+  assert.equal(worse.report.gates.holds.status, "failed");
+  // Two checks, one fixed: kept, and the other is not paid for again.
+  const half = await make(t, { critic: [critiqueResult("ship"), critiqueResult("ship")], gates: [{ ...longHold, pace: longHold.holds }, longHold, {}] });
+  assert.deepEqual([half.finishCalls.length, half.report.critic_repairs[0].kept], [2, true]);
+});
+
+test("failed checks go back with the critic's findings; the ones no storyboard can fix do not", async (t) => {
+  const { repairs, report } = await make(t, { critic: [critiqueResult("repair", [finding("major")]), critiqueResult("ship")], gates: [{ ...longHold, loudness: { status: "failed", findings: ["too quiet"] }, motion: { status: "failed", error: "ffmpeg broke" } }] });
+  assert.match(repairs[0], /critic \(major typography\)[\s\S]*check \(holds\)/);
+  assert.doesNotMatch(repairs[0], /too quiet|ffmpeg broke/);
+  assert.deepEqual(report.critic_repairs[0].checks_before, ["holds"]);
+  assert.deepEqual(repairableChecks({ pace: { status: "passed", findings: ["x"] }, layout: { status: "failed", errors: ["x"] }, audio: { status: "failed", findings: ["x"] } }), ["layout"]);
+});
+
+test("cutImproved: the critic first, then the checks", () => {
+  const score = (verdict, major = 0) => ({ verdict, blocking: 0, major });
+  assert.equal(cutImproved(score("repair", 2), score("repair", 1), [], ["holds"]), true, "as before: the critic's word stands");
+  assert.equal(cutImproved(score("repair", 2), score("repair", 2), ["holds"], []), true);
+  assert.equal(cutImproved(score("repair", 2), score("repair", 3), ["holds"], []), false);
+  assert.equal(cutImproved(score("ship"), score("recapture"), ["holds"], []), false);
+  assert.equal(cutImproved(score("ship"), score("ship"), ["holds"], ["holds"]), false);
 });
 
 test("the CLI exits 2 for a needs-repair video, and 0 with --allow-needs-repair", async (t) => {
