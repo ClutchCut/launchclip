@@ -67,6 +67,7 @@ import { RESEARCH_PATHS } from "../research/schema.js";
 import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
+import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
 import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
@@ -2104,6 +2105,8 @@ export function finalizeStory(storyboard, ctx) {
   const look = ctx.editingStyle && !story.meta?.look ? lookNames(ctx.editingStyle, story, ctx.recentLooks) : null;
   // A draft that had to take one-line captions (planDraft) keeps them over the look's preset.
   if (ctx.draftCaptions) for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.preset !== "none" && overlay.style !== "none") overlay.preset = ctx.draftCaptions;
+  // Captions end their lines where a reader would pause, unless the plan or its lane says how they are cut.
+  for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.chunking === undefined && overlay.keep_phrase === undefined && !isCharacterStory(story)) overlay.chunking = "phrase";
   if (!story.camera?.mode && !ctx.editingStyle && ctx.loadedStyle?.pack?.camera?.mode) {
     story.camera = { ...story.camera, mode: ctx.loadedStyle.pack.camera.mode };
   }
