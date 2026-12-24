@@ -18,7 +18,8 @@
 - **`script variations pick`** keeps one, and **`make --script`** builds it, with
   its words and its pictures. `make --script-variations 3` does the whole thing.
 - `--tone funny|warm|tense|wonder|plain`. Funny is refused for illness, grief,
-  debt and violence. A product always gets one straight test of the product.
+  debt and violence. A product always gets one script that starts
+  from what the viewer is already cross about and shows the product settling it.
 - A short how or why topic is no longer always "question, common belief, why it
   fails, the better model". `make` leads with its strangest true fact, on one of
   the new fact-led skeletons. `--format explainer` keeps the old order.

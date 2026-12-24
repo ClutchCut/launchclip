@@ -32,12 +32,15 @@ test("a set differs in kind, the same seed deals the same hand, and another seed
   assert.notDeepEqual(dealt(planVariations({ ...options, seed: "two" })).map((slot) => slot.shape), dealt(plan).map((slot) => slot.shape));
 });
 
-test("a how or why topic is told through facts, with no plot, comic engine or dealt opening on top, and one story is pitched last", () => {
+test("a how or why topic is told through facts, with no plot, comic engine or dealt opening on top, and two stories are pitched last", () => {
   const plan = planVariations({ topic: "Why popcorn pops" });
   assert.equal(plan.slots[0].shape, "said-straight");
-  const facts = dealt(plan).slice(0, -1);
+  const facts = dealt(plan).slice(0, -2);
   assert.ok(facts.every((slot) => FACTUAL_SHAPE_IDS.includes(slot.shape)));
+  assert.equal(dealt(plan).at(-2).shape, 'own-doing');
   assert.ok(!FACTUAL_SHAPE_IDS.includes(dealt(plan).at(-1).shape));
+  assert.match(variationWriterText(plan, { spares: plan.spares }), /bring this subject on themselves/);
+  assert.doesNotMatch(variationWriterText(planVariations({ topic: "Moving house with a cat" })), /bring this subject on themselves/);
   assert.ok(facts.every((slot) => !slot.device && !slot.opening && !slot.ending && !slot.places.length));
   const rules = variationRuleLines(plan, facts).join("\n");
   assert.match(rules, /No plot\./);
@@ -56,10 +59,10 @@ test("a tone holds for the whole set; funny stories get a comic engine; the wron
   assert.throws(() => planVariations({ topic: "x", duration: 400 }), /10 to 90/);
 });
 
-test("a product gets one straight test of it, a sensitive topic is never funny, and a wrong reading can be overridden", () => {
+test("a product gets one script that starts from the grudge it settles, a sensitive topic is never funny, and a wrong reading can be overridden", () => {
   const product = planVariations({ topic: "Launch our app for invoice approvals" });
   assert.equal(product.kind, "product");
-  assert.equal(product.slots[0].shape, "doubter-test");
+  assert.equal(product.slots[0].shape, "getting-away");
   assert.match(variationWriterText(product, { spares: product.spares }), /Script a is always one of them/);
   const quiet = planVariations({ topic: "Living with dementia" });
   assert.equal(quiet.kind, "sensitive");

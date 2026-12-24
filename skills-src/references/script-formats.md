@@ -228,6 +228,15 @@ For observation, reversal and demonstration, the selected sequence takes priorit
 - **The one thing they had backwards** (~16%): The real rule arrives as an event, not a lesson.
 - **What they keep** (~12%): They change one thing. They stay proud of the wrong part.
 
+### `own-doing`: Their own doing: somebody set it going with one small, sure-of-itself choice, and it is still going
+
+- **The price so far** (~16%): Who it is, what they have to do by when, and the most absurd thing it has cost them already.
+- **How it began** (~22%): The small thing they promised, borrowed, skipped or put off, and why it sounded harmless. Then the subject by name and its own rule, in one plain line and nothing else in it.
+- **What goes next** (~18%): What it cost the first time, what it costs now and what goes tonight, short, each one a thing you could see carried out of the door. They still think it is manageable.
+- **Where it ends** (~15%): The one enormous true thing about the subject, in a single line, measured in something the viewer owns, earns or remembers. Never a share for every person in a country.
+- **Asking the wrong person** (~20%): They go to the one they were trying to impress, or to hide it from. The answer is the same rule again, said out loud by that person, calmly.
+- **Still going** (~9%): No words. One picture that shows who has won.
+
 ### `small-ask`: The small ask: each reasonable step makes the next one necessary
 
 - **The ask** (~14%): Someone wants one small thing. Say who for.
@@ -264,9 +273,18 @@ For observation, reversal and demonstration, the selected sequence takes priorit
 - **What it was** (~17%): Say or show what had stopped, and bring it back in one picture: the place of the first sign, now read differently.
 - **Nobody else noticed** (~11%): They are the only one who looks at it twice.
 
+### `getting-away`: Getting away with it: somebody is happily enjoying what the problem costs you, right now
+
+- **The grudge** (~16%): Somebody is enjoying what you did, or what the problem costs you, this minute. The viewer is on your side before the line ends.
+- **To be fair** (~17%): Your own part in it, as people admit it to a friend: the hard thing you do without blinking beside the easy one you put off ("You'll drive an hour to help them move, but you won't send one text about the forty dollars."). This is the line they send to somebody.
+- **What it does** (~27%): The product in real use, in the order it happens, on something from the scene. Only what the brief says it does, and what you still do yourself.
+- **What you are spared** (~17%): The part you would have hated, done without you.
+- **The terms** (~9%): The price and the limit the brief gives, hung on something in the scene and never read out like a tag. Leave it out when the brief gives none.
+- **Caught** (~14%): Back in the first picture, one thing changed: the person enjoying it finds out. The one action, when the brief asks for one, is part of this.
+
 ### `doubter-test`: The doubter: someone sure it will not work puts it to the test
 
-- **The doubt** (~15%): What they do not believe, and what they will do if they are wrong.
+- **The doubt** (~15%): A doubt the viewer already has about this kind of thing, and what they will do if they are wrong. Never a worry nobody had.
 - **Their rules** (~17%): They set the test, and make it harder than it needs to be.
 - **The test** (~30%): Real use, in order, uncut where it counts. Only what the brief says it can do.
 - **The bit it cannot do** (~12%): One honest limit from the brief, or the part they still have to do themselves. Leave it out when the brief gives none; never invent one.

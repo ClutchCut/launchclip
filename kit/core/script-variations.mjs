@@ -104,7 +104,7 @@ export const WORN_OUT = Object.freeze({
 
 const TONE_DEALS = Object.freeze({
   // One funny, then two others: a set the person can feel the range of.
-  general: Object.freeze([['funny'], ['tense', 'wonder', 'warm'], ['warm', 'wonder', 'tense'], ['funny'], ['wonder', 'tense', 'warm'], ['warm', 'tense', 'wonder']]),
+  general: Object.freeze([['funny'], ['tense', 'wonder', 'warm'], ['warm', 'wonder', 'tense'], ['funny'], ['tense', 'funny', 'warm'], ['warm', 'wonder', 'tense']]),
   product: Object.freeze([['plain'], ['funny'], ['tense', 'warm'], ['wonder', 'warm'], ['funny'], ['warm', 'tense']]),
   sensitive: Object.freeze([['warm'], ['plain'], ['warm'], ['plain'], ['warm']])
 });
@@ -150,7 +150,7 @@ export function planVariations(options = {}) {
     // A tone the set does not have yet comes before one it has, so the shape is chosen to carry it.
     const unused = offered.filter((id) => !slots.some((slot) => slot.tone === id));
     const wanted = unused.length ? unused : offered;
-    const shapes = shapesFor(kind.kind, wanted, { first: index === 0, last: index === total - 1, asksWhy: ASKS_WHY.test(topic) });
+    const shapes = shapesFor(kind.kind, wanted, { index, left: total - index - 1, asksWhy: ASKS_WHY.test(topic) });
     const shapeId = deal('shape', shapes);
     const shape = SCRIPT_SKELETONS[shapeId];
     const tones = wanted.filter((id) => (shape.tones ?? TONE_IDS).includes(id));
@@ -197,13 +197,14 @@ export function planVariations(options = {}) {
   };
 }
 
-function shapesFor(kind, tones, { first, last, asksWhy }) {
+function shapesFor(kind, tones, { index, left, asksWhy }) {
   if (kind === 'sensitive') return SENSITIVE_SHAPES;
-  // Someone who came to see a product gets one straight test of it in every set.
-  if (kind === 'product' && first) return ['doubter-test'];
+  // One script in a product's set starts from the grudge the viewer already has, and shows the product settling it.
+  if (kind === 'product' && index === 0) return ['getting-away'];
   // Whoever asks how or why came to find out: the fact leads, in a different shape each time, and the strangest one is told straight in every set.
-  // The last one pitched is still a story: most lose to a good fact, and the odd one beats them all.
-  if (kind === 'general' && asksWhy && !(last && !first)) return first ? ['said-straight'] : FACTUAL_SHAPE_IDS.filter((id) => STORY_SHAPES[id].tones.some((tone) => tones.includes(tone)));
+  // The last two pitched are stories. Most lose to a good fact, but when people bring the subject on themselves one beats them all.
+  if (kind === 'general' && asksWhy && left === 1 && index > 0 && STORY_SHAPES['own-doing'].tones.some((tone) => tones.includes(tone))) return ['own-doing'];
+  if (kind === 'general' && asksWhy && !(left < 2 && index > 0)) return index === 0 ? ['said-straight'] : FACTUAL_SHAPE_IDS.filter((id) => STORY_SHAPES[id].tones.some((tone) => tones.includes(tone)));
   const fits = STORY_SHAPE_IDS.filter((id) => !STORY_SHAPES[id].factual && STORY_SHAPES[id].suits.includes(kind === 'general' && asksWhy ? 'how-why' : kind) && STORY_SHAPES[id].tones.some((tone) => tones.includes(tone)) && !SENSITIVE_SHAPES.includes(id));
   return fits.length ? fits : STORY_SHAPE_IDS.filter((id) => STORY_SHAPES[id].suits.includes(kind));
 }
@@ -253,6 +254,9 @@ export function variationBriefLines(plan, slot) {
   ];
 }
 
+const asksWhy = (plan) => plan.kind === 'general' && ASKS_WHY.test(plan.topic);
+// Somebody who asks this wants words or an act they can use.
+const ADVICE = /\b(?:how (?:to|do (?:i|you|we))|what (?:to|should|do (?:i|you))|ways to|tips)\b/i;
 const isFactual = (slot) => Boolean(STORY_SHAPES[slot.shape]?.factual);
 
 /** The rules the scripts of these slots keep: a fact told well, a story, and what holds for both. */
@@ -268,11 +272,12 @@ export function variationRuleLines(plan, slots = plan.slots) {
     `Clock: ${plan.duration} s at ${plan.words.wpm} words a minute. That is ${plan.words.ceiling} words with nothing held (the short breath between lines is already taken off), and ${round1(plan.words.wpm / 60)} fewer for every second in \`hold\` (a picture with no words). The check lets a script run a second or so over. The beats' seconds are a guide to weight, not room to fill.`,
     'Start from the truth. `truth.fact` is the most surprising true thing the script has, in 20 words or fewer; somebody says it in plain words (`truth.said`). Disgusting, enormous or absurd, and said flat, beats any plot you can invent. If you could swap the subject for another and keep the script, start again.',
     'The first line does one job: one thing, one odd fact about it, in words that need no working out. A bet, a relationship, an occasion and a lesson in the same line is four jobs, and the viewer has gone. By the end of the second line a stranger can say what the video is about.',
-    ...fact('Explain it properly. Somebody who watched once could explain it to a child at dinner, and get it right. Every line is the next step, one idea and one picture to a line, in full sentences that follow from each other. If a line could be left out and the rest still made sense, leave it out.'),
+    ...fact('Explain it properly. Somebody who watched once could explain it to a child at dinner, and get it right. Every line is the next step, one idea and one picture to a line, in full sentences that follow from each other. If a line could be left out and the rest still made sense, leave it out. Nothing stops it once it is moving: no aside, however good (where the word comes from, what to look for on your statement), and no worked example that starts again from the beginning.'),
     ...fact('No plot. The person or thing we follow lives through it in the pictures and gets a line of the voice at most: the groom who hiccups, the boy in the pool who has not moved. Nobody has a bet, a rival or a secret. When it feels clever and crowded, cut the cleverest part.'),
     ...fact('Every picture takes its line literally and goes one step further. The parts of the thing become things with a job, big enough to follow: vocal cords are saloon doors, sunscreen is a field of tiny fielders, yeast cells swallow sugar cubes. Keep to one such idea for the whole script and let it develop.'),
     ...fact('Each script in the set explains the subject through a different fact and a different picture idea. List the strangest true facts first (`inventory`) and give each script its own.'),
     ...story(`Someone, now: by ${STAKE_SECONDS} s (the first ${Math.round(STAKE_SECONDS * plan.words.wpm / 60)} or so words, or the first picture) we have seen or heard who this happens to, what they want and what they lose without it. \`lead.name\` is what that line or picture calls them, in the same words. Quote the words that do it in \`stake.quote\`; the voice should get there too, not only the picture. "Everyone wants to save money" is not someone.`),
+    ...story('The subject does it to them. What goes wrong goes wrong by the subject\'s own rule, a little worse each time, and one line says that rule so plainly that a child could use it ("every hour you skip, you owe"). If the trouble would be the same without the subject, it is the wrong story.'),
     ...story('One thing happens. The script is the one-line idea told properly, and nothing else: one place or two, two named people at most, no second plot, no detail that needs its own explanation. If you could take the person out and keep the script, it is a lecture: start again.'),
     ...story('In order. Tell it from where it starts. One jump in time at most, and the line that jumps says so ("six weeks ago"). Never open on the end, go back, and then skip about.'),
     ...story('Hold the payoff back. Put the words that would give it away in `payoff.keep_back`, and use none of them earlier, in a line, a picture or the title. The opening may show the odd result; it may not explain it.'),
@@ -280,6 +285,11 @@ export function variationRuleLines(plan, slots = plan.slots) {
     'Eyes shut, it still works. The voice alone carries it. A viewer who missed a picture loses a laugh, never the thread. Read only the `say` lines in order to somebody; if they ask "wait, who?" or "why?", fix the line.',
     'Every beat changes something: how close we are, how big it has got, who is ahead, what we believe, what is broken. `change` says it as "from … to …".',
     'One line people repeat. Somewhere there is a line somebody would say at work tomorrow, word for word: the absurd truth in its plainest form, or a small thing everybody does and nobody admits. Give it a beat of its own, near the end, and nothing after it that dilutes it.',
+    ...(ADVICE.test(plan.topic) ? ['They came for something to do or say. Give it to them ready to use tonight: the exact words, or the one act, in a line of its own, filled in with a real person\'s details and never with a blank. Then show it landing. If they have to work the advice out from the story, it is not there.'] : []),
+    'Give the way out as much room as the trouble. A fix, what it did and how it ended crammed into the last line is three lines, and the ending is lost. When there is no room, cut the trouble shorter.',
+    'One new thing to a line: a new person, a jump in time or a rule. Two of those in one line and the viewer is lost.',
+    'Two figures to a line at most. A line with a rule, a first amount and a last amount in it is three lines. Keep the one that makes them gasp and let the picture or the small print carry the rest.',
+    'We always know who is talking. A quoted line names its speaker in the same sentence, and the narrator never answers somebody in the scene.',
     'One detail only this topic has: a real, checkable, slightly surprising one that the script turns on (`only_here`). Not a number anyone could swap.',
     'Pictures, not slides. Each `see` is one moment that fills the frame, told so fully that an artist could draw it without asking: who or what, doing what, where, how close, what moves and on which word. No chart, icon, split list, title card or person talking to camera as the picture. A figure sits on something real: a tag, a receipt, a till.',
     'Drawable. Every picture will be drawn or built, not filmed: one place, one or two people at most, one main object, one clear action you could mime. A crowd, a subtle facial expression or a long camera move will not survive.',
@@ -369,7 +379,8 @@ export function variationWriterText(plan, { slots = plan.slots, spares = [], ext
     ...(spares.length ? [
       `## Pitch ${slots.length + spares.length}, write ${slots.length}`,
       '',
-      `There are ${slots.length + spares.length} kinds of script below, ${[...slots, ...spares].map((slot) => slot.id).join(', ')}. For each, write two or three first lines and the one-line idea, and ask of every one: would I stop for this, and would I tell somebody about it? Then write the best ${slots.length === 1 ? 'one' : slots.length}, keep ${slots.length === 1 ? 'its letter' : 'their letters'}, and leave the rest.${plan.kind === 'product' ? ` Script ${slots[0].id} is always one of them: it is the straight test of the product.` : ''} A kind that does not suit this topic is a kind to leave.`,
+      `There are ${slots.length + spares.length} kinds of script below, ${[...slots, ...spares].map((slot) => slot.id).join(', ')}. For each, write two or three first lines and the one-line idea, and ask of every one: would I stop for this, and would I tell somebody about it? Then write the best ${slots.length === 1 ? 'one' : slots.length}, keep ${slots.length === 1 ? 'its letter' : 'their letters'}, and leave the rest.${plan.kind === 'product' ? ` Script ${slots[0].id} is always one of them: it shows the product settling something the viewer is already cross about.` : ''} A kind that does not suit this topic is a kind to leave.`,
+      ...(asksWhy(plan) ? ['', 'Can somebody bring this subject on themselves: by borrowing, promising, skipping, putting off, overdoing? Then one of the scripts you write is a story: somebody with something to lose, by tonight. On those subjects a person in trouble beats every fact. If nobody can (how GPS works), leave the stories.'] : []),
       ''
     ] : []),
     '## The scripts',
@@ -411,7 +422,7 @@ export function scriptVariationsReference() {
     '',
     '## Tone',
     '',
-    'Not every topic is funny, and not every video is a story. A topic about illness, grief, debt or violence is written warm or plain, and asking for funny there is refused with the reason. A product gets one straight test of the product in every set. Judge this yourself too: the command goes by words, and a brief can be sensitive without them (`--topic-kind sensitive`).',
+    'Not every topic is funny, and not every video is a story. A topic about illness, grief, debt or violence is written warm or plain, and asking for funny there is refused with the reason. A product gets one script in every set that starts from what the viewer is already cross about and shows the product settling it. Judge this yourself too: the command goes by words, and a brief can be sensitive without them (`--topic-kind sensitive`).',
     '',
     ...TONE_IDS.map((id) => `- \`${id}\`: ${TONES[id].rule}`),
     '',
@@ -429,7 +440,7 @@ export function scriptVariationsReference() {
     '',
     ...FACTUAL_SHAPE_IDS.map((id) => `- \`${id}\`: ${STORY_SHAPES[id].name}. First line: ${STORY_SHAPES[id].hook}`),
     '',
-    '**Stories**, for everything else, and the last pitch of a how or why set, because now and then one beats every fact: a decision, a feeling, a product, how to do something with other people in it.',
+    '**Stories**, for everything else, and the last two pitches of a how or why set, because one beats every fact when people bring the subject on themselves: a decision, a feeling, a product, how to do something with other people in it.',
     '',
     ...STORY_SHAPE_IDS.filter((id) => !STORY_SHAPES[id].factual).map((id) => `- \`${id}\`: ${STORY_SHAPES[id].name}. ${STORY_SHAPES[id].tones.join(', ')}. For ${STORY_SHAPES[id].suits.join(', ')} topics.`),
     '',
