@@ -50,6 +50,7 @@ import { frameFaults, frameFaultsGate } from "./frame_faults.js";
 import { SHOTS_FILE, shotEvents } from "./story_shots.js";
 import { explainGates } from "./gate_summary.js";
 import { rigGate } from "./rig_gate.js";
+import { soundGate } from "./sound_gate.js";
 import { constraintsGate, coverageGate, directionGate, editGate, faceGate, gateProfile, lipSyncGate, paceGate, prototypeCut, renderPaceGate, prototypeScope, readFaceData, readProjectDirection } from "./quality_gates.js";
 import { VERSION } from "./doctor.js";
 import { analyzeProductionAudio } from "./render_audio_analysis.js";
@@ -1171,6 +1172,7 @@ async function runStage(ctx, definition) {
   try {
     const plan = await definition.plan(ctx);
     if (plan.skip) {
+      (ctx.skipped ??= new Set()).add(definition.name);
       entry.status = "skipped";
       entry.reason = plan.skip;
       if (plan.details) entry.details = plan.details;
@@ -2437,6 +2439,14 @@ async function runGates(ctx, { pixels = true } = {}) {
   const voiceMargin = ctx.state.stages?.sound?.details?.voice_margin;
   if (voiceMargin) gates.voice_margin = voiceMargin;
 
+  // What a listener hears over the whole video: pauses, pace, the voice, music and effects (src/sound_gate.js; no pixels).
+  try {
+    const sound = await readSoundGate(ctx);
+    if (sound.status !== "skipped") gates.sound = sound;
+  } catch (error) {
+    gates.sound = { status: "failed", error: error.message };
+  }
+
   // qa/shots.json is written on every run, so a plan can be checked against a render made elsewhere (launchclip frame-faults).
   await writeJson(path.join(ctx.project, PATHS.shots), shotEvents(ctx.resolved, { media: ctx.layout?.media ?? {} }));
   if (pixels) try {
@@ -3020,6 +3030,24 @@ function captionSummary(ctx) {
 async function writeResolvedCopy(ctx) {
   await writeJson(path.join(ctx.project, PATHS.copy), ctx.copy);
   if (ctx.resolved) await writeJson(path.join(ctx.project, PATHS.resolved), ctx.resolved);
+}
+
+// The sound gate's inputs: the take's document, and what the sound stage put in the mix (null when it did not run).
+async function readSoundGate(ctx) {
+  const document = typeof ctx.copy?.audio?.words === "string" ? await readOptionalJson(path.join(ctx.project, ctx.copy.audio.words)) : null;
+  // A mix somebody supplied holds its own music and effects. A sound stage with nothing to mix ran, and made nothing.
+  const supplied = Boolean(ctx.story.audio?.mix);
+  const details = !supplied && !ctx.skipped?.has("sound") ? ctx.state.stages?.sound?.details ?? null : null;
+  const manifest = details ? await readOptionalJson(path.join(ctx.project, PATHS.sfxManifest)) : null;
+  const silenced = ctx.story.audio?.sfx === "none" || ctx.story.audio?.sfx === false || ctx.options.sfx === "off";
+  return soundGate({
+    story: ctx.resolved,
+    words: ctx.words ?? [],
+    narration: document && !Array.isArray(document) ? document : null,
+    sound: supplied ? null : { music: details?.music?.provider ?? null, asked: ctx.options.music ?? null, effects: details?.sfx_mode ?? (silenced ? "off" : "kit"), score: Boolean(manifest?.score) },
+    cues: Array.isArray(manifest?.cues) ? manifest.cues.filter((cue) => cue.volume !== 0).map((cue) => Number(cue.at_seconds)) : [],
+    voiceWanted: ctx.options.voiceWanted ?? null
+  });
 }
 
 export async function loadWords(project, story) {
