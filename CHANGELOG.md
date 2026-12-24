@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Patterned backgrounds keep quiet behind text
+
+- The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,
+  `stripes`, `topographic` and the other kinds that draw marks) now fade where
+  each scene shows text and stay whole around it. In `bold-creator` the gold
+  dots ran straight behind a chart's labels and small notes.
+- New layout error `pattern-behind-text`: text over marks that stand off the
+  background far enough to break up small type. The contrast check could not
+  see this, because every colour under the text passed its own ratio.
+
 ### Mastering no longer turns a good mix down on FFmpeg 9
 
 - FFmpeg 9 changed its default AAC coder, which can turn one sharp sound into a
