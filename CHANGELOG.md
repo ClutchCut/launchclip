@@ -83,6 +83,13 @@
   tilted and floating smoothly over a blurred background: a cutaway for a
   talking-head ad.
 
+### Captions that end where a reader would pause
+
+- **`chunking: "phrase"`** on the captions overlay cuts lines at the sense
+  instead of the limit: no "So," or last word alone on a line, no line ending
+  on "the". `launchclip make` sets it on the stories it plans; everything else
+  keeps `"fill"`.
+
 ### Seedance 2.5 on fal is quoted
 
 - **Per-token prices.** fal prices Seedance 2.5 per 1000 tokens, which the
@@ -124,6 +131,14 @@
   the episode shape, reference-to-video prompts where the video model speaks
   the lines, the checks before finishing and a retro-game finish with yellow
   subtitles. It runs with your agent's own image and video tools.
+
+### A fixed test set (`npm run eval:briefs`)
+
+- Ten briefs, made several times per model up to a stated cost, and scored on
+  how often a video could be shown as it came out. See
+  [the guide](docs/guide/brief-eval.md).
+- `MAKE.json` `repairs.fallbacks` lists the scenes tooling replaced with a
+  text card or merged away.
 
 ### Generated presenter: scenes and a fal voice
 

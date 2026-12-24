@@ -67,6 +67,7 @@ import { RESEARCH_PATHS } from "../research/schema.js";
 import { entityIndex, extractClaims } from "../research/claims.js";
 import { findLogos, logoManifest, publicFetch, simpleIconsIndex, simpleIconsSlug, writeLogos } from "../research/logos.js";
 import { directLongFormVisuals, revertCards, typographyShare, unresolvedScenes } from "./long_form_direct.js";
+import { isCharacterStory } from "@launchclip/core/character-story.mjs";
 import { PLAIN_YAP, needsNoModel, plainYapStory, quotedLabel, wordsWithTime, wordsWithoutPauses, writeLabel } from "./plain_yap.js";
 import { checkModelAccess, createMakeClient, scriptModelSpec, selectMakeModel } from "./models.js";
 import { COMPS_DIR, COMP_SHAPES, compChoice, compNote, compsWanted, sameComp } from "./comps.js";
@@ -1853,7 +1854,9 @@ async function planStage(ctx) {
   if (!drafting) for (const attempt of plan.attempts) addCost(report, `${costPrefix}storyboard-${attempt.kind}-${attempt.attempt}`, ctx.model, { cost_usd: attempt.cost_usd, usage: attempt.usage, model: attempt.model });
   await writeJson(path.join(project, MAKE_PATHS.plan), { ...plan, brief: MAKE_PATHS.brief });
   if (plan.clip_led?.mode && plan.clip_led.mode !== "graphics") report.clip_led = { mode: plan.clip_led.mode, density: plan.clip_led.density, target: plan.clip_led.target, share: plan.clip_led.share };
-  report.repairs = { tier, used: plan.repairs_used, max: plan.max_repairs, valid_first_attempt: plan.valid_first_attempt, attempts: plan.attempts.map((attempt) => ({ attempt: attempt.attempt, kind: attempt.kind, ok: attempt.ok, errors: attempt.errors.slice(0, 12) })) };
+  // Scenes the planner could not make work, that tooling replaced or merged away: such a video passes its checks and is weaker for it.
+  const fallbacks = (plan.warnings ?? []).filter((warning) => warning.startsWith("fallback: ")).map((warning) => warning.slice(10));
+  report.repairs = { tier, used: plan.repairs_used, max: plan.max_repairs, valid_first_attempt: plan.valid_first_attempt, attempts: plan.attempts.map((attempt) => ({ attempt: attempt.attempt, kind: attempt.kind, ok: attempt.ok, errors: attempt.errors.slice(0, 12) })), fallbacks };
   if (plan.status !== "passed") {
     if (plan.storyboard) await writeJson(path.join(project, "storyboard.rejected.json"), plan.storyboard);
     throw new Error(`the storyboard failed its checks after ${plan.attempts.length} attempt(s):\n- ${plan.errors.slice(0, 10).join("\n- ")}`);
@@ -2106,6 +2109,8 @@ export function finalizeStory(storyboard, ctx) {
   const look = ctx.editingStyle && !story.meta?.look ? lookNames(ctx.editingStyle, story, ctx.recentLooks) : null;
   // A draft that had to take one-line captions (planDraft) keeps them over the look's preset.
   if (ctx.draftCaptions) for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.preset !== "none" && overlay.style !== "none") overlay.preset = ctx.draftCaptions;
+  // Captions end their lines where a reader would pause, unless the plan or its lane says how they are cut.
+  for (const overlay of story.overlays ?? []) if (overlay?.type === "captions" && overlay.chunking === undefined && overlay.keep_phrase === undefined && !isCharacterStory(story)) overlay.chunking = "phrase";
   if (!story.camera?.mode && !ctx.editingStyle && ctx.loadedStyle?.pack?.camera?.mode) {
     story.camera = { ...story.camera, mode: ctx.loadedStyle.pack.camera.mode };
   }

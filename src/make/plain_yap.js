@@ -7,7 +7,7 @@ import { namedEditingStyle } from "../editing_style.js";
 
 export const PLAIN_YAP = "plain-yap";
 const LABEL_SECONDS = 2.5;
-const CAPTIONS = Object.freeze({ type: "captions", preset: "minimal-line", size: 0.92, max_words: 8, max_chars: 36, entrance: "none", exit: "none", colors: { idle: "#ffffff" } });
+const CAPTIONS = Object.freeze({ type: "captions", preset: "minimal-line", size: 0.92, max_words: 8, max_chars: 36, chunking: "fill", entrance: "none", exit: "none", colors: { idle: "#ffffff" } });
 const LABEL_SCHEMA = { type: "object", additionalProperties: false, required: ["label"], properties: { label: { type: "string" } } };
 
 // What the label module draws: one to three words, at most 24 characters.
