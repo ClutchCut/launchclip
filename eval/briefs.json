@@ -1,0 +1,15 @@
+{
+  "about": "The fixed test set (npm run eval:briefs): the same briefs, run the same way, before and after a change. Every number a video may state is in its brief. Add a brief when a kind of video goes wrong; change one only with a new id, so old runs stay comparable.",
+  "briefs": [
+    { "id": "product-launch", "kind": "product", "duration": 25, "aspect": "9:16", "prompt": "Launch video for Tidemark, an app that turns a photo of a receipt into a filed expense. It reads the shop, the date and the total, picks the category and files it. Free for one person. End on: try it at tidemark.example." },
+    { "id": "product-feature", "kind": "product", "duration": 20, "aspect": "9:16", "prompt": "Tidemark now splits a shared bill. Take one photo, tap who had what, and each person gets their own expense. Show the before (a group chat arguing over a dinner bill) and the after." },
+    { "id": "numbers", "kind": "data", "duration": 30, "aspect": "9:16", "prompt": "What waiting costs you: $200 a month from age 25 grows to about $525,000 by 65 at 7% a year. Start at 35 and it is about $244,000. Same habit, ten years later, less than half the money. Textbook example, not advice." },
+    { "id": "how-it-works", "kind": "explainer", "duration": 30, "aspect": "9:16", "prompt": "Why bread goes stale. It is not drying out: the starch hardens back into crystals. A fridge speeds that up, a freezer stops it, and a few minutes in a hot oven undoes some of it." },
+    { "id": "abstract", "kind": "explainer", "duration": 30, "aspect": "9:16", "prompt": "Explain git rebase to a junior developer. Merge keeps both histories and ties them together. Rebase lifts your commits and replays them on top of main, so the history reads as one line. Never rebase a branch other people are using." },
+    { "id": "steps", "kind": "how-to", "duration": 25, "aspect": "9:16", "prompt": "Three steps to a better cup of filter coffee: grind just before you brew, use water just off the boil, and pour slowly in circles. Finish with the one mistake most people make: coffee that was ground weeks ago." },
+    { "id": "comparison", "kind": "comparison", "duration": 25, "aspect": "9:16", "prompt": "Renting versus buying a drill you will use twice. Buying costs $120 and it sits in a cupboard. Renting costs $18 a day and goes back when you are done. Make it funny, and side with the renter." },
+    { "id": "story", "kind": "story", "duration": 35, "aspect": "9:16", "prompt": "A small bakery owner starts at 3 am, sells out by 9 and loses a day's takings when the oven fails. A neighbour lends theirs. Tell it as a short story with a warm ending. No product, no call to action." },
+    { "id": "one-line", "kind": "thin brief", "duration": 25, "aspect": "9:16", "prompt": "why we need sleep" },
+    { "id": "landscape", "kind": "explainer", "duration": 30, "aspect": "16:9", "prompt": "What happens between pressing Enter and a web page appearing: the browser looks up the address, opens a secure connection, asks for the page, and draws it as the pieces arrive. For someone who has never written code." }
+  ]
+}
