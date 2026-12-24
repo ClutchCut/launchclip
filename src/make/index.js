@@ -89,7 +89,7 @@ import { ANIMATIC_FILE, ANIMATIC_VIDEO, readAnimatic } from "../animatic.js";
 import { redirectShots, retakeProject, runRetakes } from "./retakes.js";
 import { placeActions } from "../acting_place.js";
 import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, cutImproved, findingScenes, repairableChecks } from "./critic_repair.js";
-import { planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
+import { phoneNotes, planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
 import { PLAN_REVIEW_FILE, reviewPlan, reviewProblems } from "./plan_review.js";
 import { motionStrips } from "./motion_strips.js";
 import { readProjectStory } from "../story_loader.js";
@@ -2748,7 +2748,7 @@ async function planReview(ctx, plan, stage) {
     if (state.plan_review?.key === key) return state.plan_review.review;
     ctx.say(`plan review: a still of every scene, then model: PAID call to ${reviewer.provider} ${reviewer.model}`);
     const still = ctx.adapters.candidateStill ?? await rendererStill({ project, renderer: ctx.renderer });
-    const review = await reviewPlan({ project, story, still, client: reviewer.client, model: reviewer.model, provider: reviewer.provider, prompt: ctx.text, limiter: createLimiter(sideBySide(ctx, 2, "plan review stills")) });
+    const review = await reviewPlan({ project, story, still, client: reviewer.client, model: reviewer.model, provider: reviewer.provider, prompt: ctx.text, notes: phoneNotes(plan.finish.plan.checks.gates), limiter: createLimiter(sideBySide(ctx, 2, "plan review stills")) });
     addCost(report, stage, reviewer, review.cost);
     state.plan_review = { key, review: withoutCost(review) };
     return state.plan_review.review;
@@ -2797,7 +2797,7 @@ async function planRepairs(ctx, inputs, first) {
     const snapshot = await snapshotRound(ctx);
     const kept = { repairs: report.repairs, warnings: [...report.warnings] };
     try {
-      ctx.criticRound = { round, label: `plan-${round}`, mode: "repair", problems: [...(seen(plan) ?? []), ...planProblems(checks(plan), entry.failed_before)], keep: [], findings: [], storyboard: await readJson(path.join(project, MAKE_PATHS.story)), direction: await readJson(path.join(project, MAKE_PATHS.direction)) };
+      ctx.criticRound = { round, label: `plan-${round}`, mode: "repair", problems: [...(seen(plan) ?? []), ...planProblems(checks(plan), entry.failed_before), ...phoneNotes(checks(plan)).map((line) => `while you are there (layout): ${line}`)], keep: [], findings: [], storyboard: await readJson(path.join(project, MAKE_PATHS.story)), direction: await readJson(path.join(project, MAKE_PATHS.direction)) };
       await stageStoryboard(ctx);
       const next = await makePlan(ctx, inputs);
       if (plan.review) next.review = await planReview(ctx, next, `plan-${round}-review`);

@@ -227,7 +227,9 @@ and has the model look at them the way the critic looks at a render: whether
 the first frame gives a reason to stay, what is unreadable, crowded, empty or
 the same as the scene before. Findings a viewer would notice join the failed
 checks in the repair rounds, and the repaired plan is looked at again. The
-candidates stage runs too, so a second opening is compared. It adds two or
+candidates stage runs too, so a second opening is compared. The layout
+check's warnings about an empty lower half or a top-heavy frame go to it too, so
+it can say whether the space is calm or just empty. It adds two or
 three model calls and about a dozen stills to the plan, and no video render.
 The findings are in `MAKE.json` `plan.review` and `qa/plan-review.json`. Use it
 when the plan will be rendered later with `launchclip finish`, which runs no
