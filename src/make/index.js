@@ -87,7 +87,7 @@ import { reviewAnimatic, runHeadlessCritic } from "./critic.js";
 import { ANIMATIC_FILE, ANIMATIC_VIDEO, readAnimatic } from "../animatic.js";
 import { redirectShots, retakeProject, runRetakes } from "./retakes.js";
 import { placeActions } from "../acting_place.js";
-import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticImproved, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, findingScenes } from "./critic_repair.js";
+import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, cutImproved, findingScenes, repairableChecks } from "./critic_repair.js";
 import { planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
 import { PLAN_REVIEW_FILE, reviewPlan, reviewProblems } from "./plan_review.js";
 import { readProjectStory } from "../story_loader.js";
@@ -2972,10 +2972,11 @@ async function restoreRound(ctx, snapshot) {
 
 /**
  * --critic-repairs rounds: while the critic does not say ship and rounds
- * remain, its findings go back to the planner (a targeted repair, or one
- * whole replan), the changed scenes render again and the critic looks again.
- * A round that fails, changes nothing or does not lower the blocking and
- * major findings is undone and the rounds stop. Each round lands in
+ * remain, its findings and what the failed checks said go back to the planner
+ * (a targeted repair, or one whole replan), the changed scenes render again
+ * and the critic looks again. A cut the critic ships with a failed check gets
+ * one such round. A round that fails, changes nothing or is no better
+ * (cutImproved) is undone and the rounds stop. Each round lands in
  * report.critic_repairs.
  */
 async function criticRepairs(ctx, first) {
@@ -2995,8 +2996,14 @@ async function criticRepairs(ctx, first) {
     return;
   }
   let critique = await critiqueOf(ctx, first);
+  // A check can fail on a cut the critic would ship (a weak hook, a long hold): that gets one round of its own.
+  const failing = () => repairableChecks(ctx.finish?.gates);
+  let forChecks = false;
   for (let round = 1; round <= budget; round += 1) {
-    if (critique.verdict === "ship") break;
+    const failed = critique.verdict === "recapture" ? [] : failing();
+    const shipped = critique.verdict === "ship";
+    if (shipped && (!failed.length || forChecks)) break;
+    forChecks = shipped;
     const before = criticScore(critique);
     const loaded = await readProjectStory(project);
     const manifest = await readJson(path.join(project, "qa/temporal-evidence/manifest.json"));
@@ -3004,10 +3011,10 @@ async function criticRepairs(ctx, first) {
     const opening = (loaded.resolved?.scenes ?? []).find((scene) => (scene.track ?? 0) === 0)?.id ?? null;
     const mode = criticRepairRoute(critique, findings, opening);
     // The kit's gaps that need judgement go to the planner with the critic's findings, by owner (RFC §8 make path).
-    const problems = [...criticProblems(findings), ...(report.style_gap?.remaining ?? []).map((line) => `style gap (${line.replace(/: /, "): ")}`)];
-    const entry = { round, mode, verdict_before: before.verdict, findings_before: before, scenes: mode === "recapture" ? [] : [...new Set(findings.flatMap((finding) => finding.scenes))], kept: false };
+    const problems = [...criticProblems(findings), ...planProblems(ctx.finish?.gates ?? {}, failed), ...(report.style_gap?.remaining ?? []).map((line) => `style gap (${line.replace(/: /, "): ")}`)];
+    const entry = { round, mode, verdict_before: before.verdict, findings_before: before, scenes: mode === "recapture" ? [] : [...new Set(findings.flatMap((finding) => finding.scenes))], ...(failed.length ? { checks_before: failed } : {}), kept: false };
     report.critic_repairs.push(entry);
-    ctx.say(mode === "recapture" ? `critic repair ${round} of ${budget}: recapture, rebuilding the evidence (the video is not touched)` : `critic repair ${round} of ${budget}: ${mode} for ${before.blocking} blocking and ${before.major} major finding(s)${entry.scenes.length ? ` in ${entry.scenes.join(", ")}` : ""}`);
+    ctx.say(mode === "recapture" ? `critic repair ${round} of ${budget}: recapture, rebuilding the evidence (the video is not touched)` : `critic repair ${round} of ${budget}: ${mode} for ${before.blocking} blocking and ${before.major} major finding(s)${failed.length ? ` and failed checks (${failed.join(", ")})` : ""}${entry.scenes.length ? ` in ${entry.scenes.join(", ")}` : ""}`);
     const t0 = performance.now();
     const snapshot = await snapshotRound(ctx);
     const repairs = report.repairs;
@@ -3026,11 +3033,11 @@ async function criticRepairs(ctx, first) {
       }
       await stageFinish(ctx);
       // After a repair the critic scores its own earlier findings (the verdict pass); after a recapture it judges afresh.
-      const result = await runCritic(ctx, `critic-${round}`, mode === "recapture" ? null : critique);
+      const result = await runCritic(ctx, `critic-${round}`, mode === "recapture" || !(before.blocking + before.major) ? null : critique);
       if (result.status !== "written") throw new Error(`the critic did not run again (${result.reason ?? result.status})`);
       critique = await critiqueOf(ctx, result);
       const after_ = criticScore(critique);
-      Object.assign(entry, { verdict_after: after_.verdict, findings_after: after_, kept: criticImproved(before, after_) });
+      Object.assign(entry, { verdict_after: after_.verdict, findings_after: after_, ...(failed.length ? { checks_after: failing() } : {}), kept: cutImproved(before, after_, failed, failing()) });
     } catch (error) {
       entry.error = String(error?.message ?? error).split("\n")[0];
     } finally {
@@ -3047,7 +3054,7 @@ async function criticRepairs(ctx, first) {
     }
     await restoreRound(ctx, snapshot);
     critique = await critiqueOf(ctx, { verdict: report.critic?.verdict });
-    const why = entry.error ?? `no better (${entry.verdict_after}; blocking + major ${before.blocking + before.major} → ${entry.findings_after.blocking + entry.findings_after.major})`;
+    const why = entry.error ?? `no better (${entry.verdict_after}; blocking + major ${before.blocking + before.major} → ${entry.findings_after.blocking + entry.findings_after.major}${failed.length ? `; failed checks ${failed.length} → ${entry.checks_after.length}` : ""})`;
     report.warnings.push(`critic repair ${round}: undone, the earlier cut is kept (${why})`);
     ctx.say(`critic repair ${round}: undone, keeping the earlier cut (${why}) after ${entry.seconds}s`);
     break;

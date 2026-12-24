@@ -46,6 +46,14 @@
 - The built-in sound effects now play the `hit` cues that many modules use,
   which were silent before.
 
+### Repair rounds fix failed checks too
+
+- A repair round after the render now gets what the failed checks said (pace,
+  holds, hook, layout and the like) with the critic's findings. A cut the
+  critic ships with a failed check gets one round; before, it was delivered as
+  needs-repair with nothing tried. Checks a storyboard cannot fix, such as
+  loudness, stay out of it.
+
 ### Presenter ads: the voice on the lips, phone apps in a phone
 
 - **The voice where the lips say it.** On the reference route the model

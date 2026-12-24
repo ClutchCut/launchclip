@@ -95,7 +95,7 @@ Useful flags:
 | `--comp` | none | The comp to keep, 1 to 3, on the run after `--comps` stopped. The comps are reused, not designed again. |
 | `--concepts` | `on` | `off` skips the five concepts and the story, and writes the script from the brief in one pass. |
 | `--no-critic` | critic on when the model takes images | Skip the automatic visual review. OpenAI, Anthropic and OpenRouter models take images; a local Ollama model does not. |
-| `--critic-repairs <n>` | `3` | Rounds of repair the critic may ask for (0–3; `0` ships its verdict as is). |
+| `--critic-repairs <n>` | `3` | Rounds of repair for the critic's findings and the failed checks a new storyboard can fix (0–3; `0` ships its verdict as is). A cut the critic ships with a failed check gets one round. |
 | `--plan-repairs <n>` | `1` | Rounds of repair for a planned story whose own checks fail, before it is shown (0–3; with `--stop-after storyboard` only). |
 | `--plan-review` | off | Look at a planned story before it is shown (with `--stop-after storyboard`): a second opening is compared, a still of every scene goes to the model, and what a viewer would notice is repaired with the failed checks. Needs a browser and a model that takes images. |
 | `--allow-needs-repair` | off | Exit 0 even when the video is `needs-repair` (see [Exit codes](#exit-codes)). |
@@ -170,10 +170,12 @@ Useful flags:
 7. **Reviews the frames** with the model when it can see images (OpenAI,
    Anthropic or an OpenRouter route; a local Ollama model needs `--critic`), and
    writes `qa/critic.json`. When the critic asks for a repair, its findings go
-   back to the planner (`--critic-repairs`, up to three rounds by default): the scenes
+   back to the planner with what the failed checks said (`--critic-repairs`, up to
+   three rounds by default; one when only checks failed): the scenes
    it named are fixed and rendered again, or the plan is redone when the
    critic asks for a replan or the hook is the problem. The critic then looks
-   again. A round that doesn't lower the blocking and major findings is
+   again. A round that doesn't lower the blocking and major findings, or
+   the number of failed checks, is
    undone and the rounds stop, so make never ships a worse cut than the one it
    had. In a long video, a round re-directs the chunks that hold the scenes
    the critic named. Each round is in `MAKE.json` `critic_repairs`. A video
