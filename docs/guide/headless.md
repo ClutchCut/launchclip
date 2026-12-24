@@ -97,6 +97,7 @@ Useful flags:
 | `--no-critic` | critic on when the model takes images | Skip the automatic visual review. OpenAI, Anthropic and OpenRouter models take images; a local Ollama model does not. |
 | `--critic-repairs <n>` | `3` | Rounds of repair the critic may ask for (0–3; `0` ships its verdict as is). |
 | `--plan-repairs <n>` | `1` | Rounds of repair for a planned story whose own checks fail, before it is shown (0–3; with `--stop-after storyboard` only). |
+| `--plan-review` | off | Look at a planned story before it is shown (with `--stop-after storyboard`): a second opening is compared, a still of every scene goes to the model, and what a viewer would notice is repaired with the failed checks. Needs a browser and a model that takes images. |
 | `--allow-needs-repair` | off | Exit 0 even when the video is `needs-repair` (see [Exit codes](#exit-codes)). |
 | `--layout <name>` | `full` | A talking head's layout for the whole video: `full` (the planner picks footage layouts per section) or `stacked` (9:16: the presenter stays in the lower 45% under a graphics panel that changes every sentence, with close-ups on personal lines and one-word captions on the seam) or `overlay` (one continuous full-frame take, graphics in the free space around the presenter, some behind them, one-word captions at chest height). |
 | `--base-edited` | off | The talking-head recording or voiceover in `--assets` is already edited by your app: make skips its own edit (bad takes, pauses) and only levels the audio. |
@@ -215,6 +216,17 @@ none) hands over what the checks said, the plan is made and checked again, and
 the better of the two is the one you see. Each round is in `MAKE.json`
 `plan_repairs`; a round that is no better is undone. A draft, a character
 story, a visual explainer and long form keep their first plan.
+
+Checks measure; they do not look. `--plan-review` draws a still of every scene
+and has the model look at them the way the critic looks at a render: whether
+the first frame gives a reason to stay, what is unreadable, crowded, empty or
+the same as the scene before. Findings a viewer would notice join the failed
+checks in the repair rounds, and the repaired plan is looked at again. The
+candidates stage runs too, so a second opening is compared. It adds two or
+three model calls and about a dozen stills to the plan, and no video render.
+The findings are in `MAKE.json` `plan.review` and `qa/plan-review.json`. Use it
+when the plan will be rendered later with `launchclip finish`, which runs no
+critic. Stills cannot show motion, transitions or sound.
 
 The second command is the first plus `--approve storyboard`. It reuses every
 finished step (the script, the voice, the storyboard, the captions, the

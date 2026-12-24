@@ -43,12 +43,18 @@ export function planProblems(gates, failed) {
   return failed.flatMap((name) => gateLines(gates[name]).slice(0, MAX_PER_CHECK).map((line) => `check (${name}): ${line}`)).slice(0, MAX_PROBLEMS);
 }
 
-/** A plan's failed checks → {checks: how many failed, problems: how many things they name}. */
-export function planScore(gates, failed) {
-  return { checks: failed.length, problems: failed.reduce((sum, name) => sum + gateLines(gates[name]).length, 0) };
+/** A plan's failed checks → {checks: how many failed, problems: how many things they name, review?: the visual review's blocking and major findings}. */
+export function planScore(gates, failed, review = null) {
+  return { checks: failed.length, problems: failed.reduce((sum, name) => sum + gateLines(gates[name]).length, 0), ...(review ? { review: review.length } : {}) };
 }
 
-/** Whether `after` is the better plan: fewer failed checks, or as many with fewer problems. */
+/**
+ * Whether `after` is the better plan: fewer failed checks and review findings
+ * together, or as many with the checks naming fewer problems. A plan that was
+ * looked at is not beaten by one that was not, unless fewer checks fail.
+ */
 export function planImproved(before, after) {
-  return after.checks < before.checks || (after.checks === before.checks && after.problems < before.problems);
+  if (before.review !== undefined && after.review === undefined) return after.checks < before.checks;
+  const failures = (score) => score.checks + (score.review ?? 0);
+  return failures(after) < failures(before) || (failures(after) === failures(before) && after.problems < before.problems);
 }

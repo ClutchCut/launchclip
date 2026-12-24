@@ -58,7 +58,7 @@ test("a plan that fails its checks is repaired before it is shown, and nothing r
   assert.ok(report.costs.items.some((item) => item.stage.startsWith("plan-1-storyboard-repair")), "the round's calls are filed as the plan's");
   assert.ok(!report.warnings.some((line) => /check fails on the planned story/.test(line)));
   assert.ok(!existsSync(path.join(fixture.project, ".launchclip", "critic-repair")));
-  // A rerun keeps the repaired plan.
+  // A rerun keeps the repaired plan, and spends nothing on it again.
   assert.equal((await fixture.run(PLAN, { adapters: { finish: async () => ({ status: "planned", stages: [], plan: { story: "story.json", files: 1, bytes: 1, missing: [], audio: {}, checks: { gates: {} } } }) } })).report.stages.storyboard.status, "cached");
 });
 
@@ -70,6 +70,9 @@ test("a repair that is no better is undone, and the player's files are made agai
   assert.deepEqual(seen, [headline, HEADLINES[0], headline]);
   assert.equal(report.plan_repairs[0].kept, false);
   assert.deepEqual(report.plan.checks.failed, ["hook"]);
+  const again = await fixture.run({ ...PLAN, planRepairs: 3 }, { adapters: { finish: async () => ({ status: "planned", stages: [], plan: { story: "story.json", files: 1, bytes: 1, missing: [], audio: {}, checks: { gates: { hook: { status: "failed" } } } } }) } });
+  assert.equal(asked.length, 1, "a rerun does not pay for the round again");
+  assert.deepEqual(again.report.plan_repairs, report.plan_repairs);
   assert.match(report.warnings.join("\n"), /plan repair 1: undone, the first plan is kept \(no better \(hook still fail\)\)/);
 });
 

@@ -130,6 +130,8 @@ export const MAKE_FLAGS = Object.freeze([
   ["critic-repairs", { setting: true }],
   // Rounds of repair for a planned story whose own checks fail, before it is shown (--stop-after storyboard; default 1).
   ["plan-repairs", { setting: true }],
+  // Look at the planned story before it is shown: rendered stills of the opening, a transition and each scene (needs a browser and a model that can see).
+  ["plan-review", { boolean: true, setting: true }],
   // Exit 0 when the video is needs-repair (a gate failed after the repair rounds); without it the CLI exits 2.
   ["allow-needs-repair", { boolean: true }],
   ["long-form-visuals", { setting: true }],
@@ -263,6 +265,7 @@ export function makeOptionsFromFlags(flags = {}) {
     critic: flags["no-critic"] ? false : flags.critic ? true : undefined,
     maxRepairs: flags["max-repairs"] === undefined ? undefined : Number(flags["max-repairs"]),
     criticRepairs: flags["critic-repairs"] === undefined ? undefined : Number(flags["critic-repairs"]),
+    planReview: Boolean(flags["plan-review"]),
     planRepairs: flags["plan-repairs"] === undefined ? undefined : Number(flags["plan-repairs"]),
     longFormVisuals: flags["long-form-visuals"],
     repo: flags.repo,
@@ -382,6 +385,7 @@ export function settingsFromMakeReport(report) {
   if (report?.model?.source === "--model") set("model", report.model.spec);
   if (options.critic === false) flags["no-critic"] = true;
   if (options.critic_repairs != null && options.critic_repairs !== DEFAULT_CRITIC_REPAIRS) set("critic-repairs", options.critic_repairs);
+  if (options.plan_review) flags["plan-review"] = true;
   if (options.plan_repairs != null && options.plan_repairs !== DEFAULT_PLAN_REPAIRS) set("plan-repairs", options.plan_repairs);
   return { flags, style: report?.style ?? null, profile: report?.profile?.id ?? null };
 }

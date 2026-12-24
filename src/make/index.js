@@ -89,6 +89,7 @@ import { redirectShots, retakeProject, runRetakes } from "./retakes.js";
 import { placeActions } from "../acting_place.js";
 import { RETAKES_FILE, changedScenes, criticBriefSection, criticFindings, criticKeepLines, criticImproved, criticProblems, criticRepairBudget, criticRepairRoute, criticScore, findingScenes } from "./critic_repair.js";
 import { planImproved, planProblems, planRepairBudget, planScore } from "./plan_repair.js";
+import { PLAN_REVIEW_FILE, reviewPlan, reviewProblems } from "./plan_review.js";
 import { readProjectStory } from "../story_loader.js";
 import { plannedSubjectRanges } from "../subject/plan.js";
 import { TRACK_FILE, appFacesTrack, fileProjectMatte, fileProjectTrack, readStoryTrack } from "../subject/project.js";
@@ -244,7 +245,7 @@ export async function runMake(prompt, options = {}, adapters = {}) {
     project,
     library: library?.file ?? null,
     assets_dir: assetsDir,
-    options: { ...(reference && wanted !== "auto" && wanted !== fromCard ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), plan_repairs: planRepairBudget(options.planRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
+    options: { ...(reference && wanted !== "auto" && wanted !== fromCard ? { reference: wanted } : {}), aspect: options.aspect ?? null, duration: options.duration ?? null, style: options.style ?? null, seed: options.seed ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(Number(options.minShots) > 0 ? { min_shots: Number(options.minShots) } : {}), profile: options.profile ?? null, voice: voiceProvider, voice_id: options.voiceId ?? null, music: options.music ?? null, ...(options.musicVolume != null ? { music_volume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { music_duck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { music_prompt: String(options.musicPrompt) } : {}), ...(options.sfx != null ? { sfx: String(options.sfx).toLowerCase() } : {}), ...(options.layout != null ? { layout: talkingHeadLayout(options.layout) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), plan_repairs: planRepairBudget(options.planRepairs), plan_review: Boolean(options.planReview), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.pace != null ? { pace: String(options.pace).toLowerCase() } : {}), ...(options.ctaKeyword != null ? { cta_keyword: String(options.ctaKeyword) } : {}), ...(options.ctaOffer != null ? { cta_offer: String(options.ctaOffer) } : {}), ...(options.episode != null ? { episode: String(options.episode) } : {}), ...(options.choices != null ? { choices: String(options.choices) } : {}), renderer, quality, replan: Boolean(options.replan), critic: options.critic ?? "auto", critic_repairs: criticRepairBudget(options.criticRepairs), visual_history_dir: options.visualHistoryDir ?? null, ...scriptOptions, ...(options.research ? { research: researchMode(options.research) } : {}), ...(options.stopAfter != null ? { stop_after: String(options.stopAfter).toLowerCase() } : {}), ...(approvals(options.approve).length ? { approve: approvals(options.approve) } : {}), ...(speed === "draft" ? { speed } : {}), ...(options.refine ? { refine: true } : {}) },
     model: null,
     model_access: null,
     routing: null,
@@ -2264,8 +2265,8 @@ async function stageComps(ctx) {
 async function stageCandidates(ctx) {
   const { project, report, state, options } = ctx;
   const skip = (reason) => { report.candidates = { status: "skipped", reason }; return { status: "skipped", reason }; };
-  // Plan-only: nothing renders before the stop, and the story that was shown is the one rendered after it.
-  if (planMode(options)) return skip(`--stop-after ${PLAN_STOP}: candidates are scored from rendered stills, and the planned story is rendered as it was shown`);
+  // Plan-only: nothing renders before the stop (--plan-review allows stills), and the story that was shown is the one rendered after it.
+  if (planMode(options) && !options.planReview) return skip(`--stop-after ${PLAN_STOP}: candidates are scored from rendered stills, and the planned story is rendered as it was shown`);
   if (candidatesMode(options.candidates) === "off") return skip("--candidates off");
   if (ctx.routing.lane === "footage-led") return skip("footage-led: the opening is the recording itself");
   if (ctx.longForm) return skip("long form: its storyboard comes from the beat map, which candidates do not change yet");
@@ -2652,7 +2653,7 @@ async function stagePlan(ctx) {
   const inputs = await finishInputs(ctx, "plan");
   const { finishOptions, musicNote, sfxNote } = inputs;
   ctx.say(`plan: voice, captions and sound for a browser player, and the checks that need no render; nothing is rendered; music: ${musicNote}; sfx: ${sfxNote}`);
-  const { finish, gates, failedChecks } = await planRepairs(ctx, inputs, await makePlan(ctx, inputs));
+  const { finish, gates, failedChecks, review } = await planRepairs(ctx, inputs, await makePlan(ctx, inputs));
   report.warnings.push(...(finish.warnings ?? []));
   const stages = finish.stages ?? [];
   report.plan = {
@@ -2673,6 +2674,7 @@ async function stagePlan(ctx) {
       gates,
       needs_render: finish.plan.checks.needs_render ?? []
     },
+    ...(review ? { review: { file: PLAN_REVIEW_FILE, summary: review.summary, findings: review.findings } } : {}),
     steps: Object.fromEntries(stages.filter((stage) => !["skipped", "blocked"].includes(stage.status) || stage.name === "sound").map((stage) => [stage.name, stage.seconds]))
   };
   for (const name of failedChecks) report.warnings.push(`plan: the ${name} check fails on the planned story (plan.checks.gates.${name} in ${MAKE_PATHS.report}); the render's gate would fail the same way`);
@@ -2716,37 +2718,72 @@ function noPlanRepairs(ctx) {
   return null;
 }
 
+const withoutCost = ({ cost: _cost, status: _status, ...review }) => review;
+
+// Look at a made plan (src/make/plan_review.js) → the review, or null with a warning: a plan is never lost to its review.
+async function planReview(ctx, plan, stage) {
+  const { project, report, state } = ctx;
+  if (!ctx.model.vision) { report.warnings.push(`plan review skipped: ${ctx.model.spec} cannot take images`); return null; }
+  try {
+    const story = await readJson(path.join(project, plan.finish.plan.story));
+    const key = hashValue({ story, model: ctx.model.spec });
+    if (state.plan_review?.key === key) return state.plan_review.review;
+    ctx.say(`plan review: a still of every scene, then model: PAID call to ${ctx.model.provider} ${ctx.model.model}`);
+    const still = ctx.adapters.candidateStill ?? await rendererStill({ project, renderer: ctx.renderer });
+    const review = await reviewPlan({ project, story, still, client: ctx.model.client, model: ctx.model.model, provider: ctx.model.provider, prompt: ctx.text, limiter: createLimiter(sideBySide(ctx, 2, "plan review stills")) });
+    addCost(report, stage, ctx.model, review.cost);
+    state.plan_review = { key, review: withoutCost(review) };
+    return state.plan_review.review;
+  } catch (error) {
+    if (error.cost) addCost(report, stage, ctx.model, error.cost);
+    report.warnings.push(`plan review: not done (${String(error?.message ?? error).split("\n")[0]}); the plan's checks stand alone`);
+    return null;
+  }
+}
+
 /**
  * --plan-repairs rounds (src/make/plan_repair.js): while the planned story's
- * checks fail and rounds remain, what they said goes back to the planner as a
+ * checks fail or its review (--plan-review) finds something a viewer would
+ * notice, and rounds remain, what they said goes back to the planner as a
  * targeted repair, and the plan is made and checked again. A round that fails
  * or is no better is undone and the rounds stop. Each round lands in
  * report.plan_repairs. → the plan to show.
  */
 async function planRepairs(ctx, inputs, first) {
-  const { project, report, options } = ctx;
+  const { project, report, state, options } = ctx;
   const budget = planRepairBudget(options.planRepairs);
+  const skipped = noPlanRepairs(ctx);
+  // What the plan looks like, beside what its checks say (null when it is not looked at).
+  if (options.planReview) {
+    if (skipped) ctx.say(`plan review skipped: ${skipped}`);
+    else first.review = await planReview(ctx, first, "plan-review");
+  }
   // The recording's own edit and the research are not the storyboard's to fix.
   const checks = (plan) => plan.finish.plan.checks.gates ?? {};
   const fixable = (plan) => plan.failedChecks.filter((name) => checks(plan)[name]);
-  if (!budget || !fixable(first).length) return first;
-  const skipped = noPlanRepairs(ctx);
+  const seen = (plan) => (plan.review ? reviewProblems(plan.review) : null);
+  const failing = (plan) => fixable(plan).length + (seen(plan)?.length ?? 0);
+  if (!budget || !failing(first)) return first;
+  // A rerun that kept its storyboard: the rounds this plan could have are spent, and it is not paid for twice.
+  const storyHash = async () => hashValue(await readJson(path.join(project, MAKE_PATHS.story)));
+  if (state.plan_repairs?.story === await storyHash() && state.plan_repairs.budget >= budget) { report.plan_repairs = state.plan_repairs.rounds; return first; }
   if (skipped) { ctx.say(`plan repairs skipped: ${skipped}`); return first; }
   let plan = first;
   report.plan_repairs = [];
-  for (let round = 1; round <= budget && fixable(plan).length; round += 1) {
-    const before = planScore(checks(plan), fixable(plan));
+  for (let round = 1; round <= budget && failing(plan); round += 1) {
+    const before = planScore(checks(plan), fixable(plan), seen(plan));
     const entry = { round, failed_before: fixable(plan), score_before: before, kept: false };
     report.plan_repairs.push(entry);
-    ctx.say(`plan repair ${round} of ${budget}: the planned story fails ${entry.failed_before.join(", ")}, so the planner fixes it before it is shown (model: PAID calls to ${ctx.model.provider} ${ctx.model.model})`);
+    ctx.say(`plan repair ${round} of ${budget}: ${[entry.failed_before.length ? `the planned story fails ${entry.failed_before.join(", ")}` : null, before.review ? `the review found ${before.review} problem${before.review === 1 ? "" : "s"}` : null].filter(Boolean).join(" and ")}, so the planner fixes it before it is shown (model: PAID calls to ${ctx.model.provider} ${ctx.model.model})`);
     const t0 = performance.now();
     const snapshot = await snapshotRound(ctx);
     const kept = { repairs: report.repairs, warnings: [...report.warnings] };
     try {
-      ctx.criticRound = { round, label: `plan-${round}`, mode: "repair", problems: planProblems(checks(plan), entry.failed_before), keep: [], findings: [], storyboard: await readJson(path.join(project, MAKE_PATHS.story)), direction: await readJson(path.join(project, MAKE_PATHS.direction)) };
+      ctx.criticRound = { round, label: `plan-${round}`, mode: "repair", problems: [...(seen(plan) ?? []), ...planProblems(checks(plan), entry.failed_before)], keep: [], findings: [], storyboard: await readJson(path.join(project, MAKE_PATHS.story)), direction: await readJson(path.join(project, MAKE_PATHS.direction)) };
       await stageStoryboard(ctx);
       const next = await makePlan(ctx, inputs);
-      const after = planScore(checks(next), fixable(next));
+      if (plan.review) next.review = await planReview(ctx, next, `plan-${round}-review`);
+      const after = planScore(checks(next), fixable(next), seen(next));
       Object.assign(entry, { failed_after: fixable(next), score_after: after, kept: planImproved(before, after) });
       if (entry.kept) plan = next;
     } catch (error) {
@@ -2759,19 +2796,25 @@ async function planRepairs(ctx, inputs, first) {
       // The planner's own repair record stays the first plan's; the round's is in the entry.
       entry.repairs = report.repairs;
       report.repairs = kept.repairs;
-      ctx.say(`plan repair ${round}: kept (failed checks ${before.checks} → ${entry.score_after.checks}, problems ${before.problems} → ${entry.score_after.problems}) in ${entry.seconds}s`);
+      ctx.say(`plan repair ${round}: kept (failed checks ${before.checks} → ${entry.score_after.checks}, problems ${before.problems} → ${entry.score_after.problems}${before.review !== undefined ? `, review findings ${before.review} → ${entry.score_after.review ?? "not reviewed"}` : ""}) in ${entry.seconds}s`);
       continue;
     }
     await restoreRound(ctx, snapshot);
     report.warnings.splice(0, report.warnings.length, ...kept.warnings);
-    const why = entry.error ?? `no better (${entry.failed_after.join(", ")} still fail)`;
+    const why = entry.error ?? `no better (${[entry.failed_after.length ? `${entry.failed_after.join(", ")} still fail` : null, entry.score_after.review ? `${entry.score_after.review} review finding${entry.score_after.review === 1 ? "" : "s"}` : null].filter(Boolean).join(", ") || "as good as before"})`;
     report.warnings.push(`plan repair ${round}: undone, the first plan is kept (${why})`);
     ctx.say(`plan repair ${round}: undone, keeping the earlier plan (${why}) after ${entry.seconds}s`);
     // The player's files (the captions, the mix, the manifest) are the undone plan's: made again from the kept story.
-    plan = await makePlan(ctx, inputs);
+    const { review } = plan; // the kept plan was looked at already
+    plan = { ...await makePlan(ctx, inputs), ...(review ? { review } : {}) };
+    if (review) {
+      await writeJson(path.join(project, PLAN_REVIEW_FILE), review);
+      state.plan_review = { key: hashValue({ story: await readJson(path.join(project, plan.finish.plan.story)), model: ctx.model.spec }), review };
+    }
     break;
   }
   await rm(path.join(project, ".launchclip", "critic-repair"), { recursive: true, force: true });
+  state.plan_repairs = { story: await storyHash(), budget, rounds: report.plan_repairs };
   return plan;
 }
 
