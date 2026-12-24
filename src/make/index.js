@@ -641,6 +641,8 @@ async function stagePrepare(ctx) {
     // it, so one take never mixes two voices. The next run asks ElevenLabs again.
     if (ctx.voiceProvider !== "elevenlabs" || !/ElevenLabs/i.test(String(error?.message ?? error))) throw error;
     ctx.report.warnings.push(`voice: ElevenLabs could not voice the narration (${String(error?.message ?? error).split("\n")[0].slice(0, 200)}); it uses the local Kokoro voice instead`);
+    // The sound gate holds the video, so nobody gets another voice than they chose without being told.
+    ctx.voiceWanted = "elevenlabs";
     ctx.voiceProvider = "kokoro";
     ctx.options = { ...ctx.options, voiceId: undefined };
     // The ElevenLabs voice id and settings mean nothing to Kokoro; the pronunciation and speed still apply.
@@ -2608,7 +2610,7 @@ async function finishInputs(ctx, stage = "finish") {
   // A run that cannot have its ElevenLabs track still finishes, on the synth bed (src/finish.js musicFallback).
   // make keeps its ElevenLabs bed when the key is set; finish alone defaults to synth.
   const makeMusic = options.music ?? (!ctx.routing.music && ctx.env.ELEVENLABS_API_KEY ? "elevenlabs" : null);
-  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(options.export != null ? { export: options.export } : {}), ...(makeMusic != null ? { music: String(makeMusic).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(options.allowGap != null ? { allowGap: options.allowGap } : {}), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
+  const finishOptions = { renderer: ctx.renderer, quality: ctx.quality, musicFallback: true, ...(ctx.voiceWanted ? { voiceWanted: ctx.voiceWanted } : {}), ...(options.concurrency != null ? { concurrency: options.concurrency } : {}), ...(options.export != null ? { export: options.export } : {}), ...(makeMusic != null ? { music: String(makeMusic).toLowerCase() } : {}), ...(options.musicVolume != null ? { musicVolume: Number(options.musicVolume) } : {}), ...(options.musicDuck != null ? { musicDuck: Number(options.musicDuck) } : {}), ...(options.musicPrompt != null ? { musicPrompt: String(options.musicPrompt) } : {}), sfx: makeSfxMode(options.sfx, ctx.env), ...(options.allowGap != null ? { allowGap: options.allowGap } : {}), ...(ctx.finishScenes?.length ? { scenes: ctx.finishScenes } : {}) };
   const musicNote = options.music != null ? `--music ${options.music}` : ctx.routing.music ? `the supplied track assets/${ctx.routing.music.path}` : (ctx.env.ELEVENLABS_API_KEY ? "ElevenLabs (ELEVENLABS_API_KEY is set; PAID unless the music lock or cache has the track)" : "the synth bed (no ELEVENLABS_API_KEY)");
   const sfxNote = finishOptions.sfx === "generated" ? "generated per event (ElevenLabs sound effects; PAID unless the project lock or cache has them)" : finishOptions.sfx;
   // An animated story's --generate answers its story shots and plates in finish (src/generate/story.js).
@@ -2776,9 +2778,9 @@ async function planRepairs(ctx, inputs, first) {
     if (skipped) ctx.say(`plan review skipped: ${skipped}`);
     else first.review = await planReview(ctx, first, "plan-review");
   }
-  // The recording's own edit and the research are not the storyboard's to fix.
+  // The recording's own edit, the research and the sound (the take, its pauses, the mix) are not the storyboard's to fix.
   const checks = (plan) => plan.finish.plan.checks.gates ?? {};
-  const fixable = (plan) => plan.failedChecks.filter((name) => checks(plan)[name]);
+  const fixable = (plan) => plan.failedChecks.filter((name) => name !== "sound" && checks(plan)[name]);
   const seen = (plan) => (plan.review ? reviewProblems(plan.review) : null);
   const failing = (plan) => fixable(plan).length + (seen(plan)?.length ?? 0);
   if (!budget || !failing(first)) return first;

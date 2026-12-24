@@ -43,6 +43,14 @@ const RULES = {
   "rig-foot-slide": "A character's feet slide on the ground",
   "rig-grip-loss": "Something a character holds slips out of their hand",
   "rig-prop-teleport": "Something a character holds jumps across the screen",
+  "long-pause": "The voice stops for too long in places",
+  "halting-voice": "The voice keeps stopping",
+  "slow-voice": "The voice is too slow",
+  "stand-in-voice": "The voice is a stand-in, not a finished one",
+  "voice-swapped": "The voice isn't the one you chose",
+  "no-music": "There's no music under the voice",
+  "no-effects": "There are no sound effects",
+  "effects-gap": "Long stretches have no sound effects",
   duration: "The video is the wrong length",
   dimensions: "The video is the wrong size"
 };
@@ -66,6 +74,7 @@ const GATES = {
   file_size: "The file is much bigger than it should be",
   motion: "Parts of the video barely move",
   audio: "Something is off with the sound",
+  sound: "The sound feels empty or slow in places",
   voice_margin: "The voice is buried under the music or effects in places",
   frame_faults: "Some frames are broken",
   temporal_evidence: "The render's check files are incomplete",

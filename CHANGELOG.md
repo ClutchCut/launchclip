@@ -12,6 +12,20 @@
   background far enough to break up small type. The contrast check could not
   see this, because every colour under the text passed its own ratio.
 
+### A video that sounds slow, empty or wrong is held
+
+- New finish gate, `sound`: it fails a pause over 0.8 s that nobody planned
+  (1.5 s in a long video),
+  talking that is more than a quarter pauses, a short under 125 words a minute,
+  a short with no music, more than 12 s with no sound effect, and a computer's
+  built-in voice. Before, a long pause left a note at most, a script with
+  written gaps skipped even that, and nothing looked at the rest.
+- A pause written for a beat with no words still passes: a `gap` on a narration
+  line, or a scene's `sound.hush`.
+- When ElevenLabs cannot speak and `make` uses Kokoro instead, the video is
+  still finished, but the gate holds it and says the voice is not the one that
+  was chosen. Before, only a warning said so.
+
 ### Shorts hold a faster pace
 
 - The pace gate now fails a Short with fewer than 30 visual changes a minute
