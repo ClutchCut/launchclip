@@ -105,6 +105,10 @@ export async function runCli(argv, io = {}) {
   const reviewMotionInvocation = command === "review-motion" ? { check: reviewMotionCheck, target: reviewMotionTarget, flagArgs: reviewMotionArgs.slice(reviewMotionTarget ? 1 : 0) } : null;
   // launchclip script check <file> [flags]; plain `script <workspace>` is the teleprompter.
   const scriptCheckFile = command === "script" && firstArg === "check" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
+  // launchclip script variations "<topic>" [flags] | script variations check <project> | script variations pick <project> <letter>
+  const variationArgs = command === "script" && firstArg === "variations" ? rest.slice(0, rest.findIndex((arg) => arg.startsWith("--")) < 0 ? rest.length : rest.findIndex((arg) => arg.startsWith("--"))) : null;
+  const variationAction = ["check", "pick"].includes(variationArgs?.[0]) && variationArgs.length > 1 ? variationArgs[0] : "write";
+  const variationInvocation = variationArgs ? { action: variationAction, target: variationArgs[variationAction === "write" ? 0 : 1], id: variationArgs[2], flagArgs: rest.slice(variationArgs.length) } : null;
   const scriptCheckInvocation = command === "script" && firstArg === "check" ? { file: scriptCheckFile, flagArgs: scriptCheckFile ? rest.slice(1) : rest } : null;
   // launchclip history check <dir> [flags]
   const historyDir = command === "history" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
@@ -127,7 +131,7 @@ export async function runCli(argv, io = {}) {
   const researchCaptureInvocation = command === "research" && firstArg === "capture" ? { target: researchCaptureTarget ?? "research", flagArgs: researchCaptureTarget ? rest.slice(1) : rest } : null;
   // launchclip reel <project> | reel check <video>: the positional after "check" is the video.
   const reelFlagArgs = command === "reel" ? (firstArg === "check" ? rest.slice(1) : rest) : null;
-  const flags = parseFlags((positionals ? commandArgs.slice(positionals.length) : null) ?? reelFlagArgs ?? researchCaptureInvocation?.flagArgs ?? researchAttachInvocation?.flagArgs ?? evidenceInvocation?.flagArgs ?? libraryInvocation?.flagArgs ?? styleInvocation?.flagArgs ?? skillsInvocation?.flagArgs ?? castInvocation?.flagArgs ?? bibleInvocation?.flagArgs ?? handinInvocation?.flagArgs ?? layoutInvocation?.flagArgs ?? generateInvocation?.flagArgs ?? carouselInvocation?.flagArgs ?? approvalInvocation?.flagArgs ?? presenterInvocation?.flagArgs ?? collectionInvocation?.flagArgs ?? storyInvocation?.flagArgs ?? profileInvocation?.flagArgs ?? referenceInvocation?.flagArgs ?? formatInvocation?.flagArgs ?? skeletonsInvocation?.flagArgs ?? sfxInvocation?.flagArgs ?? soundInvocation?.flagArgs ?? voiceInvocation?.flagArgs ?? moduleInvocation?.flagArgs ?? subjectInvocation?.flagArgs ?? scriptCheckInvocation?.flagArgs ?? scoreInvocation?.flagArgs ?? reviewMotionInvocation?.flagArgs ?? historyInvocation?.flagArgs ?? fxInvocation?.flagArgs ?? demoInvocation?.flagArgs ?? (command === "doctor" ? rest.filter((arg) => arg !== "--agent") : rest));
+  const flags = parseFlags((positionals ? commandArgs.slice(positionals.length) : null) ?? reelFlagArgs ?? researchCaptureInvocation?.flagArgs ?? researchAttachInvocation?.flagArgs ?? evidenceInvocation?.flagArgs ?? libraryInvocation?.flagArgs ?? styleInvocation?.flagArgs ?? skillsInvocation?.flagArgs ?? castInvocation?.flagArgs ?? bibleInvocation?.flagArgs ?? handinInvocation?.flagArgs ?? layoutInvocation?.flagArgs ?? generateInvocation?.flagArgs ?? carouselInvocation?.flagArgs ?? approvalInvocation?.flagArgs ?? presenterInvocation?.flagArgs ?? collectionInvocation?.flagArgs ?? storyInvocation?.flagArgs ?? profileInvocation?.flagArgs ?? referenceInvocation?.flagArgs ?? formatInvocation?.flagArgs ?? skeletonsInvocation?.flagArgs ?? sfxInvocation?.flagArgs ?? soundInvocation?.flagArgs ?? voiceInvocation?.flagArgs ?? moduleInvocation?.flagArgs ?? subjectInvocation?.flagArgs ?? scriptCheckInvocation?.flagArgs ?? variationInvocation?.flagArgs ?? scoreInvocation?.flagArgs ?? reviewMotionInvocation?.flagArgs ?? historyInvocation?.flagArgs ?? fxInvocation?.flagArgs ?? demoInvocation?.flagArgs ?? (command === "doctor" ? rest.filter((arg) => arg !== "--agent") : rest));
   // Model calls in flight together each take their own connection (src/own_connection_fetch.js); a fetch the caller passed is used as it is.
   const tracker = createCostTracker({ fetch: io.fetch ? baseFetch : ownConnectionFetch(baseFetch), limitUsd: parseCostLimit(flags["max-cost-usd"] ?? process.env.LAUNCHCLIP_MAX_COST_USD) });
   const previousFetch = globalThis.fetch;
@@ -691,6 +695,11 @@ export async function runCli(argv, io = {}) {
       result = await validateWorkspace(required(firstArg, "workspace path"), { ...flags, write: true });
     } else if (command === "run") {
       result = await runPacket(required(firstArg, "repo path"), flags);
+    } else if (variationInvocation) {
+      const { formatVariations, runScriptVariations } = await import("./script_variations.js");
+      const report = await runScriptVariations({ ...variationInvocation, target: required(variationInvocation.target, variationInvocation.action === "write" ? "topic" : "project path"), flags, notice: (line) => stderr.write(`${line}\n`) });
+      stdout.write(flags.json ? `${JSON.stringify(report, null, 2)}\n` : formatVariations(report));
+      return;
     } else if (scriptCheckInvocation) {
       const { runScriptCheck } = await import("./script_check_cli.js");
       const { formatScriptCheck } = await import("./script_check.js");

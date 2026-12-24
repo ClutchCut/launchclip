@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Three scripts to choose from, before anything is drawn
+
+- **`launchclip script variations "<topic>"`** plans, checks and compares whole
+  scripts for one topic. It deals six kinds of script; the writer pitches them
+  all and writes the best three. Each has the spoken lines, a picture for every
+  beat, a line people would repeat, and who would send it to whom. An agent
+  writes them with no model key; `--model` writes them for you (paid).
+- **`script variations check`** works the sums out in code, traces every figure
+  to the brief or a sum, puts assumptions on screen, and sends back scripts that
+  give the ending away, run long, or show a slide where a moment should be.
+  Then a reader who did not write them says what they understood, and code
+  compares that with what was meant. A script that still fails is dropped with
+  its reason, and another kind takes its place.
+- **`script variations pick`** keeps one, and **`make --script`** builds it, with
+  its words and its pictures. `make --script-variations 3` does the whole thing.
+- `--tone funny|warm|tense|wonder|plain`. Funny is refused for illness, grief,
+  debt and violence. A product always gets one straight test of the product.
+- A short how or why topic is no longer always "question, common belief, why it
+  fails, the better model". `make` leads with its strangest true fact, on one of
+  the new fact-led skeletons. `--format explainer` keeps the old order.
+- The skills stop for the person with three scripts instead of three opening
+  lines, and the worked storyboard is no longer a chart lesson.
+
 ### Patterned backgrounds keep quiet behind text
 
 - The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,

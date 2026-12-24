@@ -27,11 +27,12 @@ const wait = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms))
  * arrive out of order when calls overlap), screenshots (the handed-in
  * screenshots beside the fixture's clip and logo; [] for none), direction (the
  * map the direction call answers with; none by default, so make drafts one),
- * board (a change to every recorded storyboard)}. run's hooks.adapters are
+ * board (a change to every recorded storyboard), answers ({schemaName:
+ * request → value} for calls the recording has no answer to)}. run's hooks.adapters are
  * merged over the run's own.
  * → {run(makeOptions, {sleep, now, refuse}) → {report, lines, calls, peak}, project, cwd, assets, cleanup()}
  */
-export async function recordedRun({ callMs = 0, stillMs = 0, finishMs = 0, jitter = false, screenshots = SCREENSHOTS, direction = null, board = null } = {}) {
+export async function recordedRun({ callMs = 0, stillMs = 0, finishMs = 0, jitter = false, screenshots = SCREENSHOTS, direction = null, board = null, answers = {} } = {}) {
   const assets = await assetsDir();
   for (const name of screenshots) await writeFile(path.join(assets, name), `screenshot ${name}`);
   const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-recorded-run-"));
@@ -44,6 +45,7 @@ export async function recordedRun({ callMs = 0, stillMs = 0, finishMs = 0, jitte
   const scores = (value) => Object.fromEntries(CANDIDATE_SCORE_FIELDS.map((field) => [field, value]));
   const seenByKind = new Map();
   const recorded = async (request) => {
+    if (answers[request.schemaName]) return { model: "gpt-5.6-luna", usage, value: await answers[request.schemaName](request) };
     if (direction && request.schemaName === "launchclip_direction") return { model: "gpt-5.6-luna", usage, value: { direction_json: JSON.stringify(direction) } };
     if (request.schemaName === "launchclip_asset_description") {
       const file = /File: (\S+)/.exec(request.input)[1];

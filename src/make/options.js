@@ -118,6 +118,10 @@ export const MAKE_FLAGS = Object.freeze([
   ["replan", { boolean: true }],
   // Concept and story before the script: on (default) or off (one script pass from the brief).
   ["concepts", { setting: true }],
+  // A script already chosen (launchclip script variations pick), or a set of them written, checked and read here first (src/script_variations.js).
+  ["script", {}],
+  ["script-variations", { setting: true }],
+  ["tone", { setting: true }],
   // Rendered candidates for the opening and one risky transition: on (default, with a model that can see) or off.
   ["candidates", { setting: true }],
   // Three structural comps of the hook before the render (src/make/comps.js), and the one to keep (1 to 3).
@@ -262,6 +266,9 @@ export function makeOptionsFromFlags(flags = {}) {
     ...(flags.refine ? { refine: true } : {}),
     replan: Boolean(flags.replan),
     concepts: flags.concepts,
+    scriptFile: flags.script,
+    scriptVariations: flags["script-variations"],
+    tone: flags.tone,
     candidates: flags.candidates,
     ...(flags.comps ? { comps: true } : {}),
     ...(flags.comp != null ? { comp: flags.comp } : {}),
@@ -296,6 +303,11 @@ export function validateMakeOptions(options = {}) {
   if (!MAKE_VOICES.includes(voice)) throw new Error(`--voice must be kokoro or elevenlabs; got ${options.voice}`);
   researchMode(options.research);
   conceptsMode(options.concepts);
+  if (options.scriptFile != null && !(typeof options.scriptFile === "string" && options.scriptFile.trim())) throw new Error("--script takes a SCRIPT.json (launchclip script variations pick <project> <letter> writes one)");
+  if (options.scriptVariations != null && !/^[1-5]$/.test(String(options.scriptVariations))) throw new Error(`--script-variations must be a whole number from 1 to 5; got ${options.scriptVariations}`);
+  if (options.scriptFile != null && options.scriptVariations != null) throw new Error("--script is a script already chosen; pass it or --script-variations, not both");
+  if (options.tone != null && options.scriptVariations == null) throw new Error("--tone is the tone of a set of scripts: add --script-variations 3");
+  if ((options.scriptFile != null || options.scriptVariations != null) && (options.refine || options.animation || String(options.speed ?? "").toLowerCase() === "draft")) throw new Error("--script and --script-variations are for an ordinary video: not --speed draft, --refine or --animation");
   candidatesMode(options.candidates);
   compChoice(options.comp);
   // makeSpeed is the caller's to read; this only refuses a bad one.

@@ -78,7 +78,7 @@ import { measureVisual } from "./visual_layout.js";
 import { defaultExplainerCast } from "@launchclip/core/explainer.mjs";
 import { conceptLookLines, conceptSummary, conceptsMode, planConceptStory, readConceptStory, storySeconds } from "./concept_story.js";
 import { needsResize, planVoiceSpeed, RULES_HEADING, runsShort, SCRIPT_VERSION, takeClock, WORDS_PER_MINUTE, writeScript } from "./script.js";
-import { checkScript, splitSentences } from "../script_check.js";
+import { checkScript, countWords, splitSentences } from "../script_check.js";
 import { checkStorage, interruptedByStorage } from "../storage_check.js";
 import { SCRIPT_SKELETONS, creativeBrief, chooseScriptPlan, scriptPlanOptions } from "@launchclip/core/script-formats.mjs";
 import { chooseSkeleton, skeletonPlanLines, skeletonScriptPlan, storyboardStructureErrors } from "@launchclip/core/skeleton-library.mjs";
@@ -652,6 +652,7 @@ async function stagePrepare(ctx) {
 
 async function prepareLane(ctx) {
   const lane = ctx.routing.lane;
+  if ((ctx.options.scriptFile || ctx.options.scriptVariations) && (lane !== "motion" || isAnimation(ctx.routing) || isLongForm(ctx.routing))) throw new Error(`${ctx.options.scriptFile ? "--script" : "--script-variations"} is for a short video whose voice make records; this one is ${lane === "motion" ? "an animation or long form" : `${lane} (its words come from your recording)`}`);
   if (lane === "footage-led") return prepareFootage(ctx);
   if (lane === "voiceover-motion") return prepareVoiceover(ctx);
   if (isAnimation(ctx.routing)) return prepareAnimation(ctx);
@@ -888,6 +889,7 @@ async function prepareVoiceover(ctx) {
 // is kept, and the video is shorter.
 async function prepareMotion(ctx) {
   if (ctx.draft) return prepareDraftMotion(ctx);
+  if (ctx.options.scriptFile || ctx.options.scriptVariations) return preparePickedMotion(ctx);
   const { project, routing, report, state, options, voiceProvider } = ctx;
   const target = routing.format.duration;
   const briefNotes = await notesText(ctx);
@@ -969,6 +971,87 @@ async function prepareMotion(ctx) {
   if (options.persona) return presenterFootage(ctx, script.narration);
   return { status: "done" };
 }
+
+// A script that is already chosen (--script), or the reader's favourite of a set
+// written here (--script-variations; src/script_variations.js). Its words are
+// said as they are: no concepts, script pass, repair or resize. Its pictures go
+// to the planner, and a picture it holds is a pause in the voice.
+async function preparePickedMotion(ctx) {
+  const { project, routing, report, state, options } = ctx;
+  const target = routing.format.duration;
+  const reason = options.scriptFile ? "--script: the script is already chosen" : "--script-variations: the script comes from the set";
+  noLibrarySkeleton(ctx, reason);
+  skipConceptStory(ctx, reason);
+  const notes = await notesText(ctx);
+  const script = options.scriptFile ? await chosenScript(options.scriptFile, options.cwd) : await variationForMake(ctx, { target, notes });
+  const picked = script.variation ?? null;
+  const plan = chooseScriptPlan({ prompt: ctx.text, duration: script.duration ?? target, aspect: routing.aspect, format: script.plan?.format, goal: script.plan?.goal, awareness: script.plan?.awareness, pace: script.plan?.pace, ...(SCRIPT_SKELETONS[script.plan?.skeleton] ? { skeleton: script.plan.skeleton } : {}) });
+  ctx.scriptPlan = plan;
+  ctx.mark("script");
+  if (ctx.voiceProvider === "elevenlabs") ctx.say("voice: PAID ElevenLabs text-to-speech for the narration (cached per line in .launchclip/voice)");
+  let take;
+  let edges = 0;
+  if (script.narration_lines?.length) {
+    const derived = { lines: script.narration_lines.map((line) => ({ speaker: NARRATOR, text: line.text, gap: line.gap })), lead_seconds: Number(script.lead_seconds) || 0, tail_seconds: Number(script.tail_seconds) || 0 };
+    const voiced = await voiceScreenplay(ctx, { characters: [] }, [], derived);
+    take = voiced.take;
+    edges = derived.lead_seconds + derived.tail_seconds;
+    ctx.narration = voiced.narration;
+  } else {
+    take = await synthesize(ctx, script.narration);
+    ctx.narration = { text: script.narration, ...narrationVoice(ctx) };
+  }
+  const seconds = round1(take.duration + edges);
+  script.take = { seconds, words: take.words.length, cached: Boolean(take.cached) };
+  await writeJson(path.join(project, MAKE_PATHS.script), script);
+  if (script.angle) await writeJson(path.join(project, MAKE_PATHS.angle), { schema_version: "launchclip.angle.v1", ...script.angle, source: picked ? "script variations" : "--script" });
+  state.script = { hash: hashValue({ picked: script.narration, lines: script.narration_lines ?? null }) };
+  ctx.mark("voice");
+  ctx.script = script;
+  ctx.words = take.words;
+  ctx.narrationText = script.narration;
+  ctx.format = { ...routing.format, duration: round1(seconds + 0.8) };
+  if (Math.abs(ctx.format.duration - target) > 0.5) report.warnings.push(`the chosen script runs ${seconds}s, so the video is ${ctx.format.duration}s (target ${target}s)`);
+  ctx.audio = { words: MAKE_PATHS.words };
+  report.script = { source: options.scriptFile ? "given" : "variations", file: MAKE_PATHS.script, title: script.title, words: countWords(script.narration), plan: script.plan ?? null, passes: 0, take: script.take, ...(picked ? { variation: { idea: picked.idea, shape: picked.shape, tone: picked.tone } } : {}), ...(report.script_set ? { set: report.script_set } : {}) };
+  if (options.persona) return presenterFootage(ctx, script.narration);
+  return { status: "done" };
+}
+
+/** A SCRIPT.json someone chose: narrated (version 1), with its words. */
+async function chosenScript(file, cwd) {
+  const source = path.resolve(cwd ?? process.cwd(), String(file));
+  const script = await readJson(source);
+  if (!script) throw new Error(`--script: ${file} does not exist or is not JSON`);
+  if (typeof script.narration !== "string" || !script.narration.trim() || script.schema_version === SCREENPLAY_VERSION) throw new Error(`--script: ${file} is not a narrated SCRIPT.json (launchclip script variations pick writes one; a script with speakers is made with --animation)`);
+  return script;
+}
+
+// The set, written, checked and read by models; the reader's favourite is made. The others stay in scripts/SCRIPTS.md.
+async function variationForMake(ctx, { target, notes }) {
+  const { project, report, options, routing } = ctx;
+  const { pickScriptVariation, writeScriptVariations } = await import("../script_variations.js");
+  // The set is paid for once: a rerun with the same brief (or a second try at the voice) keeps the script in the project, the reader's favourite or the one a person picked since.
+  const key = hashValue({ text: ctx.text, target, aspect: routing.aspect, pace: options.pace ?? null, tone: options.tone ?? null, count: Number(options.scriptVariations), notes, rules: rulesText(ctx) ?? "" });
+  const kept = !options.replan && ctx.state.script_set?.key === key ? await readJson(path.join(project, MAKE_PATHS.script)) : null;
+  if (kept?.variation) {
+    report.script_set = { ...ctx.state.script_set.report, reused: true };
+    return kept;
+  }
+  const set = await writeScriptVariations(ctx.text, {
+    out: project, duration: target, aspect: routing.aspect, pace: options.pace, tone: options.tone, count: Number(options.scriptVariations),
+    brief: [...notes, ...assetManifestLines(ctx).map((item) => `The video can show: ${item.line}`)].join("\n\n"), rules: rulesText(ctx) ?? "", product: hasProduct(ctx), env: ctx.env,
+    client: ctx.model.client, say: ctx.say, onCall: (call) => addCost(report, `scripts-${call.stage}`, ctx.model, call)
+  });
+  report.script_set = { sheet: "scripts/SCRIPTS.md", ready: set.best_first, dropped: set.dropped.map((entry) => entry.reason) };
+  if (!set.best_first.length) throw new Error(`none of the scripts passed (${set.dropped.map((entry) => entry.reason).join("; ") || set.next}); see scripts/REPORT.json, or run without --script-variations`);
+  await pickScriptVariation(project, set.best_first[0]);
+  ctx.say(`scripts: ${set.best_first.length} passed; "${set.scripts.find((entry) => entry.id === set.best_first[0]).idea}" was the reader's favourite (the others are in scripts/SCRIPTS.md; launchclip script variations pick ${options.out ?? project} <letter>, then the same make, to change)`);
+  ctx.state.script_set = { key, report: report.script_set };
+  return readJson(path.join(project, MAKE_PATHS.script));
+}
+
+const hasProduct = (ctx) => (ctx.inventory?.entries ?? []).some((entry) => ["screen-recording", "screenshot", "product-demo"].includes(entry.role)) || undefined;
 
 // --persona: the persona says the script on the presenter's reference route, and the joined
 // recording becomes the base, so from here make edits it as a footage-led take.
@@ -1208,9 +1291,8 @@ async function prepareAnimation(ctx) {
 // borrow stand-in voices until the show bible is frozen (it keeps them, so the
 // take stands). The joined take is reused while every line's request and
 // every pause is unchanged.
-async function voiceScreenplay(ctx, script, pinned = null) {
+async function voiceScreenplay(ctx, script, pinned = null, derived = screenplayNarration(script)) {
   const { project, adapters, state, voiceProvider } = ctx;
-  const derived = screenplayNarration(script);
   const voice = narrationVoice(ctx);
   const narratorVoice = narrationRequest(voice).voice;
   // pinned: the show bible's [{id, voice}], once there is one.
@@ -3273,6 +3355,9 @@ async function composeBrief(ctx, manifest) {
   if (animation) lines.push(...animationBriefLines({ script: ctx.script, bible: ctx.bible }));
   if (lane === "motion" && !animation) lines.push("## Narration (already synthesised; the word timings are given, so time scenes to its words)", "", ctx.narrationText, "");
   if (lane === "motion" && !animation && ctx.script?.beats?.length) lines.push(`## Script beats (${ctx.script.plan?.format ?? "script"}, ${ctx.script.plan?.skeleton ?? "skeleton"}; follow them in order)`, "", ...ctx.script.beats.map((entry) => `- ${entry.beat}${entry.role ? ` (${entry.role})` : ""}: ${entry.text}`), "");
+  // A picked script brings its pictures (src/script_variations.js): the planner builds them, it does not invent others.
+  const chosen = ctx.script?.variation;
+  if (lane === "motion" && chosen?.beats) lines.push("## Pictures (the person chose this script with them; each is the frame for its line)", "", ...chosen.beats.map((beat) => `- ${beat.beat}: ${beat.see}${Number(beat.hold) > 0 ? ` Held for ${beat.hold} s with no words.` : ""}${beat.small_print ? ` Small print on screen, readable: "${beat.small_print}"` : ""}`), "", `- "${chosen.thread.thing}" comes back all through it: draw it the same way each time, changed as described (${chosen.thread.how})`, `- With the sound off, the ${chosen.silent.beat} picture has to read as: ${chosen.silent.reads_as}`, "");
   // Titles best first (scored in the script pass): the cover echoes the first.
   if (lane === "motion" && ctx.script?.title_scores?.length) lines.push("## Titles (best first; the cover echoes the first)", "", ...ctx.script.title_options.map((title, index) => `${index + 1}. ${title}`), "");
   const creative = ctx.scriptPlan?.creative ?? ctx.creative;

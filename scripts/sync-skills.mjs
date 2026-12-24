@@ -52,6 +52,7 @@ import { shippedProfiles } from '../src/profile_store.js';
 import { longFormReference } from '@launchclip/core/long-form.mjs';
 import { scriptFormatsReference } from '@launchclip/core/script-formats.mjs';
 import { skeletonLibraryReference } from '@launchclip/core/skeleton-library.mjs';
+import { scriptVariationsReference } from '@launchclip/core/script-variations.mjs';
 import { usageMarkdown } from '../src/cli_usage.js';
 import { animationReference } from '../src/animation_paths.js';
 
@@ -91,6 +92,7 @@ export const GENERATED_REFERENCES = {
   'direction-map.md': directionMapReference,
   'long-form.md': longFormReference,
   'script-formats.md': scriptFormatsReference,
+  'script-variations.md': scriptVariationsReference,
   'skeleton-library.md': () => skeletonLibraryReference(),
   'profiles.md': () => profilesReference(shippedProfiles()),
   'animation.md': animationReference
