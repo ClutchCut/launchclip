@@ -55,6 +55,13 @@
   tilted and floating smoothly over a blurred background: a cutaway for a
   talking-head ad.
 
+### Captions that end where a reader would pause
+
+- **`chunking: "phrase"`** on the captions overlay cuts lines at the sense
+  instead of the limit: no "So," or last word alone on a line, no line ending
+  on "the". `launchclip make` sets it on the stories it plans; everything else
+  keeps `"fill"`.
+
 ### Seedance 2.5 on fal is quoted
 
 - **Per-token prices.** fal prices Seedance 2.5 per 1000 tokens, which the
