@@ -22,13 +22,16 @@ export function planRepairBudget(value) {
 }
 
 // A finding that only informs does not hold a gate.
-const holds = (finding) => typeof finding === "string" || !["warning", "info", "minor"].includes(finding?.severity);
+const holds = (finding) => typeof finding === "string" ? !finding.startsWith("warning: ") : !["warning", "info", "minor"].includes(finding?.severity);
 const oneLine = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+// Some gates list their errors, some only count them.
+const list = (value) => (Array.isArray(value) ? value : []);
 
 /** What a failed gate says went wrong, one line each. */
 function gateLines(gate) {
   const lines = [];
-  for (const entry of [...(gate?.errors ?? []), ...(gate?.findings ?? []).filter(holds)]) {
+  for (const entry of [...list(gate?.errors), ...list(gate?.findings).filter(holds)]) {
     const text = oneLine(typeof entry === "string" ? entry : entry?.detail ?? entry?.message ?? entry?.rule);
     const at = typeof entry === "object" && Number.isFinite(Number(entry?.at)) && entry.at !== null ? ` (at ${entry.at} s)` : "";
     const ids = typeof entry === "object" && Array.isArray(entry?.ids) && entry.ids.length ? ` [${entry.ids.join(", ")}]` : "";

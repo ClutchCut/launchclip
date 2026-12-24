@@ -1,9 +1,11 @@
 // --plan-repairs: a planned story whose checks fail goes back to the planner before anyone sees it.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { runFinish } from "../src/finish.js";
 import { makeOptionsFromFlags, validateMakeOptions } from "../src/make/options.js";
 import { DEFAULT_PLAN_REPAIRS, planImproved, planProblems, planRepairBudget, planScore } from "../src/make/plan_repair.js";
 import { recordedRun } from "./helpers/make_recorded_run.js";
@@ -105,9 +107,23 @@ test("problems name their check, leave out warnings, and a plan is better with f
     density: { status: "failed", findings: Array.from({ length: 6 }, (_, at) => ({ detail: `empty ${at}`, at })) }
   };
   assert.deepEqual(planProblems(gates, ["hook", "layout"]), ["check (hook): no number", "check (hook): two lines (at 0 s) [s1]", "check (layout): s3 leaves the frame"]);
+  // Most gates count their errors and put what they found in findings; the style gate writes its findings as lines.
+  const counted = { layout: { status: "failed", errors: 1, findings: [{ rule: "overlap", severity: "error", at: 2, ids: ["s2"], detail: "the title sits on the chart" }] }, style: { status: "failed", findings: ["error: palette: off brand", "warning: type: close"] } };
+  assert.deepEqual(planProblems(counted, ["layout", "style"]), ["check (layout): the title sits on the chart (at 2 s) [s2]", "check (style): error: palette: off brand"]);
   assert.equal(planProblems(gates, ["density"]).length, 4, "one check does not fill the list");
   assert.deepEqual(planScore(gates, ["hook", "density"]), { checks: 2, problems: 8 });
   assert.equal(planImproved({ checks: 2, problems: 2 }, { checks: 1, problems: 9 }), true);
   assert.equal(planImproved({ checks: 1, problems: 3 }, { checks: 1, problems: 2 }), true);
   assert.equal(planImproved({ checks: 1, problems: 3 }, { checks: 1, problems: 3 }), false);
+});
+
+test("every gate a real plan is checked by can be read as problems", async (t) => {
+  const project = path.join(await mkdtemp(path.join(os.tmpdir(), "launchclip-plan-gates-")), "minimal");
+  t.after(() => rm(path.dirname(project), { recursive: true, force: true }));
+  await cp(path.join(import.meta.dirname, "..", "examples", "story", "minimal"), project, { recursive: true });
+  const { plan } = await runFinish(project, { renderer: "remotion", voice: "test", music: "none", sfx: "none", planOnly: true }, {});
+  const { gates } = plan.checks;
+  assert.ok(Object.keys(gates).length > 10);
+  for (const name of Object.keys(gates)) assert.ok(planProblems(gates, [name]).every((line) => /^check \(\w[\w-]*\): \S/.test(line)), name);
+  assert.equal(planScore(gates, Object.keys(gates)).checks, Object.keys(gates).length);
 });
