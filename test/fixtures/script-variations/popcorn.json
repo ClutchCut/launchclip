@@ -1,0 +1,381 @@
+{
+  "schema": "launchclip.script-variations.v1",
+  "crowded": "The water inside the kernel turns to steam, the pressure builds and it goes bang, usually in slow motion with a number for the pressure.",
+  "inventory": [
+    "A popcorn kernel is a living seed, and the white part is the food stored for its baby plant.",
+    "The seed is cooked by its own water, about a seventh of its weight.",
+    "Kernels that never pop have mostly leaked, so more time cannot help them.",
+    "Popped corn is starch foam that has set, turned inside out.",
+    "Pumice is made the same way, from melted rock and trapped water.",
+    "The hull splits at about 180 degrees Celsius.",
+    "The first bit of starch out works as a leg that kicks the kernel off the pan.",
+    "The pop itself seems to come from the vapour escaping, not from the shell cracking.",
+    "A kernel swells to about forty times its size.",
+    "Ordinary sweet corn does not pop, because its hull cannot hold the steam.",
+    "People were popping corn in Peru more than six thousand years ago.",
+    "Popcorn makers sort pieces into two shapes, butterfly and mushroom."
+  ],
+  "scripts": [
+    {
+      "id": "a",
+      "idea": "You are halfway down a bowl of popcorn when it turns out somebody very small had plans for it.",
+      "title": "What you are really eating at the movies",
+      "lead": {
+        "name": "you",
+        "wants": "To get through the bowl in peace.",
+        "loses": ""
+      },
+      "names": [],
+      "stake": {
+        "quote": ""
+      },
+      "beats": [
+        {
+          "beat": "claim",
+          "say": "Popcorn is a baby plant's packed lunch, after it exploded.",
+          "see": "Your hand, close up, lifts one fluffy piece of popcorn out of a bowl in your lap. Clinging to the bottom of it is a tiny green seedling with two leaves for arms, holding an open lunch box, looking up at where its lunch has gone.",
+          "change": "from a snack to somebody else's lunch",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "real",
+          "say": "Every kernel's a seed: one tiny plant, asleep, and starch to eat when it wakes.",
+          "see": "Inside a golden kernel, cut open like a doll's house. In one corner the tiny seedling sleeps under a leaf. The rest of the room, floor to ceiling, is stacked with white starch packed as neatly as sandwiches.",
+          "change": "from a hard yellow bead to a bedroom with a full pantry",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "scale",
+          "say": "It packed a drink, too. About a seventh of the kernel is water.",
+          "see": "The same little room, closer. Beside the sleeping seedling stands a drink bottle as tall as a wardrobe, beaded with water. The seedling's leaf rolls over in its sleep and pats it.",
+          "change": "from a pantry of dry food to one with a drink in it",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "how",
+          "say": "Heat it, and the drink turns to steam. It can't get out, so it cooks the lunch to goo until the shell splits.",
+          "see": "The same room, now glowing orange from below. The drink bottle's cap is rattling. The white stacks sag and melt into shiny goo, and the curved walls creak outwards. On the word splits, one bright crack runs across the ceiling.",
+          "change": "from a quiet bedroom to a sealed oven about to go",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "turn",
+          "say": "The lunch bursts out as foam and sets before it lands.",
+          "see": "Just above the pan, huge and slow: the kernel turns inside out like a sock, white foam billowing out of the crack and stiffening into a cloud shape. The tiny green seedling rides on top, wide awake, still holding its empty lunch box.",
+          "change": "from goo under pressure to a crisp white cloud in mid-air",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "payoff",
+          "say": "So that's a baby plant's lunch, cooked by its own drink. You've had a bowlful.",
+          "see": "Your lap from above: the bowl is empty but for crumbs. Round the rim sits a row of tiny green seedlings, each with an open, empty lunch box on its knees, all looking up at your last handful.",
+          "change": "from one lost lunch to a whole bowl of them",
+          "hold": 0,
+          "small_print": ""
+        }
+      ],
+      "truth": {
+        "fact": "The white of popcorn is food a seed stored for its baby plant, cooked by the seed's own water.",
+        "said": "a baby plant's lunch, cooked by its own drink"
+      },
+      "thread": {
+        "thing": "lunch",
+        "how": "The starch in the seed is a packed lunch, taken literally: packed, given a drink, cooked, exploded and eaten by someone else.",
+        "beats": [
+          "claim",
+          "how",
+          "turn",
+          "payoff"
+        ]
+      },
+      "payoff": {
+        "beat": "payoff",
+        "line": "cooked by its own drink",
+        "keep_back": [
+          "own drink"
+        ]
+      },
+      "silent": {
+        "beat": "payoff",
+        "reads_as": "A row of tiny plants with empty lunch boxes is watching you finish their food."
+      },
+      "only_here": {
+        "detail": "About a seventh of the kernel is water.",
+        "beat": "scale"
+      },
+      "to_check": [
+        "A popcorn kernel is a seed with a living embryo in it, and most of the rest is starch stored to feed the seedling.",
+        "Popcorn pops best at about 13.5 to 14 per cent water, which is about a seventh.",
+        "Steam trapped by the hull softens the starch to a gel, which foams and sets when the hull splits."
+      ],
+      "send": {
+        "to": "The person who eats all the popcorn before the movie has started",
+        "because": "They should know whose it was."
+      },
+      "sums": {
+        "inputs": [
+          {
+            "name": "water",
+            "value": 0.14,
+            "from": "known",
+            "note": "Share of a good popcorn kernel that is water, by weight"
+          }
+        ],
+        "steps": [
+          {
+            "name": "one_part_in",
+            "sum": "1 / water",
+            "said": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c",
+      "idea": "Mei is making popcorn in a pan with no lid, and what is about to happen has happened on mountains.",
+      "title": "There is a volcano in your kitchen",
+      "lead": {
+        "name": "Mei",
+        "wants": "To get the popcorn from the pan into the bowl.",
+        "loses": "Her popcorn, all over the kitchen floor."
+      },
+      "names": [
+        "Mei"
+      ],
+      "stake": {
+        "quote": "holding the bowl out"
+      },
+      "beats": [
+        {
+          "beat": "claim",
+          "say": "Every popcorn kernel in Mei's pan is a volcano, with its lid still on.",
+          "see": "Low down at the edge of a frying pan, so close that the golden kernels stand up like a mountain range with heat shimmering between them. Far above, huge and out of focus, Mei leans over with her sleeves rolled up, holding the bowl out.",
+          "change": "from corn in a pan to a mountain range with a person over it",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "fits",
+          "say": "A real one traps water in melted rock, under a lid of solid rock.",
+          "see": "A real mountain at night, cut open down one side. Inside, a tall column of glowing orange rock is full of tiny clear drops of water, all pressed tight under one dark plug of stone at the top. The plug trembles and drops a few pebbles.",
+          "change": "from a mountain seen from outside to the pressure held inside it",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "grows",
+          "say": "When the lid gives, the water turns to steam and blows the rock into foam. That sets as pumice, the stone that floats.",
+          "see": "The dark plug lifts and the orange rock froths up past it, bubbling like shaken soft drink. Lumps of the froth sail towards us, going from orange to pale grey as they cool. One drops into the sea in front of us, bobs up again and floats.",
+          "change": "from rock under a plug to a stone so full of bubbles it floats",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "real",
+          "say": "In a kernel, the lid is the shell and the rock is starch. It gives at about a hundred and eighty degrees.",
+          "see": "Back in the pan, one kernel fills the frame like the mountain did. Through its thin golden side we see white starch glowing and swirling with drops of water. On the word gives, a crack opens at the top and white froth heaves out.",
+          "change": "from a far-off mountain to the same thing in a frying pan",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "payoff",
+          "say": "So popcorn is pumice you can eat.",
+          "see": "The froth has set. One piece of popcorn hangs in the air in front of Mei's face, as big as her head, every bubble in it visible. Behind it, white pieces arc out of the pan in all directions, and she holds up the bowl.",
+          "change": "from an eruption to something you could put in your mouth",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "after",
+          "say": "",
+          "see": "Mei in the bath later, seen from the side, a bowl of popcorn on the edge of the tub. A grey pumice stone floats past her knees beside one piece of popcorn. Without looking, she reaches down and picks up the wrong one.",
+          "change": "from a kitchen full of popcorn to two foams side by side in the bath",
+          "hold": 2,
+          "small_print": ""
+        }
+      ],
+      "truth": {
+        "fact": "Popcorn and pumice form the same way: trapped water turns to steam, blows something melted into foam, and it sets.",
+        "said": "So popcorn is pumice you can eat."
+      },
+      "thread": {
+        "thing": "lid",
+        "how": "Everything depends on a lid holding: the plug on the mountain, the shell on the kernel, and the one missing from the pan.",
+        "beats": [
+          "claim",
+          "fits",
+          "grows",
+          "real"
+        ]
+      },
+      "payoff": {
+        "beat": "payoff",
+        "line": "So popcorn is pumice you can eat.",
+        "keep_back": [
+          "you can eat"
+        ]
+      },
+      "silent": {
+        "beat": "after",
+        "reads_as": "She is about to bite a bath stone, because it looks the same as the popcorn."
+      },
+      "only_here": {
+        "detail": "It gives at about a hundred and eighty degrees.",
+        "beat": "real"
+      },
+      "to_check": [
+        "In an explosive eruption, water dissolved in magma comes out as steam and froths it into pumice.",
+        "Pumice can float on water.",
+        "Popcorn hulls split at about 180 degrees Celsius.",
+        "Softened starch foams and sets as it expands and cools."
+      ],
+      "send": {
+        "to": "The friend who stops the car for interesting rocks",
+        "because": "They have a pumice stone in the bathroom and have never looked at it next to popcorn."
+      },
+      "sums": {
+        "inputs": [
+          {
+            "name": "split_c",
+            "value": 180,
+            "from": "known",
+            "note": "Temperature at which popcorn hulls split, in degrees Celsius"
+          }
+        ],
+        "steps": [
+          {
+            "name": "split",
+            "sum": "split_c",
+            "said": "a hundred and eighty degrees"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d",
+      "idea": "Grandad is on popcorn duty for movie night and is determined to get the last few kernels to pop.",
+      "title": "Why the last few kernels never pop",
+      "lead": {
+        "name": "Grandad",
+        "wants": "To bring his granddaughter a perfect bowl with every kernel popped.",
+        "loses": "The whole bowl, on her movie night."
+      },
+      "names": [
+        "Grandad"
+      ],
+      "stake": {
+        "quote": "a paper crown that says MOVIE NIGHT"
+      },
+      "beats": [
+        {
+          "beat": "truth",
+          "say": "The last few popcorn kernels aren't slow. They've got a leak.",
+          "see": "A kitchen, close on a glass-lidded pan. Grandad, in a paper crown that says MOVIE NIGHT, beams down through the lid at a heap of white popcorn. At the bottom, three hard brown kernels sit still, each with a thread of steam whistling out of its side.",
+          "change": "from kernels that are late to kernels that are leaking",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "normal",
+          "say": "A good kernel is sealed, with a bit of water inside. Heated up, that's steam with nowhere to go, so it blows.",
+          "see": "One smooth golden kernel, enormous, on the hot metal. Its shell is as tight as a drum, and through it we see white steam packed against the walls like a crowd against a door. On the word blows, it bursts into a white cloud.",
+          "change": "from a still, shiny bead to a burst",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "mechanism",
+          "say": "But put one tiny crack in the shell, and the steam just wanders off. No pressure, no pop.",
+          "see": "Earlier, at the bench: Grandad drops the packet and the kernels hit the tiles. Very close on one as it lands and a hair-thin crack appears. Now the same kernel in the pan: a wisp of steam strolls out through the crack and floats off.",
+          "change": "from a sealed shell to an open one",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "backwards",
+          "say": "So everyone gives it another minute. Those ones can't pop. You're only cooking the good popcorn.",
+          "see": "Through the glass lid, close: the three cracked kernels lie at the bottom, exactly as before, while the white popcorn on top of them turns yellow, then tan, then brown at the edges. Grandad's finger taps the lid to encourage the three.",
+          "change": "from waiting for the last few to burning all the rest",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "payoff",
+          "say": "When the pops are two seconds apart, stop. Grandad's giving it one more minute.",
+          "see": "The stove from the side. Grandad leans on the bench in his paper crown, chin on his hand, smiling at the pan and waiting. With the other hand he slowly waves a tea towel to keep the first grey smoke from drifting to the lounge room door.",
+          "change": "from knowing when to stop to a man who is not stopping",
+          "hold": 0,
+          "small_print": ""
+        },
+        {
+          "beat": "after",
+          "say": "",
+          "see": "The lounge room, lit blue by the TV. His small granddaughter turns round on the couch. Grandad stands in the doorway in a haze of smoke, presenting a bowl of black popcorn, with three shiny golden kernels sitting perfect on top.",
+          "change": "from Grandad's problem to everybody's",
+          "hold": 2,
+          "small_print": ""
+        }
+      ],
+      "truth": {
+        "fact": "Most kernels that never pop have a tiny leak in the shell, so waiting longer only burns the rest.",
+        "said": "They've got a leak."
+      },
+      "thread": {
+        "thing": "steam",
+        "how": "Steam behaves like a crowd at a door: packed in it breaks out, with a crack to use it strolls off.",
+        "beats": [
+          "truth",
+          "normal",
+          "mechanism"
+        ]
+      },
+      "payoff": {
+        "beat": "payoff",
+        "line": "When the pops are two seconds apart, stop.",
+        "keep_back": [
+          "two seconds"
+        ]
+      },
+      "silent": {
+        "beat": "after",
+        "reads_as": "He has burnt the whole bowl, and the three he was waiting for still have not popped."
+      },
+      "only_here": {
+        "detail": "one tiny crack in the shell",
+        "beat": "mechanism"
+      },
+      "to_check": [
+        "Leaky or damaged hulls are a main reason that kernels do not pop; some others are simply too dry.",
+        "Popcorn makers advise stopping when pops slow to about two seconds apart.",
+        "A dropped or knocked kernel can get a hairline crack in its hull."
+      ],
+      "send": {
+        "to": "The dad who stands guard over the microwave and says one more minute",
+        "because": "It is about the smell in his kitchen last Friday."
+      },
+      "sums": {
+        "inputs": [
+          {
+            "name": "gap",
+            "value": 2,
+            "from": "known",
+            "note": "Seconds between pops when popcorn makers say to stop"
+          }
+        ],
+        "steps": [
+          {
+            "name": "gap_s",
+            "sum": "gap",
+            "said": "two seconds apart"
+          }
+        ]
+      }
+    }
+  ]
+}

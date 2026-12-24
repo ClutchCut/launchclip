@@ -94,6 +94,9 @@ Useful flags:
 | `--candidates` | `on` | `off` skips the rendered candidates for the opening and one transition. They need a model that can see. |
 | `--comps` | off | Three structural comps of the hook (the planner's, a sparse one, a dense one), each a storyboard and a still in `comps/`, before anything else renders. A terminal run stops for the pick (exit 3); a headless run lets the vision judge pick, recorded as delegated in `MAKE.json` `comps.picked`. |
 | `--comp` | none | The comp to keep, 1 to 3, on the run after `--comps` stopped. The comps are reused, not designed again. |
+| `--script <SCRIPT.json>` | none | A script already chosen (`launchclip script variations pick` writes one). Its words are said as they are and its pictures go to the planner; no concepts, rewrite or trim. See [Choose between three scripts first](#choose-between-three-scripts-first). |
+| `--script-variations <1-5>` | off | Write a set of scripts that differ in kind, check them, have them read by a separate call, and make the one the reader put first. The others stay in `scripts/SCRIPTS.md`. Paid model calls: one to write, one to read, and one for each round of rewrites. |
+| `--tone <tone>` | `auto` | With `--script-variations`: `funny`, `warm`, `tense`, `wonder` or `plain` for the whole set. |
 | `--concepts` | `on` | `off` skips the five concepts and the story, and writes the script from the brief in one pass. |
 | `--no-critic` | critic on when the model takes images | Skip the automatic visual review. OpenAI, Anthropic and OpenRouter models take images; a local Ollama model does not. |
 | `--critic-repairs <n>` | `3` | Rounds of repair for the critic's findings and the failed checks a new storyboard can fix (0–3; `0` ships its verdict as is). A cut the critic ships with a failed check gets one round. |
@@ -104,6 +107,34 @@ Useful flags:
 | `--base-edited` | off | The talking-head recording or voiceover in `--assets` is already edited by your app: make skips its own edit (bad takes, pauses) and only levels the audio. |
 | `--base-transcript <file>` | local Whisper | Word-timed JSON for that recording or voiceover (Whisper's, or `{words: [{text, start, end}]}`): make uses these words and skips Whisper. |
 | `--constraints <file>` | `constraints.json` in `--assets` | Hard rules from your app: hidden picture ranges, must-use and never-use media. See [Rules and notes from your app](#rules-and-notes-from-your-app). |
+
+## Choose between three scripts first
+
+A video people send to each other is decided before anything is drawn. This
+writes three whole scripts for one topic, each a different kind of video, and
+lets a person pick:
+
+```bash
+launchclip script variations "Why popcorn pops" --model provider:model --out popcorn   # paid
+cat popcorn/scripts/SCRIPTS.md
+launchclip script variations pick popcorn b
+launchclip make "Why popcorn pops" --script popcorn/SCRIPT.json --stop-after storyboard
+```
+
+- `--reader-model` gives the reading to a different model from the one that
+  wrote. A writer is a poor judge of its own work.
+- `--tone funny` (or `warm`, `tense`, `wonder`, `plain`) sets one tone. Asking
+  for funny on a topic about illness, grief, debt or violence is refused.
+- `--history <file>` remembers what recent scripts used, so the next set is not
+  the last one again. Keep one file for each channel or customer.
+- `--brief <file>` gives the facts it may use. A product does only what the
+  brief says.
+- `REPORT.json` says which scripts passed, which were dropped and why, and what
+  a person should look up before it goes out.
+
+Without `--model` the command calls nothing: it writes `scripts/WRITE.md` for
+an agent to follow, and `script variations check` holds the result to the same
+rules. The reader is one opinion on the page, not audience data.
 
 ## What it does
 

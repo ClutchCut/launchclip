@@ -18,7 +18,7 @@ test("the experience determines the structure before a portrait aspect supplies 
   for (const [prompt, skeleton, wpm] of [
     [potter, "observation", 135], [ferry, "observation", 135],
     ["Calm food recipe in the kitchen", "demonstration", 135],
-    ["Why does bread rise?", "misconception-first", 150],
+    ["Why does bread rise? A 30-second lesson", "misconception-first", 150],
     ["A quiet science lesson on the moon", "misconception-first", 135],
     ["Launch our app for invoice approvals", "launch", 150],
     ["A deadpan comedy about cancelling a meeting", "reversal", 135]

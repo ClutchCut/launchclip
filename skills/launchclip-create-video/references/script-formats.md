@@ -10,8 +10,9 @@ The skeletons are LaunchClip's own vocabulary: swappable structures from common 
 
 Start with the viewer, what they already know and what changes for them. Preserve explicit choices. Otherwise consider observation (notice a change), reversal (earn a reaction), demonstration (show the sign it worked), investigation (test an explanation) or promotion (prove the outcome). Use the observation and reversal skeletons with story, demonstration with explainer. Choose pace from the brief before applying format defaults.
 For observation, reversal and demonstration, the selected sequence takes priority over the generic short-video hook, escalation, share and CTA rules below. End on the image, result or reaction unless an action is requested. Test clarity with the intended viewer. Keep the chosen concept through all revisions.
+**A short video (90 s or less) starts with script variations** (references/script-variations.md): three whole scripts of different kinds, and the person picks. The steps below are for a script they gave you, long form, a study, a launch with fixed copy, or when they ask for one plain script.
 0. **Angle and feeling, written down first.** With a reference (`launchclip reference check`), read its beats first: the angle and the feeling are chosen to fit its beat roles, never before them. Then research a fact for each beat (references/research.md, "With a reference"); a beat research marks none verified is a known gap, filled with its substitute and noted in `SCRIPT.md`, never with a borrowed claim. Before you open the skeleton library, write `ANGLE.json` in this order: `crowded` (how everyone tells this, one sentence), `inventory` (eight to twelve concrete things only this subject has), `angles` (three objects `{angle, differs}`: the angle in one sentence, and how it differs from `crowded`), `chosen` (the index, 0-2, of the angle you write on), then `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after} for the chosen angle. The three angles differ in who it happens to, where they are and what they want, not only in which fact comes first: if two share the person, the place or the want, replace one. The first person and moment that come to mind (you, at home, annoyed at yourself) are the ones every other writer picks too; use one only when it is plainly the best of three real options. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.
-1. **Format.** Use the user's words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference's `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer keeps its own skeleton (or the reference's beats); a numbered list is short-form's default, not a how/why answer's.
+1. **Format.** Use the user's words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference's `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer longer than a short, or one that is asked for as a lesson, keeps its own skeleton (or the reference's beats); a short how or why question is told through its strangest true fact, on one of the fact-led shapes below (`said-straight`, `caught-in-it`, `if-it-happened` and the rest), which is what `launchclip make` picks. A numbered list is short-form's default, not a how/why answer's.
 2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.
 3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.
 4. **Budget.** One number: words = duration × the pace's words a minute ÷ 60 (calm 135, standard 150, fast 215; 60 s at the fast pace is 215 words). Pauses come out of the same seconds, so a script with long gaps needs fewer words. `launchclip script check` estimates the read (words at the pace, or `--wpm` the reference's or your voice's measured rate, plus the lines' gaps) and warns `reads-long` when it runs past the duration; it fails `fits-clock` only past the pace's ceiling (calm 2.75, standard 2.75, fast 4.2 words a second), where no voice can read it in time. Then measure the real take with `launchclip voice`.
@@ -127,6 +128,184 @@ For observation, reversal and demonstration, the selected sequence takes priorit
 - **Soft mid CTA** (~3%): One soft mention right after a payoff, never in the first 15%.
 - **Payoff** (~22%): The final payoff of the title promise; no "in conclusion" before it lands.
 - **Main CTA** (~8%): The main call to action at the end, tied to the end screen.
+
+### `two-roads`: Two roads: same start, one different choice, meet again
+
+- **The mismatch** (~13%): Put both in one picture and say the part that looks unfair. Hold back why.
+- **The one difference** (~20%): The same start, then one small choice each, with what each of them gets out of it that day.
+- **The gap opens** (~27%): The one who looks ahead stays ahead for now. Show the cost on a face, a room or a body, never a graph.
+- **They compare** (~14%): Side by side, out loud, the wrong one certain of winning.
+- **The turn** (~14%): The result that reverses it, in as few words as it takes. Leave room for a reaction.
+- **What they do now** (~12%): One last look at either of them. It shows what the difference meant; it does not explain it.
+
+### `star-is-a-thing`: The star is a thing: a profile of the object that does the work
+
+- **Meet it** (~14%): The thing, enormous in frame, and one true fact told as if it were about a person.
+- **Its whole job** (~20%): What it was hired to do and by whom. Someone depends on it, and says so.
+- **A bad day** (~28%): What it has to put up with. This is where the mechanism is, shown as effort, not as a diagram.
+- **Nobody rates it** (~12%): The person it works for blames it, ignores it or replaces it.
+- **What it was doing all along** (~16%): The result only it could have caused.
+- **Back to work** (~10%): It goes back to exactly what it was doing in the first picture, and now that means something.
+
+### `true-tale`: A true tale: something that really happened, and it is the subject in disguise
+
+- **It happened** (~14%): The unlikely true event, with the word that ties it to the subject already in the line. For cheating: "First home in the 1904 Olympic marathon was the man who had done part of it by car."
+- **Who, and why** (~17%): Whose doing it was, by their job and not their name, when, and the small ordinary reason they did it. Make up nothing they said.
+- **Because of how it works** (~22%): The event unfolds by the subject's own rule, and the rule is named as it does.
+- **How far it went** (~16%): The true scale of it, on something you can see.
+- **And yours** (~18%): The same rule in the viewer's own life, today, with its real figure or its real name.
+- **Back to them** (~13%): The person in the tale, seeing what they have done. A picture, few words or none.
+
+### `said-straight`: Said straight: the most absurd true thing about it, taken literally from start to end
+
+- **The absurd truth** (~13%): Say it flat, as if everybody knew. The picture shows exactly that happening.
+- **It really is** (~15%): What the thing is, seen so close that it becomes a creature, a crowd or a machine with a job.
+- **How much of it** (~17%): Its size, number, speed or age, beside something the viewer can hold in their head.
+- **What it does** (~24%): How it works, in order, one step to a line. Somebody hearing it once could repeat it.
+- **What becomes of it** (~14%): The part nobody thinks about: what happens to it next, or what it was for all along.
+- **The first line again, bigger** (~17%): The opening claim comes back and has grown. It is the line people repeat, so stop there.
+
+### `caught-in-it`: Caught in it: it happens to someone at the worst moment, and we go in to see why
+
+- **What is really happening** (~13%): One flat line and the inside of the thing, enormous, doing it.
+- **The worst moment** (~13%): Pull out to whoever it is happening to, and what they are in the middle of. One line; the picture does the rest.
+- **Step by step, in there** (~30%): Inside again: each cause knocks over the next, one step to a line, each part a thing with a job. The last step lands on them, outside.
+- **The strange part** (~14%): The true thing about it that sounds made up.
+- **What to do** (~17%): What helps, and why it works, tried by them there and then.
+- **It gets out** (~13%): They make it through, and it has moved on to somebody else. A few words, or none.
+
+### `keep-counting`: Keep counting: something small, and what it has turned into every time we look back
+
+- **The small thing** (~16%): Who, what, how much, and the question.
+- **It hardly moves** (~20%): The first step, smaller than anybody would guess, and the rule that makes it grow, shown on the thing itself. Name the subject.
+- **Look again** (~18%): The same spot, the same thing, much later. A life goes past around it.
+- **And again** (~18%): The answer to the question. It is far past the guess.
+- **The gap** (~16%): One line that says what is so odd about the way it got there. People repeat this one.
+- **Hand it on** (~12%): The first picture, with somebody else about to start. It is about a person the viewer knows.
+
+### `dare`: The dare: it is happening to the viewer while they watch
+
+- **The bet** (~14%): The bet, flat. Somebody in the picture has already lost it.
+- **What you would think** (~16%): The sensible guess about how it works, and the everyday moment that spoils it.
+- **What it is really for** (~26%): How it works, in order, one step to a line, on the body or the thing itself.
+- **It gets worse** (~16%): The strange true part that makes the bet a safe one.
+- **It spreads** (~13%): The people in the picture give in, one after another.
+- **Well?** (~15%): One short question back to the viewer. Everybody in the picture is looking at them.
+
+### `if-it-happened`: If it happened: the thing people dread or believe, and what would really happen to you
+
+- **It would not** (~13%): The moment itself, with somebody in the middle of it, and the line that turns it round.
+- **What happens instead** (~16%): What they would see next, with one real figure or one real sign.
+- **So what is doing that?** (~28%): They look closer. How it works, in order, one step to a line.
+- **You can see it** (~15%): Where the viewer could check it with their own eyes.
+- **What that makes it** (~15%): What the thing really is, in one line, now that they know.
+- **Next time** (~13%): What to look at or do the next time they are there. The person from the first picture, no longer gripping anything.
+
+### `really-is`: What it really is: the true thing about it, said first, and who has to live with that
+
+- **The true thing** (~15%): Say it first. Someone in the picture is happily doing the very thing it spoils.
+- **What it should be** (~17%): The same thing when nobody has been near it: calm, and not what they expected.
+- **Then this happens** (~24%): What turns one into the other, done to the subject on screen by somebody ordinary, and named once.
+- **So it is the other way round** (~17%): What everyone does about it, and why that is backwards.
+- **What to do, and who will not** (~16%): The one thing that helps, and the person in the scene who is plainly not going to.
+- **The look** (~11%): Everybody else finds out. A picture; few words or none.
+
+### `one-comparison`: One comparison: the subject is really this other thing, pushed until it pays
+
+- **It is this** (~14%): The subject is that other thing. One line, no "like" and no "imagine". Someone in the picture has something riding on it.
+- **It fits** (~20%): The first way it is true. The viewer nods.
+- **It keeps fitting** (~24%): The part of the subject nobody notices is the part of the other thing everybody knows. This is where the mechanism is.
+- **Back to the real one** (~16%): The same thing said of the real subject, with its real figure or its real name.
+- **So that is what it does to you** (~15%): The comparison turns and lands on the viewer or the lead: what it has been doing to them all along.
+- **One last look** (~11%): The other thing again, having the last word in a picture.
+
+### `bad-plan`: The bad plan: a confident wrong idea, followed all the way
+
+- **Mid-plan** (~13%): The plan already running, at its most specific. No introduction.
+- **Why it made sense** (~18%): Their reasoning, fairly. The viewer should half agree.
+- **They double down** (~26%): It starts to go wrong, and they fix it with more of the same.
+- **The price** (~15%): What it now costs them, in the thing they wanted at the start.
+- **The one thing they had backwards** (~16%): The real rule arrives as an event, not a lesson.
+- **What they keep** (~12%): They change one thing. They stay proud of the wrong part.
+
+### `own-doing`: Their own doing: somebody set it going with one small, sure-of-itself choice, and it is still going
+
+- **The price so far** (~16%): Who it is, what they have to do by when, and the most absurd thing it has cost them already.
+- **How it began** (~22%): The small thing they promised, borrowed, skipped or put off, and why it sounded harmless. Then the subject by name and its own rule, in one plain line and nothing else in it.
+- **What goes next** (~18%): What it cost the first time, what it costs now and what goes tonight, short, each one a thing you could see carried out of the door. They still think it is manageable.
+- **Where it ends** (~15%): The one enormous true thing about the subject, in a single line, measured in something the viewer owns, earns or remembers. Never a share for every person in a country.
+- **Asking the wrong person** (~20%): They go to the one they were trying to impress, or to hide it from. The answer is the same rule again, said out loud by that person, calmly.
+- **Still going** (~9%): No words. One picture that shows who has won.
+
+### `small-ask`: The small ask: each reasonable step makes the next one necessary
+
+- **The ask** (~14%): Someone wants one small thing. Say who for.
+- **Step one** (~16%): It works, almost. The leftover problem is the next step.
+- **So then** (~20%): Each step is caused by the last and is bigger to look at. This is where the mechanism multiplies.
+- **And so** (~22%): The size of it is now out of proportion. Nobody in it has done anything unreasonable.
+- **The ask, answered** (~16%): They get the small thing, or see why they never could.
+- **One more thing** (~12%): The person who asked has not noticed any of it.
+
+### `who-did-it`: Who did it: something is missing or broken, and the culprit is the mechanism
+
+- **The damage** (~14%): What is gone or broken, whose it was, and the detail that does not fit.
+- **The obvious suspect** (~20%): Who everyone blames, with a decent reason.
+- **The clue** (~22%): A real, checkable sign that clears them. The viewer can see it.
+- **Catch it in the act** (~16%): Someone waits, watches or repeats it.
+- **The culprit** (~17%): It was there in the first picture, in plain sight and unremarked. Show it doing it.
+- **Case closed** (~11%): What becomes of the wrongly accused, or the culprit doing it again.
+
+### `before-midnight`: Before midnight: one job, one clock, the subject in the way
+
+- **The clock** (~14%): What must be done, by when, and what they lose otherwise.
+- **In the way** (~20%): The subject stops them, by doing exactly what it always does.
+- **The shortcut** (~22%): They try what anyone would. It costs them time.
+- **Almost out of time** (~16%): One option left, and it depends on understanding the thing.
+- **It works, or it does not** (~17%): Resolve it in one action. No narrated relief.
+- **Afterwards** (~11%): Where they are when the clock stops, and what they have left.
+
+### `day-it-stopped`: The day it stopped: take the thing away and follow one person
+
+- **The first sign** (~14%): One person notices one odd thing. Name the subject in passing; do not say that it is what has stopped.
+- **It spreads** (~24%): Two or three consequences in order, each caused by the last, each nearer to them.
+- **What they needed today** (~16%): The one thing they had planned, now impossible.
+- **What they all share** (~18%): They see what everything that failed has in common, and where to look. Keep what it was for the next beat.
+- **What it was** (~17%): Say or show what had stopped, and bring it back in one picture: the place of the first sign, now read differently.
+- **Nobody else noticed** (~11%): They are the only one who looks at it twice.
+
+### `getting-away`: Getting away with it: somebody is happily enjoying what the problem costs you, right now
+
+- **The grudge** (~16%): Somebody is enjoying what you did, or what the problem costs you, this minute. The viewer is on your side before the line ends.
+- **To be fair** (~17%): Your own part in it, as people admit it to a friend: the hard thing you do without blinking beside the easy one you put off ("You'll drive an hour to help them move, but you won't send one text about the forty dollars."). This is the line they send to somebody.
+- **What it does** (~27%): The product in real use, in the order it happens, on something from the scene. Only what the brief says it does, and what you still do yourself.
+- **What you are spared** (~17%): The part you would have hated, done without you.
+- **The terms** (~9%): The price and the limit the brief gives, hung on something in the scene and never read out like a tag. Leave it out when the brief gives none.
+- **Caught** (~14%): Back in the first picture, one thing changed: the person enjoying it finds out. The one action, when the brief asks for one, is part of this.
+
+### `doubter-test`: The doubter: someone sure it will not work puts it to the test
+
+- **The doubt** (~15%): A doubt the viewer already has about this kind of thing, and what they will do if they are wrong. Never a worry nobody had.
+- **Their rules** (~17%): They set the test, and make it harder than it needs to be.
+- **The test** (~30%): Real use, in order, uncut where it counts. Only what the brief says it can do.
+- **The bit it cannot do** (~12%): One honest limit from the brief, or the part they still have to do themselves. Leave it out when the brief gives none; never invent one.
+- **The result** (~16%): What is on the screen or the table at the end, plainly.
+- **The debt** (~10%): They pay up, in a way that fits them. Then the one action, when the brief asks for one.
+
+### `still-remembered`: Still remembered: one small act, and what it turned out to be worth
+
+- **What they kept** (~16%): The object or the habit, now, close. Whose it is and that they will not part with it.
+- **Back then** (~22%): The day it belongs to, from the side of someone who did not know what to do.
+- **What they did anyway** (~24%): One small, slightly clumsy act or sentence, in full. It must be something the viewer could do today.
+- **What they thought of it** (~16%): They believed it was not enough, or the wrong thing.
+- **What it was** (~22%): Back to the object. The person it was for says or shows what it was to them, in few words.
+
+### `walk-with`: Walk with them: one person, one hard stretch, what comes next
+
+- **Where they are** (~17%): The room, the hour, the thing in their hands. Name no feeling for them.
+- **What nobody told them** (~20%): The one thing worth knowing now, plainly.
+- **The next step** (~26%): What to do or expect next, small enough to do today.
+- **Who is beside them** (~17%): The person or service that helps. Real ones only, from the brief.
+- **A little further on** (~20%): The same person or place, one thing changed. Hope only as far as it is true.
 
 ## Pace
 

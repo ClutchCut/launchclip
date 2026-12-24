@@ -1,0 +1,103 @@
+{
+  "id": "s",
+  "idea": "Odette bets her sister the front seat that a tent folds back into its bag.",
+  "title": "The bag it came in",
+  "lead": {
+    "name": "Odette",
+    "wants": "The front seat home.",
+    "loses": "Four hours in the back with the dog."
+  },
+  "names": [
+    "Odette"
+  ],
+  "stake": {
+    "quote": "bet the front seat"
+  },
+  "beats": [
+    {
+      "beat": "scene",
+      "say": "Odette's bet the front seat she can get this tent back in its bag.",
+      "see": "A campsite at noon. Odette kneels on a huge orange tent, one arm round it like a wrestler, holding a bag the size of a loaf.",
+      "change": "from packing to a contest",
+      "hold": 0,
+      "small_print": ""
+    },
+    {
+      "beat": "logic",
+      "say": "It came out of there. So it goes back in.",
+      "see": "Close on her face against the nylon, cheek squashed, completely sure. The dog watches from the car.",
+      "change": "from a bet to a plan",
+      "hold": 0,
+      "small_print": ""
+    },
+    {
+      "beat": "commit",
+      "say": "She rolls it tighter. It breathes back out.",
+      "see": "She lies full length on the roll. Behind her boots the far end of the tent swells up like bread. The bag sits on the grass beside her, tiny.",
+      "change": "from rolling to fighting",
+      "hold": 0,
+      "small_print": ""
+    },
+    {
+      "beat": "worse",
+      "say": "Everybody else has left. Even the ducks.",
+      "see": "An empty field at dusk, one car, one orange lump with two boots sticking out of it.",
+      "change": "from late to alone",
+      "hold": 0,
+      "small_print": ""
+    },
+    {
+      "beat": "payoff",
+      "say": "Then her sister opens the little valve in the corner, and all the air walks out.",
+      "see": "Two fingers turn a small black cap at the tent's corner. The whole orange shape sighs down flat around Odette.",
+      "change": "from winning to beaten",
+      "hold": 0,
+      "small_print": ""
+    },
+    {
+      "beat": "after",
+      "say": "",
+      "see": "Night drive. Odette in the back, dog across her lap, hugging the small bag. It is zipped.",
+      "change": "from sure to quiet",
+      "hold": 2,
+      "small_print": ""
+    }
+  ],
+  "truth": {
+    "fact": "A tent will not pack small until the air has a way out.",
+    "said": "all the air walks out"
+  },
+  "thread": {
+    "thing": "bag",
+    "how": "It gets smaller every time we see it.",
+    "beats": [
+      "scene",
+      "commit",
+      "after"
+    ]
+  },
+  "payoff": {
+    "beat": "payoff",
+    "line": "opens the little valve",
+    "keep_back": [
+      "valve"
+    ]
+  },
+  "silent": {
+    "beat": "worse",
+    "reads_as": "She has been at this all day."
+  },
+  "only_here": {
+    "detail": "the little valve in the corner",
+    "beat": "payoff"
+  },
+  "to_check": [],
+  "send": {
+    "to": "The sister who always packs the car",
+    "because": "She knows about the valve."
+  },
+  "sums": {
+    "inputs": [],
+    "steps": []
+  }
+}

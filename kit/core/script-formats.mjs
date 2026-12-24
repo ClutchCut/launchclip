@@ -18,6 +18,7 @@
 
 import { LONG_FORM_SECONDS } from './long-form.mjs';
 import { HOOK_TEXT_MAX_WORDS } from './hook.mjs';
+import { STORY_SHAPES, everydayShape } from './story-shapes.mjs';
 
 export const SCRIPT_PLAN_VERSION = 'launchclip.script-plan.v1';
 export const SCRIPT_FORMAT_IDS = Object.freeze(['short-form', 'long-form', 'explainer', 'data-explainer', 'story', 'promo']);
@@ -56,6 +57,8 @@ export const REENGAGE_SECONDS = 180;
 const beat = (id, label, share, rule) => Object.freeze({ id, label, share, rule });
 
 // Named skeletons: ordered beats with a rough share of the runtime (sums to 1).
+// The last ones are the story shapes (story-shapes.mjs): events that happen to
+// someone, not an order for ideas.
 export const SCRIPT_SKELETONS = Object.freeze({
   observation: Object.freeze({
     id: 'observation', name: 'Establish → notice → change → return',
@@ -177,7 +180,8 @@ export const SCRIPT_SKELETONS = Object.freeze({
       beat('payoff', 'Payoff', 0.22, 'The final payoff of the title promise; no "in conclusion" before it lands.'),
       beat('cta', 'Main CTA', 0.08, 'The main call to action at the end, tied to the end screen.')
     ])
-  })
+  }),
+  ...STORY_SHAPES
 });
 
 const SENTENCES = Object.freeze({
@@ -439,7 +443,10 @@ export function chooseScriptPlan(options = {}) {
   // An explicit skeleton (--skeleton call-out-pas) wins; short-form for a viewer
   // who already wants the result reads better as before-after-bridge.
   const pinned = options.skeleton && SCRIPT_SKELETONS[options.skeleton] ? options.skeleton : null;
-  const skeletonId = pinned ?? creative.skeleton ?? (format === 'short-form' && ['solution', 'product'].includes(awareness) ? 'before-after-bridge' : spec.skeleton);
+  // A short "how does it work" or "why does it" topic happens to someone, unless the brief asks for a lesson or names its format.
+  const everyday = !pinned && !creative.skeleton && !explicit.format && format === 'explainer' && creative.approach === 'investigation' && duration <= SHORT_VIDEO_SECONDS ? everydayShape(text) : null;
+  if (everyday) reasons.push(`skeleton ${everyday}: a short how or why topic leads with its strangest true fact (--format explainer keeps the question, belief, better model order)`);
+  const skeletonId = pinned ?? creative.skeleton ?? everyday ?? (format === 'short-form' && ['solution', 'product'].includes(awareness) ? 'before-after-bridge' : spec.skeleton);
   if (pinned) reasons.push(`skeleton ${pinned}: --skeleton`);
   const skeleton = SCRIPT_SKELETONS[skeletonId];
   // Explicit and library structures keep their own opening and ending.
@@ -493,7 +500,7 @@ export function scriptPlanLines(plan) {
     `Awareness: ${AWARENESS_OPENINGS[plan.awareness]}`,
     `Word budget: about ${plan.word_target} words (${plan.wpm} words a minute over ${plan.duration} s${spec.coverage ? `, narration over about ${Math.round(spec.coverage * 100)}% of the runtime so wordless beats can land` : ''}); never more than ${plan.word_ceiling}.`,
     ...(plan.pace && PACES[plan.pace] ? [`Pace: ${PACES[plan.pace].rule}`] : []),
-    `Hook: ${SCRIPT_SKELETONS[plan.creative?.skeleton]?.beats[0].rule ?? spec.hook}`,
+    `Hook: ${STORY_SHAPES[plan.skeleton]?.hook ?? SCRIPT_SKELETONS[plan.creative?.skeleton]?.beats[0].rule ?? spec.hook}`,
     `Call to action: ${ctaLine(plan) ?? (plan.structure ? 'as the skeleton\'s last beat says: a loop back into the hook, or one action with one destination.' : spec.cta)}`,
     ...seriesLines(plan),
     ...(spec.note ? [spec.note] : []),
@@ -607,8 +614,9 @@ export function scriptFormatsReference() {
     '',
     'Start with the viewer, what they already know and what changes for them. Preserve explicit choices. Otherwise consider observation (notice a change), reversal (earn a reaction), demonstration (show the sign it worked), investigation (test an explanation) or promotion (prove the outcome). Use the observation and reversal skeletons with story, demonstration with explainer. Choose pace from the brief before applying format defaults.',
     'For observation, reversal and demonstration, the selected sequence takes priority over the generic short-video hook, escalation, share and CTA rules below. End on the image, result or reaction unless an action is requested. Test clarity with the intended viewer. Keep the chosen concept through all revisions.',
+    `**A short video (${SHORT_VIDEO_SECONDS} s or less) starts with script variations** (references/script-variations.md): three whole scripts of different kinds, and the person picks. The steps below are for a script they gave you, long form, a study, a launch with fixed copy, or when they ask for one plain script.`,
     '0. **Angle and feeling, written down first.** With a reference (`launchclip reference check`), read its beats first: the angle and the feeling are chosen to fit its beat roles, never before them. Then research a fact for each beat (references/research.md, "With a reference"); a beat research marks none verified is a known gap, filled with its substitute and noted in `SCRIPT.md`, never with a borrowed claim. Before you open the skeleton library, write `ANGLE.json` in this order: `crowded` (how everyone tells this, one sentence), `inventory` (eight to twelve concrete things only this subject has), `angles` (three objects `{angle, differs}`: the angle in one sentence, and how it differs from `crowded`), `chosen` (the index, 0-2, of the angle you write on), then `feeling` {who: the person and the small moment it happens in, start: what they feel, turn: the line where it changes, end: what they feel after} for the chosen angle. The three angles differ in who it happens to, where they are and what they want, not only in which fact comes first: if two share the person, the place or the want, replace one. The first person and moment that come to mind (you, at home, annoyed at yourself) are the ones every other writer picks too; use one only when it is plainly the best of three real options. The skeleton you pick later gives the order of ideas, never the words: do not reuse its template, its examples or its everyday picture. If your opening would fit another subject, or another writer would have written it too, write it again.',
-    '1. **Format.** Use the user\'s words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference\'s `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer keeps its own skeleton (or the reference\'s beats); a numbered list is short-form\'s default, not a how/why answer\'s.',
+    '1. **Format.** Use the user\'s words if they name one (a platform, such as "a Short" or "a Reel", is not a format); a reference\'s `settings` (`launchclip reference check`) come next; otherwise, the first that fits: 5 minutes or more → `long-form`; a verse, quote, fable or tale → `story`; a study, research or data → `data-explainer`; a launch, product or announcement → `promo`; a how or why question about how something works ("why do we itch", "how does a heat pump work") → `explainer`, even portrait and short; portrait and 90 s or less → `short-form`; "explain", "how to" → `explainer`; otherwise `short-form` up to 60 s and `explainer` beyond (a promo when the assets show a product). An explainer longer than a short, or one that is asked for as a lesson, keeps its own skeleton (or the reference\'s beats); a short how or why question is told through its strangest true fact, on one of the fact-led shapes below (`said-straight`, `caught-in-it`, `if-it-happened` and the rest), which is what `launchclip make` picks. A numbered list is short-form\'s default, not a how/why answer\'s.',
     '2. **Goal.** `convert` when the video should drive an action (sign-ups, trials, sales, bookings, ads; every promo); otherwise `reach`.',
     '3. **Awareness.** How much the viewer already knows (table below). Cold Shorts traffic is usually `problem` or `unaware`; launch announcements `solution` or `product`; retargeting `most`.',
     `4. **Budget.** One number: words = duration × the pace's words a minute ÷ 60 (${PACE_IDS.map((id) => `${id} ${PACES[id].wpm}`).join(', ')}; 60 s at the fast pace is ${wordBudget(60, 'short-form').target} words). Pauses come out of the same seconds, so a script with long gaps needs fewer words. \`launchclip script check\` estimates the read (words at the pace, or \`--wpm\` the reference's or your voice's measured rate, plus the lines' gaps) and warns \`reads-long\` when it runs past the duration; it fails \`fits-clock\` only past the pace's ceiling (${PACE_IDS.map((id) => `${id} ${PACES[id].ceiling}`).join(', ')} words a second), where no voice can read it in time. Then measure the real take with \`launchclip voice\`.`,

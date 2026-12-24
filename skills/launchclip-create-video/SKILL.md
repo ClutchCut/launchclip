@@ -42,12 +42,14 @@ rules in docs/CAROUSELS_RFC.md.
    formats, styles, scripts and references (`launchclip reference add <link>`
    for a remix). Otherwise run `launchclip reference auto --prompt "<prompt>"`.
    Borrow structure only if audience, evidence and pace fit. Otherwise
-   build from the brief. Then pick skeleton and look. Hold for observation,
-   show the check in a demo, delay a comic reveal and hold the reaction.
-3. Budget with [script-formats.md](references/script-formats.md), allowing
-   action, pauses and location sound. Write `audio.narration.text` in
-   `storyboard.json` or use lines with gaps. End on the result or reaction
-   unless an action is requested. Use the script stop in storyboard-first.
+   build from the brief. Hold for observation, show the check in a demo,
+   delay a comic reveal and hold the reaction.
+3. **Three scripts, then stop.** `launchclip script variations "<topic>" --out
+   <project>`, write from `scripts/WRITE.md`, `check`, have a reader who did
+   not write them read them, and ask which one ([how](references/script-variations.md)).
+   `pick` keeps it. One script only when they gave you theirs or asked for a
+   lesson or demo ([budget](references/script-formats.md)). Put its lines and
+   gaps in `audio.narration.lines`.
 4. Run `launchclip voice <project>` (local Kokoro). Set `format.duration`
    to the take plus a short tail.
 5. Write `DIRECTION.json` per [direction-map.md](references/direction-map.md);
