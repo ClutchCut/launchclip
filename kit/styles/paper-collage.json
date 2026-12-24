@@ -122,7 +122,7 @@
   },
   "theme": {
     "texture": {
-      "grain": 0.05
+      "grain": 0.02
     },
     "transitions": [
       "push",

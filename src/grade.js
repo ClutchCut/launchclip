@@ -41,14 +41,16 @@ export function gradeWarnings(story, cube) {
   return gradeContrastLosses(cube, story?.brand?.colors ?? {}).map(({ fg, bg, before, after }) => `grade: brand ${fg} on ${bg} drops from ${before}:1 to ${after}:1 contrast after the grade; lower grade.strength or pick another preset`);
 }
 
-// Film grain at or above this amount inflates the H.264 file several times
-// (2.5% grain made a 67 s video about 910 MB instead of about 250 MB).
+// Grain changes every pixel of every frame. The finish encode bounds the file
+// (src/delivery_encode.js), so from this amount up the noise takes bits the
+// picture needs: at 4% grain on a light picture the error left in the picture
+// itself, with the grain averaged out, was about 30% higher than at 2%.
 export const GRAIN_WARN_AMOUNT = 0.025;
 
-/** A warning line when the finish chain's grain will inflate the file. chain: kit/core/finish.mjs resolveFinish(). */
+/** A warning line when the finish chain's grain costs the picture. chain: kit/core/finish.mjs resolveFinish(). */
 export function grainWarnings(chain) {
   const amount = chain?.find((entry) => entry.pass === "grain")?.params?.amount;
-  return amount >= GRAIN_WARN_AMOUNT ? [`finish: grain ${amount} inflates the file several times (2.5% grain made a 67 s video about 910 MB instead of about 250 MB); lower grain.amount if the file size matters`] : [];
+  return amount >= GRAIN_WARN_AMOUNT ? [`finish: grain ${amount} takes much of the file's bitrate, which softens the picture under it; 0.02 keeps the texture`] : [];
 }
 
 /** Seconds t inside [start, end) of any window, as an ffmpeg expression (output time, shifted by offset). */

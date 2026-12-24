@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { FINISH_PROTECT_FEATHER, FINISH_PROTECT_MAX, resolveFinish } from "@launchclip/core/finish.mjs";
+import { deliveryVideoArgs, noisyChain } from "./delivery_encode.js";
 import { applyGrade, storyGradeCube } from "./grade.js";
 import { VERTEX, fragmentShader, passProtects, passUniforms, preShader } from "./finish_shaders.js";
 
@@ -215,7 +216,7 @@ export async function runFinishPass({ input, output, chain, width, height, fps, 
   const raw = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0"];
   const encodeArgs = kind === "image"
     ? ["-hide_banner", "-loglevel", "error", "-y", ...raw, ...(output.includes("%") ? ["-start_number", String(frameStart)] : ["-frames:v", "1"]), output]
-    : ["-hide_banner", "-loglevel", "error", "-y", ...raw, "-i", input, "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "copy", "-movflags", "+faststart", output];
+    : ["-hide_banner", "-loglevel", "error", "-y", ...raw, "-i", input, "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", ...deliveryVideoArgs({ width, height, fps, noisy: noisyChain(chain) }), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "copy", "-movflags", "+faststart", output];
   const encoder = ffmpeg(encodeArgs, { input: true });
   const next = frameReader(decoder.stdout, size);
   // The cube as RGBA floats, (N·N)×N, red fastest: the layout the grade shader reads.

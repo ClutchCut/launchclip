@@ -18,6 +18,7 @@
 // .launchclip/finish/story.resolved.json), which is what gets rendered.
 import { applyProjectEditingStyle } from "./editing_style.js";
 import { motionBlurOptions } from "./motion_blur.js";
+import { fileSizeGate, measureDelivery, noisyChain } from "./delivery_encode.js";
 import { grainWarnings, gradeWarnings, sceneGradeCubes, storyGradeCube } from "./grade.js";
 import { applyFinish } from "./finish_pass.js";
 import { resolveFinish } from "@launchclip/core/finish.mjs";
@@ -145,7 +146,7 @@ export const LOUDNESS_TARGET = Object.freeze({ lufs: -14, tp: -1 });
 // The gates that read the rendered video: --plan-only cannot run them (the
 // layout gate's caption legibility and the structure gate's opening pixels
 // are the parts of those two gates that wait for the render as well).
-export const RENDER_ONLY_GATES = Object.freeze(["loudness", "motion", "audio", "frame_faults", "temporal_evidence", "style", "critic"]);
+export const RENDER_ONLY_GATES = Object.freeze(["loudness", "file_size", "motion", "audio", "frame_faults", "temporal_evidence", "style", "critic"]);
 // A master within this many LU of the level target complies (the mastering script's own tolerance).
 export const LOUDNESS_TOLERANCE_LU = 1;
 // A master that misses the target is run again at most this many times.
@@ -1812,7 +1813,7 @@ const STAGES = [
         ctx.chapter.output = chapterPath(ctx.chapter.id);
       }
       // The export preset's copy (src/export_preset.js), from the mastered file so it carries the loudness and chapters.
-      const exported = ctx.exportPreset && !ctx.options.previewScene ? await (ctx.adapters.writeExport ?? writeExport)(ctx.out, ctx.exportPreset, storyFormat(ctx.resolved)) : null;
+      const exported = ctx.exportPreset && !ctx.options.previewScene ? await (ctx.adapters.writeExport ?? writeExport)(ctx.out, ctx.exportPreset, storyFrames(ctx.resolved), { noisy: noisyChain(resolveFinish(ctx.resolved)) }) : null;
       return { ...details, ...(chapters ? { chapters } : {}), ...(ctx.chapter?.output ? { chapter: ctx.chapter } : {}), ...(exported ? { export: { ...exported, file: rel(ctx.project, exported.file) } } : {}) };
     },
     restore(ctx, details) {
@@ -2393,6 +2394,13 @@ async function runGates(ctx, { pixels = true } = {}) {
     : master.mastered === false
       ? { status: "skipped", reason: master.reason }
       : { status: master.loudness?.compliant ? "passed" : "failed", target: master.loudness?.target, output: master.loudness?.output, ...(master.loudness?.repairs?.length ? { repairs: master.loudness.repairs.length } : {}), ...(master.loudness?.compliant ? {} : { errors: [`the master is ${master.loudness?.output?.integrated_lufs} LUFS / ${master.loudness?.output?.true_peak_dbtp} dBTP${master.loudness?.repairs?.length ? ` after ${master.loudness.repairs.length} re-master${master.loudness.repairs.length === 1 ? "" : "s"}` : ""}; target ${LOUDNESS_TARGET.lufs} LUFS (within ${LOUDNESS_TOLERANCE_LU} LU), ≤ ${LOUDNESS_TARGET.tp} dBTP`] }) };
+
+  // The delivered file is no heavier than its size and length should need (src/delivery_encode.js).
+  if (pixels) {
+    const measured = await (ctx.adapters.measureDelivery ?? measureDelivery)(ctx.out).catch(() => null);
+    const size = fileSizeGate(measured, { ...storyFrames(ctx.resolved), noisy: noisyChain(resolveFinish(ctx.resolved)) });
+    if (size.status !== "skipped") gates.file_size = size;
+  }
 
   const measures = pixels ? videoMeasures(ctx) : null;
   if (pixels) try {

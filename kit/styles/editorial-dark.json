@@ -139,7 +139,7 @@
   "loop": true,
   "theme": {
     "texture": {
-      "grain": 0.03,
+      "grain": 0.02,
       "background": {
         "kind": "paper",
         "params": {

@@ -172,7 +172,7 @@ test("ffmpeg grades each scene's window with its own cube", { skip: mediaSkip(),
   }
 });
 
-test("grain at 2.5% or more warns that it inflates the file", () => {
+test("grain at 2.5% or more warns that it costs the picture", () => {
   assert.equal(grainWarnings([{ pass: "grain", params: { amount: 0.06 } }]).length, 1);
   assert.deepEqual(grainWarnings([{ pass: "grain", params: { amount: 0.02 } }]), []);
   assert.deepEqual(grainWarnings(null), []);
