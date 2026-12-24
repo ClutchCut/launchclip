@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Patterned backgrounds keep quiet behind text
+
+- The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,
+  `stripes`, `topographic` and the other kinds that draw marks) now fade where
+  each scene shows text and stay whole around it. In `bold-creator` the gold
+  dots ran straight behind a chart's labels and small notes.
+- New layout error `pattern-behind-text`: text over marks that stand off the
+  background far enough to break up small type. The contrast check could not
+  see this, because every colour under the text passed its own ratio.
+
 ### A video that sounds slow, empty or wrong is held
 
 - New finish gate, `sound`: it fails a pause over 0.8 s that nobody planned
@@ -15,16 +25,6 @@
 - When ElevenLabs cannot speak and `make` uses Kokoro instead, the video is
   still finished, but the gate holds it and says the voice is not the one that
   was chosen. Before, only a warning said so.
-
-### Patterned backgrounds keep quiet behind text
-
-- The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,
-  `stripes`, `topographic` and the other kinds that draw marks) now fade where
-  each scene shows text and stay whole around it. In `bold-creator` the gold
-  dots ran straight behind a chart's labels and small notes.
-- New layout error `pattern-behind-text`: text over marks that stand off the
-  background far enough to break up small type. The contrast check could not
-  see this, because every colour under the text passed its own ratio.
 
 ### Shorts hold a faster pace
 
