@@ -1566,7 +1566,7 @@ whenever the story names a style (`qa/style-check.json`, gate `style` in
 
 The captions overlay is `{type: "captions", preset | style, src?, hide?,
 zones?, position?, max_words?, max_chars?, case?, emphasis?, keywords?, font?, size?,
-colors?, stroke?, shadow?, entrance?, exit?, offset?, hide_during_moves?}`; legacy `style:
+chunking?, colors?, stroke?, shadow?, entrance?, exit?, offset?, hide_during_moves?}`; legacy `style:
 "word-highlight" | "line" | "none"` still works (`line` → `minimal-line`,
 `style` may also name a preset, `preset` wins). `CAPTION_PRESETS` holds 15
 presets; `STORY_CAPTION_PRESETS` in `story.mjs` mirrors the names. An overlay
@@ -1588,6 +1588,19 @@ the lone word until the two are about even ("The foal watched the" /
 "starting gate."). Only when the line before keeps two words or more, the two
 were spoken without a pause, and the new line fits the limits; a one-word
 sentence ("No.") stays alone.
+
+`chunking: "phrase"` on the overlay (`chunkWords`' `chunking`, default
+`"fill"`) cuts the lines where a reader would pause instead, within the same
+limits. A sentence, a pause over 0.7 s and a change of speaker always end a
+line; inside one, the split with the lowest cost wins: no line of one word
+unless the speaker sets it off with a pause, none that ends on a word leaning
+on the next ("the", "of", "and"), none that runs over a comma, and even
+lengths. "So, | here's the thing | about compound | interest: it grows | on the
+interest" becomes "So, here's the | thing about | compound interest: | it grows
+on | the interest".
+`launchclip make` sets it on the captions of the stories it plans, unless the
+plan names a `chunking` or `keep_phrase`; a plain yap and a character story
+keep their own.
 
 **Character stories** (`kit/core/character-story.mjs`,
 `kit/core/cast-captions.mjs`). `isCharacterStory(story)`: the story carries a
