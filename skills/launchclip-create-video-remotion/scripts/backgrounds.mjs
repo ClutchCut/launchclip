@@ -54,12 +54,16 @@
 // lists the colours text can sit on; backgroundContrastFindings() checks
 // captions and panel text against them (the layout gate).
 //
+// Marks (PATTERN_KINDS) are also quietened behind the text each plate shows:
+// kit/core/text-areas.mjs finds the area, calmBackground() masks it, and the
+// layout gate's pattern-behind-text rule checks the result.
+//
 // Motion obeys the ambient level: off draws the background still; subtle,
 // standard and lively scale the speed (0.6×, 1×, 1.4×). Every value is a
 // function of absolute time, so seeking in any order gives the same pixels.
 
 import { AMBIENT_PRESETS, ambientSeed, axisSegments, axisValue, fieldLevel, sceneAmbient, seededRandom } from './ambient.mjs';
-import { contrast, mix, panelFill, storyPanel, withAlpha } from './panels.mjs';
+import { contrast, mix, panelFill, relativeLuminance, storyPanel, withAlpha } from './panels.mjs';
 import { ICONS, ICON_BOX, isIcon } from './icons.mjs';
 import { litMask } from './lighting.mjs';
 import { VFX_WEATHER } from './vfx/catalog.mjs';
@@ -126,6 +130,13 @@ const ICON_KINDS = new Set(['icon-pattern', 'icon-scatter']);
 export const DEFAULT_PATTERN_ICONS = Object.freeze(['sparkle', 'star', 'bolt', 'lightbulb', 'heart', 'rocket']);
 const LEVEL_SPEED = Object.freeze({ off: 0, subtle: 0.6, standard: 1, lively: 1.4 });
 const TEXT_MIN = 4.5;
+
+// Kinds that draw marks (dots, lines, shapes) rather than soft colour. A mark
+// as big as a letter's stroke breaks up small text even where every colour
+// passes its contrast ratio, so these are quietened behind the scenes' text
+// (calmBackground): there a mark sits at most PATTERN_TEXT_LIMIT CIE L* from bg.
+export const PATTERN_KINDS = Object.freeze(['geometric', 'dot-grid', 'stripes', 'topographic', 'halftone', 'icon-pattern', 'icon-scatter', 'logo-pattern', 'motif', 'weather', 'rings', 'flow-field']);
+export const PATTERN_TEXT_LIMIT = 12;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -274,10 +285,63 @@ const FADE_MASKS = Object.freeze({
   right: 'linear-gradient(to left, #00000000 0%, #00000000 20%, #000000 75%)'
 });
 
-/** The field container's CSS (camelCase) for a plan: its fade mask, or {}. */
+/** The field container's CSS (camelCase) for a plan: its fade mask, its calm area's (calmBackground), both, or {}. */
 export function fieldStyle(plan) {
-  const mask = plan?.mask;
-  return mask ? { maskImage: mask, WebkitMaskImage: mask } : {};
+  const fade = plan?.mask, calm = plan?.calm;
+  if (!calm) return fade ? { maskImage: fade, WebkitMaskImage: fade } : {};
+  // One ramp across and one down, added: quiet only where both are, so the
+  // calm area is a soft-edged box. A fade then cuts into what is left.
+  const { x, y, width, height } = calm.rect, { feather, side } = calm;
+  const ramp = (to, from, length) => {
+    const low = `rgba(0, 0, 0, ${side})`;
+    return `linear-gradient(to ${to}, #000000 ${round(from - feather, 2)}px, ${low} ${round(from, 2)}px, ${low} ${round(from + length, 2)}px, #000000 ${round(from + length + feather, 2)}px)`;
+  };
+  const mask = [...(fade ? [fade] : []), ramp('right', x, width), ramp('bottom', y, height)].join(', ');
+  return {
+    maskImage: mask, WebkitMaskImage: mask,
+    maskComposite: fade ? 'intersect, add, add' : 'add',
+    WebkitMaskComposite: fade ? 'source-in, source-over, source-over' : 'source-over'
+  };
+}
+
+// CIE L* of a colour, 0 (black) to 100 (white): equal steps look equal, on dark and light grounds alike.
+function lightness(hex) {
+  const y = relativeLuminance(hex);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+}
+
+/** How far a plan's marks stand off bg, in CIE L*, at `alpha` of their strength. 0 for a kind that draws no marks. */
+export function patternStrength(plan, alpha = 1) {
+  if (!plan || !PATTERN_KINDS.includes(plan.kind)) return 0;
+  const { bg } = plan.colors, ground = lightness(bg);
+  return Math.max(0, ...plan.tones.map((tone) => Math.abs(lightness(mix(bg, tone, alpha)) - ground)));
+}
+
+/**
+ * The plan with its marks quietened over `rect` (canvas px: where the text
+ * sits, or null), at full strength outside it past a soft edge. The same plan
+ * when it draws no marks or they are already quiet enough.
+ * calm = {rect (padded), feather, alpha (what is left of the marks), side (each ramp's own alpha: the two add up to alpha)}
+ */
+export function calmBackground(plan, rect, { width, height } = {}) {
+  if (!rect || patternStrength(plan) <= PATTERN_TEXT_LIMIT) return plan;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i += 1) { const mid = (lo + hi) / 2; if (patternStrength(plan, mid) <= PATTERN_TEXT_LIMIT) lo = mid; else hi = mid; }
+  // Rounded down, so the marks land under the limit.
+  const side = Math.floor((1 - Math.sqrt(1 - lo)) * 1e4) / 1e4;
+  const u = Math.min(width, height) / 1080, pad = 24 * u;
+  return { ...plan, calm: {
+    rect: box(rect.x - pad, rect.y - pad, rect.width + 2 * pad, rect.height + 2 * pad),
+    feather: round(90 * u, 2), alpha: round(1 - (1 - side) ** 2, 4), side
+  } };
+}
+
+/** What is left of a plan's marks at a canvas point, 0 to 1, from its calm area (a fade only takes more away). */
+export function calmAlphaAt(plan, x, y) {
+  if (!plan?.calm) return 1;
+  const { rect, feather, side } = plan.calm;
+  const ramp = (at, from, length) => side + (1 - side) * Math.min(1, Math.max(0, from - at, at - from - length) / feather);
+  return 1 - (1 - ramp(x, rect.x, rect.width)) * (1 - ramp(y, rect.y, rect.height));
 }
 
 const box = (x, y, width, height) => ({ x: round(x, 2), y: round(y, 2), width: round(width, 2), height: round(height, 2) });

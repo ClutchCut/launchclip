@@ -9,6 +9,7 @@ import { resolveAspect, resolveDuration } from "./routing.js";
 import { researchMode } from "../research/make.js";
 import { DESCRIPTION_MODES } from "../asset_understanding.js";
 import { DEFAULT_CRITIC_REPAIRS } from "./critic_repair.js";
+import { DEFAULT_PLAN_REPAIRS, planRepairBudget } from "./plan_repair.js";
 import { conceptsMode } from "./concept_story.js";
 import { candidatesMode } from "./candidates.js";
 import { compChoice } from "./comps.js";
@@ -127,6 +128,10 @@ export const MAKE_FLAGS = Object.freeze([
   ["max-repairs", { setting: true }],
   // Rounds of critic-driven repair after the first render (default 3; 0 ships the critic's verdict as is).
   ["critic-repairs", { setting: true }],
+  // Rounds of repair for a planned story whose own checks fail, before it is shown (--stop-after storyboard; default 1).
+  ["plan-repairs", { setting: true }],
+  // Look at the planned story before it is shown: rendered stills of the opening, a transition and each scene (needs a browser and a model that can see).
+  ["plan-review", { boolean: true, setting: true }],
   // Exit 0 when the video is needs-repair (a gate failed after the repair rounds); without it the CLI exits 2.
   ["allow-needs-repair", { boolean: true }],
   ["long-form-visuals", { setting: true }],
@@ -260,6 +265,8 @@ export function makeOptionsFromFlags(flags = {}) {
     critic: flags["no-critic"] ? false : flags.critic ? true : undefined,
     maxRepairs: flags["max-repairs"] === undefined ? undefined : Number(flags["max-repairs"]),
     criticRepairs: flags["critic-repairs"] === undefined ? undefined : Number(flags["critic-repairs"]),
+    planReview: Boolean(flags["plan-review"]),
+    planRepairs: flags["plan-repairs"] === undefined ? undefined : Number(flags["plan-repairs"]),
     longFormVisuals: flags["long-form-visuals"],
     repo: flags.repo,
     approveDemo: Boolean(flags["approve-demo"]),
@@ -329,6 +336,7 @@ export function validateMakeOptions(options = {}) {
   if (options.engine != null && !(typeof options.engine === "string" && options.engine.trim())) throw new Error("--engine takes the series engine in one sentence: the problem that goes wrong every episode (--engine \"…\" --animation)");
   if (options.engine != null && options.animation !== true) throw new Error("--engine is for a character story: add --animation");
   if (options.stopAfter != null && !MAKE_STOP_POINTS.includes(String(options.stopAfter).toLowerCase())) throw new Error(`--stop-after must be ${MAKE_STOP_POINTS.join(", ")}; got ${options.stopAfter}`);
+  planRepairBudget(options.planRepairs);
   if (options.approve === true) throw new Error(`--approve names what is approved: --approve ${MAKE_STOP_POINTS.join(" | --approve ")}`);
   for (const point of approvals(options.approve)) if (!MAKE_STOP_POINTS.includes(point)) throw new Error(`--approve must be ${MAKE_STOP_POINTS.join(", ")}; got ${point}`);
   if (options.skeleton != null && !/^(auto|none|[a-z][a-z0-9-]{1,40})$/.test(String(options.skeleton).toLowerCase())) throw new Error(`--skeleton must be auto, none or a skeleton id (launchclip skeletons list); got ${options.skeleton}`);
@@ -377,5 +385,7 @@ export function settingsFromMakeReport(report) {
   if (report?.model?.source === "--model") set("model", report.model.spec);
   if (options.critic === false) flags["no-critic"] = true;
   if (options.critic_repairs != null && options.critic_repairs !== DEFAULT_CRITIC_REPAIRS) set("critic-repairs", options.critic_repairs);
+  if (options.plan_review) flags["plan-review"] = true;
+  if (options.plan_repairs != null && options.plan_repairs !== DEFAULT_PLAN_REPAIRS) set("plan-repairs", options.plan_repairs);
   return { flags, style: report?.style ?? null, profile: report?.profile?.id ?? null };
 }

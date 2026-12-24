@@ -109,3 +109,6 @@ niches/
 
 # Formats-tab example videos live on the examples release (kit/recipes/examples.json); a local render stays local.
 kit/recipes/*/example.mp4
+
+# The fixed test set's runs (npm run eval:briefs)
+runs/briefs/

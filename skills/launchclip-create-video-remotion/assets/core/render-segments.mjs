@@ -11,6 +11,7 @@ import { cameraOps } from "./catalog-c.mjs";
 import { backgroundFieldTiles, backgroundLayer, blurAt, cameraPlan, containerState, objectRectFromModel, opsStateAt, overlayOps } from "./camera-world.mjs";
 import { ambientField, blobStateAt } from "./ambient.mjs";
 import { backgroundPlan } from "./backgrounds.mjs";
+import { calmBackdrops } from "./text-areas.mjs";
 import { storyHasPlate } from "./plates.mjs";
 import { resolveModule } from "./modules.mjs";
 import { kitModuleOf } from "./kit-modules.mjs";
@@ -228,8 +229,9 @@ export function globalSettings(story, { models = sceneModels(story), base = null
   };
 }
 
-function layerDigest(layer, story, byId) {
+function layerDigest(layer, story, byId, calm) {
   const entry = layer.entry;
+  const quiet = entry.plate ? calm(entry.scene?.id) : null;
   if (layer.kind === "loop") return { kind: "loop", scene: entry.scene, start: entry.start, end: entry.end, tweens: entry.tweens, transitionIn: entry.transitionIn };
   const from = typeof entry.scene?.in?.from_object === "string" ? entry.scene.in.from_object.split(".")[0] : null;
   return {
@@ -244,7 +246,9 @@ function layerDigest(layer, story, byId) {
     tweens: entry.tweens,
     transitionIn: entry.transitionIn,
     // A morph draws the shared object from the scene it names.
-    refs: from && byId.has(from) && from !== entry.id ? { [from]: byId.get(from) } : {}
+    refs: from && byId.has(from) && from !== entry.id ? { [from]: byId.get(from) } : {},
+    // The background's calm area follows the text of scenes outside the segment too.
+    ...(quiet ? { calm: quiet } : {})
   };
 }
 
@@ -259,6 +263,8 @@ export function hashSegments(story, plan, inputs, { encoder = null } = {}) {
   const layersByKey = new Map(plan.layers.map((layer) => [layer.key, layer]));
   const camera = segmentCamera(story, inputs.models ?? sceneModels(story), plan.fps);
   const global = hashValue(globalSettings(story, { models: inputs.models ?? sceneModels(story), base: inputs.base ?? null }));
+  const drops = calmBackdrops(story);
+  const calm = (id) => (camera ? drops.world : drops.scene(id))?.calm ?? null;
   const { width, height } = storyFrames(story);
   const timedOverlays = (Array.isArray(story.overlays) ? story.overlays : []).filter((entry) => entry?.type !== "captions" && hasWindow(entry));
   return plan.segments.map((segment) => {
@@ -268,7 +274,7 @@ export function hashSegments(story, plan, inputs, { encoder = null } = {}) {
     const scenes = layers.map((layer) => layer.entry.scene);
     const parts = {
       global,
-      layers: hashValue(layers.map((layer) => layerDigest(layer, story, byId))),
+      layers: hashValue(layers.map((layer) => layerDigest(layer, story, byId, calm))),
       captions: hashValue((inputs.captions ?? []).filter((chunk) => chunk.start - CAPTION_LEAD <= last + 1e-9 && chunk.end + CAPTION_TAIL >= first - 1e-9)),
       overlays: hashValue(timedOverlays.filter((entry) => Number(entry.start ?? 0) <= last + 1e-9 && Number(entry.end ?? Infinity) >= first - 1e-9)),
       assets: hashValue(Object.fromEntries(collectAssets(scenes).map((asset) => [asset, inputs.assets?.[asset] ?? null]))),

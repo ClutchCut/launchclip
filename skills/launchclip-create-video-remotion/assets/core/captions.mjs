@@ -101,26 +101,83 @@ function keepPhraseEnds(chunks, { maxWords, maxChars, gapSeconds }) {
   }
 }
 
+/** How a line of words is cut into captions: "fill" (as many words as fit) or "phrase" (where a reader would pause). */
+export const CAPTION_CHUNKINGS = Object.freeze(['fill', 'phrase']);
+
+// Words that lean on the next one: a line that ends on one stops mid-thought, and one alone on a line says nothing.
+const LEANING = new Set(('a an the this that these those my your our their its his her of to in on at by for from with into onto over under about through after before between as than and or but nor so if when while because '
+  + 'is are was were be am has have had do does did can could will would should may might must not no very just i you we they he she it there here what who how why which').split(' '));
+const small = (word) => LEANING.has(word.text.toLowerCase().replace(/[^a-z']/g, '').replace(/'(?:s|re|ve|ll|d|m|t)$/, ''));
+const leans = (word) => small(word) && !STRONG_BREAK.test(word.text) && !SOFT_BREAK.test(word.text);
+
+// A pause this long (s) always ends a line; a shorter one is a good place to end it.
+const PHRASE_PAUSE = 0.7;
+
+/**
+ * Words of one sentence or breath → lines cut where a reader would pause: the
+ * split with the lowest cost. A line of one word costs most (less when it is
+ * a word worth hearing alone, set off by a pause), then one that runs over a
+ * comma or a pause, one that ends on a word that leans on the next ("of the"),
+ * one more line than needed, and lines of uneven length.
+ */
+function phraseLines(words, { maxWords, maxChars, gapSeconds }) {
+  const pauseAfter = (i) => i + 1 < words.length && words[i + 1].start - words[i].end > gapSeconds;
+  const cost = (from, to) => {
+    const line = words.slice(from, to);
+    let sum = 3 + ((maxChars - Math.min(lineChars(line), maxChars)) / maxChars) ** 2;
+    if (line.length === 1 && words.length > 1) sum += !small(line[0]) && (from === 0 || pauseAfter(from - 1)) && (to === words.length || pauseAfter(to - 1)) ? 4 : 9;
+    if (to < words.length && leans(line.at(-1))) sum += 3;
+    for (let i = from; i < to - 1; i += 1) if (SOFT_BREAK.test(words[i].text) || pauseAfter(i)) sum += i === from ? 2 : 6;
+    return sum;
+  };
+  const best = [{ cost: 0, from: 0 }];
+  for (let to = 1; to <= words.length; to += 1) {
+    best[to] = { cost: Infinity, from: to - 1 };
+    for (let from = to - 1; from >= 0 && to - from <= maxWords; from -= 1) {
+      // One word longer than a line still gets its line, as "fill" gives it.
+      if (to - from > 1 && lineChars(words.slice(from, to)) > maxChars) break;
+      const sum = best[from].cost + cost(from, to);
+      if (sum < best[to].cost - 1e-9) best[to] = { cost: sum, from };
+    }
+  }
+  const lines = [];
+  for (let to = words.length; to > 0; to = best[to].from) lines.unshift(words.slice(best[to].from, to));
+  return lines;
+}
+
+/** Words → chunks for "phrase": sentences, long pauses and changes of speaker always end a line; phraseLines cuts the rest. */
+function phraseChunks(words, options) {
+  const runs = [];
+  for (const [index, word] of words.entries()) {
+    const previous = words[index - 1];
+    if (!previous || STRONG_BREAK.test(previous.text) || previous.speaker !== word.speaker || word.start - previous.end > Math.max(PHRASE_PAUSE, options.gapSeconds)) runs.push([]);
+    runs.at(-1).push(word);
+  }
+  return runs.flatMap((run) => phraseLines(run, options)).map((line) => ({ start: line[0].start, end: line.at(-1).end, words: line }));
+}
+
 /**
  * Words → caption chunks: a line fills until the next word would pass
  * maxWords or maxChars, and ends on a full stop, a comma (after two words or
  * more) or a pause over gapSeconds. keepPhrase (off by default, so every
  * caption that was chunked before is chunked the same): a phrase's last word
  * is kept with its phrase (keepPhraseEnds); a character story's captions
- * turn it on.
+ * turn it on. chunking "phrase" cuts the lines where a reader would pause
+ * instead (phraseLines), within the same limits.
  */
-export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.28, keepPhrase = false } = {}) {
+export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.28, keepPhrase = false, chunking = 'fill' } = {}) {
   const clean = joinAttachedWords(words
     .map((word) => ({ text: String(word.text ?? word.word ?? '').trim(), start: Number(word.start), end: Number(word.end), ...(typeof word.speaker === 'string' && word.speaker ? { speaker: word.speaker } : {}) }))
     .filter((word) => word.text && Number.isFinite(word.start) && Number.isFinite(word.end) && word.end >= word.start));
-  const chunks = [];
+  const phrased = chunking === 'phrase';
+  const chunks = phrased ? phraseChunks(clean, { maxWords, maxChars, gapSeconds }) : [];
   let current = [];
   const flush = () => {
     if (!current.length) return;
     chunks.push({ start: current[0].start, end: current.at(-1).end, words: current });
     current = [];
   };
-  for (const word of clean) {
+  for (const word of phrased ? [] : clean) {
     const previous = current.at(-1);
     const length = current.reduce((sum, entry) => sum + entry.text.length + 1, 0) + word.text.length;
     // A line never holds two speakers.
@@ -129,7 +186,7 @@ export function chunkWords(words, { maxWords = 3, maxChars = 18, gapSeconds = 0.
     if (STRONG_BREAK.test(word.text) || (SOFT_BREAK.test(word.text) && current.length > 1)) flush();
   }
   flush();
-  if (keepPhrase) keepPhraseEnds(chunks, { maxWords, maxChars, gapSeconds });
+  if (keepPhrase && !phrased) keepPhraseEnds(chunks, { maxWords, maxChars, gapSeconds });
   // Hold each chunk until the next one starts (or briefly past its last word)
   // so captions never blink off between closely spaced phrases.
   return chunks.map((chunk, index) => {
@@ -609,6 +666,8 @@ export function captionOptions(given = {}, { brand, format, fonts, story } = {})
     worldTone: overlay?.world_tone !== false,
     // true: a phrase's last word is kept with its phrase when the lines are chunked (keepPhraseEnds).
     keepPhrase: overlay?.keep_phrase === true,
+    // "phrase": the lines are cut where a reader would pause (phraseLines).
+    chunking: CAPTION_CHUNKINGS.includes(overlay?.chunking) ? overlay.chunking : 'fill',
     offset: Number.isFinite(Number(overlay?.offset)) ? Math.max(-0.5, Math.min(0.5, Number(overlay.offset))) : 0,
     colors: {
       idle,
@@ -688,8 +747,8 @@ export const captionLinePlated = (o, id) => Boolean(o.plate) || o.plates === 'al
 
 /** Re-chunk words for a preset whose chunk size differs from the default chunking. */
 export function chunksForCaptions(chunks, options) {
-  if (options.maxWords === 3 && options.maxChars === 18 && !options.keepPhrase) return chunks;
-  return chunkWords(chunks.flatMap((chunk) => chunk.words), { maxWords: options.maxWords, maxChars: options.maxChars, keepPhrase: Boolean(options.keepPhrase) });
+  if (options.maxWords === 3 && options.maxChars === 18 && !options.keepPhrase && options.chunking !== 'phrase') return chunks;
+  return chunkWords(chunks.flatMap((chunk) => chunk.words), { maxWords: options.maxWords, maxChars: options.maxChars, keepPhrase: Boolean(options.keepPhrase), chunking: options.chunking });
 }
 
 const r4 = (value) => Math.round(value * 10000) / 10000;

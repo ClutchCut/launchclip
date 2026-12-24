@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Patterned backgrounds keep quiet behind text
+
+- The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,
+  `stripes`, `topographic` and the other kinds that draw marks) now fade where
+  each scene shows text and stay whole around it. In `bold-creator` the gold
+  dots ran straight behind a chart's labels and small notes.
+- New layout error `pattern-behind-text`: text over marks that stand off the
+  background far enough to break up small type. The contrast check could not
+  see this, because every colour under the text passed its own ratio.
+
 ### Shorts hold a faster pace
 
 - The pace gate now fails a Short with fewer than 30 visual changes a minute
@@ -23,6 +33,16 @@
   peak several dB over full scale. The master answered by lowering its limiter,
   and the whole video came out too quiet. The delivery encode now names the
   `twoloop` coder.
+
+### A plan is repaired, and looked at, before anyone sees it
+
+- **`--plan-repairs N`** (default 1, up to 3): with `--stop-after storyboard`,
+  a planned story whose checks fail goes back to the planner with what failed,
+  and the better of the two plans is kept. A run that renders keeps
+  `--critic-repairs`. `--plan-repairs 0` is the old behaviour.
+- **`--plan-review`** (off by default) also draws a still of every scene and
+  has the model look at them, so problems no check measures are repaired too.
+  Needs a browser and a model that takes images.
 
 ### A road of light: the neon stage and the path in `hardware-world`
 
@@ -70,6 +90,13 @@
   tilted and floating smoothly over a blurred background: a cutaway for a
   talking-head ad.
 
+### Captions that end where a reader would pause
+
+- **`chunking: "phrase"`** on the captions overlay cuts lines at the sense
+  instead of the limit: no "So," or last word alone on a line, no line ending
+  on "the". `launchclip make` sets it on the stories it plans; everything else
+  keeps `"fill"`.
+
 ### Seedance 2.5 on fal is quoted
 
 - **Per-token prices.** fal prices Seedance 2.5 per 1000 tokens, which the
@@ -111,6 +138,14 @@
   the episode shape, reference-to-video prompts where the video model speaks
   the lines, the checks before finishing and a retro-game finish with yellow
   subtitles. It runs with your agent's own image and video tools.
+
+### A fixed test set (`npm run eval:briefs`)
+
+- Ten briefs, made several times per model up to a stated cost, and scored on
+  how often a video could be shown as it came out. See
+  [the guide](docs/guide/brief-eval.md).
+- `MAKE.json` `repairs.fallbacks` lists the scenes tooling replaced with a
+  text card or merged away.
 
 ### Generated presenter: scenes and a fal voice
 
