@@ -16,6 +16,7 @@ const MOUTHS = "Mouths don't match the voice";
 const RULES = {
   "caption-illegible": "Some captions are hard to read over what's behind them",
   contrast: "Some text is hard to read against its background",
+  "pattern-behind-text": "Some text is hard to read over the background's pattern",
   "text-hold": "Some text isn't on screen long enough to read",
   "slow-text-fade": "Some text fades in or out too slowly",
   "two-copies": "A character shows up twice at once",

@@ -79,6 +79,8 @@ import { ambientField, blobBackground, blobStyle, fieldTileTransform, driftStyle
 // @ts-ignore plain ESM from kit/core
 import { backgroundPlan, fieldStyle, layerStyle as backgroundLayerStyle, layerSvg, layoutFillClip, panelFillPlan, sceneBackground, cutoutBackground } from "@launchclip/core/backgrounds.mjs";
 // @ts-ignore plain ESM from kit/core
+import { calmBackdrops } from "@launchclip/core/text-areas.mjs";
+// @ts-ignore plain ESM from kit/core
 import { scenePlatePlan, scenePlateSpec, storyPlatePlan } from "@launchclip/core/plates.mjs";
 // @ts-ignore plain ESM from kit/core
 import { LIGHT_OVER_ID, LIGHT_Z, lightLayerStyle, lightOverStyle, lightPlan } from "@launchclip/core/lighting.mjs";
@@ -695,13 +697,15 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
   // field and glows, shows only where a shot has none.
   const worldCamera = resolveCamera(story).mode === "world";
   const backdrop = React.useMemo(() => (worldCamera ? backgroundPlan(story) : storyPlatePlan(story) ?? backgroundPlan(story)), [story, worldCamera]);
+  // Its marks keep quiet behind each plate's text (kit/core/text-areas.mjs).
+  const calm = React.useMemo(() => (backdrop ? calmBackdrops(story, backdrop) : null), [story, backdrop]);
   const field = React.useMemo(() => {
     const everyShotPlated = (story.scenes ?? []).filter((scene: any) => (scene.track ?? 0) === 0).every((scene: any) => scenePlateSpec(story, scene));
     return backdrop || (worldCamera && everyShotPlated && storyPlatePlan(story)) ? null : ambientField(story);
   }, [story, backdrop, worldCamera]);
   const geometry = React.useMemo(() => profileGeometry({ width: story.format.width, height: story.format.height }), [story]);
   const fieldFor = (scene: any) => (field && !scenePlatePlan(story, scene) && sceneBackground(story, scene) ? field.blobs : null);
-  const backdropFor = (scene: any) => scenePlatePlan(story, scene) ?? (backdrop && sceneBackground(story, scene) ? backdrop : null);
+  const backdropFor = (scene: any) => scenePlatePlan(story, scene) ?? (calm && sceneBackground(story, scene) ? calm.scene(scene.id) : null);
   // Story lighting: the under group on every plate that draws a background, as the HyperFrames compiler.
   const light = React.useMemo(() => lightPlan(story), [story]);
   // The VFX layer (kit/core/vfx): effect cues over every scene and the light, under the wipes and captions.
@@ -775,7 +779,7 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
     );
     return (
       <AbsoluteFill style={{ backgroundColor: background, fontFamily: fonts.body, ["--lc-font-display" as any]: fonts.display, ["--lc-font-body" as any]: fonts.body, ["--lc-font-meta" as any]: fonts.meta }}>
-        {world && backdrop && !covered ? <BackgroundField plan={backdrop} t={pictureFrame / fps} /> : null}
+        {world && calm && !covered ? <BackgroundField plan={calm.world} t={pictureFrame / fps} /> : null}
         {world && light?.under.length ? <LightField layers={light.under} t={pictureFrame / fps} /> : null}
         {picture(feelWrap(<>
         <CameraWorld plan={plan} brand={story.brand} field={world ? field : null} glowing={!(world && (backdrop || covered))} backdrops={backdrops} background={background}>
@@ -839,7 +843,7 @@ const StoryPicture: React.FC<StoryProps> = (props) => {
       {/* The look's stage (kit/core/look.mjs): the floor under every scene layer; the layers take lookPlaneStyle. */}
       {look?.stage ? <div style={{ position: "absolute", left: 0, top: 0 }} dangerouslySetInnerHTML={{ __html: lookUnderMarkup(look) }} /> : null}
       {/* A cutout hides the room: the story's background moves under everything (kit/core/backgrounds.mjs cutoutBackground), as the HyperFrames #lc-bg. */}
-      {backdrop && cutoutBackground(story) ? <BackgroundField plan={backdrop} t={pictureFrame / fps} /> : null}
+      {calm && cutoutBackground(story) ? <BackgroundField plan={calm.world} t={pictureFrame / fps} /> : null}
       {picture(feelWrap(<>
       {base ? <BaseLayer base={base} cameraOps={cameraOps} rooms={subject.rooms} /> : null}
       {subject.needed ? layers.filter((layer: any) => subject.depth(layer) !== "front").map((layer: any) => sceneElement(layer, subject.depth(layer) === "split" ? "behind" : undefined)) : null}
