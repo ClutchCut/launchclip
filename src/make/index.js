@@ -1851,7 +1851,9 @@ async function planStage(ctx) {
   if (!drafting) for (const attempt of plan.attempts) addCost(report, `${costPrefix}storyboard-${attempt.kind}-${attempt.attempt}`, ctx.model, { cost_usd: attempt.cost_usd, usage: attempt.usage, model: attempt.model });
   await writeJson(path.join(project, MAKE_PATHS.plan), { ...plan, brief: MAKE_PATHS.brief });
   if (plan.clip_led?.mode && plan.clip_led.mode !== "graphics") report.clip_led = { mode: plan.clip_led.mode, density: plan.clip_led.density, target: plan.clip_led.target, share: plan.clip_led.share };
-  report.repairs = { tier, used: plan.repairs_used, max: plan.max_repairs, valid_first_attempt: plan.valid_first_attempt, attempts: plan.attempts.map((attempt) => ({ attempt: attempt.attempt, kind: attempt.kind, ok: attempt.ok, errors: attempt.errors.slice(0, 12) })) };
+  // Scenes the planner could not make work, that tooling replaced or merged away: such a video passes its checks and is weaker for it.
+  const fallbacks = (plan.warnings ?? []).filter((warning) => warning.startsWith("fallback: ")).map((warning) => warning.slice(10));
+  report.repairs = { tier, used: plan.repairs_used, max: plan.max_repairs, valid_first_attempt: plan.valid_first_attempt, attempts: plan.attempts.map((attempt) => ({ attempt: attempt.attempt, kind: attempt.kind, ok: attempt.ok, errors: attempt.errors.slice(0, 12) })), fallbacks };
   if (plan.status !== "passed") {
     if (plan.storyboard) await writeJson(path.join(project, "storyboard.rejected.json"), plan.storyboard);
     throw new Error(`the storyboard failed its checks after ${plan.attempts.length} attempt(s):\n- ${plan.errors.slice(0, 10).join("\n- ")}`);
