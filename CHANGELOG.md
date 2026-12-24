@@ -97,6 +97,14 @@
   the lines, the checks before finishing and a retro-game finish with yellow
   subtitles. It runs with your agent's own image and video tools.
 
+### A fixed test set (`npm run eval:briefs`)
+
+- Ten briefs, made several times per model up to a stated cost, and scored on
+  how often a video could be shown as it came out. See
+  [the guide](docs/guide/brief-eval.md).
+- `MAKE.json` `repairs.fallbacks` lists the scenes tooling replaced with a
+  text card or merged away.
+
 ### Generated presenter: scenes and a fal voice
 
 - **Several scenes in one video.** `presenter plan|make --set
