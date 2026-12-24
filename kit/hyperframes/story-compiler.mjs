@@ -30,6 +30,7 @@ import { getEase } from '../core/motion.mjs';
 import { sceneBehaviour } from '../core/behaviours.mjs';
 import { ambientField, blobBackground, fieldTileTransform, blobStateAt, blobTweens, driftGsap, sceneDrift } from '../core/ambient.mjs';
 import { backgroundPlan, fieldStyle, layerCss, layerSvg, layerTweens, layoutFillClip, panelFillPlan, sceneBackground, cutoutBackground } from '../core/backgrounds.mjs';
+import { calmBackdrops } from '../core/text-areas.mjs';
 import { scenePlatePlan, scenePlateSpec, storyPlatePlan } from '../core/plates.mjs';
 import { LIGHT_OVER_ID, LIGHT_Z, lightLayerActive, lightLayerCss, lightPlan, lightTweens } from '../core/lighting.mjs';
 import { VFX_Z, vfxPlan } from '../core/vfx/plan.mjs';
@@ -179,6 +180,8 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   const worldCamera = !isolate && resolveCamera(story).mode === 'world';
   const everyShotPlated = (story.scenes ?? []).filter((scene) => (scene.track ?? 0) === 0).every((scene) => scenePlateSpec(story, scene));
   const backdrop = isolate ? null : worldCamera ? backgroundPlan(story) : storyPlatePlan(story) ?? backgroundPlan(story);
+  // Its marks keep quiet behind each plate's text (kit/core/text-areas.mjs).
+  const calm = backdrop ? calmBackdrops(story, backdrop) : null;
   const field = isolate || backdrop || (worldCamera && everyShotPlated && storyPlatePlan(story)) ? null : ambientField(story);
   const plateFor = (scene) => (isolate ? null : scenePlatePlan(story, scene));
   // A GL generator background anywhere: the page inlines its painter once.
@@ -202,13 +205,13 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   paint(${num(from)});
   tl.fromTo(clock, {t: ${num(from)}}, {t: ${num(to)}, duration: ${num(Math.max(0, to - from))}, ease: 'none', immediateRender: false, onUpdate: function () { paint(clock.t); }}, ${num(from)});
 })();`);
-    const mask = Object.entries(fieldStyle(backdrop)).map(([prop, value]) => `${prop === 'WebkitMaskImage' ? '-webkit-mask-image' : 'mask-image'}:${value}`).join(';');
+    const mask = maskCss(fieldStyle(backdrop));
     return { html: `<div id="lc-bg-field-${key}" class="lc-ambient-field" data-launchclip-background="${backdrop.kind}" aria-hidden="true"${mask ? ` style="${mask}"` : ''}>${html}</div>`, motion: lines };
   };
   const fieldLayer = (key, from, to, scene) => {
     const plate = plateFor(scene);
     if (plate) return backdropLayer(key, from, to, plate);
-    if (backdrop) return backdropLayer(key, from, to, backdrop);
+    if (backdrop) return backdropLayer(key, from, to, calm.scene(scene.id));
     if (!field) return { html: '', motion: [] };
     const html = field.blobs.map((blob) => {
       const state = blobStateAt(blob, from);
@@ -277,7 +280,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
   const covered = Boolean(backdrops?.segments.every((segment) => segment.plan));
   const stack = backdrops ? worldBackdropStack(backdrops, bg, allocate) : null;
   if (stack) cameraMotion.push(...stack.motion);
-  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, backdrop) : !plan && backdrop && cutoutBackground(story) ? backdropLayer('cutout', 0, D, backdrop) : null;
+  const worldBackdrop = plan?.mode === 'world' && backdrop && !covered ? backdropLayer('world', 0, D, calm.world) : !plan && backdrop && cutoutBackground(story) ? backdropLayer('cutout', 0, D, calm.world) : null;
   if (worldBackdrop) cameraMotion.push(...worldBackdrop.motion);
   // World mode: the light's under group sits fixed under the camera, in #lc-bg.
   const worldLight = plan?.mode === 'world' && light?.under.length ? lightLayers(light.under, 'world', 0, D) : null;
@@ -589,7 +592,7 @@ export async function compileStoryToHyperFrames(story, options = {}) {
       // presenter's window on the same frames as the frame element.
       const fillPlan = panelFillPlan(story, { width: W, height: H });
       if (fillPlan) {
-        const mask = Object.entries(fieldStyle(fillPlan)).map(([prop, value]) => `${prop === 'WebkitMaskImage' ? '-webkit-mask-image' : 'mask-image'}:${value}`).join(';');
+        const mask = maskCss(fieldStyle(fillPlan));
         const fill = (suffix, z) => {
           const html = fillPlan.layers.map((layer) => `<div id="lc-layout-fill${suffix}-${layer.id}" class="lc-bg-layer" style="${layerCss(layer, 0)}">${layerSvg(layer) ?? ''}</div>`).join('');
           motion.push(...layout.ops.map((op) => `tl.set("#lc-layout-fill${suffix}", ${js({ clipPath: layoutFillClip(op.state, layout.canvas) })}, ${num(op.time)});`));
@@ -1373,6 +1376,9 @@ export function threeScript() {
 }
 
 export const FONT_WARMUP = 'if (document.fonts) for (const face of document.fonts) face.load().catch(() => {});';
+
+// A mask's CSS (backgrounds.mjs fieldStyle) as a style attribute's text.
+const maskCss = (style) => Object.entries(style).map(([prop, value]) => `${prop.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}:${value}`).join(';');
 
 function attr(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));

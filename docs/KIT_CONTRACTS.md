@@ -2236,6 +2236,16 @@ with `BACKGROUND_PARAMS` and `BACKGROUND_OPTIONS` by test), and so does
   modules' foreground, keeps 4.5:1 on it, or bg's own ratio when that is
   already lower. Grain is clamped at both extremes, toward white and toward
   black. `backgroundPlan(story).tones` lists every colour text can sit on.
+- **Quiet behind text.** A ratio per colour cannot see dots or lines running
+  between small letters, so the kinds that draw marks (`PATTERN_KINDS`) are
+  quietened where each plate shows text. `calmBackdrops(story)`
+  (`kit/core/text-areas.mjs`) boxes the plate's own text rects and those of the
+  overlays on screen with it (a scene with no declared geometry counts as the
+  safe zone), and `calmBackground` masks the field there so a mark sits at most
+  `PATTERN_TEXT_LIMIT` (12) CIE L* from `bg`. Outside the box, past a 90 px
+  soft edge, the pattern is whole. A world camera's or a cutout's one fixed
+  background is quiet behind every scene's text. The layout gate's
+  `pattern-behind-text` error reads the result over every text element.
 - **Motion** obeys the ambient level, which is story-wide (`fieldLevel`). Level
   off draws the background still; subtle, standard and lively scale its speed
   by 0.6, 1 and 1.4, and `params.speed` scales it again (0 keeps it still).
