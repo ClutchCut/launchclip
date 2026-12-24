@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### A drawn video is not failed for having no footage
+
+- The `visual_density` gate looks for a short that runs out of footage. It took
+  cut-out props (`set-prop`) for footage and a custom scene, which it cannot
+  measure, for an empty frame, so a finished cartoon was held for being "91%
+  flat". Props no longer count as footage, and a custom scene gets no verdict.
+
 ### Patterned backgrounds keep quiet behind text
 
 - The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,

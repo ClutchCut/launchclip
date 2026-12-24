@@ -54,3 +54,20 @@ test("skipped: a drawn world (body-world, hardware-world, hand-drawn) is not foo
     assert.equal(visualDensity(s, [{ ...media("w", 0, 12), module }]), null, module);
   }
 });
+
+test("skipped: a cartoon with cut-out props set in its scenes is not footage", () => {
+  const s = story(32, [{ id: "wes", module: "cast-scene", start: 0, end: 32 }, { id: "couch", module: "set-prop", track: 1, start: 2, end: 9 }]);
+  const rects = [{ ...media("wes", 0, 32, line), module: "cast-scene" }, { ...media("couch", 2, 9, line), module: "set-prop" }];
+  assert.equal(visualDensity(s, rects), null);
+  assert.equal(visualDensityGate(s, { rects }).status, "skipped");
+});
+
+test("a custom scene, which cannot be measured, is not called empty; what is around it still is", () => {
+  const scenes = (module) => [{ id: "clip", module: "clip", start: 0, end: 8 }, { id: "drawn", module, start: 8, end: 20 }];
+  const rects = [media("clip", 0, 8)];
+  assert.deepEqual(visualDensity(story(20, scenes("custom")), rects).findings, []);
+  assert.ok(visualDensity(story(20, scenes("concept-card")), rects).findings.length > 0);
+  // Flat before and after the custom scene: two short runs, never one long one across it.
+  const split = story(40, [{ id: "clip", module: "clip", start: 0, end: 10 }, { id: "a", module: "concept-card", start: 10, end: 11.5 }, { id: "drawn", module: "custom", start: 11.5, end: 16 }, { id: "b", module: "concept-card", start: 16, end: 17.5 }, { id: "clip-2", module: "clip", start: 17.5, end: 40 }]);
+  assert.deepEqual(visualDensity(split, [media("clip", 0, 10), media("clip-2", 17.5, 40)]).findings, []);
+});
