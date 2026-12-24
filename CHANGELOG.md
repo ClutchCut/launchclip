@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Grown-ups look grown up
+
+- The `cast` gate now warns when an adult shares a story with a child and has
+  nothing but size to look grown up, which a close or seated shot hides. It
+  names what would help: stubble, glasses, a balding head, a coat, height.
+- The visual review reports an adult who could be taken for a child, and calls
+  it major when the story turns on who is the parent.
+
 ### Patterned backgrounds keep quiet behind text
 
 - The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,

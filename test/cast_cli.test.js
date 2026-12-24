@@ -263,3 +263,16 @@ test("cast show and sheet draw a styled story in its style pack's colours, as fi
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("an adult beside a child is told apart by more than size, or the cast gate says so", () => {
+  const story = (dad, others = []) => ({ scenes: [], cast: { characters: [{ id: "wes", name: "Wes", build: "round", height: "average", skin: "light", hair: { style: "short", color: "brown" }, outfit: { top: "tee" }, ...dad }, { id: "dot", name: "Dot", from: "tilly" }, ...others] } });
+  const plain = castGate(story({}));
+  assert.equal(plain.status, "passed", JSON.stringify(plain.findings));
+  assert.equal(plain.warnings.length, 1);
+  assert.match(plain.warnings[0], /^Wes is an adult beside Dot, a child, and only their size says so/);
+  for (const dad of [{ accessories: ["stubble"] }, { hair: { style: "balding", color: "brown" } }, { height: "tall" }, { outfit: { top: "blazer" } }, { age: "senior" }]) {
+    assert.equal(castGate(story(dad)).warnings, undefined, JSON.stringify(dad));
+  }
+  // Nobody to be mistaken for.
+  assert.equal(castGate({ scenes: [], cast: { characters: [{ id: "maya" }, { id: "theo" }] } }).warnings, undefined);
+});
