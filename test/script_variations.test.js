@@ -8,6 +8,7 @@ import test from "node:test";
 import { runCli } from "../src/cli.js";
 import { makeOptionsFromFlags, validateMakeOptions } from "../src/make/options.js";
 import { checkScriptVariations, pickScriptVariation, planScriptVariations, writeScriptVariations } from "../src/script_variations.js";
+import { dialogueWithoutFfmpeg } from "./helpers/make_animation.js";
 import { recordedRun } from "./helpers/make_recorded_run.js";
 
 const fixture = async (name) => JSON.parse(await readFile(new URL(`./fixtures/script-variations/${name}.json`, import.meta.url), "utf8"));
@@ -155,7 +156,7 @@ test("make says a chosen script as it is written: no concept or script call, and
   const inputs = [];
   const fixtureRun = await recordedRun({ screenshots: [], answers: { launchclip_direction: (request) => { inputs.push(request.input); return { direction_json: "" }; } } });
   t.after(() => fixtureRun.cleanup());
-  const { report, calls } = await fixtureRun.run({ scriptFile: path.join(project, "SCRIPT.json"), cwd: root, stopAfter: "storyboard" });
+  const { report, calls } = await fixtureRun.run({ scriptFile: path.join(project, "SCRIPT.json"), cwd: root, stopAfter: "storyboard" }, { adapters: { synthesizeDialogue: dialogueWithoutFfmpeg([]) } });
   assert.equal(report.script.source, "given");
   assert.equal(report.script.variation.shape, "one-comparison");
   assert.ok(!calls.includes("launchclip_make_script") && !calls.some((name) => /concept/.test(name)), calls.join(", "));
@@ -178,7 +179,7 @@ test("make --script-variations writes the set itself and makes the reader's favo
   };
   const fixtureRun = await recordedRun({ screenshots: [], answers });
   t.after(() => fixtureRun.cleanup());
-  const make = () => fixtureRun.run({ scriptVariations: 1, duration: 30, cwd: root, out: "video", stopAfter: "storyboard" }, { adapters: { env: { LAUNCHCLIP_HOME: process.env.LAUNCHCLIP_HOME } } });
+  const make = () => fixtureRun.run({ scriptVariations: 1, duration: 30, cwd: root, out: "video", stopAfter: "storyboard" }, { adapters: { synthesizeDialogue: dialogueWithoutFfmpeg([]), env: { LAUNCHCLIP_HOME: process.env.LAUNCHCLIP_HOME } } });
   const { report, lines } = await make();
   assert.equal(report.script.source, "variations");
   assert.equal(report.script.variation.shape, "bad-plan");
