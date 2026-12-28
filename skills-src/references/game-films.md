@@ -68,32 +68,60 @@ The animation route's script ([animation.md](animation.md)) with
 `medium: "game"`, a `tone`, and what it `build`s:
 
 ```json
-{"build": {"rule": "Every time Clank tries to be quieter, something louder falls off him.",
+{"build": {"promise": "l2",
+           "rule": "Every time Clank tries to be quieter, something louder falls off him.",
            "steps": ["a2", "a4", "a5"], "turn": "a7", "payoff": "l8",
-           "plants": [{"id": "l1", "returns": "l8"}]}}
+           "plants": [{"id": "l1", "returns": "l8"}],
+           "again": "l10"}}
 ```
+
+For a funny film, these made the difference when one premise was written twice
+and the two were put side by side:
+
+- **A promise.** In the first nine seconds somebody says, in a few plain words,
+  what must not happen: "Shh! She's finally asleep!" "I'm not making a sound."
+  Now every second is a test, and nobody has to explain the film. Name the line
+  in `build.promise`. A good ending can keep the promise to the letter and
+  break everything around it.
+- **A run, not a series.** The first three steps come close together, with a
+  word or two between them. Give each step its own scene and its own
+  conversation, and by the second one everybody knows the third.
+- **Never the same way twice.** Keep the cause, change how it happens. After the
+  run, try a near miss: hold the big one back, let them breathe out, then let it
+  go somewhere else. Then let the smallest thing do the most damage.
+- **Trouble in the body.** An itch, a hiccup, a stuck boot, knees that knock. A
+  body needs no words. If a step only works because of what somebody says, it
+  is a joke for the page.
+- **Few words, few people.** About one word a second over the whole film, three
+  people talking at most, no narrator. Cut every line that names what we can
+  see, and every line where somebody works out the joke for us.
+- **The end starts it again.** The last picture is the first one over again, or
+  bigger, and the last line sends them back into the same trouble. Name it in
+  `build.again`. A tender last line is a good end for another film.
+
+And for any tone:
 
 - **The visual hook.** An action in the first second, big in the frame, odd
   enough to stop a thumb with the sound off. No title, no wide shot of the
   place, no greeting. The first words land on top of it.
-- **Cause, then bigger, then bigger again, then a break.** At least three
-  steps, each *seen*, each larger than the last. The same thing three times is
-  not a build.
+- **At least three steps**, each *seen*, each larger than the last, then a
+  break in the pattern.
 - **Reactions.** Most of the laugh, or the dread, is in the face of whoever
   sees it. Write them as their own silent lines with `reaction: "<who>"`, one
   of them next to the payoff.
 - **Silence.** Before the payoff, take everything away: no talk, no music, one
   face. Give it real seconds.
 - **Lines.** Under 12 words, words a six-year-old says, each one wanting
-  something. Cut a line if the picture already says it. Give each character a
-  way of talking you could recognise with the names hidden.
+  something. Give each character a way of talking you could recognise with the
+  names hidden.
 - **An action is a silent line** with `seconds`. `playing` holds only how a
   line is said.
 
 Run `game script`. It checks the shape; it cannot tell whether it is funny.
 So give the script alone to a fresh reader (a sub-agent that has not seen the
 brief) and ask: tell me the story back; where did you smile, or hold your
-breath; where did you drift; what did you not follow? Ask it once as a parent
+breath; where did you drift; what did you not follow;
+after which step did you know what the next would be? Ask it once as a parent
 and once as a child. Rewrite what they could not tell back. With the person
 there, stop here and show them the script.
 

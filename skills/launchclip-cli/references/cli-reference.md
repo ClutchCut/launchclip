@@ -1604,7 +1604,7 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip game look <project>                     # open the game in GAME.json, check its stage and picture every character and place
   ```
 
-- `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nothing seen to happen in the first 3 seconds, too much talk for the tone, no build (one rule, three or more seen steps, a turn, a payoff, something planted that returns), fewer than two reactions, too long for --duration with its actions counted. Warnings: long lines, long runs of talk, actions hidden in acting notes, an early payoff.
+- `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nothing seen to happen in the first 3 seconds, too much talk for the tone, no build (somebody says early what must not happen, one rule, three or more seen steps, a turn, a payoff, something planted that returns, and in a funny film an end that starts the trouble again), fewer than two reactions, too long for --duration with its actions counted. Warnings: too many words or people for a funny film, two steps that happen the same way, a slow run between steps, long lines, long runs of talk, actions hidden in acting notes, an early payoff.
 
   ```text
   launchclip game script <project> [--duration <seconds>] # check SCRIPT.json as a film for a game: the first picture, the build, the reactions, the length; exits 1 on an error

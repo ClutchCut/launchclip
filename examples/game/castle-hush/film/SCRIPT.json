@@ -33,6 +33,7 @@
     }
   ],
   "build": {
+    "promise": "l2",
     "rule": "Every time Clank tries to be quieter, something louder falls off him.",
     "steps": [
       "a2",
@@ -41,6 +42,7 @@
     ],
     "turn": "a7",
     "payoff": "l8",
+    "again": "l10",
     "plants": [
       {
         "id": "l1",

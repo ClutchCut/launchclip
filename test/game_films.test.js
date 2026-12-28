@@ -120,6 +120,16 @@ test("the example's script passes, and each fault is named", async () => {
   assert.ok(ids((copy) => { copy.build.turn = "a9"; }).includes("build-turn"));
   assert.ok(ids((copy) => { copy.build.plants = []; }).includes("build-plants"));
   assert.ok(ids((copy) => { delete copy.build; }).includes("build"));
+  assert.ok(ids((copy) => { delete copy.build.promise; }).includes("build-promise"));
+  assert.ok(ids((copy) => { copy.build.promise = "l6"; }).includes("build-promise"));
+  assert.ok(ids((copy) => { delete copy.build.again; }).includes("build-again"));
+  assert.ok(ids((copy) => { copy.build.again = "l8"; }).includes("build-again"));
+  assert.ok(!ids((copy) => { copy.tone = "dramatic"; delete copy.build.again; }).includes("build-again"));
+  const warned = (change) => { const copy = structuredClone(script); change(copy); return checkGameScript(copy, {}).warnings.map((entry) => entry.id); };
+  const line = (copy, id) => copy.beats.flatMap((beat) => beat.lines).find((entry) => entry.id === id);
+  assert.ok(warned((copy) => { line(copy, "a4").action = line(copy, "a2").action; }).includes("same-gag"));
+  assert.ok(warned((copy) => { line(copy, "l4").text = "We have never once had a cat in here at all."; }).includes("slow-run"));
+  assert.ok(warned((copy) => { for (const id of ["l1", "l2", "l3", "l5", "l6", "l8", "l9", "l10"]) line(copy, id).text = "One two three four five six seven eight nine ten."; }).includes("too-many-words"));
   assert.ok(ids((copy) => { copy.beats[0].lines.shift(); }).includes("visual-hook"));
   assert.ok(ids((copy) => { for (const beat of copy.beats) for (const line of beat.lines) delete line.reaction; }).includes("reaction"));
   assert.ok(checkGameScript(script, { duration: 20 }).errors.some((entry) => entry.id === "fits-length"));
