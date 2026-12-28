@@ -1,0 +1,1530 @@
+{
+ "schema": "launchclip.game-shots.v1",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "music": {
+  "provider": "synth",
+  "genre": "ambient"
+ },
+ "shots": [
+  {
+   "id": "toll",
+   "seconds": 4.4,
+   "energy": 1,
+   "why": "the bell and what it does, before a word",
+   "scene": {
+    "place": "tower",
+    "seed": 3,
+    "actors": {
+     "corin": {
+      "at": [
+       0.36,
+       0,
+       0.52
+      ],
+      "facing": 180,
+      "face": "hard",
+      "pose": {
+       "pull": 1,
+       "haul": 0.2
+      }
+     }
+    },
+    "boats": [
+     [
+      -15,
+      -60
+     ]
+    ]
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      1.5,
+      2.3,
+      3.9
+     ],
+     "target": [
+      0.25,
+      3.9,
+      0
+     ],
+     "fov": 52
+    },
+    {
+     "at": 1.7,
+     "position": [
+      1.2,
+      2.2,
+      3.5
+     ],
+     "target": [
+      0.25,
+      3.9,
+      0
+     ],
+     "fov": 50
+    },
+    {
+     "at": 1.72,
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -3.5,
+      -7.5,
+      -44
+     ],
+     "fov": 36,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0,
+      0.8,
+      -9
+     ],
+     "target": [
+      -2.5,
+      -6.5,
+      -42
+     ],
+     "fov": 30
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.1,
+     "do": "pose",
+     "actor": "corin",
+     "haul": 1
+    },
+    {
+     "at": 0.25,
+     "do": "ring",
+     "years": 0,
+     "sound": "ding",
+     "shake": 0.5
+    },
+    {
+     "at": 0.27,
+     "sound": "subdrop"
+    },
+    {
+     "at": 1.6,
+     "do": "boat",
+     "boat": 0,
+     "to": [
+      -2,
+      -34
+     ],
+     "seconds": 4.5
+    }
+   ]
+  },
+  {
+   "id": "grey",
+   "seconds": 2.9,
+   "energy": 0,
+   "scene": {
+    "place": "tower",
+    "seed": 4,
+    "actors": {
+     "corin": {
+      "at": [
+       0.36,
+       0,
+       0.52
+      ],
+      "facing": 180,
+      "face": "pain",
+      "pose": {
+       "pull": 1,
+       "haul": 1
+      }
+     },
+     "wren": {
+      "at": [
+       -0.12,
+       0,
+       0.8
+      ],
+      "facing": 165,
+      "face": "afraid"
+     }
+    },
+    "boats": []
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.2,
+      1.7,
+      -3.4
+     ],
+     "target": [
+      0.3,
+      1.58,
+      0.5
+     ],
+     "fov": 33
+    },
+    {
+     "at": 1.75,
+     "position": [
+      0.2,
+      1.7,
+      -3.0
+     ],
+     "target": [
+      0.32,
+      1.6,
+      0.5
+     ],
+     "fov": 32
+    },
+    {
+     "at": 1.77,
+     "position": [
+      -0.45,
+      1.5,
+      -2.9
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 30,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      -0.45,
+      1.5,
+      -2.6999999999999997
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 29
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.3,
+     "do": "ring",
+     "actor": "corin",
+     "years": 1
+    },
+    {
+     "at": 0.5,
+     "do": "pose",
+     "actor": "corin",
+     "pull": 0.15,
+     "haul": 0
+    },
+    {
+     "at": 0.9,
+     "do": "face",
+     "actor": "corin",
+     "face": "tired"
+    },
+    {
+     "at": 0,
+     "do": "look",
+     "actor": "wren",
+     "x": 0.8,
+     "y": 0.2,
+     "head": 0.5
+    }
+   ]
+  },
+  {
+   "id": "ten",
+   "lines": [
+    "l1",
+    {
+     "id": "l2",
+     "gap": 0.75
+    }
+   ],
+   "lead": 0.25,
+   "tail": 0.6,
+   "energy": 0,
+   "continues": true,
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      -0.45,
+      1.5,
+      -2.9
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 29
+    },
+    {
+     "at": "l1.end+0.3",
+     "position": [
+      -0.45,
+      1.5,
+      -2.65
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 28
+    },
+    {
+     "at": "l1.end+0.31",
+     "position": [
+      0.2,
+      1.7,
+      -3.1
+     ],
+     "target": [
+      0.33,
+      1.6,
+      0.5
+     ],
+     "fov": 30,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.2,
+      1.7,
+      -2.9
+     ],
+     "target": [
+      0.33,
+      1.6,
+      0.5
+     ],
+     "fov": 29
+    }
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "do": "face",
+     "actor": "wren",
+     "face": "hard"
+    },
+    {
+     "at": "l1.end+0.35",
+     "do": "look",
+     "actor": "corin",
+     "x": 0,
+     "y": -0.3,
+     "head": 0.3
+    },
+    {
+     "at": "l2.end+0.1",
+     "do": "look",
+     "actor": "corin",
+     "x": 0.5,
+     "y": 0.2,
+     "head": 0.4
+    }
+   ]
+  },
+  {
+   "id": "white",
+   "seconds": 5.0,
+   "energy": "build",
+   "scene": {
+    "place": "tower",
+    "seed": 5,
+    "actors": {
+     "corin": {
+      "at": [
+       0.36,
+       0,
+       0.52
+      ],
+      "facing": 180,
+      "age": 1,
+      "face": "tired"
+     },
+     "wren": {
+      "at": [
+       -0.12,
+       0,
+       0.8
+      ],
+      "facing": 165,
+      "face": "afraid"
+     }
+    },
+    "boats": [
+     null,
+     [
+      13,
+      -58
+     ]
+    ]
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      7,
+      -7.5,
+      -46
+     ],
+     "fov": 34
+    },
+    {
+     "at": 1.35,
+     "position": [
+      0,
+      0.9,
+      -8.5
+     ],
+     "target": [
+      7,
+      -7.5,
+      -46
+     ],
+     "fov": 32
+    },
+    {
+     "at": 1.37,
+     "position": [
+      0.5,
+      1.6,
+      -4.1
+     ],
+     "target": [
+      0.35,
+      1.75,
+      0.5
+     ],
+     "fov": 37,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.5,
+      1.65,
+      -3.1
+     ],
+     "target": [
+      0.5,
+      1.62,
+      0.5
+     ],
+     "fov": 34
+    }
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "do": "boat",
+     "boat": 1,
+     "to": [
+      11,
+      -52
+     ],
+     "seconds": 6
+    },
+    {
+     "at": 1.4,
+     "do": "face",
+     "actor": "corin",
+     "face": "hard"
+    },
+    {
+     "at": 1.4,
+     "do": "pose",
+     "actor": "corin",
+     "pull": 1
+    },
+    {
+     "at": 2.1,
+     "do": "pose",
+     "actor": "corin",
+     "haul": 1
+    },
+    {
+     "at": 2.25,
+     "do": "ring",
+     "actor": "corin",
+     "years": 1,
+     "sound": "ding",
+     "shake": 0.7
+    },
+    {
+     "at": 2.27,
+     "sound": "subdrop"
+    },
+    {
+     "at": 2.4,
+     "do": "face",
+     "actor": "corin",
+     "face": "pain"
+    },
+    {
+     "at": 2.4,
+     "do": "look",
+     "actor": "wren",
+     "x": 0.8,
+     "y": 0.2,
+     "head": 0.6
+    },
+    {
+     "at": 3.5,
+     "do": "pose",
+     "actor": "corin",
+     "pull": 0.5,
+     "haul": 0.4
+    },
+    {
+     "at": 3.9,
+     "do": "face",
+     "actor": "corin",
+     "face": "tired"
+    }
+   ]
+  },
+  {
+   "id": "twenty",
+   "lines": [
+    "l3",
+    {
+     "id": "l4",
+     "gap": 0.6
+    }
+   ],
+   "lead": 0.3,
+   "tail": 0.35,
+   "energy": 0,
+   "continues": true,
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      -0.45,
+      1.5,
+      -2.9
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 28
+    },
+    {
+     "at": "l3.end+0.25",
+     "position": [
+      -0.45,
+      1.5,
+      -2.6999999999999997
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 27
+    },
+    {
+     "at": "l3.end+0.26",
+     "position": [
+      0.2,
+      1.5,
+      -2.9
+     ],
+     "target": [
+      0.34,
+      1.42,
+      0.4
+     ],
+     "fov": 30,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.2,
+      1.5,
+      -2.7
+     ],
+     "target": [
+      0.34,
+      1.42,
+      0.4
+     ],
+     "fov": 29
+    }
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "do": "face",
+     "actor": "wren",
+     "face": "grief"
+    },
+    {
+     "at": "l4",
+     "do": "look",
+     "actor": "corin",
+     "x": -0.3,
+     "y": 0.3,
+     "head": 0.3
+    }
+   ]
+  },
+  {
+   "id": "knee",
+   "seconds": 4.0,
+   "energy": 3,
+   "continues": true,
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      1.0,
+      1.0,
+      -4.4
+     ],
+     "target": [
+      0.3,
+      1.75,
+      0.4
+     ],
+     "fov": 38
+    },
+    {
+     "at": 1.5,
+     "position": [
+      1.0,
+      1.0,
+      -4.2
+     ],
+     "target": [
+      0.3,
+      1.7,
+      0.4
+     ],
+     "fov": 38
+    },
+    {
+     "at": "end",
+     "position": [
+      0.9,
+      1.05,
+      -3.2
+     ],
+     "target": [
+      0.45,
+      1.05,
+      0.45
+     ],
+     "fov": 36
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.1,
+     "do": "face",
+     "actor": "corin",
+     "face": "hard"
+    },
+    {
+     "at": 0.1,
+     "do": "pose",
+     "actor": "corin",
+     "pull": 1,
+     "haul": 0
+    },
+    {
+     "at": 0.7,
+     "do": "pose",
+     "actor": "corin",
+     "haul": 1
+    },
+    {
+     "at": 0.85,
+     "do": "ring",
+     "actor": "corin",
+     "years": 1,
+     "sound": "ding",
+     "shake": 1
+    },
+    {
+     "at": 0.87,
+     "sound": "subdrop"
+    },
+    {
+     "at": 1.0,
+     "do": "face",
+     "actor": "corin",
+     "face": "pain"
+    },
+    {
+     "at": 1.7,
+     "do": "pose",
+     "actor": "corin",
+     "kneel": 1,
+     "pull": 0.75,
+     "haul": 0.2,
+     "shake": 1
+    },
+    {
+     "at": 2.2,
+     "sound": "thud"
+    },
+    {
+     "at": 1.2,
+     "do": "face",
+     "actor": "wren",
+     "face": "afraid"
+    }
+   ]
+  },
+  {
+   "id": "left",
+   "seconds": 2.0,
+   "energy": 0,
+   "continues": true,
+   "mix": {
+    "music": "out"
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      -0.45,
+      1.5,
+      -2.8
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 27
+    },
+    {
+     "at": "end",
+     "position": [
+      -0.45,
+      1.5,
+      -2.5
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 26
+    }
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "do": "look",
+     "actor": "wren",
+     "x": 0.7,
+     "y": -0.6,
+     "head": 0.5
+    },
+    {
+     "at": 0.3,
+     "do": "face",
+     "actor": "wren",
+     "face": "grief"
+    }
+   ]
+  },
+  {
+   "id": "light",
+   "lines": [
+    "l5"
+   ],
+   "lead": 0.6,
+   "tail": 6.2,
+   "energy": 0,
+   "mix": {
+    "music": "out"
+   },
+   "scene": {
+    "place": "tower",
+    "seed": 7,
+    "actors": {
+     "corin": {
+      "at": [
+       0.36,
+       0,
+       0.52
+      ],
+      "facing": 180,
+      "age": 3,
+      "face": "shut",
+      "pose": {
+       "kneel": 1,
+       "pull": 0.7,
+       "haul": 0.2,
+       "shake": 1
+      }
+     },
+     "wren": {
+      "at": [
+       -0.12,
+       0,
+       0.8
+      ],
+      "facing": 165,
+      "face": "grief"
+     }
+    },
+    "boats": [
+     null,
+     null,
+     [
+      -9,
+      -60
+     ]
+    ]
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.15,
+      1.0,
+      -2.9
+     ],
+     "target": [
+      0.36,
+      0.98,
+      0.4
+     ],
+     "fov": 30
+    },
+    {
+     "at": "l5.end+0.3",
+     "position": [
+      0.15,
+      1.0,
+      -2.7
+     ],
+     "target": [
+      0.36,
+      0.98,
+      0.4
+     ],
+     "fov": 29
+    },
+    {
+     "at": "l5.end+0.32",
+     "position": [
+      -0.45,
+      1.5,
+      -2.8
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 28,
+     "ease": "cut"
+    },
+    {
+     "at": "l5.end+1.9",
+     "position": [
+      -0.45,
+      1.5,
+      -2.6
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 27
+    },
+    {
+     "at": "l5.end+1.92",
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -6,
+      -7,
+      -50
+     ],
+     "fov": 24,
+     "ease": "cut"
+    },
+    {
+     "at": "l5.end+3.6",
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -6.4,
+      -7,
+      -50
+     ],
+     "fov": 20
+    },
+    {
+     "at": "l5.end+3.62",
+     "position": [
+      -0.45,
+      1.5,
+      -2.6
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 26,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      -0.45,
+      1.5,
+      -2.3499999999999996
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 24
+    }
+   ],
+   "cues": [
+    {
+     "at": "l5",
+     "do": "face",
+     "actor": "corin",
+     "face": "tired"
+    },
+    {
+     "at": 0,
+     "do": "look",
+     "actor": "wren",
+     "x": 0.6,
+     "y": -0.6,
+     "head": 0.5
+    },
+    {
+     "at": "l5.end+0.7",
+     "do": "look",
+     "actor": "wren",
+     "x": -0.2,
+     "y": 0.1,
+     "head": 0.3
+    },
+    {
+     "at": "l5.end+1.3",
+     "do": "face",
+     "actor": "wren",
+     "face": "afraid"
+    },
+    {
+     "at": 1,
+     "do": "boat",
+     "boat": 2,
+     "to": [
+      -10.5,
+      -47
+     ],
+     "seconds": 16
+    },
+    {
+     "at": "l5.end+4.3",
+     "do": "look",
+     "actor": "wren",
+     "x": 0.7,
+     "y": -0.6,
+     "head": 0.5
+    },
+    {
+     "at": "l5.end+4.6",
+     "do": "face",
+     "actor": "wren",
+     "face": "grief"
+    }
+   ]
+  },
+  {
+   "id": "no",
+   "lines": [
+    "l6"
+   ],
+   "lead": 0.2,
+   "tail": 0.7,
+   "energy": 0,
+   "continues": true,
+   "mix": {
+    "music": "out"
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      -0.45,
+      1.5,
+      -2.3499999999999996
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 24
+    },
+    {
+     "at": "end",
+     "position": [
+      -0.45,
+      1.5,
+      -2.25
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 23
+    }
+   ],
+   "cues": [
+    {
+     "at": "l6.end+0.1",
+     "do": "look",
+     "actor": "wren",
+     "x": 0.4,
+     "y": -0.9,
+     "head": 0.5
+    }
+   ]
+  },
+  {
+   "id": "smile",
+   "seconds": 5.2,
+   "energy": 0,
+   "continues": true,
+   "mix": {
+    "music": "out"
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.15,
+      1.0,
+      -2.9
+     ],
+     "target": [
+      0.36,
+      0.98,
+      0.4
+     ],
+     "fov": 29
+    },
+    {
+     "at": 2.0,
+     "position": [
+      0.15,
+      1.0,
+      -2.6
+     ],
+     "target": [
+      0.36,
+      0.98,
+      0.4
+     ],
+     "fov": 28
+    },
+    {
+     "at": 2.02,
+     "position": [
+      -0.45,
+      1.5,
+      -2.6
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 26,
+     "ease": "cut"
+    },
+    {
+     "at": 3.5,
+     "position": [
+      -0.45,
+      1.5,
+      -2.4
+     ],
+     "target": [
+      -0.14,
+      1.38,
+      0.8
+     ],
+     "fov": 25
+    },
+    {
+     "at": 3.52,
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -6.6,
+      -7,
+      -48
+     ],
+     "fov": 20,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -6.8,
+      -7,
+      -47
+     ],
+     "fov": 17
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.3,
+     "do": "face",
+     "actor": "corin",
+     "face": "warm"
+    },
+    {
+     "at": 1.2,
+     "do": "face",
+     "actor": "corin",
+     "face": "shut"
+    },
+    {
+     "at": 1.2,
+     "do": "pose",
+     "actor": "corin",
+     "tilt": 0.15,
+     "pull": 0.55
+    },
+    {
+     "at": 2.6,
+     "do": "look",
+     "actor": "wren",
+     "x": -0.2,
+     "y": 0.1,
+     "head": 0.35
+    },
+    {
+     "at": 2.9,
+     "do": "face",
+     "actor": "wren",
+     "face": "afraid"
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "seconds": 2.2,
+   "energy": 0,
+   "scene": {
+    "place": "tower",
+    "seed": 9,
+    "actors": {
+     "corin": {
+      "at": [
+       0.36,
+       0,
+       0.52
+      ],
+      "facing": 180,
+      "age": 3,
+      "face": "shut",
+      "pose": {
+       "kneel": 1,
+       "left": 1,
+       "haul": 0.3
+      }
+     },
+     "wren": {
+      "at": [
+       0.98,
+       0,
+       0.55
+      ],
+      "facing": 190,
+      "face": "hard"
+     }
+    },
+    "boats": [
+     null,
+     null,
+     [
+      -10.6,
+      -46
+     ]
+    ]
+   },
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.5,
+      1.35,
+      -3.5
+     ],
+     "target": [
+      0.66,
+      1.28,
+      0.4
+     ],
+     "fov": 31
+    },
+    {
+     "at": "end",
+     "position": [
+      0.52,
+      1.35,
+      -3.1
+     ],
+     "target": [
+      0.66,
+      1.28,
+      0.4
+     ],
+     "fov": 31
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.5,
+     "do": "pose",
+     "actor": "wren",
+     "right": 1
+    },
+    {
+     "at": 0.95,
+     "sound": "creak"
+    },
+    {
+     "at": 1.2,
+     "do": "face",
+     "actor": "corin",
+     "face": "tired"
+    },
+    {
+     "at": 1.4,
+     "do": "look",
+     "actor": "corin",
+     "x": -0.7,
+     "y": 0.8,
+     "head": 0.5
+    }
+   ]
+  },
+  {
+   "id": "full",
+   "lines": [
+    "l7",
+    {
+     "id": "l8",
+     "gap": 0.8
+    }
+   ],
+   "lead": 0.2,
+   "tail": 0.7,
+   "energy": 1,
+   "continues": true,
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.45,
+      1.25,
+      -3.2
+     ],
+     "target": [
+      0.62,
+      1.2,
+      0.45
+     ],
+     "fov": 32
+    },
+    {
+     "at": "l7.end+0.2",
+     "position": [
+      0.45,
+      1.25,
+      -3.1
+     ],
+     "target": [
+      0.62,
+      1.2,
+      0.45
+     ],
+     "fov": 32
+    },
+    {
+     "at": "l7.end+0.22",
+     "position": [
+      0.6,
+      1.55,
+      -2.4
+     ],
+     "target": [
+      0.95,
+      1.4,
+      0.5
+     ],
+     "fov": 28,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.62,
+      1.55,
+      -2.2
+     ],
+     "target": [
+      0.95,
+      1.4,
+      0.5
+     ],
+     "fov": 27
+    }
+   ],
+   "cues": [
+    {
+     "at": "l7.end+0.3",
+     "do": "look",
+     "actor": "wren",
+     "x": -0.1,
+     "y": 0.2,
+     "head": 0.2
+    },
+    {
+     "at": "l8-0.2",
+     "do": "pose",
+     "actor": "wren",
+     "pull": 1
+    }
+   ]
+  },
+  {
+   "id": "last",
+   "seconds": 6.6,
+   "energy": 3,
+   "continues": true,
+   "camera": [
+    {
+     "at": 0,
+     "position": [
+      0.7,
+      1.0,
+      -3.6
+     ],
+     "target": [
+      0.8,
+      1.75,
+      0.5
+     ],
+     "fov": 38
+    },
+    {
+     "at": 1.5,
+     "position": [
+      0.7,
+      1.05,
+      -3.4
+     ],
+     "target": [
+      0.8,
+      1.7,
+      0.5
+     ],
+     "fov": 37
+    },
+    {
+     "at": 1.52,
+     "position": [
+      0.0,
+      1.2,
+      -6.5
+     ],
+     "target": [
+      -5,
+      -7.3,
+      -42
+     ],
+     "fov": 34,
+     "ease": "cut"
+    },
+    {
+     "at": 3.7,
+     "position": [
+      0,
+      0.9,
+      -9
+     ],
+     "target": [
+      -4,
+      -7.3,
+      -38
+     ],
+     "fov": 33
+    },
+    {
+     "at": 3.72,
+     "position": [
+      0.5,
+      1.4,
+      -3.3
+     ],
+     "target": [
+      0.68,
+      1.22,
+      0.5
+     ],
+     "fov": 33,
+     "ease": "cut"
+    },
+    {
+     "at": "end",
+     "position": [
+      0.5,
+      1.35,
+      -2.8
+     ],
+     "target": [
+      0.68,
+      1.22,
+      0.5
+     ],
+     "fov": 33
+    }
+   ],
+   "cues": [
+    {
+     "at": 0.15,
+     "do": "pose",
+     "actor": "wren",
+     "haul": 1
+    },
+    {
+     "at": 0.3,
+     "do": "ring",
+     "actor": "wren",
+     "years": 1,
+     "sound": "ding",
+     "shake": 0.9
+    },
+    {
+     "at": 0.32,
+     "sound": "subdrop"
+    },
+    {
+     "at": 0.4,
+     "do": "face",
+     "actor": "wren",
+     "face": "pain"
+    },
+    {
+     "at": 1.6,
+     "do": "boat",
+     "boat": 2,
+     "to": [
+      -2.5,
+      -24
+     ],
+     "seconds": 5
+    },
+    {
+     "at": 2.6,
+     "do": "pose",
+     "actor": "wren",
+     "haul": 0.3
+    },
+    {
+     "at": 3.4,
+     "do": "face",
+     "actor": "wren",
+     "face": "warm"
+    },
+    {
+     "at": 3.6,
+     "do": "look",
+     "actor": "wren",
+     "x": -0.5,
+     "y": -0.5,
+     "head": 0.4
+    },
+    {
+     "at": 3.9,
+     "do": "face",
+     "actor": "corin",
+     "face": "grief"
+    },
+    {
+     "at": 4.8,
+     "do": "face",
+     "actor": "corin",
+     "face": "warm"
+    },
+    {
+     "at": 4.6,
+     "sound": "shimmer"
+    }
+   ]
+  }
+ ]
+}

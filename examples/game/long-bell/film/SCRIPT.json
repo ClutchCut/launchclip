@@ -1,0 +1,173 @@
+{
+  "schema_version": "launchclip.make-script.v2",
+  "medium": "game",
+  "film": "one-more",
+  "tone": "dramatic",
+  "title": "One More",
+  "logline": "A bell brings boats home and takes ten years a ring from whoever pulls the rope, until the girl who wants him to stop is the only one who can see the last light.",
+  "premise": {
+    "want": "to bring in every boat",
+    "obstacle": "each ring costs him ten years",
+    "change": "the one who wanted it to stop takes the rope"
+  },
+  "characters": [
+    {
+      "id": "corin",
+      "role": "lead",
+      "want": "to bring in every boat",
+      "speech": "few words, about the boats and never himself"
+    },
+    {
+      "id": "wren",
+      "role": "lead",
+      "want": "to keep him",
+      "speech": "quick and blunt; counts when she is frightened"
+    }
+  ],
+  "build": {
+    "rule": "Every time the bell is rung to save a boat, it takes ten years from whoever rings it.",
+    "steps": [
+      "a2",
+      "a3",
+      "a4"
+    ],
+    "turn": "a6",
+    "payoff": "l8",
+    "plants": [
+      {
+        "id": "l2",
+        "returns": "l8"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "beat": "setup",
+      "lines": [
+        {
+          "id": "a1",
+          "speaker": null,
+          "action": "A huge bronze bell swings out over a black sea. BONG. A ring of light runs across the water, and one small boat turns towards it.",
+          "seconds": 3.2
+        },
+        {
+          "id": "a2",
+          "speaker": null,
+          "action": "Corin lets go of the rope. The dark goes out of his beard while Wren watches.",
+          "seconds": 2.4,
+          "reaction": "wren"
+        },
+        {
+          "id": "l1",
+          "speaker": "wren",
+          "text": "That's ten years. For one boat.",
+          "playing": "frightened, hiding it as anger"
+        },
+        {
+          "id": "l2",
+          "speaker": "corin",
+          "text": "It was full.",
+          "playing": "simply"
+        }
+      ]
+    },
+    {
+      "beat": "attempt",
+      "lines": [
+        {
+          "id": "a3",
+          "speaker": null,
+          "action": "Another light, far out among the rocks. Corin takes the rope and pulls. BONG. His hair goes white and his back bends.",
+          "seconds": 4
+        },
+        {
+          "id": "l3",
+          "speaker": "wren",
+          "text": "That's twenty. Stop.",
+          "playing": "quiet"
+        },
+        {
+          "id": "l4",
+          "speaker": "corin",
+          "text": "Is there another?",
+          "playing": "out of breath"
+        },
+        {
+          "id": "a4",
+          "speaker": null,
+          "action": "He pulls again before she can answer. BONG. He goes down on one knee and holds on to the rope.",
+          "seconds": 3.4
+        },
+        {
+          "id": "a5",
+          "speaker": null,
+          "action": "Wren looks at what is left of him.",
+          "seconds": 1.6,
+          "reaction": "wren"
+        }
+      ]
+    },
+    {
+      "beat": "turn",
+      "lines": [
+        {
+          "id": "l5",
+          "speaker": "corin",
+          "text": "Any more?",
+          "playing": "hardly a voice"
+        },
+        {
+          "id": "a6",
+          "speaker": null,
+          "action": "Wren looks out. One tiny light, right by the rocks. He cannot see it. She looks back at him and says nothing.",
+          "seconds": 4.2,
+          "reaction": "wren"
+        },
+        {
+          "id": "l6",
+          "speaker": "wren",
+          "text": "No.",
+          "playing": "a whisper"
+        },
+        {
+          "id": "a7",
+          "speaker": null,
+          "action": "Corin smiles and shuts his eyes. Wren looks at the light again. It is nearly on the rocks.",
+          "seconds": 3.4,
+          "reaction": "wren"
+        }
+      ]
+    },
+    {
+      "beat": "resolution",
+      "lines": [
+        {
+          "id": "a8",
+          "speaker": null,
+          "action": "Her hand closes on the rope above his.",
+          "seconds": 1.8
+        },
+        {
+          "id": "l7",
+          "speaker": "corin",
+          "text": "Wren.",
+          "playing": "he understands"
+        },
+        {
+          "id": "l8",
+          "speaker": "wren",
+          "text": "It's full.",
+          "playing": "steady"
+        },
+        {
+          "id": "a9",
+          "speaker": null,
+          "action": "She pulls. BONG. The ring runs out, the last light turns, and a white streak opens in her hair.",
+          "seconds": 4.6,
+          "reaction": "corin"
+        }
+      ]
+    }
+  ],
+  "narration": "That's ten years. For one boat. It was full. That's twenty. Stop. Is there another? Any more? No. Wren. It's full."
+}

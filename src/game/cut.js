@@ -15,7 +15,7 @@ import { VOICE_RATE } from "./voice.js";
 const round3 = (value) => Math.round(value * 1000) / 1000;
 
 /** The storyboard of a solved timeline. script gives the title; doc is GAME-SHOTS.json. */
-export function gameStory(doc, solved, script) {
+export function gameStory(doc, solved, script, { brand = null } = {}) {
   const { width, height } = doc.format;
   const portrait = height > width;
   const spoken = solved.shots.some((shot) => shot.lines.length);
@@ -24,7 +24,7 @@ export function gameStory(doc, solved, script) {
     title: script.title,
     lane: spoken ? "voiceover-motion" : "motion",
     format: { width, height, fps: solved.fps, duration: solved.duration, ...(portrait ? { platform: "youtube-shorts" } : {}) },
-    brand: doc.brand ?? DEFAULT_BRAND,
+    brand: doc.brand ?? brand ?? DEFAULT_BRAND,
     motion: { feel: "kinetic" },
     audio: { ...(spoken ? { voice: "assets/voice.wav", words: "NARRATION.json" } : {}), ...(doc.music !== undefined ? { music: doc.music } : {}), ...(doc.sound ? { sound: doc.sound } : {}), sfx: "auto" },
     base: null,
@@ -84,10 +84,10 @@ export function gameDirection(solved, script) {
   return { schema: "launchclip.direction-map.v1", profile: GAME_PROFILE, sections: sections.map(({ index: _index, ...section }) => section) };
 }
 
-export async function cutGame(project, { doc, solved, script, takes, force = false }) {
+export async function cutGame(project, { doc, solved, script, takes, brand = null, force = false }) {
   const missing = solved.shots.filter((shot) => !existsSync(path.join(project, "assets", "game", `${shot.id}.mp4`))).map((shot) => shot.id);
   if (missing.length) throw new Error(`not filmed yet: ${missing.join(", ")}; run launchclip game film ${project}${missing.length < solved.shots.length ? ` --shot ${missing.join(",")}` : ""}`);
-  const story = gameStory(doc, solved, script);
+  const story = gameStory(doc, solved, script, { brand });
   const file = path.join(project, "storyboard.json");
   if (existsSync(file) && !force) await copyFile(file, path.join(project, "storyboard.before-cut.json"));
   if (story.audio.voice) {

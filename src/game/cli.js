@@ -1,7 +1,8 @@
-// `launchclip game look | script | voice | film | cut <project>`: a film made
+// `launchclip game look | story | script | voice | film | cut <project>`: a film made
 // in somebody's own browser game (docs/guide/game-films.md). The project holds
 //
 //   GAME.json        how to open the game, and its stage file
+//   GAME-STORY.json  the world and the people, shared by every film (GAME.json "story" says where it is)
 //   SCRIPT.json      the script: speakers, silent lines, what it builds
 //   voice/           lines the person recorded themselves (optional)
 //   GAME-SHOTS.json  the shots: places, marks, cameras, cues
@@ -12,12 +13,15 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DEFAULT_BRAND } from "@launchclip/core/default-brand.mjs";
 import { cutGame } from "./cut.js";
 import { SHOTS_FILE, shotProblems, timeline } from "./shots.js";
+import { GAME_FILE } from "./stage.js";
+import { STORY_FILE, castFromStory, scriptAgainstStory, storyBrand, storyPage, storyProblems } from "./story.js";
 import { checkGameScript } from "./script.js";
 import { TAKES_FILE, mouthCurve, voiceLines } from "./voice.js";
 
-export const GAME_ACTIONS = Object.freeze(["look", "script", "voice", "film", "cut"]);
+export const GAME_ACTIONS = Object.freeze(["look", "story", "script", "voice", "film", "cut"]);
 const LOOK_FILE = "qa/game/LOOK.json";
 export const TIMELINE_FILE = "qa/game/TIMELINE.json";
 const FILM_FILE = "qa/game/FILM.json";
@@ -33,6 +37,17 @@ async function writeJson(project, name, value) {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 const optional = async (project, name) => (existsSync(path.join(project, name)) ? readJson(project, name) : null);
+
+/** The game's story, from where GAME.json says it is or from the project itself. → {story, file} or null */
+async function readStory(project, { required = false } = {}) {
+  const game = await optional(project, GAME_FILE);
+  const file = path.resolve(project, game?.story ?? STORY_FILE);
+  if (!existsSync(file)) {
+    if (game?.story || required) throw new Error(`${file} is missing: write down the world, the people and the films worth making (references/game-stories.md)`);
+    return null;
+  }
+  try { return { story: JSON.parse(await readFile(file, "utf8")), file }; } catch (error) { throw new Error(`${file} is not readable JSON: ${error.message}`); }
+}
 
 async function planned(project) {
   const script = await readJson(project, "SCRIPT.json");
@@ -58,12 +73,28 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     await writeJson(project, LOOK_FILE, look);
     return { stage: "game-look", status: "ready", ...look, next: `look at the pictures in ${path.join(target, "qa", "game", "look")}, then write SCRIPT.json with these characters` };
   }
+  if (action === "story") {
+    const { story, file } = await readStory(project, { required: true });
+    const look = await optional(project, LOOK_FILE);
+    const problems = storyProblems(story, { stage: look?.stage ?? null });
+    const page = path.join(project, "qa", "game", "STORY.md");
+    if (!problems.length) { await mkdir(path.dirname(page), { recursive: true }); await writeFile(page, storyPage(story)); }
+    return { stage: "game-story", status: problems.length ? "needs-repair" : "passed", file, problems, ...(look ? {} : { note: "the game has not been looked at yet, so nobody checked that the leads are in it: launchclip game look" }), ...(problems.length ? {} : { page, films: story.films.map(({ id, kind, tone, idea }) => ({ id, kind, tone, idea })), next: "show the person this page and take their corrections, then write SCRIPT.json for one of the films" }) };
+  }
   if (action === "script") {
-    const report = checkGameScript(await readJson(project, "SCRIPT.json"), { duration: flags.duration ?? null });
+    const script = await readJson(project, "SCRIPT.json");
+    const report = checkGameScript(script, { duration: flags.duration ?? null });
+    const known = await readStory(project);
+    if (known) {
+      const { errors, warnings } = scriptAgainstStory(script, known.story);
+      report.errors.push(...errors);
+      report.warnings.push(...warnings);
+      report.ok = report.errors.length === 0;
+    }
     return { stage: "game-script", status: report.ok ? "passed" : "needs-repair", ...report };
   }
   if (action === "voice") {
-    const script = await readJson(project, "SCRIPT.json");
+    const script = castFromStory(await readJson(project, "SCRIPT.json"), (await readStory(project))?.story);
     const takes = await voiceLines(project, script, { provider: flags.voice ?? "kokoro", log, ...(adapters.voiceProvider ? { voiceProvider: adapters.voiceProvider } : {}) });
     await writeJson(project, TAKES_FILE, takes);
     return { stage: "game-voice", status: "ready", takes: Object.entries(takes).map(([id, { seconds, speaker, source, file }]) => ({ id, speaker, seconds, source, file })), seconds: Math.round(Object.values(takes).reduce((sum, take) => sum + take.seconds, 0) * 100) / 100 };
@@ -85,6 +116,6 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     await writeJson(project, FILM_FILE, { draft: Boolean(flags.draft), duration: solved.duration, shots, errors: filmed.errors });
     return { stage: "game-film", status: findings.length ? "look" : "ready", duration: solved.duration, filmed: filmed.shots.map(({ id, seconds, sheet, ms_per_frame }) => ({ id, seconds, sheet, ms_per_frame })), findings, page_errors: filmed.errors, next: `look at each sheet in ${path.join(target, "qa", "game")}, refilm what is wrong with --shot <id>, then: launchclip game cut ${target}` };
   }
-  const { file, story } = await cutGame(project, { doc, solved, script, takes });
+  const { file, story } = await cutGame(project, { doc, solved, script, takes, brand: storyBrand((await readStory(project))?.story, DEFAULT_BRAND) });
   return { stage: "game-cut", status: "ready", storyboard: file, duration: solved.duration, scenes: story.scenes.length, next: `launchclip finish ${target}` };
 }

@@ -58,7 +58,7 @@ export async function runCli(argv, io = {}) {
   // launchclip handin check <project> [flags]
   const handinProject = command === "handin" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const handinInvocation = command === "handin" ? { action: firstArg, project: handinProject, flagArgs: handinProject ? rest.slice(1) : rest } : null;
-  // launchclip game look|script|voice|film|cut <project> [flags]
+  // launchclip game look|story|script|voice|film|cut <project> [flags]
   const gameProject = command === "game" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const gameInvocation = command === "game" ? { action: firstArg, project: gameProject, flagArgs: gameProject ? rest.slice(1) : rest } : null;
   // launchclip layout build|approve <project> [flags]
@@ -207,7 +207,7 @@ export async function runCli(argv, io = {}) {
     } else if (command === "game") {
       const { runGameCommand } = await import("./game/cli.js");
       result = await runGameCommand(gameInvocation.action, gameInvocation.project, flags, { log: (line) => stderr.write(`${line}\n`), ...(productionAdapters.game ?? {}) });
-      if (gameInvocation.action === "script" && result.status !== "passed") process.exitCode = 1;
+      if (["script", "story"].includes(gameInvocation.action) && result.status !== "passed") process.exitCode = 1;
     } else if (command === "layout") {
       const { approveLayout, buildLayout, formatLayout } = await import("./layout/run.js");
       const project = required(layoutInvocation.project, "project path");

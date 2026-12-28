@@ -1,0 +1,7 @@
+{
+  "schema": "launchclip.game.v1",
+  "title": "The Long Bell",
+  "serve": { "dir": "..", "mounts": { "/vendor/three/": "../../../../node_modules/three/build" } },
+  "adapter": "../stage.js",
+  "story": "../GAME-STORY.json"
+}

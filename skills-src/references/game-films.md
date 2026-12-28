@@ -22,6 +22,9 @@ launchclip game cut    <project>                  storyboard.json, voice track, 
 launchclip finish      <project>                  captions, music, effects, master, gates
 ```
 
+More than one film, or a game whose people have no story yet: write the story
+down first, [game-stories.md](game-stories.md).
+
 ## 1. Connect the game
 
 Write `GAME.json` (how to open it) and a stage file: `window.launchclipStage`

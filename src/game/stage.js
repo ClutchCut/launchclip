@@ -27,7 +27,7 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 const text = (value) => typeof value === "string" && value.trim() !== "";
 const inside = (value) => text(value) && !/^([a-zA-Z]:|[\\/])/.test(value) && !value.split(/[\\/]/).includes("..");
 
-/** Problems with a GAME.json: {schema, title, url | serve: {dir, mounts?}, adapter?, args?}. */
+/** Problems with a GAME.json: {schema, title, url | serve: {dir, mounts?}, adapter?, story?}. */
 export function gameProblems(game) {
   if (!isObject(game)) return [`${GAME_FILE} must be a JSON object`];
   const problems = [];
@@ -49,6 +49,7 @@ export function gameProblems(game) {
     }
   }
   if (game.adapter !== undefined && !text(game.adapter)) problems.push("adapter must be the path of the stage file to load into the page");
+  if (game.story !== undefined && !text(game.story)) problems.push("story must be the path of the game's GAME-STORY.json");
   return problems;
 }
 
