@@ -231,7 +231,13 @@ function act(person, dt) {
   });
   // Whatever the arm does, the candle stays upright.
   if (person === people.wick) stick.rotation.set(-person.arms[1].rotation.x, 0, -person.arms[1].rotation.z);
-  person.legs.forEach((leg, i) => { leg.rotation.x += (stride * (i ? 1 : -1) * 0.75 + (i === 1 ? (p.oneleg ?? 0) * -1.1 : 0) - leg.rotation.x) * Math.min(1, dt * 20); });
+  person.legs.forEach((leg, i) => {
+    // A foot swings: slow to start, then down with its own weight.
+    const to = stride * (i ? 1 : -1) * 0.75 + (i === 1 ? (p.oneleg ?? 0) * -1.1 : 0);
+    const step = Math.min(dt, 0.03);
+    leg.userData.speed = (leg.userData.speed ?? 0) + ((to - leg.rotation.x) * 420 - (leg.userData.speed ?? 0) * 38) * step;
+    leg.rotation.x += leg.userData.speed * step;
+  });
   if (person.inBed) person.body.scale.y = 0.5 + breathe * 0.025;
   if (bang) person.g.position.y = Math.abs(Math.sin(t * 9.5 + person.tall)) * 0.16; else if (!m && person.g.position.y > 0) person.g.position.y = 0;
   person.look.userData.draw(dt);

@@ -164,7 +164,10 @@ The short version; the agent's full recipe is the skill's
 `references/game-films.md`.
 
 1. **Start on the odd thing itself**, big, already happening. No title.
-2. **One cause that keeps getting worse**, at least three times, each one seen.
-3. **Watch the people watching.** The reaction is the joke, or the dread.
-4. **Go quiet before the end.** One face, no music, longer than feels safe.
-5. **Let the ending change what the beginning meant.**
+2. **Say what must not happen**, in a few words. Then everybody waits for it.
+3. **One cause that keeps getting worse**, at least three times, quickly, each one
+   seen, and never the same way twice.
+4. **Watch the people watching.** The reaction is the joke, or the dread.
+5. **Go quiet before the end.** One face, no music, longer than feels safe.
+6. **Let the ending change what the beginning meant.** In a funny film, let it
+   start the trouble again.

@@ -4,14 +4,16 @@
 //
 //   medium: "game"
 //   tone:   "funny" | "dramatic" | "warm" | "tense" | "wonder"
-//   build:  {rule, steps: [line ids], turn, payoff, plants: [{id, returns}]}
+//   build:  {promise, rule, steps: [line ids], turn, payoff, plants: [{id, returns}], again?}
+//     promise the early line that says what must not happen ("don't wake her"), so everybody waits for it to
 //     rule    the one cause that keeps making things happen, which the viewer
 //             sees before the character does ("every time she says yes, the
 //             list grows"; "each door costs one lamp")
-//     steps   the silent lines where it happens, each bigger than the last
+//     steps   the silent lines where it happens, each bigger, more wrong or more costly than the last
 //     turn    the line where the pattern breaks or the choice is made
 //     payoff  the line everything was for
 //     plants  words or things shown early that come back at the end
+//     again   the last line or picture, where the same trouble starts over (a funny film needs one)
 //   a silent line may say whose `reaction` it is ({speaker: null, action, seconds, reaction: "nan"})
 //
 // The rules come from reading scripts beside each other and from watching
@@ -26,9 +28,21 @@ export const FIRST_PICTURE_SECONDS = 3;
 export const TALK_SHARE = Object.freeze({ funny: 0.6, dramatic: 0.65, warm: 0.7, tense: 0.6, wonder: 0.6 });
 export const TALK_RUN = 4;
 export const MIN_STEPS = 3;
+/** By now somebody has said what must not happen. */
+export const PROMISE_SECONDS = 9;
+/** Words a second over a whole funny film. When one premise was written twice, the funnier one ran at 1.1 and the other at 1.5: a judgement, not a measurement. */
+export const FUNNY_WORDS_PER_SECOND = 1.4;
+export const FUNNY_SPEAKERS = 3;
+/** Words spoken between the first step and the third: more, and the run stops running. */
+export const RUN_WORDS = 16;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value) => typeof value === "string" && value.trim() !== "";
+const SMALL = new Set("the and his her its their with into onto from that this then over down off out all they him she one who what for are was has not but".split(" "));
+// What a step is made of, without the names of the people in it.
+const content = (value, names) => new Set(plainWords(value).filter((word) => word.length > 2 && !SMALL.has(word) && !names.has(word)));
+const plainWords = (value) => String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const alike = (a, b) => [...a].filter((word) => b.has(word)).length / Math.max(1, Math.min(a.size, b.size));
 const wordCount = (value) => String(value).split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 // Rules of the narrated and drawn routes that do not hold here: the shot list times a game film,
 // so a silence can be any length and stand at either end, and it needs no "problem" by a set second.
@@ -40,7 +54,7 @@ export function checkGameScript(script, { duration = null } = {}) {
   const warnings = [];
   const add = (list, id, message, fix, line) => list.push({ id, message, fix, ...(line ? { line } : {}) });
   // A long look or collapse is allowed, so the shared check never sees its length.
-  const capped = isObject(script) && Array.isArray(script.beats) ? { ...script, beats: script.beats.map((beat) => ({ ...beat, lines: (beat?.lines ?? []).map((line) => (line?.speaker === null && line.seconds > 1 ? { ...line, seconds: 0.01 } : line)) })) } : script;
+  const capped = isObject(script) && Array.isArray(script.beats) ? { ...script, beats: script.beats.map((beat) => ({ ...beat, lines: (beat?.lines ?? []).map((line) => (line?.speaker === null && line.seconds > 0 ? { ...line, seconds: 0.01 } : line)) })) } : script;
   const shape = validateScreenplay(capped, {});
   errors.push(...shape.errors.filter((entry) => !NOT_HERE.has(entry.id)));
   warnings.push(...shape.warnings.filter((entry) => !NOT_HERE.has(entry.id) && entry.id !== "no-duration"));
@@ -85,6 +99,30 @@ export function checkGameScript(script, { duration = null } = {}) {
     if (steps.length < MIN_STEPS) add(errors, "build-steps", `The build has ${steps.length} step${steps.length === 1 ? "" : "s"}; it needs ${MIN_STEPS}.`, "Once is an event, twice is a pattern, and the third time the viewer is waiting for it.");
     if (steps.some((id, i) => i > 0 && index.get(id) <= index.get(steps[i - 1]))) add(errors, "build-steps", "build.steps are not in the order they happen.", "List them as the viewer sees them.");
     for (const id of steps) if (!silent(lines[index.get(id)])) add(errors, "build-heard", `Step ${id} is only said, not seen.`, "A step is an action (a silent line). With the sound off the steps alone must tell the story.", id);
+    // What must not happen, said early and in a few words: then every step is a test of it.
+    const promise = build.promise === undefined ? null : known(build.promise, "promise") ? index.get(build.promise) : null;
+    if (build.promise === undefined) add(errors, "build-promise", "Nobody says what must not happen.", "Give build.promise: an early line, short and plain (\"Don't wake her.\"), that the rest of the film tests. It may also be what somebody is sure of, or what it will cost.");
+    else if (promise !== null) {
+      if (silent(lines[promise])) add(errors, "build-promise", `The promise ${build.promise} is not said by anybody.`, "Let somebody say it, or ask for it.", build.promise);
+      else if (at.get(build.promise).start > PROMISE_SECONDS) add(errors, "build-promise", `The promise comes at ${Math.round(at.get(build.promise).start)} s.`, `Say it in the first ${PROMISE_SECONDS} seconds: until then nobody knows what to be afraid of.`, build.promise);
+    }
+    // The same accident in the same way is one joke told three times.
+    const names = new Set((script.characters ?? []).flatMap((entry) => plainWords(`${entry?.id ?? entry} ${entry?.name ?? ""}`)));
+    const made = steps.map((id) => content(lines[index.get(id)].action ?? "", names));
+    for (let i = 1; i < made.length; i += 1) if (made[i].size >= 2 && made[i - 1].size >= 2 && alike(made[i - 1], made[i]) >= 0.5) add(warnings, "same-gag", `${steps[i - 1]} and ${steps[i]} happen in the same way.`, "Keep the cause and change how it happens: a bigger thing, another part of the body, nearly nothing, the wrong thing at the wrong time.", steps[i]);
+    if (script.tone === "funny") {
+      if (steps.length >= 3) {
+        const between = lines.slice(index.get(steps[0]) + 1, index.get(steps[2])).filter((line) => !silent(line)).reduce((sum, line) => sum + wordCount(line.text), 0);
+        if (between > RUN_WORDS) add(warnings, "slow-run", `${between} words are said between the first step and the third.`, "Let the three come one on top of another, with a word each at most.", steps[0]);
+      }
+      const words = lines.filter((line) => !silent(line)).reduce((sum, line) => sum + wordCount(line.text), 0);
+      if (words / total > FUNNY_WORDS_PER_SECOND) add(warnings, "too-many-words", `${words} words in ${Math.round(total)} s.`, `Under ${Math.round(FUNNY_WORDS_PER_SECOND * total)}: cut every line that says what we can see, and every line that explains the joke.`);
+      const speakers = new Set(lines.filter((line) => !silent(line)).map((line) => line.speaker));
+      if (speakers.has("narrator")) add(warnings, "narrator", "A narrator tells us what is funny.", "Let the picture do it.");
+      if (speakers.size > FUNNY_SPEAKERS) add(warnings, "crowd", `${speakers.size} people talk.`, `Three at most: one who is wrong, one who can see it, one who has the last word.`);
+      if (build.again === undefined) add(errors, "build-again", "It stops; it does not start again.", "Give build.again: the last line or picture, where the same trouble is about to begin once more, bigger.");
+      else if (known(build.again, "again") && index.get(build.again) < lines.length - 2) add(errors, "build-again", `${build.again} is not the end.`, "It is the last thing we see or hear. Cut what comes after it.", build.again);
+    }
     const turn = known(build.turn, "turn") ? index.get(build.turn) : null;
     const payoff = known(build.payoff, "payoff") ? index.get(build.payoff) : null;
     if (turn !== null && payoff !== null && turn >= payoff) add(errors, "build-turn", "The turn does not come before the payoff.", "Break the pattern, then pay it off.");
@@ -105,5 +143,5 @@ export function checkGameScript(script, { duration = null } = {}) {
     if (total > seconds * 1.1) add(errors, "fits-length", `It runs about ${Math.round(total)} s with its actions; the target is ${seconds} s.`, "Cut a whole step or a whole exchange. Playing everything faster kills the reactions.");
     else if (total < seconds * 0.7) add(warnings, "under-length", `It runs about ${Math.round(total)} s; the target is ${seconds} s.`, "Leave it short if it is good. Never pad.");
   }
-  return { ok: errors.length === 0, errors, warnings, stats: { seconds: timing.seconds, talk_share: Math.round(talk * 100) / 100, words: timing.words, lines: lines.length } };
+  return { ok: errors.length === 0, errors, warnings, note: "This checks the shape, not whether it is funny or moving. Read it to somebody who has not heard the idea.", stats: { seconds: timing.seconds, talk_share: Math.round(talk * 100) / 100, words: timing.words, lines: lines.length } };
 }

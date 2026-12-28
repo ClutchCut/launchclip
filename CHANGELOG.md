@@ -23,7 +23,9 @@
   machine. `finish` then adds captions, music and sound as for any video.
 - `game script` checks that a script opens on an action, builds in three or
   more seen steps to a turn and a payoff, plants what returns and shows people
-  reacting. `game film` names a speaker who is out of the picture, cut off,
+  reacting, and that somebody says early what must not happen. A funny script
+  must also end by starting the trouble again, and is warned when it has too
+  many words or people, or the same accident twice. `game film` names a speaker who is out of the picture, cut off,
   too small or under the captions.
 - `game voice` speaks all of a character's lines in one go and cuts them apart,
   so short lines no longer sound as if each were said on a different day. The

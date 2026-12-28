@@ -25,6 +25,7 @@
     }
   ],
   "build": {
+    "promise": "l1",
     "rule": "Every time the bell is rung to save a boat, it takes ten years from whoever rings it.",
     "steps": [
       "a2",
