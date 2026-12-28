@@ -73,7 +73,8 @@ export async function openGame(project, { env = process.env, available = null } 
     page.setDefaultTimeout(0);
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error.message ?? error).slice(0, 300)));
-    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 300)); });
+    // A browser asks every page for a favicon; a game without one is not broken.
+    page.on("console", (message) => { if (message.type() === "error" && !message.location().url.endsWith("/favicon.ico")) errors.push(message.text().slice(0, 300)); });
     await page.addInitScript(installFilmClock, {});
     await page.goto(served?.url ?? game.url, { waitUntil: "load" });
     if (game.adapter) await page.addScriptTag({ path: path.resolve(project, game.adapter), type: "module" });
