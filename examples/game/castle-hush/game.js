@@ -81,8 +81,8 @@ function face({ size = 1, iris = "#2b2140", skin = "#f2b98f", brow = "#5a3524", 
     for (const eye of eyes) {
       eye.lid.rotation.x = Math.max(-1.25, -1.2 + (1 - shut) * 2.35);
       eye.shine.visible = shut > 0.25; eye.pupil.visible = shut > 0.12;
-      // Wide open, the lash line would frown.
-      eye.lid.userData.lash.visible = shut < 0.92;
+      // Wide open, the lash line would frown, so it sinks into the lid as the eye opens.
+      eye.lid.userData.lash.scale.setScalar(1 - 0.12 * Math.min(1, Math.max(0, (shut - 0.6) / 0.3)));
       const wide = 1 + Math.max(0, u.now.open - 1) * 0.6;
       eye.white.scale.set(wide, 1.18 * wide, 0.55);
       eye.pupil.position.x = eye.side * 0.2 * size + u.now.x * 0.07 * size; eye.pupil.position.y = (0.06 + u.now.y * 0.07) * size;
