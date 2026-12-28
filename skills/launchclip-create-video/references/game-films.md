@@ -179,6 +179,11 @@ keys and cues. `at` is seconds, or a moment: `"l2"`, `"l2.end+0.3"`,
 - **Whoever matters is big.** In a tall picture a face is a quarter to a third
   of the height, in the upper half, clear of the captions. Two people fit in a
   tall frame only when they stand close.
+- **Nothing in front of a face** in the first shot or the last: no prop, no
+  hand, no other head. The last word belongs to one clear face.
+- The first line says what everybody is doing, or somebody off screen does
+  ("Seven... eight..."). A viewer who is still working out the game misses the
+  joke. Off-screen voices need `"off_screen": true` on the camera key.
 - Let the body lead: eyes move, then head, then body, then the line. Change a
   face just before the word it belongs to.
 - Put the sound on the picture: a cue with `sound` where the thing lands, and
@@ -196,9 +201,11 @@ about, what are they feeling, what just happened? Refilm one with
 ## 6. Finish
 
 `game cut`, then `launchclip finish`. Fix what a gate names in the shots or
-the script, never in the gate. Then watch it twice yourself (frames and the
-transcript if you cannot play it): once with no sound, to see whether the
-story still reads, and once for the sound alone.
+the script, never in the gate. Then have a fresh reader watch it: three
+frames a second in sheets, no script, no brief. Ask them for the story, the
+seconds where a child and a parent would laugh, where it drags, whether it
+reads with no sound, and what looks broken. Fix the worst thing they name and
+film those shots again. Expect to do this at least once.
 
 It is ready when a stranger can say who wanted what, what kept going wrong and
 how it ended, and there is one moment they would show somebody.

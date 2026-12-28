@@ -28,9 +28,10 @@ export function gameStory(doc, solved, script) {
     motion: { feel: "kinetic" },
     audio: { ...(spoken ? { voice: "assets/voice.wav", words: "NARRATION.json" } : {}), ...(doc.music !== undefined ? { music: doc.music } : {}), ...(doc.sound ? { sound: doc.sound } : {}), sfx: "auto" },
     base: null,
-    overlays: [spoken ? { type: "captions", ...CHARACTER_CAPTIONS, ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
+    overlays: [spoken ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third" } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
     scenes: solved.shots.map((shot) => {
-      const hits = shot.cues.filter((cue) => cue.sound).map((cue) => ({ at: round3(shot.start + Math.min(cue.t, shot.seconds - 0.06)), event: "hit", cue: cue.sound }));
+      // Every cue is something that happens on purpose: eyes that snap open are not a broken frame. Those with a sound name it.
+      const hits = shot.cues.filter((cue) => cue.sound || cue.do).map((cue) => ({ at: round3(shot.start + Math.min(cue.t, shot.seconds - 0.06)), event: cue.sound ? "hit" : cue.do, cue: cue.sound ?? "none" }));
       return {
         id: shot.id, module: "clip", start: shot.start, end: shot.end, energy: shot.energy ?? 1,
         // The game's camera already moves; the frame around it stays still.
