@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Films made in a browser game
+
+- New `launchclip game look | script | voice | film | cut <project>`: a short
+  acted by a browser game's own characters, in its own places. A small stage
+  file beside the game says who is in it, puts a scene up, moves the camera and
+  starts an action; the game itself does not change. The game's clocks are
+  taken over and moved one frame at a time, so the film is smooth on any
+  machine. `finish` then adds captions, music and sound as for any video.
+- `game script` checks that a script opens on an action, builds in three or
+  more seen steps to a turn and a payoff, plants what returns and shows people
+  reacting. `game film` names a speaker who is out of the picture, cut off,
+  too small or under the captions.
+- `game voice` speaks all of a character's lines in one go and cuts them apart,
+  so short lines no longer sound as if each were said on a different day. The
+  Kokoro provider takes `whole: true` for this; nothing else asks for it.
+- New cadence profile `game-film`, guide `docs/guide/game-films.md`, skill
+  reference `game-films.md` and example `examples/game/castle-hush`.
+
 ### Patterned backgrounds keep quiet behind text
 
 - The dots, lines and shapes of a patterned background (`halftone`, `dot-grid`,

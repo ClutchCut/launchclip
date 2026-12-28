@@ -38,8 +38,7 @@ Read a reference when its step comes up, not all at once.
 - [references/demo-setup.md](references/demo-setup.md): a SaaS repo's demo
   recipe (`launchclip demo doctor`): the setup ladder and the check loop.
 - [references/ai-sitcom.md](references/ai-sitcom.md): a recurring generated
-  cast in short comedy episodes: cast sheets, empty locations, the episode
-  shape, reference-to-video prompts with the model's own voices, and the finish.
+  cast in short comedy episodes.
 - [references/sfx-library.md](references/sfx-library.md),
   [references/editorial-ui-modules.md](references/editorial-ui-modules.md),
   [references/recorded-video.md](references/recorded-video.md),

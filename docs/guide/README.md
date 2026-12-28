@@ -18,6 +18,7 @@
 | [Score hooks, scripts and slides](scoring.md) | Check every hook, script and carousel slide against your own closed questions with a fast decision model; rubrics, tags and the shortlist. Then: [measure a model](scoring-measure.md), [write hooks in bulk](scoring-funnel.md), [find your niche by keyword](scoring-discover.md), [draft a rubric from it](scoring-rubric-draft.md), [a library of your niche's posts](scoring-library.md), [learn from results](scoring-fit.md), [a day's carousels](scoring-batch.md) |
 | [Build on videos that did well](references.md) | Follow creators, break down their winners, and make your own version of one |
 | [Demo autopilot](demo-autopilot.md) | Point it at your SaaS codebase: it starts the app, records the key flows and edits them in |
+| [Films made in your game](game-films.md) | `launchclip game`: a funny or dramatic short acted by your browser game's own characters: the stage file, the script, the shots |
 | [Effects around you on camera](effects.md) | Graphics behind and around you in a talking-head recording, and `launchclip fx` for one effect on a clip |
 | [Film on your phone](film-on-your-phone.md) | Open the studio in your phone's browser over Tailscale and record takes with the phone's camera |
 | [A shoot block](shoot-block.md) | Film several videos in one sitting: one plan, one shot list ordered by setup, cue cards on your phone |
