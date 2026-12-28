@@ -60,6 +60,9 @@ export async function isKokoroModelCached({ model = DEFAULT_KOKORO_MODEL, dtype 
   } catch { return false; }
 }
 
+/** The model reads 510 sounds at a time and drops the rest without saying so; this much text stays well inside it. */
+export const KOKORO_WHOLE_CHARS = 320;
+
 export function create(options = {}) {
   const model = options.model ?? DEFAULT_KOKORO_MODEL;
   const dtype = options.dtype ?? "fp32";
@@ -77,7 +80,7 @@ export function create(options = {}) {
 
   const provider = {
     name: "kokoro",
-    async synthesize({ text, voice = options.voice ?? DEFAULT_KOKORO_VOICE, speed = options.speed ?? DEFAULT_KOKORO_SPEED, outFile, signal } = {}) {
+    async synthesize({ text, voice = options.voice ?? DEFAULT_KOKORO_VOICE, speed = options.speed ?? DEFAULT_KOKORO_SPEED, whole = false, outFile, signal } = {}) {
       if (typeof text !== "string" || !text.trim()) throw new Error("Kokoro needs non-empty text");
       if (!outFile) throw new Error("Kokoro needs outFile");
       if (!(speed > 0)) throw new Error("Kokoro speed must be positive");
@@ -89,7 +92,7 @@ export function create(options = {}) {
       const words = [];
       let cursor = 0;
       let method = "phoneme-durations";
-      for await (const chunk of tts.stream(text, { voice, speed })) {
+      for await (const chunk of tts.stream(text, { voice, speed, ...(whole ? { whole } : {}) })) {
         throwIfAborted(signal);
         const tokens = tokenizeText(chunk.text);
         const chunkSeconds = chunk.samples.length / sampleRate;
@@ -286,12 +289,14 @@ export async function loadKokoroEngine({ model = DEFAULT_KOKORO_MODEL, dtype = "
   return {
     sampleRate: KOKORO_SAMPLE_RATE,
     phonemize,
-    async *stream(text, { voice, speed }) {
+    async *stream(text, { voice, speed, whole = false }) {
       // kokoro-js 1.2.1 never closes the splitter it makes for a string input,
       // so its stream waits forever after the last sentence; close our own.
       const splitter = new kokoro.TextSplitterStream();
-      splitter.push(text);
-      splitter.close();
+      // whole: all of it in one breath of the model, not a sentence at a time. Kokoro picks its manner by how
+      // much it is given, so a short sentence alone comes out flat. The caller keeps it under KOKORO_WHOLE_CHARS.
+      if (whole) splitter[Symbol.asyncIterator] = async function* everything() { yield text; };
+      else { splitter.push(text); splitter.close(); }
       for await (const chunk of tts.stream(splitter, { voice, speed })) {
         const samples = chunk.audio.audio;
         const sampleRate = chunk.audio.sampling_rate;
