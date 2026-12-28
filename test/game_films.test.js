@@ -151,6 +151,8 @@ test("the example's shots fit its script and make a storyboard LaunchClip accept
   assert.equal(narration.words.length, narration.text.split(" ").length);
   assert.deepEqual(validateStory(story, { words: narration.words }).errors, []);
   assert.deepEqual(story.scenes.find((scene) => scene.id === "eyes").sound, { music: "out" });
+  const opened = story.scenes.find((scene) => scene.id === "eyes").hits;
+  assert.ok(opened.some((hit) => hit.cue === "pop") && opened.some((hit) => hit.event === "pose" && hit.cue === "none"), "a silent cue is planned too");
   const lines = gameDirection(solved, script).sections.flatMap((section) => section.lines);
   assert.equal(lines[0].words[0], 0);
   assert.equal(lines.at(-1).words[1], narration.words.length - 1);

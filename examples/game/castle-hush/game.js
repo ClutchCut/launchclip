@@ -59,7 +59,7 @@ function face({ size = 1, iris = "#2b2140", skin = "#f2b98f", brow = "#5a3524", 
     const socket = new THREE.Group(); socket.position.set(side * 0.2 * size, 0.06 * size, 0); socket.scale.set(1, 1.18, 0.66);
     const lid = mesh(new THREE.SphereGeometry(0.182 * size, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), toon(skin));
     const lash = mesh(new THREE.TorusGeometry(0.184 * size, 0.017 * size, 8, 48), toon("#3b2430")); lash.rotation.x = Math.PI / 2;
-    lid.add(lash); socket.add(lid);
+    lid.add(lash); lid.userData.lash = lash; socket.add(lid);
     const line = mesh(pill(0.03 * size, 0.2 * size), toon(brow), [side * 0.2 * size, 0.32 * size, 0.06 * size]);
     g.add(white, pupil, shine, socket, line);
     return { side, white, pupil, shine, lid, line };
@@ -80,7 +80,9 @@ function face({ size = 1, iris = "#2b2140", skin = "#f2b98f", brow = "#5a3524", 
     if (u.blink < 0) u.blink = 2.2 + Math.random() * 2;
     for (const eye of eyes) {
       eye.lid.rotation.x = Math.max(-1.25, -1.2 + (1 - shut) * 2.35);
-      eye.shine.visible = shut > 0.25;
+      eye.shine.visible = shut > 0.25; eye.pupil.visible = shut > 0.12;
+      // Wide open, the lash line would frown.
+      eye.lid.userData.lash.visible = shut < 0.92;
       const wide = 1 + Math.max(0, u.now.open - 1) * 0.6;
       eye.white.scale.set(wide, 1.18 * wide, 0.55);
       eye.pupil.position.x = eye.side * 0.2 * size + u.now.x * 0.07 * size; eye.pupil.position.y = (0.06 + u.now.y * 0.07) * size;
@@ -169,11 +171,11 @@ for (const who of [people.clank, people.wick]) who.pots = who.arms.map((arm, i) 
   pot.position.set(0, y, 0); pot.scale.setScalar(small); pot.visible = false; arm.add(pot); return pot;
 });
 const candle = new THREE.PointLight("#ffb45e", 3.5, 8, 1.6); candle.position.set(0.15, 0.95, 0.6);
-const stick = group(mesh(tube(0.05, 0.05, 0.22), toon("#fff4d6"), [0, 0.08, 0]), mesh(tube(0.16, 0.16, 0.03), tin("#d8b25a"), [0, -0.04, 0]), mesh(ball(0.055), new THREE.MeshBasicMaterial({ color: "#ffd27a" }), [0, 0.25, 0], [1, 1.7, 1]));
+const stick = group(mesh(tube(0.05, 0.05, 0.22), toon("#fff4d6"), [0, 0.08, 0]), mesh(tube(0.16, 0.16, 0.03), tin("#d8b25a"), [0, -0.04, 0]), mesh(ball(0.055), new THREE.MeshBasicMaterial({ color: "#ffe9a8", toneMapped: false }), [0, 0.25, 0], [1, 1.7, 1]));
 stick.position.set(0, -0.42, 0.1); people.wick.arms[1].add(stick); people.wick.g.add(candle);
 scene.add(new THREE.HemisphereLight("#8ea2ff", "#59325e", 1.5));
 const moonlight = new THREE.DirectionalLight("#b9c8ff", 2.6); moonlight.position.set(5, 9, 5); moonlight.castShadow = true;
-moonlight.shadow.mapSize.set(1536, 1536); Object.assign(moonlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); moonlight.shadow.bias = -0.0006;
+moonlight.shadow.mapSize.set(1536, 1536); Object.assign(moonlight.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); moonlight.shadow.bias = -0.0006; moonlight.shadow.normalBias = 0.04;
 const warm = new THREE.DirectionalLight("#ffb27a", 1.3); warm.position.set(-6, 4, 6);
 scene.add(moonlight, warm);
 
