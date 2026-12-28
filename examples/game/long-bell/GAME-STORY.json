@@ -38,6 +38,7 @@
     { "id": "the-basket", "kind": "story", "tone": "warm", "leads": ["corin", "wren"], "idea": "Years before, a young Corin rings for an empty rowing boat, and each time it drifts wrong he rings again, until he finds the baby asleep in it." },
     { "id": "deaf-harbour", "kind": "cutscene", "tone": "tense", "leads": ["wren"], "idea": "Fog swallows the sound, so Wren runs down the stairs with burning coals, and every step puts out another, until one spark is all the fishermen can steer by." },
     { "id": "empty-net", "kind": "dialogue", "tone": "warm", "leads": ["corin", "wren"], "idea": "A captain he saved brings fish to say sorry, and Corin keeps asking about her children instead, until she notices his hands." },
+    { "id": "cold-coals", "kind": "dialogue", "tone": "tense", "leads": ["wren"], "idea": "The fire is dying while Corin sleeps on the rope, so Wren begs the player for driftwood, and each answer they give makes her count again, until she admits what the fire is for." },
     { "id": "ring-it", "kind": "ad", "tone": "dramatic", "leads": ["corin"], "idea": "A finger on the space key, a storm, six ships and four rings left: which two do you leave out there?" },
     { "id": "thief", "kind": "short", "tone": "tense", "leads": ["wren"], "idea": "Wren steals the clapper so nobody can pay any more, and hides it somewhere worse each time he looks, until the sea itself starts knocking." }
   ],

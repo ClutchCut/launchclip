@@ -1,0 +1,105 @@
+{
+  "schema_version": "launchclip.make-script.v2",
+  "medium": "game",
+  "kind": "dialogue",
+  "film": "cold-coals",
+  "tone": "tense",
+  "title": "Cold Coals",
+  "characters": [
+    {
+      "id": "wren"
+    }
+  ],
+  "leads_to": {
+    "line": "l6",
+    "do": "bring three pieces of driftwood up the tower before the fire goes out"
+  },
+  "beats": [
+    {
+      "beat": "setup",
+      "lines": [
+        {
+          "id": "a1",
+          "speaker": null,
+          "action": "Wren grabs your sleeve and pulls you away from the rope. Corin is asleep against it.",
+          "seconds": 1.5
+        },
+        {
+          "id": "l1",
+          "speaker": "wren",
+          "text": "Quietly. He's only just gone off.",
+          "playing": "a whisper"
+        },
+        {
+          "id": "l2",
+          "speaker": "wren",
+          "text": "How fast can you run?",
+          "choices": [
+            {
+              "text": "Fast. Why?",
+              "to": "l3"
+            },
+            {
+              "text": "Isn't that his job?",
+              "to": "l4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "beat": "problem",
+      "lines": [
+        {
+          "id": "l3",
+          "speaker": "wren",
+          "text": "The fire goes out in nine minutes. Eight.",
+          "playing": "counting",
+          "choices": [
+            {
+              "text": "I'll go.",
+              "to": "l6"
+            },
+            {
+              "text": "What happens if it does?",
+              "to": "l5"
+            }
+          ]
+        },
+        {
+          "id": "l4",
+          "speaker": "wren",
+          "text": "He did three boats tonight. Look at him.",
+          "playing": "sharp",
+          "choices": [
+            {
+              "text": "I'll go.",
+              "to": "l6"
+            },
+            {
+              "text": "What do you need?",
+              "to": "l5"
+            }
+          ]
+        },
+        {
+          "id": "l5",
+          "speaker": "wren",
+          "text": "He wakes up cold. And he rings it to keep warm.",
+          "playing": "it comes out all at once"
+        }
+      ]
+    },
+    {
+      "beat": "resolution",
+      "lines": [
+        {
+          "id": "l6",
+          "speaker": "wren",
+          "text": "Three bits of driftwood. Don't let him hear the stairs.",
+          "playing": "already pushing you out"
+        }
+      ]
+    }
+  ]
+}

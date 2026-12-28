@@ -77,6 +77,24 @@ that is nearly sad.
 Run `game story`. Then **show the person the page and stop**. It is a minute's
 reading, and every film after it costs hours if it is wrong.
 
+Each kind has its own job ([game-films.md](game-films.md) has the recipe they
+share):
+
+- **cutscene** (4 to 60 s): begin where play stopped, change one thing, and end
+  on what the player does next. If it could be cut and nobody would miss
+  anything, cut it. Set `kind: "cutscene"` and `leads_to`.
+- **dialogue**: the player is in the scene, so let them answer. Two to four
+  `choices`, in the player's own voice, and each one shows us something else
+  about whoever is talking; the mission is the same at the end. No line only
+  gives an order. No filming: `game voice`, then `game pack`.
+- **ad** (6 to 60 s): one promise, the one thing you do in this game that you
+  cannot do in another. Real play in the first six seconds, the trouble instead
+  of a list of features, the name last. Never show what the game cannot do.
+- **story**: four to eight scenes, each a film that builds by itself, each
+  starting from the mess the last one left. Write one line a scene first, and
+  read only those lines: if two can change places, it is a list. Put a quiet
+  one before the worst one. Then `game join`.
+
 ## 7. Keep it true
 
 After a film, add what it showed to `settled` ("Wren has a white streak"), and

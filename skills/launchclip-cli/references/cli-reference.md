@@ -1634,6 +1634,18 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip game cut <project>                      # storyboard.json, the voices and the word times from the filmed shots, for finish
   ```
 
+- `game pack`: Write what the game itself can load into <project>/pack, or --to a folder in the game: <film>.json (every line with its text, sound file, length, word times and how open the mouth is 30 times a second, the player's choices, the silent actions, and what the player does next) and an mp3 a line. When the film is finished it is copied too, with its words as a .vtt file; a cutscene is cut without captions in the picture, so the game can show or translate them.
+
+  ```text
+  launchclip game pack <project> [--to <folder>]     # what the game itself can load: each line as text and a sound file, mouth shapes, choices, and the film with subtitles
+  ```
+
+- `game join`: Join finished films, in the order given, into <project>/renders/story.mp4, with story-chapters.txt for the description. --films are folders, from <project>. They must have the same size and frame rate.
+
+  ```text
+  launchclip game join <project> --films <film>,<film>[,<film>...] # finished scenes, in order, as one longer story with chapters
+  ```
+
 - `generate brief`: Print the generation brief for every footage shot request ({kind: "shot"}) in a project's storyboard, without calling any provider, so it can be pasted into any image or video tool by hand. Each brief has the keyframe (image) prompt and negative, the motion (video) prompt with its length padded at each end, and a hash; a still or an image request stops at the keyframe. A request that names a real product, person, place or event is refused, with the reason. --shot <id> prints one (a request id or its scene id); --json prints {request, brief, reason} for each, plus accepted ({image, video} files) for steps already made for the current brief, which a re-run reuses instead of paying again.
 
   ```text

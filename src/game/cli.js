@@ -1,4 +1,4 @@
-// `launchclip game look | story | script | voice | film | cut <project>`: a film made
+// `launchclip game look | story | script | voice | film | cut | pack | join <project>`: a film made
 // in somebody's own browser game (docs/guide/game-films.md). The project holds
 //
 //   GAME.json        how to open the game, and its stage file
@@ -15,13 +15,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_BRAND } from "@launchclip/core/default-brand.mjs";
 import { cutGame } from "./cut.js";
+import { joinFilms, packGame } from "./pack.js";
 import { SHOTS_FILE, shotProblems, timeline } from "./shots.js";
 import { GAME_FILE } from "./stage.js";
 import { STORY_FILE, castFromStory, scriptAgainstStory, storyBrand, storyPage, storyProblems } from "./story.js";
 import { checkGameScript } from "./script.js";
 import { TAKES_FILE, mouthCurve, voiceLines } from "./voice.js";
 
-export const GAME_ACTIONS = Object.freeze(["look", "story", "script", "voice", "film", "cut"]);
+export const GAME_ACTIONS = Object.freeze(["look", "story", "script", "voice", "film", "cut", "pack", "join"]);
 const LOOK_FILE = "qa/game/LOOK.json";
 export const TIMELINE_FILE = "qa/game/TIMELINE.json";
 const FILM_FILE = "qa/game/FILM.json";
@@ -98,6 +99,19 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     const takes = await voiceLines(project, script, { provider: flags.voice ?? "kokoro", log, ...(adapters.voiceProvider ? { voiceProvider: adapters.voiceProvider } : {}) });
     await writeJson(project, TAKES_FILE, takes);
     return { stage: "game-voice", status: "ready", takes: Object.entries(takes).map(([id, { seconds, speaker, source, file }]) => ({ id, speaker, seconds, source, file })), seconds: Math.round(Object.values(takes).reduce((sum, take) => sum + take.seconds, 0) * 100) / 100 };
+  }
+
+  if (action === "pack") {
+    const script = castFromStory(await readJson(project, "SCRIPT.json"), (await readStory(project))?.story);
+    const out = path.resolve(typeof flags.to === "string" ? flags.to : path.join(project, "pack"));
+    const { file, pack } = await packGame(project, { script, takes: await readJson(project, TAKES_FILE, `voice the lines first: launchclip game voice ${project}`), narration: await optional(project, "NARRATION.json"), out });
+    return { stage: "game-pack", status: "ready", file, kind: pack.kind, lines: pack.lines.filter((line) => line.sound).length, video: pack.video ?? null, captions: pack.captions ?? null };
+  }
+  if (action === "join") {
+    const dirs = typeof flags.films === "string" ? flags.films.split(",").map((dir) => dir.trim()).filter(Boolean) : [];
+    const films = [];
+    for (const dir of dirs) { const at = path.resolve(project, dir); films.push({ dir: at, title: (await readJson(at, "SCRIPT.json")).title }); }
+    return { stage: "game-join", status: "ready", ...await joinFilms(project, films) };
   }
 
   const { script, doc, takes, solved } = await planned(project);

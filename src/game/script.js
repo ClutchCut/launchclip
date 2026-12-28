@@ -3,6 +3,7 @@
 // with three things more:
 //
 //   medium: "game"
+//   kind:   "short" (when missing) | "story" | "cutscene" | "dialogue" | "ad", each with its own rules (kinds.js)
 //   tone:   "funny" | "dramatic" | "warm" | "tense" | "wonder"
 //   build:  {promise, rule, steps: [line ids], turn, payoff, plants: [{id, returns}], again?}
 //     promise the early line that says what must not happen ("don't wake her"), so everybody waits for it to
@@ -21,6 +22,7 @@
 // decides that a script is funny or moving; a reader does that
 // (references/game-films.md).
 import { validateScreenplay, screenplayTiming } from "@launchclip/core/screenplay.mjs";
+import { GAME_KINDS, KIND_RULES, kindProblems } from "./kinds.js";
 
 export const GAME_TONES = Object.freeze(["funny", "dramatic", "warm", "tense", "wonder"]);
 export const LINE_WORDS = 12;
@@ -62,6 +64,8 @@ export function checkGameScript(script, { duration = null } = {}) {
 
   if (script.medium !== "game") add(errors, "medium", 'medium must be "game".', "Set it, so later steps know this script is filmed and not drawn.");
   if (!GAME_TONES.includes(script.tone)) add(errors, "tone", `tone must be one of ${GAME_TONES.join(", ")}.`, "Name the one feeling the film is for.");
+  if (script.kind !== undefined && !GAME_KINDS.includes(script.kind)) add(errors, "kind", `kind must be one of ${GAME_KINDS.join(", ")}.`, "Leave it out for a short.");
+  const rules = KIND_RULES[script.kind] ?? KIND_RULES.short;
   const timing = screenplayTiming(script);
   const lines = script.beats.flatMap((beat) => beat.lines);
   const at = new Map(timing.lines.map((line) => [line.id, line]));
@@ -73,17 +77,17 @@ export function checkGameScript(script, { duration = null } = {}) {
 
   // The first seconds: something happens, and it makes sense with no sound.
   const first = lines.find(silent);
-  if (!first || at.get(first.id).start > FIRST_PICTURE_SECONDS) add(errors, "visual-hook", `Nothing is shown to happen in the first ${FIRST_PICTURE_SECONDS} seconds.`, "Open on an action (a silent line): the odd thing itself, already under way, big in the frame. The words come on top of it.");
+  if (rules.hook && (!first || at.get(first.id).start > FIRST_PICTURE_SECONDS)) add(errors, "visual-hook", `Nothing is shown to happen in the first ${FIRST_PICTURE_SECONDS} seconds.`, "Open on an action (a silent line): the odd thing itself, already under way, big in the frame. The words come on top of it.");
 
   // Talk against action.
   const total = timing.seconds || 1;
   const talk = timing.spoken_seconds / total;
-  const limit = TALK_SHARE[script.tone] ?? 0.65;
+  const limit = rules.talk ?? TALK_SHARE[script.tone] ?? 0.65;
   if (talk > limit) add(errors, "too-much-talk", `People talk for ${Math.round(talk * 100)}% of it; a ${script.tone ?? "game"} film holds at most ${Math.round(limit * 100)}%.`, "Turn a line into something we see, or give the actions the seconds they really need.");
   let run = [];
   for (const line of [...lines, null]) {
     if (line && !silent(line)) { run.push(line.id); continue; }
-    if (run.length > TALK_RUN) add(warnings, "talk-run", `${run.length} lines in a row (${run[0]} to ${run.at(-1)}) with nothing to look at.`, "Put an action or a reaction between them.", run[0]);
+    if (run.length > TALK_RUN && rules.hook) add(warnings, "talk-run", `${run.length} lines in a row (${run[0]} to ${run.at(-1)}) with nothing to look at.`, "Put an action or a reaction between them.", run[0]);
     run = [];
   }
   // An action hidden in an acting note takes screen time nobody has counted.
@@ -91,7 +95,11 @@ export function checkGameScript(script, { duration = null } = {}) {
 
   // The build: one cause, three or more steps, a break, a payoff, something planted.
   const build = script.build;
-  if (!isObject(build)) add(errors, "build", "The script does not say what it builds.", "Add build: {rule, steps, turn, payoff, plants}. If you cannot name one rule and three steps, it is a string of moments and not a story yet.");
+  const own = kindProblems(script, { at, total });
+  errors.push(...own.errors);
+  warnings.push(...own.warnings);
+  if (!rules.build && build === undefined) { /* a cutscene, a talk or an ad may build, but need not */ }
+  else if (!isObject(build)) add(errors, "build", "The script does not say what it builds.", "Add build: {rule, steps, turn, payoff, plants}. If you cannot name one rule and three steps, it is a string of moments and not a story yet.");
   else {
     const known = (id, field) => { if (index.has(id)) return true; add(errors, "build", `build.${field} names "${id}", which is not a line.`, "Use the script's own line ids."); return false; };
     if (!text(build.rule)) add(errors, "build", "build.rule is empty.", "Say in one sentence the one cause that keeps making things happen.");
