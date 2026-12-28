@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Castle Hush</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1030; font-family: system-ui, sans-serif; color: #fff6dc; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 16px 16px auto; display: flex; gap: 12px; align-items: center; }
+  #noise { flex: 1; height: 14px; border-radius: 7px; background: #ffffff22; overflow: hidden; }
+  #noise i { display: block; height: 100%; width: 0; background: #ffb84d; }
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<div id="hud"><b>Castle Hush</b><div id="noise"><i></i></div><span>Arrow keys. Reach the bed without waking her.</span></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

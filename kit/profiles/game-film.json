@@ -1,0 +1,91 @@
+{
+  "schema": "launchclip.cadence-profile.v1",
+  "id": "game-film",
+  "title": "Film acted in a game",
+  "description": "A short or a scene acted by a game's own characters and filmed in the game (launchclip game), 15 s to 3 minutes, any shape.",
+  "format": "characters",
+  "match": {
+    "lanes": [
+      "game-film"
+    ],
+    "aspects": [
+      "9:16",
+      "16:9",
+      "1:1"
+    ]
+  },
+  "duration_seconds": [
+    10,
+    180
+  ],
+  "references": 0,
+  "provenance": {
+    "kind": "seed",
+    "note": "Seed ranges: the Story with characters bands, changed where acted film differs. Picked by name only (the direction map launchclip game cut writes names it); its lane is no story lane, so it never replaces another profile. first_visual_seconds p90 3: the hook is something seen to happen, and the first word may come after it. longest_undressed_seconds and coverage are met by the picture itself, which is footage throughout. max_event_gap_seconds p90 5: a held look is part of the acting, and past about five seconds it needs a cut or an action. still_share p90 0.12 and longest_still_seconds p90 2.5: the silence before a payoff is nearly still on purpose. Checked against one film (examples/game/castle-hush), not measured from references.",
+    "sources": []
+  },
+  "measures": {
+    "visual_changes_per_min": {
+      "p10": 12,
+      "p50": 26,
+      "p90": 60
+    },
+    "coverage": {
+      "p10": 0.9,
+      "p50": 1,
+      "p90": 1
+    },
+    "longest_undressed_seconds": {
+      "p50": 0,
+      "p90": 1
+    },
+    "first_visual_seconds": {
+      "p50": 0,
+      "p90": 3
+    },
+    "line_seconds": {
+      "p10": 0.8,
+      "p50": 2.2,
+      "p90": 5
+    },
+    "caption_words_on_screen": {
+      "p50": 3,
+      "p90": 6
+    },
+    "flow_velocity_p90": {
+      "p10": 2
+    },
+    "hold_ratio": {
+      "p90": 0.8
+    },
+    "motion_bursts_per_min": {
+      "p10": 20
+    },
+    "change_energy_p50": {
+      "p10": 0.35
+    },
+    "first_motion_seconds": {
+      "p90": 0.35
+    },
+    "hook_events": {
+      "p10": 3
+    },
+    "hook_rate_ratio": {
+      "p10": 1.2
+    },
+    "max_event_gap_seconds": {
+      "p90": 5
+    },
+    "shot_seconds": {
+      "p10": 1,
+      "p50": 2.6,
+      "p90": 6
+    },
+    "still_share": {
+      "p90": 0.12
+    },
+    "longest_still_seconds": {
+      "p90": 2.5
+    }
+  }
+}

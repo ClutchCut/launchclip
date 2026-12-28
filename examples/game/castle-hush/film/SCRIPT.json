@@ -1,0 +1,194 @@
+{
+  "schema_version": "launchclip.make-script.v2",
+  "medium": "game",
+  "tone": "funny",
+  "title": "Shh",
+  "logline": "A squeaky tin knight takes off one noisy thing after another so the queen can sleep, and it turns out the noise was why she could.",
+  "premise": {
+    "want": "to get past the queen's bed without waking her",
+    "obstacle": "everything he wears is loud",
+    "change": "the quiet is what wakes her"
+  },
+  "characters": [
+    {
+      "id": "clank",
+      "voice": "bm_fable",
+      "role": "lead",
+      "want": "to be good at being quiet",
+      "speech": "short, sure of himself, always wrong"
+    },
+    {
+      "id": "wick",
+      "voice": "bf_lily",
+      "role": "foil",
+      "want": "one night with nobody shouting",
+      "speech": "whispered shouting"
+    },
+    {
+      "id": "queen",
+      "voice": "bf_isabella",
+      "role": "payoff",
+      "want": "sleep",
+      "speech": "grand, two sizes too loud"
+    }
+  ],
+  "build": {
+    "rule": "Every time Clank tries to be quieter, something louder falls off him.",
+    "steps": [
+      "a2",
+      "a4",
+      "a5"
+    ],
+    "turn": "a7",
+    "payoff": "l8",
+    "plants": [
+      {
+        "id": "l1",
+        "returns": "l8"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "beat": "setup",
+      "lines": [
+        {
+          "id": "a1",
+          "speaker": null,
+          "action": "A big tin boot comes down next to the sleeping queen. SQUEEEAK. Clank freezes on one leg, eyes shut tight.",
+          "seconds": 2.4
+        },
+        {
+          "id": "l1",
+          "speaker": "wick",
+          "text": "Shh! She's finally asleep!",
+          "playing": "a furious whisper"
+        },
+        {
+          "id": "l2",
+          "speaker": "clank",
+          "text": "I'm not making a sound.",
+          "playing": "very sure"
+        }
+      ]
+    },
+    {
+      "beat": "problem",
+      "lines": [
+        {
+          "id": "a2",
+          "speaker": null,
+          "action": "A shoulder plate drops off Clank. CLANG. It rolls away across the floor.",
+          "seconds": 1.8
+        },
+        {
+          "id": "a3",
+          "speaker": null,
+          "action": "Wick looks at the plate. Then at Clank.",
+          "seconds": 1.2,
+          "reaction": "wick"
+        },
+        {
+          "id": "l3",
+          "speaker": "clank",
+          "text": "That was the cat."
+        },
+        {
+          "id": "l4",
+          "speaker": "wick",
+          "text": "We haven't got a cat.",
+          "playing": "flat"
+        }
+      ]
+    },
+    {
+      "beat": "attempt",
+      "lines": [
+        {
+          "id": "a4",
+          "speaker": null,
+          "action": "The other plate slips and Clank catches it, so proud. His whole breastplate falls off. BONG.",
+          "seconds": 2.4
+        },
+        {
+          "id": "l5",
+          "speaker": "wick",
+          "text": "Take it off! All of it!",
+          "playing": "a scream, whispered"
+        },
+        {
+          "id": "a5",
+          "speaker": null,
+          "action": "In spotty pyjamas, Clank tiptoes past the bed with all his armour in a tower taller than he is. It leans. The lot comes down.",
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "beat": "turn",
+      "lines": [
+        {
+          "id": "a6",
+          "speaker": null,
+          "action": "Clank and Wick turn to the bed. The queen snores.",
+          "seconds": 1.8,
+          "reaction": "clank"
+        },
+        {
+          "id": "l6",
+          "speaker": "clank",
+          "text": "She's still asleep.",
+          "playing": "a tiny whisper"
+        },
+        {
+          "id": "l7",
+          "speaker": "wick",
+          "text": "Nobody move."
+        },
+        {
+          "id": "a7",
+          "speaker": null,
+          "action": "Not one sound. A long wait on the queen's face. Her eyes snap open.",
+          "seconds": 2.6
+        }
+      ]
+    },
+    {
+      "beat": "resolution",
+      "lines": [
+        {
+          "id": "l8",
+          "speaker": "queen",
+          "text": "Who stopped the noise?",
+          "playing": "wide awake and cross"
+        },
+        {
+          "id": "a8",
+          "speaker": null,
+          "action": "Clank and Wick slowly look at each other.",
+          "seconds": 1.4,
+          "reaction": "wick"
+        },
+        {
+          "id": "l9",
+          "speaker": "queen",
+          "text": "I can't sleep when it's quiet."
+        },
+        {
+          "id": "a9",
+          "speaker": null,
+          "action": "Clank and Wick bang and jump as hard as they can. The queen sleeps like a baby, smiling.",
+          "seconds": 3,
+          "reaction": "queen"
+        },
+        {
+          "id": "l10",
+          "speaker": "queen",
+          "text": "Louder.",
+          "playing": "asleep, happy"
+        }
+      ]
+    }
+  ],
+  "narration": "Shh! She's finally asleep! I'm not making a sound. That was the cat. We haven't got a cat. Take it off! All of it! She's still asleep. Nobody move. Who stopped the noise? I can't sleep when it's quiet. Louder."
+}
