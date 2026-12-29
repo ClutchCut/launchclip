@@ -23,11 +23,12 @@
 //   castFromStory(script, story)         → the script with each character's voice and manner filled in
 //   storyPage(story)                     → the whole of it as one page of plain text
 import { engineFindings } from "@launchclip/core/bible.mjs";
+import { GAME_KINDS } from "./kinds.js";
 import { GAME_TONES } from "./script.js";
 
 export const STORY_SCHEMA = "launchclip.game-story.v1";
 export const STORY_FILE = "GAME-STORY.json";
-export const FILM_KINDS = Object.freeze(["short", "cutscene", "dialogue", "ad", "story"]);
+export const FILM_KINDS = GAME_KINDS;
 
 const ID = /^[a-z][a-z0-9-]{0,23}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -101,6 +102,8 @@ export function scriptAgainstStory(script, story) {
     for (const phrase of list(lead?.never_says)) if (text(phrase) && says(line.text, phrase)) errors.push({ id: "out-of-character", line: line.id, message: `${line.speaker} says "${phrase}" in ${line.id}, and never would.`, fix: `Say it their way: ${lead.speech}.` });
   }
   if (script.film !== undefined && !list(story.films).some((film) => film?.id === script.film)) errors.push({ id: "film-unknown", message: `The script is for the film "${script.film}", which ${STORY_FILE} does not list.`, fix: `Use one of ${list(story.films).map((film) => film.id).join(", ")}, or add it.` });
+  const film = list(story.films).find((entry) => entry?.id === script.film);
+  if (film && film.kind !== (script.kind ?? "short")) errors.push({ id: "film-kind", message: `The story calls "${film.id}" a ${film.kind}; the script says ${script.kind ?? "short"}.`, fix: `Set kind to "${film.kind}", or change the story.` });
   return { errors, warnings };
 }
 

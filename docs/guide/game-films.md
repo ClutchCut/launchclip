@@ -201,6 +201,52 @@ After that, voices and colours come from it, and a line somebody would never
 say is stopped before it is voiced. The example has one:
 [`GAME-STORY.json`](../../examples/game/last-stop/GAME-STORY.json).
 
+## Cutscenes, talk in the game, an ad, a longer story
+
+`SCRIPT.json` says what it is with `kind`. A short needs none.
+
+| `kind` | What it is | What it must do |
+|---|---|---|
+| `short` | a whole small story | somebody wants something and somebody does something |
+| `cutscene` | between two bits of play | end on what the player does next: `"leads_to": {"line": "l4", "do": "find the key"}` |
+| `dialogue` | somebody talks to the player; no filming | the same, and lines may have `choices` |
+| `ad` | for somebody who has never heard of it | show real play early (`"play": ["a2"]`) and end on the name (`"name": "a9"`) |
+| `story` | one scene of a longer film | the same as a short |
+
+**Into your game.** `launchclip game pack my-film --to ../my-game/scenes` writes
+one JSON file, an mp3 a line, and the film with its subtitles if there is one. A
+cutscene has no captions in the picture, so your game can show or translate them.
+This is all the code a talk needs:
+
+```js
+const talk = await (await fetch("scenes/ticket.json")).json();
+let at = talk.lines[0];
+while (at) {
+  if (at.action) await wait(at.seconds);           // or play your own animation
+  else {
+    showLine(at.speaker, at.text);
+    const sound = new Audio(`scenes/${at.sound}`);
+    sound.ontimeupdate = () => openMouth(at.speaker, at.mouth[Math.floor(sound.currentTime * talk.mouth_fps)] ?? 0);
+    await new Promise((done) => { sound.onended = done; sound.play(); });
+  }
+  const answer = at.choices && await askPlayer(at.choices); // your buttons; gives back the one they pressed
+  at = answer ? talk.lines.find((line) => line.id === answer.to) : talk.lines[talk.lines.indexOf(at) + 1];
+}
+startMission(talk.leads_to.do);
+```
+
+A line without choices goes on to the next one in the list.
+[`examples/game/last-stop/ticket`](../../examples/game/last-stop/ticket)
+is one.
+
+**A longer story.** Make each scene as a film of its own, then:
+
+```bash
+launchclip game join my-story --films ../scene-1,../scene-2,../scene-3
+```
+
+It writes `renders/story.mp4` and the chapter times for its description.
+
 ## How to make one worth watching
 
 The short version; the agent's full recipe is the skill's

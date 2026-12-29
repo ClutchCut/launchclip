@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Cutscenes, dialogue, ads and longer stories from a game
+
+- `SCRIPT.json` takes `kind`: `short`, `cutscene`, `dialogue`, `ad` or `story`,
+  each checked for what it has to do: a cutscene and a talk end on what the
+  player does next, an ad shows real play early and ends on the name.
+- New `launchclip game pack <project> [--to <folder>]`: what the game itself can
+  load. Each line as text and an mp3, with word times and mouth shapes, the
+  player's choices, and the finished film with subtitles.
+- New `launchclip game join <project> --films a,b,c`: finished scenes as one
+  longer story, with chapters.
+
 ### One story for every film in a game
 
 - New `launchclip game story <project>` and `GAME-STORY.json`: the world, the

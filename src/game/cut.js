@@ -37,7 +37,8 @@ export function gameStory(doc, solved, script, { brand = null } = {}) {
     motion: { feel: "kinetic" },
     audio: { ...(spoken ? { voice: "assets/voice.wav", words: "NARRATION.json" } : {}), ...(doc.music !== undefined ? { music: doc.music } : {}), ...(doc.sound ? { sound: doc.sound } : {}), sfx: "auto" },
     base: null,
-    overlays: [spoken ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third", size: PHONE_CAPTIONS } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
+    // A cutscene leaves its words to the game, which may show, hide or translate them (game pack writes them).
+    overlays: [spoken && !(script.kind === "cutscene" && doc.captions === undefined) ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third", size: PHONE_CAPTIONS } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
     scenes: solved.shots.map((shot) => {
       const hits = shot.cues.filter((cue) => cue.sound || cue.do).map((cue) => ({ at: round3(shot.start + Math.min(cue.t, shot.seconds - 0.06)), event: cue.sound ? "hit" : cue.do, cue: cue.sound ?? "none" }));
       return {
