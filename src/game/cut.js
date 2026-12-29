@@ -35,7 +35,7 @@ export function gameStory(doc, solved, script) {
       return {
         id: shot.id, module: "clip", start: shot.start, end: shot.end, energy: shot.energy ?? 1,
         // The game's camera already moves; the frame around it stays still.
-        params: { media: { src: `assets/game/${shot.id}.mp4` }, move: "none", enter: "cut" },
+        params: { media: { src: `assets/game/${shot.id}.mp4` }, move: "none", enter: "cut", ...(shot.title ? { callouts: [{ text: shot.title }], position: shot.lines.length ? "top" : "bottom" } : {}) },
         ...(shot.mix ? { sound: shot.mix } : {}),
         ...(hits.length ? { hits } : {})
       };

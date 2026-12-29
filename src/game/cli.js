@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cutGame } from "./cut.js";
-import { SHOTS_FILE, shotProblems, timeline } from "./shots.js";
+import { SHOTS_FILE, shotProblems, timeline, quietStretches } from "./shots.js";
 import { checkGameScript } from "./script.js";
 import { TAKES_FILE, mouthCurve, voiceLines } from "./voice.js";
 
@@ -86,5 +86,6 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     return { stage: "game-film", status: findings.length ? "look" : "ready", duration: solved.duration, filmed: filmed.shots.map(({ id, seconds, sheet, ms_per_frame }) => ({ id, seconds, sheet, ms_per_frame })), findings, page_errors: filmed.errors, next: `look at each sheet in ${path.join(target, "qa", "game")}, refilm what is wrong with --shot <id>, then: launchclip game cut ${target}` };
   }
   const { file, story } = await cutGame(project, { doc, solved, script, takes });
-  return { stage: "game-cut", status: "ready", storyboard: file, duration: solved.duration, scenes: story.scenes.length, next: `launchclip finish ${target}` };
+  const findings = quietStretches(solved);
+  return { stage: "game-cut", status: findings.length ? "look" : "ready", findings, storyboard: file, duration: solved.duration, scenes: story.scenes.length, next: `launchclip finish ${target}` };
 }

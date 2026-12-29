@@ -17,7 +17,7 @@ import { installFilmClock } from "../src/game/clock.js";
 import { gameDirection, gameNarration, gameStory, layVoices } from "../src/game/cut.js";
 import { bledFov, chains, framingFindings } from "../src/game/film.js";
 import { checkGameScript } from "../src/game/script.js";
-import { cameraAt, framing, shotProblems, timeline } from "../src/game/shots.js";
+import { cameraAt, framing, shotProblems, timeline, quietStretches } from "../src/game/shots.js";
 import { gameProblems, stageProblems } from "../src/game/stage.js";
 import { cutBetween, splitTake, togetherTakes, voiceLines } from "../src/game/voice.js";
 import { getVoiceProvider } from "../src/voice/index.js";
@@ -255,4 +255,16 @@ test("a tiny game is filmed, one frame a picture", { skip: mediaSkip(ffmpegMissi
   out = "";
   await runCli(["game", "cut", dir], io);
   assert.equal(JSON.parse(out).scenes, 1);
+});
+
+test("a shot can carry a title, and a long stretch with nothing to hear is named", () => {
+  const camera = [{ at: 0, position: [0, 1, 4], target: [0, 1, 0] }];
+  const shot = (id, extra) => ({ id, seconds: 3, scene: { place: "yard" }, camera, ...extra });
+  const doc = { schema: "launchclip.game-shots.v1", format: { width: 1080, height: 1920, fps: 30 }, shots: [shot("open", { title: "Every toll costs a year" }), shot("wait", { mix: { music: "out" } }), shot("still", { mix: { music: "out" }, cues: [{ at: 2.5, sound: "thud" }] })] };
+  assert.deepEqual(shotProblems(doc), []);
+  assert.match(shotProblems({ ...doc, shots: [shot("open", { title: "x".repeat(37) })] }).join(), /title must be words/);
+  const solved = timeline(doc, {});
+  assert.deepEqual(gameStory(doc, solved, { title: "Bell" }).scenes[0].params.callouts, [{ text: "Every toll costs a year" }]);
+  const [quiet, ...more] = quietStretches(solved);
+  assert.deepEqual([quiet.start, quiet.end, quiet.shots, more], [3, 8.5, ["wait", "still"], []]);
 });
