@@ -68,7 +68,8 @@ Write the story in four lines:
    slow.
 3. What somebody **does** about it, for somebody else, that costs them a
    little. Something done with the body, not said.
-4. What we see at the end that shows it worked, or didn't.
+4. What we see at the end that shows it worked, or didn't. The strongest is the
+   first picture again, with one thing changed.
 
 *A bus with no passengers meets a very slow tortoise who wants the number nine.
 The bus is a seven. It turns its own sign over.*
@@ -116,6 +117,8 @@ The shape is the animation route's, with `medium: "game"`, a `tone` and a
   tiny people under a busy sky.
 - **Somebody goes somewhere.** Two people sitting and talking for half a minute
   is dull whatever is behind them. They run, climb, carry, hand over, hide.
+- **One object carries the feeling**, and it changes: a candle that is lit, goes
+  out, and is lit again. Get close every time it changes.
 - **Few words**, about one a second or fewer, that a six-year-old says. Cut
   every line that says what the picture shows. The best line is five words or
   fewer and turns the whole story round.
@@ -196,6 +199,19 @@ for two people talking. Do not try to direct a joke with them.
   the second person their own shot from the other side, with their own light.
 - Everything has weight: a lean, a hang, then the fall, then dust, then the
   camera shakes.
+- The picture that explains the story has nothing else going on in it. If they
+  run from her, there is no explosion behind her: the bangs start afterwards.
+- People walk towards a camera that stands still. With a camera that travels
+  with them they march on the spot.
+- Sad, happy and frightened must be three different shapes, not the same face
+  with other eyebrows. Film the three side by side, small, before anything
+  else, and ask somebody which is which. If they hesitate, change the shape:
+  eyes that shut in arches for joy work on almost any head.
+- A choice takes three pictures: what they could have, what they would leave
+  behind, and them turning away from it.
+- A big gag takes five: it is coming, it arrives, nothing happens, it happens,
+  and somebody is polite about it. "Nothing happens" is where people laugh.
+- Never land a loud sound on a word. Wait for `line.done`.
 - Eyes move first, then the head, then the body, then the line. Pupils grow
   when somebody is happy.
 - The background never stops, and one thing in it keeps developing from shot
@@ -218,6 +234,8 @@ something, what confused them, and a score each from a parent and a child.
   a moment was too short, too small, or had something in front of it.
 - They tell it back and feel nothing: the act is not clear or costs nothing. Go
   back to step 2.
+- They ask why somebody did something: they missed the cause, so show it.
+  Often that is one more shot of a second and a half.
 - One shot is weak: change it, film only that one (`--shot <id> --rough`).
 
 Show them a film the person already likes beside it, not saying which is which,
@@ -234,6 +252,13 @@ only okay. When the person can watch the rough, their word outranks all of it.
 `game film`, then open every sheet again: things that flicker, faces cut off,
 two solid things in one place. Then `game cut` and `launchclip finish`. Fix what
 a gate names in the shots, never in the gate.
+
+Say in `GAME-SHOTS.json` what it sounds like. If there is chaos behind them we
+have to hear it, or it is wallpaper:
+
+```json
+"sound": {"ambience": "far-battle", "music": {"genre": "acoustic-pluck"}, "sfx_density": 1}
+```
 
 Music runs under everything and stops only for the biggest moment. Outdoor air
 never stops. Over 4 seconds of nothing at all sounds broken, and `game cut`
