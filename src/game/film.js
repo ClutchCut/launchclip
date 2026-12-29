@@ -7,7 +7,7 @@
 // frame, so the film is smooth however slowly the machine draws it.
 import { spawn, execFile } from "node:child_process";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -60,16 +60,19 @@ export async function serveGame({ dir, page = "index.html", mounts = {} }, proje
   return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }) };
 }
 
-/** A browser with the game's address, for as many pages as are wanted. → {newPage(size), close} */
+/** The game's address, for as many pages as are wanted. Each page gets a browser of its own: the pages of one browser are
+ *  all drawn by one process, so without a graphics card more workers would not go faster. → {newPage(size), close} */
 export async function openGame(project, { env = process.env, available = null } = {}) {
   const game = await readGame(project);
   const recorder = available ?? await recorderAvailability({ env });
   if (!recorder.ok) throw new Error(`cannot film: ${recorder.reasons.join("; ")}`);
   const served = game.serve ? await serveGame(game.serve, project) : null;
   const args = ["--hide-scrollbars", "--mute-audio", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--force-color-profile=srgb", "--no-first-run", ...(process.platform === "darwin" ? ["--use-angle=metal"] : [])];
-  const browser = await recorder.chromium.launch({ executablePath: recorder.executablePath, args });
-  const close = async () => { await browser.close(); await served?.close(); };
+  const browsers = new Set();
+  const close = async () => { await Promise.all([...browsers].map((browser) => browser.close())); await served?.close(); };
   const newPage = async ({ width, height }) => {
+    const browser = await recorder.chromium.launch({ executablePath: recorder.executablePath, args });
+    browsers.add(browser);
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(0);
     const errors = [];
@@ -97,7 +100,7 @@ export async function openGame(project, { env = process.env, available = null } 
     if (!ready) throw new Error(`the stage's ready() never said yes in ${READY_SECONDS} seconds`);
     const cdp = await page.context().newCDPSession(page);
     const shoot = async () => Buffer.from((await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 95, optimizeForSpeed: true })).data, "base64");
-    return { page, errors, stage: found, shoot };
+    return { page, errors, stage: found, shoot, close: async () => { browsers.delete(browser); await browser.close(); } };
   };
   return { game, newPage, close };
 }
@@ -225,6 +228,12 @@ export function framingFindings(shot, samples, { portrait = true } = {}) {
   return findings;
 }
 
+/** True when no frame has anything in it. frames: 16 × 16 grey pictures, one after another. */
+export function isBlank(frames, size = 256) {
+  for (let at = 0; at + size <= frames.length; at += size) { const frame = frames.subarray(at, at + size); if (Math.max(...frame) - Math.min(...frame) > 6) return false; }
+  return true;
+}
+
 /** Shots that must be filmed on one page, in order: a scene and every shot that continues it. */
 export function chains(shots) {
   const out = [];
@@ -255,6 +264,13 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
     await execute("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vf", `select='not(mod(n,${Math.max(1, Math.floor(shot.frames / 6))}))',scale=-2:480,tile=6x1:padding=6`, "-frames:v", "1", "-q:v", "4", sheet]);
     return path.relative(project, sheet);
   };
+  // A game whose canvas is hidden, or that never drew, films as one flat colour, and nothing else would say so.
+  const blank = async (shot, file) => {
+    const { stdout } = await execute("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", "fps=2,scale=16:16,format=gray", "-f", "rawvideo", "-"], { encoding: "buffer" });
+    return isBlank(stdout) ? [{ shot: shot.id, id: "blank-picture", message: `${shot.id} is one flat colour from start to end`, fix: "Look at the page: the canvas may be hidden, or the stage may have turned drawing off." }] : [];
+  };
+  // A shot is filmed beside its place and moved there when it is whole: a run that is stopped leaves the last good one.
+  const half = (file) => file.replace(/\.mp4$/, `.${process.pid}.part.mp4`);
   const newSession = () => opened.newPage({ width: size.width + 2 * bleed, height: size.height + 2 * bleed });
   const work = async () => {
     let session = null;
@@ -266,11 +282,12 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
         const file = path.join(out, `${shot.id}.mp4`);
         const started = Date.now();
         try {
-          const played = await playHandShot(own, shot, { format: size, fps: solved.fps, file, every, voices, log });
-          results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), hits: played.hits, findings: framingFindings(shot, played.samples, { portrait: format.height > format.width }) });
+          const played = await playHandShot(own, shot, { format: size, fps: solved.fps, file: half(file), every, voices, log });
+          await rename(half(file), file);
+          results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), hits: played.hits, findings: [...await blank(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
         } catch (error) { throw new Error(`${shot.file}: ${String(error.message ?? error).split("\n")[0]}`, { cause: error }); }
         errors.push(...own.errors);
-        await own.page.close();
+        await own.close();
         continue;
       }
       session ??= await newSession();
@@ -282,10 +299,11 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
         const file = path.join(out, `${shot.id}.mp4`);
         const started = Date.now();
         // A shot that is only led up to is played, not filmed.
-        const played = await playShot(session, shot, { format: size, fps: solved.fps, file: wanted ? file : null, every, voices, bodies, log });
+        const played = await playShot(session, shot, { format: size, fps: solved.fps, file: wanted ? half(file) : null, every, voices, bodies, log });
         bodies = played.where;
         if (!wanted) continue;
-        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: framingFindings(shot, played.samples, { portrait: format.height > format.width }) });
+        await rename(half(file), file);
+        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: [...await blank(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
       }
     }
     if (session) errors.push(...session.errors);
