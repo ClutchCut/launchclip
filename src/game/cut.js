@@ -14,6 +14,12 @@ import { VOICE_RATE } from "./voice.js";
 
 const round3 = (value) => Math.round(value * 1000) / 1000;
 
+/** A timeline with the sounds that shots written by hand said landed while they were filmed (qa/game/FILM.json). */
+export function withHits(solved, filmed = []) {
+  const hits = new Map(filmed.map((shot) => [shot.id, shot.hits ?? []]));
+  return { ...solved, shots: solved.shots.map((shot) => ({ ...shot, cues: [...shot.cues, ...(hits.get(shot.id) ?? []).filter(({ t }) => t < shot.seconds)].sort((a, b) => a.t - b.t) })) };
+}
+
 /** The storyboard of a solved timeline. script gives the title; doc is GAME-SHOTS.json. */
 export function gameStory(doc, solved, script) {
   const { width, height } = doc.format;

@@ -12,6 +12,7 @@ import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import { recorderAvailability } from "../demo/record.js";
+import { actHandShot, handHits, openHandShot, serveHand } from "./byhand.js";
 import { installFilmClock } from "./clock.js";
 import { cameraAt, framing } from "./shots.js";
 import { GAME_FILE, STAGE_NAME, gameProblems, stageProblems } from "./stage.js";
@@ -75,6 +76,7 @@ export async function openGame(project, { env = process.env, available = null } 
     page.on("pageerror", (error) => errors.push(String(error.message ?? error).slice(0, 300)));
     // A browser asks every page for a favicon; a game without one is not broken.
     page.on("console", (message) => { if (message.type() === "error" && !message.location().url.endsWith("/favicon.ico")) errors.push(message.text().slice(0, 300)); });
+    await serveHand(page, project);
     await page.addInitScript(installFilmClock, {});
     await page.goto(served?.url ?? game.url, { waitUntil: "load" });
     if (game.adapter) await page.addScriptTag({ path: path.resolve(project, game.adapter), type: "module" });
@@ -176,6 +178,36 @@ export async function playShot(session, shot, { format, fps, file = null, every 
   return { frames: shot.frames, where, samples };
 }
 
+/** Film a shot written by hand (byhand.js), on a page of its own. → {frames, samples, hits} */
+export async function playHandShot(session, shot, { format, fps, file, every = 1, voices = {}, log = () => {} }) {
+  const { page, shoot } = session;
+  const bleed = bleedFor(format);
+  const ms = 1000 / fps;
+  const steps = Math.max(1, Math.round(ms / STEP_MS));
+  await openHandShot(page, { stageName: STAGE_NAME, shot, widen: (format.height + 2 * bleed) / format.height });
+  const video = encoder(file, { fps });
+  const samples = [];
+  const speakers = [...new Set(shot.lines.map((line) => voices[line.id].speaker))];
+  let picture = null;
+  const started = Date.now();
+  for (let frame = 0; frame < shot.frames; frame += 1) {
+    const t = frame / fps;
+    const talking = shot.lines.filter((line) => t >= line.start && t < line.end);
+    const mouths = Object.fromEntries(talking.map((line) => [line.id, voices[line.id].mouth[Math.floor((t - line.start) * fps)] ?? 0]));
+    const open = Object.fromEntries(speakers.map((speaker) => [speaker, Math.max(0, ...talking.filter((line) => voices[line.id].speaker === speaker).map((line) => mouths[line.id]))]));
+    const seen = await actHandShot(page, { name: STAGE_NAME, t, ms, steps, mouths, talking: open, draw: frame % every === 0, actors: speakers });
+    if (frame % every === 0) picture = await shoot();
+    await video.write(picture);
+    if (frame % Math.round(fps / 5) === 0) for (const line of talking) {
+      const { speaker } = voices[line.id];
+      if (seen.where[speaker]) samples.push({ t, line: line.id, speaker, seen: framing(seen.camera, seen.where[speaker], format) });
+    }
+    if (frame === 4 || frame % 60 === 59) log(`${shot.id}: ${frame + 1} of ${shot.frames} frames, ${Math.round((Date.now() - started) / (frame + 1))} ms each`);
+  }
+  await video.end();
+  return { frames: shot.frames, samples, hits: await handHits(page) };
+}
+
 /** What the camera got wrong about whoever is speaking. samples: playShot's. */
 export function framingFindings(shot, samples, { portrait = true } = {}) {
   const findings = [];
@@ -202,11 +234,11 @@ export function chains(shots) {
 
 /**
  * Film the shots of a timeline into <project>/assets/game/<id>.mp4.
- * options: {only: Set of ids, draft (half size, every other frame drawn), workers, log}
+ * options: {only: Set of ids, draft (half size, every other frame drawn), rough (a quarter size, every third), workers, log}
  * → {shots: [{id, file, seconds, ms_per_frame, findings}], errors}
  */
-export async function filmTimeline(project, solved, { format, voices, only = null, draft = false, workers = 1, log = () => {}, env, available } = {}) {
-  const even = (value) => 2 * Math.round((value * (draft ? 0.5 : 1)) / 2);
+export async function filmTimeline(project, solved, { format, voices, only = null, draft = false, rough = false, workers = 1, log = () => {}, env, available } = {}) {
+  const even = (value) => 2 * Math.round((value * (rough ? 0.25 : draft ? 0.5 : 1)) / 2);
   const size = { width: even(format.width), height: even(format.height) };
   const bleed = bleedFor(size);
   const out = path.join(project, "assets", "game");
@@ -215,9 +247,33 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
   const results = [];
   const errors = [];
   const jobs = chains(solved.shots).filter((chain) => !only || chain.some((shot) => only.has(shot.id)));
+  const every = rough ? 3 : draft ? 2 : 1;
+  const quality = rough ? "rough" : draft ? "draft" : "full";
+  const sheetOf = async (shot, file) => {
+    const sheet = path.join(project, "qa", "game", `${shot.id}.jpg`);
+    await mkdir(path.dirname(sheet), { recursive: true });
+    await execute("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vf", `select='not(mod(n,${Math.max(1, Math.floor(shot.frames / 6))}))',scale=-2:480,tile=6x1:padding=6`, "-frames:v", "1", "-q:v", "4", sheet]);
+    return path.relative(project, sheet);
+  };
+  const newSession = () => opened.newPage({ width: size.width + 2 * bleed, height: size.height + 2 * bleed });
   const work = async () => {
-    const session = await opened.newPage({ width: size.width + 2 * bleed, height: size.height + 2 * bleed });
+    let session = null;
     for (let chain = jobs.shift(); chain; chain = jobs.shift()) {
+      if (chain[0].file) {
+        // It changes the game as it likes, so nothing filmed after it may share its page.
+        const [shot] = chain;
+        const own = await newSession();
+        const file = path.join(out, `${shot.id}.mp4`);
+        const started = Date.now();
+        try {
+          const played = await playHandShot(own, shot, { format: size, fps: solved.fps, file, every, voices, log });
+          results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), hits: played.hits, findings: framingFindings(shot, played.samples, { portrait: format.height > format.width }) });
+        } catch (error) { throw new Error(`${shot.file}: ${String(error.message ?? error).split("\n")[0]}`, { cause: error }); }
+        errors.push(...own.errors);
+        await own.page.close();
+        continue;
+      }
+      session ??= await newSession();
       const cast = Object.keys(chain[0].scene.actors ?? {});
       let bodies = await setScene(session.page, chain[0].scene, cast);
       const last = only ? chain.findLastIndex((shot) => only.has(shot.id)) : chain.length - 1;
@@ -226,16 +282,13 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
         const file = path.join(out, `${shot.id}.mp4`);
         const started = Date.now();
         // A shot that is only led up to is played, not filmed.
-        const played = await playShot(session, shot, { format: size, fps: solved.fps, file: wanted ? file : null, every: draft ? 2 : 1, voices, bodies, log });
+        const played = await playShot(session, shot, { format: size, fps: solved.fps, file: wanted ? file : null, every, voices, bodies, log });
         bodies = played.where;
         if (!wanted) continue;
-        const sheet = path.join(project, "qa", "game", `${shot.id}.jpg`);
-        await mkdir(path.dirname(sheet), { recursive: true });
-        await execute("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vf", `select='not(mod(n,${Math.max(1, Math.floor(shot.frames / 6))}))',scale=-2:480,tile=6x1:padding=6`, "-frames:v", "1", "-q:v", "4", sheet]);
-        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, sheet: path.relative(project, sheet), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: framingFindings(shot, played.samples, { portrait: format.height > format.width }) });
+        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: framingFindings(shot, played.samples, { portrait: format.height > format.width }) });
       }
     }
-    errors.push(...session.errors);
+    if (session) errors.push(...session.errors);
   };
   try { await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, jobs.length)) }, work)); } finally { await opened.close(); }
   const order = solved.shots.map((shot) => shot.id);
