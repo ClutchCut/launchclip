@@ -21,6 +21,14 @@
   three seconds and that somebody is seen to do something about it.
   `game film` names a shot that came out blank, and a speaker who is out of the picture, cut off, too small or
   under the captions.
+- `game film` measures how each shot moves and names a `leap` (much of a still
+  picture is different in the next frame) and a `rattle` (it goes back and forth
+  frame after frame), with a strip of pictures. `game cut` refuses the serious
+  ones unless the shot says they are meant (`sudden`). `--rough --smooth` draws
+  every frame at a quarter size, to look at the movement before full size.
+- The kit's camera shake and `ring` go back and forth no more than four times a
+  second. They used to be somewhere else in every frame.
+- `finish`: a sound on a clip that keeps still no longer excuses a broken frame.
 - Every page being filmed has its own browser, so `--workers` helps on a machine
   without a graphics card (1.7 times as fast here with four). A shot replaces the
   last good one only once it is whole.
