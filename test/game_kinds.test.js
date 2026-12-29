@@ -14,7 +14,7 @@ import { checkGameScript } from "../src/game/script.js";
 import { scriptAgainstStory } from "../src/game/story.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 
-const EXAMPLE = path.resolve(import.meta.dirname, "../examples/game/long-bell");
+const EXAMPLE = path.resolve(import.meta.dirname, "../examples/game/last-stop");
 const read = async (name) => JSON.parse(await readFile(path.join(EXAMPLE, name), "utf8"));
 const line = (id, extra = {}) => ({ id, speaker: "bo", text: "Mind the step.", ...extra });
 const action = (id, extra = {}) => ({ id, speaker: null, action: "Bo falls down the well.", seconds: 3, ...extra });
@@ -27,7 +27,7 @@ test("a cutscene hands the game back to the player, and need not build", () => {
   assert.deepEqual(ids(script("cutscene", lines)).errors, ["leads-to"]);
   assert.deepEqual(ids(script("cutscene", lines, { leads_to: { line: "l1", do: "find the key" } })).warnings, ["leads-to"]);
   assert.ok(ids(script("cutscene", [line("l1"), line("l2"), line("l3"), line("l4"), line("l5"), action("a1")], { leads_to: { line: "a1", do: "run" } })).errors.includes("visual-hook"));
-  assert.ok(ids(script("short", lines)).errors.includes("build"));
+  assert.ok(ids(script("short", lines)).errors.includes("build-wish"));
   assert.ok(ids(script("opera", lines)).errors.includes("kind"));
 });
 
@@ -40,7 +40,7 @@ test("an ad shows somebody playing, and ends on the name", () => {
 });
 
 test("every answer in a talk goes somewhere", async () => {
-  const talk = await read("cold-coals/SCRIPT.json");
+  const talk = await read("ticket/SCRIPT.json");
   assert.deepEqual(ids(talk), { errors: [], warnings: [] });
   assert.deepEqual(scriptAgainstStory(talk, await read("GAME-STORY.json")), { errors: [], warnings: [] });
   const broken = (change) => { const copy = structuredClone(talk); change(copy.beats[0].lines.find((entry) => entry.id === "l2"), copy); return ids(copy).errors; };
@@ -68,7 +68,7 @@ test("a talk is packed for the game", { skip: mediaSkip(ffmpegMissing()) }, asyn
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(path.join(dir, "talk"));
   await cp(path.join(EXAMPLE, "GAME-STORY.json"), path.join(dir, "GAME-STORY.json"));
-  for (const name of ["SCRIPT.json", "GAME.json"]) await cp(path.join(EXAMPLE, "cold-coals", name), path.join(dir, "talk", name));
+  for (const name of ["SCRIPT.json", "GAME.json"]) await cp(path.join(EXAMPLE, "ticket", name), path.join(dir, "talk", name));
   let out = "";
   const io = { stdout: { write: (text) => { out += text; } }, stderr: { write() {} } };
   await assert.rejects(runCli(["game", "pack", path.join(dir, "talk")], io), /voice the lines first/);
@@ -76,7 +76,7 @@ test("a talk is packed for the game", { skip: mediaSkip(ffmpegMissing()) }, asyn
   out = "";
   await runCli(["game", "pack", path.join(dir, "talk"), "--to", path.join(dir, "game/scenes")], io);
   const pack = JSON.parse(await readFile(JSON.parse(out).file, "utf8"));
-  assert.equal(pack.id, "cold-coals");
+  assert.equal(pack.id, "ticket");
   assert.equal(pack.leads_to.line, "l6");
   const spoken = pack.lines.filter((entry) => entry.sound);
   assert.equal(spoken.length, 6);

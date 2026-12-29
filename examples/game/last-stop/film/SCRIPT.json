@@ -1,0 +1,31 @@
+{
+  "schema_version": "launchclip.make-script.v2",
+  "medium": "game",
+  "tone": "warm",
+  "title": "Is this the number nine?",
+  "film": "number-nine",
+  "characters": [
+    { "id": "bus", "name": "The bus" },
+    { "id": "tortoise", "name": "The tortoise" }
+  ],
+  "build": {
+    "wish": { "who": "bus", "wants": "one passenger", "shown": "a1" },
+    "act": { "who": "bus", "does": "changes its own number so the tortoise can ride", "line": "a4" }
+  },
+  "beats": [
+    { "beat": "setup", "lines": [
+      { "id": "a1", "speaker": null, "action": "A small bus waits at its stop with enormous hopeful eyes. The sky behind it is exploding.", "seconds": 1.6 },
+      { "id": "l1", "speaker": "bus", "text": "Anybody?", "playing": "hopeful" },
+      { "id": "a2", "speaker": null, "action": "Far down the road, somebody. Very slow. The bus jumps, and races all the way to them.", "seconds": 3.4 }
+    ] },
+    { "beat": "turn", "lines": [
+      { "id": "l2", "speaker": "tortoise", "text": "Is this the number nine?", "playing": "old, polite" },
+      { "id": "a3", "speaker": null, "action": "The bus looks up at its own sign. It is a seven.", "seconds": 1.8, "reaction": "bus" }
+    ] },
+    { "beat": "resolution", "lines": [
+      { "id": "a4", "speaker": null, "action": "The bus tips its sign over. Now it is a nine.", "seconds": 1.2 },
+      { "id": "l3", "speaker": "bus", "text": "It is now.", "playing": "gentle" },
+      { "id": "a5", "speaker": null, "action": "Off they go, the tortoise's head out of the roof, over the edge of the world. A meteor flattens the bus stop.", "seconds": 3.4 }
+    ] }
+  ]
+}

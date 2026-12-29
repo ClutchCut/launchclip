@@ -1,0 +1,25 @@
+{
+  "schema_version": "launchclip.make-script.v2",
+  "medium": "game",
+  "kind": "dialogue",
+  "film": "ticket",
+  "tone": "funny",
+  "title": "Exact Change",
+  "characters": [{ "id": "tortoise" }],
+  "leads_to": { "line": "l6", "do": "keep the bus moving until the tortoise has counted to nine" },
+  "beats": [
+    { "beat": "setup", "lines": [
+      { "id": "a1", "speaker": null, "action": "The tortoise opens a very small purse. Behind it, a hill leaves.", "seconds": 1.5 },
+      { "id": "l1", "speaker": "tortoise", "text": "Would you take coins?", "playing": "hopeful" },
+      { "id": "l2", "speaker": "tortoise", "text": "It's nine to the last stop, isn't it?", "choices": [{ "text": "It's free today.", "to": "l3" }, { "text": "Please just get on.", "to": "l4" }] }
+    ] },
+    { "beat": "problem", "lines": [
+      { "id": "l3", "speaker": "tortoise", "text": "Oh, I couldn't. What would you eat?", "playing": "shocked", "choices": [{ "text": "Nine, then.", "to": "l6" }, { "text": "Buses don't eat.", "to": "l5" }] },
+      { "id": "l4", "speaker": "tortoise", "text": "Without a ticket? Whatever would people say?", "choices": [{ "text": "Nine, then.", "to": "l6" }, { "text": "There are no people.", "to": "l5" }] },
+      { "id": "l5", "speaker": "tortoise", "text": "Is that why you waited for me?", "playing": "soft" }
+    ] },
+    { "beat": "resolution", "lines": [
+      { "id": "l6", "speaker": "tortoise", "text": "Shall I count it out while you drive? One.", "playing": "settling in" }
+    ] }
+  ]
+}

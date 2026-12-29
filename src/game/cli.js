@@ -1,4 +1,4 @@
-// `launchclip game look | story | script | voice | film | cut | pack | join <project>`: a film made
+// `launchclip game look | story | script | voice | film | rough | cut | pack | join <project>`: a film made
 // in somebody's own browser game (docs/guide/game-films.md). The project holds
 //
 //   GAME.json        how to open the game, and its stage file
@@ -6,6 +6,7 @@
 //   SCRIPT.json      the script: speakers, silent lines, what it builds
 //   voice/           lines the person recorded themselves (optional)
 //   GAME-SHOTS.json  the shots: places, marks, cameras, cues
+//   shots/           shots written by hand (byhand.js)
 //   assets/          the takes, the filmed shots
 //   qa/game/         what was found: LOOK.json, TAKES.json, TIMELINE.json, FILM.json, a sheet per shot
 //
@@ -14,7 +15,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_BRAND } from "@launchclip/core/default-brand.mjs";
-import { cutGame } from "./cut.js";
+import { cutGame, withHits } from "./cut.js";
 import { joinFilms, packGame } from "./pack.js";
 import { SHOTS_FILE, shotProblems, timeline, quietStretches } from "./shots.js";
 import { GAME_FILE } from "./stage.js";
@@ -22,7 +23,7 @@ import { STORY_FILE, castFromStory, scriptAgainstStory, storyBrand, storyPage, s
 import { checkGameScript } from "./script.js";
 import { TAKES_FILE, mouthCurve, voiceLines } from "./voice.js";
 
-export const GAME_ACTIONS = Object.freeze(["look", "story", "script", "voice", "film", "cut", "pack", "join"]);
+export const GAME_ACTIONS = Object.freeze(["look", "story", "script", "voice", "film", "rough", "cut", "pack", "join"]);
 const LOOK_FILE = "qa/game/LOOK.json";
 export const TIMELINE_FILE = "qa/game/TIMELINE.json";
 const FILM_FILE = "qa/game/FILM.json";
@@ -123,14 +124,21 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     if (!(Number.isInteger(workers) && workers >= 1 && workers <= 8)) throw new Error(`--workers must be a whole number from 1 to 8; got ${flags.workers}`);
     const voices = {};
     for (const [id, take] of Object.entries(takes)) voices[id] = { speaker: take.speaker, mouth: await mouthCurve(path.join(project, take.file), solved.fps) };
-    const filmed = await filmTimeline(project, solved, { format: doc.format, voices, only, draft: Boolean(flags.draft), workers, log, ...adapters });
+    const filmed = await filmTimeline(project, solved, { format: doc.format, voices, only, draft: Boolean(flags.draft), rough: Boolean(flags.rough), workers, log, ...adapters });
     const before = await optional(project, FILM_FILE);
     const shots = solved.shots.map((shot) => filmed.shots.find((entry) => entry.id === shot.id) ?? before?.shots?.find((entry) => entry.id === shot.id)).filter(Boolean);
     const findings = shots.flatMap((shot) => shot.findings ?? []);
-    await writeJson(project, FILM_FILE, { draft: Boolean(flags.draft), duration: solved.duration, shots, errors: filmed.errors });
-    return { stage: "game-film", status: findings.length ? "look" : "ready", duration: solved.duration, filmed: filmed.shots.map(({ id, seconds, sheet, ms_per_frame }) => ({ id, seconds, sheet, ms_per_frame })), findings, page_errors: filmed.errors, next: `look at each sheet in ${path.join(target, "qa", "game")}, refilm what is wrong with --shot <id>, then: launchclip game cut ${target}` };
+    await writeJson(project, FILM_FILE, { duration: solved.duration, shots, errors: filmed.errors });
+    return { stage: "game-film", status: findings.length ? "look" : "ready", duration: solved.duration, filmed: filmed.shots.map(({ id, seconds, sheet, ms_per_frame }) => ({ id, seconds, sheet, ms_per_frame })), findings, page_errors: filmed.errors, next: `look at each sheet in ${path.join(target, "qa", "game")}, refilm what is wrong with --shot <id>, then: launchclip game ${flags.rough ? "rough" : "cut"} ${target}` };
   }
-  const { file, story } = await cutGame(project, { doc, solved, script, takes, brand: storyBrand((await readStory(project))?.story, DEFAULT_BRAND) });
-  const findings = quietStretches(solved);
+  const film = (await optional(project, FILM_FILE))?.shots ?? [];
+  const heard = withHits(solved, film);
+  if (action === "rough") {
+    const { roughCut } = await import("./rough.js");
+    return { stage: "game-rough", status: "ready", duration: solved.duration, ...await roughCut(project, { solved: heard, takes }), next: "give WATCH.md and the sheets to somebody who has not heard the idea, change what they did not follow, and film it rough again; film it full size only when it holds" };
+  }
+  const { file, story } = await cutGame(project, { doc, solved: heard, script, takes, brand: storyBrand((await readStory(project))?.story, DEFAULT_BRAND) });
+  const small = film.filter((shot) => shot.quality && shot.quality !== "full").map((shot) => shot.id);
+  const findings = [...quietStretches(heard), ...(small.length ? [{ id: "not-full-size", shots: small, message: `${small.join(", ")} ${small.length === 1 ? "is" : "are"} filmed small`, fix: `launchclip game film ${target} --shot ${small.join(",")}` }] : [])];
   return { stage: "game-cut", status: findings.length ? "look" : "ready", findings, storyboard: file, duration: solved.duration, scenes: story.scenes.length, next: `launchclip finish ${target}` };
 }

@@ -14,6 +14,10 @@
 //      title?: "Every toll costs a year",  words over the picture, up to 36 letters
 //      why? }]}
 //
+// A shot may be written by hand instead (byhand.js): {id, file: "shots/2-swat.js",
+// seconds?, lines?, lead?, tail?, seed?, …} with no scene or camera. Its file
+// says where everything is at each moment, the camera too.
+//
 // `at` is seconds from the shot's start, or a moment in it: "start", "end",
 // "l2", "l2.end", "l2:bakery" (that word), each with "+0.4" or "-0.2".
 // A camera's position and target are [x,y,z], or {of: actor, offset: [x,y,z]}
@@ -59,6 +63,7 @@ function pointProblem(value, where, actors) {
 }
 
 const TITLE_MAX = 36;
+const HAND_FILE = /^(?![\\/])(?!.*(^|[\\/])\.\.([\\/]|$)).+\.m?js$/;
 /** Longer than this with no voice, no music and no sound reads as a film that broke. */
 const QUIET_MAX = 4;
 
@@ -96,7 +101,15 @@ export function shotProblems(doc, { script = null, stage = null } = {}) {
       if (!(finite(line.gap) && line.gap >= -1 && line.gap <= 10)) say(`${where}: the gap before "${line.id}" must be seconds from -1 (talking over the end of the last line) to 10`);
       used.push(line.id);
     }
-    if (shot.continues === true) {
+    const byHand = shot.file !== undefined;
+    if (byHand) {
+      if (typeof shot.file !== "string" || !HAND_FILE.test(shot.file)) say(`${where}.file must be a .js or .mjs file inside the film's folder`);
+      for (const key of ["scene", "camera", "continues"]) if (shot[key] !== undefined) say(`${where} has a file, so ${key} belongs in that file`);
+      if (shot.seed !== undefined && !Number.isInteger(shot.seed)) say(`${where}.seed must be a whole number`);
+      if (!(finite(shot.seconds) || lines.length)) say(`${where} needs seconds, because nothing is said in it`);
+      for (const cue of Array.isArray(shot.cues) ? shot.cues : []) if (cue?.do !== undefined || cue?.shake !== undefined) say(`${where}: a cue beside a file can only be a sound; the file does the rest`);
+    } else if (shot.continues === true) {
+      if (doc.shots[index - 1]?.file !== undefined) say(`${where} continues a shot that is written in a file; give it a scene`);
       if (index === 0) say(`${where} continues, but it is the first shot`);
       if (shot.scene !== undefined) say(`${where} has both a scene and continues: a shot either starts a scene or carries on from the one before`);
     } else if (!isObject(shot.scene) || typeof shot.scene.place !== "string") say(`${where} needs a scene ({place, actors}) or "continues": true`);
@@ -113,7 +126,8 @@ export function shotProblems(doc, { script = null, stage = null } = {}) {
       if (!match) { say(`${label} must be seconds, or a moment such as "start", "l2", "l2.end+0.3" or "l2:word"`); return; }
       if (!["start", "end"].includes(match[1]) && !ids.has(match[1])) say(`${label} names line "${match[1]}", which this shot does not play`);
     };
-    if (!Array.isArray(shot.camera) || !shot.camera.length) say(`${where} needs a camera: [{at: 0, position, target}]`);
+    if (byHand) { /* its file moves the camera */ }
+    else if (!Array.isArray(shot.camera) || !shot.camera.length) say(`${where} needs a camera: [{at: 0, position, target}]`);
     else shot.camera.forEach((key, k) => {
       const label = `${where}.camera[${k}]`;
       if (!isObject(key)) { say(`${label} must be an object`); return; }
@@ -165,7 +179,7 @@ export function timeline(doc, takes = {}) {
   const fps = doc.format?.fps ?? 30;
   const onFrame = (value) => Math.round(value * fps) / fps;
   let clock = 0;
-  const shots = doc.shots.map((shot) => {
+  const shots = doc.shots.map((shot, index) => {
     const lines = new Map();
     let t = shot.lead ?? SHOT_LEAD;
     for (const { id, gap } of shotLines(shot)) {
@@ -184,7 +198,8 @@ export function timeline(doc, takes = {}) {
       id: shot.id, start: onFrame(clock), end: onFrame(clock + seconds), seconds, frames,
       continues: shot.continues === true, scene: shot.scene ?? null, energy: shot.energy ?? null, mix: shot.mix ?? null, ...(shot.title ? { title: shot.title } : {}),
       lines: [...lines].map(([id, line]) => ({ id, start: round3(line.start), end: round3(line.end), words: line.words.map((word) => ({ ...word, start: round3(word.start), end: round3(word.end) })) })),
-      camera: shot.camera.map(({ at: when, ...key }) => ({ t: round3(at(when)), ...key })).sort((a, b) => a.t - b.t),
+      ...(shot.file ? { file: shot.file, seed: shot.seed ?? index + 1 } : {}),
+      camera: (shot.camera ?? []).map(({ at: when, ...key }) => ({ t: round3(at(when)), ...key })).sort((a, b) => a.t - b.t),
       cues: (shot.cues ?? []).map(({ at: when, ...cue }) => ({ t: round3(at(when)), ...cue })).sort((a, b) => a.t - b.t)
     };
     clock = solved.end;

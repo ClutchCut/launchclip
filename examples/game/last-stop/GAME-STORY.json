@@ -1,0 +1,45 @@
+{
+  "schema": "launchclip.game-story.v1",
+  "title": "Last Stop",
+  "world": "One small bus serves a planet so little you can see round it, where it has rained meteors for so long that nobody mentions it.",
+  "feeling": "Somebody turned back for you.",
+  "trouble": "The bus has a timetable, and everybody who needs it is slower, odder or further away than the timetable allows.",
+  "look": {
+    "palette": { "bg": "#2a1d57", "primary": "#ffb51f", "accent": "#ff6fae", "ink": "#1d1740", "paper": "#fff1d6" },
+    "always": ["warm light on faces", "something is on fire in the distance"],
+    "never": ["anybody looks at the meteors", "an empty bus at the end"]
+  },
+  "cast": [
+    {
+      "id": "bus", "name": "The bus", "voice": "am_puck",
+      "want": "to be full",
+      "flaw": "it cannot say no, so it is never where it should be",
+      "speech": "one or two eager words, then a longer one it regrets",
+      "sounds_like": ["Anybody?", "It is now.", "I can wait. I can't wait."],
+      "never_says": ["hurry up", "we're closed"],
+      "feels": { "tortoise": "the first person who ever chose it" }
+    },
+    {
+      "id": "tortoise", "name": "The tortoise", "voice": "bf_isabella", "speed": 0.85,
+      "want": "to get to the number nine's last stop before it is too late, and will not say why",
+      "flaw": "far too polite to mention anything that is wrong",
+      "speech": "whole, careful sentences, each one a question",
+      "sounds_like": ["Is this the number nine?", "Would it be a trouble to stop?"],
+      "never_says": ["help", "faster"],
+      "feels": { "bus": "worried it does not eat enough" }
+    }
+  ],
+  "returns": [
+    { "id": "sign", "what": "The number on the roof. The bus becomes whatever somebody needs." },
+    { "id": "suitcase", "what": "The red suitcase. It is heavier every time, and nobody has seen inside." }
+  ],
+  "films": [
+    { "id": "number-nine", "kind": "short", "tone": "warm", "leads": ["bus", "tortoise"], "idea": "A bus with no passengers meets somebody who wants a different bus, and turns its own number over." },
+    { "id": "one-minute", "kind": "short", "tone": "funny", "leads": ["bus"], "idea": "The bus promises to wait one minute for a man fetching his hat, and holds its breath, brakes and the whole bridge until he comes back for the other hat." },
+    { "id": "suitcase", "kind": "story", "tone": "wonder", "leads": ["tortoise", "bus"], "idea": "The suitcase falls out at speed and opens, and the bus drives back through the storm picking up forty years of letters, all to the same address." },
+    { "id": "night-line", "kind": "cutscene", "tone": "tense", "leads": ["bus"], "idea": "The lights go out on the far side of the planet, and the bus has to feel its way home by the bump in the road it always complains about." },
+    { "id": "ticket", "kind": "dialogue", "tone": "funny", "leads": ["tortoise"], "idea": "The tortoise insists on paying with exact change, and counts it, while the player keeps the engine running under falling rocks." },
+    { "id": "all-aboard", "kind": "ad", "tone": "funny", "leads": ["bus"], "idea": "One finger on the arrow key, a full bus, and a road that is coming apart behind you: who do you stop for?" }
+  ],
+  "guessed": ["Why the tortoise wants the number nine.", "That nobody remembers a day without meteors."]
+}
