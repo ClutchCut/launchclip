@@ -20,6 +20,9 @@ export function withHits(solved, filmed = []) {
   return { ...solved, shots: solved.shots.map((shot) => ({ ...shot, cues: [...shot.cues, ...(hits.get(shot.id) ?? []).filter(({ t }) => t < shot.seconds)].sort((a, b) => a.t - b.t) })) };
 }
 
+/** Captions over a busy picture on a phone: this much bigger than over a drawing. */
+const PHONE_CAPTIONS = 1.4;
+
 /** The storyboard of a solved timeline. script gives the title; doc is GAME-SHOTS.json. */
 export function gameStory(doc, solved, script, { brand = null } = {}) {
   const { width, height } = doc.format;
@@ -35,7 +38,7 @@ export function gameStory(doc, solved, script, { brand = null } = {}) {
     audio: { ...(spoken ? { voice: "assets/voice.wav", words: "NARRATION.json" } : {}), ...(doc.music !== undefined ? { music: doc.music } : {}), ...(doc.sound ? { sound: doc.sound } : {}), sfx: "auto" },
     base: null,
     // A cutscene leaves its words to the game, which may show, hide or translate them (game pack writes them).
-    overlays: [spoken && !(script.kind === "cutscene" && doc.captions === undefined) ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third" } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
+    overlays: [spoken && !(script.kind === "cutscene" && doc.captions === undefined) ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third", size: PHONE_CAPTIONS } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
     scenes: solved.shots.map((shot) => {
       // Every cue is something that happens on purpose: eyes that snap open are not a broken frame. Those with a sound name it.
       const hits = shot.cues.filter((cue) => cue.sound || cue.do).map((cue) => ({ at: round3(shot.start + Math.min(cue.t, shot.seconds - 0.06)), event: cue.sound ? "hit" : cue.do, cue: cue.sound ?? "none" }));
