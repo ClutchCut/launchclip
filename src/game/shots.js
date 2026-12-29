@@ -11,6 +11,7 @@
 //      camera: [{at, position, target, fov?, ease?}],
 //      cues?: [{at, do, actor?, sound?, shake?, …}],
 //      energy?, mix?: {music: "out"},   as in storyboard.json scenes[].energy and .sound
+//      sudden?: [{at, why}]             a change in one frame that is meant (moves.js)
 //      title?: "Every toll costs a year",  words over the picture, up to 36 letters
 //      why? }]}
 //
@@ -94,6 +95,7 @@ export function shotProblems(doc, { script = null, stage = null } = {}) {
     else seen.add(shot.id);
     for (const key of ["lead", "tail", "seconds"]) if (shot[key] !== undefined && !(finite(shot[key]) && shot[key] >= 0 && shot[key] <= 60)) say(`${where}.${key} must be seconds from 0 to 60`);
     if (shot.title !== undefined && !(typeof shot.title === "string" && shot.title.trim() && shot.title.length <= TITLE_MAX)) say(`${where}.title must be words to show over the picture, at most ${TITLE_MAX} letters`);
+    if (shot.sudden !== undefined && !(Array.isArray(shot.sudden) && shot.sudden.every((entry) => finite(entry?.at) && typeof entry.why === "string" && entry.why.trim()))) say(`${where}.sudden must list {at: seconds, why: what is meant to change in one frame}`);
     const lines = shotLines(shot);
     const ids = new Set(lines.map((line) => line.id));
     for (const line of lines) {
@@ -196,7 +198,7 @@ export function timeline(doc, takes = {}) {
     const at = (value) => Math.min(seconds, Math.max(0, momentAt(value ?? 0, { seconds, lines })));
     const solved = {
       id: shot.id, start: onFrame(clock), end: onFrame(clock + seconds), seconds, frames,
-      continues: shot.continues === true, scene: shot.scene ?? null, energy: shot.energy ?? null, mix: shot.mix ?? null, ...(shot.title ? { title: shot.title } : {}),
+      continues: shot.continues === true, scene: shot.scene ?? null, energy: shot.energy ?? null, mix: shot.mix ?? null, ...(shot.sudden ? { sudden: shot.sudden } : {}), ...(shot.title ? { title: shot.title } : {}),
       lines: [...lines].map(([id, line]) => ({ id, start: round3(line.start), end: round3(line.end), words: line.words.map((word) => ({ ...word, start: round3(word.start), end: round3(word.end) })) })),
       ...(shot.file ? { file: shot.file, seed: shot.seed ?? index + 1 } : {}),
       camera: (shot.camera ?? []).map(({ at: when, ...key }) => ({ t: round3(at(when)), ...key })).sort((a, b) => a.t - b.t),
@@ -258,7 +260,7 @@ export function cameraAt(keys, t, where = () => null, shakes = []) {
     if (since < 0 || since > 0.7) continue;
     // Two waves that never line up read as a knock, not a wobble; it swells over two frames, because one frame out of place reads as a fault. Strength is a share of the distance to the subject.
     const reach = Math.hypot(...camera.position.map((n, i) => n - camera.target[i])) * 0.02 * shake * (1 - since / 0.7) ** 2 * Math.min(1, since / 0.08);
-    camera.position = [camera.position[0] + reach * Math.sin(since * 61), camera.position[1] + reach * Math.sin(since * 47), camera.position[2]];
+    camera.position = [camera.position[0] + reach * Math.sin(since * 21), camera.position[1] + reach * Math.sin(since * 17), camera.position[2]];
   }
   return camera;
 }
