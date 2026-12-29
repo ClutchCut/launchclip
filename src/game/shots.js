@@ -258,7 +258,7 @@ export function cameraAt(keys, t, where = () => null, shakes = []) {
     if (since < 0 || since > 0.7) continue;
     // Two waves that never line up read as a knock, not a wobble; it swells over two frames, because one frame out of place reads as a fault. Strength is a share of the distance to the subject.
     const reach = Math.hypot(...camera.position.map((n, i) => n - camera.target[i])) * 0.02 * shake * (1 - since / 0.7) ** 2 * Math.min(1, since / 0.08);
-    camera.position = [camera.position[0] + reach * Math.sin(since * 61), camera.position[1] + reach * Math.sin(since * 47), camera.position[2]];
+    camera.position = [camera.position[0] + reach * Math.sin(since * 21), camera.position[1] + reach * Math.sin(since * 17), camera.position[2]];
   }
   return camera;
 }

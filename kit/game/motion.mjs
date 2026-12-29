@@ -27,8 +27,12 @@ export function along(t, keys) {
 /** One hop: up and down again, starting at `from`. */
 export const hop = (t, from, seconds = 0.3, height = 1) => height * Math.max(0, Math.sin(clamp((t - from) / seconds) * Math.PI));
 
-/** What is left of a knock: a wobble that dies away. `rate` is wobbles a second. */
-export const ring = (t, from, { size = 1, rate = 5, dies = 6 } = {}) => (t < from ? 0 : size * Math.sin((t - from) * rate * 2 * Math.PI) * Math.exp(-(t - from) * dies));
+/**
+ * What is left of a knock: a wobble that grows over two frames and dies away.
+ * `rate` is wobbles a second. At 30 frames a second anything over 4 is a jump
+ * from pose to pose, not a wobble, so it is never faster than that.
+ */
+export const ring = (t, from, { size = 1, rate = 3, dies = 6 } = {}) => (t < from ? 0 : size * clamp((t - from) / 0.07) * Math.sin((t - from) * Math.min(4, rate) * 2 * Math.PI) * Math.exp(-(t - from) * dies));
 
 /** Eyelids: 1 shut, at each of the given moments. */
 export const blink = (t, moments, seconds = 0.13) => Math.max(0, ...moments.map((at) => Math.sin(clamp((t - at) / seconds) * Math.PI)));
@@ -42,14 +46,16 @@ export const fall = (since, { pull = 9.8, most = Infinity } = {}) => (since <= 0
 /**
  * A camera held by hand: it breathes, and never quite stops. Waves that do not
  * line up, so it does not look like a machine. `shake` is a share of the
- * distance to the subject, for the moment something lands.
+ * distance to the subject, for the moment something lands. It goes back and
+ * forth about three times a second: ten times, as it once did, is a different
+ * place in every frame, and looks broken.
  */
 export function handheld(camera, t, { amount = 1, shake = 0 } = {}) {
   const reach = Math.hypot(...camera.position.map((value, i) => value - camera.target[i]));
   const drift = 0.0045 * reach * amount;
   const knock = 0.02 * reach * shake;
-  const x = (Math.sin(t * 2.1) + 0.6 * Math.sin(t * 3.7 + 1)) * drift + Math.sin(t * 61) * knock;
-  const y = (Math.sin(t * 1.7 + 2) + 0.5 * Math.sin(t * 4.3)) * drift + Math.sin(t * 47 + 2) * knock;
+  const x = (Math.sin(t * 2.1) + 0.6 * Math.sin(t * 3.7 + 1)) * drift + Math.sin(t * 21) * knock;
+  const y = (Math.sin(t * 1.7 + 2) + 0.5 * Math.sin(t * 4.3)) * drift + Math.sin(t * 17 + 2) * knock;
   return {
     ...camera,
     position: [camera.position[0] + x, camera.position[1] + y, camera.position[2]],
