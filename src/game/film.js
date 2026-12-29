@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 import { recorderAvailability } from "../demo/record.js";
 import { actHandShot, handHits, openHandShot, serveHand } from "./byhand.js";
 import { installFilmClock } from "./clock.js";
+import { moveFindings } from "./moves.js";
 import { cameraAt, framing } from "./shots.js";
 import { GAME_FILE, STAGE_NAME, gameProblems, stageProblems } from "./stage.js";
 
@@ -243,10 +244,10 @@ export function chains(shots) {
 
 /**
  * Film the shots of a timeline into <project>/assets/game/<id>.mp4.
- * options: {only: Set of ids, draft (half size, every other frame drawn), rough (a quarter size, every third), workers, log}
+ * options: {only: Set of ids, draft (half size, every other frame drawn), rough (a quarter size, every third), smooth (a rough with every frame drawn), workers, log}
  * → {shots: [{id, file, seconds, ms_per_frame, findings}], errors}
  */
-export async function filmTimeline(project, solved, { format, voices, only = null, draft = false, rough = false, workers = 1, log = () => {}, env, available } = {}) {
+export async function filmTimeline(project, solved, { format, voices, only = null, draft = false, rough = false, smooth = false, workers = 1, log = () => {}, env, available } = {}) {
   const even = (value) => 2 * Math.round((value * (rough ? 0.25 : draft ? 0.5 : 1)) / 2);
   const size = { width: even(format.width), height: even(format.height) };
   const bleed = bleedFor(size);
@@ -256,7 +257,7 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
   const results = [];
   const errors = [];
   const jobs = chains(solved.shots).filter((chain) => !only || chain.some((shot) => only.has(shot.id)));
-  const every = rough ? 3 : draft ? 2 : 1;
+  const every = smooth ? 1 : rough ? 3 : draft ? 2 : 1;
   const quality = rough ? "rough" : draft ? "draft" : "full";
   const sheetOf = async (shot, file) => {
     const sheet = path.join(project, "qa", "game", `${shot.id}.jpg`);
@@ -269,6 +270,8 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
     const { stdout } = await execute("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", "fps=2,scale=16:16,format=gray", "-f", "rawvideo", "-"], { encoding: "buffer" });
     return isBlank(stdout) ? [{ shot: shot.id, id: "blank-picture", message: `${shot.id} is one flat colour from start to end`, fix: "Look at the page: the canvas may be hidden, or the stage may have turned drawing off." }] : [];
   };
+  // Only when every frame was drawn: a rough repeats each picture, so everything in it moves in steps.
+  const moves = (shot, file) => (every === 1 ? moveFindings(shot, file, { dir: path.join(project, "qa", "game", "moves"), project }) : []);
   // A shot is filmed beside its place and moved there when it is whole: a run that is stopped leaves the last good one.
   const half = (file) => file.replace(/\.mp4$/, `.${process.pid}.part.mp4`);
   const newSession = () => opened.newPage({ width: size.width + 2 * bleed, height: size.height + 2 * bleed });
@@ -284,7 +287,7 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
         try {
           const played = await playHandShot(own, shot, { format: size, fps: solved.fps, file: half(file), every, voices, log });
           await rename(half(file), file);
-          results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), hits: played.hits, findings: [...await blank(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
+          results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), hits: played.hits, findings: [...await blank(shot, file), ...await moves(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
         } catch (error) { throw new Error(`${shot.file}: ${String(error.message ?? error).split("\n")[0]}`, { cause: error }); }
         errors.push(...own.errors);
         await own.close();
@@ -303,7 +306,7 @@ export async function filmTimeline(project, solved, { format, voices, only = nul
         bodies = played.where;
         if (!wanted) continue;
         await rename(half(file), file);
-        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: [...await blank(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
+        results.push({ id: shot.id, file: `assets/game/${shot.id}.mp4`, quality, sheet: await sheetOf(shot, file), seconds: shot.seconds, ms_per_frame: Math.round((Date.now() - started) / shot.frames), findings: [...await blank(shot, file), ...await moves(shot, file), ...framingFindings(shot, played.samples, { portrait: format.height > format.width })] });
       }
     }
     if (session) errors.push(...session.errors);

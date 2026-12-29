@@ -18,6 +18,7 @@ import { handFile } from "../src/game/byhand.js";
 import { installFilmClock } from "../src/game/clock.js";
 import { gameDirection, gameNarration, gameStory, layVoices, withHits } from "../src/game/cut.js";
 import { bledFov, chains, framingFindings, isBlank } from "../src/game/film.js";
+import { compareFrames, findMoves, meant } from "../src/game/moves.js";
 import { checkGameScript } from "../src/game/script.js";
 import { cameraAt, framing, shotProblems, timeline, quietStretches } from "../src/game/shots.js";
 import { gameProblems, stageProblems } from "../src/game/stage.js";
@@ -311,6 +312,37 @@ test("a tiny game is filmed, one frame a picture", { skip: mediaSkip(ffmpegMissi
   assert.match(await readFile(path.join(dir, rough.watch), "utf8"), /Nobody speaks/);
   const { stdout: length } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path.join(dir, rough.video)]);
   near(Number(length), 2, 0.1);
+});
+
+test("a picture that jumps or rattles is named, and one that moves is not", () => {
+  const size = { width: 120, height: 210 };
+  // Blotches with no pattern to them, slid about: sin of a sum, so every block looks different.
+  const at = (dx, dy = 0) => Uint8Array.from({ length: size.width * size.height }, (_, i) => { const x = (i % size.width) - dx, y = Math.floor(i / size.width) - dy; return 128 + 60 * Math.sin(x * 0.31 + 2 * Math.sin(y * 0.17)) + 60 * Math.sin(y * 0.23 + 2 * Math.sin(x * 0.13)); });
+  const film = (places) => places.map(([x, y], i) => (i ? compareFrames(at(...places[i - 1]), at(x, y), size) : null));
+  const frames = (count, place) => Array.from({ length: count }, (_, i) => place(i));
+
+  assert.deepEqual(findMoves(film(frames(20, (i) => [i * 2, 0]))), [], "a pan");
+  assert.deepEqual(findMoves(film(frames(12, (i) => [Math.round(20 * motion.ramp(i, 2, 10)), 0]))), [], "an eased move");
+  const jump = findMoves(film(frames(10, (i) => [i < 5 ? 0 : 6, 0])));
+  assert.deepEqual(jump.map(({ kind, first }) => [kind, first]), [["leap", 5]]);
+  const shaken = findMoves(film(frames(40, (i) => [i % 2 ? 3 : 0, 0]))).filter(({ kind }) => kind === "rattle");
+  assert.equal(shaken.length, 1);
+  assert.equal(shaken[0].serious, true);
+  const knock = findMoves(film(frames(20, (i) => [i > 5 && i < 12 && i % 2 ? 3 : 0, 0]))).filter(({ kind }) => kind === "rattle");
+  assert.deepEqual(knock, [], "a short knock");
+
+  assert.equal(meant({ sudden: [{ at: 4.1, why: "the light comes on" }] }, 4.2), true);
+  assert.equal(meant({}, 4.2), false);
+  assert.match(shotProblems(shots([{ ...ONE().shots[0], sudden: [{ at: 1 }] }]), { script: SCRIPT, stage: STAGE }).join(), /sudden must list/);
+});
+
+test("nothing in the kit is somewhere else in every frame", () => {
+  const still = { position: [0, 1, 10], target: [0, 1, 0], fov: 35 };
+  const path = (of) => Array.from({ length: 30 }, (_, i) => of(i / 30));
+  const turns = (values) => values.slice(2).filter((value, i) => (value - values[i + 1]) * (values[i + 1] - values[i]) < 0).length;
+  assert.ok(turns(path((t) => motion.handheld(still, t, { shake: 1 }).position[0])) <= 8);
+  assert.ok(turns(path((t) => motion.ring(t, 0, { rate: 20, dies: 0 }))) <= 9);
+  assert.ok(Math.abs(motion.ring(1 / 30, 0)) < 0.4);
 });
 
 test("a shot can carry a title, and a long stretch with nothing to hear is named", () => {
