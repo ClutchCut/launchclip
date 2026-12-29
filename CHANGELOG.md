@@ -30,8 +30,12 @@
   who has not heard the idea.
 - `game script` checks that somebody is seen to want something in the first
   three seconds and that somebody is seen to do something about it.
-  `game film` names a speaker who is out of the picture, cut off, too small or
+  `game film` names a shot that came out blank, and a speaker who is out of the picture, cut off, too small or
   under the captions.
+- Every page being filmed has its own browser, so `--workers` helps on a machine
+  without a graphics card (1.7 times as fast here with four). A shot replaces the
+  last good one only once it is whole.
+- New ambience bed `far-battle`: soft booms and rumbling a long way off.
 - `game voice` speaks all of a character's lines in one go and cuts them apart,
   so short lines no longer sound as if each were said on a different day. The
   Kokoro provider takes `whole: true` for this; nothing else asks for it.
