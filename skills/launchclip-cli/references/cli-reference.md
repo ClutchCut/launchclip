@@ -1604,10 +1604,10 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip game look <project>                     # open the game in GAME.json, check its stage and picture every character and place
   ```
 
-- `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nothing seen to happen in the first 3 seconds, too much talk for the tone, no build (somebody says early what must not happen, one rule, three or more seen steps, a turn, a payoff, something planted that returns, and in a funny film an end that starts the trouble again), fewer than two reactions, too long for --duration with its actions counted. Warnings: too many words or people for a funny film, two steps that happen the same way, a slow run between steps, long lines, long runs of talk, actions hidden in acting notes, an early payoff.
+- `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nobody is seen to want anything in the first 3 seconds (build.wish), nobody is seen to do anything about it (build.act), too long for --duration with its actions counted. Warnings: too many words or people, long lines, long runs of talk, actions hidden in acting notes, an ending that is talk. It says nothing about whether the script is any good.
 
   ```text
-  launchclip game script <project> [--duration <seconds>] # check SCRIPT.json as a film for a game: the first picture, the build, the reactions, the length; exits 1 on an error
+  launchclip game script <project> [--duration <seconds>] # check SCRIPT.json as a film for a game: who wants what, what somebody does about it, the length; exits 1 on an error
   ```
 
 - `game voice`: Voice every spoken line into assets/voice/, in its character's voice (SCRIPT.json characters[].voice). All of a character's lines are spoken in one go and cut apart, so they belong together. A recording in voice/<line id>.wav, .mp3 or .m4a is used instead. Each character's takes get one shared level, so a whisper stays quieter than a shout. Writes qa/game/TAKES.json.
@@ -1616,13 +1616,19 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip game voice <project> [--voice kokoro|elevenlabs|test] # voice every spoken line, each character in one go; a recording in voice/<line id>.wav wins
   ```
 
-- `game film`: Film the shots of GAME-SHOTS.json in the game. The game's clocks are taken over, so it moves exactly one frame for each picture and the film is smooth on any machine. --draft films half size and draws every other frame, in about a quarter of the time or less; --shot films only those shots (a shot that continues another is led up to first); --workers films separate scenes side by side. Writes assets/game/<shot>.mp4, a sheet of six pictures per shot, the solved times in qa/game/TIMELINE.json, and what the camera got wrong about whoever speaks: out of the picture, too small, or under the captions.
+- `game film`: Film the shots of GAME-SHOTS.json in the game. The game's clocks are taken over, so it moves exactly one frame for each picture and the film is smooth on any machine. A shot may be a file written by hand, where everything moves as a function of time. --rough films a quarter size and draws every third frame, for getting the story right; --draft films half size and draws every other frame, in about a quarter of the time or less; --shot films only those shots (a shot that continues another is led up to first); --workers films separate scenes side by side. Writes assets/game/<shot>.mp4, a sheet of six pictures per shot, the solved times in qa/game/TIMELINE.json, and what the camera got wrong about whoever speaks: out of the picture, too small, or under the captions.
 
   ```text
-  launchclip game film <project> [--shot <id>[,<id>...]] [--draft] [--workers <n>] # film GAME-SHOTS.json in the game, one frame at a time
+  launchclip game film <project> [--shot <id>[,<id>...]] [--rough | --draft] [--workers <n>] # film GAME-SHOTS.json in the game, one frame at a time
   ```
 
-- `game cut`: Write storyboard.json, assets/voice.wav and NARRATION.json from the filmed shots: a full-frame clip per shot, every line at its time, a sound for every cue that names one. Then run launchclip finish. An existing storyboard.json is kept as storyboard.before-cut.json.
+- `game rough`: Join the filmed shots into qa/game/rough/rough.mp4 with the voices where they fall and a plain sound where each thing lands, make contact sheets of three pictures a second, and write WATCH.md: what is said and when, and the questions to ask somebody who has not heard the idea. Seconds of work, so do it many times.
+
+  ```text
+  launchclip game rough <project>                    # the filmed shots end to end with voices and plain sounds, and sheets for somebody who has never seen it
+  ```
+
+- `game cut`: Write storyboard.json, assets/voice.wav and NARRATION.json from the filmed shots: a full-frame clip per shot, every line at its time, a sound for every cue that names one and for everything a hand-written shot said landed. Then run launchclip finish. An existing storyboard.json is kept as storyboard.before-cut.json.
 
   ```text
   launchclip game cut <project>                      # storyboard.json, the voices and the word times from the filmed shots, for finish

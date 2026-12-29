@@ -140,7 +140,7 @@ Every video passes automatic quality checks: nothing outside the safe zone, text
 
 ## Films made in your game
 
-Have a browser game? LaunchClip can film a funny or dramatic short acted by its own characters, in its own places: it writes a script that builds to something, voices everyone, and films the game one frame at a time. Ask your agent for *"a funny 40-second short with the characters in my game"*, or see [Films made in your game](docs/guide/game-films.md).
+Have a browser game? LaunchClip can film a funny or dramatic short acted by its own characters, in its own places: it writes the story, voices everyone, and films the game one frame at a time, with a real lens blur and explosions behind if you want them. It films a small rough first, so you can say what to change. Ask your agent for *"a funny 20-second short with the characters in my game"*, or see [Films made in your game](docs/guide/game-films.md).
 
 ## Demo autopilot
 

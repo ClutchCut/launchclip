@@ -33,7 +33,7 @@ Film acted in a game: characters, 10–180 s, 9:16 or 16:9 or 1:1.
 
 - Provenance: seed
 - References: 0
-- Note: Seed ranges: the Story with characters bands, changed where acted film differs. Picked by name only (the direction map launchclip game cut writes names it); its lane is no story lane, so it never replaces another profile. first_visual_seconds p90 3: the hook is something seen to happen, and the first word may come after it. longest_undressed_seconds and coverage are met by the picture itself, which is footage throughout. max_event_gap_seconds p90 5: a held look is part of the acting, and past about five seconds it needs a cut or an action. still_share p90 0.12 and longest_still_seconds p90 2.5: the silence before a payoff is nearly still on purpose. Checked against one film (examples/game/castle-hush), not measured from references.
+- Note: Seed ranges: the Story with characters bands, changed where acted film differs. Picked by name only (the direction map launchclip game cut writes names it); its lane is no story lane, so it never replaces another profile. first_visual_seconds p90 3: the hook is something seen to happen, and the first word may come after it. longest_undressed_seconds and coverage are met by the picture itself, which is footage throughout. max_event_gap_seconds p90 5: a held look is part of the acting, and past about five seconds it needs a cut or an action. still_share p90 0.12 and longest_still_seconds p90 2.5: the silence before a payoff is nearly still on purpose. Judgement, not measured from references.
 
 ## hardware-explainer
 

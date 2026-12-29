@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -13,8 +13,10 @@ import vm from "node:vm";
 import { validateStory } from "@launchclip/core/story.mjs";
 import { runCli } from "../src/cli.js";
 import { recorderAvailability } from "../src/demo/record.js";
+import * as motion from "../kit/game/motion.mjs";
+import { handFile } from "../src/game/byhand.js";
 import { installFilmClock } from "../src/game/clock.js";
-import { gameDirection, gameNarration, gameStory, layVoices } from "../src/game/cut.js";
+import { gameDirection, gameNarration, gameStory, layVoices, withHits } from "../src/game/cut.js";
 import { bledFov, chains, framingFindings } from "../src/game/film.js";
 import { checkGameScript } from "../src/game/script.js";
 import { cameraAt, framing, shotProblems, timeline, quietStretches } from "../src/game/shots.js";
@@ -23,7 +25,7 @@ import { cutBetween, splitTake, togetherTakes, voiceLines } from "../src/game/vo
 import { getVoiceProvider } from "../src/voice/index.js";
 import { ffmpegMissing, mediaSkip } from "./helpers/media.js";
 
-const EXAMPLE = path.resolve(import.meta.dirname, "../examples/game/castle-hush/film");
+const EXAMPLE = path.resolve(import.meta.dirname, "../examples/game/last-stop/film");
 const readExample = async (name) => JSON.parse(await readFile(path.join(EXAMPLE, name), "utf8"));
 const temporary = async (t) => { const dir = await mkdtemp(path.join(os.tmpdir(), "launchclip-game-")); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
 const near = (actual, expected, by = 1e-3) => assert.ok(Math.abs(actual - expected) <= by, `${actual} is not ${expected}`);
@@ -111,51 +113,84 @@ test("framing says who cannot be seen", () => {
 
 test("the example's script passes, and each fault is named", async () => {
   const script = await readExample("SCRIPT.json");
-  const passed = checkGameScript(script, { duration: 40 });
+  const passed = checkGameScript(script, { duration: 17 });
   assert.deepEqual(passed.errors, []);
   assert.deepEqual(passed.warnings, []);
-  const ids = (change) => { const copy = structuredClone(script); change(copy); return checkGameScript(copy, { duration: 40 }).errors.map((entry) => entry.id); };
-  assert.ok(ids((copy) => { copy.build.steps = ["a2", "a4"]; }).includes("build-steps"));
-  assert.ok(ids((copy) => { copy.build.steps = ["a2", "a4", "l5"]; }).includes("build-heard"));
-  assert.ok(ids((copy) => { copy.build.turn = "a9"; }).includes("build-turn"));
-  assert.ok(ids((copy) => { copy.build.plants = []; }).includes("build-plants"));
-  assert.ok(ids((copy) => { delete copy.build; }).includes("build"));
-  assert.ok(ids((copy) => { delete copy.build.promise; }).includes("build-promise"));
-  assert.ok(ids((copy) => { copy.build.promise = "l6"; }).includes("build-promise"));
-  assert.ok(ids((copy) => { delete copy.build.again; }).includes("build-again"));
-  assert.ok(ids((copy) => { copy.build.again = "l8"; }).includes("build-again"));
-  assert.ok(!ids((copy) => { copy.tone = "dramatic"; delete copy.build.again; }).includes("build-again"));
-  const warned = (change) => { const copy = structuredClone(script); change(copy); return checkGameScript(copy, {}).warnings.map((entry) => entry.id); };
   const line = (copy, id) => copy.beats.flatMap((beat) => beat.lines).find((entry) => entry.id === id);
-  assert.ok(warned((copy) => { line(copy, "a4").action = line(copy, "a2").action; }).includes("same-gag"));
-  assert.ok(warned((copy) => { line(copy, "l4").text = "We have never once had a cat in here at all."; }).includes("slow-run"));
-  assert.ok(warned((copy) => { for (const id of ["l1", "l2", "l3", "l5", "l6", "l8", "l9", "l10"]) line(copy, id).text = "One two three four five six seven eight nine ten."; }).includes("too-many-words"));
-  assert.ok(ids((copy) => { copy.beats[0].lines.shift(); }).includes("visual-hook"));
-  assert.ok(ids((copy) => { for (const beat of copy.beats) for (const line of beat.lines) delete line.reaction; }).includes("reaction"));
-  assert.ok(checkGameScript(script, { duration: 20 }).errors.some((entry) => entry.id === "fits-length"));
+  const found = (list, change) => { const copy = structuredClone(script); change(copy, (id) => line(copy, id)); return checkGameScript(copy, {})[list].map((entry) => entry.id); };
+  const errors = (change) => found("errors", change);
+  const warnings = (change) => found("warnings", change);
+  assert.deepEqual(errors((copy) => { delete copy.build; }), ["build-wish", "build-act"]);
+  assert.ok(errors((copy) => { copy.build.wish.who = "driver"; }).includes("build-wish"));
+  assert.ok(errors((copy) => { copy.build.wish.shown = "l1"; }).includes("build-wish"), "a wish that is only said");
+  assert.ok(errors((copy) => { copy.build.wish.shown = "a3"; }).includes("build-wish"), "a wish seen too late");
+  assert.ok(errors((copy) => { copy.build.act.line = "a9"; }).includes("build-act"));
+  assert.ok(errors((copy) => { copy.build.act.line = "l3"; }).includes("build-act"), "an act that is only said");
+  assert.ok(warnings((copy) => { copy.build.act.line = "a1"; }).includes("early-act"));
+  assert.ok(errors((copy, at) => { at("a3").reaction = "driver"; }).includes("reaction"));
+  assert.ok(warnings((copy) => { copy.beats[2].lines.pop(); }).includes("ends-on-talk"));
+  assert.ok(warnings((copy, at) => { for (const id of ["l1", "l2", "l3"]) at(id).text = "One two three four five six seven eight nine ten."; for (const id of ["a1", "a2", "a3", "a4", "a5"]) at(id).seconds = 1; }).includes("too-many-words"));
+  assert.ok(checkGameScript(script, { duration: 8 }).errors.some((entry) => entry.id === "fits-length"));
 });
+
+const exampleTakes = (script) => Object.fromEntries(script.beats.flatMap((beat) => beat.lines).filter((entry) => entry.speaker).map((line) => {
+  const words = line.text.split(" ");
+  return [line.id, { seconds: words.length * 0.3, speaker: line.speaker, words: words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 })) }];
+}));
 
 test("the example's shots fit its script and make a storyboard LaunchClip accepts", async () => {
   const script = await readExample("SCRIPT.json");
   const doc = await readExample("GAME-SHOTS.json");
   assert.deepEqual(shotProblems(doc, { script }), []);
-  const takes = {};
-  for (const line of script.beats.flatMap((beat) => beat.lines).filter((entry) => entry.speaker)) {
-    const words = line.text.split(" ");
-    takes[line.id] = { seconds: words.length * 0.3, speaker: line.speaker, words: words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 })) };
-  }
-  const solved = timeline(doc, takes);
+  for (const shot of doc.shots) assert.ok(existsSync(path.join(EXAMPLE, shot.file)), shot.file);
+  const takes = exampleTakes(script);
+  const solved = withHits(timeline(doc, takes), [{ id: "nine", hits: [{ t: 1.9, sound: "tick" }, { t: 90, sound: "late" }] }]);
   const story = gameStory(doc, solved, script);
   const narration = gameNarration(solved, takes, script);
   assert.equal(story.scenes.length, doc.shots.length);
   assert.equal(narration.words.length, narration.text.split(" ").length);
   assert.deepEqual(validateStory(story, { words: narration.words }).errors, []);
-  assert.deepEqual(story.scenes.find((scene) => scene.id === "eyes").sound, { music: "out" });
-  const opened = story.scenes.find((scene) => scene.id === "eyes").hits;
-  assert.ok(opened.some((hit) => hit.cue === "pop") && opened.some((hit) => hit.event === "pose" && hit.cue === "none"), "a silent cue is planned too");
+  const nine = story.scenes.find((scene) => scene.id === "nine");
+  assert.deepEqual(nine.hits, [{ at: Math.round((nine.start + 1.9) * 1000) / 1000, event: "hit", cue: "tick" }], "the sound is where the picture landed");
   const lines = gameDirection(solved, script).sections.flatMap((section) => section.lines);
   assert.equal(lines[0].words[0], 0);
   assert.equal(lines.at(-1).words[1], narration.words.length - 1);
+});
+
+test("a shot written by hand is a file in the film's folder and nothing else", async (t) => {
+  const found = (change) => { const doc = ONE(); doc.shots[0] = { id: "ask", lines: ["l1"], file: "shots/ask.js" }; doc.shots[1].continues = undefined; doc.shots[1].scene = { place: "yard", actors: {} }; change?.(doc.shots); return shotProblems(doc, { script: SCRIPT, stage: STAGE }).join("\n"); };
+  assert.equal(found(), "");
+  assert.match(found((list) => { list[0].file = "../ask.js"; }), /inside the film's folder/);
+  assert.match(found((list) => { list[0].file = "/etc/ask.js"; }), /inside the film's folder/);
+  assert.match(found((list) => { list[0].camera = camera; }), /belongs in that file/);
+  assert.match(found((list) => { list[0].cues = [{ at: 0, do: "face" }]; }), /only be a sound/);
+  assert.match(found((list) => { delete list[1].scene; list[1].continues = true; }), /written in a file/);
+  const dir = await temporary(t);
+  await mkdir(path.join(dir, "film"));
+  await writeFile(path.join(dir, "secret.js"), "");
+  await writeFile(path.join(dir, "film", "shot.js"), "");
+  await writeFile(path.join(dir, "film", "notes.txt"), "");
+  await symlink(path.join(dir, "secret.js"), path.join(dir, "film", "link.js"));
+  const film = path.join(dir, "film");
+  assert.ok((await handFile("/__launchclip/film/shot.js", film)).endsWith("shot.js"));
+  assert.ok((await handFile("/__launchclip/kit/motion.mjs", film)).endsWith("motion.mjs"));
+  for (const no of ["/__launchclip/film/../secret.js", "/__launchclip/film/link.js", "/__launchclip/film/notes.txt", "/__launchclip/other/shot.js"]) assert.equal(await handFile(no, film), null, no);
+});
+
+test("the kit's timing starts and ends where it says", () => {
+  near(motion.ramp(1, 1, 2), 0); near(motion.ramp(1.5, 1, 2), 0.5); near(motion.ramp(9, 1, 2), 1);
+  assert.deepEqual(motion.along(0.5, [[0, [0, 2]], [1, [2, 4]]]), [1, 3]);
+  assert.equal(motion.along(9, [[0, 1], [1, 5]]), 5);
+  assert.equal(motion.ring(0.9, 1), 0);
+  assert.ok(Math.abs(motion.ring(3, 1)) < 1e-4, "a wobble dies away");
+  near(motion.hop(0.15, 0, 0.3, 2), 2); near(motion.hop(1, 0, 0.3, 2), 0);
+  assert.equal(motion.fall(10, { most: 3 }), 3);
+  assert.equal(motion.tip(-1), 0);
+  near(motion.blink(0.565, [0.5], 0.13), 1);
+  const still = { position: [0, 1, 5], target: [0, 1, 0], fov: 40 };
+  const held = motion.handheld(still, 1.3);
+  assert.equal(held.fov, 40);
+  assert.ok(Math.hypot(held.position[0], held.position[1] - 1) < 0.08, "it drifts, it does not wander off");
 });
 
 test("the film clock moves only when it is stepped, and deals the same chances twice", () => {
@@ -213,14 +248,14 @@ test("game voice, script and usage from the command line", { skip: mediaSkip(ffm
   await writeFile(path.join(dir, "SCRIPT.json"), JSON.stringify(await readExample("SCRIPT.json")));
   let out = "";
   const io = { stdout: { write: (text) => { out += text; } }, stderr: { write() {} } };
-  await runCli(["game", "script", dir, "--duration", "40"], io);
+  await runCli(["game", "script", dir, "--duration", "17"], io);
   assert.equal(JSON.parse(out).status, "passed");
   const asked = [];
   const script = await readExample("SCRIPT.json");
   const takes = await voiceLines(dir, script, { provider: "test", voiceProvider: (name) => { const real = getVoiceProvider(name); return { synthesize: (request) => { asked.push(request); return real.synthesize(request); } }; } });
-  assert.equal(asked.length, 3, "one request a character");
+  assert.equal(asked.length, 2, "one request a character");
   assert.ok(asked.every((request) => request.whole === true));
-  assert.equal(Object.keys(takes).length, 10);
+  assert.equal(Object.keys(takes).length, 3);
   assert.ok(Object.values(takes).every((take) => existsSync(path.join(dir, take.file)) && take.words.at(-1).end <= take.seconds + 1e-6));
   await assert.rejects(runCli(["game", "fly", dir], io), /Unknown game action/);
 });
@@ -239,7 +274,12 @@ test("a tiny game is filmed, one frame a picture", { skip: mediaSkip(ffmpegMissi
     };</script></body>`);
   await writeFile(path.join(dir, "GAME.json"), JSON.stringify({ schema: "launchclip.game.v1", title: "Yard", serve: { dir: "game" } }));
   await writeFile(path.join(dir, "SCRIPT.json"), JSON.stringify({ title: "Go", beats: [{ beat: "setup", lines: [{ id: "a1", speaker: null, action: "Bo goes.", seconds: 1 }] }] }));
-  await writeFile(path.join(dir, "GAME-SHOTS.json"), JSON.stringify(shots([{ id: "go", seconds: 1, scene: { place: "yard", actors: { bo: { at: [0, 0, 0] } } }, camera, cues: [{ at: 0, do: "go" }] }], { width: 240, height: 426, fps: 30 })));
+  await mkdir(path.join(dir, "shots"));
+  await writeFile(path.join(dir, "shots", "stop.js"), `import { ramp } from "/__launchclip/kit/motion.mjs";
+    let ready = false;
+    export async function setup({ stage, run }) { stage.scene({}); await run(0.1); ready = true; }
+    export function act(t, { camera, hit, once }) { if (!ready) throw new Error("not set up"); document.querySelector("#bo").style.top = 40 * ramp(t, 0, 0.5) + "%"; once("lands", t >= 0.5, () => hit("thud")); camera({ position: [0, 1, 5], target: [0, 1, 0], fov: 40 }); }`);
+  await writeFile(path.join(dir, "GAME-SHOTS.json"), JSON.stringify(shots([{ id: "go", seconds: 1, scene: { place: "yard", actors: { bo: { at: [0, 0, 0] } } }, camera, cues: [{ at: 0, do: "go" }] }, { id: "stop", seconds: 1, file: "shots/stop.js" }], { width: 240, height: 426, fps: 30 })));
   let out = "";
   const io = { stdout: { write: (text) => { out += text; } }, stderr: { write() {} } };
   await runCli(["game", "look", dir], io);
@@ -249,12 +289,21 @@ test("a tiny game is filmed, one frame a picture", { skip: mediaSkip(ffmpegMissi
   await runCli(["game", "film", dir], io);
   const filmed = JSON.parse(out);
   assert.deepEqual(filmed.page_errors, []);
-  assert.equal(filmed.filmed[0].seconds, 1);
+  assert.deepEqual(filmed.filmed.map((shot) => shot.seconds), [1, 1]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(dir, "qa/game/FILM.json"), "utf8")).shots[1].hits, [{ t: 0.5, sound: "thud" }]);
   const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", path.join(dir, "assets/game/go.mp4")]);
   assert.equal(parseInt(stdout, 10), 30);
   out = "";
   await runCli(["game", "cut", dir], io);
-  assert.equal(JSON.parse(out).scenes, 1);
+  assert.equal(JSON.parse(out).scenes, 2);
+  assert.equal(JSON.parse(await readFile(path.join(dir, "storyboard.json"), "utf8")).scenes[1].hits[0].cue, "thud");
+  out = "";
+  await runCli(["game", "rough", dir], io);
+  const rough = JSON.parse(out);
+  assert.equal(rough.sheets.length, 1);
+  assert.match(await readFile(path.join(dir, rough.watch), "utf8"), /Nobody speaks/);
+  const { stdout: length } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path.join(dir, rough.video)]);
+  near(Number(length), 2, 0.1);
 });
 
 test("a shot can carry a title, and a long stretch with nothing to hear is named", () => {
