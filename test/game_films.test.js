@@ -17,7 +17,7 @@ import * as motion from "../kit/game/motion.mjs";
 import { handFile } from "../src/game/byhand.js";
 import { installFilmClock } from "../src/game/clock.js";
 import { gameDirection, gameNarration, gameStory, layVoices, withHits } from "../src/game/cut.js";
-import { bledFov, chains, framingFindings } from "../src/game/film.js";
+import { bledFov, chains, framingFindings, isBlank } from "../src/game/film.js";
 import { checkGameScript } from "../src/game/script.js";
 import { cameraAt, framing, shotProblems, timeline, quietStretches } from "../src/game/shots.js";
 import { gameProblems, stageProblems } from "../src/game/stage.js";
@@ -175,6 +175,13 @@ test("a shot written by hand is a file in the film's folder and nothing else", a
   assert.ok((await handFile("/__launchclip/film/shot.js", film)).endsWith("shot.js"));
   assert.ok((await handFile("/__launchclip/kit/motion.mjs", film)).endsWith("motion.mjs"));
   for (const no of ["/__launchclip/film/../secret.js", "/__launchclip/film/link.js", "/__launchclip/film/notes.txt", "/__launchclip/other/shot.js"]) assert.equal(await handFile(no, film), null, no);
+});
+
+test("a film with nothing in it is named", () => {
+  const frames = Buffer.alloc(512, 20);
+  assert.equal(isBlank(frames), true);
+  frames[300] = 90;
+  assert.equal(isBlank(frames), false);
 });
 
 test("the kit's timing starts and ends where it says", () => {
