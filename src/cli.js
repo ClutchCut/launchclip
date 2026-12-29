@@ -58,7 +58,7 @@ export async function runCli(argv, io = {}) {
   // launchclip handin check <project> [flags]
   const handinProject = command === "handin" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const handinInvocation = command === "handin" ? { action: firstArg, project: handinProject, flagArgs: handinProject ? rest.slice(1) : rest } : null;
-  // launchclip game look|story|script|voice|film|cut <project> [flags]
+  // launchclip game look|story|script|voice|film|rough|cut <project> [flags]
   const gameProject = command === "game" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const gameInvocation = command === "game" ? { action: firstArg, project: gameProject, flagArgs: gameProject ? rest.slice(1) : rest } : null;
   // launchclip layout build|approve <project> [flags]
@@ -1020,8 +1020,8 @@ export function parseFlags(args) {
       flags[name] = true;
       continue;
     }
-    // make --animation and make --refine are switches too.
-    if (name === "animation" || name === "refine" || name === "yes") {
+    // make --animation, make --refine and game film --rough are switches too.
+    if (name === "animation" || name === "refine" || name === "rough" || name === "yes") {
       flags[name] = true;
       continue;
     }

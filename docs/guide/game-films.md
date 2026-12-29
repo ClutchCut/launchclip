@@ -6,12 +6,12 @@ captions, music and sound.
 
 Ask your agent, in the folder of your game:
 
-> Make a funny 40-second short with the characters in my game.
+> Make a funny 20-second short with the characters in my game.
 
-It connects the game, writes a script and checks it, voices it, films it and
-finishes it. The rest of this page is what it does, for when you want to do or
+It connects the game, writes a few ideas and a script, voices it, films it
+roughly, changes what does not work, films it properly and finishes it. The rest of this page is what it does, for when you want to do or
 change a part yourself. A whole example is in
-[`examples/game/castle-hush`](../../examples/game/castle-hush).
+[`examples/game/last-stop`](../../examples/game/last-stop).
 
 ## What you need
 
@@ -21,8 +21,8 @@ change a part yourself. A whole example is in
 
 Filming takes the game's clock away and moves it one frame at a time, so the
 film is smooth on a slow computer; it only takes longer. With a graphics card
-a 40-second film takes minutes. Without one, allow half an hour or more, and use
-`--draft` while you work.
+a 20-second film takes minutes. Without one, allow half an hour or more for the
+full size, and work in `--rough`, which takes a minute or two.
 
 ## Connect your game
 
@@ -31,7 +31,7 @@ a 40-second film takes minutes. Without one, allow half an hour or more, and use
 ```json
 {
   "schema": "launchclip.game.v1",
-  "title": "Castle Hush",
+  "title": "Last Stop",
   "serve": { "dir": "../my-game" },
   "adapter": "../my-game/stage.js"
 }
@@ -92,28 +92,62 @@ Audio keep their own time: step those by hand from the adapter.
 
 | File | What it is |
 |---|---|
-| `SCRIPT.json` | who says what, what happens, and what it builds to |
+| `SCRIPT.json` | who says what, what happens, who wants something and what somebody does about it |
 | `voice/<line id>.wav` | a line you recorded yourself (optional; it wins) |
-| `GAME-SHOTS.json` | the shots: places, marks, camera, cues, sounds |
+| `GAME-SHOTS.json` | the shots, in order |
+| `shots/*.js` | the shots written by hand |
 
 ```bash
-launchclip game script my-film --duration 40
+launchclip game script my-film
 launchclip game voice  my-film
-launchclip game film   my-film --draft          # look at qa/game/<shot>.jpg
-launchclip game film   my-film --shot bong      # one shot again
-launchclip game film   my-film --workers 3      # full size
+launchclip game film   my-film --rough --workers 4   # a quarter size, in minutes
+launchclip game rough  my-film                       # watch qa/game/rough/rough.mp4
+launchclip game film   my-film --rough --shot nine   # one shot again
+launchclip game film   my-film --workers 4           # full size
 launchclip game cut    my-film
 launchclip finish      my-film
 ```
 
-`game script` stops a script in which nothing is seen to happen in the first
-three seconds, nothing builds, or people talk all the way through. It cannot
-tell you whether it is funny: read it to somebody.
+**Watch the rough and say what you think of it.** That is where films get good.
+The checks find a film that is broken, never one that is dull.
 
-`game film` says when whoever is speaking is out of the picture, cut off by its
-side, too small, or under the captions.
+`game rough` also makes contact sheets and `WATCH.md`, a page of questions for
+somebody who has not heard the idea. `game film` says when whoever is speaking
+is out of the picture, cut off by its side, too small, or under the captions.
 
-A shot looks like this:
+### A shot written by hand
+
+`{"id": "nine", "file": "shots/4-nine.js", "lines": ["l3"], "lead": 2.6}` in
+`GAME-SHOTS.json`, and a small module where everything in the picture is a
+function of time:
+
+```js
+import { ramp, handheld } from "/__launchclip/kit/motion.mjs";
+
+let bus;
+export async function setup({ stage, run }) {
+  stage.scene({ place: "road", actors: { bus: { at: [0, 0, 0] } } });
+  bus = stage.world.bus;
+  await run(0.2);                              // let the game settle, unfilmed
+}
+export function act(t, { camera, hit, once, said }) {
+  const answer = said("l3");                   // seconds since the line began: answer.t
+  const flip = ramp(answer.t, -0.8, -0.4);     // so the sign goes over just before it
+  bus.sign.rotation.x = Math.PI * flip;
+  once("clack", flip >= 1, () => hit("tick")); // a sound, where the picture lands
+  camera(handheld({ position: [0.5, 1.7, 8], target: [0, 2.5, 2], fov: 32 }, t));
+}
+```
+
+`/__launchclip/kit/` holds what comes with LaunchClip for three.js games
+([`kit/game`](../../kit/game)): timing and weight (`motion.mjs`), a lens that
+keeps one thing sharp and lets the rest go soft (`cinema.mjs`), and explosions,
+beams and smoke for the background (`chaos.mjs`). `/__launchclip/film/` is your
+film's own folder. Your game does not have to serve either.
+
+### A shot in JSON
+
+Quicker, for two people talking:
 
 ```json
 {
@@ -133,12 +167,14 @@ A shot looks like this:
 
 - `at` is seconds from the start of the shot, or a moment in it: `"l4"`,
   `"l4.end+0.3"`, `"l4:bakery"` (that word), `"end"`.
-- `lead`, `gap` and `tail` are the pauses before, between and after the lines.
 - `"continues": true` instead of a scene carries on from the shot before.
+
+For both kinds:
+
+- `lead`, `gap` and `tail` are the pauses before, between and after the lines.
 - `"mix": {"music": "out"}` takes the music away for that shot. `game cut`
   lists any stretch over 4 seconds where nothing at all can be heard.
-- `"title"` puts a few words (up to 36 letters) over the shot, for an opening
-  where nobody has spoken yet.
+- `"title"` puts a few words (up to 36 letters) over the shot.
 
 Tall films are 1080 × 1920; set `format` to 1920 × 1080 for a wide one and place
 people and cameras again, because a wide picture is not a tall one cropped.
@@ -158,19 +194,19 @@ list at the end for you to correct. Name it in each film's `GAME.json` as
 `"story": "../GAME-STORY.json"`.
 
 After that, voices and colours come from it, and a line somebody would never
-say is stopped before it is voiced. [`examples/game/long-bell`](../../examples/game/long-bell)
-is a dark example, with a dramatic film made from it.
+say is stopped before it is voiced. The example has one:
+[`GAME-STORY.json`](../../examples/game/last-stop/GAME-STORY.json).
 
-## How to write one worth watching
+## How to make one worth watching
 
 The short version; the agent's full recipe is the skill's
 `references/game-films.md`.
 
-1. **Start on the odd thing itself**, big, already happening. No title.
-2. **Say what must not happen**, in a few words. Then everybody waits for it.
-3. **One cause that keeps getting worse**, at least three times, quickly, each one
-   seen, and never the same way twice.
-4. **Watch the people watching.** The reaction is the joke, or the dread.
-5. **Go quiet before the end.** One face, no music, longer than feels safe.
-6. **Let the ending change what the beginning meant.** In a funny film, let it
-   start the trouble again.
+1. **Is the game good enough to look at?** A film cannot hide bare walls.
+2. **Somebody wants something small**, and we see it on their face at once.
+3. **Somebody does something about it**, for somebody else. Done, not said.
+4. **Two layers:** that story close and sharp in front, the wildest things your
+   game can do big and blurred behind, and nobody in front mentions them.
+5. **Give the most important moment its own close shot**, and time.
+6. **End on what the deed changed**, then stop.
+7. **Rough first, and show it to somebody.** Change it. Again.

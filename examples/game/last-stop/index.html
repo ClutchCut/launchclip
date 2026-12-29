@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Last Stop</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1740; font-family: system-ui, sans-serif; color: #fff6dc; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 16px auto auto 16px; font-weight: 700; }
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="hud">Last Stop. Up to drive, down to brake. Passengers: <span id="count">0</span></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

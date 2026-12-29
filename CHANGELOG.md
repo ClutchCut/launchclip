@@ -10,28 +10,33 @@
   worth making. It is written as one page for the person to correct.
 - `game script` then stops a line somebody would never say and a voice that
   changed; `game voice` and `game cut` take voices and colours from it.
-- New skill reference `game-stories.md` and example `examples/game/long-bell`,
-  a dark game with a dramatic film.
+- New skill reference `game-stories.md`; the example game has a story,
+  `examples/game/last-stop/GAME-STORY.json`.
 
 ### Films made in a browser game
 
-- New `launchclip game look | script | voice | film | cut <project>`: a short
+- New `launchclip game look | script | voice | film | rough | cut <project>`: a short
   acted by a browser game's own characters, in its own places. A small stage
   file beside the game says who is in it, puts a scene up, moves the camera and
   starts an action; the game itself does not change. The game's clocks are
   taken over and moved one frame at a time, so the film is smooth on any
   machine. `finish` then adds captions, music and sound as for any video.
-- `game script` checks that a script opens on an action, builds in three or
-  more seen steps to a turn and a payoff, plants what returns and shows people
-  reacting, and that somebody says early what must not happen. A funny script
-  must also end by starting the trouble again, and is warned when it has too
-  many words or people, or the same accident twice. `game film` names a speaker who is out of the picture, cut off,
-  too small or under the captions.
+- A shot can be written by hand: a small module where everything in the picture
+  is a function of time, tied to the words with `said(line)`, with a sound at
+  the moment something lands. `kit/game` gives a three.js game timing and
+  weight, a lens that blurs what is far away, and explosions for the back.
+- `game film --rough` films a quarter size in a minute or two, and `game rough`
+  joins it with the voices and makes contact sheets and questions for somebody
+  who has not heard the idea.
+- `game script` checks that somebody is seen to want something in the first
+  three seconds and that somebody is seen to do something about it.
+  `game film` names a speaker who is out of the picture, cut off, too small or
+  under the captions.
 - `game voice` speaks all of a character's lines in one go and cuts them apart,
   so short lines no longer sound as if each were said on a different day. The
   Kokoro provider takes `whole: true` for this; nothing else asks for it.
 - New cadence profile `game-film`, guide `docs/guide/game-films.md`, skill
-  reference `game-films.md` and example `examples/game/castle-hush`.
+  reference `game-films.md` and example `examples/game/last-stop`.
 
 ### Patterned backgrounds keep quiet behind text
 
