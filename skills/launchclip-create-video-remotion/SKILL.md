@@ -30,6 +30,7 @@ go straight from 5 to the render.
 narrated explainer with drawn characters stays here (`animated-explainer`). See [references/animation.md](references/animation.md) (`SCRIPT.json` with
 speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
 after the animatic). Headless: `launchclip make "<prompt>" --animation`.
+**A short acted in a browser game**: [references/game-films.md](references/game-films.md).
 **A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
 on its beats, hook and pace (`script check --wpm <its rate>`;
 [references/skeleton-library.md](references/skeleton-library.md) step 2).
@@ -170,8 +171,7 @@ Read a reference when its step comes up, not all at once.
 - [references/demo-setup.md](references/demo-setup.md): a SaaS repo's demo
   recipe (`launchclip demo doctor`): the setup ladder and the check loop.
 - [references/ai-sitcom.md](references/ai-sitcom.md): a recurring generated
-  cast in short comedy episodes: cast sheets, empty locations, the episode
-  shape, reference-to-video prompts with the model's own voices, and the finish.
+  cast in short comedy episodes.
 - [references/sfx-library.md](references/sfx-library.md),
   [references/editorial-ui-modules.md](references/editorial-ui-modules.md),
   [references/recorded-video.md](references/recorded-video.md),

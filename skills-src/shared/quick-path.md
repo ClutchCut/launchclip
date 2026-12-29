@@ -16,6 +16,7 @@ go straight from 5 to the render.
 narrated explainer with drawn characters stays here (`animated-explainer`). See [references/animation.md](references/animation.md) (`SCRIPT.json` with
 speakers, `BIBLE.json`, the shot list, `ANIMATIC.json`; stop after the bible and
 after the animatic). Headless: `launchclip make "<prompt>" --animation`.
+**A short acted in a browser game**: [references/game-films.md](references/game-films.md).
 **A format card** (`(format card: <id>)`): `launchclip format show <id>`; build
 on its beats, hook and pace (`script check --wpm <its rate>`;
 [references/skeleton-library.md](references/skeleton-library.md) step 2).

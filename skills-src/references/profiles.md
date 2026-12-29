@@ -14,6 +14,7 @@ The profile follows the story's lane, aspect, duration and platform (`launchclip
 | --- | --- | --- | --- | --- | --- |
 | animated-explainer-reel | motion | motion, voiceover-motion | 9:16 | 30–75 s | measured |
 | explainer-motion | motion | motion, voiceover-motion | any | 20–180 s | seed |
+| game-film | characters | game-film | 9:16, 16:9, 1:1 | 10–180 s | seed |
 | hardware-explainer | motion | voiceover-motion, motion | 9:16 | 15–90 s | measured |
 | object-explainer-reel | motion | voiceover-motion, motion | 9:16 | 45–120 s | measured |
 | paper-diorama | motion | style-named | 9:16 | 30–75 s | measured |
@@ -118,6 +119,30 @@ A motion or voiceover-motion explainer of 30 s to 3 minutes, any aspect.
 | hook_rate_ratio | 1.2 | — | — |
 | max_event_gap_seconds | — | — | 3.5 |
 | cuts_on_beat_ratio | 50% | — | — |
+
+## game-film
+
+A short or a scene acted by a game's own characters and filmed in the game (launchclip game), 15 s to 3 minutes, any shape.
+
+| Measure | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| visual_changes_per_min | 12 | 26 | 60 |
+| coverage | 90% | 100% | 100% |
+| longest_undressed_seconds | — | 0 | 1 |
+| first_visual_seconds | — | 0 | 3 |
+| line_seconds | 0.8 | 2.2 | 5 |
+| caption_words_on_screen | — | 3 | 6 |
+| flow_velocity_p90 | 2 | — | — |
+| hold_ratio | — | — | 80% |
+| motion_bursts_per_min | 20 | — | — |
+| change_energy_p50 | 0.35 | — | — |
+| first_motion_seconds | — | — | 0.35 |
+| hook_events | 3 | — | — |
+| hook_rate_ratio | 1.2 | — | — |
+| max_event_gap_seconds | — | — | 5 |
+| shot_seconds | 1 | 2.6 | 6 |
+| still_share | — | — | 12% |
+| longest_still_seconds | — | — | 2.5 |
 
 ## hardware-explainer
 

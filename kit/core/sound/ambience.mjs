@@ -246,6 +246,25 @@ const BEDS = {
         wash(r, 'lowpass=f=90', { gain: 0.6, k: 2 })
       ]
     };
+  },
+  // Trouble a long way off: a rumble that swells, and booms at uneven times, each one mostly low and rounded by the distance.
+  'far-battle'(r) {
+    const booms = [16 / 3, 16 / 4, 16 / 5, 16 / 7].map((period, i) => {
+      const at = r.range(0, period);
+      const env = `${strike(period, at, r.range(0.45, 0.85))}*min(1,mod(t-${fmt(at)}+${fmt(period * 8)},${fmt(period)})*18)`;
+      const pan = r.range(0.35, 0.65);
+      return layer(`${fmt(pan * 2)}*${noise(i)}*${env}`, { right: `${fmt((1 - pan) * 2)}*${noise(i + 4)}*${env}`, filter: `lowpass=f=${fmt(r.range(240, 520))}`, gain: r.range(0.9, 1.5), seed: r.seed() });
+    });
+    return {
+      seconds: 16,
+      master: 'highpass=f=30,lowpass=f=2400',
+      space: { seconds: 2.2, tone: 1400, mix: 0.45 },
+      layers: [
+        wash(r, 'lowpass=f=140', { gain: 0.7, env: `(0.65+0.35*${lfo(0.125, r.range(0, 6))})` }),
+        wash(r, `${band(r.range(420, 620), 0.6)}`, { gain: 0.12, env: `(0.5+0.5*${lfo(0.1875, r.range(0, 6))})`, k: 2 }),
+        ...booms
+      ]
+    };
   }
 };
 

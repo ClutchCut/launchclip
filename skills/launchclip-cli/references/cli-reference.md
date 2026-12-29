@@ -1598,6 +1598,42 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip approval status <dir> [--json]          # the tally of decisions in a pack
   ```
 
+- `game look`: Open the browser game that GAME.json names, load its stage file (window.launchclipStage), check the stage has describe, scene, camera, cue and where, and picture every character and every place into qa/game/look/. Writes qa/game/LOOK.json: who is in the game, what they can do and how tall they are. The shot list is checked against it.
+
+  ```text
+  launchclip game look <project>                     # open the game in GAME.json, check its stage and picture every character and place
+  ```
+
+- `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nobody is seen to want anything in the first 3 seconds (build.wish), nobody is seen to do anything about it (build.act), too long for --duration with its actions counted. Warnings: too many words or people, long lines, long runs of talk, actions hidden in acting notes, an ending that is talk. It says nothing about whether the script is any good.
+
+  ```text
+  launchclip game script <project> [--duration <seconds>] # check SCRIPT.json as a film for a game: who wants what, what somebody does about it, the length; exits 1 on an error
+  ```
+
+- `game voice`: Voice every spoken line into assets/voice/, in its character's voice (SCRIPT.json characters[].voice). All of a character's lines are spoken in one go and cut apart, so they belong together. A recording in voice/<line id>.wav, .mp3 or .m4a is used instead. Each character's takes get one shared level, so a whisper stays quieter than a shout. Writes qa/game/TAKES.json.
+
+  ```text
+  launchclip game voice <project> [--voice kokoro|elevenlabs|test] # voice every spoken line, each character in one go; a recording in voice/<line id>.wav wins
+  ```
+
+- `game film`: Film the shots of GAME-SHOTS.json in the game. The game's clocks are taken over, so it moves exactly one frame for each picture and the film is smooth on any machine. A shot may be a file written by hand, where everything moves as a function of time. --rough films a quarter size and draws every third frame, for getting the story right; --smooth with it draws every frame, for getting the movement right: jumps and rattling do not show in a rough or on a sheet; --draft films half size and draws every other frame, in about a quarter of the time or less; --shot films only those shots (a shot that continues another is led up to first); --workers films separate scenes side by side. Writes assets/game/<shot>.mp4, a sheet of six pictures per shot, the solved times in qa/game/TIMELINE.json, and what the camera got wrong about whoever speaks: out of the picture, too small, or under the captions.
+
+  ```text
+  launchclip game film <project> [--shot <id>[,<id>...]] [--rough [--smooth] | --draft] [--workers <n>] # film GAME-SHOTS.json in the game, one frame at a time
+  ```
+
+- `game rough`: Join the filmed shots into qa/game/rough/rough.mp4 with the voices where they fall and a plain sound where each thing lands, make contact sheets of three pictures a second, and write WATCH.md: what is said and when, and the questions to ask somebody who has not heard the idea. Seconds of work, so do it many times.
+
+  ```text
+  launchclip game rough <project>                    # the filmed shots end to end with voices and plain sounds, and sheets for somebody who has never seen it
+  ```
+
+- `game cut`: Write storyboard.json, assets/voice.wav and NARRATION.json from the filmed shots: a full-frame clip per shot, every line at its time, a sound for every cue that names one and for everything a hand-written shot said landed. Then run launchclip finish. An existing storyboard.json is kept as storyboard.before-cut.json.
+
+  ```text
+  launchclip game cut <project>                      # storyboard.json, the voices and the word times from the filmed shots, for finish
+  ```
+
 - `generate brief`: Print the generation brief for every footage shot request ({kind: "shot"}) in a project's storyboard, without calling any provider, so it can be pasted into any image or video tool by hand. Each brief has the keyframe (image) prompt and negative, the motion (video) prompt with its length padded at each end, and a hash; a still or an image request stops at the keyframe. A request that names a real product, person, place or event is refused, with the reason. --shot <id> prints one (a request id or its scene id); --json prints {request, brief, reason} for each, plus accepted ({image, video} files) for steps already made for the current brief, which a re-run reuses instead of paying again.
 
   ```text

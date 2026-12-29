@@ -138,6 +138,10 @@ It sorts your assets, chooses the right kind of video, writes and voices the scr
 
 Every video passes automatic quality checks: nothing outside the safe zone, text big enough to read on a phone, captions that never collide with graphics, motion that never goes dead, and audio at the right level. When a check fails, LaunchClip repairs the problem and checks again, so you get a finished video rather than a list of problems. Each release lowers the number of repairs needed; the goal is right first time, every time.
 
+## Films made in your game
+
+Have a browser game? LaunchClip can film a funny or dramatic short acted by its own characters, in its own places: it writes the story, voices everyone, and films the game one frame at a time, with a real lens blur and explosions behind if you want them. It films a small rough first, so you can say what to change. Ask your agent for *"a funny 20-second short with the characters in my game"*, or see [Films made in your game](docs/guide/game-films.md).
+
 ## Demo autopilot
 
 Point LaunchClip at your SaaS codebase and it records your product demo for you: it starts your app, uses safe demo data, records the key flows in a real browser, and edits them in with zooms and callouts timed to every click. Ask your agent for *"a launch video with a demo of my app"*, or see [Demo autopilot](docs/guide/demo-autopilot.md).

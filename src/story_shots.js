@@ -158,7 +158,8 @@ export function shotEvents(resolved, { media = {} } = {}) {
     if (scene?.in && finite(Number(scene.in.dur))) add("transition", start, start + Number(scene.in.dur), `${path}.in ${scene.in.type}`);
     if (scene?.module === "light-flash") add("flash", start, end, `${path} light-flash`);
     (Array.isArray(scene?.vfx) ? scene.vfx : []).forEach((cue, i) => add("flash", Number(cue?.at) - 0.1, Number(cue?.at) + FLASH_SECONDS, `${path}.vfx[${i}] ${cue?.effect}`));
-    (Array.isArray(scene?.hits) ? scene.hits : []).forEach((hit, i) => add("kick", Number(hit?.at), Number(hit?.at), `${path}.hits[${i}]`));
+    // A clip that keeps still does nothing on a hit but make a sound, so a hit there excuses no broken frame.
+    (Array.isArray(scene?.hits) && !(scene.module === "clip" && scene.params?.move === "none") ? scene.hits : []).forEach((hit, i) => add("kick", Number(hit?.at), Number(hit?.at), `${path}.hits[${i}]`));
   });
   (Array.isArray(resolved?.camera?.kicks) ? resolved.camera.kicks : []).forEach((kick, i) => add("kick", Number(kick?.at), Number(kick?.at), `camera.kicks[${i}]`));
   (Array.isArray(resolved?.light?.pulses) ? resolved.light.pulses : []).forEach((pulse, i) => add("flash", Number(pulse?.at), Number(pulse?.at) + (finite(pulse?.duration) ? pulse.duration : FLASH_SECONDS), `light.pulses[${i}]`));

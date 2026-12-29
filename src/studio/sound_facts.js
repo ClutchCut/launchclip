@@ -286,6 +286,7 @@ export const NAMED_CLAIMS = Object.freeze({
     birds: [["is high and chirping", (s) => s.centroid_hz >= 1500, (s) => `centre ${s.centroid_hz} Hz`]],
     "server-room": [["is a steady low-mid hum", (s) => s.centroid_hz <= 2500, (s) => `centre ${s.centroid_hz} Hz`]],
     "space-hum": [["is a deep hum", (s) => s.centroid_hz <= 600 || s.low >= 0.4, (s) => `centre ${s.centroid_hz} Hz, ${Math.round(s.low * 100)}% under 200 Hz`]],
+    "far-battle": [["is low rumbling", (s) => s.centroid_hz <= 900 || s.low >= 0.4, (s) => `centre ${s.centroid_hz} Hz, ${Math.round(s.low * 100)}% under 200 Hz`]],
     "room-tone": [["is low and dull", (s) => s.centroid_hz <= 2500, (s) => `centre ${s.centroid_hz} Hz`]]
   },
   music: {},

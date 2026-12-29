@@ -65,7 +65,7 @@ export function narrationRequest(narration = {}, overrides = {}) {
 /** Cache key of one take: sha256 of the request and the cache version. */
 export function narrationCacheKey(request) {
   // Pronunciation and settings join the key only when set, so older takes stay cached.
-  const identity = { v: CACHE_VERSION, text: request.text, provider: request.provider, voice: request.voice ?? null, speed: request.speed, ...(request.pronunciation ? { pronunciation: request.pronunciation } : {}), ...(request.settings ? { settings: request.settings } : {}) };
+  const identity = { v: CACHE_VERSION, text: request.text, provider: request.provider, voice: request.voice ?? null, speed: request.speed, ...(request.pronunciation ? { pronunciation: request.pronunciation } : {}), ...(request.settings ? { settings: request.settings } : {}), ...(request.whole ? { whole: true } : {}) };
   return createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 24);
 }
 
@@ -76,7 +76,8 @@ export function voiceCacheDir(project, env = process.env) {
 }
 
 /**
- * Synthesise (or reuse) one take into outFile.
+ * Synthesise (or reuse) one take into outFile. request.whole asks Kokoro for the
+ * text in one go instead of a sentence at a time (src/game/voice.js).
  * options: {outFile, cacheDir, voiceProvider(name) → provider, normalizeVoice(input, output) → loudness,
  *   source (the supplied provider's audio file), edited (supplied: the app
  *   already edited it, so no pause edit), words (supplied: its word timings,
@@ -106,7 +107,7 @@ export async function synthesizeNarration(request, { outFile, cacheDir = null, v
   const provider = voiceProvider(request.provider, {});
   // The provider speaks the respelled text; the words come back as the script's.
   const spoken = request.pronunciation && request.provider !== "supplied" ? applyPronunciation(request.text, request.pronunciation) : null;
-  const synthesis = { text: spoken?.text ?? request.text, voice: request.voice ?? undefined, speed: request.speed, outFile, ...(request.settings ? { settings: request.settings } : {}) };
+  const synthesis = { text: spoken?.text ?? request.text, voice: request.voice ?? undefined, speed: request.speed, outFile, ...(request.settings ? { settings: request.settings } : {}), ...(request.whole ? { whole: true } : {}) };
   if (request.provider === "supplied" && source) synthesis.source = source;
   if (request.provider === "supplied" && edited) Object.assign(synthesis, { edited: true, ...(timed?.length ? { words: timed } : {}) });
   const result = await provider.synthesize(synthesis);

@@ -1,0 +1,11 @@
+{
+  "schema": "launchclip.game-shots.v1",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+  "shots": [
+    { "id": "wait", "file": "shots/1-wait.js", "lines": ["l1"], "lead": 1.5, "tail": 0.7 },
+    { "id": "race", "file": "shots/2-race.js", "seconds": 3.6 },
+    { "id": "ask", "file": "shots/3-ask.js", "lines": ["l2"], "lead": 0.7, "tail": 0.35 },
+    { "id": "nine", "file": "shots/4-nine.js", "lines": ["l3"], "lead": 2.6, "tail": 0.6 },
+    { "id": "off", "file": "shots/5-off.js", "seconds": 3.4 }
+  ]
+}
