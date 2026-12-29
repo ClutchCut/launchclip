@@ -91,7 +91,7 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
   const heard = withHits(solved, film);
   if (action === "rough") {
     const { roughCut } = await import("./rough.js");
-    return { stage: "game-rough", status: "ready", duration: solved.duration, ...await roughCut(project, { solved: heard, takes }), next: "give WATCH.md and the sheets to somebody who has not heard the idea, change what they did not follow, and film it rough again; film it full size only when it holds" };
+    return { stage: "game-rough", status: "ready", duration: solved.duration, ...await roughCut(project, { solved: heard, takes }), next: "show rough.mp4 to the person it is for and change what they say; WATCH.md and the sheets find what is unclear, not whether it is good. Then look at the movement with game film --rough --smooth, before full size" };
   }
   const broken = film.flatMap((shot) => (shot.findings ?? []).filter((entry) => entry.serious && !meant(solved.shots.find(({ id }) => id === shot.id) ?? {}, entry.at)));
   if (broken.length) throw new Error(`the movement is broken in ${broken.length} place${broken.length === 1 ? "" : "s"}:\n${broken.map((entry) => `- ${entry.shot}: ${entry.message} (${entry.strip}). ${entry.fix}`).join("\n")}`);
