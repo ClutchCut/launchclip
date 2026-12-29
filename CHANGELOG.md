@@ -35,6 +35,8 @@
 - Every page being filmed has its own browser, so `--workers` helps on a machine
   without a graphics card (1.7 times as fast here with four). A shot replaces the
   last good one only once it is whole.
+- Captions over a game are 1.4 times the usual size on a phone-shaped film;
+  `captions.size` in `GAME-SHOTS.json` changes it.
 - New ambience bed `far-battle`: soft booms and rumbling a long way off.
 - `game voice` speaks all of a character's lines in one go and cuts them apart,
   so short lines no longer sound as if each were said on a different day. The
