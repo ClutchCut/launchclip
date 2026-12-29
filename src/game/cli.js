@@ -16,6 +16,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_BRAND } from "@launchclip/core/default-brand.mjs";
 import { cutGame, withHits } from "./cut.js";
+import { meant } from "./moves.js";
 import { SHOTS_FILE, shotProblems, timeline, quietStretches } from "./shots.js";
 import { GAME_FILE } from "./stage.js";
 import { STORY_FILE, castFromStory, scriptAgainstStory, storyBrand, storyPage, storyProblems } from "./story.js";
@@ -110,7 +111,7 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
     if (!(Number.isInteger(workers) && workers >= 1 && workers <= 8)) throw new Error(`--workers must be a whole number from 1 to 8; got ${flags.workers}`);
     const voices = {};
     for (const [id, take] of Object.entries(takes)) voices[id] = { speaker: take.speaker, mouth: await mouthCurve(path.join(project, take.file), solved.fps) };
-    const filmed = await filmTimeline(project, solved, { format: doc.format, voices, only, draft: Boolean(flags.draft), rough: Boolean(flags.rough), workers, log, ...adapters });
+    const filmed = await filmTimeline(project, solved, { format: doc.format, voices, only, draft: Boolean(flags.draft), rough: Boolean(flags.rough), smooth: Boolean(flags.smooth), workers, log, ...adapters });
     const before = await optional(project, FILM_FILE);
     const shots = solved.shots.map((shot) => filmed.shots.find((entry) => entry.id === shot.id) ?? before?.shots?.find((entry) => entry.id === shot.id)).filter(Boolean);
     const findings = shots.flatMap((shot) => shot.findings ?? []);
@@ -121,8 +122,10 @@ export async function runGameCommand(action, target, flags = {}, { log = () => {
   const heard = withHits(solved, film);
   if (action === "rough") {
     const { roughCut } = await import("./rough.js");
-    return { stage: "game-rough", status: "ready", duration: solved.duration, ...await roughCut(project, { solved: heard, takes }), next: "give WATCH.md and the sheets to somebody who has not heard the idea, change what they did not follow, and film it rough again; film it full size only when it holds" };
+    return { stage: "game-rough", status: "ready", duration: solved.duration, ...await roughCut(project, { solved: heard, takes }), next: "show rough.mp4 to the person it is for and change what they say; WATCH.md and the sheets find what is unclear, not whether it is good. Then look at the movement with game film --rough --smooth, before full size" };
   }
+  const broken = film.flatMap((shot) => (shot.findings ?? []).filter((entry) => entry.serious && !meant(solved.shots.find(({ id }) => id === shot.id) ?? {}, entry.at)));
+  if (broken.length) throw new Error(`the movement is broken in ${broken.length} place${broken.length === 1 ? "" : "s"}:\n${broken.map((entry) => `- ${entry.shot}: ${entry.message} (${entry.strip}). ${entry.fix}`).join("\n")}`);
   const { file, story } = await cutGame(project, { doc, solved: heard, script, takes, brand: storyBrand((await readStory(project))?.story, DEFAULT_BRAND) });
   const small = film.filter((shot) => shot.quality && shot.quality !== "full").map((shot) => shot.id);
   const findings = [...quietStretches(heard), ...(small.length ? [{ id: "not-full-size", shots: small, message: `${small.join(", ")} ${small.length === 1 ? "is" : "are"} filmed small`, fix: `launchclip game film ${target} --shot ${small.join(",")}` }] : [])];

@@ -1020,8 +1020,8 @@ export function parseFlags(args) {
       flags[name] = true;
       continue;
     }
-    // make --animation, make --refine and game film --rough are switches too.
-    if (name === "animation" || name === "refine" || name === "rough" || name === "yes") {
+    // make --animation, make --refine and game film --rough and --smooth are switches too.
+    if (name === "animation" || name === "refine" || name === "rough" || name === "smooth" || name === "yes") {
       flags[name] = true;
       continue;
     }

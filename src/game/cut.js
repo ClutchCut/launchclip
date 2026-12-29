@@ -39,7 +39,6 @@ export function gameStory(doc, solved, script, { brand = null } = {}) {
     base: null,
     overlays: [spoken ? { type: "captions", ...CHARACTER_CAPTIONS, ...(portrait ? { position: "lower-third", size: PHONE_CAPTIONS } : {}), ...(doc.captions ?? {}) } : { type: "captions", style: "none" }],
     scenes: solved.shots.map((shot) => {
-      // Every cue is something that happens on purpose: eyes that snap open are not a broken frame. Those with a sound name it.
       const hits = shot.cues.filter((cue) => cue.sound || cue.do).map((cue) => ({ at: round3(shot.start + Math.min(cue.t, shot.seconds - 0.06)), event: cue.sound ? "hit" : cue.do, cue: cue.sound ?? "none" }));
       return {
         id: shot.id, module: "clip", start: shot.start, end: shot.end, energy: shot.energy ?? 1,

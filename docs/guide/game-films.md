@@ -9,7 +9,9 @@ Ask your agent, in the folder of your game:
 > Make a funny 20-second short with the characters in my game.
 
 It connects the game, writes a few ideas and a script, voices it, films it
-roughly, changes what does not work, films it properly and finishes it. The rest of this page is what it does, for when you want to do or
+roughly for you to watch, changes what you say, films it properly and finishes
+it. It is new, and nobody has made a film with it yet that they were happy to
+show, so expect to send a rough back more than once. The rest of this page is what it does, for when you want to do or
 change a part yourself. A whole example is in
 [`examples/game/last-stop`](../../examples/game/last-stop).
 
@@ -174,6 +176,8 @@ For both kinds:
 - `lead`, `gap` and `tail` are the pauses before, between and after the lines.
 - `"mix": {"music": "out"}` takes the music away for that shot. `game cut`
   lists any stretch over 4 seconds where nothing at all can be heard.
+- `"sudden": [{"at": 4.1, "why": "the light comes on"}]` says that a change in
+  one frame is meant. `game cut` refuses a jump nobody has explained.
 - `"title"` puts a few words (up to 36 letters) over the shot.
 
 Tall films are 1080 × 1920; set `format` to 1920 × 1080 for a wide one and place
@@ -209,4 +213,7 @@ The short version; the agent's full recipe is the skill's
    game can do big and blurred behind, and nobody in front mentions them.
 5. **Give the most important moment its own close shot**, and time.
 6. **End on what the deed changed**, then stop.
-7. **Rough first, and show it to somebody.** Change it. Again.
+7. **Rough first, and watch it yourself.** The checks find what is broken and an
+   agent finds what is unclear. Only you can say whether it is funny.
+8. **Watch it move.** `--rough --smooth` draws every frame and names jumps and
+   rattles, which no still picture shows.
