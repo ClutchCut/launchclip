@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### One story for every film in a game
+
+- New `launchclip game story <project>` and `GAME-STORY.json`: the world, the
+  trouble that keeps coming back, each lead's want, flaw, voice and way of
+  talking, what returns from film to film, the look, and five or more films
+  worth making. It is written as one page for the person to correct.
+- `game script` then stops a line somebody would never say and a voice that
+  changed; `game voice` and `game cut` take voices and colours from it.
+- New skill reference `game-stories.md`; the example game has a story,
+  `examples/game/last-stop/GAME-STORY.json`.
+
 ### Films made in a browser game
 
 - New `launchclip game look | script | voice | film | rough | cut <project>`: a short

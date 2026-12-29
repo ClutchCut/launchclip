@@ -24,6 +24,9 @@ launchclip game cut    <project>            storyboard.json, voice track, captio
 launchclip finish      <project>            captions, music, effects, master, gates
 ```
 
+More than one film, or a game whose people have no story yet: write the story
+down first, [game-stories.md](game-stories.md).
+
 **This recipe is not proven.** No film made with it from start to finish has yet
 been one its owner wanted to show. Two passed every check and could not be
 watched. A third was changed four times on the word of readers played by a

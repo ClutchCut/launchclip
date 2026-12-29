@@ -68,6 +68,7 @@ const SHARED_REFERENCES = [
   'finishing-in-an-nle.md',
   'frame-faults.md',
   'game-films.md',
+  'game-stories.md',
   'learned-styles.md',
   'look-defaults.md',
   'measure-calibration.md',

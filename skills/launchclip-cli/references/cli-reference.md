@@ -1604,6 +1604,12 @@ Every command answers `--help` or `-h` with its own usage (`launchclip finish --
   launchclip game look <project>                     # open the game in GAME.json, check its stage and picture every character and place
   ```
 
+- `game story`: Check GAME-STORY.json (GAME.json "story", else in the project): the world, the trouble that keeps coming back, each lead's want, flaw and way of talking, what returns from film to film, and five or more distinct films it gives. Leads must be characters the game can show. When it passes, writes qa/game/STORY.md, one page for the person to correct. After that, game script checks every line against it, and voices and colours come from it. Exits 1 when it needs repair.
+
+  ```text
+  launchclip game story <project>                    # check GAME-STORY.json, the world and people every film in the game shares, and write it as one page to correct
+  ```
+
 - `game script`: Check SCRIPT.json as a film acted in a game (medium "game"). Errors (exit 1): nobody is seen to want anything in the first 3 seconds (build.wish), nobody is seen to do anything about it (build.act), too long for --duration with its actions counted. Warnings: too many words or people, long lines, long runs of talk, actions hidden in acting notes, an ending that is talk. It says nothing about whether the script is any good.
 
   ```text

@@ -3,9 +3,10 @@
   "medium": "game",
   "tone": "warm",
   "title": "Is this the number nine?",
+  "film": "number-nine",
   "characters": [
-    { "id": "bus", "name": "The bus", "voice": "am_puck" },
-    { "id": "tortoise", "name": "The tortoise", "voice": "bf_isabella", "speed": 0.85 }
+    { "id": "bus", "name": "The bus" },
+    { "id": "tortoise", "name": "The tortoise" }
   ],
   "build": {
     "wish": { "who": "bus", "wants": "one passenger", "shown": "a1" },

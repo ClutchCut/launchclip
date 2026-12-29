@@ -2,5 +2,6 @@
   "schema": "launchclip.game.v1",
   "title": "Last Stop",
   "serve": { "dir": "..", "mounts": { "/vendor/three/": "../../../../node_modules/three" } },
-  "adapter": "../stage.js"
+  "adapter": "../stage.js",
+  "story": "../GAME-STORY.json"
 }

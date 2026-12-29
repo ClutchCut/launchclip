@@ -183,6 +183,24 @@ For both kinds:
 Tall films are 1080 × 1920; set `format` to 1920 × 1080 for a wide one and place
 people and cameras again, because a wide picture is not a tall one cropped.
 
+## One story for all your films
+
+If you want more than one film, ask your agent to write your game's story down
+first:
+
+> Work out the story of my game: the world, the characters and what they want, and the films worth making.
+
+It reads your game and what you have told it, and writes `GAME-STORY.json`: the
+world, the trouble that keeps coming back, each lead's want, flaw, voice and way
+of talking, and five or more films. `launchclip game story my-film` checks it
+and writes it as one page, `qa/game/STORY.md`, with everything it made up in a
+list at the end for you to correct. Name it in each film's `GAME.json` as
+`"story": "../GAME-STORY.json"`.
+
+After that, voices and colours come from it, and a line somebody would never
+say is stopped before it is voiced. The example has one:
+[`GAME-STORY.json`](../../examples/game/last-stop/GAME-STORY.json).
+
 ## How to make one worth watching
 
 The short version; the agent's full recipe is the skill's
