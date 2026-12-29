@@ -12,6 +12,7 @@
  "shots": [
   {
    "id": "toll",
+   "title": "Every toll costs a year",
    "seconds": 4.4,
    "energy": 1,
    "why": "the bell and what it does, before a word",
@@ -388,30 +389,31 @@
     {
      "at": 0,
      "position": [
-      0.0,
-      1.2,
-      -6.5
+      0,
+      1.6,
+      -3.5
      ],
      "target": [
-      7,
+      5.5,
       -7.5,
       -46
      ],
-     "fov": 34
+     "fov": 38
     },
     {
      "at": 1.35,
      "position": [
       0,
-      0.9,
-      -8.5
+      0.7,
+      -11
      ],
      "target": [
-      7,
-      -7.5,
-      -46
+      8,
+      -7,
+      -48
      ],
-     "fov": 32
+     "fov": 30,
+     "ease": "linear"
     },
     {
      "at": 1.37,
@@ -449,8 +451,8 @@
      "do": "boat",
      "boat": 1,
      "to": [
-      11,
-      -52
+      8.5,
+      -46
      ],
      "seconds": 6
     },
@@ -715,9 +717,6 @@
    "seconds": 2.0,
    "energy": 0,
    "continues": true,
-   "mix": {
-    "music": "out"
-   },
    "camera": [
     {
      "at": 0,
@@ -773,9 +772,6 @@
    "lead": 0.6,
    "tail": 6.2,
    "energy": 0,
-   "mix": {
-    "music": "out"
-   },
    "scene": {
     "place": "tower",
     "seed": 7,
@@ -1045,9 +1041,6 @@
    "seconds": 5.2,
    "energy": 0,
    "continues": true,
-   "mix": {
-    "music": "out"
-   },
    "camera": [
     {
      "at": 0,

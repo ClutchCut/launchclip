@@ -135,7 +135,10 @@ A shot looks like this:
   `"l4.end+0.3"`, `"l4:bakery"` (that word), `"end"`.
 - `lead`, `gap` and `tail` are the pauses before, between and after the lines.
 - `"continues": true` instead of a scene carries on from the shot before.
-- `"mix": {"music": "out"}` takes the music away for that shot.
+- `"mix": {"music": "out"}` takes the music away for that shot. `game cut`
+  lists any stretch over 4 seconds where nothing at all can be heard.
+- `"title"` puts a few words (up to 36 letters) over the shot, for an opening
+  where nobody has spoken yet.
 
 Tall films are 1080 × 1920; set `format` to 1920 × 1080 for a wide one and place
 people and cameras again, because a wide picture is not a tall one cropped.

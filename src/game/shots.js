@@ -11,6 +11,7 @@
 //      camera: [{at, position, target, fov?, ease?}],
 //      cues?: [{at, do, actor?, sound?, shake?, …}],
 //      energy?, mix?: {music: "out"},   as in storyboard.json scenes[].energy and .sound
+//      title?: "Every toll costs a year",  words over the picture, up to 36 letters
 //      why? }]}
 //
 // `at` is seconds from the shot's start, or a moment in it: "start", "end",
@@ -57,6 +58,10 @@ function pointProblem(value, where, actors) {
   return null;
 }
 
+const TITLE_MAX = 36;
+/** Longer than this with no voice, no music and no sound reads as a film that broke. */
+const QUIET_MAX = 4;
+
 /** Everything wrong with a shot list, as sentences. script: SCRIPT.json; stage: the stage's description. */
 export function shotProblems(doc, { script = null, stage = null } = {}) {
   if (!isObject(doc)) return [`${SHOTS_FILE} must be a JSON object`];
@@ -83,6 +88,7 @@ export function shotProblems(doc, { script = null, stage = null } = {}) {
     else if (seen.has(shot.id)) say(`the shot id "${shot.id}" is used twice`);
     else seen.add(shot.id);
     for (const key of ["lead", "tail", "seconds"]) if (shot[key] !== undefined && !(finite(shot[key]) && shot[key] >= 0 && shot[key] <= 60)) say(`${where}.${key} must be seconds from 0 to 60`);
+    if (shot.title !== undefined && !(typeof shot.title === "string" && shot.title.trim() && shot.title.length <= TITLE_MAX)) say(`${where}.title must be words to show over the picture, at most ${TITLE_MAX} letters`);
     const lines = shotLines(shot);
     const ids = new Set(lines.map((line) => line.id));
     for (const line of lines) {
@@ -176,7 +182,7 @@ export function timeline(doc, takes = {}) {
     const at = (value) => Math.min(seconds, Math.max(0, momentAt(value ?? 0, { seconds, lines })));
     const solved = {
       id: shot.id, start: onFrame(clock), end: onFrame(clock + seconds), seconds, frames,
-      continues: shot.continues === true, scene: shot.scene ?? null, energy: shot.energy ?? null, mix: shot.mix ?? null,
+      continues: shot.continues === true, scene: shot.scene ?? null, energy: shot.energy ?? null, mix: shot.mix ?? null, ...(shot.title ? { title: shot.title } : {}),
       lines: [...lines].map(([id, line]) => ({ id, start: round3(line.start), end: round3(line.end), words: line.words.map((word) => ({ ...word, start: round3(word.start), end: round3(word.end) })) })),
       camera: shot.camera.map(({ at: when, ...key }) => ({ t: round3(at(when)), ...key })).sort((a, b) => a.t - b.t),
       cues: (shot.cues ?? []).map(({ at: when, ...cue }) => ({ t: round3(at(when)), ...cue })).sort((a, b) => a.t - b.t)
@@ -185,6 +191,24 @@ export function timeline(doc, takes = {}) {
     return solved;
   });
   return { schema: "launchclip.game-timeline.v1", fps, duration: clock, shots };
+}
+
+/** Stretches where the music is out and nobody speaks and nothing makes a sound for too long. solved: timeline(). */
+export function quietStretches(solved, most = QUIET_MAX) {
+  const found = [];
+  let from = null, shots = [];
+  const close = (until) => {
+    if (from !== null && until - from > most) found.push({ id: "long-silence", start: round3(from), end: round3(until), shots: [...new Set(shots)], message: `nothing can be heard for ${(until - from).toFixed(1)} s (${[...new Set(shots)].join(", ")})`, fix: 'Take "mix": {"music": "out"} off all but the shot the silence is for, or give the picture a sound.' });
+  };
+  for (const shot of solved.shots) {
+    if (shot.mix?.music !== "out") { close(shot.start); from = null; shots = []; continue; }
+    if (from === null) from = shot.start;
+    shots.push(shot.id);
+    const sounds = [...shot.lines, ...shot.cues.filter((cue) => cue.sound && cue.sound !== "none").map((cue) => ({ start: cue.t, end: cue.t + 0.5 }))].sort((a, b) => a.start - b.start);
+    for (const sound of sounds) { close(shot.start + sound.start); from = Math.max(from, shot.start + sound.end); shots = [shot.id]; }
+  }
+  close(solved.duration);
+  return found;
 }
 
 const EASE = {

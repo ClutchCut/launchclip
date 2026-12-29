@@ -193,7 +193,11 @@ keys and cues. `at` is seconds, or a moment: `"l2"`, `"l2.end+0.3"`,
   a small `shake` when it is heavy.
 - Hold after the payoff. `lead`, `tail` and `gap` are where timing lives: make
   the pause before the answer longer than feels safe.
-- `"mix": {"music": "out"}` on a shot takes the music away.
+- `"mix": {"music": "out"}` on a shot takes the music away. Keep it for the
+  one moment it is for: over 4 s of nothing at all sounds broken, and
+  `game cut` says where.
+- `"title": "Every toll costs a year"` puts up to 36 letters over a shot. When
+  nobody speaks in the first 3 s, the rule of the story belongs there.
 - Tall is 1080 × 1920, wide is 1920 × 1080. Wide is not a crop: copy the shot
   list, set the format, and move people apart and cameras in.
 
