@@ -54,7 +54,7 @@ export const HISTORIC_SFX_FAMILIES = Object.freeze(SFX_FAMILY_NAMES.slice(0, 11)
 /** Ambience beds: seamless loops, ducked under narration. */
 export const AMBIENCE_BEDS = Object.freeze([
   'office', 'cafe', 'street-day', 'street-night', 'crickets', 'rain',
-  'waves', 'wind', 'server-room', 'crowd', 'birds', 'room-tone', 'space-hum'
+  'waves', 'wind', 'server-room', 'crowd', 'birds', 'room-tone', 'space-hum', 'far-battle'
 ]);
 
 export const AMBIENCE_NOTES = Object.freeze({
@@ -70,7 +70,8 @@ export const AMBIENCE_NOTES = Object.freeze({
   crowd: 'a large room full of people',
   birds: 'a park in the morning: birdsong over leaves',
   'room-tone': 'a quiet room: just air',
-  'space-hum': 'a deep, slow spaceship drone'
+  'space-hum': 'a deep, slow spaceship drone',
+  'far-battle': 'soft booms and rumbling beyond the hill'
 });
 
 export const WORLD_TIMES = Object.freeze(['day', 'dusk', 'night']);
