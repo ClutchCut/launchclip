@@ -60,6 +60,10 @@ async function imageBytes(file) {
   if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error("slide images must be ordinary PNG, JPEG or WebP files of at most 12 MB");
   const bytes = await readFile(file);
   if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
+  return validatedRaster(bytes);
+}
+function validatedRaster(bytes) {
+  if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
   const kind = bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ? "png"
     : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? "jpeg"
       : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
@@ -73,8 +77,14 @@ export async function preparePresentationImages(plan, { project, root, options, 
   const supplied = new Map();
   let total = 0;
   for (const [index, slide] of plan.slides.entries()) {
-    if (!slide.image?.src) continue;
-    const image = await imageBytes(await readableImage(root, slide.image.src));
+    if (!slide.image?.src && !slide.image?.data) continue;
+    let image;
+    if (slide.image.data) {
+      const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(slide.image.data);
+      if (!match || match[2].length > Math.ceil(MAX_IMAGE_BYTES*4/3)) throw new Error("invalid embedded raster image");
+      image = validatedRaster(Buffer.from(match[2], "base64"));
+      if (image.kind !== match[1]) throw new Error("embedded image type does not match its bytes");
+    } else image = await imageBytes(await readableImage(root, slide.image.src));
     total += image.bytes.length;
     if (total > 80 * 1024 * 1024) throw new Error("presentation images exceed 80 MB; resize them before exporting the self-contained deck");
     supplied.set(index, image);
@@ -85,7 +95,7 @@ export async function preparePresentationImages(plan, { project, root, options, 
     const generator = await (adapters.presentationGenerator ?? makeGenerator)({ project, text: prompt, format: { width: 1200, height: 900, fps: 30 }, options, env: adapters.env ?? process.env, adapters, say: adapters.notice ?? (() => {}) }, { brand });
     try {
       const results = await Promise.allSettled(needsGeneration.map(async ({ slide, index }) => {
-        const shot = await generator.findShot({ id: `presentation-${index + 1}`, type: "image", still: true, keyframeOnly: true, shows: slide.image.prompt, format: { width: 1200, height: 900 }, duration: 4 });
+        const shot = await generator.findShot({ id: `presentation-${index + 1}`, type: "image", still: true, keyframeOnly: true, shows: plan.direction?.artDirection ? `${slide.image.prompt}. Consistent deck art direction: ${plan.direction.artDirection}` : slide.image.prompt, format: { width: 1200, height: 900 }, duration: 4 });
         if (!shot?.file) throw new Error(`slide ${index + 1}: image generation was refused or failed; use an approved provider/budget or supply a local file`);
         return [index, shot.file];
       }));
@@ -106,6 +116,7 @@ export async function preparePresentationImages(plan, { project, root, options, 
     await writeFile(path.join(project, relative), bytes);
     slide.image = { ...slide.image, src: relative };
     delete slide.image.prompt;
+    delete slide.image.data;
     images.set(index, `data:image/${kind};base64,${bytes.toString("base64")}`);
   }
   return images;

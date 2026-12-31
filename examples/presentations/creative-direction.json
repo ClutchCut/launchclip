@@ -1,0 +1,192 @@
+{
+  "title": "A city for walking",
+  "theme": "light",
+  "direction": {
+    "audience": "A fictional urban design working group",
+    "objective": "Choose what to prototype in the next quarter",
+    "response": "Curious about the experience of walking through the city, confident about next steps",
+    "thesis": "Start with the trip people actually take, not a map of roads",
+    "narrative": "Observation, trade-off, practical pilot",
+    "artDirection": "Warm editorial magazine, bold dark typography, parchment and burnt orange; moments of spacious contrast; no fake evidence"
+  },
+  "slides": [
+    {
+      "layout": "title",
+      "title": "A city for walking.",
+      "eyebrow": "A DESIGN CONVERSATION / FIELD NOTES",
+      "body": "Start with the journey people actually make.",
+      "notes": "Ask the room to think of an ordinary walk they made this week."
+    },
+    {
+      "layout": "composition",
+      "title": "The journey is the unit of design.",
+      "eyebrow": "01 / CHANGE THE LENS",
+      "moment": "quiet",
+      "intent": "Reframe the discussion from infrastructure to user experience.",
+      "blocks": [
+        {
+          "type": "statement",
+          "x": 1,
+          "y": 1,
+          "w": 7,
+          "h": 4,
+          "text": "A good street is more than a route."
+        },
+        {
+          "type": "text",
+          "x": 1,
+          "y": 5,
+          "w": 7,
+          "h": 2,
+          "text": "Consider safety, comfort, shade and connection together."
+        },
+        {
+          "type": "list",
+          "x": 9,
+          "y": 1,
+          "w": 4,
+          "h": 6,
+          "tone": "panel",
+          "heading": "Look for",
+          "items": [
+            "Where people pause",
+            "Where crossings feel unsafe",
+            "Where shade disappears",
+            "Where trips naturally connect"
+          ]
+        }
+      ]
+    },
+    {
+      "layout": "composition",
+      "title": "Make the experience visible.",
+      "eyebrow": "02 / FOLLOW THE WALK",
+      "blocks": [
+        {
+          "type": "flow",
+          "x": 1,
+          "y": 1,
+          "w": 12,
+          "h": 3,
+          "steps": [
+            {
+              "label": "Leave home",
+              "detail": "Is the route intuitive?"
+            },
+            {
+              "label": "Cross a road",
+              "detail": "Is it safe and accessible?"
+            },
+            {
+              "label": "Walk in shade",
+              "detail": "Is the trip comfortable?"
+            },
+            {
+              "label": "Reach a destination",
+              "detail": "Is there a reason to stay?"
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "x": 1,
+          "y": 4,
+          "w": 12,
+          "h": 3,
+          "tone": "accent",
+          "text": "Every handoff is an opportunity."
+        }
+      ],
+      "notes": "Ask participants to identify one difficult handoff."
+    },
+    {
+      "layout": "composition",
+      "title": "What should we test first?",
+      "eyebrow": "03 / A FICTIONAL WORKSHOP EXAMPLE",
+      "blocks": [
+        {
+          "type": "chart",
+          "x": 1,
+          "y": 1,
+          "w": 8,
+          "h": 6,
+          "bars": [
+            {
+              "label": "Safer crossings",
+              "value": 8
+            },
+            {
+              "label": "Shade",
+              "value": 6
+            },
+            {
+              "label": "Wayfinding",
+              "value": 3
+            }
+          ],
+          "unit": "votes"
+        },
+        {
+          "type": "metric",
+          "x": 9,
+          "y": 1,
+          "w": 4,
+          "h": 6,
+          "tone": "panel",
+          "value": "17",
+          "label": "illustrative votes",
+          "detail": "Hypothetical workshop numbers, not survey data."
+        }
+      ],
+      "source": "Illustrative data only"
+    },
+    {
+      "layout": "composition",
+      "title": "Commit to a small pilot.",
+      "eyebrow": "04 / THE DECISION",
+      "moment": "dark",
+      "blocks": [
+        {
+          "type": "list",
+          "x": 1,
+          "y": 1,
+          "w": 6,
+          "h": 6,
+          "heading": "Next steps",
+          "items": [
+            "Choose one route",
+            "Observe real trips",
+            "Test one intervention",
+            "Measure and learn"
+          ],
+          "reveal": 1
+        },
+        {
+          "type": "statement",
+          "x": 8,
+          "y": 1,
+          "w": 5,
+          "h": 6,
+          "tone": "accent",
+          "text": "One route. One change. One clear lesson.",
+          "reveal": 2
+        }
+      ],
+      "notes": "Reveal the action list, then the closing principle."
+    }
+  ],
+  "brand": {
+    "colors": {
+      "bg": "#f5eee1",
+      "paper": "#ffffff",
+      "ink": "#232c26",
+      "primary": "#263c31",
+      "accent": "#9b431e"
+    },
+    "fonts": {
+      "display": "DM Serif Display",
+      "body": "DM Sans",
+      "meta": "JetBrains Mono"
+    }
+  }
+}

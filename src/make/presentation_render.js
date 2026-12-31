@@ -1,33 +1,23 @@
-import { mkdir, mkdtemp, rm, writeFile, rename } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, rename, readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { runCommand } from "../renderers/command.js";
+import { presentationOverflow } from "./presentation_geometry.js";
 import { recorderAvailability } from "../demo/record.js";
 
 export async function exportPresentation(project, plan, { withVideo, env } = {}) {
   const { chromium, executablePath, ffmpeg, reasons } = await recorderAvailability({ env });
   if (!chromium || !executablePath || (withVideo && !ffmpeg)) throw new Error(`presentation export needs Chromium and Playwright${withVideo ? " and ffmpeg" : ""}: ${reasons.join("; ")}. The HTML preview is saved; use --plan-only to edit it.`);
   const scratch = await mkdtemp(path.join(project, ".presentation-"));
-  const files = { pdf: "presentation.pdf", stills: [] };
+  const files = { pdf: "presentation.pdf", stills: [], contact_sheet: "contact-sheet.png" };
   try {
     const browser = await chromium.launch({ executablePath, headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       await page.goto(pathToFileURL(path.join(project, "presentation.html")).href);
-      await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
-      const overflow = await page.locator(".slide").evaluateAll(slides => slides.flatMap((slide, index) => {
-        const within = slide.getBoundingClientRect();
-        const clipped = [...slide.querySelectorAll("header, main, footer, h1, h2, li, td, th, article, .bar, .picture, .slide-copy")].some(el => {
-          const box = el.getBoundingClientRect();
-          return box.width > 0 && (box.top < within.top - 1 || box.left < within.left - 1 || box.bottom > within.bottom + 1 || box.right > within.right + 1);
-        });
-        const header = slide.querySelector("header");
-        const main = slide.querySelector("main");
-        const footer = slide.querySelector("footer");
-        const overlap = main.getBoundingClientRect().height > 0 && [...main.children].some(el => el.getBoundingClientRect().bottom > footer.getBoundingClientRect().top - 10 || el.getBoundingClientRect().top < main.getBoundingClientRect().top - 1);
-        const headerOverlap = !main.contains(header) && header.getBoundingClientRect().bottom > main.getBoundingClientRect().top - 10;
-        return clipped || overlap || headerOverlap ? [index + 1] : [];
-      }));
+      await page.addStyleTag({ content: ".presentation-controls{display:none!important}" });
+      await page.evaluate(async () => { document.querySelector(".presentation-controls")?.setAttribute("hidden",""); await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
+      const overflow = await page.locator(".slide").evaluateAll(presentationOverflow);
       if (overflow.length) throw new Error(`Presentation slides ${overflow.join(", ")} overflow. Split their information or select a less crowded layout, then rerun with --slide-plan PRESENTATION.json.`);
       for (let i = 0; i < plan.slides.length; i++) {
         const name = `slide-${String(i + 1).padStart(2, "0")}.png`;
@@ -35,6 +25,11 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
         files.stills.push(path.join("slides", name));
       }
       await page.pdf({ path: path.join(scratch, files.pdf), printBackground: true, preferCSSPageSize: true });
+      const thumbs = await Promise.all(files.stills.map(async name => (await readFile(path.join(scratch, path.basename(name)))).toString("base64")));
+      await page.setViewportSize({width:1500,height:900});
+      await page.setContent(`<!doctype html><style>*{box-sizing:border-box}body{margin:0;background:#101820;color:#fff;font:18px Arial;padding:24px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}figure{margin:0}img{width:100%;display:block}figcaption{margin-top:7px;color:#b7c5d1}</style><main>${thumbs.map((data,i)=>`<figure><img src="data:image/png;base64,${data}"><figcaption>SLIDE ${String(i+1).padStart(2,"0")}</figcaption></figure>`).join("")}</main>`);
+      await page.evaluate(async()=>Promise.all([...document.images].map(img=>img.decode())));
+      await page.screenshot({path:path.join(scratch,files.contact_sheet),fullPage:true});
     } finally { await browser.close(); }
     if (withVideo) {
       files.video = "presentation.mp4";
@@ -45,7 +40,7 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
       await runCommand("ffmpeg", ["-y", "-f", "concat", "-safe", "1", "-i", "slides.ffconcat", "-vf", "fps=30,format=yuv420p", "-t", String(holds.reduce((total, seconds) => total + seconds, 0)), "-c:v", "libx264", "-preset", "veryfast", "-movflags", "+faststart", "-an", files.video], { cwd: scratch });
     }
     await mkdir(path.join(project, "slides"), { recursive: true });
-    for (const name of [...files.stills, files.pdf, ...(files.video ? [files.video] : [])]) await rename(path.join(scratch, path.basename(name)), path.join(project, name));
+    for (const name of [...files.stills, files.pdf, files.contact_sheet, ...(files.video ? [files.video] : [])]) await rename(path.join(scratch, path.basename(name)), path.join(project, name));
     return files;
   } finally { await rm(scratch, { recursive: true, force: true }); }
 }

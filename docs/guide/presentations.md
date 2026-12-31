@@ -8,7 +8,7 @@ Shorts pacing. The design is shared by the browser deck, PDF and slide PNGs.
 ```bash
 launchclip make "A quarterly review for the engineering team. Use these facts: ..." --format presentation --out quarterly-review
 ```
-This selects the usual configured make model (a metered call unless local).
+This selects the usual configured make model for two stages (creative direction, then slide layout; metered calls unless local).
 Give it the meeting purpose, audience, content, figures and sources.
 Do not expect it to research or verify new claims; check the generated plan.
 
@@ -105,3 +105,60 @@ table cell. Split content across slides before sacrificing reading size.
 
 No editable PPTX export, video storyboard, narrated track or social posting
 in this lane.
+
+## Creative direction and bespoke compositions
+
+For impact, begin with the audience and the intended response. Choose a preset or specify custom `brand.colors` (hex bg, paper, ink, primary, accent) and registered `brand.fonts` (display, body, meta); an explicit style pack overrides these. The optional
+`direction` object records six non-empty strings: `audience`, `objective`,
+`response`, `thesis`, `narrative`, and `artDirection`. A slide can have
+`intent`, `notes` (speaker cues), and `moment` (`normal`, `dark`, `quiet`).
+Keep the story and design coherent; tell the truth and preserve supplied facts.
+
+For layouts beyond the presets, use `layout: "composition"` and `blocks`
+(1–10). The content region has 12 columns and six rows. Each block uses
+integer `x`, `y`, `w`, `h` (one-based, positive spans, no overlap).
+Choose `tone` of plain, panel or accent. Optionally assign `reveal` 1–6
+to a block for sequential appearance in live reveal mode.
+
+| Block type | Fields |
+|---|---|
+| statement | text |
+| text | text, optional heading |
+| list | items (1–8 non-empty strings), optional heading |
+| metric | value (string), label, optional detail |
+| quote | text, optional attribution |
+| flow | steps (2–5 objects with label, optional detail) |
+| chart | bars (2–6 objects with label, nonnegative numeric value), optional unit |
+
+The slide's normal image slot is available alongside the composition.
+The renderer checks actual geometry within blocks as well as slide bounds.
+Try the [creative-direction example](../../examples/presentations/creative-direction.json):
+```bash
+launchclip make "A city for walking" --format presentation --slide-plan examples/presentations/creative-direction.json --out city-deck
+```
+Inspect `contact-sheet.png` for narrative flow and the full-size PNGs for
+detail; the make receipt explicitly marks visual review required. Geometry
+checks are not a subjective design or factual review.
+
+## Edit directly in the browser
+
+Open the self-contained `presentation.html` in a modern browser. No
+server, network connection or editor installation is required. Select
+**Edit deck** (E), then click text to change it. For an existing image, click
+the picture to replace with a local PNG, JPEG or WebP (12 MB max), choose
+contain or crop, and edit its alternative text. Use Previous/Next in edit
+mode. Numeric chart values, layout coordinates and adding/removing blocks
+remain source-plan changes, so the chart and its data cannot diverge.
+
+**Save edited HTML** downloads the updated, offline deck for immediate
+playback. **Save source JSON** downloads the editable plan with the current
+raster images embedded (80 MB aggregate limit), so it can be re-rendered:
+```bash
+launchclip make "A city for walking" --format presentation --slide-plan PRESENTATION-edited.json --out city-deck-v2
+```
+This reruns the overflow checks and regenerates PDF, PNG, contact sheet and
+optional video; downloading HTML alone does not update any prior exports.
+Use Notes (N) for speaker notes on the same display, Reveal mode (P) for
+authored block reveals, and Fullscreen for playback. Normal exports always
+show all blocks and omit notes or editing controls. Use the narrative plan
+and contact sheet to guide revisions, not just the pass/fail geometry gate.

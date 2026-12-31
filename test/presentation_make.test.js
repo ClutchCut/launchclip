@@ -80,12 +80,15 @@ test("headless planning chooses meeting layouts and repairs an invalid model res
   const report = await runPresentation("Use the exact budget figures", { cwd, planOnly: true }, {
     env: {}, client: { provider: "test", model: "fake", client: { runStructured: async (request) => {
       calls.push(request);
-      return { value: { presentation_json: JSON.stringify(calls.length === 1 ? { ...deck, slides: [] } : deck) } };
+      if(request.schemaName==="launchclip_presentation_direction")return {value:{direction_json:JSON.stringify({direction:{audience:"Finance team",objective:"Review figures",response:"Clarity",thesis:"Accurate budget",narrative:"Review",artDirection:"Editorial"},outline:[{claim:"Actual figures",intent:"Review budget",visual:"Table"}]})}};
+      return { value: { presentation_json: JSON.stringify(calls.length === 2 ? { ...deck, slides: [] } : deck) } };
     } } }
   });
-  assert.equal(calls.length, 2);
-  assert.match(calls[0].instructions, /not a social carousel or video/);
-  assert.match(calls[1].input, /slides must contain/);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].instructions, /creative director/);
+  assert.match(calls[1].instructions, /not a social carousel or video/);
+  assert.match(calls[1].input, /Accurate budget/);
+  assert.match(calls[2].input, /slides must contain/);
   assert.equal(report.presentation.slides, 3);
 });
 
@@ -222,4 +225,91 @@ test("actual themed image slide exports using the bundled typography", { skip: m
   const reexport = await runPresentation("Next quarter", { cwd, slidePlan: path.join(report.project, "PRESENTATION.json"), out: "reexport", planOnly: true });
   assert.equal(reexport.presentation.images, 1);
   assert.equal(reexport.presentation.style, "paper-collage");
+});
+
+test("creative directions and compositional blocks are expressive but bounded", async () => {
+  const sample=JSON.parse(await readFile("examples/presentations/creative-direction.json","utf8"));
+  const html=renderPresentationHtml(sample);
+  assert.match(html,/composition-grid/);
+  assert.match(html,/data-reveal="2"/);
+  assert.match(html,/A good street is more than a route/);
+  const invalid=structuredClone(sample);
+  invalid.slides[1].blocks[1].y=1;
+  assert.throws(()=>validatePresentation(invalid),/overlaps/);
+  invalid.slides[1].blocks[1].y=5;
+  invalid.slides[1].blocks[1].text="<script>alert(1)</script>";
+  assert.doesNotMatch(renderPresentationHtml(invalid),/<script>alert\(1\)<\/script>/);
+  invalid.slides[1].blocks[1].w=13;
+  assert.throws(()=>validatePresentation(invalid),/fit the 12/);
+  invalid.slides[1].blocks[1].w=7;
+  invalid.slides[1].blocks[1].html="<iframe>";
+  assert.throws(()=>validatePresentation(invalid),/does not support html/);
+});
+
+test("browser edits text and pictures in place, saving portable plan and offline HTML", {skip:mediaSkip()}, async t=>{
+  const {recorderAvailability}=await import("../src/demo/record.js");
+  const {chromium,executablePath,reasons}=await recorderAvailability();
+  if(!chromium||!executablePath)return t.skip(reasons.join("; "));
+  const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-edit-deck-"));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const assets=path.resolve("examples/story/cinematic-16x9/assets/photos");
+  const slides=[{layout:"title",title:"Original title",body:"Original subtitle",image:{src:"dawn-ridge.jpg",alt:"Mountains"}},{layout:"composition",title:"Next slide",notes:"A private speaker cue",blocks:[{type:"statement",x:1,y:1,w:12,h:6,text:"Original statement",reveal:1}]}];
+  await writeFile(path.join(cwd,"deck.json"),JSON.stringify({title:"Edit test",slides}));
+  const {runPresentation}=await import("../src/make/presentation.js");
+  const report=await runPresentation("Edit test",{cwd,slidePlan:"deck.json",assets,planOnly:true});
+  const browser=await chromium.launch({executablePath,headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720},acceptDownloads:true});
+    const errors=[];page.on("pageerror",e=>errors.push(e.message));
+    const {pathToFileURL}=await import("node:url");
+    await page.goto(pathToFileURL(path.join(report.project,"presentation.html")).href);
+    await page.locator("#start-edit").click();
+    await page.locator("[data-field=title]").first().fill("Edited title");
+    await page.locator("figure.picture").first().click();
+    await page.locator("#image-fit").selectOption("cover");
+    await page.locator("#image-alt").fill("Edited mountain");
+    await page.locator("#image-alt").blur();
+    const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDbcAAAAASUVORK5CYII=","base64");
+    await page.locator("#replace-image").setInputFiles({name:"new.png",mimeType:"image/png",buffer:pixel});
+    await page.waitForFunction(()=>document.querySelector("figure img").src.startsWith("data:image/png"));
+    const [jsonDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#download-plan").click()]);
+    const json=path.join(cwd,"edited.json");await jsonDownload.saveAs(json);
+    const changed=JSON.parse(await readFile(json,"utf8"));
+    assert.equal(changed.slides[0].title,"Edited title");
+    assert.equal(changed.slides[0].image.fit,"cover");
+    assert.equal(changed.slides[0].image.alt,"Edited mountain");
+    assert.match(changed.slides[0].image.data,/^data:image\/png;base64,/);
+    const [htmlDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#download-html").click()]);
+    const edited=path.join(cwd,"edited.html");await htmlDownload.saveAs(edited);
+    await page.goto(pathToFileURL(edited).href);
+    assert.equal(await page.locator("h1").first().innerText(),"Edited title");
+    assert.equal(await page.locator("figure img").first().getAttribute("alt"),"Edited mountain");
+    await page.locator("#toggle-reveals").click();
+    await page.locator("body").click({position:{x:2,y:2}});
+    await page.keyboard.press("End");
+    await page.waitForFunction(()=>document.querySelector("[data-reveal]").classList.contains("reveal-pending"));
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(()=>!document.querySelector("[data-reveal]").classList.contains("reveal-pending"));
+    assert.deepEqual(errors,[]);
+    const rendered=await runPresentation("Edited",{cwd,slidePlan:json,out:"edited-export",planOnly:true});
+    assert.equal(rendered.presentation.images,1);
+    assert.match(await readFile(path.join(rendered.project,"presentation.html"),"utf8"),/Edited title/);
+  }finally{await browser.close();}
+});
+
+test("creative sample renders contact sheet and refuses block overflow",{skip:mediaSkip()},async t=>{
+  const {recorderAvailability}=await import("../src/demo/record.js");
+  const available=await recorderAvailability();
+  if(!available.chromium||!available.executablePath)return t.skip(available.reasons.join("; "));
+  const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-composition-"));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const {runPresentation}=await import("../src/make/presentation.js");
+  const fixture=path.resolve("examples/presentations/creative-direction.json");
+  const report=await runPresentation("Creative example",{cwd,slidePlan:fixture,out:"good"});
+  assert.equal(report.presentation.visual_review,"required");
+  const sheet=await readFile(path.join(report.project,report.presentation.files.contact_sheet));
+  assert.equal(sheet.readUInt32BE(16),1500);
+  const overflow={title:"Dense composition",slides:[{layout:"composition",title:"Too much",blocks:[{type:"statement",x:1,y:1,w:2,h:1,text:"Excessively dense wording ".repeat(24)}]}]};
+  const file=path.join(cwd,"overflow.json");await writeFile(file,JSON.stringify(overflow));
+  await assert.rejects(runPresentation("Overflow",{cwd,slidePlan:file,out:"bad"}),/slides 1 overflow/);
 });
