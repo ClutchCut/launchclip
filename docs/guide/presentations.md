@@ -8,7 +8,7 @@ Shorts pacing. The design is shared by the browser deck, PDF and slide PNGs.
 ```bash
 launchclip make "A quarterly review for the engineering team. Use these facts: ..." --format presentation --out quarterly-review
 ```
-This selects the usual configured make model (a metered call unless local).
+This selects the usual configured make model for two stages (creative direction, then slide layout; metered calls unless local).
 Give it the meeting purpose, audience, content, figures and sources.
 Do not expect it to research or verify new claims; check the generated plan.
 
@@ -105,3 +105,111 @@ table cell. Split content across slides before sacrificing reading size.
 
 No editable PPTX export, video storyboard, narrated track or social posting
 in this lane.
+
+## Creative direction and bespoke compositions
+
+For impact, begin with the audience and the intended response. Choose a preset or specify custom `brand.colors` (hex bg, paper, ink, primary, accent) and registered `brand.fonts` (display, body, meta); an explicit style pack overrides these. The optional
+`direction` object records six non-empty strings: `audience`, `objective`,
+`response`, `thesis`, `narrative`, and `artDirection`. A slide can have
+`intent`, `notes` (speaker cues), and `moment` (`normal`, `dark`, `quiet`).
+Keep the story and design coherent; tell the truth and preserve supplied facts.
+
+For layouts beyond the presets, use `layout: "composition"` and `blocks`
+(1–10). The content region has 12 columns and six rows. Each block uses
+integer `x`, `y`, `w`, `h` (one-based, positive spans, no overlap).
+Choose `tone` of plain, panel or accent. Optionally assign `reveal` 1–6
+to a block for sequential appearance in live reveal mode.
+
+| Block type | Fields |
+|---|---|
+| statement | text |
+| text | text, optional heading |
+| list | items (1–8 non-empty strings), optional heading |
+| metric | value (string), label, optional detail |
+| quote | text, optional attribution |
+| flow | steps (2–5 objects with label, optional detail) |
+| chart | bars (2–6 objects with label, nonnegative numeric value), optional unit |
+
+The slide's normal image slot is available alongside the composition.
+The renderer checks actual geometry within blocks as well as slide bounds.
+Try the [creative-direction example](../../examples/presentations/creative-direction.json):
+```bash
+launchclip make "A city for walking" --format presentation --slide-plan examples/presentations/creative-direction.json --out city-deck
+```
+Inspect `contact-sheet.png` for narrative flow and the full-size PNGs for
+detail; the make receipt explicitly marks visual review required. Geometry
+checks are not a subjective design or factual review.
+
+## Edit directly in the browser
+
+Open the self-contained `presentation.html` in a modern browser. No
+server, network connection or editor installation is required. Select
+**Edit deck** (E) to open the workspace with slide thumbnails, fit/zoom controls, a large slide canvas and contextual inspector. Select a thumbnail or use Previous/Next; click text to change it. For an existing image, click
+the picture to replace with a local PNG, JPEG or WebP (12 MB max), choose
+contain or crop, and edit its alternative text. Choose Present to leave the editor and view the clean deck. Numeric chart values, layout coordinates and adding/removing blocks
+remain source-plan changes, so the chart and its data cannot diverge.
+
+**Save HTML** downloads the updated, offline deck for immediate
+playback. **Save source JSON** in the inspector downloads the editable plan with the current
+raster images embedded (80 MB aggregate limit), so it can be re-rendered:
+```bash
+launchclip make "A city for walking" --format presentation --slide-plan PRESENTATION-edited.json --out city-deck-v2
+```
+This reruns the overflow checks and regenerates PDF, PNG, contact sheet and
+optional video; downloading HTML alone does not update any prior exports.
+Use Notes (N) for speaker notes on the same display, Reveal mode (P) for
+authored block reveals, and Fullscreen for playback. Normal exports always
+show all blocks and omit notes or editing controls. Use the narrative plan
+and contact sheet to guide revisions, not just the pass/fail geometry gate.
+
+## Freeform canvas for art-directed decks
+
+Use `layout: "canvas"` when the brief is creative, visual, editorial,
+cinematic, branded or needs a composition a template cannot express. A
+canvas is a 1920×1080 editable, layered slide without forced headers or
+footers. `title` is metadata; include the actual visible titles, required
+facts, citations and labels as text layers. Do not combine this layout
+with the older slide body/image/source fields.
+
+- `background`: six-digit hex or gradient object `{from,to,angle}`.
+- `elements`: 1–36 ordered back-to-front, each with type, x, y, w, h
+  (pixel coordinates constrained to the canvas); opacity 0–1 and reveal
+  1–6 optional.
+- Text: `text,fontSize` (22–220), optional `font` display/body/meta,
+  `color` hex, `weight` 400/500/600/700/800, `align` left/center/right,
+  `valign` top/center/bottom, `leading` 0.8–1.7 and `tracking` −8–12.
+- Shape: `shape` rect/ellipse/triangle/diamond/ring, `fill` (hex or
+  gradient), optional stroke, strokeWidth (0–20), radius (0–250).
+  Layer shapes intentionally with photos and type, e.g. a contrast tint.
+- Image: `image` with src relative to asset folder or explicitly budgeted
+  prompt, alt, fit contain/cover; optional radius. Multiple images and
+  independent crops are supported. Source JSON remains portable.
+- Chart: `bars` (2–8 label/nonnegative value pairs), optional unit,
+  color, ink, fontSize 22–56. Table: `headers` (2–6 strings), `rows`
+  (1–10 matching rows), optional color/ink/fontSize. All values, labels and
+  cells remain editable in the source; charts have a zero baseline.
+- Browser editor: select a canvas text/image/data layer to adjust
+  position and size using the inspector or visible drag/resize handles (Alt-drag remains available); text size is editable for
+  text layers. Click inside text to edit copy; click a specific image to
+  replace it independently or adjust fit/alt. Save checked HTML or a
+  portable source JSON. Shapes and numeric chart data are authored in
+  the source plan. Layers outside the canvas, overflowing content or
+  overlapping text regions fail checked export.
+
+The examples use existing repository artwork/mock fixtures; run them
+from a repository checkout (not bundled asset paths in a global install):
+
+```bash
+launchclip make "Field notes" --format presentation --slide-plan examples/presentations/canvas-editorial.json --assets examples/story/cinematic-16x9/assets --out field-notes
+launchclip make "Signal" --format presentation --slide-plan examples/presentations/canvas-product.json --assets examples/story/cinematic-16x9/assets --out signal
+```
+
+These illustrate distinct art directions, not templates to repeat:
+poster/magazine with full-bleed illustration and geometric visual motif,
+and a high-contrast product concept with native diagram, chart and screen
+collage. User data and images must replace the illustrative examples.
+Design a new visual system around each brief. For an agent in chat,
+preserve untouched slides and assets when the user asks for a targeted
+change; edit only the relevant source elements and re-render. Review
+the contact sheet and inspect the full-size rendered slides for contrast,
+font hierarchy, crop, intentional whitespace and every required claim.

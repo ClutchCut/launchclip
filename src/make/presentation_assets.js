@@ -6,6 +6,7 @@ import path from "node:path";
 import { contrastRatio, mixColor } from "@launchclip/core/catalog-b-base.mjs";
 import { registeredFamily, registryFontFaces, fontFaceRule, FONT_ROLE_DEFAULTS } from "@launchclip/core/fonts.mjs";
 import { resolveStyleV2 } from "../style_store.js";
+import { presentationImageSlots } from "./presentation_canvas.js";
 import { makeGenerator } from "./generate.js";
 
 const require = createRequire(import.meta.url);
@@ -43,7 +44,18 @@ export async function presentationStyle(plan, options, cwd) {
 
 export async function availablePresentationImages(root) {
   if (!root) return [];
-  return (await readdir(root, { withFileTypes: true })).filter(entry => entry.isFile() && IMAGE.test(entry.name)).map(entry => entry.name).sort();
+  const files=[];
+  async function visit(dir,prefix,depth) {
+    const entries=(await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name));
+    for(const entry of entries) {
+      if(files.length>=200)return;
+      const relative=prefix?prefix+"/"+entry.name:entry.name;
+      if(entry.isFile()&&IMAGE.test(entry.name))files.push(relative);
+      else if(entry.isDirectory()&&!entry.name.startsWith(".")&&depth<3)await visit(path.join(dir,entry.name),relative,depth+1);
+    }
+  }
+  await visit(root,"",0);
+  return files;
 }
 
 async function readableImage(root, src) {
@@ -60,6 +72,10 @@ async function imageBytes(file) {
   if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error("slide images must be ordinary PNG, JPEG or WebP files of at most 12 MB");
   const bytes = await readFile(file);
   if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
+  return validatedRaster(bytes);
+}
+function validatedRaster(bytes) {
+  if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
   const kind = bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ? "png"
     : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? "jpeg"
       : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
@@ -69,44 +85,54 @@ async function imageBytes(file) {
 
 export async function preparePresentationImages(plan, { project, root, options, adapters, prompt, brand }) {
   const images = new Map();
-  const needsGeneration = plan.slides.map((slide, index) => ({ slide, index })).filter(({ slide }) => slide.image?.prompt);
+  const slots=presentationImageSlots(plan);
+  const needsGeneration = slots.filter(slot=>slot.image.prompt);
   const supplied = new Map();
   let total = 0;
-  for (const [index, slide] of plan.slides.entries()) {
-    if (!slide.image?.src) continue;
-    const image = await imageBytes(await readableImage(root, slide.image.src));
+  for (const slot of slots) {
+    if (!slot.image.src && !slot.image.data) continue;
+    let image;
+    if (slot.image.data) {
+      const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(slot.image.data);
+      if (!match || match[2].length > Math.ceil(MAX_IMAGE_BYTES*4/3)) throw new Error("invalid embedded raster image");
+      image = validatedRaster(Buffer.from(match[2], "base64"));
+      if (image.kind !== match[1]) throw new Error("embedded image type does not match its bytes");
+    } else image = await imageBytes(await readableImage(root, slot.image.src));
     total += image.bytes.length;
     if (total > 80 * 1024 * 1024) throw new Error("presentation images exceed 80 MB; resize them before exporting the self-contained deck");
-    supplied.set(index, image);
+    supplied.set(slot.key, image);
   }
   let generated = new Map();
   if (needsGeneration.length && !options.planOnly) {
     if (!options.generate && !options.generateImage) throw new Error("slides request generated pictures; supply local image src files or opt in with --generate <provider> and --budget");
     const generator = await (adapters.presentationGenerator ?? makeGenerator)({ project, text: prompt, format: { width: 1200, height: 900, fps: 30 }, options, env: adapters.env ?? process.env, adapters, say: adapters.notice ?? (() => {}) }, { brand });
     try {
-      const results = await Promise.allSettled(needsGeneration.map(async ({ slide, index }) => {
-        const shot = await generator.findShot({ id: `presentation-${index + 1}`, type: "image", still: true, keyframeOnly: true, shows: slide.image.prompt, format: { width: 1200, height: 900 }, duration: 4 });
+      const results = await Promise.allSettled(needsGeneration.map(async slot => {
+        const {image,index,key,name,width,height}=slot;
+        const scale=1200/Math.max(width,height);
+        const size={width:Math.max(256,Math.round(width*scale)),height:Math.max(256,Math.round(height*scale))};
+        const shot = await generator.findShot({ id: `presentation-${name}`, type: "image", still: true, keyframeOnly: true, shows: plan.direction?.artDirection ? `${image.prompt}. Consistent deck art direction: ${plan.direction.artDirection}` : image.prompt, format: size, duration: 4 });
         if (!shot?.file) throw new Error(`slide ${index + 1}: image generation was refused or failed; use an approved provider/budget or supply a local file`);
-        return [index, shot.file];
+        return [key, shot.file];
       }));
       const failed = results.find(result => result.status === "rejected");
       if (failed) throw failed.reason;
       generated = new Map(results.map(result => result.value));
     } finally { await generator.close(); }
   }
-  for (const [index, slide] of plan.slides.entries()) {
-    if (!slide.image) continue;
-    const image = supplied.get(index) ?? (generated.has(index) ? await imageBytes(generated.get(index)) : null);
+  for (const slot of slots) {
+    const image = supplied.get(slot.key) ?? (generated.has(slot.key) ? await imageBytes(generated.get(slot.key)) : null);
     if (!image) continue; // plan-only: show the promised picture as a placeholder.
     const { bytes, kind } = image;
-    if (generated.has(index)) total += bytes.length;
+    if (generated.has(slot.key)) total += bytes.length;
     if (total > 80 * 1024 * 1024) throw new Error("presentation images exceed 80 MB; resize them before exporting the self-contained deck");
-    const relative = `presentation-assets/slide-${String(index + 1).padStart(2,"0")}.${kind}`;
+    const relative = `presentation-assets/${slot.name}.${kind}`;
     await mkdir(path.join(project, "presentation-assets"), { recursive: true });
     await writeFile(path.join(project, relative), bytes);
-    slide.image = { ...slide.image, src: relative };
-    delete slide.image.prompt;
-    images.set(index, `data:image/${kind};base64,${bytes.toString("base64")}`);
+    slot.image.src=relative;
+    delete slot.image.prompt;
+    delete slot.image.data;
+    images.set(slot.key, `data:image/${kind};base64,${bytes.toString("base64")}`);
   }
   return images;
 }

@@ -1,49 +1,93 @@
-# Design a meeting presentation
+# Direct and design a meeting presentation
 
-A presentation has a human-controlled pace, a landscape canvas and an audience
-that may need to study details. It is not a vertical video or a social carousel.
-The default is 1920×1080 (16:9). The audience should be able to read it from
-the back of a meeting room.
+A presentation is a sequence of experiences for a particular audience, not a
+social carousel or a pile of templates. The landscape 1920×1080 canvas must
+work at human-controlled pace and from the back of a meeting room.
 
-1. Establish audience, objective, supplied facts, decision and expected
-   presentation context. Keep supplied slide boundaries where requested.
-2. Choose a coherent visual system (professional, playful, indie, light, dark
-   or warm). Reuse existing LaunchClip style packs with `--style <name|path>`
-   when the user has brand guidance; the deck uses their colours and bundled
-   typefaces but not video-specific pacing or captions. Use space, alignment,
-   one typographic hierarchy and deliberate contrast. Choose layout by what
-   the viewer must understand: a title/section for a change of topic, columns
-   for comparison, metrics for a small set of KPIs, table for precise details,
-   bars for comparable quantities, content for a concise argument or list,
-   visual for a photograph or large diagram.
-   Vary layouts where the material calls for a change, not arbitrarily.
-3. Author a JSON plan. Use the schema and runnable examples in the
-   [presentation guide](../../../docs/guide/presentations.md). Preserve
-   required content verbatim, including figures, units and source labels.
-   A dense slide can be appropriate. Use compact density for a detailed table or
-   extra points, group related details, make labels explicit, split when needed; do not silently omit detail to fit a visual template.
-4. Pictures: use actual supplied photos, screenshots, brand artwork or diagrams
-   and choose crop/contain purposefully. Add an image object to any layout,
-   or use a visual layout. For original pictures, use the available image
-   generation tool, then pass the local file in `--assets <directory>` and
-   reference its relative path. In a headless API run use the budgeted
-   `--generate` path only with explicit configured provider and budget; do
-   not generate fake evidence or silently omit requested pictures.
-5. Run `launchclip make "<brief>" --format presentation --slide-plan <plan.json> --out <project>`.
-   No additional model call. Add `--plan-only` to preview the HTML without
-   starting a browser. Open the HTML, use left/right or Page Up/Down to navigate.
-   Default render produces PNGs and a PDF; it refuses overflowing slides.
-6. Review every rendered slide at normal presentation scale, especially tables
-   and columns: read every text block, verify values against the provided
-   material, check whitespace, contrast, and shared alignment, and revise the
-   plan rather than shrinking fonts or deleting content. Review exact slide
-   ordering. Deliver HTML and PDF; PNGs are useful for reuse.
-7. Only if requested, add `--with-video` to the same command. Set each slide's
-   `seconds` by reading time (allow 15–30 seconds for dense content); no
-   automatic music, narration or fast cuts. It is the same settled slides,
-   sequenced into a silent MP4, not a newly written promotional video.
+## Creative direction before layout
 
-The headless route without `--slide-plan` uses the configured make model to
-design the plan from a brief. Prefer agent-authored JSON when the subscription
-agent already has the content. The output is a browser presentation and PDF,
-not an editable PowerPoint .pptx file.
+1. Identify the audience, occasion, duration, objective, central thesis and
+   desired response (thought, feeling or action). Preserve the user's required
+   slide boundaries, exact figures, quotes, units, source labels and ordering.
+   Choose the narrative approach for this occasion: investigation, teaching,
+   proposal, progress review, celebration, demonstration or another honest
+   structure. Don't turn a report or family conversation into a sales pitch.
+2. Write the sequence of slide claims and transitions before designing. Open
+   with the right question, promise or context; develop it through evidence,
+   contrasts, examples and decisions; earn the closing. Each slide should
+   change what the audience knows or feels. Keep detailed supporting material
+   visible when the brief requires it. Speaker notes are cues, not a dumping
+   ground for required facts.
+3. Explore three distinct creative routes before choosing **one art direction**.
+   Compare the visual concept, emotional tone, art medium, typography,
+   composition, visual motifs and image treatment of each, not just colours.
+   Choose what uniquely serves the brief; avoid the default SaaS aesthetic.
+   If the deck is high stakes or the direction is subjective, render two or
+   three radically different **single-slide covers** first, compare their
+   actual pixels and choose the strongest one before committing to the full
+   deck. Do not use expensive generation merely to audition concepts:
+   prototype with provided images and native shapes; generate only when
+   the chosen concept calls for it and the user has approved the provider
+   and budget.
+   A fashion editorial, scientific lecture, family celebration, board review,
+   product launch and illustrated children's lesson deserve different design
+   languages. Build a bespoke visual world, not variations of a generic card.
+   Establish theme, brand palette, typography,
+   alignment, image treatment and visual rhythm. Reuse existing style packs
+   with `--style <name|path>`. Alternate spacious, striking moments with
+   information-rich pages where appropriate; use `moment: "dark"` or
+   `"quiet"` for deliberate changes, not randomly. Use pictures, diagrams,
+   charts and typography to carry meaning, not decoration. No fake evidence,
+   invented claims, unlabeled hypothetical data or fabricated quotations.
+4. Author a structured JSON plan with `direction` (audience, objective,
+   response, thesis, narrative, artDirection) and slide `intent`, optional
+   `notes`, `moment`, `seconds`. Use the simple preset layouts for familiar
+   slide jobs. Prefer `layout: "canvas"` for genuinely art-directed slides:
+   freeform layered 1920×1080 native text, gradients, shapes, photographs,
+   editable charts and tables. Explicitly position and scale each element,
+   including visible titles and sources. Use full-bleed visuals, dramatic
+   type, designed diagram systems, deliberate visual motifs, custom
+   photo crops and bento/editorial spreads only where they strengthen
+   the claim. Use `layout: "composition"` for non-overlapping grid-based
+   informational slides. Do not force every slide into a template. Mix statements, body copy,
+   lists, metrics, quotes, labeled flows and zero-baseline bars. Do not use
+   arbitrary HTML/JS or fake chart values. See the
+   [guide](../../../docs/guide/presentations.md) and
+   [worked composition](../../../examples/presentations/creative-direction.json),
+   [editorial canvas](../../../examples/presentations/canvas-editorial.json) and
+   [product canvas](../../../examples/presentations/canvas-product.json).
+5. Use actual supplied photos, screenshots and diagrams. Crop only when
+   appropriate; default to contain for evidence. For original illustrations,
+   use the available image generation tool and local asset paths, maintaining
+   consistent art direction. Headless generation requires explicit provider
+   and budget. Do not spend without approval or generate fake product evidence.
+6. Run `launchclip make "<brief>" --format presentation --slide-plan <plan.json> --out <project>`.
+   This renders HTML, PDF, PNGs and a contact sheet without an additional
+   model call. `--plan-only` creates HTML and source only. Inspect the
+   **contact-sheet.png** for sequence, monotony, pacing and deliberate visual
+   contrast, then inspect every full-size slide for readability, clipping,
+   factual fidelity and image quality. Do not equate passing geometry checks
+   with good design. Revise the source and re-render; check the final outputs.
+   Keep dense information legible; use compact density or split, never
+   silently truncate.
+7. Give the user the editable HTML and source, not only a PDF. Open
+   `presentation.html` and select **Edit deck** (or E) to enter the local
+   workspace. Use real slide thumbnails and zoom controls, click visible
+   text or images and use the contextual inspector. Replace an image,
+   crop/contain, or edit alt text; canvas text/image layers also support
+   drag/resize handles, geometry fields, and text-size adjustment. Save HTML
+   for offline presentation or Save source JSON for a checked re-render. Save edited HTML for immediate
+   offline playback, or save portable source JSON for a checked re-render
+   of PDF/PNG/video. Files are downloaded, not overwritten; existing exports
+   remain unchanged until re-rendered. Chart numbers and layout coordinates
+   are source-plan edits, not free text. Use Notes/N for visible speaker cues
+   and Reveal mode/P to advance authored progressive reveals. Notes are
+   visible on the same screen; don't expose them on a shared projector.
+8. Only on request, add `--with-video`. Set each slide's seconds for reading
+   time (15–30 seconds for dense material). The video holds the settled
+   slides without narration, music, automatic social pacing or live reveals.
+
+Headless make uses the configured make model to direct and plan the deck
+from the supplied brief. Prefer agent-authored JSON when the subscription
+agent already has the content and can visually review. The editable offline
+HTML is the native presentation format, not a PowerPoint file.

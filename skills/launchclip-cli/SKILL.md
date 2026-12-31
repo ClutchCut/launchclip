@@ -31,7 +31,10 @@ Choose one lane:
   exact plan yourself and pass `--slide-plan <deck.json>` to avoid model
   billing. Use `--assets <dir>` for supplied pictures, `--style <pack>` for
   brand colour and type, and the budgeted `--generate` path for requested
-  original illustrations. Use HTML, PNG and PDF for meetings; add `--with-video` only for a
+  original illustrations. Plan a narrative and art direction before layout; use
+  the flexible composition grid for bespoke slides. Review the contact sheet.
+  Edit text and pictures directly in the offline HTML, then save HTML or
+  portable JSON to re-render checked PDF/PNGs. Add `--with-video` only for a
   silent slideshow video. See [docs/guide/presentations.md](../../docs/guide/presentations.md).
 - **Model-directed production:** use `produce` or its resumable production
   stages. Planning and visual critique use OpenAI; frame authoring and bounded

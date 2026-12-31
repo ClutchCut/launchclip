@@ -1,0 +1,721 @@
+{
+  "title": "SIGNAL / Less noise. More signal.",
+  "theme": "light",
+  "brand": {
+    "colors": {
+      "bg": "#0b142b",
+      "ink": "#f7f8fd",
+      "primary": "#365ded",
+      "accent": "#c9f54e",
+      "paper": "#f7f8fd"
+    },
+    "fonts": {
+      "display": "Space Grotesk",
+      "body": "DM Sans",
+      "meta": "JetBrains Mono"
+    }
+  },
+  "direction": {
+    "audience": "A fictional product strategy team",
+    "objective": "Evaluate an illustrative workflow concept",
+    "response": "Understand and discuss a concrete product opportunity",
+    "thesis": "The interface should convert attention into clear action",
+    "narrative": "Product launch, system explanation, evidence, scoped decision",
+    "artDirection": "Premium technology keynote: deep navy, electric cobalt, acid lime, geometric rings, tight Swiss typography, product-screen collage, asymmetric information-rich grids; factual labels for illustrative examples."
+  },
+  "slides": [
+    {
+      "layout": "canvas",
+      "title": "Less noise. More signal.",
+      "background": {
+        "from": "#0b142b",
+        "to": "#101f55",
+        "angle": 135
+      },
+      "elements": [
+        {
+          "type": "shape",
+          "x": 1208,
+          "y": 94,
+          "w": 578,
+          "h": 578,
+          "shape": "ellipse",
+          "fill": "#365ded",
+          "opacity": 0.7
+        },
+        {
+          "type": "shape",
+          "x": 1330,
+          "y": 216,
+          "w": 334,
+          "h": 334,
+          "shape": "ring",
+          "fill": "#c9f54e",
+          "stroke": "#c9f54e",
+          "strokeWidth": 3
+        },
+        {
+          "type": "shape",
+          "x": 1430,
+          "y": 316,
+          "w": 134,
+          "h": 134,
+          "shape": "ellipse",
+          "fill": "#c9f54e"
+        },
+        {
+          "type": "shape",
+          "x": 1138,
+          "y": 24,
+          "w": 718,
+          "h": 718,
+          "shape": "ring",
+          "fill": "#365ded",
+          "stroke": "#365ded",
+          "strokeWidth": 3,
+          "opacity": 0.65
+        },
+        {
+          "type": "shape",
+          "x": 1678,
+          "y": 580,
+          "w": 44,
+          "h": 44,
+          "shape": "ellipse",
+          "fill": "#c9f54e"
+        },
+        {
+          "type": "text",
+          "x": 100,
+          "y": 70,
+          "w": 1000,
+          "h": 48,
+          "text": "SIGNAL  /  CONCEPT BRIEF",
+          "fontSize": 28,
+          "color": "#c9f54e",
+          "font": "meta",
+          "tracking": 3
+        },
+        {
+          "type": "text",
+          "x": 94,
+          "y": 206,
+          "w": 1155,
+          "h": 362,
+          "text": "Less noise.\nMore signal.",
+          "fontSize": 166,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 700,
+          "leading": 0.95,
+          "tracking": -7
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 638,
+          "w": 1030,
+          "h": 135,
+          "text": "A calmer interface for decisive work.",
+          "fontSize": 53,
+          "color": "#e7ecf8",
+          "weight": 500
+        },
+        {
+          "type": "shape",
+          "x": 110,
+          "y": 888,
+          "w": 164,
+          "h": 66,
+          "shape": "rect",
+          "fill": "#c9f54e",
+          "radius": 33
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 904,
+          "w": 128,
+          "h": 39,
+          "text": "01 / 05",
+          "fontSize": 27,
+          "color": "#0b142b",
+          "font": "meta",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 1178,
+          "y": 932,
+          "w": 635,
+          "h": 45,
+          "text": "ILLUSTRATIVE PRODUCT CONCEPT",
+          "fontSize": 25,
+          "color": "#9aa9d1",
+          "font": "meta",
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "Focus by design",
+      "background": "#f7f8fd",
+      "elements": [
+        {
+          "type": "text",
+          "x": 100,
+          "y": 68,
+          "w": 1300,
+          "h": 42,
+          "text": "02 / PRODUCT EXPERIENCE",
+          "fontSize": 26,
+          "color": "#365ded",
+          "font": "meta",
+          "tracking": 3
+        },
+        {
+          "type": "text",
+          "x": 96,
+          "y": 149,
+          "w": 930,
+          "h": 294,
+          "text": "Show the work.\nDon't bury it.",
+          "fontSize": 110,
+          "color": "#0b142b",
+          "font": "display",
+          "weight": 700,
+          "leading": 0.95,
+          "tracking": -4
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 470,
+          "w": 770,
+          "h": 210,
+          "text": "Make the next action unmistakable, then surface detail when the user needs it.",
+          "fontSize": 46,
+          "color": "#0b142b",
+          "leading": 1.22
+        },
+        {
+          "type": "shape",
+          "x": 972,
+          "y": 140,
+          "w": 850,
+          "h": 660,
+          "shape": "rect",
+          "fill": "#dce3f8",
+          "radius": 25
+        },
+        {
+          "type": "image",
+          "x": 1000,
+          "y": 170,
+          "w": 790,
+          "h": 476,
+          "image": {
+            "src": "media/dashboard.png",
+            "alt": "Illustrative dashboard fixture",
+            "fit": "contain"
+          },
+          "radius": 12
+        },
+        {
+          "type": "shape",
+          "x": 1060,
+          "y": 675,
+          "w": 728,
+          "h": 3,
+          "shape": "rect",
+          "fill": "#365ded"
+        },
+        {
+          "type": "text",
+          "x": 1005,
+          "y": 705,
+          "w": 790,
+          "h": 53,
+          "text": "PRIMARY VIEW  /  Illustrative dashboard",
+          "fontSize": 28,
+          "color": "#0b142b",
+          "font": "meta",
+          "align": "center"
+        },
+        {
+          "type": "shape",
+          "x": 104,
+          "y": 768,
+          "w": 740,
+          "h": 150,
+          "shape": "rect",
+          "fill": "#365ded",
+          "radius": 24
+        },
+        {
+          "type": "text",
+          "x": 139,
+          "y": 803,
+          "w": 665,
+          "h": 90,
+          "text": "One clear action at a time.",
+          "fontSize": 49,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 600
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 1000,
+          "w": 1200,
+          "h": 40,
+          "text": "CONCEPT ONLY / illustrative mock UI; not a live product screenshot",
+          "fontSize": 23,
+          "color": "#365ded",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "The design system",
+      "background": "#0b142b",
+      "elements": [
+        {
+          "type": "text",
+          "x": 100,
+          "y": 70,
+          "w": 1300,
+          "h": 42,
+          "text": "03 / THE SYSTEM",
+          "fontSize": 26,
+          "color": "#c9f54e",
+          "font": "meta",
+          "tracking": 3
+        },
+        {
+          "type": "text",
+          "x": 96,
+          "y": 142,
+          "w": 1750,
+          "h": 132,
+          "text": "Build a loop, not a dashboard.",
+          "fontSize": 92,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 700,
+          "tracking": -3
+        },
+        {
+          "type": "shape",
+          "x": 140,
+          "y": 375,
+          "w": 450,
+          "h": 450,
+          "shape": "ellipse",
+          "fill": "#365ded"
+        },
+        {
+          "type": "shape",
+          "x": 735,
+          "y": 375,
+          "w": 450,
+          "h": 450,
+          "shape": "ellipse",
+          "fill": "#8d7cfd"
+        },
+        {
+          "type": "shape",
+          "x": 1330,
+          "y": 375,
+          "w": 450,
+          "h": 450,
+          "shape": "ellipse",
+          "fill": "#c9f54e"
+        },
+        {
+          "type": "shape",
+          "x": 592,
+          "y": 595,
+          "w": 140,
+          "h": 10,
+          "shape": "rect",
+          "fill": "#f7f8fd"
+        },
+        {
+          "type": "shape",
+          "x": 1187,
+          "y": 595,
+          "w": 140,
+          "h": 10,
+          "shape": "rect",
+          "fill": "#f7f8fd"
+        },
+        {
+          "type": "text",
+          "x": 178,
+          "y": 432,
+          "w": 373,
+          "h": 78,
+          "text": "01",
+          "fontSize": 63,
+          "color": "#f7f8fd",
+          "font": "meta",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 173,
+          "y": 535,
+          "w": 383,
+          "h": 95,
+          "text": "Capture",
+          "fontSize": 62,
+          "color": "#f7f8fd",
+          "font": "display",
+          "align": "center",
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 175,
+          "y": 663,
+          "w": 380,
+          "h": 60,
+          "text": "Collect the signal",
+          "fontSize": 32,
+          "color": "#f7f8fd",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 773,
+          "y": 432,
+          "w": 373,
+          "h": 78,
+          "text": "02",
+          "fontSize": 63,
+          "color": "#0b142b",
+          "font": "meta",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 768,
+          "y": 535,
+          "w": 383,
+          "h": 95,
+          "text": "Clarify",
+          "fontSize": 62,
+          "color": "#0b142b",
+          "font": "display",
+          "align": "center",
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 770,
+          "y": 663,
+          "w": 380,
+          "h": 60,
+          "text": "Make sense of it",
+          "fontSize": 32,
+          "color": "#0b142b",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 1368,
+          "y": 432,
+          "w": 373,
+          "h": 78,
+          "text": "03",
+          "fontSize": 63,
+          "color": "#0b142b",
+          "font": "meta",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 1363,
+          "y": 535,
+          "w": 383,
+          "h": 95,
+          "text": "Act",
+          "fontSize": 62,
+          "color": "#0b142b",
+          "font": "display",
+          "align": "center",
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 1365,
+          "y": 663,
+          "w": 380,
+          "h": 60,
+          "text": "Choose the next move",
+          "fontSize": 32,
+          "color": "#0b142b",
+          "align": "center"
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 1000,
+          "w": 1200,
+          "h": 40,
+          "text": "PRODUCT CONCEPT    /    03",
+          "fontSize": 23,
+          "color": "#9aa9d1",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "Illustrative evidence",
+      "background": "#f7f8fd",
+      "elements": [
+        {
+          "type": "text",
+          "x": 100,
+          "y": 68,
+          "w": 1600,
+          "h": 42,
+          "text": "04 / FICTIONAL WORKSHOP DATA",
+          "fontSize": 26,
+          "color": "#365ded",
+          "font": "meta",
+          "tracking": 3
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 133,
+          "w": 1725,
+          "h": 135,
+          "text": "Prioritise clarity before breadth.",
+          "fontSize": 95,
+          "color": "#0b142b",
+          "font": "display",
+          "weight": 700,
+          "tracking": -3
+        },
+        {
+          "type": "shape",
+          "x": 100,
+          "y": 307,
+          "w": 1130,
+          "h": 585,
+          "shape": "rect",
+          "fill": "#e7ecf8",
+          "radius": 24
+        },
+        {
+          "type": "text",
+          "x": 137,
+          "y": 350,
+          "w": 1040,
+          "h": 76,
+          "text": "What the prototype should test first",
+          "fontSize": 44,
+          "color": "#0b142b",
+          "font": "display",
+          "weight": 700
+        },
+        {
+          "type": "chart",
+          "x": 137,
+          "y": 451,
+          "w": 1030,
+          "h": 350,
+          "bars": [
+            {
+              "label": "Next action",
+              "value": 9
+            },
+            {
+              "label": "Search",
+              "value": 5
+            },
+            {
+              "label": "Reporting",
+              "value": 3
+            }
+          ],
+          "unit": "votes",
+          "fontSize": 34,
+          "color": "#365ded",
+          "ink": "#0b142b"
+        },
+        {
+          "type": "shape",
+          "x": 1280,
+          "y": 307,
+          "w": 540,
+          "h": 585,
+          "shape": "rect",
+          "fill": "#365ded",
+          "radius": 24
+        },
+        {
+          "type": "text",
+          "x": 1320,
+          "y": 360,
+          "w": 460,
+          "h": 205,
+          "text": "17",
+          "fontSize": 170,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 700,
+          "tracking": -8
+        },
+        {
+          "type": "text",
+          "x": 1320,
+          "y": 590,
+          "w": 450,
+          "h": 87,
+          "text": "Illustrative votes",
+          "fontSize": 46,
+          "color": "#f7f8fd",
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 1320,
+          "y": 700,
+          "w": 440,
+          "h": 160,
+          "text": "Hypothetical data only; not actual customer research.",
+          "fontSize": 34,
+          "color": "#f7f8fd"
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 1000,
+          "w": 1200,
+          "h": 40,
+          "text": "SOURCE: fictional workshop example  /  no measured outcomes",
+          "fontSize": 23,
+          "color": "#365ded",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "Scope the pilot",
+      "background": "#0b142b",
+      "elements": [
+        {
+          "type": "text",
+          "x": 100,
+          "y": 70,
+          "w": 1300,
+          "h": 42,
+          "text": "05 / DECISION",
+          "fontSize": 26,
+          "color": "#c9f54e",
+          "font": "meta",
+          "tracking": 3
+        },
+        {
+          "type": "text",
+          "x": 96,
+          "y": 150,
+          "w": 1720,
+          "h": 151,
+          "text": "Make the next move.",
+          "fontSize": 110,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 700,
+          "tracking": -4
+        },
+        {
+          "type": "image",
+          "x": 100,
+          "y": 344,
+          "w": 850,
+          "h": 430,
+          "image": {
+            "src": "demo/create-project.sheet.png",
+            "alt": "Illustrative workflow contact sheet",
+            "fit": "contain"
+          },
+          "radius": 20
+        },
+        {
+          "type": "image",
+          "x": 985,
+          "y": 344,
+          "w": 835,
+          "h": 430,
+          "image": {
+            "src": "media/dashboard.png",
+            "alt": "Illustrative dashboard fixture",
+            "fit": "contain"
+          },
+          "radius": 20
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 808,
+          "w": 830,
+          "h": 48,
+          "text": "01 / PROTOTYPE THE FLOW",
+          "fontSize": 32,
+          "color": "#c9f54e",
+          "font": "meta",
+          "tracking": 1
+        },
+        {
+          "type": "text",
+          "x": 990,
+          "y": 808,
+          "w": 830,
+          "h": 48,
+          "text": "02 / TEST WITH REAL USERS",
+          "fontSize": 32,
+          "color": "#c9f54e",
+          "font": "meta",
+          "tracking": 1
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 900,
+          "w": 1700,
+          "h": 80,
+          "text": "One workflow. One iteration. One explicit decision.",
+          "fontSize": 45,
+          "color": "#f7f8fd",
+          "font": "display",
+          "weight": 600
+        },
+        {
+          "type": "text",
+          "x": 105,
+          "y": 1010,
+          "w": 1200,
+          "h": 40,
+          "text": "MOCK EXAMPLES ONLY",
+          "fontSize": 23,
+          "color": "#9aa9d1",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    }
+  ]
+}

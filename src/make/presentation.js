@@ -2,6 +2,10 @@
 // script, pacing, narration or carousel checks.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { EDITOR_CSS, editorMarkup, bootPresentationEditor } from "./presentation_editor.js";
+import { CANVAS_DIRECTION, CANVAS_CSS, validateCanvas, renderCanvas } from "./presentation_canvas.js";
+import { presentationOverflow } from "./presentation_geometry.js";
+import { COMPOSITION_DIRECTION, COMPOSITION_CSS, validateComposition, renderComposition } from "./presentation_composition.js";
 import { checkStorage } from "../storage_check.js";
 
 export const PRESENTATION_FORMAT = "presentation";
@@ -9,15 +13,17 @@ const WIDTH = 1920;
 const HEIGHT = 1080;
 const MAX_SLIDES = 40;
 const THEMES = ["light", "dark", "warm", "professional", "playful", "indie"];
+const DIRECTION_FIELDS = ["audience", "objective", "response", "thesis", "narrative", "artDirection"];
+const DIRECTION_SCHEMA = { type: "object", properties: { direction_json: { type:"string", description:"JSON with direction and ordered outline." } }, required:["direction_json"], additionalProperties:false };
 const SCHEMA = {
   type: "object",
   properties: { presentation_json: { type: "string", description: "The complete presentation plan as JSON." } },
   required: ["presentation_json"], additionalProperties: false
 };
 
-export const PRESENTATION_DIRECTION = `Design a 16:9 meeting presentation, not a social carousel or video. Return one JSON object in presentation_json with title, theme ("light", "dark", "warm", "professional", "playful", "indie"), and slides. Choose the theme to match the audience; playful is colourful and expressive, indie is editorial and distinctive, professional is precise and restrained.
-Start with the meeting's purpose and audience, then the evidence, decisions, and next steps when appropriate. Use informative takeaway titles, consistent hierarchy, restrained editorial typography, and meaningful layout changes. Do not invent facts, statistics, sources, or quotes. Preserve user-supplied detail and exact figures, units, caveats, and ordering if given. Put necessary detail in a table or parallel columns; split crowded sections into consecutive slides rather than removing information or shrinking type. No forced hooks, engagement CTA, captions, narration, music, or rapid visual changes.
-Each slide has layout, title, optional eyebrow, body, source, density ("comfortable" default or "compact" for dense material), image, and seconds (reading time for optional video, 1–120; allow 15–30 seconds for dense slides). Use:
+export const PRESENTATION_DIRECTION = `Design a 16:9 meeting presentation, not a social carousel or video. Return one JSON object in presentation_json with title, theme ("light", "dark", "warm", "professional", "playful", "indie"), and slides. Choose the theme to match the audience; playful is colourful and expressive, indie is editorial and distinctive, professional is precise and restrained. For a tailored art direction, supply brand {colors:{bg,paper,ink,primary,accent} as #RRGGBB, fonts:{display,body,meta} from bundled families (e.g. Instrument Serif, DM Serif Display, Fraunces, Space Grotesk, Manrope, DM Sans, JetBrains Mono)}. A requested --style pack takes precedence.
+Before choosing layouts, develop a creative direction: audience, objective, desired response, central thesis, narrative approach (e.g. reveal, investigation, teaching, progress review, proposal, celebration), and a coherent art direction (typography, palette, image treatment, rhythm). Record these as direction {audience, objective, response, thesis, narrative, artDirection}. Write the sequence of slide claims first: each earns its place and changes what the audience understands. Open with the right emotional or intellectual question, build a meaningful progression, finish with an earned decision or memorable closing. Not every talk is a pitch; match its purpose. Vary dense evidence slides with quiet or dramatic moments; do not manufacture drama or omit necessary detail. Use informative takeaway titles, consistent hierarchy, restrained editorial typography, and meaningful layout changes. Do not invent facts, statistics, sources, or quotes. Preserve user-supplied detail and exact figures, units, caveats, and ordering if given. Put necessary detail in a table or parallel columns; split crowded sections into consecutive slides rather than removing information or shrinking type. No forced hooks, engagement CTA, captions, narration, music, or rapid visual changes.
+Each slide has layout, title, optional intent (what changes for the audience), notes (speaker cues or explanation, not a substitute for required visible content), moment ("normal", "dark", "quiet" to vary rhythm within the art direction), optional eyebrow, body, source, density ("comfortable" default or "compact" for dense material), image, and seconds (reading time for optional video, 1–120; allow 15–30 seconds for dense slides). Use:
 - title or section: title and optional body.
 - content: items (1–8 strings, 1–12 compact), plus optional body.
 - columns: columns (2–3 objects with heading and items, each 1–6 strings, 1–8 compact).
@@ -26,7 +32,9 @@ Each slide has layout, title, optional eyebrow, body, source, density ("comforta
 - bars: bars (2–6 objects with label and nonnegative numeric value), optional unit. Use for comparable, supplied quantities starting from zero; label all values.
 - visual: title and a large image, optional body.
 Any layout can include image {src, alt, position ("left" or "right"), size ("third" or "half"), fit ("cover" or "contain")}, using a supplied relative asset filename. Use meaningful pictures when available; preserve product screenshots and diagrams with contain. If generation is explicitly enabled, instead use image {prompt, alt, position, fit} for a relevant original picture without embedded text. Use supplied evidence for real people, places and products; never generate fake evidence. Do not invent filenames or use remote URLs.
-Use a layout only when it communicates the material better. Keep all content outside the title readable when projected.`;
+${COMPOSITION_DIRECTION}
+${CANVAS_DIRECTION}
+Use a layout only when it communicates the material better. Keep all content outside the title readable when projected. Review the full sequence for redundancy, visual rhythm, factual fidelity, readable labels, density and whether the ending delivers the opening promise before returning the plan.`;
 
 function object(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
@@ -43,29 +51,49 @@ function texts(values, min, max, label) {
   values.forEach((value, index) => text(value, `${label}[${index + 1}]`));
 }
 
+function validateDirection(direction) {
+  object(direction, "direction");
+  for (const field of DIRECTION_FIELDS) text(direction[field], `direction ${field}`);
+  for (const field of Object.keys(direction)) if (!DIRECTION_FIELDS.includes(field)) throw new Error(`unknown direction field: ${field}`);
+}
+function validateOutline(value) {
+  object(value,"creative direction response");
+  validateDirection(value.direction);
+  list(value.outline,1,MAX_SLIDES,"outline");
+  value.outline.forEach((beat,i)=>{object(beat,`outline ${i+1}`);text(beat.claim,"outline claim");text(beat.intent,"outline intent");text(beat.visual,"outline visual direction");});
+  return value;
+}
+const CREATIVE_BRIEF = `You are the creative director of a first-class live presentation. Before designing slides, decide on the audience, objective, desired response, central thesis, narrative approach and art direction. Read the supplied content carefully; do not invent facts or force a marketing arc. Choose a strong opening, intentional sequence of claims or experiences and earned closing. Explore at least three genuinely different art directions internally before selecting one fitting the audience: name their design language, image treatment, geometry, typography, palette and emotional signature. Select for originality, relevance and legibility, not novelty alone. Art-direct the chosen visual world as a series of distinct designed compositions: hero image, intentional visual metaphors, custom diagrams, evidence/data spreads, quiet moments and memorable closing. Describe visual cues and asset needs on each beat. Avoid default boxes, generic bullet lists, generic icons, repeated headers and tiny type. A design should still look distinctive in a thumbnail contact sheet; use the freeform canvas when a template would flatten the idea. Respect exact slide boundaries if provided. Return direction_json: a JSON object with direction {audience, objective, response, thesis, narrative, artDirection} (all nonempty strings) and outline (1–40 objects, each {claim,intent,visual}).`;
+
+function validateImage(image,label){
+  object(image, label+" image");
+  const {src,prompt,data,alt,position,fit,size}=image;
+  if([src,prompt,data].filter(Boolean).length!==1)throw new Error(label+" image needs exactly one src, prompt or embedded data");
+  if(data!=null&&(typeof data!=="string"||data.length>16*1024*1024+100||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(data)))throw new Error(label+" invalid embedded raster image");
+  text(src,label+" image src",true);text(prompt,label+" image prompt",true);text(alt,label+" image alt");
+  if(position!=null&&!["left","right"].includes(position))throw new Error(label+" invalid image position");
+  if(size!=null&&!["third","half"].includes(size))throw new Error(label+" invalid image size");
+  if(fit!=null&&!["contain","cover"].includes(fit))throw new Error(label+" invalid image fit");
+}
 export function validatePresentation(plan) {
   object(plan, "presentation");
   text(plan.title, "presentation title");
   if (plan.theme != null && !THEMES.includes(plan.theme)) throw new Error(`theme must be ${THEMES.join(", ")}`);
+  if (plan.direction != null) validateDirection(plan.direction);
   list(plan.slides, 1, MAX_SLIDES, "slides");
   for (const [index, slide] of plan.slides.entries()) {
     const label = `slide ${index + 1}`;
     object(slide, label);
     text(slide.title, `${label} title`);
-    for (const field of ["eyebrow", "body", "source"]) text(slide[field], `${label} ${field}`, true);
+    for (const field of ["eyebrow", "body", "source", "intent", "notes"]) text(slide[field], `${label} ${field}`, true);
     if (slide.seconds != null && (!Number.isFinite(slide.seconds) || slide.seconds < 1 || slide.seconds > 120)) throw new Error(`${label} seconds must be a number from 1 to 120`);
     if (slide.density != null && !["comfortable", "compact"].includes(slide.density)) throw new Error(`${label} density must be comfortable or compact`);
+    if (slide.moment != null && !["normal", "dark", "quiet"].includes(slide.moment)) throw new Error(`${label} invalid moment`);
     const compact = slide.density === "compact";
-    if (slide.image != null) {
-      object(slide.image, `${label} image`);
-      const { src, prompt, alt, position, fit, size } = slide.image;
-      if (Boolean(src) === Boolean(prompt)) throw new Error(`${label} image needs exactly one src or prompt`);
-      text(src, `${label} image src`, true); text(prompt, `${label} image prompt`, true); text(alt, `${label} image alt`);
-      if (position != null && !["left", "right"].includes(position)) throw new Error(`${label} image position must be left or right`);
-      if (size != null && !["third", "half"].includes(size)) throw new Error(`${label} image size must be third or half`);
-      if (fit != null && !["contain", "cover"].includes(fit)) throw new Error(`${label} image fit must be contain or cover`);
-    }
+    if (slide.image != null) validateImage(slide.image,label);
     switch (slide.layout) {
+      case "canvas": validateCanvas(slide,label,validateImage); break;
+      case "composition": validateComposition(slide, label); break;
       case "title": case "section": break;
       case "visual": if (!slide.image) throw new Error(`${label} visual layout needs an image`); break;
       case "content": texts(slide.items, 1, compact ? 12 : 8, `${label} items`); break;
@@ -103,26 +131,28 @@ export function validatePresentation(plan) {
       default: throw new Error(`${label} has unknown layout: ${slide.layout}`);
     }
     // Reject content specified in fields that the chosen layout cannot display.
-    const fields = { content: ["items"], columns: ["columns"], metrics: ["metrics"], table: ["headers", "rows"], bars: ["bars", "unit"] };
-    const allowed = ["layout", "title", "eyebrow", "body", "source", "seconds", "density", "image", ...(fields[slide.layout] ?? [])];
+    const fields = { canvas: ["background", "elements"], composition: ["blocks"], content: ["items"], columns: ["columns"], metrics: ["metrics"], table: ["headers", "rows"], bars: ["bars", "unit"] };
+    const allowed = ["layout", "title", "eyebrow", "body", "source", "seconds", "density", "image", "intent", "notes", "moment", ...(fields[slide.layout] ?? [])];
     for (const key of Object.keys(slide)) if (!allowed.includes(key)) throw new Error(`${label}: ${key} is not supported in ${slide.layout} layout`);
   }
   return plan;
 }
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const paragraph = (value, cls) => value ? `<p class="${cls}">${esc(value)}</p>` : "";
-const bullets = (items) => `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`;
+const editable = (value, field) => `<span data-field="${esc(field)}">${esc(value)}</span>`;
+const paragraph = (value, cls, field) => value ? `<p class="${cls}">${field ? editable(value, field) : esc(value)}</p>` : "";
+const bullets = (items, field) => `<ul>${items.map((item, i) => `<li>${editable(item, field+"."+i)}</li>`).join("")}</ul>`;
 
 function slideContent(slide) {
   switch (slide.layout) {
-    case "content": return bullets(slide.items);
-    case "columns": return `<div class="grid">${slide.columns.map((column) => `<article><h2>${esc(column.heading)}</h2>${bullets(column.items)}</article>`).join("")}</div>`;
-    case "metrics": return `<div class="grid metrics">${slide.metrics.map((metric) => `<article><strong>${esc(metric.value)}</strong><h2>${esc(metric.label)}</h2>${paragraph(metric.detail, "detail")}</article>`).join("")}</div>`;
-    case "table": return `<table><thead><tr>${slide.headers.map((header) => `<th scope="col">${esc(header)}</th>`).join("")}</tr></thead><tbody>${slide.rows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    case "composition": return renderComposition(slide, esc, editable);
+    case "content": return bullets(slide.items, "items");
+    case "columns": return `<div class="grid">${slide.columns.map((column,i) => `<article><h2>${editable(column.heading,"columns."+i+".heading")}</h2>${bullets(column.items,"columns."+i+".items")}</article>`).join("")}</div>`;
+    case "metrics": return `<div class="grid metrics">${slide.metrics.map((metric,i) => `<article><strong>${editable(metric.value,"metrics."+i+".value")}</strong><h2>${editable(metric.label,"metrics."+i+".label")}</h2>${paragraph(metric.detail, "detail","metrics."+i+".detail")}</article>`).join("")}</div>`;
+    case "table": return `<table><thead><tr>${slide.headers.map((header,i) => `<th scope="col">${editable(header,"headers."+i)}</th>`).join("")}</tr></thead><tbody>${slide.rows.map((row,i) => `<tr>${row.map((cell,j) => `<td>${editable(cell,"rows."+i+"."+j)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     case "bars": {
       const max = Math.max(1, ...slide.bars.map((bar) => bar.value));
-      return `<div class="bars">${slide.bars.map((bar) => `<div class="bar"><span>${esc(bar.label)}</span><div class="track"><div style="width:${100 * (bar.value / max)}%"></div></div><strong>${esc(bar.value)}${slide.unit ? ` ${esc(slide.unit)}` : ""}</strong></div>`).join("")}</div>`;
+      return `<div class="bars">${slide.bars.map((bar,i) => `<div class="bar"><span>${editable(bar.label,"bars."+i+".label")}</span><div class="track"><div style="width:${100 * (bar.value / max)}%"></div></div><strong>${esc(bar.value)}${slide.unit ? ` ${esc(slide.unit)}` : ""}</strong></div>`).join("")}</div>`;
     }
     default: return "";
   }
@@ -130,14 +160,16 @@ function slideContent(slide) {
 
 export function renderPresentationHtml(plan, { images = new Map(), styleCss = "" } = {}) {
   validatePresentation(plan);
+  const sourceJson = JSON.stringify(plan).replace(/</g, "\\u003c");
   const slides = plan.slides.map((slide, index) => {
-    const picture = slide.image ? `<figure class="picture ${slide.image.fit ?? "contain"}">${images.has(index)
+    if(slide.layout==="canvas")return `<div class="page"><section class="slide canvas" data-notes="${esc(slide.notes??"")}" aria-label="Slide ${index+1}: ${esc(slide.title)}">${renderCanvas(slide,index,images,esc,editable)}</section></div>`;
+    const picture = slide.image ? `<figure class="picture ${slide.image.fit ?? "contain"}" data-edit-image="image">${images.has(index)
       ? `<img src="${esc(images.get(index))}" alt="${esc(slide.image.alt)}">`
       : `<p>Image requested: ${esc(slide.image.alt)}</p>`}</figure>` : "";
-    const header = `<header>${paragraph(slide.eyebrow ?? plan.title, "eyebrow")}<h1>${esc(slide.title)}</h1>${paragraph(slide.body, "body")}</header>`;
+    const header = `<header>${paragraph(slide.eyebrow ?? plan.title, "eyebrow", "eyebrow")}<h1>${editable(slide.title,"title")}</h1>${paragraph(slide.body, "body", "body")}</header>`;
     const cover = ["title", "section"].includes(slide.layout);
-    return `<div class="page"><section class="slide ${slide.layout} ${slide.density ?? "comfortable"}${picture ? ` has-image image-${slide.image.position ?? "right"} image-${slide.image.size ?? "third"}` : ""}" aria-label="Slide ${index + 1}">
-    ${cover ? "" : header}<main>${cover ? header : `<div class="slide-copy">${slideContent(slide)}</div>`}${picture}</main><footer><span>${slide.source ? esc(slide.source) : esc(plan.title)}</span><span>${String(index + 1).padStart(2, "0")} / ${String(plan.slides.length).padStart(2, "0")}</span></footer>
+    return `<div class="page"><section class="slide ${slide.layout} ${slide.density ?? "comfortable"}${slide.moment ? ` moment-${slide.moment}` : ""}${picture ? ` has-image image-${slide.image.position ?? "right"} image-${slide.image.size ?? "third"}` : ""}"  data-notes="${esc(slide.notes ?? "")}" aria-label="Slide ${index + 1}">
+    ${cover ? "" : header}<main>${cover ? header : `<div class="slide-copy">${slideContent(slide)}</div>`}${picture}</main><footer><span>${editable(slide.source ?? plan.title,"source")}</span><span>${String(index + 1).padStart(2, "0")} / ${String(plan.slides.length).padStart(2, "0")}</span></footer>
   </section></div>`;
   }).join("\n");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(plan.title)}</title><style>
@@ -179,14 +211,14 @@ body.indie h1{letter-spacing:-1px;text-transform:uppercase}
 .has-image.title h1,.has-image.section h1{font-size:94px;letter-spacing:-2px}.has-image.title .body,.has-image.section .body{font-size:42px}
 .has-image .grid{gap:15px}.has-image article{padding:23px}.has-image article li{font-size:30px}.has-image table{font-size:28px}.has-image td,.has-image th{padding:12px}.has-image .metrics strong{font-size:55px}.has-image .bar{grid-template-columns:minmax(0,2fr) minmax(80px,3fr) minmax(0,1fr);font-size:30px;gap:16px}
 .visual.has-image main,.visual.has-image.image-half main{grid-template-columns:1fr;align-items:stretch}.visual .slide-copy{display:none}.visual .picture{grid-row:1;grid-column:1;max-height:none}
+${COMPOSITION_CSS}
+${CANVAS_CSS}
+${EDITOR_CSS}
 ${styleCss}
 @page{size:${WIDTH}px ${HEIGHT}px;margin:0}@media print{html,body{background:white;scroll-snap-type:none} .page{display:block;min-height:0;break-after:page}.page:last-child{break-after:auto}.slide{zoom:1;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-</style></head><body class="${plan.theme ?? "light"}">${slides}
+</style></head><body class="${plan.theme ?? "light"}"><div id="deck-pages">${slides}</div>${editorMarkup(plan.title,esc)}<script type="application/json" id="source-plan">${sourceJson}</script>
 <script>
-const pages = [...document.querySelectorAll(".page")];
-function size(){document.documentElement.style.setProperty("--scale", Math.min(innerWidth/${WIDTH},innerHeight/${HEIGHT}));}
-size();addEventListener("resize",size);
-addEventListener("keydown",event=>{const delta={ArrowRight:1,ArrowDown:1,PageDown:1," ":1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[event.key];if(delta){event.preventDefault();const current=pages.reduce((best,page,i)=>Math.abs(page.getBoundingClientRect().top)<Math.abs(pages[best].getBoundingClientRect().top)?i:best,0);pages[Math.max(0,Math.min(pages.length-1,current+delta))].scrollIntoView();}else if(event.key==="Home"||event.key==="End"){event.preventDefault();pages[event.key==="Home"?0:pages.length-1].scrollIntoView();}});
+(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT});
 </script></body></html>`;
 }
 
@@ -194,16 +226,26 @@ async function designPresentation(prompt, options, adapters, assets) {
   const env = adapters.env ?? process.env;
   const { createMakeClient, selectMakeModel } = await import("./models.js");
   const model = adapters.client ?? createMakeClient(selectMakeModel(options.model, env).spec);
-  adapters.notice?.(`presentation: planning with ${model.provider} ${model.model} (PAID unless local)`);
+  adapters.notice?.(`presentation: art direction and layout planning with ${model.provider} ${model.model} (PAID unless local)`);
   const brief = `${prompt}\nSupplied images: ${assets.length ? JSON.stringify(assets) : "none"}\nImage generation: ${options.generate || options.generateImage ? "explicitly enabled; request original pictures when useful" : "not enabled; use supplied images only"}`;
+  const parse = (raw) => typeof raw === "string" ? JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")) : raw;
+  let creative;
   let input = brief;
+  for (let attempt=0;attempt<2;attempt++) {
+    const result=await model.client.runStructured({instructions:CREATIVE_BRIEF,input,schema:DIRECTION_SCHEMA,schemaName:"launchclip_presentation_direction",maxOutputTokens:5000});
+    const raw=result?.value?.direction_json ?? result?.value ?? result?.text;
+    try {creative=validateOutline(parse(raw));break;}
+    catch(error){if(attempt===1)throw new Error(`presentation direction failed validation: ${error.message}`);input=`Original brief: ${brief}\nRepair direction response: ${JSON.stringify(raw)}\nValidation error: ${error.message}`;}
+  }
+  const directedBrief = `${brief}\nCreative direction and sequence (preserve the thesis and required content; split a beat if necessary): ${JSON.stringify(creative)}`;
+  input=directedBrief;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const result = await model.client.runStructured({ instructions: PRESENTATION_DIRECTION, input, schema: SCHEMA, schemaName: "launchclip_presentation", maxOutputTokens: 12000 });
+    const result = await model.client.runStructured({ instructions: PRESENTATION_DIRECTION, input, schema: SCHEMA, schemaName: "launchclip_presentation", maxOutputTokens: 16000 });
     const raw = result?.value?.presentation_json ?? result?.value ?? result?.text;
-    try { return validatePresentation(typeof raw === "string" ? JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")) : raw); }
+    try { const plan=parse(raw);object(plan,"presentation");return validatePresentation({...plan,direction:creative.direction}); }
     catch (error) {
       if (attempt === 1) throw new Error(`presentation plan failed validation: ${error.message}`);
-      input = `Original brief: ${brief}\nPrior plan: ${JSON.stringify(raw)}\nValidation error: ${error.message}. Repair the full plan, keeping the supplied information intact.`;
+      input = `Original directed brief: ${directedBrief}\nPrior plan: ${JSON.stringify(raw)}\nValidation error: ${error.message}. Repair the full plan, keeping the supplied information intact.`;
     }
   }
 }
@@ -237,13 +279,14 @@ export async function runPresentation(prompt, options, adapters = {}) {
     schema_version: "launchclip.make.v1", project, status: "ready-for-review",
     routing: { lane: PRESENTATION_FORMAT, aspect: "16:9", format: { width: WIDTH, height: HEIGHT }, reasons: ["meeting presentation; no social-video pacing or narration"] },
     presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", style: style.name, images: images.size, files, checked: false },
-    next_steps: [`Review ${path.join(project, files.html)} using the arrow keys or Page Up/Down.`],
+    next_steps: [`Review ${path.join(project, files.html)} using arrows or Page Up/Down. N toggles notes; P toggles optional live reveals; E opens in-place text and image editing; save HTML or JSON.`, "Inspect the full contact sheet and each slide, verify the brief and revise PRESENTATION.json before delivery."],
   };
   if (!options.planOnly) {
     try {
       const { exportPresentation } = await import("./presentation_render.js");
       Object.assign(files, await exportPresentation(project, plan, { withVideo: options.withVideo, env: adapters.env }));
       report.presentation.checked = true;
+      report.presentation.visual_review = "required";
       if (files.video) report.final = files.video;
     } catch (error) {
       report.status = "failed";
