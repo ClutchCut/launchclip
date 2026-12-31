@@ -396,8 +396,9 @@ pixels, so a host can show a problem before anyone pays for a render:
   stage as it always has.
 - `gates`: `placeholders`, `layout` (safe zones, overlaps, the caption
   band, reading time), `physics`, `ghosting`, `density`, `variety`, `holds`,
-  `states`, `direction`, `acting`, `coverage`, `structure`, `hook`, and when
-  they apply `cast`, `bible`, `subject`, `lip-sync`, `face`, `constraints`,
+  `states`, `direction`, `acting`, `coverage`, `structure`, `hook`, `sound` (pauses
+  nobody planned, words a minute, a stand-in voice or another voice than the
+  one asked for, missing music, long stretches with no effect), and when they apply `cast`, `bible`, `subject`, `lip-sync`, `face`, `constraints`,
   `base_edit_qa` and `research`. Each has a `status` and its findings.
 - `status` and `failed`: `failed` when any gate failed, with their names. A
   failing check does not fail the run or change its status: it is reported

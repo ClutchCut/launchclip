@@ -222,6 +222,15 @@ the measures are in `kit/core/sound/levels.mjs`).
   (`qa/finish/voice-margin.json`). It replaces the audio gate's single
   voice-to-music estimate, which left the effects out. Fix: lower the bed or
   the effect on that line, or move the effect off the words.
+- **What a listener hears.** The `sound` gate reads the take's word times and
+  the mix, before a render too. It fails a pause over 0.8 s that nobody
+  planned (1.5 s in a long video), talking that is more than a quarter pauses, a short under 125 words
+  a minute (100 when the story asks to be calm), a computer's built-in voice,
+  another voice than the one asked for, a short with no music, and more than
+  12 s with no effect. A pause for a beat with no words passes when it is
+  written: a `gap` on that line in `audio.narration.lines`, or a scene's
+  `sound.hush`. `--music none` and `--sfx off` are choices, so they only leave
+  a note. A person's own recording is held only for a pause over 1.5 s.
 - **Picture lock.** `AUDIO-MANIFEST.json` and `qa/sfx.json` record
   `picture_lock`, a hash of the resolved story's cut (duration, fps, scenes).
   A story that supplies `audio.mix` with a manifest made for another cut is

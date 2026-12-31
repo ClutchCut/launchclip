@@ -44,7 +44,7 @@ export function criticImproved(before, after) {
 }
 
 // Checks a new storyboard cannot fix: the sound, the evidence, the files the user gave, and the critic itself.
-const NOT_THE_PLANNERS = new Set(["critic", "loudness", "audio", "voice_margin", "temporal_evidence", "frame_faults", "placeholders", "base_edit_qa", "research"]);
+const NOT_THE_PLANNERS = new Set(["critic", "loudness", "audio", "sound", "voice_margin", "temporal_evidence", "frame_faults", "placeholders", "base_edit_qa", "research"]);
 
 /** The failed gates of a render that the planner can act on: a gate that broke (an error and nothing found) says nothing about the story. */
 export function repairableChecks(gates) {
