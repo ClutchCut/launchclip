@@ -265,6 +265,7 @@ export function makeOptionsFromFlags(flags = {}) {
     draftModel: flags["draft-model"],
     scriptModel: flags["script-model"],
     criticModel: flags["critic-model"],
+    maxCostUsd: flags["max-cost-usd"],
     ...(flags.refine ? { refine: true } : {}),
     replan: Boolean(flags.replan),
     concepts: flags.concepts,

@@ -1,6 +1,6 @@
 // Meeting decks have their own authored plan; they never enter the social-video
 // script, pacing, narration or carousel checks.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { EDITOR_CSS, editorMarkup, bootPresentationEditor } from "./presentation_editor.js";
 import { CANVAS_DIRECTION, CANVAS_CSS, validateCanvas, renderCanvas } from "./presentation_canvas.js";
@@ -263,6 +263,7 @@ async function designPresentation(prompt, options, adapters, assets) {
 export async function runPresentation(prompt, options, adapters = {}) {
   if (!String(prompt ?? "").trim()) throw new Error("presentation needs a meeting brief");
   if (options.aspect && options.aspect !== "16:9") throw new Error("presentation format requires --aspect 16:9");
+  if (options.critic === true && options.planOnly) throw new Error("presentation --critic requires rendered pixels; omit --plan-only");
   if (options.withVideo && options.planOnly) throw new Error("--with-video requires rendering; omit --plan-only");
   if (options.animation || options.persona || options.stopAfter || options.approve) throw new Error("presentation accepts a brief or --slide-plan, not video animation or approval flags");
   const cwd = path.resolve(options.cwd ?? process.cwd());
@@ -279,6 +280,8 @@ export async function runPresentation(prompt, options, adapters = {}) {
   await mkdir(project, { recursive: true });
   if (style.brand) { plan.brand = style.brand; plan.style = style.name; }
   const files = { plan: "PRESENTATION.json", html: "presentation.html" };
+  const { reviewPresentation, PRESENTATION_REVIEW } = await import("./presentation_review.js");
+  await rm(path.join(project, PRESENTATION_REVIEW), { force: true });
   // Keep the authored/model plan available even if a requested image is missing or declined.
   await writeFile(path.join(project, files.plan), `${JSON.stringify(plan, null, 2)}\n`);
   const images = await preparePresentationImages(plan, { project, root, options, adapters, prompt, brand: style.brand });
@@ -303,6 +306,17 @@ export async function runPresentation(prompt, options, adapters = {}) {
       report.stages = { "presentation-export": { status: "failed", error: error.message } };
       await writeFile(path.join(project, "MAKE.json"), `${JSON.stringify(report, null, 2)}\n`);
       throw error;
+    }
+    try {
+      const review = await reviewPresentation({ project, files, plan, prompt, options, adapters });
+      files.review = PRESENTATION_REVIEW;
+      report.presentation.review_status = review.status;
+      report.presentation.reviewed_slides = review.reviewed;
+      report.next_steps.push("Open presentation-review.json, review its evidence at full size, and make scoped edits without changing supplied facts. A model review is advisory, not a delivery approval.");
+    } catch (error) {
+      report.presentation.review_status = "unavailable";
+      report.presentation.review_error = error.message;
+      report.next_steps.push("Review packet could not be written. Keep the exported slides and visually inspect the contact sheet and full-size PNGs manually.");
     }
   }
   await writeFile(path.join(project, "MAKE.json"), `${JSON.stringify(report, null, 2)}\n`);

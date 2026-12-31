@@ -120,3 +120,26 @@ Headless make uses the configured make model to direct and plan the deck
 from the supplied brief. Prefer agent-authored JSON when the subscription
 agent already has the content and can visually review. The editable offline
 HTML is the native presentation format, not a PowerPoint file.
+
+### Rendered quality review
+
+After checked export, use `presentation-review.json` as the offline
+review packet; open its contact sheet for sequence and each full-sized
+PNG for craft, readability, illustration and exact visible facts. The
+evidence hashes bind the review to that specific source and export, not
+future edits. Judge visual desirability and audience fit independently
+from factual fidelity and deterministic geometry; a complete geometry
+check is not creative approval. No paid critic runs by default.
+
+Only when headless visual review is explicitly requested, use
+`--critic --critic-model provider:model --max-cost-usd 2` (choose the actual
+budget with the user, or use an explicitly configured
+`LAUNCHCLIP_MAX_COST_USD`). No default or unlimited budget is accepted.
+It sends real PNGs, with a bounded call count and
+estimated cost guard. Treat visual and fidelity findings as separate
+advice; inspect partial or unavailable reviews yourself. Keep the exact
+supplied text, figures, units, evidence and caveats when making purely
+visual fixes; restrict the authored revision to geometry, palette or
+type styling, or use the editor and inspect
+the fresh export. Never automatically replace images, invent data or
+rewrite meaning from critic advice.
