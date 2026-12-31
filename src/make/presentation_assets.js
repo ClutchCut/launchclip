@@ -83,6 +83,20 @@ function validatedRaster(bytes) {
   return { bytes, kind };
 }
 
+// Shared by the revision lane: validate bytes without changing the source plan
+// or writing any files. Paths are bounded to the caller's supplied root.
+export async function readPresentationImage(image, root) {
+  if (image.data) {
+    const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(image.data);
+    if (!match || match[2].length > Math.ceil(MAX_IMAGE_BYTES*4/3)) throw new Error("invalid embedded raster image");
+    const raster = validatedRaster(Buffer.from(match[2], "base64"));
+    if (raster.kind !== match[1]) throw new Error("embedded image type does not match its bytes");
+    return raster;
+  }
+  if (!image.src) throw new Error("slide image needs a local raster file or embedded data");
+  return imageBytes(await readableImage(root, image.src));
+}
+
 export async function preparePresentationImages(plan, { project, root, options, adapters, prompt, brand }) {
   const images = new Map();
   const slots=presentationImageSlots(plan);
@@ -91,13 +105,7 @@ export async function preparePresentationImages(plan, { project, root, options, 
   let total = 0;
   for (const slot of slots) {
     if (!slot.image.src && !slot.image.data) continue;
-    let image;
-    if (slot.image.data) {
-      const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(slot.image.data);
-      if (!match || match[2].length > Math.ceil(MAX_IMAGE_BYTES*4/3)) throw new Error("invalid embedded raster image");
-      image = validatedRaster(Buffer.from(match[2], "base64"));
-      if (image.kind !== match[1]) throw new Error("embedded image type does not match its bytes");
-    } else image = await imageBytes(await readableImage(root, slot.image.src));
+    const image = await readPresentationImage(slot.image, root);
     total += image.bytes.length;
     if (total > 80 * 1024 * 1024) throw new Error("presentation images exceed 80 MB; resize them before exporting the self-contained deck");
     supplied.set(slot.key, image);

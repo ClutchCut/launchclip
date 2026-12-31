@@ -20,7 +20,7 @@ after the animatic). Headless: `launchclip make "<prompt>" --animation`.
 on its beats, hook and pace (`script check --wpm <its rate>`;
 [references/skeleton-library.md](references/skeleton-library.md) step 2).
 **A learned style** (a folder of videos to match, a link whose creator to match, a niche, or a kit's name): learn (`style learn --from <link>` for a link), or discover from a niche, build, close the gap from the plan: [references/learned-styles.md](references/learned-styles.md).
-**Meeting deck (16:9):** [presentation workflow](references/presentations.md), not video or carousel.
+**Meeting deck (16:9):** [presentation workflow](references/presentations.md), not video or carousel. For a requested change to an existing deck, use the [targeted slide revision workflow](references/presentation-revisions.md).
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 
