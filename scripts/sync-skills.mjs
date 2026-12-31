@@ -70,6 +70,7 @@ const SHARED_REFERENCES = [
   'learned-styles.md',
   'look-defaults.md',
   'measure-calibration.md',
+  'presentations.md',
   'recorded-treatment-check.md',
   'recorded-video.md',
   'research.md',

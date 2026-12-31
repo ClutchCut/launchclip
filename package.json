@@ -65,6 +65,7 @@
     "bin",
     "examples/motion/golden-timeline.json",
     "examples/hyperframes-local",
+    "examples/presentations/meeting.json",
     "kit",
     "motion-engine",
     "public/base/README.md",

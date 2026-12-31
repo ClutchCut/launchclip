@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { mediaSkip } from "./helpers/media.js";
+import { renderPresentationHtml, validatePresentation } from "../src/make/presentation.js";
+
+const deck = {
+  title: "Quarterly review",
+  theme: "light",
+  slides: [
+    { layout: "title", title: "Quarterly review", body: "Decisions for the next quarter" },
+    { layout: "columns", title: "Priorities", columns: [
+      { heading: "Engineering", items: ["Ship <script>alert(1)</script> safely", "Improve export reliability"] },
+      { heading: "Sales", items: ["Review pilot feedback", "Confirm renewal criteria"] }
+    ] },
+    { layout: "table", title: "Budget", headers: ["Category", "Planned", "Actual"], rows: [
+      ["Infrastructure", "$4,000", "$3,800"], ["Support", "$1,000", "$900"],
+      ["Research", "$2,000", "$1,800"], ["Design", "$1,000", "$950"]
+    ], source: "Internal planning sheet" }
+  ]
+};
+
+test("meeting slides retain dense supplied copy, with escaped HTML", () => {
+  const html = renderPresentationHtml(validatePresentation(deck));
+  assert.match(html, /1920px/);
+  assert.match(html, /1080px/);
+  assert.match(html, /\$3,800/);
+  assert.match(html, /Internal planning sheet/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+  assert.equal((html.match(/class="slide /g) ?? []).length, deck.slides.length);
+});
+
+test("presentation rejects invalid column counts, table rows and durations", () => {
+  assert.throws(() => validatePresentation({ ...deck, slides: [] }), /slides/);
+  assert.throws(() => validatePresentation({ ...deck, slides: [{ ...deck.slides[1], columns: [] }] }), /columns/);
+  assert.throws(() => validatePresentation({ ...deck, slides: [{ ...deck.slides[2], rows: [["Only one cell"]] }] }), /row/);
+  assert.throws(() => validatePresentation({ ...deck, slides: [{ ...deck.slides[0], seconds: -1 }] }), /seconds/);
+});
+
+test("runMake routes an authored presentation without calling the video planner or model", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify(deck));
+  const { runMake } = await import("../src/make/index.js");
+  const report = await runMake("Quarterly review", { format: "presentation", slidePlan: "slides.json", cwd, out: "meeting", planOnly: true }, {
+    env: {}, client: { client: { runStructured() { assert.fail("authored plan must not call model"); } } }, finish() { assert.fail("video finish must not run"); }
+  });
+  assert.equal(report.routing.lane, "presentation");
+  assert.equal(report.presentation.slides, 3);
+  assert.equal(report.presentation.files.html, "presentation.html");
+  const written = JSON.parse(await readFile(path.join(report.project, "PRESENTATION.json"), "utf8"));
+  assert.deepEqual(written.slides, deck.slides);
+});
+
+test("make CLI recognizes presentation and writes the preview receipt", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-cli-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const input = path.join(cwd, "slides.json");
+  await writeFile(input, JSON.stringify(deck));
+  let stdout = "";
+  const { runCli } = await import("../src/cli.js");
+  await runCli(["make", "Quarterly review", "--format", "presentation", "--slide-plan", input, "--plan-only", "--out", path.join(cwd, "meeting"), "--json"], {
+    stdout: { write: (chunk) => { stdout += chunk; } }, stderr: { write() {} }
+  });
+  const report = JSON.parse(stdout);
+  assert.equal(report.routing.lane, "presentation");
+  assert.equal(report.presentation.files.html, "presentation.html");
+  assert.equal(report.presentation.files.pdf, undefined);
+  assert.equal(JSON.parse(await readFile(path.join(report.project, "MAKE.json"), "utf8")).presentation.slides, 3);
+});
+
+test("headless planning chooses meeting layouts and repairs an invalid model response", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-model-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const calls = [];
+  const { runPresentation } = await import("../src/make/presentation.js");
+  const report = await runPresentation("Use the exact budget figures", { cwd, planOnly: true }, {
+    env: {}, client: { provider: "test", model: "fake", client: { runStructured: async (request) => {
+      calls.push(request);
+      return { value: { presentation_json: JSON.stringify(calls.length === 1 ? { ...deck, slides: [] } : deck) } };
+    } } }
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].instructions, /not a social carousel or video/);
+  assert.match(calls[1].input, /slides must contain/);
+  assert.equal(report.presentation.slides, 3);
+});
+
+test("presentation does not silently accept incompatible format or video flags", async () => {
+  const { runPresentation } = await import("../src/make/presentation.js");
+  await assert.rejects(runPresentation("Meeting", { aspect: "9:16" }), /16:9/);
+  await assert.rejects(runPresentation("Meeting", { planOnly: true, withVideo: true }), /requires rendering/);
+});
+
+test("rendered deck exports 16:9 PNGs, PDF, and exactly timed silent video", { skip: mediaSkip() }, async (t) => {
+  const { recorderAvailability } = await import("../src/demo/record.js");
+  const available = await recorderAvailability();
+  if (!available.ok) return t.skip(available.reasons.join("; "));
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-media-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { runPresentation } = await import("../src/make/presentation.js");
+  const { runCommand } = await import("../src/renderers/command.js");
+  const slides = [{ ...deck.slides[0], seconds: 1 }, { ...deck.slides[2], seconds: 2 }];
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify({ ...deck, slides }));
+  const report = await runPresentation("Quarterly review", { cwd, slidePlan: "slides.json", withVideo: true });
+  assert.equal(report.presentation.checked, true);
+  assert.equal(report.presentation.files.stills.length, 2);
+  const png = await readFile(path.join(report.project, report.presentation.files.stills[1]));
+  assert.equal(png.readUInt32BE(16), 1920);
+  assert.equal(png.readUInt32BE(20), 1080);
+  const pdf = await readFile(path.join(report.project, report.presentation.files.pdf));
+  assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+  const probe = await runCommand("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,codec_type,duration", "-of", "json", path.join(report.project, report.final)]);
+  const { streams } = JSON.parse(probe.stdout);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].codec_type, "video");
+  assert.equal(streams[0].width, 1920);
+  assert.equal(streams[0].height, 1080);
+  assert.ok(Math.abs(Number(streams[0].duration) - 3) < 0.05, streams[0].duration);
+});
+
+test("rendering rejects overfull content rather than silently clipping it", { skip: mediaSkip() }, async (t) => {
+  const { recorderAvailability } = await import("../src/demo/record.js");
+  const available = await recorderAvailability();
+  if (!available.chromium || !available.executablePath) return t.skip(available.reasons.join("; "));
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-overflow-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { runPresentation } = await import("../src/make/presentation.js");
+  const slides = [{ layout: "content", title: "Dense", items: Array.from({ length: 8 }, (_, i) => `Item ${i}: ${"Required details. ".repeat(60)}`) }];
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify({ title: "Overflow", slides }));
+  await assert.rejects(runPresentation("Overflow", { cwd, out: "deck", slidePlan: "slides.json" }), /slides 1 overflow/);
+  const receipt = JSON.parse(await readFile(path.join(cwd, "deck", "MAKE.json"), "utf8"));
+  assert.equal(receipt.status, "failed");
+  assert.equal(receipt.presentation.checked, false);
+});

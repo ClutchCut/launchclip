@@ -179,6 +179,11 @@ export function slugify(prompt) {
  * are reported with status "failed" and a next step.
  */
 export async function runMake(prompt, options = {}, adapters = {}) {
+  if (options.format === "presentation") {
+    const { runPresentation } = await import("./presentation.js");
+    return runPresentation(prompt, options, adapters);
+  }
+  if (options.slidePlan || options.withVideo) throw new Error("--slide-plan and --with-video require --format presentation");
   const env = adapters.env ?? process.env;
   const notice = adapters.notice ?? ((line) => process.stderr.write(`${line}\n`));
   const progress = (event) => notice(progressLine(event));
@@ -3476,8 +3481,9 @@ export function formatMakeSummary(report) {
     lines.push("gates:");
     for (const [name, gate] of Object.entries(report.gates)) lines.push(`  ${name.padEnd(17)} ${gate.status}${gate.verdict ? ` (${gate.verdict})` : ""}${gate.error ? `  ${gate.error}` : ""}`);
   }
-  lines.push(`cost: about $${(report.costs?.estimated_usd ?? 0).toFixed(4)}${report.costs?.complete ? "" : " (some calls could not be priced)"}`);
-  if (report.final) lines.push(`video: ${path.join(report.project, report.final)}`);
+  if (!report.presentation) lines.push(`cost: about $${(report.costs?.estimated_usd ?? 0).toFixed(4)}${report.costs?.complete ? "" : " (some calls could not be priced)"}`);
+  if (report.presentation) for (const [kind, file] of Object.entries(report.presentation.files)) { if (typeof file === "string") lines.push(`${kind}: ${path.join(report.project, file)}`); }
+  if (report.final && !report.presentation) lines.push(`video: ${path.join(report.project, report.final)}`);
   for (const warning of [...new Set(report.warnings ?? [])].slice(0, 12)) lines.push(`warning: ${warning}`);
   for (const step of report.next_steps ?? []) lines.push(`next: ${step}`);
   lines.push(`report: ${path.join(report.project, MAKE_PATHS.report)}`);

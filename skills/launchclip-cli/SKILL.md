@@ -26,6 +26,11 @@ Choose one lane:
   `launchclip-create-video` skill (HyperFrames), or
   `launchclip-create-video-remotion` when the user wants Remotion. Do not call
   `launchclip produce`.
+- **Meeting presentation:** use `make "<brief>" --format presentation` for a
+  16:9 slide deck rather than social video. In an agent session, design the
+  exact plan yourself and pass `--slide-plan <deck.json>` to avoid model
+  billing. Use HTML, PNG and PDF for meetings; add `--with-video` only for a
+  silent slideshow video. See [docs/guide/presentations.md](../../docs/guide/presentations.md).
 - **Model-directed production:** use `produce` or its resumable production
   stages. Planning and visual critique use OpenAI; frame authoring and bounded
   source-edit repairs may use OpenAI, OpenRouter, or local Ollama. This lane

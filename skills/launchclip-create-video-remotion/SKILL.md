@@ -1,6 +1,6 @@
 ---
 name: launchclip-create-video-remotion
-description: Create an end-to-end cinematic Remotion video, authored in React and TSX from a storyboard.json file, with the current subscription agent as the creative, editorial and orchestration layer. Use when a user wants a portrait or landscape video, promo, explainer, product story, repository walkthrough, YouTube video, Short, Reel or social clip from an idea, a video link to remix, URL, repository, topic, brief, script, supplied media, a project style pack or a downloaded HeyGen avatar, and wants Remotion rather than HyperFrames as the renderer. storyboard.json is the primary artefact, rendered by catalogue modules from the bundled Remotion kit; bespoke TSX modules are for flagship work. Existing footage uses the recorded-video direction workflow. A new story goes storyboard first: a playable storyboard in the studio in about two minutes, rendered on approval; the five-concept tournament and cinematic readiness gate are for long-form or when asked. Verify the rendered result.
+description: Create an end-to-end cinematic Remotion video, authored in React and TSX from a storyboard.json file, with the current subscription agent as the creative, editorial and orchestration layer. Use when a user wants a portrait or landscape video, promo, meeting deck, explainer, product story, repository walkthrough, YouTube video, Short, Reel or social clip from an idea, a video link to remix, URL, repository, topic, brief, script, supplied media, a project style pack or a downloaded HeyGen avatar, and wants Remotion rather than HyperFrames as the renderer. storyboard.json is the primary artefact, rendered by catalogue modules from the bundled Remotion kit; bespoke TSX modules are for flagship work. Existing footage uses the recorded-video direction workflow. A new story goes storyboard first: a playable storyboard in the studio in about two minutes, rendered on approval; the five-concept tournament and cinematic readiness gate are for long-form or when asked. Verify the rendered result.
 ---
 
 # LaunchClip Create Video (Remotion)
@@ -34,6 +34,7 @@ after the animatic). Headless: `launchclip make "<prompt>" --animation`.
 on its beats, hook and pace (`script check --wpm <its rate>`;
 [references/skeleton-library.md](references/skeleton-library.md) step 2).
 **A learned style** (a folder of videos to match, a link whose creator to match, a niche, or a kit's name): learn (`style learn --from <link>` for a link), or discover from a niche, build, close the gap from the plan: [references/learned-styles.md](references/learned-styles.md).
+**Meeting deck (16:9):** [presentation workflow](references/presentations.md), not video or carousel.
 **A carousel** (slides, not a video): `launchclip carousel make "<brief>"`;
 rules in docs/CAROUSELS_RFC.md.
 
