@@ -35,14 +35,14 @@ export function editorMarkup(title,esc){
       </div>
       <div id="chart-controls" class="chart-controls" hidden><h3>Chart data</h3><p>Values update every bar using a common zero baseline.</p><div id="chart-values"></div><button id="chart-add-bar">+ Add category</button><label class="editor-field">Unit<input id="chart-unit" type="text" placeholder="e.g. USD"></label><div id="canvas-chart-controls" hidden><label class="editor-field">Fixed axis maximum<input id="chart-axis-max" type="number" min="0" step="any" placeholder="Automatic"></label><label class="editor-field">Target value<input id="chart-target-value" type="number" min="0" step="any" placeholder="No target"></label><label class="editor-field">Target label<input id="chart-target-label" type="text" placeholder="Target"></label><p>Clear the target before returning to automatic scale.</p></div></div>
       <div id="table-controls" class="chart-controls" hidden><h3>Emphasize rows</h3><p>Mark important exceptions without changing their data.</p><div id="table-rows"></div><label class="editor-field">Emphasis colour<select id="table-emphasis-color"><option value="@accent">Accent</option><option value="@primary">Primary</option><option value="@secondary">Secondary</option></select></label></div>
-      <div id="shape-controls" class="chart-controls" hidden><label class="editor-field" id="shape-color-label">Fill colour<input type="color" id="shape-color"></label></div><div id="layer-controls" class="layer-controls"><h3>Position &amp; size</h3><div class="editor-grid">
+      <div id="connector-controls" class="chart-controls" hidden><h3>Connector</h3><p>Route from the first point to the last. Coordinates are percentages of this layer.</p><div id="connector-points"></div><button id="connector-add-point">+ Insert waypoint</button><button id="connector-reverse">Reverse route</button><label class="editor-field">Arrowheads<select id="connector-arrow"><option value="end">End →</option><option value="start">Start ←</option><option value="both">Both ↔</option><option value="none">None</option></select></label><label class="editor-field">Line style<select id="connector-dash"><option value="solid">Solid</option><option value="dashed">Dashed</option></select></label><label class="editor-field">Stroke colour<input id="connector-color" type="text" placeholder="@ink or #123456"></label><label class="editor-field">Stroke width<input id="connector-stroke" type="number" min="2" max="16" step="1"></label><label class="editor-field">Label<input id="connector-label" maxlength="120" type="text" placeholder="No label"></label><div class="editor-grid"><label class="editor-field">Label X %<input id="connector-label-x" type="number" min="0" max="100" step="any"></label><label class="editor-field">Label Y %<input id="connector-label-y" type="number" min="0" max="100" step="any"></label></div><label class="editor-field">Label size<input id="connector-label-size" type="number" min="22" max="56" step="1"></label></div><div id="shape-controls" class="chart-controls" hidden><label class="editor-field" id="shape-color-label">Fill colour<input type="color" id="shape-color"></label></div><div id="layer-controls" class="layer-controls"><h3>Position &amp; size</h3><div class="editor-grid">
         <label class="editor-field">X<div class="editor-measure"><input id="layer-x" type="number" min="0" max="1919" step="1"><span>px</span></div></label>
         <label class="editor-field">Y<div class="editor-measure"><input id="layer-y" type="number" min="0" max="1079" step="1"><span>px</span></div></label>
         <label class="editor-field">W<div class="editor-measure"><input id="layer-w" type="number" min="1" max="1920" step="1"><span>px</span></div></label>
         <label class="editor-field">H<div class="editor-measure"><input id="layer-h" type="number" min="1" max="1080" step="1"><span>px</span></div></label>
         </div><label class="editor-field" id="font-size-label">Text size<div class="editor-measure"><input id="layer-fontSize" type="number" min="22" max="220"><span>px</span></div></label>
       </div>
-      <section id="layer-list-panel" class="layer-list-panel" hidden aria-label="Layer order"><div class="layer-list-header"><h3>Layers</h3><select id="add-layer" aria-label="Add layer"><option value="">+ Add</option><option value="text">Text</option><option value="shape">Shape</option><option value="chart">Chart</option><option value="image">Image…</option></select><input id="new-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="editor-file-input"></div><div id="layer-list"></div><div class="layer-actions"><button id="layer-forward" aria-label="Bring layer forward" title="Bring forward">↑</button><button id="layer-backward" aria-label="Send layer backward" title="Send backward">↓</button><button id="duplicate-layer" aria-label="Duplicate layer" title="Duplicate layer">${icon("duplicate")}</button><button id="delete-layer" aria-label="Delete layer" title="Delete layer">${icon("trash")}</button></div></section>
+      <section id="layer-list-panel" class="layer-list-panel" hidden aria-label="Layer order"><div class="layer-list-header"><h3>Layers</h3><select id="add-layer" aria-label="Add layer"><option value="">+ Add</option><option value="text">Text</option><option value="shape">Shape</option><option value="chart">Chart</option><option value="connector">Connector</option><option value="image">Image…</option></select><input id="new-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="editor-file-input"></div><div id="layer-list"></div><div class="layer-actions"><button id="layer-forward" aria-label="Bring layer forward" title="Bring forward">↑</button><button id="layer-backward" aria-label="Send layer backward" title="Send backward">↓</button><button id="duplicate-layer" aria-label="Duplicate layer" title="Duplicate layer">${icon("duplicate")}</button><button id="delete-layer" aria-label="Delete layer" title="Delete layer">${icon("trash")}</button></div></section>
       <section id="brand-controls" class="brand-controls" hidden><div class="brand-heading"><h3>Brand colours</h3><span id="brand-world"></span></div><div id="brand-swatches" class="brand-swatches"></div><p>Linked colours update across all slides. Hand-picked overrides and images stay unchanged.</p></section>
       <div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
     </aside>
@@ -74,12 +74,13 @@ html:has(body.editing){scroll-snap-type:none;overflow:hidden;background:#eceef2}
 .brand-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:9px}.brand-controls[hidden]{display:none}.brand-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.brand-heading span{font-size:11px;color:var(--editor-muted)}.brand-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.brand-swatch{display:grid;gap:4px;font-size:11px;color:var(--editor-muted)}.brand-swatch input{width:100%;height:30px;border:1px solid #d9dae1;border-radius:6px;padding:2px;background:#fff;cursor:pointer}.brand-controls p{font-size:11px;color:var(--editor-muted)}
 .editor-shell .editor-ai-button{width:100%;color:var(--editor-accent);border-color:#d7d0ff;background:#f7f5ff;font-size:12px;font-weight:600;margin:4px 0 8px}.editor-ai-dialog{width:min(540px,calc(100vw - 28px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid #d9dae4;border-radius:14px;padding:24px;background:white;color:#161722;box-shadow:0 24px 68px #12152b38}.editor-ai-dialog::backdrop{background:#1e20336b}.editor-ai-dialog[open]{display:grid;gap:14px}.editor-ai-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px}.editor-ai-dialog header button{padding:4px 10px;font-size:19px}.editor-ai-dialog p{font-size:13px;color:var(--editor-muted)}.editor-ai-dialog textarea,.editor-ai-dialog select{font-size:13px;line-height:1.45;font-family:inherit;color:var(--editor-ink);background:#fff;border:1px solid #d9dae1;border-radius:8px;padding:10px;width:100%;resize:vertical}.editor-ai-dialog #ai-instruction{font-size:12px;color:#515568;background:#f7f8fb}.ai-steps{display:flex;gap:8px}.ai-steps button{flex:1}.editor-ai-dialog #ai-status{font-size:12px}
 @media(max-width:720px){.editor-slides{height:135px;display:flex;flex-direction:column;overflow:hidden}#slide-thumbnails{flex:1;overflow-x:auto;overflow-y:hidden;max-width:100%;padding-bottom:3px}.editor-slide-controls{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}.slide-actions{display:flex;flex:1;max-width:180px;margin:0;padding:3px 0;border:0}.editor-shell .editor-ai-button{width:auto;margin:2px 0 0;padding:4px 8px}.editing #deck-pages{top:calc(var(--editor-top) + 135px)}.ai-steps{flex-direction:column}}
+.connector-point{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 24px;gap:5px;align-items:center;margin:6px 0;font-size:12px}.connector-point input{min-width:0;width:100%;padding:6px;border:1px solid #d9dae1;border-radius:6px}.connector-point button{padding:2px!important;min-width:0!important}.editor-shell #connector-add-point,.editor-shell #connector-reverse{font-size:12px;padding:7px}
 @media print{html:has(body.editing),body.editing{overflow:visible!important}.editor-shell,.presentation-controls,.selection-overlay{display:none!important}.editing #deck-pages{position:static!important;display:block!important;padding:0!important;overflow:visible!important;background:white!important}.editing #deck-pages>.page{display:block!important}.editing #deck-pages .slide{box-shadow:none!important;outline:none!important;overflow:hidden!important;zoom:1!important}.editing #deck-pages [data-field],.editing #deck-pages [data-edit-image],.editing #deck-pages .selected-layer{outline:none!important}}
 `;
 
 // Serialized function runs in the generated offline HTML; all dependencies
 // are passed explicitly. User text is always stored as text, never HTML.
-export function bootPresentationEditor(overflowCheck,width,height,resolvePalette){
+export function bootPresentationEditor(overflowCheck,width,height,resolvePalette,connectorArtwork){
   const $=id=>document.getElementById(id);
   const deck=$("deck-pages"),note=document.querySelector(".presenter-note");
   let pages=[...deck.querySelectorAll(".page")];
@@ -234,7 +235,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function clearSelection(){
     selectedLayer?.element.classList.remove("selected-layer");selectedImage?.figure.classList.remove("selected-image");
     selectionOverlay?.remove();selectionOverlay=null;selectedLayer=null;selectedImage=null;
-    layerControls.classList.remove("visible");imageControls.classList.remove("visible");selectedChart=null;$("chart-controls").hidden=true;$("table-controls").hidden=true;$("shape-controls").hidden=true;$("text-controls").hidden=true;$("inspector-empty").hidden=false;$("inspector-title").textContent="Properties";
+    layerControls.classList.remove("visible");imageControls.classList.remove("visible");selectedChart=null;$("chart-controls").hidden=true;$("table-controls").hidden=true;$("shape-controls").hidden=true;$("connector-controls").hidden=true;$("text-controls").hidden=true;$("inspector-empty").hidden=false;$("inspector-title").textContent="Properties";
     preview.replaceChildren();refreshLayers();
   }
   function goTo(index,remember=true){
@@ -294,6 +295,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function createLayer(data,index,imageNode){
     const layer=document.createElement("div");layer.className="canvas-layer layer-"+data.type;layer.dataset.layer=String(index);
     const b=layer.style;Object.assign(b,{left:data.x+"px",top:data.y+"px",width:data.w+"px",height:data.h+"px",opacity:String(data.opacity??1)});
+    if(data.type==="connector"){layer.innerHTML=connectorArtwork(data);return layer;}
     if(data.type==="shape"){b.background=data.fill;b.borderRadius=(data.radius??0)+"px";return layer;}
     if(data.type==="text"){
       Object.assign(b,{fontFamily:"var(--body-font,Arial),var(--symbols-font,Arial),sans-serif",fontSize:data.fontSize+"px",color:data.color??"var(--ink)",fontWeight:"400",textAlign:"left",justifyContent:"flex-start",lineHeight:"1.15",letterSpacing:"0px"});
@@ -342,7 +344,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   }
   $("add-slide").addEventListener("click",addSlide);$("duplicate-slide").addEventListener("click",duplicateSlide);$("delete-slide").addEventListener("click",deleteSlide);
   $("move-slide-up").addEventListener("click",()=>moveSlide(editorIndex,editorIndex-1));$("move-slide-down").addEventListener("click",()=>moveSlide(editorIndex,editorIndex+1));
-  function layerName(element){return element.text??element.image?.alt??element.shape??(element.type==="chart"?"Bar chart":"Table");}
+  function layerName(element){return element.text??element.image?.alt??element.shape??(element.type==="connector"?(element.label?.text??"Connector"):element.type==="chart"?"Bar chart":"Table");}
   function updateLayerName(index){
     const button=$("layer-list").querySelector(`[data-layer-index="${index}"]`),data=sourcePlan.slides[editorIndex].elements?.[index];
     if(button&&data){const name=layerName(data);button.querySelector("span").textContent=name;button.title=name;}
@@ -389,9 +391,9 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     if(data.elements.length<=1)return;prepareMutation();data.elements.splice(i,1);layer.remove();finishLayers(null,"Layer deleted. Undo restores it.");
   }
   function addLayer(type){
-    const slide=sourcePlan.slides[editorIndex];if(!["text","shape","chart"].includes(type)||slide.layout!=="canvas"||slide.elements.length>=36)return;
+    const slide=sourcePlan.slides[editorIndex];if(!["text","shape","chart","connector"].includes(type)||slide.layout!=="canvas"||slide.elements.length>=36)return;
     prepareMutation();const i=slide.elements.length;
-    const data=type==="text"?{type,x:120,y:280,w:1000,h:150,text:"New text",fontSize:52,font:"body"}:type==="shape"?{type,x:120,y:280,w:400,h:240,shape:"rect",fill:"#dce2f3",radius:16}:{type,x:120,y:280,w:1200,h:400,bars:[{label:"Category A",value:0},{label:"Category B",value:0}],fontSize:34};
+    const data=type==="text"?{type,x:120,y:280,w:1000,h:150,text:"New text",fontSize:52,font:"body"}:type==="shape"?{type,x:120,y:280,w:400,h:240,shape:"rect",fill:"#dce2f3",radius:16}:type==="connector"?{type,x:120,y:280,w:600,h:180,points:[{x:5,y:50},{x:95,y:50}],arrow:"end",color:"@ink",strokeWidth:5}:{type,x:120,y:280,w:1200,h:400,bars:[{label:"Category A",value:0},{label:"Category B",value:0}],fontSize:34};
     slide.elements.push(data);pages[editorIndex].querySelector(".canvas-surface").append(createLayer(data,i));finishLayers(i,"Added "+type+" layer. Edit its content and position.");
   }
   $("layer-forward").addEventListener("click",()=>moveLayer(1));$("layer-backward").addEventListener("click",()=>moveLayer(-1));$("delete-layer").addEventListener("click",deleteLayer);$("duplicate-layer").addEventListener("click",duplicateLayer);
@@ -565,7 +567,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const plan=exportPlan();if(!plan)return;
     const bad=validateAll();if(bad.length){setStatus("Overflow on slides "+bad.join(", ")+". Adjust the layout or save source JSON.");return;}
     const clone=document.documentElement.cloneNode(true);clone.querySelector("#source-plan").textContent=JSON.stringify(plan).replace(/</g,"\\u003c");
-    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
+    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#connector-controls").hidden=true;clone.querySelector("#connector-points").replaceChildren();clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
     clone.querySelector(".image-controls").classList.remove("visible");clone.querySelector(".layer-controls").classList.remove("visible");clone.querySelector(".presenter-note").classList.remove("visible");
     for(const page of clone.querySelectorAll(".editor-active"))page.classList.remove("editor-active");removeEditingMarks(clone);
     download("presentation-edited.html","<!doctype html>"+clone.outerHTML,"text/html");markSaved();setStatus("Saved edited HTML.");
@@ -574,6 +576,10 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function checkSelection(){if(!selectedLayer)return;const {element}=selectedLayer;setStatus(overflowCheck([element.closest(".slide")]).length?"Content overlaps or overflows. Adjust the selected layer.":"Layer updated.",true);refreshThumb();}
   function applyGeometry(next){
     if(!selectedLayer)return;const {element,data}=selectedLayer;
+    if(data.type==="connector"){
+      try{const html=connectorArtwork({...data,...next});element.querySelector(".canvas-connector").outerHTML=html;}
+      catch(error){setStatus(error.message);syncLayerInputs();return;}
+    }
     Object.assign(data,next);for(const [key,property] of Object.entries({x:"left",y:"top",w:"width",h:"height",fontSize:"fontSize"}))if(next[key]!=null)element.style[property]=next[key]+"px";
     syncLayerInputs();checkSelection();
   }
@@ -612,9 +618,55 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     if(selectedLayer?.element===element)return;
     clearSelection();const index=pages.indexOf(element.closest(".page")),i=Number(element.dataset.layer),data=sourcePlan.slides[index].elements[i];
     selectedLayer={element,index,i,data};element.classList.add("selected-layer");layerControls.classList.add("visible");$("font-size-label").hidden=data.type!=="text";$("inspector-empty").hidden=true;
-    $("inspector-title").textContent={text:"Text",image:"Image",chart:"Chart",table:"Table",shape:"Shape"}[data.type];$("text-controls").hidden=!["text","table"].includes(data.type);syncLayerInputs();addHandles(element);
-    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;const raw=typeof color==="string"?color:color.from;const resolved=raw?.startsWith("@")?getComputedStyle(element).getPropertyValue("--design-"+raw.slice(1)).trim():raw;field.value=/^#[0-9a-f]{6}$/i.test(resolved)?resolved:"#000000";$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else if(data.type==="table")inspectTable(element,data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
+    $("inspector-title").textContent={text:"Text",image:"Image",chart:"Chart",table:"Table",shape:"Shape",connector:"Connector"}[data.type];$("text-controls").hidden=!["text","table"].includes(data.type);syncLayerInputs();addHandles(element);
+    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;const raw=typeof color==="string"?color:color.from;const resolved=raw?.startsWith("@")?getComputedStyle(element).getPropertyValue("--design-"+raw.slice(1)).trim():raw;field.value=/^#[0-9a-f]{6}$/i.test(resolved)?resolved:"#000000";$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else if(data.type==="table")inspectTable(element,data);else if(data.type==="connector")inspectConnector(data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
   }
+  function inspectConnector(data){
+    $("connector-controls").hidden=false;
+    $("connector-arrow").value=data.arrow??"end";$("connector-dash").value=data.dash??"solid";$("connector-color").value=data.color??"@ink";$("connector-stroke").value=data.strokeWidth??5;
+    $("connector-label").value=data.label?.text??"";
+    for(const [key,value] of [["x",data.label?.x??50],["y",data.label?.y??25],["size",data.label?.fontSize??28]]){
+      const field=$("connector-label-"+key);field.value=value;field.disabled=!data.label;
+    }
+    const rows=$("connector-points");rows.replaceChildren();
+    for(const [i,point] of data.points.entries()){
+      const row=document.createElement("div"),tag=document.createElement("span");row.className="connector-point";tag.textContent=i===0?"Start":i===data.points.length-1?"End":String(i+1);row.append(tag);
+      for(const key of ["x","y"]){
+        const field=document.createElement("input");field.type="number";field.min=0;field.max=100;field.step="any";field.value=point[key];field.setAttribute("aria-label","Point "+(i+1)+" "+key.toUpperCase());
+        field.addEventListener("change",()=>{const points=structuredClone(data.points);points[i][key]=field.valueAsNumber;changeConnector({points});});row.append(field);
+      }
+      const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.disabled=i===0||i===data.points.length-1;remove.setAttribute("aria-label","Remove waypoint "+(i+1));
+      remove.addEventListener("click",()=>changeConnector({points:data.points.filter((_,j)=>j!==i)}));row.append(remove);rows.append(row);
+    }
+    $("connector-add-point").disabled=data.points.length>=8;
+  }
+  function changeConnector(patch){
+    if(selectedLayer?.data.type!=="connector")return;
+    const {data,element}=selectedLayer,next={...data,...patch};
+    if(next.label===undefined)delete next.label;
+    try{const html=connectorArtwork(next);element.querySelector(".canvas-connector").outerHTML=html;}
+    catch(error){inspectConnector(data);setStatus(error.message);return;}
+    Object.assign(data,next);if(next.label===undefined)delete data.label;
+    inspectConnector(data);updateLayerName(selectedLayer.i);checkSelection();record();
+  }
+  for(const [id,key] of [["arrow","arrow"],["dash","dash"],["color","color"],["stroke","strokeWidth"]])$("connector-"+id).addEventListener("change",event=>changeConnector({[key]:id==="stroke"?event.target.valueAsNumber:event.target.value}));
+  $("connector-label").addEventListener("change",event=>{
+    if(selectedLayer?.data.type!=="connector")return;const data=selectedLayer.data,text=event.target.value.trim();
+    changeConnector({label:text?{...(data.label??{x:50,y:25,fontSize:28}),text}:undefined});
+  });
+  for(const [id,key] of [["x","x"],["y","y"],["size","fontSize"]])$("connector-label-"+id).addEventListener("change",event=>{
+    if(selectedLayer?.data.type!=="connector"||!selectedLayer.data.label)return;
+    changeConnector({label:{...selectedLayer.data.label,[key]:event.target.valueAsNumber}});
+  });
+  $("connector-reverse").addEventListener("click",()=>{if(selectedLayer?.data.type==="connector")changeConnector({points:[...selectedLayer.data.points].reverse()});});
+  $("connector-add-point").addEventListener("click",()=>{
+    if(selectedLayer?.data.type!=="connector")return;const data=selectedLayer.data,points=structuredClone(data.points);
+    if(points.length>=8)return;
+    // Insert at the midpoint of the longest segment, preserving the route.
+    let index=0,longest=-1;
+    for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],d=Math.hypot((b.x-a.x)*data.w,(b.y-a.y)*data.h);if(d>longest){longest=d;index=i;}}
+    const a=points[index],b=points[index+1];points.splice(index+1,0,{x:(a.x+b.x)/2,y:(a.y+b.y)/2});changeConnector({points});
+  });
   $("shape-color").addEventListener("change",event=>{
     if(selectedLayer?.data.type!=="shape")return;const {data,element}=selectedLayer,color=event.target.value;
     if(!/^#[0-9a-f]{6}$/i.test(color))return;

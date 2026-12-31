@@ -15,6 +15,15 @@ export const presentationOverflow = (slides, detailed = false) => slides.flatMap
     layers.forEach((layer,i)=>{
       const box=layer.getBoundingClientRect(), number=i+1;
       if(beyond(box,within))report("layer-bounds","Layer extends outside the slide",number,within,box);
+      if(layer.matches(".layer-connector")){
+        const label=layer.querySelector(".connector-label");
+        if(label){
+          const rect=label.getBoundingClientRect();
+          if(beyond(rect,box))report("connector-label-overflow","Connector label exceeds its layer; enlarge the layer, reposition the label or use a separate text layer.",number,box,rect);
+          textRects.push({number,rects:[rect]});
+        }
+        return;
+      }
       if(!layer.matches(".layer-text,.layer-chart,.layer-table"))return;
       const child=layer.firstElementChild;
       if(!child){report("missing-content","Layer contains no renderable content",number,box);return;}

@@ -62,6 +62,11 @@ work at human-controlled pace and from the back of a meeting room.
    per-bar `highlight` can be `@primary`, `@secondary` or `@accent`.
    Emphasize meaningful table exceptions with `emphasisRows:[2]`
    (1-based data rows) and optional `emphasisColor` using the same roles.
+   Use native `connector` layers for directional flows. Ordered percentage
+   points define the route (2–8), with real arrowheads, solid/dashed styles
+   and optional editable labels. Keep identical node positions across
+   related diagrams, route around unrelated nodes, and label requests and
+   replies separately. See [cache example](../../../examples/presentations/cache-connectors.json).
    Don't rely on colour alone: preserve the visible labels and exact data.
    Explicitly position and scale each element,
    including visible titles and sources. Use full-bleed visuals, dramatic
@@ -85,7 +90,11 @@ work at human-controlled pace and from the back of a meeting room.
    placeholders merely to avoid art direction. A good children's lesson
    may use expressive book illustrations; a professional operations report
    may need just one contextual hero and a precise table. Keep exact
-   diagrams, facts, labels and charts native. Use actual supplied product
+   diagrams, facts, labels and charts native. Art-direct for the audience:
+   children benefit from expressive, coherent illustrations of a concrete
+   mechanism; technical and executive audiences need precise evidence.
+   Never merge different scientific specimens into one unlabeled organism;
+   distinguish illustrative metaphor from anatomical or factual evidence. Use actual supplied product
    photos/screenshots as proof, never generated proof. Headless generation
    explicitly supports fal, OpenAI and OpenRouter image providers, with
    budget/call caps; a key alone is not consent to spend. When neither tools

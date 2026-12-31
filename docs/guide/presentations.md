@@ -253,6 +253,18 @@ with the older slide body/image/source fields.
 - Text: `text,fontSize` (22–220), optional `font` display/body/meta,
   `color` hex, `weight` 400/500/600/700/800, `align` left/center/right,
   `valign` top/center/bottom, `leading` 0.8–1.7 and `tracking` −8–12.
+- Connector: `type:"connector"`, `points:[{x:5,y:50},{x:95,y:50}]`
+  (2–8 ordered points, 0–100% of the layer). `arrow` is `end` (default),
+  `start`, `both`, or `none`; `dash` is `solid` or `dashed`; `color`
+  accepts a palette role or hex, and `strokeWidth` is 2–16 px. Optional
+  `label:{text,x,y,fontSize,color}` is positioned as percentages, with font
+  size 22–56 px. Leave clearance for stroke and arrowheads and use separate
+  short labels for each direction. Routes are independent editable layers:
+  attach their endpoints manually to the appropriate node boundary; duplicate
+  slides to reuse topology. The [cache demo](../../examples/presentations/cache-connectors.json)
+  keeps the client, service, cache and source in the same place across hit
+  and miss diagrams. Geometry validates route/arrow clearance and rendered
+  label overflow, not the semantic truth of your diagram.
 - Shape: `shape` rect/ellipse/triangle/diamond/ring, `fill` (hex or
   gradient), optional stroke, strokeWidth (0–20), radius (0–250).
   Layer shapes intentionally with photos and type, e.g. a contrast tint.

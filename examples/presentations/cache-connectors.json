@@ -1,0 +1,123 @@
+{
+  "title": "CS 101: Two routes through a cache",
+  "theme": "dark",
+  "direction": {"audience": "Introductory web systems students", "objective": "Explain caching hits, misses and TTL", "response": "Predict the request route and explain the freshness tradeoff", "thesis": "A cache stores a usable response so a matching request can avoid the source", "narrative": "Concrete request, two routes, clock, knowledge check", "artDirection": "Deep navy technical field guide, mint hit lanes and amber miss lanes; identical four-node topology"},
+  "slides": [
+    {
+      "layout": "canvas", "title": "Why cache?", "background": "#101D2B",
+      "elements": [
+        {"type": "text","x": 105,"y": 66,"w": 1530,"h": 60,"text": "CS 101  /  WEB SYSTEMS  /  THE IDEA","fontSize": 26,"color": "#7CE4C1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1640,"y": 66,"w": 175,"h": 60,"text": "01 / 05","fontSize": 26,"color": "#A8BBC7","weight": 600,"align": "right","font": "meta"},
+        {"type": "text","x": 100,"y": 151,"w": 1720,"h": 125,"text": "Why do we cache?","fontSize": 76,"color": "#E7EDF1","weight": 700,"align": "left","font": "display"},
+        {"type": "text","x": 106,"y": 283,"w": 1708,"h": 88,"text": "One request. Two possible routes. Same requested data.","fontSize": 35,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 435,"w": 775,"h": 300,"text": "A web service can keep a copy of a response in a cache, ready for the next matching request.","fontSize": 55,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 1010,"y": 415,"w": 800,"h": 405,"radius": 18,"fill": "#21394A"},
+        {"type": "text","x": 1060,"y": 460,"w": 700,"h": 55,"text": "REQUEST","fontSize": 27,"color": "#7CE4C1","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 1060,"y": 520,"w": 700,"h": 65,"text": "GET /catalog/42","fontSize": 48,"color": "#E7EDF1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1060,"y": 610,"w": 700,"h": 55,"text": "RESPONSE","fontSize": 27,"color": "#7CE4C1","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 1060,"y": 670,"w": 700,"h": 70,"text": "{ \"name\": \"Notebook\" }","fontSize": 40,"color": "#E7EDF1","weight": 500,"align": "left","font": "meta"},
+        {"type": "text","x": 110,"y": 914,"w": 1680,"h": 90,"text": "Keep a reusable copy.","fontSize": 42,"color": "#7CE4C1","weight": 600,"align": "left","font": "body"}
+      ]
+    },
+    {
+      "layout": "canvas", "title": "Cache hit", "background": "#101D2B",
+      "elements": [
+        {"type": "text","x": 105,"y": 66,"w": 1530,"h": 60,"text": "CS 101  /  WEB SYSTEMS  /  ROUTE A / HIT","fontSize": 26,"color": "#7CE4C1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1640,"y": 66,"w": 175,"h": 60,"text": "02 / 05","fontSize": 26,"color": "#A8BBC7","weight": 600,"align": "right","font": "meta"},
+        {"type": "text","x": 100,"y": 151,"w": 1720,"h": 125,"text": "Cache hit: the short route.","fontSize": 76,"color": "#E7EDF1","weight": 700,"align": "left","font": "display"},
+        {"type": "text","x": 106,"y": 283,"w": 1708,"h": 88,"text": "A usable stored response avoids the source.","fontSize": 35,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "connector","x": 532,"y": 375,"w": 212,"h": 100,"points": [{"x": 3,"y": 57},{"x": 97,"y": 57}],"arrow": "end","color": "#7CE4C1","strokeWidth": 5,"dash": "solid","label": {"text": "Request","x": 50,"y": 20,"fontSize": 25,"color": "#7CE4C1"}},
+        {"type": "connector","x": 1172,"y": 375,"w": 212,"h": 100,"points": [{"x": 3,"y": 57},{"x": 97,"y": 57}],"arrow": "end","color": "#7CE4C1","strokeWidth": 5,"dash": "solid","label": {"text": "Check","x": 50,"y": 20,"fontSize": 25,"color": "#7CE4C1"}},
+        {"type": "connector","x": 532,"y": 490,"w": 212,"h": 100,"points": [{"x": 97,"y": 55},{"x": 3,"y": 55}],"arrow": "end","color": "#7CE4C1","strokeWidth": 5,"dash": "solid","label": {"text": "Response","x": 50,"y": 20,"fontSize": 25,"color": "#7CE4C1"}},
+        {"type": "connector","x": 1172,"y": 490,"w": 212,"h": 100,"points": [{"x": 97,"y": 55},{"x": 3,"y": 55}],"arrow": "end","color": "#7CE4C1","strokeWidth": 5,"dash": "solid","label": {"text": "Stored copy","x": 50,"y": 20,"fontSize": 25,"color": "#7CE4C1"}},
+        {"type": "shape","shape": "rect","x": 110,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 134,"y": 415,"w": 372,"h": 55,"text": "CLIENT","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 134,"y": 479,"w": 372,"h": 80,"text": "GET /catalog/42","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 750,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 774,"y": 415,"w": 372,"h": 55,"text": "WEB SERVICE","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 774,"y": 479,"w": 372,"h": 80,"text": "Checks the cache","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 1390,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 1414,"y": 415,"w": 372,"h": 55,"text": "CACHE • HIT","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 1414,"y": 479,"w": 372,"h": 80,"text": "Usable copy found","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 750,"y": 775,"w": 420,"h": 150,"radius": 18,"fill": "#101D2B","stroke": "#344755","strokeWidth": 3},
+        {"type": "text","x": 774,"y": 800,"w": 372,"h": 55,"text": "SOURCE","fontSize": 35,"color": "#A8BBC7","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 774,"y": 864,"w": 372,"h": 50,"text": "Not contacted","fontSize": 29,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 955,"w": 1700,"h": 65,"text": "Source not contacted. The response returns cache → service → client.","fontSize": 34,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"}
+      ]
+    },
+    {
+      "layout": "canvas", "title": "Cache miss", "background": "#101D2B",
+      "elements": [
+        {"type": "text","x": 105,"y": 66,"w": 1530,"h": 60,"text": "CS 101  /  WEB SYSTEMS  /  ROUTE B / MISS","fontSize": 26,"color": "#7CE4C1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1640,"y": 66,"w": 175,"h": 60,"text": "03 / 05","fontSize": 26,"color": "#A8BBC7","weight": 600,"align": "right","font": "meta"},
+        {"type": "text","x": 100,"y": 151,"w": 1720,"h": 125,"text": "Cache miss: fetch, then store.","fontSize": 76,"color": "#E7EDF1","weight": 700,"align": "left","font": "display"},
+        {"type": "text","x": 106,"y": 283,"w": 1708,"h": 88,"text": "Without a usable copy, the service fetches the response and stores it.","fontSize": 35,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "connector","x": 532,"y": 375,"w": 212,"h": 100,"points": [{"x": 3,"y": 57},{"x": 97,"y": 57}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid","label": {"text": "Request","x": 50,"y": 20,"fontSize": 25,"color": "#F8C86A"}},
+        {"type": "connector","x": 1172,"y": 375,"w": 212,"h": 100,"points": [{"x": 3,"y": 57},{"x": 97,"y": 57}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid","label": {"text": "Check","x": 50,"y": 20,"fontSize": 25,"color": "#F8C86A"}},
+        {"type": "connector","x": 532,"y": 490,"w": 212,"h": 100,"points": [{"x": 97,"y": 55},{"x": 3,"y": 55}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid","label": {"text": "Response","x": 50,"y": 20,"fontSize": 25,"color": "#F8C86A"}},
+        {"type": "connector","x": 1172,"y": 490,"w": 212,"h": 100,"points": [{"x": 97,"y": 55},{"x": 3,"y": 55}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid","label": {"text": "Miss","x": 50,"y": 20,"fontSize": 25,"color": "#F8C86A"}},
+        {"type": "connector","x": 775,"y": 585,"w": 150,"h": 185,"points": [{"x": 58,"y": 4},{"x": 58,"y": 96}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid"},
+        {"type": "connector","x": 997,"y": 585,"w": 150,"h": 185,"points": [{"x": 45,"y": 96},{"x": 45,"y": 4}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid"},
+        {"type": "text","x": 560,"y": 648,"w": 245,"h": 60,"text": "Fetch","fontSize": 28,"color": "#F8C86A","weight": 600,"align": "right","font": "body"},
+        {"type": "text","x": 1105,"y": 712,"w": 350,"h": 62,"text": "Fresh response","fontSize": 28,"color": "#F8C86A","weight": 600,"align": "left","font": "body"},
+        {"type": "connector","x": 1080,"y": 570,"w": 530,"h": 130,"points": [{"x": 8,"y": 5},{"x": 8,"y": 45},{"x": 89,"y": 45},{"x": 89,"y": 5}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "dashed","label": {"text": "Store copy","x": 52,"y": 76,"fontSize": 25,"color": "#F8C86A"}},
+        {"type": "shape","shape": "rect","x": 110,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 134,"y": 415,"w": 372,"h": 55,"text": "CLIENT","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 134,"y": 479,"w": 372,"h": 80,"text": "GET /catalog/42","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 750,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 774,"y": 415,"w": 372,"h": 55,"text": "WEB SERVICE","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 774,"y": 479,"w": 372,"h": 80,"text": "Checks the cache","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 1390,"y": 390,"w": 420,"h": 180,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 1414,"y": 415,"w": 372,"h": 55,"text": "CACHE • MISS","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 1414,"y": 479,"w": 372,"h": 80,"text": "No usable copy","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 750,"y": 775,"w": 420,"h": 150,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 774,"y": 800,"w": 372,"h": 55,"text": "SOURCE","fontSize": 35,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 774,"y": 864,"w": 372,"h": 50,"text": "Returns fresh data","fontSize": 29,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 955,"w": 1700,"h": 65,"text": "The service stores the new response, returns it to the client, and can reuse it next time.","fontSize": 34,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"}
+      ]
+    },
+    {
+      "layout": "canvas", "title": "TTL", "background": "#101D2B",
+      "elements": [
+        {"type": "text","x": 105,"y": 66,"w": 1530,"h": 60,"text": "CS 101  /  WEB SYSTEMS  /  THE CLOCK","fontSize": 26,"color": "#7CE4C1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1640,"y": 66,"w": 175,"h": 60,"text": "04 / 05","fontSize": 26,"color": "#A8BBC7","weight": 600,"align": "right","font": "meta"},
+        {"type": "text","x": 100,"y": 151,"w": 1720,"h": 125,"text": "Stored does not mean forever.","fontSize": 76,"color": "#E7EDF1","weight": 700,"align": "left","font": "display"},
+        {"type": "text","x": 106,"y": 283,"w": 1708,"h": 88,"text": "TTL (time to live) governs when the stored response expires.","fontSize": 35,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 110,"y": 450,"w": 380,"h": 215,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 135,"y": 478,"w": 330,"h": 54,"text": "STORED","fontSize": 28,"color": "#7CE4C1","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 135,"y": 560,"w": 330,"h": 94,"text": "Response cached","fontSize": 33,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "connector","x": 492,"y": 515,"w": 64,"h": 80,"points": [{"x": 9,"y": 50},{"x": 91,"y": 50}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid"},
+        {"type": "shape","shape": "rect","x": 558,"y": 450,"w": 380,"h": 215,"radius": 18,"fill": "#21394A","stroke": "#7CE4C1","strokeWidth": 3},
+        {"type": "text","x": 583,"y": 478,"w": 330,"h": 54,"text": "BEFORE EXPIRY","fontSize": 28,"color": "#7CE4C1","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 583,"y": 560,"w": 330,"h": 94,"text": "Normally a hit","fontSize": 33,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "connector","x": 940,"y": 515,"w": 64,"h": 80,"points": [{"x": 9,"y": 50},{"x": 91,"y": 50}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid"},
+        {"type": "shape","shape": "rect","x": 1006,"y": 450,"w": 380,"h": 215,"radius": 18,"fill": "#21394A","stroke": "#344755","strokeWidth": 3},
+        {"type": "text","x": 1031,"y": 478,"w": 330,"h": 54,"text": "TTL EXPIRES","fontSize": 28,"color": "#F8C86A","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 1031,"y": 560,"w": 330,"h": 94,"text": "Copy no longer fresh","fontSize": 33,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "connector","x": 1388,"y": 515,"w": 64,"h": 80,"points": [{"x": 9,"y": 50},{"x": 91,"y": 50}],"arrow": "end","color": "#F8C86A","strokeWidth": 5,"dash": "solid"},
+        {"type": "shape","shape": "rect","x": 1454,"y": 450,"w": 380,"h": 215,"radius": 18,"fill": "#21394A","stroke": "#344755","strokeWidth": 3},
+        {"type": "text","x": 1479,"y": 478,"w": 330,"h": 54,"text": "NEXT REQUEST","fontSize": 28,"color": "#F8C86A","weight": 700,"align": "left","font": "meta"},
+        {"type": "text","x": 1479,"y": 560,"w": 330,"h": 94,"text": "Normally refresh","fontSize": 33,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 762,"w": 470,"h": 62,"text": "Freshness vs reuse","fontSize": 42,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 640,"y": 748,"w": 1170,"h": 200,"text": "If the source changes before expiry, the cached response may be stale. Shorter TTLs reduce this window, but can mean more source fetches.","fontSize": 38,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"}
+      ]
+    },
+    {
+      "layout": "canvas", "title": "Check your understanding", "background": "#101D2B",
+      "elements": [
+        {"type": "text","x": 105,"y": 66,"w": 1530,"h": 60,"text": "CS 101  /  WEB SYSTEMS  /  YOUR TURN","fontSize": 26,"color": "#7CE4C1","weight": 600,"align": "left","font": "meta"},
+        {"type": "text","x": 1640,"y": 66,"w": 175,"h": 60,"text": "05 / 05","fontSize": 26,"color": "#A8BBC7","weight": 600,"align": "right","font": "meta"},
+        {"type": "text","x": 100,"y": 151,"w": 1720,"h": 125,"text": "Which route will it take?","fontSize": 76,"color": "#E7EDF1","weight": 700,"align": "left","font": "display"},
+        {"type": "text","x": 106,"y": 283,"w": 1708,"h": 88,"text": "The same client requests GET /catalog/42 again before TTL expiry.","fontSize": 35,"color": "#A8BBC7","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 392,"w": 1700,"h": 100,"text": "Assume the previous response was stored, remains usable, and the cache has not changed.","fontSize": 39,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 110,"y": 590,"w": 830,"h": 190,"radius": 18,"fill": "#21394A","stroke": "#344755","strokeWidth": 3},
+        {"type": "text","x": 145,"y": 625,"w": 760,"h": 56,"text": "A / CACHE HIT","fontSize": 34,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 145,"y": 700,"w": 760,"h": 58,"text": "Returns stored response","fontSize": 35,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "shape","shape": "rect","x": 980,"y": 590,"w": 830,"h": 190,"radius": 18,"fill": "#21394A","stroke": "#344755","strokeWidth": 3},
+        {"type": "text","x": 1015,"y": 625,"w": 760,"h": 56,"text": "B / CACHE MISS","fontSize": 34,"color": "#7CE4C1","weight": 700,"align": "left","font": "body"},
+        {"type": "text","x": 1015,"y": 700,"w": 760,"h": 58,"text": "Fetches from source","fontSize": 35,"color": "#E7EDF1","weight": 500,"align": "left","font": "body"},
+        {"type": "text","x": 110,"y": 900,"w": 1680,"h": 85,"text": "Explain why. Then ask: what if the source changed?","fontSize": 41,"color": "#F8C86A","weight": 600,"align": "left","font": "body"}
+      ]
+    }
+  ]
+}
