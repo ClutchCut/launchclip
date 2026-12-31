@@ -7,6 +7,7 @@ import { CANVAS_DIRECTION, CANVAS_CSS, validateCanvas, renderCanvas } from "./pr
 import { presentationOverflow } from "./presentation_geometry.js";
 import { COMPOSITION_DIRECTION, COMPOSITION_CSS, validateComposition, renderComposition } from "./presentation_composition.js";
 import { checkStorage } from "../storage_check.js";
+import { DESIGN_WORLD_BRIEF, DESIGN_WORLD_NAMES, selectedWorld, resolvePalette } from "./presentation_theme.js";
 
 export const PRESENTATION_FORMAT = "presentation";
 const WIDTH = 1920;
@@ -21,9 +22,9 @@ const SCHEMA = {
   required: ["presentation_json"], additionalProperties: false
 };
 
-export const PRESENTATION_DIRECTION = `Design a 16:9 meeting presentation, not a social carousel or video. Return one JSON object in presentation_json with title, theme ("light", "dark", "warm", "professional", "playful", "indie"), and slides. Choose the theme to match the audience; playful is colourful and expressive, indie is editorial and distinctive, professional is precise and restrained. For a tailored art direction, supply brand {colors:{bg,paper,ink,primary,accent} as #RRGGBB, fonts:{display,body,meta} from bundled families (e.g. Instrument Serif, DM Serif Display, Fraunces, Space Grotesk, Manrope, DM Sans, JetBrains Mono)}. A requested --style pack takes precedence.
+export const PRESENTATION_DIRECTION = `Design a 16:9 meeting presentation, not a social carousel or video. Return one JSON object in presentation_json with title, theme ("light", "dark", "warm", "professional", "playful", "indie"), and slides. Select one optional designWorld ID for a coherent palette, font pairing, art medium and visual rhythm; this is a flexible design language, not a template. Choose the legacy theme to match the audience; playful is colourful and expressive, indie is editorial and distinctive, professional is precise and restrained. For a tailored art direction, supply brand {colors:{bg,paper,ink,primary,secondary,accent} as #RRGGBB, fonts:{display,body,meta} from bundled families (e.g. Instrument Serif, DM Serif Display, Fraunces, Space Grotesk, Manrope, DM Sans, JetBrains Mono)}. A requested --style pack takes precedence.
 Before choosing layouts, develop a creative direction: audience, objective, desired response, central thesis, narrative approach (e.g. reveal, investigation, teaching, progress review, proposal, celebration), and a coherent art direction (typography, palette, image treatment, rhythm). Record these as direction {audience, objective, response, thesis, narrative, artDirection}. Write the sequence of slide claims first: each earns its place and changes what the audience understands. Open with the right emotional or intellectual question, build a meaningful progression, finish with an earned decision or memorable closing. Not every talk is a pitch; match its purpose. Vary dense evidence slides with quiet or dramatic moments; do not manufacture drama or omit necessary detail. Use informative takeaway titles, consistent hierarchy, restrained editorial typography, and meaningful layout changes. Do not invent facts, statistics, sources, or quotes. Preserve user-supplied detail and exact figures, units, caveats, and ordering if given. Put necessary detail in a table or parallel columns; split crowded sections into consecutive slides rather than removing information or shrinking type. No forced hooks, engagement CTA, captions, narration, music, or rapid visual changes.
-Each slide has layout, title, optional intent (what changes for the audience), notes (speaker cues or explanation, not a substitute for required visible content), moment ("normal", "dark", "quiet" to vary rhythm within the art direction), optional eyebrow, body, source, density ("comfortable" default or "compact" for dense material), image, and seconds (reading time for optional video, 1–120; allow 15–30 seconds for dense slides). Use:
+For non-canvas layouts, each slide has layout, title, optional intent (what changes for the audience), notes (speaker cues or explanation, not a substitute for required visible content), moment ("normal", "dark", "quiet" to vary rhythm within the art direction), optional eyebrow, body, source, density ("comfortable" default or "compact" for dense material), image, and seconds (reading time for optional video, 1–120; allow 15–30 seconds for dense slides). Use:
 - title or section: title and optional body.
 - content: items (1–8 strings, 1–12 compact), plus optional body.
 - columns: columns (2–3 objects with heading and items, each 1–6 strings, 1–8 compact).
@@ -32,6 +33,9 @@ Each slide has layout, title, optional intent (what changes for the audience), n
 - bars: bars (2–6 objects with label and nonnegative numeric value), optional unit. Use for comparable, supplied quantities starting from zero; label all values.
 - visual: title and a large image, optional body.
 Any layout can include image {src, alt, position ("left" or "right"), size ("third" or "half"), fit ("cover" or "contain")}, using a supplied relative asset filename. Use meaningful pictures when available; preserve product screenshots and diagrams with contain. If generation is explicitly enabled, instead use image {prompt, alt, position, fit} for a relevant original picture without embedded text. Use supplied evidence for real people, places and products; never generate fake evidence. Do not invent filenames or use remote URLs.
+Design worlds available (choose one appropriate to the audience or use the user's custom brand):
+${DESIGN_WORLD_BRIEF}
+Art-direct the assets BEFORE arranging the slide: establish a subject, image medium, palette, framing, lighting, texture, and what each image contributes. Plan a consistent family of original illustrations or editorial photographs, not generic geometric placeholders. When image generation is enabled, explicitly request purposeful generated artwork for visual/concept/cover slides when the brief permits it; not just a description. Prefer supplied evidence for real people/products/sites. Use native charts/tables/diagrams for factual quantities, geometry, labels and relationships; combine rich illustration with native overlays. A data-dense spread or deliberate quiet slide can be entirely native, with no decorative image quota. If images are not enabled or supplied, create meaningful native diagrams and expressive typography instead of invented stock photos.
 ${COMPOSITION_DIRECTION}
 ${CANVAS_DIRECTION}
 Use a layout only when it communicates the material better. Keep all content outside the title readable when projected. Review the full sequence for redundancy, visual rhythm, factual fidelity, readable labels, density and whether the ending delivers the opening promise before returning the plan.`;
@@ -59,11 +63,14 @@ function validateDirection(direction) {
 function validateOutline(value) {
   object(value,"creative direction response");
   validateDirection(value.direction);
+  if (value.designWorld!=null&&!selectedWorld(value.designWorld)) throw new Error("unknown designWorld in creative direction");
   list(value.outline,1,MAX_SLIDES,"outline");
   value.outline.forEach((beat,i)=>{object(beat,`outline ${i+1}`);text(beat.claim,"outline claim");text(beat.intent,"outline intent");text(beat.visual,"outline visual direction");});
   return value;
 }
-const CREATIVE_BRIEF = `You are the creative director of a first-class live presentation. Before designing slides, decide on the audience, objective, desired response, central thesis, narrative approach and art direction. Read the supplied content carefully; do not invent facts or force a marketing arc. Choose a strong opening, intentional sequence of claims or experiences and earned closing. Explore at least three genuinely different art directions internally before selecting one fitting the audience: name their design language, image treatment, geometry, typography, palette and emotional signature. Select for originality, relevance and legibility, not novelty alone. Art-direct the chosen visual world as a series of distinct designed compositions: hero image, intentional visual metaphors, custom diagrams, evidence/data spreads, quiet moments and memorable closing. Describe visual cues and asset needs on each beat. Avoid default boxes, generic bullet lists, generic icons, repeated headers and tiny type. A design should still look distinctive in a thumbnail contact sheet; use the freeform canvas when a template would flatten the idea. Respect exact slide boundaries if provided. Return direction_json: a JSON object with direction {audience, objective, response, thesis, narrative, artDirection} (all nonempty strings) and outline (1–40 objects, each {claim,intent,visual}).`;
+const CREATIVE_BRIEF = `You are the creative director of a first-class live presentation. Before designing slides, decide on the audience, objective, desired response, central thesis, narrative approach and art direction. Read the supplied content carefully; do not invent facts or force a marketing arc. Choose a strong opening, intentional sequence of claims or experiences and earned closing. Explore at least three genuinely different art directions internally before selecting one fitting the audience: name their design language, image treatment, geometry, typography, palette and emotional signature. Select for originality, relevance and legibility, not novelty alone. Art-direct the chosen visual world as a series of distinct designed compositions: hero image, intentional visual metaphors, custom diagrams, evidence/data spreads, quiet moments and memorable closing. Describe visual cues and asset needs on each beat. Think like a visual art director commissioning original artwork, not an analyst filling rectangles: a mood board, shared colour scheme, consistent image medium, art treatment and crop. If pictures can be made, specify the original scene or illustration and its composition; reserve native type and data for precision. Avoid default boxes, generic bullet lists, generic icons, repeated headers and tiny type. A design should still look distinctive in a thumbnail contact sheet; use the freeform canvas when a template would flatten the idea. Respect exact slide boundaries if provided. Select a designWorld ID from this catalogue, or omit it for a custom brand:
+${DESIGN_WORLD_BRIEF}
+Return direction_json: a JSON object with optional designWorld and direction {audience, objective, response, thesis, narrative, artDirection} (all nonempty strings) and outline (1–40 objects, each {claim,intent,visual}).`;
 
 function validateImage(image,label){
   object(image, label+" image");
@@ -80,6 +87,7 @@ export function validatePresentation(plan) {
   text(plan.title, "presentation title");
   if (plan.theme != null && !THEMES.includes(plan.theme)) throw new Error(`theme must be ${THEMES.join(", ")}`);
   if (plan.direction != null) validateDirection(plan.direction);
+  if (plan.designWorld != null && !selectedWorld(plan.designWorld)) throw new Error(`unknown designWorld; choose ${DESIGN_WORLD_NAMES.join(", ")}`);
   list(plan.slides, 1, MAX_SLIDES, "slides");
   for (const [index, slide] of plan.slides.entries()) {
     const label = `slide ${index + 1}`;
@@ -173,15 +181,16 @@ export function renderPresentationHtml(plan, { images = new Map(), styleCss = ""
   </section></div>`;
   }).join("\n");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(plan.title)}</title><style>
-*{box-sizing:border-box}html{scroll-snap-type:y mandatory;background:#17202b}body{margin:0;font-family:var(--body-font,Arial),Helvetica,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html{scroll-snap-type:y mandatory;background:#17202b}body{margin:0;font-family:var(--body-font,Arial),var(--symbols-font,Arial),Helvetica,sans-serif;color:var(--ink)}
 body.light{--bg:#f8f7f3;--ink:#182734;--muted:#485965;--accent:#00695d;--panel:#e8efeb;--line:#c2d1ca;--cover:#123f3e;--cover-ink:#fff}
 body.dark{--bg:#182432;--ink:#f5f5f1;--muted:#b6c4cd;--accent:#83dbc4;--panel:#263b49;--line:#58717b;--cover:#173e44;--cover-ink:#fff}
 body.warm{--bg:#f8eee0;--ink:#372820;--muted:#664d44;--accent:#963b27;--panel:#f0ded0;--line:#d2b2a0;--cover:#663521;--cover-ink:#fff}
+body[class]{--design-bg:var(--bg);--design-paper:var(--panel);--design-ink:var(--ink);--design-on-paper:var(--ink);--design-panel:var(--panel);--design-on-panel:var(--ink);--design-muted:var(--muted);--design-primary:var(--cover);--design-on-primary:var(--cover-ink);--design-secondary:var(--line);--design-on-secondary:var(--ink);--design-accent:var(--accent);--design-on-accent:var(--bg);--design-accent-text:var(--accent);--design-line:var(--line);--design-cover:var(--cover);--design-on-cover:var(--cover-ink)}
 .page{min-height:100vh;display:grid;place-items:center;scroll-snap-align:start}
 .slide{width:${WIDTH}px;height:${HEIGHT}px;flex:none;zoom:var(--scale,1);background:var(--bg);padding:66px 80px 42px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:24px;overflow:hidden;position:relative}
 .slide::before{content:"";position:absolute;top:0;left:80px;width:130px;height:10px;background:var(--accent)}
-h1,h2,p,ul{margin:0}h1{font-family:var(--display-font,Arial),sans-serif;font-size:76px;line-height:1.06;letter-spacing:-2px;overflow-wrap:anywhere}h2{font-size:42px;line-height:1.2;margin-bottom:24px;overflow-wrap:anywhere}
-.eyebrow{font-family:var(--meta-font,Arial),sans-serif;font-size:26px;font-weight:700;color:var(--accent);letter-spacing:3px;margin-bottom:20px;text-transform:uppercase;overflow-wrap:anywhere}
+h1,h2,p,ul{margin:0}h1{font-family:var(--display-font,Arial),var(--symbols-font,Arial),sans-serif;font-size:76px;line-height:1.06;letter-spacing:-2px;overflow-wrap:anywhere}h2{font-size:42px;line-height:1.2;margin-bottom:24px;overflow-wrap:anywhere}
+.eyebrow{font-family:var(--meta-font,Arial),var(--symbols-font,Arial),sans-serif;font-size:26px;font-weight:700;color:var(--accent);letter-spacing:3px;margin-bottom:20px;text-transform:uppercase;overflow-wrap:anywhere}
 .body{font-size:38px;line-height:1.28;color:var(--muted);margin-top:22px;overflow-wrap:anywhere}
 main{min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:24px}.slide-copy{min-width:0;min-height:0}.content main,.columns main,.table main{justify-content:flex-start;padding-top:30px}
 ul{padding:0;list-style:none;display:grid;gap:22px}li{font-size:40px;line-height:1.28;padding-left:50px;position:relative;overflow-wrap:anywhere}li::before{content:"";width:14px;height:14px;background:var(--accent);position:absolute;left:10px;top:.48em}
@@ -218,7 +227,7 @@ ${styleCss}
 @page{size:${WIDTH}px ${HEIGHT}px;margin:0}@media print{html,body{background:white;scroll-snap-type:none} .page{display:block;min-height:0;break-after:page}.page:last-child{break-after:auto}.slide{zoom:1;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body class="${plan.theme ?? "light"}"><div id="deck-pages">${slides}</div>${editorMarkup(plan.title,esc)}<script type="application/json" id="source-plan">${sourceJson}</script>
 <script>
-(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT});
+(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT},${resolvePalette.toString()});
 </script></body></html>`;
 }
 
@@ -227,7 +236,7 @@ async function designPresentation(prompt, options, adapters, assets) {
   const { createMakeClient, selectMakeModel } = await import("./models.js");
   const model = adapters.client ?? createMakeClient(selectMakeModel(options.model, env).spec);
   adapters.notice?.(`presentation: art direction and layout planning with ${model.provider} ${model.model} (PAID unless local)`);
-  const brief = `${prompt}\nSupplied images: ${assets.length ? JSON.stringify(assets) : "none"}\nImage generation: ${options.generate || options.generateImage ? "explicitly enabled; request original pictures when useful" : "not enabled; use supplied images only"}`;
+  const brief = `${prompt}\nSupplied images: ${assets.length ? JSON.stringify(assets) : "none"}\nImage generation: ${options.generate || options.generateImage ? "explicitly enabled; commission an intentional family of original assets wherever imagery strengthens the message" : "not enabled; use supplied images and precisely art-directed native layers only"}`;
   const parse = (raw) => typeof raw === "string" ? JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")) : raw;
   let creative;
   let input = brief;
@@ -242,7 +251,7 @@ async function designPresentation(prompt, options, adapters, assets) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await model.client.runStructured({ instructions: PRESENTATION_DIRECTION, input, schema: SCHEMA, schemaName: "launchclip_presentation", maxOutputTokens: 16000 });
     const raw = result?.value?.presentation_json ?? result?.value ?? result?.text;
-    try { const plan=parse(raw);object(plan,"presentation");return validatePresentation({...plan,direction:creative.direction}); }
+    try { const plan=parse(raw);object(plan,"presentation");return validatePresentation({...plan, ...(creative.designWorld?{designWorld:creative.designWorld}:{}),direction:creative.direction}); }
     catch (error) {
       if (attempt === 1) throw new Error(`presentation plan failed validation: ${error.message}`);
       input = `Original directed brief: ${directedBrief}\nPrior plan: ${JSON.stringify(raw)}\nValidation error: ${error.message}. Repair the full plan, keeping the supplied information intact.`;
@@ -278,7 +287,7 @@ export async function runPresentation(prompt, options, adapters = {}) {
   const report = {
     schema_version: "launchclip.make.v1", project, status: "ready-for-review",
     routing: { lane: PRESENTATION_FORMAT, aspect: "16:9", format: { width: WIDTH, height: HEIGHT }, reasons: ["meeting presentation; no social-video pacing or narration"] },
-    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", style: style.name, images: images.size, files, checked: false },
+    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", ...(plan.designWorld?{design_world:plan.designWorld}:{}), style: style.name, images: images.size, files, checked: false },
     next_steps: [`Review ${path.join(project, files.html)} using arrows or Page Up/Down. N toggles notes; P toggles optional live reveals; E opens in-place text and image editing; save HTML or JSON.`, "Inspect the full contact sheet and each slide, verify the brief and revise PRESENTATION.json before delivery."],
   };
   if (!options.planOnly) {

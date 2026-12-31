@@ -365,7 +365,7 @@ async function run(provider, brief, step, tier, options, outDir, wait) {
 /**
  * --generate / --generate-image / --generate-video / --generate-draft-video
  * values → {image, video} specs {provider, model}. provider is fal,
- * elevenlabs, local (model is a ComfyUI workflow file) or cmd (model is then the command).
+ * elevenlabs, local (model is a ComfyUI workflow file), cmd (command), or openai/openrouter (image only).
  */
 export function generateSpecs({ generate, image, video, draftVideo } = {}) {
   const parse = (value, flag) => {
@@ -380,13 +380,15 @@ export function generateSpecs({ generate, image, video, draftVideo } = {}) {
   };
   const fail = (flag) => { throw new Error(`${flag} needs a value: ${flag} <provider>[:<model>]`); };
   const base = parse(generate, "--generate");
-  const specs = { image: parse(image, "--generate-image") ?? base, video: parse(video, "--generate-video") ?? base, draftVideo: parse(draftVideo, "--generate-draft-video") };
+  const imageOnly=spec=>spec&&["openai","openrouter"].includes(spec.provider);
+  const specs = { image: parse(image, "--generate-image") ?? base, video: parse(video, "--generate-video") ?? (imageOnly(base)?null:base), draftVideo: parse(draftVideo, "--generate-draft-video") };
+  if(imageOnly(specs.video)||imageOnly(specs.draftVideo))throw new Error("openai and openrouter are image-only providers; choose a video-capable provider for --generate-video");
   if (!specs.image && (specs.video || specs.draftVideo)) throw new Error("--generate-video needs a keyframe provider too: --generate <provider> or --generate-image <provider>:<model>");
   if (specs.draftVideo && specs.video && specs.draftVideo.provider !== specs.video.provider) throw new Error("--generate-draft-video must use the same provider as the video step");
   return specs.image ? specs : null;
 }
 
-export const GENERATE_PROVIDERS = Object.freeze(["fal", "elevenlabs", "local", "cmd"]);
+export const GENERATE_PROVIDERS = Object.freeze(["fal", "elevenlabs", "local", "cmd", "openai", "openrouter"]);
 
 /** "5", "5usd", "200credits", "5usd,200credits" → {usd: 5, credits: 200}; nothing → null. */
 export function parseBudget(value, flag = "--budget") {
@@ -406,6 +408,7 @@ export async function createProviders(specs, { env = process.env, fetch, notice,
   const make = async (provider, models) => {
     if (provider === "fal") return (await import("./providers/fal.js")).createFalProvider({ ...models, env, ...(fetch ? { fetch } : {}) });
     if (provider === "local") return (await import("./providers/local.js")).createLocalProvider({ ...models, env, ...(fetch ? { fetch } : {}), ...(cwd ? { cwd } : {}) });
+    if (provider === "openai" || provider === "openrouter") return (await import("./providers/image-api.js")).createImageApiProvider(provider,{...models,env,...(fetch?{fetch}:{})});
     if (provider === "elevenlabs") return (await import("./providers/elevenlabs.js")).createElevenLabsProvider({ ...models, env, ...(fetch ? { fetch } : {}) });
     return createCommandProvider(models.command, { env, notice, cwd });
   };

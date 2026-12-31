@@ -1,10 +1,12 @@
 // Freeform, editable slide primitives. Deliberately no executable markup or arbitrary CSS.
-export const CANVAS_DIRECTION = `For highly designed slides use layout:"canvas" (preferred for covers, visual explanations, editorial pages, launches and custom diagram/data layouts). No automatic header, footer, border or template look. The title is slide metadata; include visible text layers for all required content, titles, sources and caveats. The canvas is exactly 1920×1080. Supply background (#RRGGBB or {from:"#RRGGBB",to:"#RRGGBB",angle:0–360}) and 1–36 elements back-to-front. Each has type,x,y,w,h in pixels (positive w/h, in bounds), optional opacity 0–1 and reveal 1–6. Use:
-- text: text, fontSize (22–220px), optional font ("display","body","meta"), color (#RRGGBB), weight (400,500,600,700,800), align ("left","center","right"), valign ("top","center","bottom"), leading (0.8–1.7), tracking (-8–12px). Use separate text layers for distinct sizes; keep meaning and details editable.
-- shape: shape ("rect","ellipse","triangle","diamond","ring"), fill (#RRGGBB or gradient), optional stroke (#RRGGBB), strokeWidth (0–20), radius (0–250), opacity; create intentional framing, motifs, rules, diagrams and layered depth, not gratuitous decoration.
+import { colorCSS, presentationColor, ROLE_DIRECTION } from "./presentation_theme.js";
+export const CANVAS_DIRECTION = `For highly designed slides use layout:"canvas" (preferred for covers, visual explanations, editorial pages, launches and custom diagram/data layouts). No automatic header, footer, border or template look. The title is slide metadata; include visible text layers for all required content, titles, sources and caveats. The canvas is exactly 1920×1080. Supply background (colour or {from:colour,to:colour,angle:0–360}) and 1–36 elements back-to-front. Each has type,x,y,w,h in pixels (positive w/h, in bounds), optional opacity 0–1 and reveal 1–6. Use:
+- text: text, fontSize (22–220px), optional font ("display","body","meta"), color (hex or palette role), weight (400,500,600,700,800), align ("left","center","right"), valign ("top","center","bottom"), leading (0.8–1.7), tracking (-8–12px). Use separate text layers for distinct sizes; keep meaning and details editable.
+- shape: shape ("rect","ellipse","triangle","diamond","ring"), fill (colour or gradient), optional stroke (colour), strokeWidth (0–20), radius (0–250), opacity; create intentional framing, motifs, rules, diagrams and layered depth, not gratuitous decoration.
 - image: image {src|prompt,alt,fit:"cover"|"contain"}, optional radius, opacity; multiple photos on one slide, including edge-to-edge backgrounds and detail crops. Specify distinct, thoughtful visual briefs, not filler stock. Use actual supplied paths or explicitly enabled generation; never invent filenames.
 - chart: bars (2–8 {label,value:nonnegative}), optional unit, color, ink, fontSize (22–56). Honest zero-based horizontal bars with editable labels and true values.
 - table: headers (2–6 strings), rows (1–10 equal-length string arrays), optional color, ink, fontSize (22–56).
+Canvas does not support legacy slide-level moment, density, eyebrow, body, source or image; use explicit canvas layers. Leave headroom for real font metrics. ${ROLE_DIRECTION}
 Layers can overlap intentionally (photo + tint + text, shape + text, diagrams), but text must never clip or accidentally obscure another text layer. Design each slide's geometry deliberately: no repetitive header/footer by default, no identical rounded card stacks, no meaningless icons, no tiny text merely to fit. Think editorial cover, magazine spread, poster, exhibition graphic, art-directed pitch, professional data/diagram, immersive keynote or playful illustration. Choose the composition that communicates the claim, not one template for the whole deck.`;
 const TYPES = {
   text: ["text","fontSize","font","color","weight","align","valign","leading","tracking"],
@@ -13,20 +15,20 @@ const TYPES = {
   chart: ["bars","unit","color","ink","fontSize"],
   table: ["headers","rows","color","ink","fontSize"]
 };
-const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim().length>0;
 function fail(label,msg){throw Error(label+" "+msg);}
 function range(v,lo,hi,label){if(!Number.isFinite(v)||v<lo||v>hi)fail(label,`must be ${lo}–${hi}`);}
 function one(v,values,label){if(!values.includes(v))fail(label,`must be one of ${values.join(", ")}`);}
-function color(v,label){if(!hex(v))fail(label,"must be a six-digit hex color");}
+function color(v,label){if(!presentationColor(v))fail(label,"must be a six-digit hex color or a known palette role");}
 function fill(v,label){
-  if(hex(v))return;
-  if(!obj(v)||Object.keys(v).some(k=>!["from","to","angle"].includes(k)))fail(label,"must be hex or a structured gradient");
+  if(presentationColor(v))return;
+  if(!obj(v)||Object.keys(v).some(k=>!["from","to","angle"].includes(k)))fail(label,"must be hex, palette role or a structured gradient");
   color(v.from,label);color(v.to,label);range(v.angle,0,360,label);
 }
 function textList(v,lo,hi,label){if(!Array.isArray(v)||v.length<lo||v.length>hi||!v.every(str))fail(label,"must be a list of nonempty strings");}
-function paint(v){return typeof v==="string"?v:`linear-gradient(${v.angle}deg,${v.from},${v.to})`;}
+function paint(v){return typeof v==="string"?colorCSS(v):`linear-gradient(${v.angle}deg,${colorCSS(v.from)},${colorCSS(v.to)})`;}
 export function validateCanvas(slide,label,imageValidator){
   if(slide.background!=null)fill(slide.background,label+" background");
   if(!Array.isArray(slide.elements)||slide.elements.length<1||slide.elements.length>36)fail(label,"needs 1–36 canvas elements");
@@ -101,12 +103,12 @@ export function renderCanvas(slide,index,images,esc,editable){
       const family=b.font??"body";
       const align=b.align??"left";
       const valign={top:"flex-start",center:"center",bottom:"flex-end"}[b.valign??"top"];
-      return start(`font-family:var(--${family}-font,Arial),sans-serif;font-size:${b.fontSize}px;color:${b.color??"var(--ink)"};font-weight:${b.weight??400};text-align:${align};justify-content:${valign};line-height:${b.leading??1.15};letter-spacing:${b.tracking??0}px`)+`<div class="canvas-text">${e(b.text,"text")}</div></div>`;
+      return start(`font-family:var(--${family}-font,Arial),var(--symbols-font,Arial),sans-serif;font-size:${b.fontSize}px;color:${colorCSS(b.color)??"var(--ink)"};font-weight:${b.weight??400};text-align:${align};justify-content:${valign};line-height:${b.leading??1.15};letter-spacing:${b.tracking??0}px`)+`<div class="canvas-text">${e(b.text,"text")}</div></div>`;
     }
     if(b.type==="shape"){
       const radius=b.shape==="ellipse"||b.shape==="ring"?"50%":`${b.radius??0}px`;
       const pattern=b.shape==="triangle"?"clip-path:polygon(50% 0%,100% 100%,0% 100%)":b.shape==="diamond"?"clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%)":"";
-      const border=b.shape==="ring"?`border:${b.strokeWidth??12}px solid ${b.stroke??(hex(b.fill)?b.fill:b.fill.from)};background:transparent`:`background:${paint(b.fill)};border:${b.strokeWidth??0}px solid ${b.stroke??"transparent"}`;
+      const border=b.shape==="ring"?`border:${b.strokeWidth??12}px solid ${colorCSS(b.stroke??(typeof b.fill==="string"?b.fill:b.fill.from))};background:transparent`:`background:${paint(b.fill)};border:${b.strokeWidth??0}px solid ${colorCSS(b.stroke)??"transparent"}`;
       return start(`${border};border-radius:${radius};${pattern}`)+"</div>";
     }
     if(b.type==="image"){
@@ -115,9 +117,9 @@ export function renderCanvas(slide,index,images,esc,editable){
     }
     if(b.type==="chart"){
       const max=Math.max(1,...b.bars.map(x=>x.value));
-      return start(`font-size:${b.fontSize??34}px;--chart-accent:${b.color??"var(--accent)"};color:${b.ink??"var(--ink)"}`)+`<div class="canvas-chart">${b.bars.map((v,j)=>`<div class="canvas-chart-row"><span>${e(v.label,"bars."+j+".label")}</span><div class="canvas-track"><div style="width:${v.value/max*100}%"></div></div><strong>${esc(v.value)}${b.unit?" "+esc(b.unit):""}</strong></div>`).join("")}</div></div>`;
+      return start(`font-size:${b.fontSize??34}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"}`)+`<div class="canvas-chart">${b.bars.map((v,j)=>`<div class="canvas-chart-row"><span>${e(v.label,"bars."+j+".label")}</span><div class="canvas-track"><div style="width:${v.value/max*100}%"></div></div><strong>${esc(v.value)}${b.unit?" "+esc(b.unit):""}</strong></div>`).join("")}</div></div>`;
     }
-    return start(`font-size:${b.fontSize??32}px;--chart-accent:${b.color??"var(--accent)"};color:${b.ink??"var(--ink)"}`)+`<table class="canvas-table"><thead><tr>${b.headers.map((v,j)=>`<th>${e(v,"headers."+j)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row,j)=>`<tr>${row.map((v,k)=>`<td>${e(v,"rows."+j+"."+k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return start(`font-size:${b.fontSize??32}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"}`)+`<table class="canvas-table"><thead><tr>${b.headers.map((v,j)=>`<th>${e(v,"headers."+j)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row,j)=>`<tr>${row.map((v,k)=>`<td>${e(v,"rows."+j+"."+k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }).join("");
   return `<div class="canvas-surface" style="background:${slide.background?paint(slide.background):"var(--bg)"}">${content}</div>`;
 }

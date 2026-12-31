@@ -39,9 +39,21 @@ work at human-controlled pace and from the back of a meeting room.
    `"quiet"` for deliberate changes, not randomly. Use pictures, diagrams,
    charts and typography to carry meaning, not decoration. No fake evidence,
    invented claims, unlabeled hypothetical data or fabricated quotations.
+   **Choose a visual world, then commission its art.** Use the existing
+   `designWorld` catalogue (tidepool, salt-and-linen, harbour-modern,
+   operating-room, orchard-letterpress, signal-lab, gallery-noir,
+   citrine-studio, terracotta-field, electric-press) or an original custom
+   brand. The guide describes each world. Use a coherent dominant neutral,
+   primary, secondary and accent, appropriate typography and one
+   consistent visual medium; do not invent a new palette for every slide.
+   Make a mood board or reference cover when worthwhile. Native colours
+   support semantic roles such as `@bg`/`@ink`,
+   `@primary`/`@on-primary`, `@accent`/`@on-accent`;
+   role-linked layers can be rebranded in the editor.
 4. Author a structured JSON plan with `direction` (audience, objective,
    response, thesis, narrative, artDirection) and slide `intent`, optional
-   `notes`, `moment`, `seconds`. Use the simple preset layouts for familiar
+   `notes`, `seconds` and (non-canvas only) `moment`. Canvas expresses
+   backgrounds, titles, sources and rhythm through explicit layers. Use the simple preset layouts for familiar
    slide jobs. Prefer `layout: "canvas"` for genuinely art-directed slides:
    freeform layered 1920×1080 native text, gradients, shapes, photographs,
    editable charts and tables. Explicitly position and scale each element,
@@ -56,18 +68,33 @@ work at human-controlled pace and from the back of a meeting room.
    [worked composition](../../../examples/presentations/creative-direction.json),
    [editorial canvas](../../../examples/presentations/canvas-editorial.json) and
    [product canvas](../../../examples/presentations/canvas-product.json).
-5. Use actual supplied photos, screenshots and diagrams. Crop only when
-   appropriate; default to contain for evidence. For original illustrations,
-   use the available image generation tool and local asset paths, maintaining
-   consistent art direction. Headless generation requires explicit provider
-   and budget. Do not spend without approval or generate fake product evidence.
+5. **Visual assets are first-class, not decoration.** Prioritise a strong
+   original image family whenever the audience and message call for it.
+   Commission visual assets before laying out their slots: medium, specific
+   subject, lighting, composition, texture, palette, crop and common visual
+   identity. When the subscription agent has an image tool, use it to make
+   the needed original illustrations or editorial photography and reference
+   the actual local files; don't settle for generic circles, icons or stock
+   placeholders merely to avoid art direction. A good children's lesson
+   may use expressive book illustrations; a professional operations report
+   may need just one contextual hero and a precise table. Keep exact
+   diagrams, facts, labels and charts native. Use actual supplied product
+   photos/screenshots as proof, never generated proof. Headless generation
+   explicitly supports fal, OpenAI and OpenRouter image providers, with
+   budget/call caps; a key alone is not consent to spend. When neither tools
+   nor assets are available, use meaningful designed native visualisations
+   and disclose the limitation rather than fake an asset.
 6. Run `launchclip make "<brief>" --format presentation --slide-plan <plan.json> --out <project>`.
    This renders HTML, PDF, PNGs and a contact sheet without an additional
    model call. `--plan-only` creates HTML and source only. Inspect the
    **contact-sheet.png** for sequence, monotony, pacing and deliberate visual
    contrast, then inspect every full-size slide for readability, clipping,
    factual fidelity and image quality. Do not equate passing geometry checks
-   with good design. Revise the source and re-render; check the final outputs.
+   with good design. Judge actual visual appeal for this audience independently
+   from factual correctness and export success. A picture that weakens the
+   message is not an improvement. Revise the source and re-render; check the
+   final outputs. Use presentation-layout-issues.json to identify exact
+   overflow layers and measured bounds; never weaken the gate.
    Keep dense information legible; use compact density or split, never
    silently truncate.
 7. Give the user the editable HTML and source, not only a PDF. Open
@@ -75,7 +102,9 @@ work at human-controlled pace and from the back of a meeting room.
    workspace. Use real slide thumbnails and zoom controls, click visible
    text or images and use the contextual inspector. Replace an image,
    crop/contain, or edit alt text; canvas text/image layers also support
-   drag/resize handles, geometry fields, and text-size adjustment. Save HTML
+   drag/resize handles, geometry fields, and text-size adjustment. For
+   brand-linked decks, use Brand colours to recolour semantic roles; untouched
+   raster assets and intentional literal colours remain unchanged. Save HTML
    for offline presentation or Save source JSON for a checked re-render. Save edited HTML for immediate
    offline playback, or save portable source JSON for a checked re-render
    of PDF/PNG/video. Files are downloaded, not overwritten; existing exports

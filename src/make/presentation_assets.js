@@ -1,42 +1,36 @@
 // The static deck shares LaunchClip's style-pack palette, font registry and
 // generation budget path. Rendered HTML only embeds validated raster bytes.
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { contrastRatio, mixColor } from "@launchclip/core/catalog-b-base.mjs";
-import { registeredFamily, registryFontFaces, fontFaceRule, FONT_ROLE_DEFAULTS } from "@launchclip/core/fonts.mjs";
+import { registeredFamily, registryFontFaces, fontFaceRule, FONT_ROLE_DEFAULTS, SYMBOL_FALLBACK } from "@launchclip/core/fonts.mjs";
 import { resolveStyleV2 } from "../style_store.js";
 import { presentationImageSlots } from "./presentation_canvas.js";
 import { makeGenerator } from "./generate.js";
+import { paletteCSS, resolvePalette, selectedWorld, worldBrand, validHex } from "./presentation_theme.js";
 
 const require = createRequire(import.meta.url);
 const IMAGE = /\.(png|jpe?g|webp)$/i;
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const STYLE_FOR_THEME = { professional: "minimal-tech", playful: "comic-print", indie: "paper-collage" };
-const hex = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-const bestText = (bg, colors) => colors.reduce((best, color) => contrastRatio(color, bg) > contrastRatio(best, bg) ? color : best);
+
 
 export async function presentationStyle(plan, options, cwd) {
-  const requested = options.style ?? (!plan.brand ? STYLE_FOR_THEME[plan.theme] : null);
+  const requested = options.style ?? (!plan.brand && !plan.designWorld ? STYLE_FOR_THEME[plan.theme] : null);
   const loaded = requested ? await resolveStyleV2(requested, { projectDir: cwd }) : null;
-  const source = loaded?.pack?.brand ?? plan.brand;
+  const source = loaded?.pack?.brand ?? plan.brand ?? worldBrand(plan.designWorld);
   const fonts = Object.fromEntries(["display", "body", "meta"].map(role => [role, registeredFamily(source?.fonts?.[role]) ?? FONT_ROLE_DEFAULTS[role]]));
-  const faces = registryFontFaces([...new Set(Object.values(fonts))]).filter(face => face.style === "normal");
+  const faces = registryFontFaces([...new Set([...Object.values(fonts),SYMBOL_FALLBACK])]).filter(face => face.style === "normal");
   const fontCss = (await Promise.all(faces.map(async face => fontFaceRule(face, `data:font/woff2;base64,${(await readFile(require.resolve(face.module))).toString("base64")}`)))).join("\n");
-  const typeCss = Object.entries(fonts).map(([role, family]) => `--${role}-font:'${family}'`).join(";");
-  const name = loaded?.name ?? plan.style ?? plan.theme ?? "light";
+  const typeCss = Object.entries(fonts).map(([role, family]) => `--${role}-font:'${family}'`).join(";")+ `;--symbols-font:'${SYMBOL_FALLBACK}'`;
+  const name = loaded?.name ?? plan.style ?? plan.designWorld ?? plan.theme ?? "light";
   let paletteCss = "";
   let brand = null;
   if (source?.colors) {
-    const colors = Object.fromEntries(Object.entries(source.colors).filter(([role, value]) => ["bg", "paper", "ink", "primary", "accent"].includes(role) && hex(value)));
-    const bg = colors.bg ?? "#f8f7f3";
-    const candidates = [colors.paper, colors.ink, "#111111", "#ffffff"].filter(hex);
-    const ink = bestText(bg, candidates);
-    const panel = mixColor(ink, bg, 0.06);
-    const accent = [colors.accent, colors.primary, ink].filter(hex).find(color => contrastRatio(color, bg) >= 4.5 && contrastRatio(color, panel) >= 4.5) ?? ink;
-    const cover = colors.primary ?? bg;
-    const coverInk = bestText(cover, candidates);
-    paletteCss = `--bg:${bg};--ink:${ink};--muted:${ink};--accent:${accent};--panel:${panel};--line:${mixColor(ink, bg, 0.28)};--cover:${cover};--cover-ink:${coverInk};--cover-accent:${coverInk};--cover-muted:${coverInk};`;
+    const colors = Object.fromEntries(Object.entries(source.colors).filter(([role, value]) => ["bg", "paper", "ink", "primary", "secondary", "accent"].includes(role) && validHex(value)));
+    const roles = resolvePalette(colors);
+    paletteCss = paletteCSS(roles)+`--bg:${roles.bg};--ink:${roles.ink};--muted:${roles.muted};--accent:${roles["accent-text"]};--panel:${roles.panel};--line:${roles.line};--cover:${roles.cover};--cover-ink:${roles["on-cover"]};--cover-accent:${roles["on-cover"]};--cover-muted:${roles["on-cover"]};`;
     brand = { colors, fonts };
   }
   return { name, brand, css: `${fontCss}\nbody[class]{${typeCss};${paletteCss}}` };
@@ -97,6 +91,24 @@ export async function readPresentationImage(image, root) {
   return imageBytes(await readableImage(root, image.src));
 }
 
+// The image request needs the deck's art medium, not the video footage
+// generator's default photographic look and empty lower third. This brief
+// still flows through the same generator, quote, budget, retries and ledger.
+export function presentationAssetBrief({id, image, width, height, plan, brand}) {
+  const world=selectedWorld(plan.designWorld);
+  const colorLine=brand?.colors?Object.entries(brand.colors).map(([role,value])=>`${role} ${value}`).join(", "):null;
+  const content=[
+    `Original presentation asset: ${image.prompt}.`,
+    world?`Visual world: ${world.art}`:null,
+    plan.direction?.artDirection?`Deck art direction: ${plan.direction.artDirection}.`:null,
+    colorLine?`Use this coordinated brand palette where appropriate: ${colorLine}.`:null,
+    `Compose for the actual ${width}×${height} placement; focal subject well framed, allow crop only if requested. Keep each image specific to the slide and aesthetically coherent with the other deck assets.`,
+    "Produce only the artwork, not a finished slide, and no lettering, labels, logos, watermarks, fake screenshots or invented evidence. Do not depict real people, products, sites or events as documentary proof. Exact diagrams, text and measurements belong to editable native layers."
+  ].filter(Boolean).join(" ");
+  const body={id,kind:"presentation",steps:["image"],image:{prompt:content,negative:"text, lettering, watermarks, logos, user interface, fake evidence",width,height,references:[]},video:null};
+  return {...body,brief_hash:`sha256:${createHash("sha256").update(JSON.stringify(body)).digest("hex")}`};
+}
+
 export async function preparePresentationImages(plan, { project, root, options, adapters, prompt, brand }) {
   const images = new Map();
   const slots=presentationImageSlots(plan);
@@ -119,7 +131,9 @@ export async function preparePresentationImages(plan, { project, root, options, 
         const {image,index,key,name,width,height}=slot;
         const scale=1200/Math.max(width,height);
         const size={width:Math.max(256,Math.round(width*scale)),height:Math.max(256,Math.round(height*scale))};
-        const shot = await generator.findShot({ id: `presentation-${name}`, type: "image", still: true, keyframeOnly: true, shows: plan.direction?.artDirection ? `${image.prompt}. Consistent deck art direction: ${plan.direction.artDirection}` : image.prompt, format: size, duration: 4 });
+        const id=`presentation-${name}`;
+        const storyBrief=presentationAssetBrief({id,image,...size,plan,brand});
+        const shot = await generator.findShot({ id, type: "image", still: true, keyframeOnly: true, shows: image.prompt, format: size, duration: 4, storyBrief });
         if (!shot?.file) throw new Error(`slide ${index + 1}: image generation was refused or failed; use an approved provider/budget or supply a local file`);
         return [key, shot.file];
       }));

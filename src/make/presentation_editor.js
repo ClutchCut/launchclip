@@ -42,6 +42,7 @@ export function editorMarkup(title,esc){
         </div><label class="editor-field" id="font-size-label">Text size<div class="editor-measure"><input id="layer-fontSize" type="number" min="22" max="220"><span>px</span></div></label>
       </div>
       <section id="layer-list-panel" class="layer-list-panel" hidden aria-label="Layer order"><div class="layer-list-header"><h3>Layers</h3><select id="add-layer" aria-label="Add layer"><option value="">+ Add</option><option value="text">Text</option><option value="shape">Shape</option><option value="chart">Chart</option><option value="image">Image…</option></select><input id="new-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="editor-file-input"></div><div id="layer-list"></div><div class="layer-actions"><button id="layer-forward" aria-label="Bring layer forward" title="Bring forward">↑</button><button id="layer-backward" aria-label="Send layer backward" title="Send backward">↓</button><button id="duplicate-layer" aria-label="Duplicate layer" title="Duplicate layer">${icon("duplicate")}</button><button id="delete-layer" aria-label="Delete layer" title="Delete layer">${icon("trash")}</button></div></section>
+      <section id="brand-controls" class="brand-controls" hidden><div class="brand-heading"><h3>Brand colours</h3><span id="brand-world"></span></div><div id="brand-swatches" class="brand-swatches"></div><p>Linked colours update across all slides. Hand-picked overrides and images stay unchanged.</p></section>
       <div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
     </aside>
     <dialog id="ai-slide-dialog" class="editor-ai-dialog"><header><div><h2>Create slides with AI</h2><p id="ai-placement"></p></div><button id="close-ai-dialog" aria-label="Close">×</button></header><p>Use your chat agent or LaunchClip's revision command. This offline editor never sends your deck or stores provider credentials.</p><label class="editor-field">What should the new slide say?<textarea id="ai-brief" rows="4" placeholder="Describe the content, audience and visual direction…"></textarea></label><label class="editor-field">Number of slides<select id="ai-count"><option>1</option><option>2</option><option>3</option></select></label><div class="ai-steps"><button id="ai-download" class="editor-primary">1. Save source JSON</button><button id="ai-copy">2. Copy instruction</button></div><textarea id="ai-instruction" aria-label="AI agent instruction" rows="5" readonly></textarea><p id="ai-status" role="status">Give the saved JSON and instruction to your agent. Open the new output HTML to continue editing.</p></dialog>
@@ -69,6 +70,7 @@ html:has(body.editing){scroll-snap-type:none;overflow:hidden;background:#eceef2}
 .layer-list-panel,.chart-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:10px}.layer-list-panel[hidden],.chart-controls[hidden]{display:none!important}.layer-list-header{display:flex;align-items:center;justify-content:space-between;gap:5px}.layer-list-header select{font-family:inherit;font-size:12px;background:#fff;border:1px solid #dedfe5;border-radius:6px;padding:5px 7px;max-width:98px}.layer-list-panel #layer-list{display:grid;gap:3px;max-height:197px;overflow:auto;scrollbar-width:thin}.editor-shell .layer-row{display:flex;justify-content:flex-start;padding:7px;border:1px solid transparent;border-radius:6px;min-width:0;font-size:12px;text-align:left;overflow:hidden}.layer-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-shell .layer-row[aria-current=true]{background:#f0edff;border-color:#d7d0ff;color:#3828c5}.layer-row small{font-size:10px;color:var(--editor-muted);text-transform:uppercase;letter-spacing:.3px;min-width:37px}.layer-actions{padding-top:0}.chart-controls p{font-size:12px;color:var(--editor-muted)}#chart-values{display:grid;gap:6px}.chart-value-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 26px;gap:7px;align-items:center}.chart-value-row span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-value-row input{min-width:0;width:100%;border:1px solid #d9dae1;border-radius:6px;padding:7px;color:var(--editor-ink)}.chart-value-row input:invalid{border-color:#d92d43}.editor-shell .chart-value-row button{font-size:15px;padding:4px;min-width:0}.editor-shell #chart-add-bar{font-size:12px;padding:7px;border-style:dashed}.editor-field input[type=color]{height:36px;padding:3px;cursor:pointer}.editing #deck-pages .layer-shape.selected-layer{pointer-events:auto}.editing #deck-pages .selected-layer.layer-shape .selection-overlay{pointer-events:none}
 @media(max-width:1050px){.editor-history button{padding:6px}.editor-navigation button span{display:none}}
 @media(max-width:720px){.editor-history{gap:2px}.editor-history button{padding:5px}.editor-history svg{width:14px;height:14px}.editor-brand strong{display:none}.editor-slides{height:135px}.editor-slide-heading{display:none}.slide-actions{position:static;max-width:180px;padding:3px 0;margin-top:2px;border:0}.slide-actions button{padding:3px}.slide-actions #move-slide-up,.slide-actions #move-slide-down{font-size:12px}.editing #deck-pages{top:calc(var(--editor-top) + 135px)}}
+.brand-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:9px}.brand-controls[hidden]{display:none}.brand-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.brand-heading span{font-size:11px;color:var(--editor-muted)}.brand-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.brand-swatch{display:grid;gap:4px;font-size:11px;color:var(--editor-muted)}.brand-swatch input{width:100%;height:30px;border:1px solid #d9dae1;border-radius:6px;padding:2px;background:#fff;cursor:pointer}.brand-controls p{font-size:11px;color:var(--editor-muted)}
 .editor-shell .editor-ai-button{width:100%;color:var(--editor-accent);border-color:#d7d0ff;background:#f7f5ff;font-size:12px;font-weight:600;margin:4px 0 8px}.editor-ai-dialog{width:min(540px,calc(100vw - 28px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid #d9dae4;border-radius:14px;padding:24px;background:white;color:#161722;box-shadow:0 24px 68px #12152b38}.editor-ai-dialog::backdrop{background:#1e20336b}.editor-ai-dialog[open]{display:grid;gap:14px}.editor-ai-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px}.editor-ai-dialog header button{padding:4px 10px;font-size:19px}.editor-ai-dialog p{font-size:13px;color:var(--editor-muted)}.editor-ai-dialog textarea,.editor-ai-dialog select{font-size:13px;line-height:1.45;font-family:inherit;color:var(--editor-ink);background:#fff;border:1px solid #d9dae1;border-radius:8px;padding:10px;width:100%;resize:vertical}.editor-ai-dialog #ai-instruction{font-size:12px;color:#515568;background:#f7f8fb}.ai-steps{display:flex;gap:8px}.ai-steps button{flex:1}.editor-ai-dialog #ai-status{font-size:12px}
 @media(max-width:720px){.editor-slides{height:135px;display:flex;flex-direction:column;overflow:hidden}#slide-thumbnails{flex:1;overflow-x:auto;overflow-y:hidden;max-width:100%;padding-bottom:3px}.editor-slide-controls{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}.slide-actions{display:flex;flex:1;max-width:180px;margin:0;padding:3px 0;border:0}.editor-shell .editor-ai-button{width:auto;margin:2px 0 0;padding:4px 8px}.editing #deck-pages{top:calc(var(--editor-top) + 135px)}.ai-steps{flex-direction:column}}
 @media print{html:has(body.editing),body.editing{overflow:visible!important}.editor-shell,.presentation-controls,.selection-overlay{display:none!important}.editing #deck-pages{position:static!important;display:block!important;padding:0!important;overflow:visible!important;background:white!important}.editing #deck-pages>.page{display:block!important}.editing #deck-pages .slide{box-shadow:none!important;outline:none!important;overflow:hidden!important;zoom:1!important}.editing #deck-pages [data-field],.editing #deck-pages [data-edit-image],.editing #deck-pages .selected-layer{outline:none!important}}
@@ -76,7 +78,7 @@ html:has(body.editing){scroll-snap-type:none;overflow:hidden;background:#eceef2}
 
 // Serialized function runs in the generated offline HTML; all dependencies
 // are passed explicitly. User text is always stored as text, never HTML.
-export function bootPresentationEditor(overflowCheck,width,height){
+export function bootPresentationEditor(overflowCheck,width,height,resolvePalette){
   const $=id=>document.getElementById(id);
   const deck=$("deck-pages"),note=document.querySelector(".presenter-note");
   let pages=[...deck.querySelectorAll(".page")];
@@ -112,7 +114,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
       if(key==="data"&&typeof value==="string"&&value.startsWith("data:image/")){const id=assetKey(value);keys.add(id);return {historyImage:id};}
       return value;
     });
-    return {id:nextId++,plan,html:clone.innerHTML,keys,index:editorIndex};
+    return {id:nextId++,plan,brand:JSON.stringify(sourcePlan.brand??null),html:clone.innerHTML,keys,index:editorIndex};
   }
   function pruneHistory(){
     while(undoStack.length+redoStack.length>MAX_HISTORY){(undoStack.length?undoStack:redoStack).shift();}
@@ -133,7 +135,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
   function record(){
     if(restoring)return;clearTimeout(historyTimer);historyTimer=null;
     const next=capture();
-    if(checkpoint&&checkpoint.plan===next.plan&&checkpoint.html===next.html){dirty=checkpoint.id!==savedId;updateHistoryUI();return;}
+    if(checkpoint&&checkpoint.plan===next.plan&&checkpoint.brand===next.brand&&checkpoint.html===next.html){dirty=checkpoint.id!==savedId;updateHistoryUI();return;}
     if(checkpoint)undoStack.push(checkpoint);checkpoint=next;redoStack.length=0;dirty=checkpoint.id!==savedId;pruneHistory();updateHistoryUI();
   }
   function queueRecord(){clearTimeout(historyTimer);historyTimer=setTimeout(record,350);dirty=true;updateHistoryUI();}
@@ -141,6 +143,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     restoring=true;clearTimeout(thumbTimer);clearTimeout(historyTimer);historyTimer=null;
     document.activeElement?.blur();clearSelection();
     sourcePlan.slides=JSON.parse(state.plan,(key,value)=>key==="data"&&value?.historyImage?assets.get(value.historyImage):value);
+    const brand=JSON.parse(state.brand);if(brand)sourcePlan.brand=brand;else delete sourcePlan.brand;applyBrand();renderBrandControls();
     // Snapshot strings originate exclusively from this editor's own DOM and
     // escaped, validated rendering; image payloads use bounded internal refs.
     deck.innerHTML=state.html;
@@ -159,6 +162,30 @@ export function bootPresentationEditor(overflowCheck,width,height){
   function markSaved(){record();savedId=checkpoint.id;dirty=false;updateHistoryUI();}
   $("undo-edit").addEventListener("click",undo);$("redo-edit").addEventListener("click",redo);
 
+  const brandRoles=["bg","paper","ink","primary","secondary","accent"];
+  function applyBrand(){
+    if(!sourcePlan.brand?.colors||typeof resolvePalette!=="function")return;
+    const roles=resolvePalette(sourcePlan.brand.colors),style=document.body.style;
+    for(const [role,value] of Object.entries(roles))style.setProperty("--design-"+role,value);
+    for(const [name,role] of Object.entries({bg:"bg",ink:"ink",muted:"muted",accent:"accent-text",panel:"panel",line:"line",cover:"cover","cover-ink":"on-cover","cover-accent":"on-cover","cover-muted":"on-cover"}))style.setProperty("--"+name,roles[role]);
+  }
+  function renderBrandControls(){
+    const panel=$("brand-controls"),container=$("brand-swatches");
+    panel.hidden=!sourcePlan.brand?.colors||typeof resolvePalette!=="function";container.replaceChildren();if(panel.hidden)return;
+    $("brand-world").textContent=(sourcePlan.designWorld??"Custom").replaceAll("-"," ");
+    const roles=resolvePalette(sourcePlan.brand.colors);
+    for(const role of brandRoles){
+      const label=document.createElement("label");label.className="brand-swatch";label.textContent=role;
+      const input=document.createElement("input");input.type="color";input.value=roles[role].toLowerCase();input.setAttribute("aria-label","Brand "+role+" colour");
+      input.addEventListener("change",()=>{
+        if(!/^#[0-9a-f]{6}$/i.test(input.value))return;
+        sourcePlan.brand.colors[role]=input.value;
+        applyBrand();renderBrandControls();buildThumbs();goTo(editorIndex);
+        record();setStatus("Brand colours updated across linked layers.");
+      });
+      label.append(input);container.append(label);
+    }
+  }
   function current(){if(editing)return editorIndex;return pages.reduce((best,page,i)=>Math.abs(page.getBoundingClientRect().top)<Math.abs(pages[best].getBoundingClientRect().top)?i:best,0);}
   function size(){
     let scale=Math.min(innerWidth/width,innerHeight/height);
@@ -226,7 +253,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     for(const el of fields())el.contentEditable=editing?"plaintext-only":"false";
     if(editing){
       notes=false;reveals=false;note.classList.remove("visible");for(const el of deck.querySelectorAll(".reveal-pending"))el.classList.remove("reveal-pending");
-      editorIndex=i;zoom=1;buildThumbs();goTo(i);
+      editorIndex=i;zoom=1;buildThumbs();renderBrandControls();goTo(i);
     }else{
       clearSelection();clearTimeout(thumbTimer);thumbnails.replaceChildren();for(const page of pages)page.classList.remove("editor-active");size();pages[i].scrollIntoView();update();
     }
@@ -267,7 +294,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     const b=layer.style;Object.assign(b,{left:data.x+"px",top:data.y+"px",width:data.w+"px",height:data.h+"px",opacity:String(data.opacity??1)});
     if(data.type==="shape"){b.background=data.fill;b.borderRadius=(data.radius??0)+"px";return layer;}
     if(data.type==="text"){
-      Object.assign(b,{fontFamily:"var(--body-font,Arial),sans-serif",fontSize:data.fontSize+"px",color:data.color??"var(--ink)",fontWeight:"400",textAlign:"left",justifyContent:"flex-start",lineHeight:"1.15",letterSpacing:"0px"});
+      Object.assign(b,{fontFamily:"var(--body-font,Arial),var(--symbols-font,Arial),sans-serif",fontSize:data.fontSize+"px",color:data.color??"var(--ink)",fontWeight:"400",textAlign:"left",justifyContent:"flex-start",lineHeight:"1.15",letterSpacing:"0px"});
       const text=document.createElement("div");text.className="canvas-text";
       const field=document.createElement("span");field.dataset.field=`elements.${index}.text`;field.textContent=data.text;text.append(field);layer.append(text);return layer;
     }
@@ -482,7 +509,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     const plan=exportPlan();if(!plan)return;
     const bad=validateAll();if(bad.length){setStatus("Overflow on slides "+bad.join(", ")+". Adjust the layout or save source JSON.");return;}
     const clone=document.documentElement.cloneNode(true);clone.querySelector("#source-plan").textContent=JSON.stringify(plan).replace(/</g,"\\u003c");
-    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
+    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
     clone.querySelector(".image-controls").classList.remove("visible");clone.querySelector(".layer-controls").classList.remove("visible");clone.querySelector(".presenter-note").classList.remove("visible");
     for(const page of clone.querySelectorAll(".editor-active"))page.classList.remove("editor-active");removeEditingMarks(clone);
     download("presentation-edited.html","<!doctype html>"+clone.outerHTML,"text/html");markSaved();setStatus("Saved edited HTML.");
@@ -530,7 +557,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     clearSelection();const index=pages.indexOf(element.closest(".page")),i=Number(element.dataset.layer),data=sourcePlan.slides[index].elements[i];
     selectedLayer={element,index,i,data};element.classList.add("selected-layer");layerControls.classList.add("visible");$("font-size-label").hidden=data.type!=="text";$("inspector-empty").hidden=true;
     $("inspector-title").textContent={text:"Text",image:"Image",chart:"Chart",table:"Table",shape:"Shape"}[data.type];$("text-controls").hidden=!["text","table"].includes(data.type);syncLayerInputs();addHandles(element);
-    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;field.value=typeof color==="string"?color:color.from;$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
+    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;const raw=typeof color==="string"?color:color.from;const resolved=raw?.startsWith("@")?getComputedStyle(element).getPropertyValue("--design-"+raw.slice(1)).trim():raw;field.value=/^#[0-9a-f]{6}$/i.test(resolved)?resolved:"#000000";$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
   }
   $("shape-color").addEventListener("change",event=>{
     if(selectedLayer?.data.type!=="shape")return;const {data,element}=selectedLayer,color=event.target.value;
@@ -592,7 +619,7 @@ export function bootPresentationEditor(overflowCheck,width,height){
     if(editing)return;const i=current();if(i!==active){active=i;step=0;}const slide=pages[i].querySelector(".slide");note.textContent=slide.dataset.notes||"No speaker notes for this slide.";note.classList.toggle("visible",notes);
     for(const page of pages)for(const el of page.querySelectorAll("[data-reveal]"))el.classList.toggle("reveal-pending",reveals&&page===pages[i]&&Number(el.dataset.reveal)>step);
   }
-  bindPages();checkpoint=capture();savedId=checkpoint.id;updateHistoryUI();
+  bindPages();renderBrandControls();checkpoint=capture();savedId=checkpoint.id;updateHistoryUI();
   addEventListener("scroll",update,{passive:true});addEventListener("resize",size);size();update();
   addEventListener("keydown",event=>{
     if(aiDialog.open)return;

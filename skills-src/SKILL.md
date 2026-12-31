@@ -10,43 +10,35 @@
 
 Read a reference when its step comes up, not all at once.
 
-- [references/workflow.md](references/workflow.md): the full workflow behind
-  the quick path, from the cost boundary and intake to author, repair, review
-  and the final render.
+- [references/workflow.md](references/workflow.md): intake, cost boundary,
+  authoring, repair, review and render.
 - [references/cinematic-production.md](references/cinematic-production.md):
-  the creative funnel (concept tournament, retention story, candidates,
-  critic) with the receipt schemas `cinematic-check` validates.
+  concepts, retention story, candidates, critic and receipt schemas.
 <!-- include: renderers/{renderer}/runtime-contract.md -->
-- [references/storyboard-modules.md](references/storyboard-modules.md): every
-  module, its params and events, transitions, grammar and camera, anchors and
-  the safe-zone and caption rules.
-- [references/direction-map.md](references/direction-map.md): the
-  `DIRECTION.json` written before the storyboard.
+- [references/storyboard-modules.md](references/storyboard-modules.md): module
+  params, events, transitions, grammar, camera, anchors and safe zones.
+- [references/direction-map.md](references/direction-map.md): pre-storyboard
+  `DIRECTION.json`.
 - [references/research.md](references/research.md): sourcing facts.
-- [references/animation.md](references/animation.md): the animation branch:
-  script, show bible, shot list, animatic, retakes and the approval stops.
-- [references/profiles.md](references/profiles.md): the cadence profiles
-  the gates measure against.
-- [references/long-form.md](references/long-form.md): videos of five minutes
-  or more: chapters (`launchclip story long-form`), attention resets,
-  `finish --chapter` and Shorts from a section (`launchclip cutdown`).
-- [references/subject-effects.md](references/subject-effects.md): effects
-  using the presenter cut out of a recording (a word behind their head).
-- [references/shorts-delivery.md](references/shorts-delivery.md): the
-  delivery floor for portrait videos of 60 s or less: captions, safe zone,
-  −14 LUFS master, local SFX/music kit, texture and loop endings.
-- [references/demo-setup.md](references/demo-setup.md): a SaaS repo's demo
-  recipe (`launchclip demo doctor`): the setup ladder and the check loop.
-- [references/ai-sitcom.md](references/ai-sitcom.md): a recurring generated
-  cast in short comedy episodes: cast sheets, empty locations, the episode
-  shape, reference-to-video prompts with the model's own voices, and the finish.
+- [references/animation.md](references/animation.md): script, bible, shots,
+  animatic, retakes and approvals.
+- [references/profiles.md](references/profiles.md): cadence gate profiles.
+- [references/long-form.md](references/long-form.md): 5+ minute videos:
+  `launchclip story long-form`, attention resets, `finish --chapter` and `launchclip cutdown`.
+- [references/subject-effects.md](references/subject-effects.md): presenter
+  cutout effects.
+- [references/shorts-delivery.md](references/shorts-delivery.md): portrait ≤60 s:
+  captions, safe zones, −14 LUFS, local SFX/music, texture and loops.
+- [references/demo-setup.md](references/demo-setup.md): SaaS demo
+  setup and checks (`launchclip demo doctor`).
+- [references/ai-sitcom.md](references/ai-sitcom.md): recurring generated
+  comedy cast, locations, episode, prompts, voices and finish.
 - [references/sfx-library.md](references/sfx-library.md),
   [references/editorial-ui-modules.md](references/editorial-ui-modules.md),
   [references/recorded-video.md](references/recorded-video.md),
   [references/finishing-in-an-nle.md](references/finishing-in-an-nle.md): the
   SFX library, editorial modules, recorded footage and NLE export.
-  A demo the person talks over live (their screen, their camera in a bubble)
-  is the Screen + camera style: "Screen + camera" in recorded-video.md.
+  Live screen-and-camera demos: "Screen + camera" in recorded-video.md.
 
 The planning artifacts `cinematic-check` expects for a new story:
 `BRIEF.md`, `EVIDENCE.md`, `CONCEPTS.json`, `STORY.json`, `SCRIPT.md`,
