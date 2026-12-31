@@ -1,0 +1,12 @@
+{
+  "title": "Quarterly engineering review",
+  "theme": "light",
+  "slides": [
+    { "layout": "title", "title": "A stronger foundation", "eyebrow": "Quarterly engineering review", "body": "Reliability, customer learning and the decisions for next quarter.", "seconds": 5 },
+    { "layout": "metrics", "title": "Reliability is improving", "metrics": [{"value": "99.8%", "label": "Availability", "detail": "Illustrative quarterly target: 99.5%"}, {"value": "18 min", "label": "Median recovery", "detail": "Down from 30 min"}, {"value": "12", "label": "Customer interviews", "detail": "Across three segments"}], "source": "Illustrative data only", "seconds": 8 },
+    { "layout": "columns", "title": "Priorities for the next quarter", "columns": [{"heading": "Product and engineering", "items": ["Complete export reliability checks", "Make the approval workflow easier to discover", "Measure performance on representative workloads"]}, {"heading": "Commercial and support", "items": ["Validate onboarding with three customer teams", "Publish practical getting-started examples", "Review customer feedback before expanding scope"]}], "seconds": 15 },
+    { "layout": "table", "title": "Resource planning", "headers": ["Workstream", "Current allocation", "Next quarter", "Decision"], "rows": [["Infrastructure", "$4,000", "$4,200", "Approve"], ["Customer support", "$1,000", "$1,500", "Review"], ["Research", "$2,000", "$1,800", "Approve"], ["Design", "$1,000", "$1,000", "Hold"], ["Testing", "$1,500", "$1,800", "Approve"]], "source": "Illustrative planning figures; AUD per month", "seconds": 20 },
+    { "layout": "bars", "title": "Recovery time is falling", "bars": [{"label": "Previous quarter", "value": 30}, {"label": "Current quarter", "value": 18}], "unit": "min", "source": "Illustrative median recovery time", "seconds": 10 },
+    { "layout": "content", "title": "Decisions today", "items": ["Agree on the reliability and onboarding priorities", "Confirm the resource allocation assumptions", "Assign owners and return with evidence at next month's review"], "seconds": 10 }
+  ]
+}

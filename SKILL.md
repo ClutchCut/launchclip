@@ -5,7 +5,7 @@ Use this skill when the user wants to promote a local OSS repo with a reviewable
 ## Related Bundled Skills
 
 This root skill covers the OSS promotion packet. For a full video, use one of
-the bundled skills under `skills/` instead:
+the bundled skills under `skills/` instead (they also cover 16:9 meeting presentations via `make --format presentation`):
 
 - [`launchclip-create-video`](skills/launchclip-create-video/SKILL.md): the
   subscription-agent cinematic workflow, rendered with HyperFrames.

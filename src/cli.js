@@ -600,6 +600,7 @@ export async function runCli(argv, io = {}) {
       const { runMake, formatMakeSummary } = await import("./make/index.js");
       const { makeOptionsFromFlags } = await import("./make/options.js");
       if (!firstArg || firstArg.startsWith("--")) throw new Error("launchclip make needs a prompt: launchclip make \"A 30-second launch video for ...\" [--assets ./assets]");
+      if (flags.format === "presentation" && flags.collection) throw new Error("presentation is a standalone deck; --collection and --recipe are video-only");
       if (flags.recipe && !flags.collection) throw new Error("--recipe needs --collection <dir>: launchclip make \"<prompt>\" --collection ./acme --recipe feature-clip");
       const { loadLibrary, useLibraryCache } = await import("./library.js");
       const library = await loadLibrary({ library: flags.library });
