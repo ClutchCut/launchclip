@@ -33,7 +33,8 @@ export function editorMarkup(title,esc){
         <div id="image-fit" class="editor-segment" role="group" aria-label="Image fit"><button id="fit-contain" data-fit="contain">Contain</button><button id="fit-cover" data-fit="cover">Crop</button></div>
         <label class="editor-field">Alt text<input type="text" id="image-alt"></label>
       </div>
-      <div id="chart-controls" class="chart-controls" hidden><h3>Chart data</h3><p>Values update every bar using a common zero baseline.</p><div id="chart-values"></div><button id="chart-add-bar">+ Add category</button><label class="editor-field">Unit<input id="chart-unit" type="text" placeholder="e.g. USD"></label></div>
+      <div id="chart-controls" class="chart-controls" hidden><h3>Chart data</h3><p>Values update every bar using a common zero baseline.</p><div id="chart-values"></div><button id="chart-add-bar">+ Add category</button><label class="editor-field">Unit<input id="chart-unit" type="text" placeholder="e.g. USD"></label><div id="canvas-chart-controls" hidden><label class="editor-field">Fixed axis maximum<input id="chart-axis-max" type="number" min="0" step="any" placeholder="Automatic"></label><label class="editor-field">Target value<input id="chart-target-value" type="number" min="0" step="any" placeholder="No target"></label><label class="editor-field">Target label<input id="chart-target-label" type="text" placeholder="Target"></label><p>Clear the target before returning to automatic scale.</p></div></div>
+      <div id="table-controls" class="chart-controls" hidden><h3>Emphasize rows</h3><p>Mark important exceptions without changing their data.</p><div id="table-rows"></div><label class="editor-field">Emphasis colour<select id="table-emphasis-color"><option value="@accent">Accent</option><option value="@primary">Primary</option><option value="@secondary">Secondary</option></select></label></div>
       <div id="shape-controls" class="chart-controls" hidden><label class="editor-field" id="shape-color-label">Fill colour<input type="color" id="shape-color"></label></div><div id="layer-controls" class="layer-controls"><h3>Position &amp; size</h3><div class="editor-grid">
         <label class="editor-field">X<div class="editor-measure"><input id="layer-x" type="number" min="0" max="1919" step="1"><span>px</span></div></label>
         <label class="editor-field">Y<div class="editor-measure"><input id="layer-y" type="number" min="0" max="1079" step="1"><span>px</span></div></label>
@@ -67,7 +68,7 @@ html:has(body.editing){scroll-snap-type:none;overflow:hidden;background:#eceef2}
 @media(max-width:720px){body.editing{--editor-left:0px;--editor-right:0px;--editor-top:54px;--editor-bottom:46px}.editor-header{grid-template-columns:minmax(0,1fr) auto;gap:6px}.editor-brand strong{font-size:15px}.editor-divider,.editor-title,.editor-navigation{display:none}.editor-actions button{padding:7px 9px;font-size:12px}.editor-slides{top:var(--editor-top);left:0;right:0;width:auto;height:104px;bottom:auto;padding:6px 10px;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--editor-line)}.editor-slides h2{display:none}#slide-thumbnails{display:flex;gap:6px}.editor-shell .slide-thumb{min-width:128px;width:128px;flex:none;grid-template-columns:15px 1fr}.editor-inspector{top:auto;bottom:var(--editor-bottom);width:100%;height:220px;padding:12px 16px;border:0;border-top:1px solid var(--editor-line);gap:10px}.editor-inspector h2{font-size:16px}.inspector-preview{display:none}.image-controls.visible,.layer-controls.visible{gap:8px}.editor-inspector-footer{margin-top:0}.editing #deck-pages{top:calc(var(--editor-top) + 104px);bottom:calc(var(--editor-bottom) + 220px);padding:12px}.editor-footer{padding:0 10px;gap:8px}.editor-footer #editor-save-state{display:none}}
  .editor-history{display:flex;gap:3px}.editor-history button{padding:8px}.editor-history svg,.slide-actions svg,.layer-actions svg{width:16px;height:16px}
 .editor-slide-heading{display:flex;align-items:center;justify-content:space-between;margin:0 4px 14px}.editor-slide-heading h2{margin:0;padding:0}.editor-slide-heading button{padding:5px}.slide-actions,.layer-actions{display:flex;gap:5px;padding-top:9px}.slide-actions button,.layer-actions button{flex:1;min-width:0;padding:7px 4px}.editor-slides{display:flex;flex-direction:column;overflow:hidden}.editor-slide-heading,.editor-slide-controls{flex:none}#slide-thumbnails{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;flex:1}.slide-actions{position:static;background:#fff;border-top:1px solid var(--editor-line);padding-bottom:7px;margin-top:8px}.slide-thumb.drag-target{outline:2px solid var(--editor-accent);outline-offset:2px}
-.layer-list-panel,.chart-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:10px}.layer-list-panel[hidden],.chart-controls[hidden]{display:none!important}.layer-list-header{display:flex;align-items:center;justify-content:space-between;gap:5px}.layer-list-header select{font-family:inherit;font-size:12px;background:#fff;border:1px solid #dedfe5;border-radius:6px;padding:5px 7px;max-width:98px}.layer-list-panel #layer-list{display:grid;gap:3px;max-height:197px;overflow:auto;scrollbar-width:thin}.editor-shell .layer-row{display:flex;justify-content:flex-start;padding:7px;border:1px solid transparent;border-radius:6px;min-width:0;font-size:12px;text-align:left;overflow:hidden}.layer-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-shell .layer-row[aria-current=true]{background:#f0edff;border-color:#d7d0ff;color:#3828c5}.layer-row small{font-size:10px;color:var(--editor-muted);text-transform:uppercase;letter-spacing:.3px;min-width:37px}.layer-actions{padding-top:0}.chart-controls p{font-size:12px;color:var(--editor-muted)}#chart-values{display:grid;gap:6px}.chart-value-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 26px;gap:7px;align-items:center}.chart-value-row span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-value-row input{min-width:0;width:100%;border:1px solid #d9dae1;border-radius:6px;padding:7px;color:var(--editor-ink)}.chart-value-row input:invalid{border-color:#d92d43}.editor-shell .chart-value-row button{font-size:15px;padding:4px;min-width:0}.editor-shell #chart-add-bar{font-size:12px;padding:7px;border-style:dashed}.editor-field input[type=color]{height:36px;padding:3px;cursor:pointer}.editing #deck-pages .layer-shape.selected-layer{pointer-events:auto}.editing #deck-pages .selected-layer.layer-shape .selection-overlay{pointer-events:none}
+.layer-list-panel,.chart-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:10px}.layer-list-panel[hidden],.chart-controls[hidden]{display:none!important}.layer-list-header{display:flex;align-items:center;justify-content:space-between;gap:5px}.layer-list-header select{font-family:inherit;font-size:12px;background:#fff;border:1px solid #dedfe5;border-radius:6px;padding:5px 7px;max-width:98px}.layer-list-panel #layer-list{display:grid;gap:3px;max-height:197px;overflow:auto;scrollbar-width:thin}.editor-shell .layer-row{display:flex;justify-content:flex-start;padding:7px;border:1px solid transparent;border-radius:6px;min-width:0;font-size:12px;text-align:left;overflow:hidden}.layer-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-shell .layer-row[aria-current=true]{background:#f0edff;border-color:#d7d0ff;color:#3828c5}.layer-row small{font-size:10px;color:var(--editor-muted);text-transform:uppercase;letter-spacing:.3px;min-width:37px}.layer-actions{padding-top:0}.chart-controls p{font-size:12px;color:var(--editor-muted)}#chart-values{display:grid;gap:6px}.chart-value-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 26px;gap:7px;align-items:center}.chart-value-row span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-value-row input{min-width:0;width:100%;border:1px solid #d9dae1;border-radius:6px;padding:7px;color:var(--editor-ink)}.chart-value-row input:invalid{border-color:#d92d43}.editor-shell .chart-value-row button{font-size:15px;padding:4px;min-width:0}.chart-highlight{grid-column:1/-1;min-width:0;margin-bottom:5px}.chart-highlight select,#table-emphasis-color{font:inherit;border:1px solid #d9dae1;border-radius:6px;max-width:100%;padding:6px;background:white}.chart-highlight{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}.table-row-choice{display:flex;align-items:center;gap:8px;min-width:0;margin:6px 0}.table-row-choice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#canvas-chart-controls{display:grid;gap:8px}#canvas-chart-controls[hidden]{display:none}.editor-shell #chart-add-bar{font-size:12px;padding:7px;border-style:dashed}.editor-field input[type=color]{height:36px;padding:3px;cursor:pointer}.editing #deck-pages .layer-shape.selected-layer{pointer-events:auto}.editing #deck-pages .selected-layer.layer-shape .selection-overlay{pointer-events:none}
 @media(max-width:1050px){.editor-history button{padding:6px}.editor-navigation button span{display:none}}
 @media(max-width:720px){.editor-history{gap:2px}.editor-history button{padding:5px}.editor-history svg{width:14px;height:14px}.editor-brand strong{display:none}.editor-slides{height:135px}.editor-slide-heading{display:none}.slide-actions{position:static;max-width:180px;padding:3px 0;margin-top:2px;border:0}.slide-actions button{padding:3px}.slide-actions #move-slide-up,.slide-actions #move-slide-down{font-size:12px}.editing #deck-pages{top:calc(var(--editor-top) + 135px)}}
 .brand-controls{border-top:1px solid var(--editor-line);padding-top:14px;display:grid;gap:9px}.brand-controls[hidden]{display:none}.brand-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.brand-heading span{font-size:11px;color:var(--editor-muted)}.brand-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.brand-swatch{display:grid;gap:4px;font-size:11px;color:var(--editor-muted)}.brand-swatch input{width:100%;height:30px;border:1px solid #d9dae1;border-radius:6px;padding:2px;background:#fff;cursor:pointer}.brand-controls p{font-size:11px;color:var(--editor-muted)}
@@ -233,7 +234,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function clearSelection(){
     selectedLayer?.element.classList.remove("selected-layer");selectedImage?.figure.classList.remove("selected-image");
     selectionOverlay?.remove();selectionOverlay=null;selectedLayer=null;selectedImage=null;
-    layerControls.classList.remove("visible");imageControls.classList.remove("visible");selectedChart=null;$("chart-controls").hidden=true;$("shape-controls").hidden=true;$("text-controls").hidden=true;$("inspector-empty").hidden=false;$("inspector-title").textContent="Properties";
+    layerControls.classList.remove("visible");imageControls.classList.remove("visible");selectedChart=null;$("chart-controls").hidden=true;$("table-controls").hidden=true;$("shape-controls").hidden=true;$("text-controls").hidden=true;$("inspector-empty").hidden=false;$("inspector-title").textContent="Properties";
     preview.replaceChildren();refreshLayers();
   }
   function goTo(index,remember=true){
@@ -266,7 +267,8 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     if(!value){setStatus("Text cannot be empty. Restore it before saving.",true);queueRecord();return;}
     obj[keys.at(-1)]=value;
     if(el.closest(".layer-text"))updateLayerName(Number(el.closest(".layer-text").dataset.layer));
-    if(selectedChart&&el.closest(".canvas-chart,.bars,.block-chart")===selectedChart.chart){const rows=$("chart-values").querySelectorAll(".chart-value-row"),index=Number(keys.at(-2));if(rows[index]){rows[index].querySelector("span").textContent=value;rows[index].querySelector("input").setAttribute("aria-label","Value for "+value);rows[index].querySelector("button").setAttribute("aria-label","Remove "+value);}}
+    if(selectedChart&&el.closest(".canvas-chart,.bars,.block-chart")===selectedChart.chart){const rows=$("chart-values").querySelectorAll(".chart-value-row"),index=Number(keys.at(-2));if(rows[index]){rows[index].querySelector("span").textContent=value;const highlight=rows[index].querySelector("select");if(highlight)highlight.setAttribute("aria-label","Highlight "+value);rows[index].querySelector("input").setAttribute("aria-label","Value for "+value);rows[index].querySelector("button").setAttribute("aria-label","Remove "+value);}}
+    if(selectedLayer?.data.type==="table"&&keys.at(-3)==="rows"&&keys.at(-1)==="0"){const label=$("table-rows").querySelectorAll(".table-row-choice span")[Number(keys.at(-2))];if(label)label.textContent=value;}
     const overflow=overflowCheck([page.querySelector(".slide")]).length;
     setStatus(overflow?"Text overflows. Shorten it or save the source for re-layout.":"Text updated.",true);refreshThumb(index);queueRecord();
   }
@@ -404,28 +406,59 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
       slide.elements.push(value);targetPage.querySelector(".canvas-surface").append(createLayer(value,i,img));finishLayers(i,"Added image layer. Reposition or crop it as needed.");
     }catch{setStatus("Choose a valid PNG, JPEG or WebP under 12 MB.");}
   });
+  function palettePaint(role){return "var(--design-"+role.slice(1)+")";}
   function drawChart(chart,data){
-    const max=Math.max(1,...data.bars.map(bar=>bar.value));
-    for(const [i,row] of [...chart.children].entries()){
+    const canvas=chart.matches(".canvas-chart"),max=canvas&&data.axisMax!==undefined?data.axisMax:Math.max(1,...data.bars.map(bar=>bar.value));
+    const rows=canvas?chart.querySelectorAll(":scope > .canvas-chart-row"):chart.children;
+    for(const [i,row] of [...rows].entries()){
       const bar=data.bars[i];if(!bar)continue;
-      row.querySelector(".canvas-track > div,.track > div").style.width=bar.value/max*100+"%";
+      const fill=row.querySelector(".canvas-track > div,.track > div");
+      fill.style.width=bar.value/max*100+"%";
+      if(canvas){
+        fill.style.background=bar.highlight?palettePaint(bar.highlight):"";
+        fill.parentElement.querySelector(".canvas-target")?.remove();
+        if(data.target){const marker=document.createElement("i");marker.className="canvas-target";marker.style.left=data.target.value/max*100+"%";marker.setAttribute("aria-hidden","true");fill.parentElement.append(marker);}
+      }
       row.querySelector("strong").textContent=String(bar.value)+(data.unit?" "+data.unit:"");
     }
+    if(canvas){
+      chart.querySelector(".canvas-chart-axis")?.remove();
+      if(data.axisMax!==undefined){
+        const axis=document.createElement("div"),legend=document.createElement("span"),endpoints=document.createElement("div"),lo=document.createElement("span"),hi=document.createElement("span"),unit=data.unit?" "+data.unit:"";
+        axis.className="canvas-chart-axis";endpoints.className="axis-endpoints";
+        if(data.target){legend.className="canvas-target-legend";const key=document.createElement("i");key.className="target-key";key.setAttribute("aria-hidden","true");legend.append(key,document.createTextNode(" "+data.target.label+": "+data.target.value+unit));}
+        else legend.textContent="Scale";
+        lo.textContent="0"+unit;hi.textContent=String(data.axisMax)+unit;endpoints.append(lo,hi);axis.append(legend,endpoints,document.createElement("span"));chart.append(axis);
+      }
+    }
   }
+  function syncChartScale(data,canvas){
+    $("canvas-chart-controls").hidden=!canvas;
+    if(!canvas)return;
+    $("chart-axis-max").value=data.axisMax??"";
+    $("chart-target-value").disabled=data.axisMax===undefined;$("chart-target-value").value=data.target?.value??"";
+    $("chart-target-value").max=data.axisMax??"";
+    $("chart-target-label").disabled=!data.target;$("chart-target-label").value=data.target?.label??"";
+  }
+  function chartChange(message){if(!selectedChart)return;const {chart,data,index}=selectedChart;drawChart(chart,data);syncChartScale(data,chart.matches(".canvas-chart"));setStatus(overflowCheck([pages[index].querySelector(".slide")]).length?"Chart overflows. Enlarge its layer.":message,true);refreshThumb(index);record();}
   function inspectChart(chart,provided){
     if(!chart)return;
     const index=pages.indexOf(chart.closest(".page"));
     const data=provided??(chart.matches(".bars")?sourcePlan.slides[index]:sourcePlan.slides[index].blocks?.[Number(chart.querySelector("[data-field]")?.dataset.field.split(".")[1])]);
     if(!Array.isArray(data?.bars))return;
     selectedChart={chart,data,index};setStatus("Edit values to update chart bars.");$("inspector-empty").hidden=true;$("inspector-title").textContent="Chart";$("chart-controls").hidden=false;
-    const rows=$("chart-values");rows.replaceChildren();$("chart-unit").value=data.unit??"";$("chart-add-bar").disabled=data.bars.length>=(chart.matches(".canvas-chart")?8:6);
+    const canvas=chart.matches(".canvas-chart");syncChartScale(data,canvas);const rows=$("chart-values");rows.replaceChildren();$("chart-unit").value=data.unit??"";$("chart-add-bar").disabled=data.bars.length>=(chart.matches(".canvas-chart")?8:6);
     for(const [i,bar] of data.bars.entries()){
-      const row=document.createElement("label"),label=document.createElement("span"),input=document.createElement("input");
-      row.className="chart-value-row";label.textContent=bar.label;label.title=bar.label;input.type="number";input.min="0";input.step="any";input.value=String(bar.value);input.setAttribute("aria-label",`Value for ${bar.label}`);
-      input.addEventListener("change",()=>{if(selectedChart?.data!==data)return;const value=input.valueAsNumber;if(!Number.isFinite(value)||value<0){input.value=String(bar.value);setStatus("Enter a nonnegative number.");return;}bar.value=value;drawChart(chart,data);setStatus("Chart data updated.",true);refreshThumb(index);record();});
+      const row=document.createElement("div"),label=document.createElement("span"),input=document.createElement("input");
+      row.className="chart-value-row";label.textContent=bar.label;label.title=bar.label;input.type="number";input.min="0";if(canvas&&data.axisMax!==undefined)input.max=String(data.axisMax);input.step="any";input.value=String(bar.value);input.setAttribute("aria-label",`Value for ${bar.label}`);
+      input.addEventListener("change",()=>{if(selectedChart?.data!==data)return;const value=input.valueAsNumber;if(!Number.isFinite(value)||value<0||canvas&&data.axisMax!==undefined&&value>data.axisMax){input.value=String(bar.value);setStatus(canvas&&data.axisMax!==undefined?"Enter a value from 0 to "+data.axisMax+".":"Enter a nonnegative number.");return;}bar.value=value;drawChart(chart,data);setStatus("Chart data updated.",true);refreshThumb(index);record();});
       const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.title="Remove category";remove.setAttribute("aria-label","Remove "+bar.label);remove.disabled=data.bars.length<=2;
       remove.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();changeChartCategories(i);});
-      row.append(label,input,remove);rows.append(row);
+      row.append(label,input,remove);
+      if(canvas){const field=document.createElement("label"),select=document.createElement("select");field.className="chart-highlight";field.append(document.createTextNode("Bar emphasis"),select);select.setAttribute("aria-label","Highlight "+bar.label);
+        for(const [value,name] of [["","Default"],["@accent","Accent"],["@primary","Primary"],["@secondary","Secondary"]]){const option=document.createElement("option");option.value=value;option.textContent=name;select.append(option);}select.value=bar.highlight??"";
+        select.addEventListener("change",()=>{if(selectedChart?.data!==data)return;if(select.value)bar.highlight=select.value;else delete bar.highlight;chartChange("Bar emphasis updated.");});row.append(field);}
+      rows.append(row);
     }
   }
   function changeChartCategories(removeIndex=null){
@@ -444,6 +477,29 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     bindFields();drawChart(chart,data);inspectChart(chart,data);
     const overflow=overflowCheck([pages[index].querySelector(".slide")]).length;setStatus(overflow?"Chart overflows. Resize or reduce categories.":"Chart categories updated.",true);refreshThumb(index);record();
   }
+  $("chart-axis-max").addEventListener("change",event=>{
+    if(!selectedChart?.chart.matches(".canvas-chart"))return;const data=selectedChart.data,field=event.target,value=field.valueAsNumber;
+    if(!field.value&&!field.validity.badInput&&!data.target){delete data.axisMax;}else if(!Number.isFinite(value)||value<=0||data.bars.some(bar=>bar.value>value)||data.target&&data.target.value>value){field.value=data.axisMax??"";setStatus("Axis maximum must be positive and contain every value and target. Clear target first for automatic scale.");return;}else data.axisMax=value;
+    chartChange("Chart scale updated.");inspectChart(selectedChart.chart,data);
+  });
+  $("chart-target-value").addEventListener("change",event=>{
+    if(!selectedChart?.chart.matches(".canvas-chart"))return;const data=selectedChart.data,field=event.target,value=field.valueAsNumber;
+    if(!field.value&&!field.validity.badInput){delete data.target;}else if(data.axisMax===undefined||!Number.isFinite(value)||value<0||value>data.axisMax){field.value=data.target?.value??"";setStatus("Target must be within the fixed axis.");return;}else data.target={value,label:data.target?.label??"Target"};
+    chartChange("Chart target updated.");
+  });
+  $("chart-target-label").addEventListener("change",event=>{
+    if(!selectedChart?.data.target)return;const data=selectedChart.data,label=event.target.value.trim();if(!label){event.target.value=data.target.label;setStatus("Target label cannot be empty.");return;}data.target.label=label;chartChange("Target label updated.");
+  });
+  function inspectTable(element,data){
+    const panel=$("table-controls"),rows=$("table-rows");panel.hidden=false;rows.replaceChildren();$("table-emphasis-color").value=data.emphasisColor??"@accent";
+    for(const [i,row] of data.rows.entries()){
+      const label=document.createElement("label"),input=document.createElement("input"),text=document.createElement("span");label.className="table-row-choice";input.type="checkbox";input.checked=data.emphasisRows?.includes(i+1)??false;input.setAttribute("aria-label","Emphasize row "+(i+1));text.textContent=row[0];label.append(input,text);rows.append(label);
+      input.addEventListener("change",()=>{if(selectedLayer?.data!==data)return;const selected=new Set(data.emphasisRows??[]);if(input.checked)selected.add(i+1);else selected.delete(i+1);if(selected.size)data.emphasisRows=[...selected].sort((a,b)=>a-b);else delete data.emphasisRows;element.querySelectorAll("tbody tr")[i].classList.toggle("emphasized-row",input.checked);checkSelection();record();});
+    }
+  }
+  $("table-emphasis-color").addEventListener("change",event=>{
+    if(selectedLayer?.data.type!=="table")return;const {element,data}=selectedLayer;data.emphasisColor=event.target.value;element.style.setProperty("--table-emphasis",palettePaint(data.emphasisColor));checkSelection();record();
+  });
   $("chart-add-bar").addEventListener("click",()=>changeChartCategories());
   $("chart-unit").addEventListener("change",()=>{if(!selectedChart)return;const {chart,data,index}=selectedChart;const unit=$("chart-unit").value.trim();if(unit)data.unit=unit;else delete data.unit;drawChart(chart,data);setStatus("Chart unit updated.",true);refreshThumb(index);record();});
   deck.addEventListener("click",event=>{
@@ -509,7 +565,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const plan=exportPlan();if(!plan)return;
     const bad=validateAll();if(bad.length){setStatus("Overflow on slides "+bad.join(", ")+". Adjust the layout or save source JSON.");return;}
     const clone=document.documentElement.cloneNode(true);clone.querySelector("#source-plan").textContent=JSON.stringify(plan).replace(/</g,"\\u003c");
-    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
+    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
     clone.querySelector(".image-controls").classList.remove("visible");clone.querySelector(".layer-controls").classList.remove("visible");clone.querySelector(".presenter-note").classList.remove("visible");
     for(const page of clone.querySelectorAll(".editor-active"))page.classList.remove("editor-active");removeEditingMarks(clone);
     download("presentation-edited.html","<!doctype html>"+clone.outerHTML,"text/html");markSaved();setStatus("Saved edited HTML.");
@@ -557,7 +613,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     clearSelection();const index=pages.indexOf(element.closest(".page")),i=Number(element.dataset.layer),data=sourcePlan.slides[index].elements[i];
     selectedLayer={element,index,i,data};element.classList.add("selected-layer");layerControls.classList.add("visible");$("font-size-label").hidden=data.type!=="text";$("inspector-empty").hidden=true;
     $("inspector-title").textContent={text:"Text",image:"Image",chart:"Chart",table:"Table",shape:"Shape"}[data.type];$("text-controls").hidden=!["text","table"].includes(data.type);syncLayerInputs();addHandles(element);
-    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;const raw=typeof color==="string"?color:color.from;const resolved=raw?.startsWith("@")?getComputedStyle(element).getPropertyValue("--design-"+raw.slice(1)).trim():raw;field.value=/^#[0-9a-f]{6}$/i.test(resolved)?resolved:"#000000";$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
+    if(data.type==="image")inspectImage(element.querySelector("[data-edit-image]"));else if(data.type==="shape"){const field=$("shape-color"),color=data.shape==="ring"?(data.stroke??data.fill):data.fill;const raw=typeof color==="string"?color:color.from;const resolved=raw?.startsWith("@")?getComputedStyle(element).getPropertyValue("--design-"+raw.slice(1)).trim():raw;field.value=/^#[0-9a-f]{6}$/i.test(resolved)?resolved:"#000000";$("shape-controls").hidden=false;$("shape-color-label").firstChild.textContent=data.shape==="ring"?"Ring colour":typeof data.fill==="object"?"Solid fill colour":"Fill colour";}else if(data.type==="chart")inspectChart(element.querySelector(".canvas-chart"),data);else if(data.type==="table")inspectTable(element,data);else setStatus("Drag handles to move or resize the selected layer.");refreshLayers();
   }
   $("shape-color").addEventListener("change",event=>{
     if(selectedLayer?.data.type!=="shape")return;const {data,element}=selectedLayer,color=event.target.value;
