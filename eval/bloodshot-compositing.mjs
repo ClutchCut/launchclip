@@ -9,13 +9,15 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { getRenderer } from "../src/renderers/index.js";
 import { readProjectStory } from "../src/story_loader.js";
+import { preflightBloodshotComposite } from "./bloodshot-preflight.mjs";
 
 const shots = [
   ["aurum", "AURUM", "Texture becomes character.", "01 / MATERIAL"],
   ["optica", "OPTICA", "Light becomes language.", "02 / OPTICS"],
   ["orbit", "ORBIT", "Motion becomes form.", "03 / MOTION"]
 ];
-const [source, dest] = process.argv.slice(2);
+const [source, dest, mode] = process.argv.slice(2);
+assert(mode === undefined || mode === "--prepare-only", "optional mode is --prepare-only");
 assert(source && dest, "usage: node eval/bloodshot-compositing.mjs <source-dir> <new-output-directory>");
 const project = path.resolve(dest);
 const assets = path.join(project, "assets");
@@ -38,15 +40,23 @@ for (const [id] of shots) {
 const scenes=shots.flatMap(([id,text,caption,kicker],i)=>{
   const start=i*2.5,end=start+2.5;
   return [
-    {id:"shot-"+id,module:"clip",start,end,energy:1,params:{media:{src:"assets/"+id+".mp4",sourceStart:0.25,sourceEnd:2.75},fit:"contain",move:"none",enter:"cut",exit:"cut",title:text,callouts:[{text:caption,at:0.3,until:2.1}],position:"bottom"}},
-    {id:"title-"+id,module:"motion-title",track:1,start,end,energy:1,params:{text,kicker,sub:"A NATIVE 3D STUDY",align:"left",tone:"accent",rect:{x:62,y:125,width:596,height:280}}}
+    {id:"shot-"+id,module:"clip",start,end,energy:1,params:{media:{src:"assets/"+id+".mp4",sourceStart:0.25,sourceEnd:2.75},fit:"contain",move:"none",enter:"cut",exit:"cut",title:text}},
+    {id:"title-"+id,module:"motion-title",track:1,start,end,energy:1,params:{text,kicker,sub:caption,align:"left",tone:"accent",rect:{x:60,y:187,width:550,height:273}}}
   ];
 });
-const story={schema:"launchclip.story.v1",title:"Material / Light / Motion",lane:"motion",format:{width:720,height:1280,fps:24,duration:7.5,platform:"youtube-shorts"},brand:{colors:{bg:"#000000",primary:"#e5ad77",accent:"#dcbf9b",ink:"#101318",paper:"#fff5e8"},fonts:{display:"space-grotesk",body:"inter",meta:"jetbrains-mono"}},audio:{words:"NARRATION.json"},ambient:{background:false},scenes,overlays:[]};
+const story={schema:"launchclip.story.v1",title:"Material / Light / Motion",lane:"motion",format:{width:720,height:1280,fps:24,duration:7.5,platform:"youtube-shorts"},brand:{colors:{bg:"#000000",primary:"#e5ad77",accent:"#dcbf9b",ink:"#101318",paper:"#fff5e8"},fonts:{display:"space-grotesk",body:"inter",meta:"jetbrains-mono"}},audio:{words:"NARRATION.json"},ambient:{background:false},scenes,overlays:[],ending:{loop_to:null,final:"exit"}};
 await writeFile(path.join(project,"storyboard.json"),JSON.stringify(story,null,2)+"\n");
 await writeFile(path.join(project,"NARRATION.json"),'{"words":[]}\n');
 const loaded=await readProjectStory(project);
 assert.equal(loaded.resolved.resolved.frames,180);
+const models=await preflightBloodshotComposite(loaded.resolved);
+assert.equal(models.length,6);
+for(const model of models){
+  assert.equal(model.duration,2.5,`expected exact 60-frame model: ${model.id}`);
+  if(model.module==="motion-title")assert(model.rect.y+model.rect.height<=460,"editable title must stay above sampled native pixels");
+  else assert.equal(model.content.fit,"contain");
+}
+if(mode==="--prepare-only"){console.log(JSON.stringify({status:"prepared",models:models.length,frames:180,project}));process.exit(0);}
 const output=path.join(project,"Native-3D-HTML-Composite.mp4");
 const start=performance.now();
 await getRenderer("remotion").render(project,output,{quality:"draft",concurrency:2});

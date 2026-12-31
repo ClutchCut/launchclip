@@ -7,7 +7,9 @@ import {createHash} from "node:crypto";
 import path from "node:path";
 import {getRenderer} from "../src/renderers/index.js";
 import {readProjectStory} from "../src/story_loader.js";
-const [source,dest]=process.argv.slice(2);
+import {preflightBloodshotComposite} from "./bloodshot-preflight.mjs";
+const [source,dest,mode]=process.argv.slice(2);
+assert(mode===undefined||mode==="--prepare-only","optional mode is --prepare-only");
 assert(source&&dest,"usage: node eval/bloodshot-alpha-composite.mjs <checked-transparent.png> <new-output-dir>");
 const sha=x=>createHash("sha256").update(x).digest("hex");
 const ff=args=>execFileSync("ffmpeg",["-v","error","-nostdin",...args],{maxBuffer:8*1024*1024});
@@ -26,10 +28,14 @@ ff(["-f","lavfi","-i","color=c=0x173b7c:s=640x360","-frames:v","1","-threads","1
 const story={schema:"launchclip.story.v1",title:"Verified native alpha on a separate HTML layer",lane:"motion",format:{width:640,height:360,fps:24,duration:2,platform:"youtube"},brand:{colors:{bg:"#173b7c",primary:"#e5ad77",accent:"#dcbf9b",ink:"#101318",paper:"#fff5e8"},fonts:{display:"space-grotesk",body:"inter",meta:"jetbrains-mono"}},audio:{words:"NARRATION.json"},ambient:{background:false},scenes:[
   {id:"base",module:"clip",start:0,end:2,params:{media:"assets/base.png",fit:"contain",move:"none"}},
   {id:"cutout",module:"clip",track:1,start:0,end:2,params:{media:"assets/native.png",fit:"contain",alpha:true,move:"none",enter:"cut",exit:"cut"}}
-],overlays:[]};
+],overlays:[],ending:{loop_to:null,final:"exit"}};
 await writeFile(path.join(project,"storyboard.json"),JSON.stringify(story,null,2)+"\n");
 await writeFile(path.join(project,"NARRATION.json"),'{"words":[]}\n');
-await readProjectStory(project);
+const loaded=await readProjectStory(project);
+const models=await preflightBloodshotComposite(loaded.resolved);
+assert.equal(models.length,2);
+assert.equal(models.find(model=>model.id==="cutout").content.alpha,true);
+if(mode==="--prepare-only"){console.log(JSON.stringify({status:"prepared",models:models.length,frames:48,project}));process.exit(0);}
 const output=path.join(project,"Native-Alpha-Composite.mp4");
 await getRenderer("remotion").render(project,output,{quality:"draft",concurrency:2});
 const rgb=ff(["-i",output,"-vf","select=eq(n\\,24)","-frames:v","1","-pix_fmt","rgb24","-f","rawvideo","-"]);
