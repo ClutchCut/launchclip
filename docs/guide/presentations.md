@@ -312,3 +312,28 @@ preserve untouched slides and assets when the user asks for a targeted
 change; edit only the relevant source elements and re-render. Review
 the contact sheet and inspect the full-size rendered slides for contrast,
 font hierarchy, crop, intentional whitespace and every required claim.
+
+## Visual quality benchmark
+
+Geometry passing is necessary but not enough. A 20-case fixed suite covers
+board and finance decisions, engineering, research, product screens,
+education, editorial, family, community, training, brand and other briefs.
+
+From a repository checkout:
+
+```bash
+npm run eval:presentation                       # print the briefs, no calls
+npm run eval:presentation -- --run --out runs/presentations/authored-v1
+npm run eval:presentation -- --run --only research-results,fractions-class --out runs/presentations/probe
+```
+
+The default render evaluates **hand-authored reference plans** through the actual
+make CLI: no API or image-generation calls. It does not measure an LLM's
+ability to design a deck. For that, generate plans independently from the
+same brief and supplied assets, name each `<brief-id>.json`, and render them
+with the same runner using `--plans-dir DIR --label "model/agent/version"`.
+Compare the rendered slides using the rubric, not just the receipt; preserve
+the benchmark brief and exact probe set across releases. The full
+[briefs, reference plans, evaluation protocol and rubric](../../eval/presentations/rubric.md)
+live in the repository. Public Gamma/Slidesgo previews are qualitative
+reference points, not matched-input or blinded results.

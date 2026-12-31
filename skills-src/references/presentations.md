@@ -103,7 +103,20 @@ work at human-controlled pace and from the back of a meeting room.
    final outputs. Use presentation-layout-issues.json to identify exact
    overflow layers and measured bounds; never weaken the gate.
    Keep dense information legible; use compact density or split, never
-   silently truncate.
+   silently truncate. The presentation benchmark (see
+   [presentation guide](../../../docs/guide/presentations.md#visual-quality-benchmark)) found
+   that legibility is not the same as taste: default cards and sparse
+   tables can fit yet waste the canvas; a KPI summary followed by the same
+   table repeats rather than progresses. Make the decisive value large,
+   give the next slide a distinct job, use an exact proportional diagram
+   for an educational area/timeline, or a readable table for evidence.
+   A normalized bar chart's maximum observed value is not a known full
+   scale: label the denominator and use an explicitly scaled graphic when
+   necessary. Never use a screenshot of one view as evidence of a different
+   feature; state if the requested view is not depicted. Deliberate
+   low-contrast examples need legible external labels; don't leave key
+   information in tiny type. Revise the exact failing slide and inspect it
+   again at projected size and among neighboring slides.
 7. Give the user the editable HTML and source, not only a PDF. Open
    `presentation.html` and select **Edit deck** (or E) to enter the local
    workspace. Use real slide thumbnails and zoom controls, click visible

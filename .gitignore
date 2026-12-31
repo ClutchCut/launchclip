@@ -112,3 +112,6 @@ kit/recipes/*/example.mp4
 
 # The fixed test set's runs (npm run eval:briefs)
 runs/briefs/
+
+# Offline presentation benchmark renders work in a fresh output folder
+runs/presentations/
