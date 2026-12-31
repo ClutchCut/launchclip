@@ -17,8 +17,14 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
       await page.goto(pathToFileURL(path.join(project, "presentation.html")).href);
       await page.addStyleTag({ content: ".presentation-controls{display:none!important}" });
       await page.evaluate(async () => { document.querySelector(".presentation-controls")?.setAttribute("hidden",""); await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
-      const overflow = await page.locator(".slide").evaluateAll(presentationOverflow);
-      if (overflow.length) throw new Error(`Presentation slides ${overflow.join(", ")} overflow. Split their information or select a less crowded layout, then rerun with --slide-plan PRESENTATION.json.`);
+      const issues = await page.locator(".slide").evaluateAll(presentationOverflow, true);
+      if (issues.length) {
+        const overflow=[...new Set(issues.map(issue=>issue.slide))];
+        await writeFile(path.join(project,"presentation-layout-issues.json"),JSON.stringify({schema:"launchclip.presentation-layout-issues.v1",issues},null,2)+"\n");
+        const details=issues.slice(0,8).map(i=>`slide ${i.slide}${i.layer? ` layer ${i.layer}`:""}: ${i.message}`).join("; ");
+        throw new Error(`Presentation slides ${overflow.join(", ")} overflow. ${details}. See presentation-layout-issues.json; repair only the affected layout, keeping exact content, then rerun with --slide-plan PRESENTATION.json.`);
+      }
+      await rm(path.join(project,"presentation-layout-issues.json"),{force:true});
       for (let i = 0; i < plan.slides.length; i++) {
         const name = `slide-${String(i + 1).padStart(2, "0")}.png`;
         await page.locator(".slide").nth(i).screenshot({ path: path.join(scratch, name) });

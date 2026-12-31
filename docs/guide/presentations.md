@@ -27,9 +27,10 @@ self-contained and works offline, with no external network requests.
 
 Default export requires Playwright and an installed Chromium (see
 `launchclip doctor`; use `LAUNCHCLIP_CHROMIUM` to point at a local executable).
-The renderer checks text and layout overflow before exporting. If a slide
-fails, split it or redesign it in `PRESENTATION.json` and rerun with that
-file as `--slide-plan`. An exported deck still needs a human to check factual
+The renderer checks text and layout overflow before exporting. On failure,
+`presentation-layout-issues.json` lists the affected slide, layer, actual
+bounds and repair suggestion. Enlarge or reposition a layer within free
+space, or split its content without losing the facts; rerun the source. An exported deck still needs a human to check factual
 accuracy and aesthetics.
 
 Add `--with-video` to export a silent 1080p MP4 of the same slides (FFmpeg
@@ -54,14 +55,41 @@ layout-specific fields:
 
 ## Themes, brand and images
 
-Pick a theme in the plan: professional uses minimal-tech, playful uses
-comic-print, and indie uses paper-collage. Themes change the composition,
-type and palette; use the existing `--style <name|path>` to override the
-brand colours and bundled LaunchClip typefaces from a style pack. Motion,
-captions, and video-only treatments do not apply to the deck. The brand
-tokens are frozen in the output plan, so re-rendering does not require the
-original pack. Use `density: "compact"` only where a slide must carry more
-information; the renderer still enforces actual fit.
+Select an optional `designWorld` to give the whole deck an original brand
+identity, fonts, image style and composition language:
+
+| ID | Direction |
+|---|---|
+| tidepool | illustrated natural-history field guide; warm paper and ocean colours |
+| salt-and-linen | refined coastal travel and luxury editorial |
+| harbour-modern | modern enterprise, infrastructure and climate |
+| operating-room | dense operations with disciplined typography and chart colours |
+| orchard-letterpress | warm personal stories and milestones |
+| signal-lab | technical/research diagrams and clear evidence |
+| gallery-noir | cinematic culture and luxury dark editorial |
+| citrine-studio | bold, creative indie collage |
+| terracotta-field | human-centred community and nature |
+| electric-press | energetic posters and sport |
+
+A world is **not** a rigid layout. The agent directs distinct covers,
+illustrations, evidence spreads, tables and closings with a common visual
+language. A custom `brand.colors` (bg, paper, ink, primary, secondary,
+accent; six-digit hex) and bundled `brand.fonts` (display, body, meta)
+override the world's palette and typography. An explicit `--style <name|path>`
+takes precedence. The resolved brand is frozen in the output plan, so a
+re-render does not require the original style pack. Legacy themes are
+supported unchanged in old plans.
+
+Canvas backgrounds, text colours, shape fills/strokes and chart/table
+colours accept literal hex or semantic colour roles: `@bg`/`@ink`,
+`@paper`/`@on-paper`, `@panel`/`@on-panel`,
+`@primary`/`@on-primary`, `@secondary`/`@on-secondary`,
+`@accent`/`@on-accent`, `@cover`/`@on-cover`, `@accent-text`,
+`@muted` and `@line`. Foreground roles are derived for text contrast;
+decorative accent fills are not automatically legible as text.
+Use linked roles instead of arbitrary repeated hex values, so the offline
+editor can adjust a brand palette across all slides. Exact hex overrides and
+raster images stay unchanged. Avoid reading meaning from colour alone.
 
 Any slide may use a supplied image:
 ```json
@@ -82,9 +110,24 @@ in the offline HTML.
 For original pictures, an agent can generate them with its available tools
 and reference the actual local image files. Headless generation is opt-in:
 use `image: {"prompt": "an original abstract mountain illustration", "alt":
-"Abstract mountains"}` instead of `src` and pass `--generate fal --budget
-<n>usd` (or your supported local/other generation provider and its applicable
-budget/cap). LaunchClip's usual generator quotes and checks the budget and
+"Abstract mountains"}` instead of `src`. Example provider flags (no provider
+is selected just because a key exists):
+
+```bash
+# fal hosted image model with a quoted budget
+launchclip make "A field guide" --format presentation --slide-plan plan.json --generate-image fal:fal-ai/flux/dev --budget 3usd
+# OpenAI Images API, key OPENAI_API_KEY; explicitly bound unpriced calls
+launchclip make "A field guide" --format presentation --slide-plan plan.json --generate-image openai:gpt-image-1 --max-generations 5
+# OpenRouter unified Images API, key OPENROUTER_API_KEY; select a supported model
+launchclip make "A field guide" --format presentation --slide-plan plan.json --generate-image openrouter:bytedance-seed/seedream-4.5 --max-generations 5
+```
+
+For unpriced models a dollar budget alone cannot guarantee a dollar ceiling:
+set the explicit call cap; costs returned by the provider are logged. No live
+generation runs without opt-in. The prompt is a presentation-specific
+art brief with the world, palette and actual image footprint, not a video
+footage prompt forced into photography and an empty lower third. Exact
+scientific diagrams, labels, data and text remain native/editable. LaunchClip's usual generator quotes and checks the budget and
 produces stills, not video. `--plan-only` leaves a labelled placeholder for
 an ungenerated image; final export refuses missing images. Do not fabricate
 product images, people, locations or data as evidence. The HTML embeds the
@@ -108,10 +151,10 @@ in this lane.
 
 ## Creative direction and bespoke compositions
 
-For impact, begin with the audience and the intended response. Choose a preset or specify custom `brand.colors` (hex bg, paper, ink, primary, accent) and registered `brand.fonts` (display, body, meta); an explicit style pack overrides these. The optional
+For impact, begin with the audience and the intended response. Choose a preset or specify custom `brand.colors` (hex bg, paper, ink, primary, secondary, accent) and registered `brand.fonts` (display, body, meta); an explicit style pack overrides these. The optional
 `direction` object records six non-empty strings: `audience`, `objective`,
 `response`, `thesis`, `narrative`, and `artDirection`. A slide can have
-`intent`, `notes` (speaker cues), and `moment` (`normal`, `dark`, `quiet`).
+`intent`, `notes` (speaker cues), and, for non-canvas layouts only, `moment` (`normal`, `dark`, `quiet`).
 Keep the story and design coherent; tell the truth and preserve supplied facts.
 
 For layouts beyond the presets, use `layout: "composition"` and `blocks`
@@ -146,8 +189,9 @@ Open the self-contained `presentation.html` in a modern browser. No
 server, network connection or editor installation is required. Select
 **Edit deck** (E) to open the workspace with slide thumbnails, fit/zoom controls, a large slide canvas and contextual inspector. Select a thumbnail or use Previous/Next; click text to change it. For an existing image, click
 the picture to replace with a local PNG, JPEG or WebP (12 MB max), choose
-contain or crop, and edit its alternative text. Choose Present to leave the editor and view the clean deck. Numeric chart values, layout coordinates and adding/removing blocks
-remain source-plan changes, so the chart and its data cannot diverge.
+contain or crop, and edit its alternative text. Choose Present to leave the editor and view the clean deck. Numeric chart values and canvas layers can be edited with the inspector.
+When a brand is present, the **Brand colours** section updates linked roles
+across the deck with undo/redo; save the portable source or edited HTML.
 
 **Save HTML** downloads the updated, offline deck for immediate
 playback. **Save source JSON** in the inspector downloads the editable plan with the current
