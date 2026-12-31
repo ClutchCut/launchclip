@@ -1136,6 +1136,7 @@ events: enter, source, focus-<i>, click-<i>
 One full-frame shot of supplied footage (an assets/ video or still) cut to the narration: cropped to the frame about a focus point, played from a source window, a gentle Ken Burns move on stills, an entrance in the motion grammar, and 0–3 short callout pills above the caption band. The footage-led look for narrated videos; keeps captions.
 params:
 - media: "assets/…" video (.mp4|.webm|.mov|.m4v) or still (.jpg|.png|.webp|.svg), or {src, kind?, sourceStart? (video, s into the file, default 0), sourceEnd? (video; the scene must fit inside sourceStart–sourceEnd)}
+- fit: cover|contain (default cover; contain preserves every edge of the authored shot, without an extra zoom/settle, with black letterboxing if needed)
 - focus: {x, y} 0–1 fractions of the source kept in frame when it is cropped to the canvas aspect (default {x: 0.5, y: 0.5}); the move centres on it
 - move: none|push-in|pull-out|pan-left|pan-right|pan-up|pan-down (default push-in on a still, none on a video, push-in under the cinematic grammar); linear over the whole scene
 - zoom: 0.02–0.15, how far the move scales (default 0.06 on a still, 0.03 on a video)

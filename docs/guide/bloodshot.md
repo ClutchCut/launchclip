@@ -125,6 +125,48 @@ No automatic background plates, external asset command, or `--generate`
 combination. For presentations, render the still separately and provide its
 actual image file.
 
+## Compose 3D with HTML, not in place of HTML
+
+Native 3D is for the physical picture: camera, light, material, geometry and
+motion. Author a clean source shot with sufficient negative space. Keep
+typography, labels, diagrams, UI and transitions as separate LaunchClip
+layers. They remain editable, including after the plate has been rendered.
+
+Place the returned file inside the project's assets directory and retain its
+checked receipt. For a 24 fps plate of 72 rendered frames, source time begins
+at zero in the MP4, even if the original .blood scene began at a nonzero
+frame. The following 2.5-second scene begins at file frame 6 and ends
+exclusively at frame 66. Match the story fps to the native fps when exact
+frame cuts matter; allow more source handles for crossfades.
+
+```json
+{
+  "id": "material", "module": "clip", "start": 0, "end": 2.5,
+  "params": {
+    "media": {"src":"assets/aurum.mp4","sourceStart":0.25,"sourceEnd":2.75},
+    "fit":"contain", "move":"none", "enter":"cut",
+    "callouts":[{"text":"Material study","at":0.3,"until":2.1}]
+  }
+}
+```
+
+Choose `fit: contain` to retain the native camera composition, even across
+aspect ratios; black letterboxing leaves room for a separate track-1
+`motion-title` or other HTML layer. It does not apply another zoom/settle.
+Choose `cover` only if the crop and motion are intentionally reframed.
+Use the existing higher-track layout and occlusion checks, or the clip's
+callout overlay. The native footage stays silent and the HTML typography
+stays independent. The headless provider preserves its checked MP4 endpoint
+on `clip` scenes so transitions cannot consume unavailable handles.
+
+Bloodshot v0.1.1 has an upstream `--transparent` export switch for ProRes 4444
+MOV and VP9 WebM, but the initial LaunchClip adapter accepts PNG stills and
+H.264 MP4 plates only. An RGBA pixel format or alpha-capable container alone
+does not prove that the scene has meaningful transparency; it needs decoded
+alpha samples and renderer verification. Do not represent opaque plates as
+cut-outs, remove black pixels as a fake alpha matte, or promise native
+transparent video compositing based on the encoder flag alone.
+
 ## Optional generative finish
 
 Only if the user requests it, hand an approved Bloodshot still or motion

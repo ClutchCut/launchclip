@@ -119,7 +119,13 @@ native code without user approval. Use `launchclip bloodshot doctor <manifest>`,
 then `launchclip bloodshot render <manifest> --scene <id> --kind image|video
 --out <dir>` for checked, silent plates and timing receipts. Inspect stills
 and movement at final settings, and hand actual local files into the ordinary
-asset workflow. In headless standard make, `--asset-provider bloodshot
+asset workflow. Keep native camera/light/geometry in the plate and compose
+editable typography/UI/diagrams on higher HTML tracks. Use a `clip` scene
+with `fit: contain` (no extra camera zoom), `media.sourceStart` / `sourceEnd`
+in seconds relative to the rendered file, and match storyboard fps to the
+plate when frame accuracy matters. Reserve transition handles; choose cover
+only for intentional reframing. H.264 MP4 is opaque; an alpha-capable
+upstream format or RGBA still is not verified transparency. In headless standard make, `--asset-provider bloodshot
 --bloodshot-manifest <manifest>` lets the planner request only exact approved
 `bloodshot:<id>` synthetic scenes. No automatic code generation, external
 provider calls, unofficial installs or audio. Unavailable shots use ordinary

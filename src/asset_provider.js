@@ -447,7 +447,7 @@ export async function resolveShots(storyboard, { assets, words = [], brief = "",
       continue;
     }
     const focus = scene.module === "clip" && scene.params.focus === undefined ? shotFocus(shot) : null;
-    story.scenes[index] = { ...scene, params: { ...scene.params, media: { kind, src: placed.src, ...(kind === "video" ? { sourceStart: Number(shot.sourceStart ?? 0) || 0 } : {}) }, ...(focus ? { focus } : {}) } };
+    story.scenes[index] = { ...scene, params: { ...scene.params, media: { kind, src: placed.src, ...(kind === "video" ? { sourceStart: Number(shot.sourceStart ?? 0) || 0, ...(scene.module === "clip" && shot.source?.provider === "bloodshot" && shot.duration > 0 ? { sourceEnd: shot.duration } : {}) } : {}) }, ...(focus ? { focus } : {}) } };
     shots.push({ scene_id: scene.id ?? null, request_id: request.id, shows, kind, src: placed.src, ...(shot.url ? { url: String(shot.url) } : {}), ...(shot.source ? { source: shot.source } : {}), ...(shot.cost_usd > 0 ? { cost_usd: shot.cost_usd } : {}), ...known });
     if (shot.notes) described.push({ src: placed.src, kind, ...(shot.duration > 0 ? { duration: shot.duration } : {}), notes: shot.notes });
   }

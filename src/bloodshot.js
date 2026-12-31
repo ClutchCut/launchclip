@@ -244,7 +244,7 @@ export async function renderBloodshotScene(config, id, kind, { project, subdir =
 export const bloodshotCatalogue = (config) => [
   "Approved synthetic Bloodshot scenes (not factual evidence):",
   ...config.scenes.map((scene) => `- bloodshot:${scene.id}: ${scene.description} (${scene.width}x${scene.height}, ${(scene.to - scene.from) / scene.fps}s)`),
-  "When an approved authored shot fits, request its exact bloodshot:id as the entire shows value; do not invent ids. The manifest alone controls code, camera parameters, and frame ranges. If none fits, design the scene without Bloodshot."
+  "When an approved authored shot fits, request its exact bloodshot:id as the entire shows value; do not invent ids. Use clip with fit: contain to preserve the authored camera, or cover for deliberate reframing; layer typography and UI on higher HTML tracks. Keep source handles for transitions. The manifest alone controls code, camera parameters, and frame ranges. If none fits, design the scene without Bloodshot."
 ].join("\n");
 
 export function createBloodshotAssetProvider(config, { project, env, notice = () => {}, run } = {}) {
