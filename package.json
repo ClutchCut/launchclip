@@ -22,12 +22,14 @@
     "eval:animation-parity": "node ./eval/animation-parity.mjs",
     "eval:scorer": "node ./eval/scorer-agreement.mjs",
     "eval:briefs": "node ./eval/briefs.mjs",
+    "eval:presentation": "node ./eval/presentation-benchmark.mjs",
     "eval:prompt-independence": "node ./qa/prompt-independence/eval.mjs",
     "package:smoke": "node ./scripts/package-smoke.js",
     "release:check": "npm run check && npm run package:smoke",
     "skills:sync": "node ./scripts/sync-skills.mjs",
     "skills:check": "node ./scripts/sync-skills.mjs --check",
-    "qa:time-to-storyboard": "node ./scripts/time-to-storyboard.mjs"
+    "qa:time-to-storyboard": "node ./scripts/time-to-storyboard.mjs",
+    "eval:presentation:compare": "node ./eval/presentation-preference.mjs"
   },
   "keywords": [
     "video",
