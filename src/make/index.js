@@ -20,6 +20,7 @@ import { DEFAULT_BRAND, suggestMotion } from "@launchclip/core/planning-prompt.m
 import { estimateModelUsageCost } from "../cost_tracker.js";
 import { SHOTS_DIR, shotRequestLimit } from "../asset_provider.js";
 import { createComfyAssetProvider } from "../comfy/asset_provider.js";
+import { loadBloodshotManifest, bloodshotCatalogue, createBloodshotAssetProvider } from "../bloodshot.js";
 import { LEDGER_FILE, ledgerCosts } from "../generate/ledger.js";
 import { makeGenerateSpecs, makeGenerator } from "./generate.js";
 import { MAX_ASSET_PROVIDER_CONCURRENCY, assetProviderConcurrency, assetProviderTimeoutMs, createCommandAssetProvider } from "../asset_provider_cmd.js";
@@ -180,6 +181,7 @@ export function slugify(prompt) {
  */
 export async function runMake(prompt, options = {}, adapters = {}) {
   if (options.format === "presentation") {
+    if (options.assetProvider === "bloodshot" || options.bloodshotManifest != null) throw new Error("render Bloodshot stills separately and provide them as presentation assets");
     const { runPresentation } = await import("./presentation.js");
     return runPresentation(prompt, options, adapters);
   }
@@ -202,6 +204,8 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   const text = pinned.text;
   const creative = creativeBrief(text, options);
   const cwd = path.resolve(options.cwd ?? process.cwd());
+  if (options.assetProvider === "bloodshot" && adapters.assets) throw new Error("choose Bloodshot or the host asset provider, not both");
+  const bloodshot = options.assetProvider === "bloodshot" ? await loadBloodshotManifest(typeof options.bloodshotManifest === "string" && options.bloodshotManifest.trim() ? path.resolve(cwd, options.bloodshotManifest) : options.bloodshotManifest) : null;
   // Inside a library (options.library, src/library.js) a project without
   // --out goes under storage.projects, and its drive is checked first.
   const library = options.library ?? null;
@@ -280,7 +284,8 @@ export async function runMake(prompt, options = {}, adapters = {}) {
   if (reference) say(`reference: built like ${reference.source.account ?? reference.id}'s ${reference.analysis.format} video${reference.source.outlier ? ` (${reference.source.outlier} times its account's normal)` : ""}; --reference none turns this off`);
   // Every model call of the run goes through one gate: at most --model-concurrency in flight, and a rate limit is waited out.
   const gate = createModelGate({ limit: modelLimit, now, say, ...(adapters.sleep ? { sleep: adapters.sleep } : {}) });
-  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference, taste, creative };
+  const ctx = { project, env, adapters, options, report, state, say, progress, voiceProvider, renderer, quality, text, assetsDir, gate, reference, taste, creative, bloodshot };
+  if (bloodshot) report.bloodshot = { declared_bloodshot_version: bloodshot.bloodshotVersion, declared_blood_version: bloodshot.bloodVersion, manifest_sha256: bloodshot.manifestSha256 };
   // A milestone is the first time something is ready in this run, in seconds from its start.
   const milestones = {};
   ctx.mark = (name) => { milestones[`${name}_seconds`] ??= round1((now() - started) / 1000); return milestones[`${name}_seconds`]; };
@@ -1728,7 +1733,8 @@ async function planStage(ctx) {
   // A critic repair round (criticRepairs): a replan carries the critic's
   // findings in its brief; a repair starts from the current storyboard.
   const round = ctx.criticRound ?? null;
-  const planBrief = round?.mode === "replan" ? `${brief.trimEnd()}\n${criticBriefSection(round.problems, round.keep)}` : brief;
+  const basePlanBrief = round?.mode === "replan" ? `${brief.trimEnd()}\n${criticBriefSection(round.problems, round.keep)}` : brief;
+  const planBrief = ctx.bloodshot ? basePlanBrief + "\n\n" + bloodshotCatalogue(ctx.bloodshot) : basePlanBrief;
   await writeFile(path.join(project, MAKE_PATHS.brief), planBrief);
   const lane = routing.lane;
   const fixedAudio = { ...ctx.audio };
@@ -1749,13 +1755,13 @@ async function planStage(ctx) {
   const shotLimit = shotRequestLimit(ctx.format?.duration);
   const minShots = hasProvider ? Math.min(Number(options.minShots ?? 0), shotLimit) : 0;
   // Card backdrops are on whenever there is a provider to ask for footage (--card-backdrops off keeps stock plates).
-  const cardBackdrops = hasProvider && String(options.cardBackdrops ?? "footage").toLowerCase() === "footage" ? "footage" : null;
+  const cardBackdrops = hasProvider && String(options.cardBackdrops ?? (ctx.bloodshot ? "off" : "footage")).toLowerCase() === "footage" ? "footage" : null;
   // --layout: a talking head's layout for the whole video (footage-led, 9:16 for stacked).
   const layout = talkingHeadLayout(options.layout);
   const laidOut = layout !== "full" && lane === "footage-led" ? layout : null;
   if (layout !== "full" && !laidOut) report.warnings.push(`--layout ${layout} ignored: it lays out a talking head, and this video is ${lane} (no recording with speech is the base)`);
   if (laidOut === "stacked" && !(ctx.format.height > ctx.format.width)) report.warnings.push("--layout stacked ignored: it is for 9:16; this video is not portrait");
-  const planHash = hashValue({ brief, lane, format: ctx.format, ...(drafting ? { draft: 1, direction_ms: ctx.draft.waits.directionMs } : {}), ...(explainer ? { explainer: 1 } : {}), ...(visual ? { visual: 1 } : {}), ...(ctx.skeleton ? { skeleton: ctx.skeleton.id } : {}), brand, audio: fixedAudio, base: ctx.base ?? null, style: style?.name ?? null, words: hashValue(ctx.words), model: ctx.model.spec, v: 2, profile: profile?.id ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(subject ? { subject: { usable: subject.usable, framing: subject.framing } } : {}), ...(hasProvider ? { shots: ctx.options.assetProviderCmd ?? ctx.options.assetProvider ?? (ctx.adapters.assets ? "app" : null) } : {}), ...(generating ? { generate: generating } : {}), ...(minShots ? { min_shots: minShots } : {}), ...(cardBackdrops ? { card_backdrops: cardBackdrops } : {}), ...(laidOut ? { layout: laidOut } : {}), ...(constraints ? { constraints: constraintsDocument(constraints) } : {}), ...(subjectTrack ? { face_track: hashValue(subjectTrack.frames) } : {}), ...(pinned ? { bible: pinned.bible.hash } : {}) });
+  const planHash = hashValue({ brief, lane, format: ctx.format, ...(drafting ? { draft: 1, direction_ms: ctx.draft.waits.directionMs } : {}), ...(explainer ? { explainer: 1 } : {}), ...(visual ? { visual: 1 } : {}), ...(ctx.skeleton ? { skeleton: ctx.skeleton.id } : {}), brand, audio: fixedAudio, base: ctx.base ?? null, style: style?.name ?? null, words: hashValue(ctx.words), model: ctx.model.spec, v: 2, profile: profile?.id ?? null, ...(options.density != null ? { density: Number(options.density) } : {}), ...(subject ? { subject: { usable: subject.usable, framing: subject.framing } } : {}), ...(hasProvider ? { shots: ctx.options.assetProviderCmd ?? ctx.options.assetProvider ?? (ctx.adapters.assets ? "app" : null) } : {}), ...(generating ? { generate: generating } : {}), ...(ctx.bloodshot ? { bloodshot_manifest: ctx.bloodshot.manifestSha256 } : {}), ...(minShots ? { min_shots: minShots } : {}), ...(cardBackdrops ? { card_backdrops: cardBackdrops } : {}), ...(laidOut ? { layout: laidOut } : {}), ...(constraints ? { constraints: constraintsDocument(constraints) } : {}), ...(subjectTrack ? { face_track: hashValue(subjectTrack.frames) } : {}), ...(pinned ? { bible: pinned.bible.hash } : {}) });
   // --min-shots: only an asset provider can supply shots; above what a plan of this length may ask for it is clamped.
   if (Number(options.minShots) > 0 && !hasProvider) report.warnings.push(`--min-shots ${options.minShots} ignored: there is no asset provider (--asset-provider-cmd or adapters.assets) to ask for shots`);
   if (String(options.cardBackdrops ?? "off").toLowerCase() === "footage" && !hasProvider) report.warnings.push("--card-backdrops footage ignored: there is no asset provider (--asset-provider-cmd or adapters.assets) to ask for footage");
@@ -1795,9 +1801,9 @@ async function planStage(ctx) {
   // planner may ask it for shots, filed under assets/shots/.
   // A draft sends every request at once (the command takes up to its limit together) and waits a short time for each.
   // --asset-provider comfy: plates and draft clips from a local ComfyUI; any failure is "no shot".
-  if (ctx.options.assetProvider && ctx.options.assetProvider !== "comfy") throw new Error(`--asset-provider must be comfy; got ${ctx.options.assetProvider} (for your own command, use --asset-provider-cmd)`);
   const comfyAssets = !ctx.adapters.assets && ctx.options.assetProvider === "comfy" ? await createComfyAssetProvider({ project: ctx.project, url: ctx.options.comfyUrl, env: ctx.env, allowRemote: Boolean(ctx.options.comfyAllowRemote), allowLicences: String(ctx.options.allowModelLicence ?? "").split(",").map((id) => id.trim()).filter(Boolean), ...(ctx.options.comfyPlate ? { plate: ctx.options.comfyPlate } : {}), notice: ctx.say }) : null;
-  const library = ctx.adapters.assets ?? comfyAssets ?? (ctx.options.assetProviderCmd ? createCommandAssetProvider(ctx.options.assetProviderCmd, { timeoutMs: drafting ? Math.min(assetProviderTimeoutMs(ctx.env), ctx.draft.waits.shotMs + 1000) : assetProviderTimeoutMs(ctx.env), concurrency: drafting ? Math.max(assetProviderConcurrency(ctx.env), MAX_ASSET_PROVIDER_CONCURRENCY) : assetProviderConcurrency(ctx.env), notice: ctx.say, env: ctx.env, cwd: ctx.project }) : null);
+  const bloodshotAssets = ctx.bloodshot ? createBloodshotAssetProvider(ctx.bloodshot, { project: ctx.project, env: ctx.env, notice: ctx.say, run: ctx.adapters.bloodshotRun }) : null;
+  const library = ctx.adapters.assets ?? comfyAssets ?? bloodshotAssets ?? (ctx.options.assetProviderCmd ? createCommandAssetProvider(ctx.options.assetProviderCmd, { timeoutMs: drafting ? Math.min(assetProviderTimeoutMs(ctx.env), ctx.draft.waits.shotMs + 1000) : assetProviderTimeoutMs(ctx.env), concurrency: drafting ? Math.max(assetProviderConcurrency(ctx.env), MAX_ASSET_PROVIDER_CONCURRENCY) : assetProviderConcurrency(ctx.env), notice: ctx.say, env: ctx.env, cwd: ctx.project }) : null);
   // --generate: generated footage for what the library (when there is one) has no shot for.
   const generator = generating ? await makeGenerator(ctx, { library, brand, rules: rulesText(ctx) }) : null;
   const provider = generator ?? library;

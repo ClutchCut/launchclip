@@ -706,6 +706,27 @@ product, a screen, a person or an event the video makes a claim about. Do not
 rewrite a refused `shows` to get around the refusal, and do not generate a
 real product, person, place or logo by any other route.
 
+### Optional code-first 3D plate (Bloodshot)
+
+For a shot that benefits from authored geometry, an exact repeatable camera
+or a simulation, and only if the user opts in, read
+[the Bloodshot guide](../../../docs/guide/bloodshot.md). Use the upstream
+v0.1.1 authoring skill in a reviewed local Bloodshot/Blood 0.0.23 workspace,
+not the standalone viewer as a compiler. Author original .blood source,
+parameterize and review it, then compile and approve a local manifest with
+source and executable hashes. Never download, install or run model-generated
+native code without user approval. Use `launchclip bloodshot doctor <manifest>`,
+then `launchclip bloodshot render <manifest> --scene <id> --kind image|video
+--out <dir>` for checked, silent plates and timing receipts. Inspect stills
+and movement at final settings, and hand actual local files into the ordinary
+asset workflow. In headless standard make, `--asset-provider bloodshot
+--bloodshot-manifest <manifest>` lets the planner request only exact approved
+`bloodshot:<id>` synthetic scenes. No automatic code generation, external
+provider calls, unofficial installs or audio. Unavailable shots use ordinary
+repair. If the user later requests a generative finish, use only a provider
+whose input contract actually accepts the approved reference and respect
+the existing cost boundary; this adapter does not automate that step.
+
 ## A generated presenter (yap and UGC videos)
 
 Use this when the user wants a person talking to camera (a "yap", UGC or
