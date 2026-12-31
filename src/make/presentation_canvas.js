@@ -1,0 +1,126 @@
+// Freeform, editable slide primitives. Deliberately no executable markup or arbitrary CSS.
+export const CANVAS_DIRECTION = `For highly designed slides use layout:"canvas" (preferred for covers, visual explanations, editorial pages, launches and custom diagram/data layouts). No automatic header, footer, border or template look. The title is slide metadata; include visible text layers for all required content, titles, sources and caveats. The canvas is exactly 1920×1080. Supply background (#RRGGBB or {from:"#RRGGBB",to:"#RRGGBB",angle:0–360}) and 1–36 elements back-to-front. Each has type,x,y,w,h in pixels (positive w/h, in bounds), optional opacity 0–1 and reveal 1–6. Use:
+- text: text, fontSize (22–220px), optional font ("display","body","meta"), color (#RRGGBB), weight (400,500,600,700,800), align ("left","center","right"), valign ("top","center","bottom"), leading (0.8–1.7), tracking (-8–12px). Use separate text layers for distinct sizes; keep meaning and details editable.
+- shape: shape ("rect","ellipse","triangle","diamond","ring"), fill (#RRGGBB or gradient), optional stroke (#RRGGBB), strokeWidth (0–20), radius (0–250), opacity; create intentional framing, motifs, rules, diagrams and layered depth, not gratuitous decoration.
+- image: image {src|prompt,alt,fit:"cover"|"contain"}, optional radius, opacity; multiple photos on one slide, including edge-to-edge backgrounds and detail crops. Specify distinct, thoughtful visual briefs, not filler stock. Use actual supplied paths or explicitly enabled generation; never invent filenames.
+- chart: bars (2–8 {label,value:nonnegative}), optional unit, color, ink, fontSize (22–56). Honest zero-based horizontal bars with editable labels and true values.
+- table: headers (2–6 strings), rows (1–10 equal-length string arrays), optional color, ink, fontSize (22–56).
+Layers can overlap intentionally (photo + tint + text, shape + text, diagrams), but text must never clip or accidentally obscure another text layer. Design each slide's geometry deliberately: no repetitive header/footer by default, no identical rounded card stacks, no meaningless icons, no tiny text merely to fit. Think editorial cover, magazine spread, poster, exhibition graphic, art-directed pitch, professional data/diagram, immersive keynote or playful illustration. Choose the composition that communicates the claim, not one template for the whole deck.`;
+const TYPES = {
+  text: ["text","fontSize","font","color","weight","align","valign","leading","tracking"],
+  shape: ["shape","fill","stroke","strokeWidth","radius"],
+  image: ["image","radius"],
+  chart: ["bars","unit","color","ink","fontSize"],
+  table: ["headers","rows","color","ink","fontSize"]
+};
+const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+const str=v=>typeof v==="string"&&v.trim().length>0;
+function fail(label,msg){throw Error(label+" "+msg);}
+function range(v,lo,hi,label){if(!Number.isFinite(v)||v<lo||v>hi)fail(label,`must be ${lo}–${hi}`);}
+function one(v,values,label){if(!values.includes(v))fail(label,`must be one of ${values.join(", ")}`);}
+function color(v,label){if(!hex(v))fail(label,"must be a six-digit hex color");}
+function fill(v,label){
+  if(hex(v))return;
+  if(!obj(v)||Object.keys(v).some(k=>!["from","to","angle"].includes(k)))fail(label,"must be hex or a structured gradient");
+  color(v.from,label);color(v.to,label);range(v.angle,0,360,label);
+}
+function textList(v,lo,hi,label){if(!Array.isArray(v)||v.length<lo||v.length>hi||!v.every(str))fail(label,"must be a list of nonempty strings");}
+function paint(v){return typeof v==="string"?v:`linear-gradient(${v.angle}deg,${v.from},${v.to})`;}
+export function validateCanvas(slide,label,imageValidator){
+  if(slide.background!=null)fill(slide.background,label+" background");
+  if(!Array.isArray(slide.elements)||slide.elements.length<1||slide.elements.length>36)fail(label,"needs 1–36 canvas elements");
+  if(slide.image||slide.body||slide.eyebrow||slide.source||slide.moment||slide.density)fail(label,"canvas must express these visual fields as explicit elements");
+  for(const [i,b] of slide.elements.entries()){
+    const name=label+" element "+(i+1);
+    if(!obj(b)||!Object.hasOwn(TYPES,b.type))fail(name,"has invalid type");
+    const allowed=["type","x","y","w","h","opacity","reveal",...TYPES[b.type]];
+    for(const key of Object.keys(b))if(!allowed.includes(key))fail(name,"does not support "+key);
+    range(b.x,0,1919,name+" x");range(b.y,0,1079,name+" y");range(b.w,1,1920-b.x,name+" w");range(b.h,1,1080-b.y,name+" h");
+    if(b.opacity!=null)range(b.opacity,0,1,name+" opacity");
+    if(b.reveal!=null&&(!Number.isInteger(b.reveal)||b.reveal<1||b.reveal>6))fail(name,"invalid reveal");
+    switch(b.type){
+      case "text":
+        if(!str(b.text))fail(name,"needs text");
+        range(b.fontSize,22,220,name+" fontSize");
+        if(b.font!=null)one(b.font,["display","body","meta"],name+" font");
+        if(b.color!=null)color(b.color,name+" color");
+        if(b.weight!=null)one(b.weight,[400,500,600,700,800],name+" weight");
+        if(b.align!=null)one(b.align,["left","center","right"],name+" align");
+        if(b.valign!=null)one(b.valign,["top","center","bottom"],name+" valign");
+        if(b.leading!=null)range(b.leading,.8,1.7,name+" leading");
+        if(b.tracking!=null)range(b.tracking,-8,12,name+" tracking");
+        break;
+      case "shape":
+        one(b.shape,["rect","ellipse","triangle","diamond","ring"],name+" shape");
+        fill(b.fill,name+" fill");
+        if(b.stroke!=null)color(b.stroke,name+" stroke");
+        if(b.strokeWidth!=null)range(b.strokeWidth,0,20,name+" stroke width");
+        if(b.radius!=null)range(b.radius,0,250,name+" radius");
+        break;
+      case "image":
+        imageValidator(b.image,name);
+        if(b.image.position||b.image.size)fail(name,"canvas image placement uses explicit geometry");
+        if(b.radius!=null)range(b.radius,0,250,name+" radius");
+        break;
+      case "chart":
+        if(!Array.isArray(b.bars)||b.bars.length<2||b.bars.length>8)fail(name,"needs 2–8 bars");
+        for(const item of b.bars)if(!obj(item)||Object.keys(item).some(k=>!["label","value"].includes(k))||!str(item.label)||!Number.isFinite(item.value)||item.value<0)fail(name,"invalid bar");
+        if(b.unit!=null&&!str(b.unit))fail(name,"invalid unit");
+        break;
+      case "table":
+        textList(b.headers,2,6,name+" headers");
+        if(!Array.isArray(b.rows)||b.rows.length<1||b.rows.length>10)fail(name,"invalid rows");
+        for(const row of b.rows)textList(row,b.headers.length,b.headers.length,name+" row");
+        break;
+    }
+    if(["chart","table"].includes(b.type)){
+      if(b.color!=null)color(b.color,name+" color");
+      if(b.ink!=null)color(b.ink,name+" ink");
+      if(b.fontSize!=null)range(b.fontSize,22,56,name+" fontSize");
+    }
+  }
+}
+export function presentationImageSlots(plan){
+  return plan.slides.flatMap((slide,index)=>{
+    const slots=slide.image?[{image:slide.image,index,key:index,path:"image",name:`slide-${String(index+1).padStart(2,"0")}`,width:1200,height:900}]:[];
+    (slide.elements??[]).forEach((element,i)=>{
+      if(element.type==="image")slots.push({image:element.image,index,key:`${index}:${i}`,path:`elements.${i}.image`,name:`slide-${String(index+1).padStart(2,"0")}-layer-${i+1}`,width:element.w,height:element.h});
+    });
+    return slots;
+  });
+}
+export function renderCanvas(slide,index,images,esc,editable){
+  const content=slide.elements.map((b,i)=>{
+    const prefix=`elements.${i}`;
+    const e=(v,key)=>editable(v,prefix+"."+key);
+    const geometry=`left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;opacity:${b.opacity??1}`;
+    const reveal=b.reveal?` data-reveal="${b.reveal}"`:"";
+    const start=(style="")=>`<div class="canvas-layer layer-${b.type}" data-layer="${i}" style="${geometry};${style}"${reveal}>`;
+    if(b.type==="text"){
+      const family=b.font??"body";
+      const align=b.align??"left";
+      const valign={top:"flex-start",center:"center",bottom:"flex-end"}[b.valign??"top"];
+      return start(`font-family:var(--${family}-font,Arial),sans-serif;font-size:${b.fontSize}px;color:${b.color??"var(--ink)"};font-weight:${b.weight??400};text-align:${align};justify-content:${valign};line-height:${b.leading??1.15};letter-spacing:${b.tracking??0}px`)+`<div class="canvas-text">${e(b.text,"text")}</div></div>`;
+    }
+    if(b.type==="shape"){
+      const radius=b.shape==="ellipse"||b.shape==="ring"?"50%":`${b.radius??0}px`;
+      const pattern=b.shape==="triangle"?"clip-path:polygon(50% 0%,100% 100%,0% 100%)":b.shape==="diamond"?"clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%)":"";
+      const border=b.shape==="ring"?`border:${b.strokeWidth??12}px solid ${b.stroke??(hex(b.fill)?b.fill:b.fill.from)};background:transparent`:`background:${paint(b.fill)};border:${b.strokeWidth??0}px solid ${b.stroke??"transparent"}`;
+      return start(`${border};border-radius:${radius};${pattern}`)+"</div>";
+    }
+    if(b.type==="image"){
+      const key=`${index}:${i}`;const src=images.get(key);
+      return start(`border-radius:${b.radius??0}px`)+`<figure class="canvas-image ${b.image.fit??"contain"}" data-edit-image="${prefix}.image">${src?`<img src="${esc(src)}" alt="${esc(b.image.alt)}">`:`<div class="image-placeholder">${esc(b.image.alt)}</div>`}</figure></div>`;
+    }
+    if(b.type==="chart"){
+      const max=Math.max(1,...b.bars.map(x=>x.value));
+      return start(`font-size:${b.fontSize??34}px;--chart-accent:${b.color??"var(--accent)"};color:${b.ink??"var(--ink)"}`)+`<div class="canvas-chart">${b.bars.map((v,j)=>`<div class="canvas-chart-row"><span>${e(v.label,"bars."+j+".label")}</span><div class="canvas-track"><div style="width:${v.value/max*100}%"></div></div><strong>${esc(v.value)}${b.unit?" "+esc(b.unit):""}</strong></div>`).join("")}</div></div>`;
+    }
+    return start(`font-size:${b.fontSize??32}px;--chart-accent:${b.color??"var(--accent)"};color:${b.ink??"var(--ink)"}`)+`<table class="canvas-table"><thead><tr>${b.headers.map((v,j)=>`<th>${e(v,"headers."+j)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row,j)=>`<tr>${row.map((v,k)=>`<td>${e(v,"rows."+j+"."+k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }).join("");
+  return `<div class="canvas-surface" style="background:${slide.background?paint(slide.background):"var(--bg)"}">${content}</div>`;
+}
+export const CANVAS_CSS=`
+.slide.canvas{display:block;padding:0;position:relative;overflow:hidden}.slide.canvas::before{display:none}.canvas-surface{position:absolute;inset:0;overflow:hidden}.canvas-layer{position:absolute;min-width:0;min-height:0}.layer-shape{pointer-events:none}.layer-text{display:flex;flex-direction:column;overflow-wrap:anywhere}.canvas-text{white-space:pre-line;max-width:100%;flex:none}.canvas-image{margin:0;width:100%;height:100%;overflow:hidden;border-radius:inherit}.canvas-image img{display:block;width:100%;height:100%;object-fit:contain}.canvas-image.cover img{object-fit:cover}.canvas-image .image-placeholder{height:100%;display:grid;place-items:center;background:#dedbd2;color:#252525;padding:24px;text-align:center;font-size:30px}.layer-chart,.layer-table{display:flex;align-items:center}.canvas-chart{width:100%;display:grid;gap:22px}.canvas-chart-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,.7fr);gap:18px;align-items:center;overflow-wrap:anywhere}.canvas-track{height:1.15em;background:color-mix(in srgb,var(--chart-accent) 12%,transparent)}.canvas-track div{height:100%;background:var(--chart-accent);border-radius:0 5px 5px 0}.canvas-chart-row strong{text-align:right}.canvas-table{font-size:inherit;color:inherit;table-layout:fixed}.canvas-table th{color:inherit;border-bottom:3px solid var(--chart-accent);background:transparent}.canvas-table td{border-bottom:1px solid var(--chart-accent);background:transparent}.canvas-table tr:nth-child(even){background:transparent}.editing .canvas-surface{overflow:visible}.editing .canvas-image:hover{outline:3px solid #ff9d00}.canvas-layer[data-reveal].reveal-pending{visibility:hidden}
+`;

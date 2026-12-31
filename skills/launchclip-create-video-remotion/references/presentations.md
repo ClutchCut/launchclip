@@ -18,7 +18,21 @@ work at human-controlled pace and from the back of a meeting room.
    change what the audience knows or feels. Keep detailed supporting material
    visible when the brief requires it. Speaker notes are cues, not a dumping
    ground for required facts.
-3. Establish **one art direction**: theme, brand palette, typography,
+3. Explore three distinct creative routes before choosing **one art direction**.
+   Compare the visual concept, emotional tone, art medium, typography,
+   composition, visual motifs and image treatment of each, not just colours.
+   Choose what uniquely serves the brief; avoid the default SaaS aesthetic.
+   If the deck is high stakes or the direction is subjective, render two or
+   three radically different **single-slide covers** first, compare their
+   actual pixels and choose the strongest one before committing to the full
+   deck. Do not use expensive generation merely to audition concepts:
+   prototype with provided images and native shapes; generate only when
+   the chosen concept calls for it and the user has approved the provider
+   and budget.
+   A fashion editorial, scientific lecture, family celebration, board review,
+   product launch and illustrated children's lesson deserve different design
+   languages. Build a bespoke visual world, not variations of a generic card.
+   Establish theme, brand palette, typography,
    alignment, image treatment and visual rhythm. Reuse existing style packs
    with `--style <name|path>`. Alternate spacious, striking moments with
    information-rich pages where appropriate; use `moment: "dark"` or
@@ -28,13 +42,20 @@ work at human-controlled pace and from the back of a meeting room.
 4. Author a structured JSON plan with `direction` (audience, objective,
    response, thesis, narrative, artDirection) and slide `intent`, optional
    `notes`, `moment`, `seconds`. Use the simple preset layouts for familiar
-   slide jobs. For designed asymmetry, editorial typography, a process or
-   bespoke composition, use `layout: "composition"` with the non-overlapping
-   12×6 block grid; vary block scale and spacing. Mix statements, body copy,
+   slide jobs. Prefer `layout: "canvas"` for genuinely art-directed slides:
+   freeform layered 1920×1080 native text, gradients, shapes, photographs,
+   editable charts and tables. Explicitly position and scale each element,
+   including visible titles and sources. Use full-bleed visuals, dramatic
+   type, designed diagram systems, deliberate visual motifs, custom
+   photo crops and bento/editorial spreads only where they strengthen
+   the claim. Use `layout: "composition"` for non-overlapping grid-based
+   informational slides. Do not force every slide into a template. Mix statements, body copy,
    lists, metrics, quotes, labeled flows and zero-baseline bars. Do not use
    arbitrary HTML/JS or fake chart values. See the
    [guide](../../../docs/guide/presentations.md) and
-   [worked composition](../../../examples/presentations/creative-direction.json).
+   [worked composition](../../../examples/presentations/creative-direction.json),
+   [editorial canvas](../../../examples/presentations/canvas-editorial.json) and
+   [product canvas](../../../examples/presentations/canvas-product.json).
 5. Use actual supplied photos, screenshots and diagrams. Crop only when
    appropriate; default to contain for evidence. For original illustrations,
    use the available image generation tool and local asset paths, maintaining
@@ -52,7 +73,8 @@ work at human-controlled pace and from the back of a meeting room.
 7. Give the user the editable HTML and source, not only a PDF. Open
    `presentation.html` and select **Edit deck** (or E): click outlined text
    to edit, select an existing picture to replace it with a local raster
-   or choose contain/crop and edit alt text. Save edited HTML for immediate
+   or choose contain/crop and edit alt text. Canvas layers also support
+   geometry, Alt-drag movement and text-size adjustment. Save edited HTML for immediate
    offline playback, or save portable source JSON for a checked re-render
    of PDF/PNG/video. Files are downloaded, not overwritten; existing exports
    remain unchanged until re-rendered. Chart numbers and layout coordinates

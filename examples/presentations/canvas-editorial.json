@@ -1,0 +1,636 @@
+{
+  "title": "FIELD NOTES / Make time for wonder",
+  "theme": "light",
+  "brand": {
+    "colors": {
+      "bg": "#f5eedf",
+      "ink": "#172c2c",
+      "primary": "#172c2c",
+      "accent": "#f45c32",
+      "paper": "#fff5df"
+    },
+    "fonts": {
+      "display": "DM Serif Display",
+      "body": "DM Sans",
+      "meta": "JetBrains Mono"
+    }
+  },
+  "direction": {
+    "audience": "A creative offsite group",
+    "objective": "Design a slower, more curious creative practice",
+    "response": "A sense of spaciousness and permission to experiment",
+    "thesis": "Great ideas need a different tempo",
+    "narrative": "Immersive opening, contrast, practice, memorable close",
+    "artDirection": "Independent travel magazine meets mid-century exhibition poster; cream, ink teal, vermilion accents; full bleed landscape art, editorial oversized serif, geometric motifs, decisive whitespace."
+  },
+  "slides": [
+    {
+      "layout": "canvas",
+      "title": "Make time for wonder",
+      "background": "#172c2c",
+      "elements": [
+        {
+          "type": "image",
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080,
+          "image": {
+            "src": "photos/dawn-ridge.jpg",
+            "alt": "Illustrative layered mountain panorama at sunrise",
+            "fit": "cover"
+          }
+        },
+        {
+          "type": "shape",
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080,
+          "shape": "rect",
+          "fill": {
+            "from": "#142a29",
+            "to": "#182221",
+            "angle": 110
+          },
+          "opacity": 0.52
+        },
+        {
+          "type": "shape",
+          "x": 110,
+          "y": 155,
+          "w": 1700,
+          "h": 3,
+          "shape": "rect",
+          "fill": "#fff5df",
+          "opacity": 0.7
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 62,
+          "w": 1120,
+          "h": 45,
+          "text": "FIELD NOTES  /  VOL. 01",
+          "fontSize": 28,
+          "color": "#fff5df",
+          "font": "meta",
+          "tracking": 3,
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 1480,
+          "y": 63,
+          "w": 320,
+          "h": 96,
+          "text": "A creative offsite\n2027  /  01",
+          "fontSize": 26,
+          "color": "#fff5df",
+          "font": "meta",
+          "align": "right"
+        },
+        {
+          "type": "text",
+          "x": 103,
+          "y": 278,
+          "w": 1550,
+          "h": 410,
+          "text": "Make time\nfor wonder.",
+          "fontSize": 187,
+          "color": "#fff5df",
+          "font": "display",
+          "leading": 0.93,
+          "tracking": -5
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 760,
+          "w": 1450,
+          "h": 90,
+          "text": "A field guide to a more curious creative practice",
+          "fontSize": 39,
+          "color": "#fff5df",
+          "weight": 500
+        },
+        {
+          "type": "shape",
+          "x": 116,
+          "y": 925,
+          "w": 145,
+          "h": 12,
+          "shape": "rect",
+          "fill": "#f45c32"
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 970,
+          "w": 1200,
+          "h": 40,
+          "text": "EXPERIENCE  /  EXPLORE  /  REFLECT",
+          "fontSize": 23,
+          "color": "#fff5df",
+          "font": "meta",
+          "tracking": 1
+        }
+      ],
+      "notes": "Open by letting the photograph set the pace."
+    },
+    {
+      "layout": "canvas",
+      "title": "A different tempo",
+      "background": "#f5eedf",
+      "elements": [
+        {
+          "type": "text",
+          "x": 108,
+          "y": 72,
+          "w": 1300,
+          "h": 38,
+          "text": "01  /  THE PROBLEM",
+          "fontSize": 27,
+          "color": "#f45c32",
+          "font": "meta",
+          "tracking": 4,
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 102,
+          "y": 155,
+          "w": 1120,
+          "h": 540,
+          "text": "Busy is not\nthe same as\nbeing curious.",
+          "fontSize": 143,
+          "color": "#172c2c",
+          "font": "display",
+          "leading": 0.98,
+          "tracking": -4
+        },
+        {
+          "type": "shape",
+          "x": 1320,
+          "y": 123,
+          "w": 480,
+          "h": 480,
+          "shape": "ellipse",
+          "fill": "#f45c32"
+        },
+        {
+          "type": "shape",
+          "x": 1390,
+          "y": 200,
+          "w": 340,
+          "h": 340,
+          "shape": "ring",
+          "fill": "#f5eedf",
+          "stroke": "#f5eedf",
+          "strokeWidth": 8
+        },
+        {
+          "type": "shape",
+          "x": 1483,
+          "y": 292,
+          "w": 154,
+          "h": 154,
+          "shape": "ellipse",
+          "fill": "#f5eedf"
+        },
+        {
+          "type": "shape",
+          "x": 1320,
+          "y": 603,
+          "w": 480,
+          "h": 4,
+          "shape": "rect",
+          "fill": "#172c2c"
+        },
+        {
+          "type": "text",
+          "x": 1320,
+          "y": 640,
+          "w": 480,
+          "h": 55,
+          "text": "THE POINT",
+          "fontSize": 29,
+          "color": "#f45c32",
+          "font": "meta",
+          "tracking": 2,
+          "weight": 700
+        },
+        {
+          "type": "text",
+          "x": 1320,
+          "y": 715,
+          "w": 480,
+          "h": 260,
+          "text": "Leave room to notice what the schedule never asked you to look for.",
+          "fontSize": 41,
+          "color": "#172c2c",
+          "leading": 1.2
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 1000,
+          "w": 1200,
+          "h": 40,
+          "text": "FIELD NOTES   /   02",
+          "fontSize": 23,
+          "color": "#172c2c",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "Three practices",
+      "background": "#172c2c",
+      "elements": [
+        {
+          "type": "text",
+          "x": 108,
+          "y": 70,
+          "w": 1200,
+          "h": 42,
+          "text": "02  /  THE PRACTICE",
+          "fontSize": 27,
+          "color": "#bce3ca",
+          "font": "meta",
+          "tracking": 4
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 134,
+          "w": 1700,
+          "h": 145,
+          "text": "Three ways to pay attention.",
+          "fontSize": 105,
+          "color": "#fff5df",
+          "font": "display",
+          "tracking": -2
+        },
+        {
+          "type": "shape",
+          "x": 108,
+          "y": 315,
+          "w": 1704,
+          "h": 2,
+          "shape": "rect",
+          "fill": "#bce3ca",
+          "opacity": 0.45
+        },
+        {
+          "type": "shape",
+          "x": 108,
+          "y": 358,
+          "w": 500,
+          "h": 442,
+          "shape": "rect",
+          "fill": "#f45c32",
+          "radius": 34
+        },
+        {
+          "type": "shape",
+          "x": 711,
+          "y": 358,
+          "w": 500,
+          "h": 442,
+          "shape": "rect",
+          "fill": "#bce3ca",
+          "radius": 34
+        },
+        {
+          "type": "shape",
+          "x": 1314,
+          "y": 358,
+          "w": 500,
+          "h": 442,
+          "shape": "rect",
+          "fill": "#fff5df",
+          "radius": 34
+        },
+        {
+          "type": "text",
+          "x": 150,
+          "y": 386,
+          "w": 410,
+          "h": 126,
+          "text": "01",
+          "fontSize": 94,
+          "color": "#172c2c",
+          "font": "display",
+          "leading": 0.95
+        },
+        {
+          "type": "text",
+          "x": 150,
+          "y": 515,
+          "w": 410,
+          "h": 92,
+          "text": "Notice",
+          "fontSize": 64,
+          "color": "#172c2c",
+          "font": "display"
+        },
+        {
+          "type": "text",
+          "x": 150,
+          "y": 630,
+          "w": 405,
+          "h": 150,
+          "text": "Find one detail you normally rush past.",
+          "fontSize": 34,
+          "color": "#172c2c"
+        },
+        {
+          "type": "text",
+          "x": 753,
+          "y": 386,
+          "w": 410,
+          "h": 126,
+          "text": "02",
+          "fontSize": 94,
+          "color": "#172c2c",
+          "font": "display",
+          "leading": 0.95
+        },
+        {
+          "type": "text",
+          "x": 753,
+          "y": 515,
+          "w": 410,
+          "h": 92,
+          "text": "Collect",
+          "fontSize": 64,
+          "color": "#172c2c",
+          "font": "display"
+        },
+        {
+          "type": "text",
+          "x": 753,
+          "y": 630,
+          "w": 405,
+          "h": 150,
+          "text": "Record a question, a sound, a striking image.",
+          "fontSize": 34,
+          "color": "#172c2c"
+        },
+        {
+          "type": "text",
+          "x": 1356,
+          "y": 386,
+          "w": 410,
+          "h": 126,
+          "text": "03",
+          "fontSize": 94,
+          "color": "#172c2c",
+          "font": "display",
+          "leading": 0.95
+        },
+        {
+          "type": "text",
+          "x": 1356,
+          "y": 515,
+          "w": 410,
+          "h": 92,
+          "text": "Connect",
+          "fontSize": 64,
+          "color": "#172c2c",
+          "font": "display"
+        },
+        {
+          "type": "text",
+          "x": 1356,
+          "y": 630,
+          "w": 405,
+          "h": 150,
+          "text": "Put two unrelated observations together.",
+          "fontSize": 34,
+          "color": "#172c2c"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 860,
+          "w": 1695,
+          "h": 100,
+          "text": "A repeatable habit, not a productivity contest.",
+          "fontSize": 43,
+          "color": "#fff5df",
+          "font": "display"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 1000,
+          "w": 1200,
+          "h": 40,
+          "text": "FIELD NOTES   /   03",
+          "fontSize": 23,
+          "color": "#bce3ca",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "One experiment this week",
+      "background": "#f5eedf",
+      "elements": [
+        {
+          "type": "image",
+          "x": 1130,
+          "y": 0,
+          "w": 790,
+          "h": 1080,
+          "image": {
+            "src": "photos/dawn-ridge.jpg",
+            "alt": "Cropped detail of illustrated mountain panorama",
+            "fit": "cover"
+          }
+        },
+        {
+          "type": "shape",
+          "x": 0,
+          "y": 0,
+          "w": 1130,
+          "h": 1080,
+          "shape": "rect",
+          "fill": "#f5eedf"
+        },
+        {
+          "type": "shape",
+          "x": 1030,
+          "y": 105,
+          "w": 200,
+          "h": 200,
+          "shape": "ellipse",
+          "fill": "#f45c32"
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 82,
+          "w": 900,
+          "h": 45,
+          "text": "03  /  DO SOMETHING DIFFERENT",
+          "fontSize": 23,
+          "color": "#f45c32",
+          "font": "meta",
+          "tracking": 2
+        },
+        {
+          "type": "text",
+          "x": 102,
+          "y": 182,
+          "w": 955,
+          "h": 300,
+          "text": "One hour.\nOne new route.",
+          "fontSize": 126,
+          "color": "#172c2c",
+          "font": "display",
+          "leading": 0.98,
+          "tracking": -3
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 510,
+          "w": 800,
+          "h": 215,
+          "text": "Choose an environment unfamiliar enough to make you notice. Bring a notebook, not a brief.",
+          "fontSize": 44,
+          "color": "#172c2c",
+          "leading": 1.25
+        },
+        {
+          "type": "shape",
+          "x": 110,
+          "y": 780,
+          "w": 130,
+          "h": 8,
+          "shape": "rect",
+          "fill": "#f45c32"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 825,
+          "w": 805,
+          "h": 160,
+          "text": "Return with three observations and one question worth exploring.",
+          "fontSize": 37,
+          "color": "#172c2c",
+          "weight": 600
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 1006,
+          "w": 1200,
+          "h": 40,
+          "text": "FIELD NOTES   /   04",
+          "fontSize": 23,
+          "color": "#172c2c",
+          "font": "meta",
+          "tracking": 1
+        }
+      ]
+    },
+    {
+      "layout": "canvas",
+      "title": "Make room for the unexpected",
+      "background": "#f45c32",
+      "elements": [
+        {
+          "type": "shape",
+          "x": 114,
+          "y": 105,
+          "w": 1692,
+          "h": 870,
+          "shape": "rect",
+          "fill": "#fff5df",
+          "radius": 12
+        },
+        {
+          "type": "shape",
+          "x": 132,
+          "y": 125,
+          "w": 1656,
+          "h": 830,
+          "shape": "rect",
+          "fill": "#fff5df",
+          "stroke": "#172c2c",
+          "strokeWidth": 3,
+          "radius": 10
+        },
+        {
+          "type": "shape",
+          "x": 820,
+          "y": 210,
+          "w": 280,
+          "h": 280,
+          "shape": "ring",
+          "fill": "#172c2c",
+          "stroke": "#172c2c",
+          "strokeWidth": 9
+        },
+        {
+          "type": "shape",
+          "x": 907,
+          "y": 297,
+          "w": 106,
+          "h": 106,
+          "shape": "ellipse",
+          "fill": "#f45c32"
+        },
+        {
+          "type": "text",
+          "x": 220,
+          "y": 515,
+          "w": 1480,
+          "h": 140,
+          "text": "The next idea",
+          "fontSize": 105,
+          "color": "#172c2c",
+          "font": "display",
+          "align": "center",
+          "tracking": -2
+        },
+        {
+          "type": "text",
+          "x": 220,
+          "y": 658,
+          "w": 1480,
+          "h": 160,
+          "text": "needs room to arrive.",
+          "fontSize": 105,
+          "color": "#172c2c",
+          "font": "display",
+          "align": "center",
+          "tracking": -2
+        },
+        {
+          "type": "text",
+          "x": 250,
+          "y": 867,
+          "w": 1420,
+          "h": 55,
+          "text": "FIELD NOTES  /  END OF TRANSMISSION",
+          "fontSize": 26,
+          "color": "#172c2c",
+          "font": "meta",
+          "align": "center",
+          "tracking": 3
+        }
+      ],
+      "notes": "Close on the thought. Do not add a summary list."
+    }
+  ]
+}

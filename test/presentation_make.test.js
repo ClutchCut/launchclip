@@ -313,3 +313,85 @@ test("creative sample renders contact sheet and refuses block overflow",{skip:me
   const file=path.join(cwd,"overflow.json");await writeFile(file,JSON.stringify(overflow));
   await assert.rejects(runPresentation("Overflow",{cwd,slidePlan:file,out:"bad"}),/slides 1 overflow/);
 });
+
+test("freeform canvas supports safely layered art direction and multiple asset slots", async()=>{
+  const {presentationImageSlots}=await import("../src/make/presentation_canvas.js");
+  const fixture=JSON.parse(await readFile("examples/presentations/canvas-product.json","utf8"));
+  const html=renderPresentationHtml(fixture);
+  assert.match(html,/canvas-surface/);
+  assert.match(html,/layer-shape/);
+  assert.match(html,/data-edit-image="elements\.[0-9]+\.image"/);
+  const slots=presentationImageSlots(fixture);
+  assert.equal(slots.length,3);
+  assert.notEqual(slots.at(-1).key,slots.at(-2).key);
+  const invalid=structuredClone(fixture);
+  invalid.slides[0].background="url(https://example.com)";
+  assert.throws(()=>validatePresentation(invalid),/structured gradient/);
+  invalid.slides[0].background="#000000";
+  invalid.slides[0].elements[0].w=1921;
+  assert.throws(()=>validatePresentation(invalid),/must be 1/);
+  invalid.slides[0].elements[0].w=10;
+  invalid.slides[0].elements[0].html="<script>";
+  assert.throws(()=>validatePresentation(invalid),/does not support html/);
+});
+
+test("freeform editor independently edits two images, layer size and geometry and re-renders both assets",{skip:mediaSkip()},async t=>{
+  const {recorderAvailability}=await import("../src/demo/record.js");
+  const {chromium,executablePath,reasons}=await recorderAvailability();
+  if(!chromium||!executablePath)return t.skip(reasons.join("; "));
+  const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-canvas-edit-"));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const {runPresentation}=await import("../src/make/presentation.js");
+  const {pathToFileURL}=await import("node:url");
+  const assets=path.resolve("examples/story/cinematic-16x9/assets");
+  const plan={title:"Freeform",slides:[{layout:"canvas",title:"Two photos",background:"#ffffff",elements:[
+    {type:"shape",x:0,y:0,w:1920,h:1080,shape:"rect",fill:"#eeeeee"},
+    {type:"text",x:100,y:150,w:1600,h:130,fontSize:90,text:"Original title",color:"#111111"},
+    {type:"image",x:100,y:350,w:800,h:530,image:{src:"photos/dawn-ridge.jpg",alt:"Mountain",fit:"cover"}},
+    {type:"image",x:1000,y:350,w:820,h:530,image:{src:"media/dashboard.png",alt:"Dashboard",fit:"contain"}}
+  ]}]};
+  await writeFile(path.join(cwd,"plan.json"),JSON.stringify(plan));
+  const report=await runPresentation("Freeform",{cwd,assets,slidePlan:"plan.json",planOnly:true});
+  assert.equal(report.presentation.images,2);
+  const browser=await chromium.launch({executablePath,headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720},acceptDownloads:true});
+    const errors=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(pathToFileURL(path.join(report.project,"presentation.html")).href);
+    await page.locator("#start-edit").click();
+    const title=page.locator('[data-field="elements.1.text"]');
+    await title.click();await title.fill("A new title");
+    await page.locator("#layer-fontSize").fill("76");await page.locator("#layer-fontSize").blur();
+    await page.locator("#layer-y").fill("170");await page.locator("#layer-y").blur();
+    const figures=page.locator("[data-edit-image]");
+    await figures.nth(1).click();await page.locator("#image-fit").selectOption("cover");
+    await page.locator("#image-alt").fill("Replaced screenshot");await page.locator("#image-alt").blur();
+    const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDbcAAAAASUVORK5CYII=","base64");
+    await page.locator("#replace-image").setInputFiles({name:"new.png",mimeType:"image/png",buffer:pixel});
+    await page.waitForFunction(()=>document.querySelectorAll("[data-edit-image] img")[1].alt==="Replaced screenshot"&&document.querySelectorAll("[data-edit-image] img")[1].src.startsWith("data:image/png"));
+    const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#download-plan").click()]);
+    const edited=path.join(cwd,"edited.json");await download.saveAs(edited);
+    const e=JSON.parse(await readFile(edited,"utf8")).slides[0].elements;
+    assert.equal(e[1].text,"A new title");assert.equal(e[1].fontSize,76);assert.equal(e[1].y,170);
+    assert.match(e[2].image.data,/^data:image\/jpeg;base64,/);assert.equal(e[2].image.alt,"Mountain");
+    assert.match(e[3].image.data,/^data:image\/png;base64,/);assert.equal(e[3].image.alt,"Replaced screenshot");assert.equal(e[3].image.fit,"cover");
+    assert.deepEqual(errors,[]);
+    const exported=await runPresentation("Edited",{cwd,slidePlan:edited,out:"reexport"});
+    assert.equal(exported.presentation.images,2);assert.equal(exported.presentation.checked,true);
+  } finally {await browser.close();}
+});
+
+test("two distinct art-directed canvases render and overlapping visible text refuses export",{skip:mediaSkip()},async t=>{
+  const {recorderAvailability}=await import("../src/demo/record.js");const a=await recorderAvailability();
+  if(!a.chromium||!a.executablePath)return t.skip(a.reasons.join("; "));
+  const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-canvas-render-"));t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const {runPresentation}=await import("../src/make/presentation.js");
+  for(const sample of ["canvas-editorial","canvas-product"]){
+    const report=await runPresentation(sample,{cwd,slidePlan:path.resolve("examples/presentations",sample+".json"),assets:path.resolve("examples/story/cinematic-16x9/assets"),out:sample});
+    assert.equal(report.presentation.files.stills.length,5);
+    assert.equal(report.presentation.checked,true);
+  }
+  const plan={title:"Overlap",slides:[{layout:"canvas",title:"Overlap",elements:[{type:"text",text:"One",x:50,y:50,w:500,h:200,fontSize:80},{type:"text",text:"Two",x:60,y:60,w:500,h:200,fontSize:80}]}]};
+  await writeFile(path.join(cwd,"bad.json"),JSON.stringify(plan));
+  await assert.rejects(runPresentation("Overlap",{cwd,slidePlan:"bad.json",out:"bad"}),/slides 1 overflow/);
+});

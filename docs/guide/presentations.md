@@ -162,3 +162,55 @@ Use Notes (N) for speaker notes on the same display, Reveal mode (P) for
 authored block reveals, and Fullscreen for playback. Normal exports always
 show all blocks and omit notes or editing controls. Use the narrative plan
 and contact sheet to guide revisions, not just the pass/fail geometry gate.
+
+## Freeform canvas for art-directed decks
+
+Use `layout: "canvas"` when the brief is creative, visual, editorial,
+cinematic, branded or needs a composition a template cannot express. A
+canvas is a 1920×1080 editable, layered slide without forced headers or
+footers. `title` is metadata; include the actual visible titles, required
+facts, citations and labels as text layers. Do not combine this layout
+with the older slide body/image/source fields.
+
+- `background`: six-digit hex or gradient object `{from,to,angle}`.
+- `elements`: 1–36 ordered back-to-front, each with type, x, y, w, h
+  (pixel coordinates constrained to the canvas); opacity 0–1 and reveal
+  1–6 optional.
+- Text: `text,fontSize` (22–220), optional `font` display/body/meta,
+  `color` hex, `weight` 400/500/600/700/800, `align` left/center/right,
+  `valign` top/center/bottom, `leading` 0.8–1.7 and `tracking` −8–12.
+- Shape: `shape` rect/ellipse/triangle/diamond/ring, `fill` (hex or
+  gradient), optional stroke, strokeWidth (0–20), radius (0–250).
+  Layer shapes intentionally with photos and type, e.g. a contrast tint.
+- Image: `image` with src relative to asset folder or explicitly budgeted
+  prompt, alt, fit contain/cover; optional radius. Multiple images and
+  independent crops are supported. Source JSON remains portable.
+- Chart: `bars` (2–8 label/nonnegative value pairs), optional unit,
+  color, ink, fontSize 22–56. Table: `headers` (2–6 strings), `rows`
+  (1–10 matching rows), optional color/ink/fontSize. All values, labels and
+  cells remain editable in the source; charts have a zero baseline.
+- Browser editor: select a canvas text/image/data layer to adjust
+  position and size, or Alt-drag to move it; text size is editable for
+  text layers. Click inside text to edit copy; click a specific image to
+  replace it independently or adjust fit/alt. Save checked HTML or a
+  portable source JSON. Shapes and numeric chart data are authored in
+  the source plan. Layers outside the canvas, overflowing content or
+  overlapping text regions fail checked export.
+
+The examples use existing repository artwork/mock fixtures; run them
+from a repository checkout (not bundled asset paths in a global install):
+
+```bash
+launchclip make "Field notes" --format presentation --slide-plan examples/presentations/canvas-editorial.json --assets examples/story/cinematic-16x9/assets --out field-notes
+launchclip make "Signal" --format presentation --slide-plan examples/presentations/canvas-product.json --assets examples/story/cinematic-16x9/assets --out signal
+```
+
+These illustrate distinct art directions, not templates to repeat:
+poster/magazine with full-bleed illustration and geometric visual motif,
+and a high-contrast product concept with native diagram, chart and screen
+collage. User data and images must replace the illustrative examples.
+Design a new visual system around each brief. For an agent in chat,
+preserve untouched slides and assets when the user asks for a targeted
+change; edit only the relevant source elements and re-render. Review
+the contact sheet and inspect the full-size rendered slides for contrast,
+font hierarchy, crop, intentional whitespace and every required claim.
