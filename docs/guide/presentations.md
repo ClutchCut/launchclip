@@ -144,14 +144,13 @@ checks are not a subjective design or factual review.
 
 Open the self-contained `presentation.html` in a modern browser. No
 server, network connection or editor installation is required. Select
-**Edit deck** (E), then click text to change it. For an existing image, click
+**Edit deck** (E) to open the workspace with slide thumbnails, fit/zoom controls, a large slide canvas and contextual inspector. Select a thumbnail or use Previous/Next; click text to change it. For an existing image, click
 the picture to replace with a local PNG, JPEG or WebP (12 MB max), choose
-contain or crop, and edit its alternative text. Use Previous/Next in edit
-mode. Numeric chart values, layout coordinates and adding/removing blocks
+contain or crop, and edit its alternative text. Choose Present to leave the editor and view the clean deck. Numeric chart values, layout coordinates and adding/removing blocks
 remain source-plan changes, so the chart and its data cannot diverge.
 
-**Save edited HTML** downloads the updated, offline deck for immediate
-playback. **Save source JSON** downloads the editable plan with the current
+**Save HTML** downloads the updated, offline deck for immediate
+playback. **Save source JSON** in the inspector downloads the editable plan with the current
 raster images embedded (80 MB aggregate limit), so it can be re-rendered:
 ```bash
 launchclip make "A city for walking" --format presentation --slide-plan PRESENTATION-edited.json --out city-deck-v2
@@ -190,7 +189,7 @@ with the older slide body/image/source fields.
   (1–10 matching rows), optional color/ink/fontSize. All values, labels and
   cells remain editable in the source; charts have a zero baseline.
 - Browser editor: select a canvas text/image/data layer to adjust
-  position and size, or Alt-drag to move it; text size is editable for
+  position and size using the inspector or visible drag/resize handles (Alt-drag remains available); text size is editable for
   text layers. Click inside text to edit copy; click a specific image to
   replace it independently or adjust fit/alt. Save checked HTML or a
   portable source JSON. Shapes and numeric chart data are authored in

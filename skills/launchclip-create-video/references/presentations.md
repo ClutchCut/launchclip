@@ -71,10 +71,12 @@ work at human-controlled pace and from the back of a meeting room.
    Keep dense information legible; use compact density or split, never
    silently truncate.
 7. Give the user the editable HTML and source, not only a PDF. Open
-   `presentation.html` and select **Edit deck** (or E): click outlined text
-   to edit, select an existing picture to replace it with a local raster
-   or choose contain/crop and edit alt text. Canvas layers also support
-   geometry, Alt-drag movement and text-size adjustment. Save edited HTML for immediate
+   `presentation.html` and select **Edit deck** (or E) to enter the local
+   workspace. Use real slide thumbnails and zoom controls, click visible
+   text or images and use the contextual inspector. Replace an image,
+   crop/contain, or edit alt text; canvas text/image layers also support
+   drag/resize handles, geometry fields, and text-size adjustment. Save HTML
+   for offline presentation or Save source JSON for a checked re-render. Save edited HTML for immediate
    offline playback, or save portable source JSON for a checked re-render
    of PDF/PNG/video. Files are downloaded, not overwritten; existing exports
    remain unchanged until re-rendered. Chart numbers and layout coordinates

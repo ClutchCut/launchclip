@@ -266,7 +266,7 @@ test("browser edits text and pictures in place, saving portable plan and offline
     await page.locator("#start-edit").click();
     await page.locator("[data-field=title]").first().fill("Edited title");
     await page.locator("figure.picture").first().click();
-    await page.locator("#image-fit").selectOption("cover");
+    await page.locator("#fit-cover").click();
     await page.locator("#image-alt").fill("Edited mountain");
     await page.locator("#image-alt").blur();
     const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDbcAAAAASUVORK5CYII=","base64");
@@ -364,7 +364,7 @@ test("freeform editor independently edits two images, layer size and geometry an
     await page.locator("#layer-fontSize").fill("76");await page.locator("#layer-fontSize").blur();
     await page.locator("#layer-y").fill("170");await page.locator("#layer-y").blur();
     const figures=page.locator("[data-edit-image]");
-    await figures.nth(1).click();await page.locator("#image-fit").selectOption("cover");
+    await figures.nth(1).click();await page.locator("#fit-cover").click();
     await page.locator("#image-alt").fill("Replaced screenshot");await page.locator("#image-alt").blur();
     const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDbcAAAAASUVORK5CYII=","base64");
     await page.locator("#replace-image").setInputFiles({name:"new.png",mimeType:"image/png",buffer:pixel});
@@ -375,6 +375,8 @@ test("freeform editor independently edits two images, layer size and geometry an
     assert.equal(e[1].text,"A new title");assert.equal(e[1].fontSize,76);assert.equal(e[1].y,170);
     assert.match(e[2].image.data,/^data:image\/jpeg;base64,/);assert.equal(e[2].image.alt,"Mountain");
     assert.match(e[3].image.data,/^data:image\/png;base64,/);assert.equal(e[3].image.alt,"Replaced screenshot");assert.equal(e[3].image.fit,"cover");
+    assert.equal(await page.locator("#editor-slide-count").innerText(),"1 of 1");
+    assert.equal(await page.locator("#inspector-title").innerText(),"Image");
     assert.deepEqual(errors,[]);
     const exported=await runPresentation("Edited",{cwd,slidePlan:edited,out:"reexport"});
     assert.equal(exported.presentation.images,2);assert.equal(exported.presentation.checked,true);
@@ -394,4 +396,58 @@ test("two distinct art-directed canvases render and overlapping visible text ref
   const plan={title:"Overlap",slides:[{layout:"canvas",title:"Overlap",elements:[{type:"text",text:"One",x:50,y:50,w:500,h:200,fontSize:80},{type:"text",text:"Two",x:60,y:60,w:500,h:200,fontSize:80}]}]};
   await writeFile(path.join(cwd,"bad.json"),JSON.stringify(plan));
   await assert.rejects(runPresentation("Overlap",{cwd,slidePlan:"bad.json",out:"bad"}),/slides 1 overflow/);
+});
+
+test("editor workspace navigates real thumbnails, resizes a layer and preserves clean playback",{skip:mediaSkip()},async t=>{
+  const {recorderAvailability}=await import("../src/demo/record.js");
+  const {chromium,executablePath,reasons}=await recorderAvailability();
+  if(!chromium||!executablePath)return t.skip(reasons.join("; "));
+  const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-workspace-"));t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const {runPresentation}=await import("../src/make/presentation.js");
+  const {pathToFileURL}=await import("node:url");
+  const fixture={title:"Workspace",slides:[
+    {layout:"canvas",title:"Cover",elements:[{type:"text",x:100,y:100,w:900,h:200,fontSize:80,text:"Cover"}]},
+    {layout:"canvas",title:"Detail",elements:[{type:"text",x:100,y:100,w:900,h:200,fontSize:80,text:"Detail"}]}]};
+  await writeFile(path.join(cwd,"plan.json"),JSON.stringify(fixture));const report=await runPresentation("Workspace",{cwd,slidePlan:"plan.json",planOnly:true});
+  const browser=await chromium.launch({executablePath,headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1568,height:1003},acceptDownloads:true});
+    const errors=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(pathToFileURL(path.join(report.project,"presentation.html")).href);
+    await page.locator("#start-edit").click();
+    assert.equal(await page.locator(".slide-thumb").count(),2);
+    assert.equal(await page.locator("#prev-edit").isDisabled(),true);
+    await page.getByRole("button",{name:"Slide 2: Detail"}).click();
+    assert.equal(await page.locator("#editor-slide-count").innerText(),"2 of 2");
+    assert.equal(await page.locator("#next-edit").isDisabled(),true);
+    const layer=page.locator("#deck-pages .editor-active .layer-text");
+    await layer.click();
+    assert.equal(await page.locator("#inspector-title").innerText(),"Text");
+    const handle=await layer.locator(".handle-se").boundingBox();
+    await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);
+    await page.mouse.down();await page.mouse.move(handle.x+handle.width/2+20,handle.y+handle.height/2+14,{steps:4});await page.mouse.up();
+    const w=Number(await page.locator("#layer-w").inputValue());assert.ok(w>900,w);
+    const m=await layer.locator(".move-handle").boundingBox();
+    await page.mouse.move(m.x+m.width/2,m.y+m.height/2);await page.mouse.down();await page.mouse.move(m.x+m.width/2+14,m.y+m.height/2+10,{steps:4});await page.mouse.up();
+    const x=Number(await page.locator("#layer-x").inputValue());assert.ok(x>100,x);
+    const widthBefore=await page.locator("#deck-pages .editor-active .slide").evaluate(el=>el.getBoundingClientRect().width);
+    await page.locator("#zoom-in").click();
+    const widthAfter=await page.locator("#deck-pages .editor-active .slide").evaluate(el=>el.getBoundingClientRect().width);
+    assert.ok(widthAfter>widthBefore);await page.locator("#zoom-reset").click();
+    await page.locator("#prev-edit").click();
+    assert.equal(await page.locator("#inspector-title").innerText(),"Properties");
+    const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#download-html").click()]);
+    const edited=path.join(cwd,"edited.html");await download.saveAs(edited);
+    await page.goto(pathToFileURL(edited).href);
+    assert.equal(await page.locator(".slide").count(),2);
+    assert.equal(await page.locator(".selection-overlay").count(),0);
+    assert.equal(await page.locator(".editor-shell").isVisible(),false);
+    await page.locator("#start-edit").click();
+    await page.getByRole("button",{name:"Slide 2: Detail"}).click();
+    assert.equal(await page.locator("#deck-pages .editor-active .layer-text").evaluate(el=>parseFloat(el.style.width)),w);
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator(".editor-header").isVisible(),true);
+    assert.ok(await page.locator("#deck-pages").evaluate(el=>el.clientWidth<=390));
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
 });
