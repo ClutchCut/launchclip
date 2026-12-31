@@ -148,6 +148,8 @@ export const MAKE_FLAGS = Object.freeze([
   ["visual-similarity-limit", { setting: true }],
   // The app's shot source (src/asset_provider_cmd.js): a property of the host, not a recipe.
   ["asset-provider-cmd", {}],
+  ["asset-provider", {}],
+  ["bloodshot-manifest", {}],
   // Generated footage (src/generate/generator.js, docs/guide/generated-footage.md): opt-in, paid, quoted first.
   ["generate", {}],
   ["generate-image", {}],
@@ -212,6 +214,7 @@ export function makeOptionsFromFlags(flags = {}) {
     voiceId: flags["voice-id"],
     assetProviderCmd: flags["asset-provider-cmd"],
     assetProvider: flags["asset-provider"],
+    bloodshotManifest: flags["bloodshot-manifest"],
     comfyUrl: flags["comfy-url"],
     comfyAllowRemote: flags["comfy-allow-remote"],
     comfyPlate: flags["comfy-plate"],
@@ -307,6 +310,14 @@ export function validateMakeOptions(options = {}) {
   compChoice(options.comp);
   // makeSpeed is the caller's to read; this only refuses a bad one.
   const speed = makeSpeed(options.speed);
+  if (options.assetProvider != null && !["comfy", "bloodshot"].includes(options.assetProvider)) throw new Error("--asset-provider must be comfy or bloodshot; use --asset-provider-cmd for your own command");
+  if (options.assetProvider === "bloodshot") {
+    if (typeof options.bloodshotManifest !== "string" || !options.bloodshotManifest.trim()) throw new Error("--asset-provider bloodshot requires --bloodshot-manifest <approved local manifest.json>");
+    if (options.assetProviderCmd) throw new Error("choose Bloodshot or --asset-provider-cmd, not both");
+    if (String(options.cardBackdrops ?? "off").toLowerCase() === "footage") throw new Error("Bloodshot uses approved named scenes, not automatic card backdrops; pass --card-backdrops off");
+    if (speed === "draft") throw new Error("Bloodshot needs the standard planner; render a preview with launchclip bloodshot render, then pass its file as an asset");
+    if (makeGenerateSpecs(options)) throw new Error("Bloodshot and --generate cannot be combined in this preview; explicitly hand an approved native still to a supported image/video generation tool instead");
+  } else if (options.bloodshotManifest != null) throw new Error("--bloodshot-manifest requires --asset-provider bloodshot");
   if (options.refine != null && typeof options.refine !== "boolean") throw new Error(`--refine takes no value; got ${options.refine}`);
   if (options.refine && speed === "draft") throw new Error("--refine continues a draft at full quality; pass --speed draft or --refine, not both");
   if (options.draftModel != null && (options.draftModel === true || !/^[a-z][a-z0-9-]*:\S+$/i.test(String(options.draftModel).trim()))) throw new Error(`--draft-model must be provider:model (for example openai:gpt-5.6-luna@low); got ${options.draftModel}`);

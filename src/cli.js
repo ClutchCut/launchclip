@@ -22,7 +22,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "reference", "format", "cast", "bible", "handin", "layout", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "frame-faults", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "screen-camera", "make", "revise-presentation", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion", "presenter"]);
+const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "reference", "format", "cast", "bible", "handin", "layout", "generate", "bloodshot", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "frame-faults", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "screen-camera", "make", "revise-presentation", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion", "presenter"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -64,6 +64,8 @@ export async function runCli(argv, io = {}) {
   // launchclip generate brief <project> [flags]
   const generateProject = command === "generate" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const generateInvocation = command === "generate" ? { action: firstArg, project: generateProject, flagArgs: generateProject ? rest.slice(1) : rest } : null;
+  const bloodshotManifest = command === "bloodshot" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
+  const bloodshotInvocation = command === "bloodshot" ? { action: firstArg, manifest: bloodshotManifest, flagArgs: bloodshotManifest ? rest.slice(1) : rest } : null;
   // launchclip carousel make "<brief>" | render|check|export <project> [flags]
   const carouselTarget = command === "carousel" && rest[0] && !rest[0].startsWith("--") ? rest[0] : null;
   const carouselInvocation = command === "carousel" ? { action: firstArg, target: carouselTarget, flagArgs: carouselTarget ? rest.slice(1) : rest } : null;
@@ -127,7 +129,7 @@ export async function runCli(argv, io = {}) {
   const researchCaptureInvocation = command === "research" && firstArg === "capture" ? { target: researchCaptureTarget ?? "research", flagArgs: researchCaptureTarget ? rest.slice(1) : rest } : null;
   // launchclip reel <project> | reel check <video>: the positional after "check" is the video.
   const reelFlagArgs = command === "reel" ? (firstArg === "check" ? rest.slice(1) : rest) : null;
-  const flags = parseFlags((positionals ? commandArgs.slice(positionals.length) : null) ?? reelFlagArgs ?? researchCaptureInvocation?.flagArgs ?? researchAttachInvocation?.flagArgs ?? evidenceInvocation?.flagArgs ?? libraryInvocation?.flagArgs ?? styleInvocation?.flagArgs ?? skillsInvocation?.flagArgs ?? castInvocation?.flagArgs ?? bibleInvocation?.flagArgs ?? handinInvocation?.flagArgs ?? layoutInvocation?.flagArgs ?? generateInvocation?.flagArgs ?? carouselInvocation?.flagArgs ?? approvalInvocation?.flagArgs ?? presenterInvocation?.flagArgs ?? collectionInvocation?.flagArgs ?? storyInvocation?.flagArgs ?? profileInvocation?.flagArgs ?? referenceInvocation?.flagArgs ?? formatInvocation?.flagArgs ?? skeletonsInvocation?.flagArgs ?? sfxInvocation?.flagArgs ?? soundInvocation?.flagArgs ?? voiceInvocation?.flagArgs ?? moduleInvocation?.flagArgs ?? subjectInvocation?.flagArgs ?? scriptCheckInvocation?.flagArgs ?? scoreInvocation?.flagArgs ?? reviewMotionInvocation?.flagArgs ?? historyInvocation?.flagArgs ?? fxInvocation?.flagArgs ?? demoInvocation?.flagArgs ?? (command === "doctor" ? rest.filter((arg) => arg !== "--agent") : rest));
+  const flags = parseFlags((positionals ? commandArgs.slice(positionals.length) : null) ?? reelFlagArgs ?? researchCaptureInvocation?.flagArgs ?? researchAttachInvocation?.flagArgs ?? evidenceInvocation?.flagArgs ?? libraryInvocation?.flagArgs ?? styleInvocation?.flagArgs ?? skillsInvocation?.flagArgs ?? castInvocation?.flagArgs ?? bibleInvocation?.flagArgs ?? handinInvocation?.flagArgs ?? layoutInvocation?.flagArgs ?? generateInvocation?.flagArgs ?? bloodshotInvocation?.flagArgs ?? carouselInvocation?.flagArgs ?? approvalInvocation?.flagArgs ?? presenterInvocation?.flagArgs ?? collectionInvocation?.flagArgs ?? storyInvocation?.flagArgs ?? profileInvocation?.flagArgs ?? referenceInvocation?.flagArgs ?? formatInvocation?.flagArgs ?? skeletonsInvocation?.flagArgs ?? sfxInvocation?.flagArgs ?? soundInvocation?.flagArgs ?? voiceInvocation?.flagArgs ?? moduleInvocation?.flagArgs ?? subjectInvocation?.flagArgs ?? scriptCheckInvocation?.flagArgs ?? scoreInvocation?.flagArgs ?? reviewMotionInvocation?.flagArgs ?? historyInvocation?.flagArgs ?? fxInvocation?.flagArgs ?? demoInvocation?.flagArgs ?? (command === "doctor" ? rest.filter((arg) => arg !== "--agent") : rest));
   // Model calls in flight together each take their own connection (src/own_connection_fetch.js); a fetch the caller passed is used as it is.
   const tracker = createCostTracker({ fetch: io.fetch ? baseFetch : ownConnectionFetch(baseFetch), limitUsd: parseCostLimit(flags["max-cost-usd"] ?? process.env.LAUNCHCLIP_MAX_COST_USD) });
   const previousFetch = globalThis.fetch;
@@ -223,6 +225,11 @@ export async function runCli(argv, io = {}) {
     } else if (command === "approval") {
       const { runApprovalCommand } = await import("./approval/cli.js");
       await runApprovalCommand(approvalInvocation.action, approvalInvocation.args, flags, { stdout, stderr });
+      return;
+    } else if (command === "bloodshot") {
+      const { runBloodshotCommand } = await import("./bloodshot.js");
+      const result = await runBloodshotCommand(bloodshotInvocation.action, required(bloodshotInvocation.manifest, "approved local Bloodshot manifest path"), flags);
+      stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       return;
     } else if (command === "generate") {
       if (generateInvocation.action === "record") {
