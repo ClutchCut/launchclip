@@ -180,3 +180,44 @@ test("headless make plans with approved catalogue ID, places shot bytes, preserv
   assert.throws(()=>validateMakeOptions({...options,cardBackdrops:"footage"}),/automatic card backdrops/);
   assert.throws(()=>validateMakeOptions({...options,assetProviderCmd:"something"}),/not both/);
 });
+
+test("native alpha test double uses real PNG decode; proves clear and visible pixels and refuses opaque RGBA", {skip:spawnSync("ffmpeg",["-version"]).status!==0||spawnSync("ffprobe",["-version"]).status!==0},async(t)=>{
+  const f=await fixture(t);
+  f.doc.scenes[0].transparent=true;await f.save();
+  const config=await loadBloodshotManifest(f.file);
+  let opaqueOnly=false;
+  const run=async(file,args,options)=>{
+    if(!file.endsWith("/target/cup"))return runBloodshotProcess(file,args,options);
+    assert.ok(args.includes("--transparent"));
+    const bytes=Buffer.alloc(64*64*4);
+    for(let i=0;i<64*64;i++){ bytes[i*4]=245;bytes[i*4+1]=87;bytes[i*4+2]=30;bytes[i*4+3]=opaqueOnly?255:i<2048?0:i<2056?128:255; }
+    const raw=path.join(f.root,"rgba.raw");await writeFile(raw,bytes);
+    return runBloodshotProcess("ffmpeg",["-v","error","-f","rawvideo","-pixel_format","rgba","-video_size","64x64","-i",raw,"-frames:v","1","-threads","1","-pix_fmt","rgba",args[1]],options);
+  };
+  const still=await renderBloodshotScene(config,"cup","image",{project:f.project,run});
+  assert.equal(still.source.alpha,"verified-png");
+  assert.deepEqual(still.receipt.media.alpha,{verified:true,min:0,max:255,transparent:2048,opaque:2040,partial:8});
+  assert.equal(still.receipt.settings.transparent,true);
+  assert.equal((await readdir(path.dirname(still.file))).includes("alpha.raw"),false);
+  await assert.rejects(renderBloodshotScene(config,"cup","video",{project:f.project,run}),/PN[Gg] stills only/);
+  opaqueOnly=true;
+  await assert.rejects(renderBloodshotScene(config,"cup","image",{project:f.project,run}),/clear and visible pixels/);
+  assert.equal((await readdir(f.project)).length,1);
+});
+
+test("optional genuine native Bloodshot PNG pair is decoded by the alpha gate (no fake alpha claim)", {skip:!process.env.BLOODSHOT_ALPHA_POSITIVE||!process.env.BLOODSHOT_ALPHA_NEGATIVE},async(t)=>{
+  const f=await fixture(t);
+  Object.assign(f.doc.scenes[0],{transparent:true,width:320,height:180});
+  await f.save(); const config=await loadBloodshotManifest(f.file);
+  let input=process.env.BLOODSHOT_ALPHA_POSITIVE;
+  // Replay already-native-rendered bytes instead of pretending to run a
+  // native executable on this host; everything after capture is real.
+  const run=async(file,args,options)=>{
+    if(!file.endsWith("/target/cup"))return runBloodshotProcess(file,args,options);
+    await writeFile(args[1],await readFile(input)); return {stdout:"",stderr:""};
+  };
+  const still=await renderBloodshotScene(config,"cup","image",{project:f.project,run});
+  assert.deepEqual(still.receipt.media.alpha,{verified:true,min:0,max:255,transparent:50754,opaque:6646,partial:200});
+  input=process.env.BLOODSHOT_ALPHA_NEGATIVE;
+  await assert.rejects(renderBloodshotScene(config,"cup","image",{project:f.project,run}),/clear and visible pixels/);
+});

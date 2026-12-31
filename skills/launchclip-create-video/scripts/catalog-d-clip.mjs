@@ -83,17 +83,22 @@ function clipMedia(check, value, path, duration) {
 }
 
 function resolveClip(params, ctx) {
-  const b = createFootageBase('clip', params, ctx, {allowed: ['media', 'focus', 'move', 'zoom', 'enter', 'exit', 'callouts', 'position', 'title'], required: ['media'], minDuration: T.minDuration});
+  const b = createFootageBase('clip', params, ctx, {allowed: ['media', 'fit', 'alpha', 'focus', 'move', 'zoom', 'enter', 'exit', 'callouts', 'position', 'title'], required: ['media'], minDuration: T.minDuration});
   const {check, canvas, safe, fps, start, end, duration, u, colors, theme} = b;
   const p = b.params;
   const media = clipMedia(check, p.media, 'params.media', duration);
+  // A pre-rendered 3D camera framing should not be cropped or pushed again.
+  const fit = p.fit === undefined ? 'cover' : check.oneOf(p.fit, 'params.fit', ['cover', 'contain']);
+  const alpha = p.alpha === undefined ? false : check.bool(p.alpha, 'params.alpha');
+  if (alpha && (fit !== 'contain' || media.kind !== 'image' || !/\.png$/i.test(media.src) || (ctx.layer ?? 0) <= 0)) check.fail('params.alpha', 'alpha requires a verified transparent PNG, fit: contain, and an upper track above a background');
   // In a split section's panel (kit/core/footage-layout.mjs) the footage plays
   // in the panel, beside the presenter, not over them; the frame is the panel.
   const panel = !ctx.insert && PANEL_LAYOUTS.includes(ctx.layout?.layout) && ctx.layout.panel ? ctx.layout.panel : null;
   const win = panel ?? {x: 0, y: 0, width: canvas.width, height: canvas.height};
   const grammarId = ctx.grammar?.id ?? ctx.grammar?.base ?? 'editorial';
-  const defaultMove = media.kind === 'image' ? 'push-in' : grammarId === 'cinematic' ? 'push-in' : 'none';
+  const defaultMove = fit === 'contain' ? 'none' : media.kind === 'image' ? 'push-in' : grammarId === 'cinematic' ? 'push-in' : 'none';
   const move = p.move === undefined ? defaultMove : check.oneOf(p.move, 'params.move', CLIP_MOVES);
+  if (fit === 'contain' && move !== 'none') check.fail('params.move', 'contain preserves the authored frame; use none or choose cover for a camera move');
   const zoom = move === 'none' ? 0 : p.zoom === undefined ? (media.kind === 'image' ? 0.06 : 0.03) : check.num(p.zoom, 'params.zoom', 0.02, 0.15);
   if (move === 'none' && p.zoom !== undefined) check.fail('params.zoom', 'needs a move (push-in, pull-out or a pan)');
   // focus: the point of the source that stays in frame when it is cropped to the canvas aspect.
@@ -104,7 +109,8 @@ function resolveClip(params, ctx) {
   }
   // The move scales about the focus, kept off the very edge so a pan still has room to travel.
   const pivot = {x: Math.min(0.85, Math.max(0.15, focus.x)), y: Math.min(0.85, Math.max(0.15, focus.y))};
-  const enter = p.enter === undefined ? (SETTLE_GRAMMARS.includes(grammarId) ? 'settle' : 'cut') : check.oneOf(p.enter, 'params.enter', CLIP_ENTERS);
+  const enter = p.enter === undefined ? (fit === 'contain' ? 'cut' : SETTLE_GRAMMARS.includes(grammarId) ? 'settle' : 'cut') : check.oneOf(p.enter, 'params.enter', CLIP_ENTERS);
+  if (fit === 'contain' && enter === 'settle') check.fail('params.enter', 'contain preserves the authored frame; use cut or fade');
   const exit = p.exit === undefined ? 'cut' : check.oneOf(p.exit, 'params.exit', EXITS);
   const title = p.title === undefined ? null : check.str(p.title, 'params.title', 60);
   const position = p.position === undefined ? 'bottom' : check.oneOf(p.position, 'params.position', POSITIONS);
@@ -177,7 +183,7 @@ function resolveClip(params, ctx) {
   }
   b.events.push({id: `${b.id}-enter`, name: 'enter', time: rt(start + enterFor), role: 'enter'});
 
-  const content = {media, focus, pivot, objectPosition: `${r2(focus.x * 100)}% ${r2(focus.y * 100)}%`, move, zoom, enter, exit, title, position, callouts, samples, bleed: u(64),
+  const content = {media, fit, alpha, focus, pivot, objectPosition: `${r2(focus.x * 100)}% ${r2(focus.y * 100)}%`, move, zoom, enter, exit, title, position, callouts, samples, bleed: fit === 'contain' ? 0 : u(64),
     frame: panel ? win : null, origin: {x: r2(pivot.x * win.width), y: r2(pivot.y * win.height)}, pill: {padX, padY, radius: u(14), background: `${colors.bg}e0`},
     rise: u(18), calloutFade: T.calloutFade, fadeEase: grammarEase(ctx.grammar, 'power2.out', {props: ['opacity']}), riseEase: grammarEase(ctx.grammar, 'power3.out', {props: ['y']})};
   const model = b.finish(content, {rect: {...win}, role: 'media', minTextPx: callouts.length ? Math.min(...callouts.map(c => c.size)) : null,
@@ -202,8 +208,8 @@ export function clipView(model) {
   const c = model.content;
   const B = c.bleed;
   const f = c.frame ?? {x: 0, y: 0, width: canvas.width, height: canvas.height};
-  const style = abs(f.x - B, f.y - B, f.width + 2 * B, f.height + 2 * B, {objectFit: 'cover', objectPosition: c.objectPosition, opacity: 0,
-    transformOrigin: `${r2(c.origin.x + B)}px ${r2(c.origin.y + B)}px`, background: '#000000'});
+  const style = abs(f.x - B, f.y - B, f.width + 2 * B, f.height + 2 * B, {objectFit: c.fit ?? 'cover', objectPosition: c.objectPosition, opacity: 0,
+    transformOrigin: `${r2(c.origin.x + B)}px ${r2(c.origin.y + B)}px`, background: c.alpha ? 'transparent' : '#000000'});
   const media = c.media.kind === 'video'
     ? el('video', `${id}-media`, style, [], {src: c.media.src, muted: '', playsinline: ''})
     : el('img', `${id}-media`, style, [], {src: c.media.src, alt: c.title ?? ''});
@@ -264,6 +270,8 @@ export const clip = {
   describe: 'One full-frame shot of supplied footage (an assets/ video or still) cut to the narration: cropped to the frame about a focus point, played from a source window, a gentle Ken Burns move on stills, an entrance in the motion grammar, and 0–3 short callout pills above the caption band. The footage-led look for narrated videos; keeps captions.',
   params: {
     media: '"assets/…" video (.mp4|.webm|.mov|.m4v) or still (.jpg|.png|.webp|.svg), or {src, kind?, sourceStart? (video, s into the file, default 0), sourceEnd? (video; the scene must fit inside sourceStart–sourceEnd)}',
+    alpha: 'true only for a verified transparent local PNG on an upper track, with fit: contain; preserves its alpha over the base. No alpha video support',
+    fit: 'cover|contain (default cover; contain preserves every edge of the authored shot, without an extra zoom/settle, with black letterboxing if needed)',
     focus: '{x, y} 0–1 fractions of the source kept in frame when it is cropped to the canvas aspect (default {x: 0.5, y: 0.5}); the move centres on it',
     move: 'none|push-in|pull-out|pan-left|pan-right|pan-up|pan-down (default push-in on a still, none on a video, push-in under the cinematic grammar); linear over the whole scene',
     zoom: '0.02–0.15, how far the move scales (default 0.06 on a still, 0.03 on a video)',
