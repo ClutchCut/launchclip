@@ -14,10 +14,10 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
     try {
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       await page.goto(pathToFileURL(path.join(project, "presentation.html")).href);
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
       const overflow = await page.locator(".slide").evaluateAll(slides => slides.flatMap((slide, index) => {
         const within = slide.getBoundingClientRect();
-        const clipped = [...slide.querySelectorAll("header, main, footer, h1, h2, li, td, th, article, .bar")].some(el => {
+        const clipped = [...slide.querySelectorAll("header, main, footer, h1, h2, li, td, th, article, .bar, .picture, .slide-copy")].some(el => {
           const box = el.getBoundingClientRect();
           return box.width > 0 && (box.top < within.top - 1 || box.left < within.left - 1 || box.bottom > within.bottom + 1 || box.right > within.right + 1);
         });
@@ -25,7 +25,7 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
         const main = slide.querySelector("main");
         const footer = slide.querySelector("footer");
         const overlap = main.getBoundingClientRect().height > 0 && [...main.children].some(el => el.getBoundingClientRect().bottom > footer.getBoundingClientRect().top - 10 || el.getBoundingClientRect().top < main.getBoundingClientRect().top - 1);
-        const headerOverlap = header.getBoundingClientRect().bottom > (main.getBoundingClientRect().height > 0 ? main.getBoundingClientRect().top : footer.getBoundingClientRect().top) - 10;
+        const headerOverlap = !main.contains(header) && header.getBoundingClientRect().bottom > main.getBoundingClientRect().top - 10;
         return clipped || overlap || headerOverlap ? [index + 1] : [];
       }));
       if (overflow.length) throw new Error(`Presentation slides ${overflow.join(", ")} overflow. Split their information or select a less crowded layout, then rerun with --slide-plan PRESENTATION.json.`);
