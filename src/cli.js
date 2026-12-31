@@ -22,7 +22,7 @@ import { commandHelp, helpText, USAGE_GROUPS, wantsHelp } from "./cli_usage.js";
 import { parseSubjectInvocation } from "./subject/cli.js";
 
 const PRODUCTION_COMMANDS = new Set(["evidence", "source-preprocess", "source-media", "resolve-entities", "concept-tournament", "retention-story", "cinematic-narration", "creative-plan", "direct-frames", "production-audio", "assemble", "production-verify", "production-draft", "production-preview", "production-critique", "production-repair", "production-render", "produce"]);
-const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "reference", "format", "cast", "bible", "handin", "layout", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "frame-faults", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "screen-camera", "make", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion", "presenter"]);
+const COMMANDS = new Set(["studio", "shoot", "notes", "unattended", "doctor", "queue", "library", "skills", "style", "profile", "skeletons", "reference", "format", "cast", "bible", "handin", "layout", "generate", "carousel", "approval", "collection", "recipe", "intake", ...PRODUCTION_COMMANDS, "edit-recording", "broll-plan", "cinematic-check", "layout-check", "edit-check", "frame-faults", "layouts", "measure", "module", "subject", "story", "finish", "preview", "publish-manifest", "timings", "stills", "screen-camera", "make", "revise-presentation", "research", "history", "fx", "voice", "export", "cutdown", "reel", "sfx", "sound", "init", "demo", "plan", "captions", "render", "analyze-render", "submit-review", "review", "validate", "run", "script", "score", "align", "motion-render", "music", "direct", "preprocess-presenter", "review-motion", "presenter"]);
 
 export async function runCli(argv, io = {}) {
   const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, fetch: baseFetch = globalThis.fetch, doctor = diagnoseInstallation, productionAdapters = {}, skillOptions = {} } = io;
@@ -596,6 +596,24 @@ export async function runCli(argv, io = {}) {
           ? `research: ${result.summary.captures} capture request(s) written, none recorded yet; record them with: ${result.captures.next}\n`
           : `research: ${result.summary.captures} capture request(s) written, and this machine cannot record them. ${recorder.hint}\n`);
       }
+    } else if (command === "revise-presentation") {
+      const { revisePresentation } = await import("./make/presentation_revision.js");
+      const allowed = new Set(["slides", "insert-after", "count", "patch", "prompt", "model", "assets", "out", "plan-only", "with-video", "max-cost-usd", "json"]);
+      for (const flag of Object.keys(flags)) if (!allowed.has(flag)) throw new Error(`revise-presentation does not accept --${flag}`);
+      const report = await revisePresentation(required(firstArg, "presentation project or source JSON"), {
+        slides: flags.slides, insertAfter: flags["insert-after"], count: flags.count, patch: flags.patch, prompt: flags.prompt, model: flags.model, assets: flags.assets,
+        out: flags.out, planOnly: Boolean(flags["plan-only"]), withVideo: Boolean(flags["with-video"])
+      }, { ...productionAdapters.presentationRevision, notice: (line) => stderr.write(`${line}\n`), checkCost: () => throwIfCostLimited(tracker) });
+      throwIfCostLimited(tracker);
+      report.api_costs = tracker.summary();
+      const { readFile, writeFile } = await import("node:fs/promises");
+      await writeFile(path.join(report.project, "REVISION.json"), `${JSON.stringify(report, null, 2)}\n`);
+      const makeReceipt = path.join(report.project, "MAKE.json");
+      const makeReport = JSON.parse(await readFile(makeReceipt, "utf8"));
+      makeReport.api_costs = report.api_costs;
+      await writeFile(makeReceipt, `${JSON.stringify(makeReport, null, 2)}\n`);
+      stdout.write(flags.json ? `${JSON.stringify(report, null, 2)}\n` : `Revision: ${report.project}\nChanged slides: ${report.changed.join(", ")}\nUnchanged slides: ${report.unchanged.join(", ") || "none"}\n${report.checked ? "Geometry checked; visually review" : "Preview only (not geometry checked)"}: ${path.join(report.project, report.files.html)}\nReceipt: ${path.join(report.project, report.files.revision)}\n`);
+      return;
     } else if (command === "make") {
       const { runMake, formatMakeSummary } = await import("./make/index.js");
       const { makeOptionsFromFlags } = await import("./make/options.js");

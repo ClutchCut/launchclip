@@ -36,6 +36,7 @@ Choose one lane:
   Edit text and pictures directly in the offline HTML, then save HTML or
   portable JSON to re-render checked PDF/PNGs. Add `--with-video` only for a
   silent slideshow video. See [docs/guide/presentations.md](../../docs/guide/presentations.md).
+- **Revise an existing presentation:** use `revise-presentation <project> --slides 2,4 --patch <patch.json> --out <new-dir>` to make exact agent-authored changes without calling a model. The source project and unselected slides remain unchanged. See [targeted revisions](../../docs/guide/presentation-revisions.md).
 - **Model-directed production:** use `produce` or its resumable production
   stages. Planning and visual critique use OpenAI; frame authoring and bounded
   source-edit repairs may use OpenAI, OpenRouter, or local Ollama. This lane
