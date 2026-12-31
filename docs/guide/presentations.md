@@ -232,12 +232,36 @@ with the older slide body/image/source fields.
   color, ink, fontSize 22–56. Table: `headers` (2–6 strings), `rows`
   (1–10 matching rows), optional color/ink/fontSize. All values, labels and
   cells remain editable in the source; charts have a zero baseline.
+  For a fixed scale rather than normalizing to the largest observation,
+  use `axisMax` and optionally `target: {value, label}`. All values and
+  the target must be within 0..axisMax. A dashed target marker and labelled
+  endpoints show the true scale. Highlight individual bars with
+  `highlight: "@primary" | "@secondary" | "@accent"`. Tables can mark
+  selected rows with `emphasisRows: [2]` (one-based data rows, excluding
+  headers) and optional `emphasisColor` using those same palette roles.
+  The marker, highlights and tinted/bold table rows follow the brand,
+  while the original numeric values and cell text remain unchanged.
+  These options apply to native **canvas** charts/tables; preset and
+  composition chart scaling is unchanged.
+
+  Try the checked [service-level review example](../../examples/presentations/honest-data.json) or author native components directly:
+  ```json
+  {"type":"chart","x":100,"y":200,"w":800,"h":420,"unit":"%","axisMax":100,"target":{"value":95,"label":"Service target"},"bars":[{"label":"North","value":98},{"label":"West","value":89,"highlight":"@secondary"}]}
+  ```
+  ```json
+  {"type":"table","x":950,"y":200,"w":860,"h":420,"headers":["Site","On time"],"rows":[["North","98%"],["West","89%"]],"emphasisRows":[2],"emphasisColor":"@accent"}
+  ```
 - Browser editor: select a canvas text/image/data layer to adjust
   position and size using the inspector or visible drag/resize handles (Alt-drag remains available); text size is editable for
   text layers. Click inside text to edit copy; click a specific image to
   replace it independently or adjust fit/alt. Save checked HTML or a
   portable source JSON. Shapes and numeric chart data are authored in
-  the source plan. Layers outside the canvas, overflowing content or
+  the source plan. Select a canvas chart in the inspector to change its
+  fixed maximum, target, units, values, or individual bar emphasis.
+  Clear the target first to return to automatic scaling. Select a native
+  table to toggle emphasized rows and their palette role; actual cells
+  remain editable in place. The editor refuses out-of-domain numbers
+  and preserves data on save. Layers outside the canvas, overflowing content or
   overlapping text regions fail checked export.
 
 The examples use existing repository artwork/mock fixtures; run them

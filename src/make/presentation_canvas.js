@@ -4,18 +4,19 @@ export const CANVAS_DIRECTION = `For highly designed slides use layout:"canvas" 
 - text: text, fontSize (22–220px), optional font ("display","body","meta"), color (hex or palette role), weight (400,500,600,700,800), align ("left","center","right"), valign ("top","center","bottom"), leading (0.8–1.7), tracking (-8–12px). Use separate text layers for distinct sizes; keep meaning and details editable.
 - shape: shape ("rect","ellipse","triangle","diamond","ring"), fill (colour or gradient), optional stroke (colour), strokeWidth (0–20), radius (0–250), opacity; create intentional framing, motifs, rules, diagrams and layered depth, not gratuitous decoration.
 - image: image {src|prompt,alt,fit:"cover"|"contain"}, optional radius, opacity; multiple photos on one slide, including edge-to-edge backgrounds and detail crops. Specify distinct, thoughtful visual briefs, not filler stock. Use actual supplied paths or explicitly enabled generation; never invent filenames.
-- chart: bars (2–8 {label,value:nonnegative}), optional unit, color, ink, fontSize (22–56). Honest zero-based horizontal bars with editable labels and true values.
-- table: headers (2–6 strings), rows (1–10 equal-length string arrays), optional color, ink, fontSize (22–56).
+- chart: bars (2–8 {label,value:nonnegative}), optional unit, color, ink, fontSize (22–56); axisMax (positive fixed zero-based axis maximum; all values must fit), target {value,label} within the fixed axis, and optional per-bar highlight ("@primary","@secondary","@accent"). Use a fixed 100 axis for percentages when the full scale matters; never normalize away the target. Honest zero-based horizontal bars with editable labels and true values.
+- table: headers (2–6 strings), rows (1–10 equal-length string arrays), optional color, ink, fontSize (22–56), emphasisRows (unique 1-based data row numbers), emphasisColor ("@primary","@secondary","@accent", default "@accent"). Emphasize a meaningful exception, not every row.
 Canvas does not support legacy slide-level moment, density, eyebrow, body, source or image; use explicit canvas layers. Leave headroom for real font metrics. ${ROLE_DIRECTION}
 Layers can overlap intentionally (photo + tint + text, shape + text, diagrams), but text must never clip or accidentally obscure another text layer. Design each slide's geometry deliberately: no repetitive header/footer by default, no identical rounded card stacks, no meaningless icons, no tiny text merely to fit. Think editorial cover, magazine spread, poster, exhibition graphic, art-directed pitch, professional data/diagram, immersive keynote or playful illustration. Choose the composition that communicates the claim, not one template for the whole deck.`;
 const TYPES = {
   text: ["text","fontSize","font","color","weight","align","valign","leading","tracking"],
   shape: ["shape","fill","stroke","strokeWidth","radius"],
   image: ["image","radius"],
-  chart: ["bars","unit","color","ink","fontSize"],
-  table: ["headers","rows","color","ink","fontSize"]
+  chart: ["bars","unit","color","ink","fontSize","axisMax","target"],
+  table: ["headers","rows","color","ink","fontSize","emphasisRows","emphasisColor"]
 };
 
+const EMPHASIS_COLORS=["@primary","@secondary","@accent"];
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim().length>0;
 function fail(label,msg){throw Error(label+" "+msg);}
@@ -67,13 +68,20 @@ export function validateCanvas(slide,label,imageValidator){
         break;
       case "chart":
         if(!Array.isArray(b.bars)||b.bars.length<2||b.bars.length>8)fail(name,"needs 2–8 bars");
-        for(const item of b.bars)if(!obj(item)||Object.keys(item).some(k=>!["label","value"].includes(k))||!str(item.label)||!Number.isFinite(item.value)||item.value<0)fail(name,"invalid bar");
+        for(const item of b.bars)if(!obj(item)||Object.keys(item).some(k=>!["label","value","highlight"].includes(k))||!str(item.label)||!Number.isFinite(item.value)||item.value<0)fail(name,"invalid bar");
         if(b.unit!=null&&!str(b.unit))fail(name,"invalid unit");
+        for(const item of b.bars)if(item.highlight!=null)one(item.highlight,EMPHASIS_COLORS,name+" bar highlight");
+        if(b.axisMax!==undefined&&(!Number.isFinite(b.axisMax)||b.axisMax<=0||b.bars.some(item=>item.value>b.axisMax)))fail(name,"axisMax must be positive and at least every bar value");
+        if(b.target!==undefined){
+          if(b.axisMax===undefined||!obj(b.target)||Object.keys(b.target).some(k=>!["value","label"].includes(k))||!Number.isFinite(b.target.value)||b.target.value<0||b.target.value>b.axisMax||!str(b.target.label))fail(name,"target requires axisMax, a value within the axis and a nonempty label");
+        }
         break;
       case "table":
         textList(b.headers,2,6,name+" headers");
         if(!Array.isArray(b.rows)||b.rows.length<1||b.rows.length>10)fail(name,"invalid rows");
         for(const row of b.rows)textList(row,b.headers.length,b.headers.length,name+" row");
+        if(b.emphasisRows!==undefined&&(!Array.isArray(b.emphasisRows)||new Set(b.emphasisRows).size!==b.emphasisRows.length||b.emphasisRows.some(n=>!Number.isInteger(n)||n<1||n>b.rows.length)))fail(name,"emphasisRows must contain unique 1-based data row numbers");
+        if(b.emphasisColor!==undefined)one(b.emphasisColor,EMPHASIS_COLORS,name+" emphasisColor");
         break;
     }
     if(["chart","table"].includes(b.type)){
@@ -116,13 +124,14 @@ export function renderCanvas(slide,index,images,esc,editable){
       return start(`border-radius:${b.radius??0}px`)+`<figure class="canvas-image ${b.image.fit??"contain"}" data-edit-image="${prefix}.image">${src?`<img src="${esc(src)}" alt="${esc(b.image.alt)}">`:`<div class="image-placeholder">${esc(b.image.alt)}</div>`}</figure></div>`;
     }
     if(b.type==="chart"){
-      const max=Math.max(1,...b.bars.map(x=>x.value));
-      return start(`font-size:${b.fontSize??34}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"}`)+`<div class="canvas-chart">${b.bars.map((v,j)=>`<div class="canvas-chart-row"><span>${e(v.label,"bars."+j+".label")}</span><div class="canvas-track"><div style="width:${v.value/max*100}%"></div></div><strong>${esc(v.value)}${b.unit?" "+esc(b.unit):""}</strong></div>`).join("")}</div></div>`;
+      const max=b.axisMax??Math.max(1,...b.bars.map(x=>x.value));
+      const unit=b.unit?" "+esc(b.unit):"";
+      return start(`font-size:${b.fontSize??34}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"}`)+`<div class="canvas-chart">${b.bars.map((v,j)=>`<div class="canvas-chart-row"><span>${e(v.label,"bars."+j+".label")}</span><div class="canvas-track"><div style="width:${v.value/max*100}%${v.highlight?";background:"+colorCSS(v.highlight):""}"></div>${b.target?`<i class="canvas-target" style="left:${b.target.value/max*100}%" aria-hidden="true"></i>`:""}</div><strong>${esc(v.value)}${unit}</strong></div>`).join("")}${b.axisMax!==undefined?`<div class="canvas-chart-axis"><span${b.target?' class="canvas-target-legend"':""}>${b.target?`<i class="target-key" aria-hidden="true"></i> ${esc(b.target.label)}: ${esc(b.target.value)}${unit}`:"Scale"}</span><div class="axis-endpoints"><span>0${unit}</span><span>${esc(b.axisMax)}${unit}</span></div><span></span></div>`:""}</div></div>`;
     }
-    return start(`font-size:${b.fontSize??32}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"}`)+`<table class="canvas-table"><thead><tr>${b.headers.map((v,j)=>`<th>${e(v,"headers."+j)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row,j)=>`<tr>${row.map((v,k)=>`<td>${e(v,"rows."+j+"."+k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return start(`font-size:${b.fontSize??32}px;--chart-accent:${colorCSS(b.color)??"var(--accent)"};color:${colorCSS(b.ink)??"var(--ink)"};--table-emphasis:${colorCSS(b.emphasisColor??"@accent")}`)+`<table class="canvas-table"><thead><tr>${b.headers.map((v,j)=>`<th>${e(v,"headers."+j)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row,j)=>`<tr${b.emphasisRows?.includes(j+1)?' class="emphasized-row"':""}>${row.map((v,k)=>`<td>${e(v,"rows."+j+"."+k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }).join("");
   return `<div class="canvas-surface" style="background:${slide.background?paint(slide.background):"var(--bg)"}">${content}</div>`;
 }
 export const CANVAS_CSS=`
-.slide.canvas{display:block;padding:0;position:relative;overflow:hidden}.slide.canvas::before{display:none}.canvas-surface{position:absolute;inset:0;overflow:hidden}.canvas-layer{position:absolute;min-width:0;min-height:0}.layer-shape{pointer-events:none}.layer-text{display:flex;flex-direction:column;overflow-wrap:anywhere}.canvas-text{white-space:pre-line;max-width:100%;flex:none}.canvas-image{margin:0;width:100%;height:100%;overflow:hidden;border-radius:inherit}.canvas-image img{display:block;width:100%;height:100%;object-fit:contain}.canvas-image.cover img{object-fit:cover}.canvas-image .image-placeholder{height:100%;display:grid;place-items:center;background:#dedbd2;color:#252525;padding:24px;text-align:center;font-size:30px}.layer-chart,.layer-table{display:flex;align-items:center}.canvas-chart{width:100%;display:grid;gap:22px}.canvas-chart-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,.7fr);gap:18px;align-items:center;overflow-wrap:anywhere}.canvas-track{height:1.15em;background:color-mix(in srgb,var(--chart-accent) 12%,transparent)}.canvas-track div{height:100%;background:var(--chart-accent);border-radius:0 5px 5px 0}.canvas-chart-row strong{text-align:right}.canvas-table{font-size:inherit;color:inherit;table-layout:fixed}.canvas-table th{color:inherit;border-bottom:3px solid var(--chart-accent);background:transparent}.canvas-table td{border-bottom:1px solid var(--chart-accent);background:transparent}.canvas-table tr:nth-child(even){background:transparent}.editing .canvas-surface{overflow:visible}.editing .canvas-image:hover{outline:3px solid #ff9d00}.canvas-layer[data-reveal].reveal-pending{visibility:hidden}
+.slide.canvas{display:block;padding:0;position:relative;overflow:hidden}.slide.canvas::before{display:none}.canvas-surface{position:absolute;inset:0;overflow:hidden}.canvas-layer{position:absolute;min-width:0;min-height:0}.layer-shape{pointer-events:none}.layer-text{display:flex;flex-direction:column;overflow-wrap:anywhere}.canvas-text{white-space:pre-line;max-width:100%;flex:none}.canvas-image{margin:0;width:100%;height:100%;overflow:hidden;border-radius:inherit}.canvas-image img{display:block;width:100%;height:100%;object-fit:contain}.canvas-image.cover img{object-fit:cover}.canvas-image .image-placeholder{height:100%;display:grid;place-items:center;background:#dedbd2;color:#252525;padding:24px;text-align:center;font-size:30px}.layer-chart,.layer-table{display:flex;align-items:center}.canvas-chart{width:100%;display:grid;gap:22px}.canvas-chart-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,.7fr);gap:18px;align-items:center;overflow-wrap:anywhere}.canvas-track{position:relative;height:1.15em;background:color-mix(in srgb,var(--chart-accent) 12%,transparent)}.canvas-track div{height:100%;background:var(--chart-accent);border-radius:0 5px 5px 0}.canvas-chart-row strong{text-align:right}.canvas-target{position:absolute;top:-.18em;height:1.51em;width:3px;background:repeating-linear-gradient(to bottom,currentColor 0 6px,var(--bg) 6px 10px);transform:translateX(-1.5px);pointer-events:none}.canvas-chart-axis{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,.7fr);gap:18px;align-items:center;font-size:.78em;overflow-wrap:anywhere}.canvas-target-legend{grid-column:1/-1;grid-row:2}.axis-endpoints{grid-column:2;grid-row:1;display:flex;justify-content:space-between;gap:6px;border-top:2px solid currentColor;padding-top:.25em}.axis-endpoints span:last-child{text-align:right}.target-key{display:inline-block;height:1em;border-left:3px dashed currentColor;vertical-align:middle;margin-right:.2em}.canvas-table{font-size:inherit;color:inherit;table-layout:fixed}.canvas-table th{color:inherit;border-bottom:3px solid var(--chart-accent);background:transparent}.canvas-table td{border-bottom:1px solid var(--chart-accent);background:transparent}.canvas-table tr:nth-child(even){background:transparent}.canvas-table .emphasized-row td{background:color-mix(in srgb,var(--table-emphasis) 14%,transparent);font-weight:650}.canvas-table .emphasized-row td:first-child{box-shadow:inset 6px 0 var(--table-emphasis)}.editing .canvas-surface{overflow:visible}.editing .canvas-image:hover{outline:3px solid #ff9d00}.canvas-layer[data-reveal].reveal-pending{visibility:hidden}
 `;

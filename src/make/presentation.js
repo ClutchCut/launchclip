@@ -93,7 +93,9 @@ export function validatePresentation(plan) {
     const label = `slide ${index + 1}`;
     object(slide, label);
     text(slide.title, `${label} title`);
-    for (const field of ["eyebrow", "body", "source", "intent", "notes"]) text(slide[field], `${label} ${field}`, true);
+    for (const field of ["eyebrow", "body", "source", "intent"]) text(slide[field], `${label} ${field}`, true);
+    // Empty optional notes mean no speaker cues, not missing visible content.
+    if (slide.notes != null && typeof slide.notes !== "string") throw new Error(`${label} notes must be text`);
     if (slide.seconds != null && (!Number.isFinite(slide.seconds) || slide.seconds < 1 || slide.seconds > 120)) throw new Error(`${label} seconds must be a number from 1 to 120`);
     if (slide.density != null && !["comfortable", "compact"].includes(slide.density)) throw new Error(`${label} density must be comfortable or compact`);
     if (slide.moment != null && !["normal", "dark", "quiet"].includes(slide.moment)) throw new Error(`${label} invalid moment`);

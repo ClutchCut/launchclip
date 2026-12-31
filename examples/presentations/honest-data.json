@@ -1,0 +1,22 @@
+{
+  "title": "Service level review",
+  "designWorld": "operating-room",
+  "slides": [
+    {
+      "layout": "canvas",
+      "title": "West fell below the service target",
+      "background": "@paper",
+      "elements": [
+        {"type":"text","x":100,"y":75,"w":1550,"h":75,"text":"OPERATIONS / WEEKLY REVIEW","font":"meta","fontSize":27,"weight":600,"color":"@muted"},
+        {"type":"text","x":100,"y":145,"w":1720,"h":140,"text":"West fell below the service target","font":"display","fontSize":78,"weight":600,"color":"@on-paper"},
+        {"type":"text","x":100,"y":295,"w":1720,"h":75,"text":"The network target is 95%; West finished at 89%.","fontSize":39,"color":"@on-paper"},
+        {"type":"shape","x":100,"y":391,"w":1720,"h":3,"shape":"rect","fill":"@line"},
+        {"type":"text","x":100,"y":430,"w":850,"h":54,"text":"01 / SERVICE LEVEL BY SITE","font":"meta","fontSize":26,"weight":600,"color":"@muted"},
+        {"type":"text","x":1050,"y":430,"w":770,"h":54,"text":"02 / EXACT OBSERVATIONS","font":"meta","fontSize":26,"weight":600,"color":"@muted"},
+        {"type":"chart","x":100,"y":510,"w":850,"h":390,"fontSize":34,"unit":"%","axisMax":100,"target":{"value":95,"label":"Service target"},"color":"@primary","ink":"@on-paper","bars":[{"label":"North","value":98},{"label":"West","value":89,"highlight":"@accent"},{"label":"South","value":93}]},
+        {"type":"table","x":1050,"y":510,"w":770,"h":390,"fontSize":34,"color":"@primary","ink":"@on-paper","headers":["Site","On time"],"rows":[["North","98%"],["West","89%"],["South","93%"]],"emphasisRows":[2],"emphasisColor":"@accent"},
+        {"type":"text","x":100,"y":965,"w":1720,"h":55,"text":"Illustrative data only • values exclude returns","fontSize":28,"color":"@muted"}
+      ]
+    }
+  ]
+}

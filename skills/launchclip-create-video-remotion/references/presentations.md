@@ -56,7 +56,14 @@ work at human-controlled pace and from the back of a meeting room.
    backgrounds, titles, sources and rhythm through explicit layers. Use the simple preset layouts for familiar
    slide jobs. Prefer `layout: "canvas"` for genuinely art-directed slides:
    freeform layered 1920×1080 native text, gradients, shapes, photographs,
-   editable charts and tables. Explicitly position and scale each element,
+   editable charts and tables. Use native canvas chart `axisMax` (e.g. 100
+   for service percentages) and `target:{value,label}` when the absolute
+   scale or threshold matters. All values must be within 0..axisMax;
+   per-bar `highlight` can be `@primary`, `@secondary` or `@accent`.
+   Emphasize meaningful table exceptions with `emphasisRows:[2]`
+   (1-based data rows) and optional `emphasisColor` using the same roles.
+   Don't rely on colour alone: preserve the visible labels and exact data.
+   Explicitly position and scale each element,
    including visible titles and sources. Use full-bleed visuals, dramatic
    type, designed diagram systems, deliberate visual motifs, custom
    photo crops and bento/editorial spreads only where they strengthen
@@ -108,8 +115,10 @@ work at human-controlled pace and from the back of a meeting room.
    for offline presentation or Save source JSON for a checked re-render. Save edited HTML for immediate
    offline playback, or save portable source JSON for a checked re-render
    of PDF/PNG/video. Files are downloaded, not overwritten; existing exports
-   remain unchanged until re-rendered. Chart numbers and layout coordinates
-   are source-plan edits, not free text. Use Notes/N for visible speaker cues
+   remain unchanged until re-rendered. Chart numbers, fixed axes, target labels/values, per-bar
+   highlights and table-row emphasis are inspector edits, not free text.
+   Preserve exact true values in the source; layout coordinates are editable
+   in the inspector. Use Notes/N for visible speaker cues
    and Reveal mode/P to advance authored progressive reveals. Notes are
    visible on the same screen; don't expose them on a shared projector.
 8. Only on request, add `--with-video`. Set each slide's seconds for reading
