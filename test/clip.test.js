@@ -274,3 +274,15 @@ test('clip contain preserves the authored geometry and source window in both ren
   assert.throws(()=>resolve({fit:'contain',enter:'settle'}),/contain preserves/);
   assert.throws(()=>resolve({fit:'stretch'}),/contain/);
 });
+
+test('explicit alpha PNG clip is a transparent upper track, not an opaque or video plate', () => {
+  const photo={media:'assets/cutout.png',fit:'contain',alpha:true};
+  const model=resolve(photo,{track:1});
+  assert.equal(model.content.alpha,true);
+  assert.equal(clipView(model).media.style.background,'transparent');
+  assert.match(EMITTERS.clip(model).html,/background:transparent/);
+  assert.throws(()=>resolve(photo),/upper track/);
+  assert.throws(()=>resolve({...photo,media:'assets/cutout.mp4'},{track:1}),/verified transparent PNG/);
+  assert.throws(()=>resolve({...photo,fit:'cover'},{track:1}),/fit: contain/);
+  assert.equal(clipView(resolve({media:'assets/cutout.png',fit:'contain'})).media.style.background,'#000000');
+});

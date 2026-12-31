@@ -159,13 +159,38 @@ callout overlay. The native footage stays silent and the HTML typography
 stays independent. The headless provider preserves its checked MP4 endpoint
 on `clip` scenes so transitions cannot consume unavailable handles.
 
-Bloodshot v0.1.1 has an upstream `--transparent` export switch for ProRes 4444
-MOV and VP9 WebM, but the initial LaunchClip adapter accepts PNG stills and
-H.264 MP4 plates only. An RGBA pixel format or alpha-capable container alone
-does not prove that the scene has meaningful transparency; it needs decoded
-alpha samples and renderer verification. Do not represent opaque plates as
-cut-outs, remove black pixels as a fake alpha matte, or promise native
-transparent video compositing based on the encoder flag alone.
+### Genuine transparency, where the native renderer provides it
+
+Bloodshot v0.1.1's `--transparent` switch was verified on an original 2D
+shape (real native PNG and ProRes 4444 MOV with transparent, opaque and
+partial-alpha pixels). An original path-traced 3D geometry study, even after
+removing its floor/plinth and CinemaGrade, produced alpha 255 everywhere.
+Do **not** promise transparent 3D meshes. An alpha-capable container or
+RGBA pixel format alone is insufficient.
+
+For stills, set `"transparent": true` on the reviewed manifest scene, then
+render with `--kind image`. LaunchClip passes the pinned native transparency
+flag, decodes the alpha channel with FFmpeg, requires both clear and visible
+pixels, and records pixel counts and min/max in the checked receipt. Purely
+opaque/empty images are rejected. The PNG itself is not re-encoded.
+This opt-in mode does **not** accept video. Use the checked PNG with
+`{"module":"clip","track":1,"params":{"media":"assets/cutout.png","fit":"contain","alpha":true}}`
+and normal scene start/end fields over a base scene. Preserve the receipt;
+the storyboard's boolean is a compositing instruction, not itself proof of
+transparency. Do not use black-pixel removal as a fake matte. ProRes 4444 or
+VP9 WebM upstream transparency needs separately verified browser playback
+and conversion before adding alpha-video integration.
+
+The optional offline integration evaluators use real locally supplied assets,
+not bundled marketing footage:
+
+`node eval/bloodshot-compositing.mjs <folder of aurum.mp4,optica.mp4,orbit.mp4> <new-output-directory>`
+
+`node eval/bloodshot-alpha-composite.mjs <checked-transparent.png> <new-output-directory>`
+
+Both use normal Remotion rendering and check decoded pixels; a verified
+native plate is still needed as input. They are not a replacement for
+subject-specific visual inspection.
 
 ## Optional generative finish
 

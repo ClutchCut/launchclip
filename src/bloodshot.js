@@ -57,7 +57,7 @@ async function pinned(root, relative, digest, maxBytes, options) {
 }
 
 function validateScene(scene) {
-  keys(scene, ["id", "description", "source", "sourceSha256", "binary", "binarySha256", "inputs", "width", "height", "fps", "from", "to", "stillFrame", "shutterSamples", "spp", "parameters", "license"], "scene");
+  keys(scene, ["id", "description", "source", "sourceSha256", "binary", "binarySha256", "inputs", "width", "height", "fps", "from", "to", "stillFrame", "shutterSamples", "spp", "parameters", "license", "transparent"], "scene");
   expect(typeof scene.id === "string" && ID.test(scene.id), "scene id must be a lowercase identifier");
   expect(typeof scene.description === "string" && scene.description.trim() && scene.description.length <= 500 && !/[\r\n\x00-\x1f]/.test(scene.description), `${scene.id}: a single-line visual description is required`);
   expect(typeof scene.source === "string" && scene.source.endsWith(".blood"), `${scene.id}: source must name a .blood file`);
@@ -66,6 +66,7 @@ function validateScene(scene) {
   expect(integer(scene.fps, 12, 60) && integer(scene.from, 0, 36000) && integer(scene.to, scene.from + 1, scene.from + scene.fps * 15), `${scene.id}: fps 12–60 and a half-open clip range of at most 15 seconds are required`);
   expect(integer(scene.stillFrame, scene.from, scene.to - 1), `${scene.id}: stillFrame must be inside the approved clip range`);
   expect(scene.shutterSamples == null || integer(scene.shutterSamples, 1, 8), `${scene.id}: shutterSamples must be 1–8`);
+  expect(scene.transparent == null || typeof scene.transparent === "boolean", `${scene.id}: transparent must be a boolean (PNG only)`);
   expect(scene.spp == null || integer(scene.spp, 1, 128), `${scene.id}: spp must be 1–128`);
   const params = scene.parameters ?? {};
   expect(object(params) && Object.keys(params).length <= 16 && Object.entries(params).every(([key, value]) => PARAM.test(key) && typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e6), `${scene.id}: parameters must be bounded numeric values with simple names`);
@@ -174,7 +175,26 @@ async function inspectMedia(file, scene, kind, { run, cwd, env, signal }) {
     expect(Number.isFinite(seconds) && Math.abs(seconds - (scene.to - scene.from) / scene.fps) <= 1 / scene.fps + 0.01, "rendered clip has the wrong duration");
     if (track.nb_frames != null && track.nb_frames !== "N/A") expect(Number(track.nb_frames) === scene.to - scene.from, "rendered clip has the wrong frame count");
   }
-  return { bytes: info.size, codec: track.codec_name, width: track.width, height: track.height, ...(kind === "video" ? { fps: fpsOf(track), duration: Number(track.duration ?? data.format.duration), audio: streams.some((stream) => stream.codec_type === "audio") } : {}) };
+  let alpha;
+  if (scene.transparent) {
+    // Decode the actual alpha plane. A supported pixel format alone is not
+    // proof that a rendered scene has any transparent content.
+    expect(kind === "image" && ["rgba","rgba64be","ya8","ya16be"].includes(track.pix_fmt), "transparent still requires decoded PNG alpha");
+    const plane = path.join(cwd, "alpha.raw");
+    await run("ffmpeg", ["-v","error","-xerror","-nostdin","-protocol_whitelist","file,pipe","-f","png_pipe","-i",file,"-vf","alphaextract,format=gray","-frames:v","1","-f","rawvideo","-n",plane], { cwd, env, timeoutMs: 15000, signal });
+    const stats = await lstat(plane);
+    expect(stats.isFile() && stats.size === scene.width * scene.height && await realpath(plane) === plane,"invalid decoded alpha plane");
+    const bytes = await readFile(plane);
+    let transparent = 0, opaque = 0, partial = 0, min = 255, max = 0;
+    for (const value of bytes) {
+      if (value === 0) transparent++; else if (value === 255) opaque++; else partial++;
+      min = Math.min(min,value); max = Math.max(max,value);
+    }
+    await rm(plane);
+    expect(transparent > 0 && opaque + partial > 0, "transparent still must contain both clear and visible pixels (opaque or empty alpha is not a cut-out)");
+    alpha = { verified: true, min, max, transparent, opaque, partial };
+  }
+  return { ...(alpha ? { alpha } : {}), bytes: info.size, codec: track.codec_name, width: track.width, height: track.height, ...(kind === "video" ? { fps: fpsOf(track), duration: Number(track.duration ?? data.format.duration), audio: streams.some((stream) => stream.codec_type === "audio") } : {}) };
 }
 
 async function uniqueOutput(project, subdir) {
@@ -195,12 +215,13 @@ async function uniqueOutput(project, subdir) {
 export async function renderBloodshotScene(config, id, kind, { project, subdir = [], env = process.env, run = runBloodshotProcess, signal } = {}) {
   const scene = config.scenes.find((item) => item.id === id);
   expect(scene && ["image", "video"].includes(kind), "select an approved scene and image or video");
+  expect(!scene.transparent || kind === "image", "transparent Bloodshot scenes support verified PNG stills only; alpha video is not supported");
   const binary = await checkScene(config.root, scene);
   const out = await uniqueOutput(project, subdir);
   const file = path.join(out, kind === "image" ? "still.png" : "clip.mp4");
   const settings = ["--size", `${scene.width}x${scene.height}`, "--fps", String(scene.fps), "--scale", "1", "--shutter-samples", String(scene.shutterSamples),
     ...Object.entries(scene.parameters).sort(([a], [b]) => a.localeCompare(b)).flatMap(([key, value]) => ["--set", `${key}=${value}`])];
-  const argv = kind === "image" ? ["--still", file, "--at", `f${scene.stillFrame}`, ...settings]
+  const argv = kind === "image" ? ["--still", file, "--at", `f${scene.stillFrame}`, ...(scene.transparent ? ["--transparent"] : []), ...settings]
     : ["-o", file, "--preset", "master", "--from", `f${scene.from}`, "--to", `f${scene.to}`, ...settings];
   const processEnv = { ...cleanEnv(env), BLOODSHOT_SPP: String(scene.spp) };
   const start = performance.now();
@@ -225,14 +246,14 @@ export async function renderBloodshotScene(config, id, kind, { project, subdir =
       declared_bloodshot_version: config.bloodshotVersion, declared_blood_version: config.bloodVersion,
       manifest_sha256: config.manifestSha256, source_sha256: scene.sourceSha256, binary_sha256: scene.binarySha256,
       file: path.basename(delivered), output_sha256: sha256(await readFile(delivered)), media,
-      settings: { width: scene.width, height: scene.height, fps: scene.fps, from: scene.from, to: scene.to, stillFrame: scene.stillFrame, spp: scene.spp, shutterSamples: scene.shutterSamples, parameters: scene.parameters, preset: kind === "video" ? "master" : null },
+      settings: { ...(scene.transparent ? { transparent: true } : {}), width: scene.width, height: scene.height, fps: scene.fps, from: scene.from, to: scene.to, stillFrame: scene.stillFrame, spp: scene.spp, shutterSamples: scene.shutterSamples, parameters: scene.parameters, preset: kind === "video" ? "master" : null },
       native_render_ms: renderMs, total_checked_ms: Math.round(performance.now() - start),
       platform: process.platform, arch: process.arch, compile_included: false, cost_usd: 0
     };
     await writeFile(receiptFile, JSON.stringify(receipt, null, 2) + "\n", { flag: "wx" });
     return {
       kind, file: delivered, description: scene.description, ...(kind === "video" ? { duration: media.duration } : {}),
-      source: { provider: "bloodshot", id, generated: true, synthetic: true, ...(scene.license ? { license: scene.license } : {}), binary_sha256: scene.binarySha256, manifest_sha256: config.manifestSha256, receipt: path.relative(await realpath(project), receiptFile), output_sha256: receipt.output_sha256 },
+      source: { provider: "bloodshot", id, generated: true, synthetic: true, ...(media.alpha?.verified ? { alpha: "verified-png" } : {}), ...(scene.license ? { license: scene.license } : {}), binary_sha256: scene.binarySha256, manifest_sha256: config.manifestSha256, receipt: path.relative(await realpath(project), receiptFile), output_sha256: receipt.output_sha256 },
       receipt
     };
   } catch (error) {
@@ -243,7 +264,7 @@ export async function renderBloodshotScene(config, id, kind, { project, subdir =
 
 export const bloodshotCatalogue = (config) => [
   "Approved synthetic Bloodshot scenes (not factual evidence):",
-  ...config.scenes.map((scene) => `- bloodshot:${scene.id}: ${scene.description} (${scene.width}x${scene.height}, ${(scene.to - scene.from) / scene.fps}s)`),
+  ...config.scenes.map((scene) => `- bloodshot:${scene.id}: ${scene.description} (${scene.width}x${scene.height}, ${scene.transparent ? "transparent PNG still only; request image in an upper-track clip with fit: contain and alpha: true" : `${(scene.to - scene.from) / scene.fps}s`})`),
   "When an approved authored shot fits, request its exact bloodshot:id as the entire shows value; do not invent ids. Use clip with fit: contain to preserve the authored camera, or cover for deliberate reframing; layer typography and UI on higher HTML tracks. Keep source handles for transitions. The manifest alone controls code, camera parameters, and frame ranges. If none fits, design the scene without Bloodshot."
 ].join("\n");
 
@@ -258,6 +279,7 @@ export function createBloodshotAssetProvider(config, { project, env, notice = ()
       const scene = config.scenes.find((item) => item.id === id);
       if (!scene || (request?.role === "background")) return null; // never invent a path or asset
       const kind = request.type === "video" ? "video" : request.still || request.type === "image" ? "image" : "video";
+      if (scene.transparent && kind !== "image") return null;
       if (kind === "video" && request.duration > (scene.to - scene.from) / scene.fps + 0.001) return null;
       const key = `${id}:${kind}`;
       if (!cache.has(key)) {

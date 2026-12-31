@@ -125,7 +125,11 @@ with `fit: contain` (no extra camera zoom), `media.sourceStart` / `sourceEnd`
 in seconds relative to the rendered file, and match storyboard fps to the
 plate when frame accuracy matters. Reserve transition handles; choose cover
 only for intentional reframing. H.264 MP4 is opaque; an alpha-capable
-upstream format or RGBA still is not verified transparency. In headless standard make, `--asset-provider bloodshot
+upstream format or RGBA still is not verified transparency. Only opt-in
+manifest `transparent: true` stills with a checked, nonempty alpha receipt
+may be placed via upper-track `clip` with `fit: contain, alpha: true`.
+Native 2D alpha is verified; path-traced 3D alpha and browser alpha-video
+are not. In headless standard make, `--asset-provider bloodshot
 --bloodshot-manifest <manifest>` lets the planner request only exact approved
 `bloodshot:<id>` synthetic scenes. No automatic code generation, external
 provider calls, unofficial installs or audio. Unavailable shots use ordinary
