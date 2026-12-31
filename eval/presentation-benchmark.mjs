@@ -36,6 +36,7 @@ export function visibleText(plan){
   if(s.layout==="canvas"){
    for(const e of s.elements??[]){
     if(e.type==="text")add(e.text);
+    if(e.type==="connector")add(e.label?.text);
     if(e.type==="chart"){pairs(e.bars,"label","value");add(e.unit);}
     if(e.type==="table"){add(e.headers);add(e.rows);}
    }
