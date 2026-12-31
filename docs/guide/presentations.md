@@ -183,6 +183,37 @@ Inspect `contact-sheet.png` for narrative flow and the full-size PNGs for
 detail; the make receipt explicitly marks visual review required. Geometry
 checks are not a subjective design or factual review.
 
+Every checked export (including scoped revisions) includes
+`presentation-review.json`: a pending offline review packet with SHA-256
+identities of the editable plan, full-size slide PNGs and contact sheet.
+Review visual craft separately from fidelity to the supplied content, and
+do not equate successful export with premium design.
+
+An optional headless second opinion sends those actual images to the
+configured image-capable model, in batches of four full-size slides (the
+first batch includes the contact sheet):
+
+```bash
+launchclip make "Quarterly review" --format presentation --slide-plan slides.json --critic --critic-model openai:gpt-5.6-luna --max-cost-usd 2 --out reviewed
+```
+
+No model is called for the review unless `--critic` is explicit **and** a
+positive finite `--max-cost-usd` or `LAUNCHCLIP_MAX_COST_USD` is provided.
+It makes
+at most ten sequential structured requests; the CLI's existing estimated
+cost guard applies (a last already-started call can overshoot, and a model
+whose usage cannot be priced will not get another batch). The receipt
+records which slides were actually reviewed, separate visual and fidelity
+findings, and a concrete suggested repair for each issue. A failed or
+partial review is not a successful model review. It never changes the
+source plan or exports, never independently verifies factual claims, and
+still requires human/agent confirmation. Use the offline editor or an
+authored `revise-presentation --slides <n> --patch <patch.json>` to apply
+only the approved changes; rerender and review the new evidence. For
+visual-only fixes, restrict the authored patch to layout geometry, palette
+roles and type styling. Do not change visible text, numbers, image sources
+or evidence without separate user permission.
+
 ## Edit directly in the browser
 
 Open the self-contained `presentation.html` in a modern browser. No

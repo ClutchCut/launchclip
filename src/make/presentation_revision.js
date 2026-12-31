@@ -277,6 +277,9 @@ export async function revisePresentation(sourceArg, options={}, adapters={}) {
       Object.assign(files,await exportPresentation(project,plan,{withVideo:options.withVideo,env:adapters.env}));
       receipt.checked=true;receipt.target_previews=changed.map(n=>files.stills[n-1]);makeReport.presentation.checked=true;makeReport.presentation.visual_review="required";
       if(files.video)makeReport.final=files.video;
+      const {reviewPresentation,PRESENTATION_REVIEW}=await import("./presentation_review.js");
+      const review=await reviewPresentation({project,files,plan,prompt:"Scoped presentation revision"});
+      files.review=PRESENTATION_REVIEW;makeReport.presentation.review_status=review.status;makeReport.presentation.reviewed_slides=review.reviewed;
     }
     await writeReceipts();
   }catch(error){
