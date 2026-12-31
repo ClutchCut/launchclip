@@ -44,8 +44,8 @@ export const VISUAL_DENSITY = Object.freeze({
 });
 
 const FILLING = new Set(["media", "text", "hero"]);
-// Modules that paint their own full-frame picture (no catalogue flag marks a module drawn, so they are listed here).
-const DRAWN_MODULES = [...CHARACTER_SCENE_MODULES, "ui-scene", "illustration", "hand-drawn", "body-world", "hardware-world", "toon-world"];
+// Modules that paint their own picture, and the props set in one (no catalogue flag marks a module drawn, so they are listed here).
+const DRAWN_MODULES = [...CHARACTER_SCENE_MODULES, "ui-scene", "illustration", "hand-drawn", "body-world", "hardware-world", "toon-world", "set-prop"];
 const FOOTAGE = new Set(["video", "image"]);
 const round = (value, digits = 3) => Math.round(value * 10 ** digits) / 10 ** digits;
 
@@ -77,9 +77,12 @@ export function visualDensity(story, rects = [], options = {}) {
   const drawnIds = (story.scenes ?? []).filter((scene) => DRAWN_MODULES.includes(scene?.module)).map((scene) => String(scene.id));
   const isFootage = (entry) => entry.role === "media" && !/^presenter(-\d+)?$/.test(entry.id) && !DRAWN_MODULES.includes(entry.module) && !drawnIds.some((id) => entry.id === id || String(entry.id).startsWith(`${id}-`));
   const live = (entry, t) => entry.start <= t + 1e-6 && entry.end > t + 1e-6 && !(entry.hide ?? []).some(([a, b]) => a <= t + 1e-6 && b > t + 1e-6);
+  // A custom scene draws its own frame and gives the layout check nothing to measure: no verdict there, rather than an empty one.
+  const unmeasured = (story.scenes ?? []).filter((scene) => scene?.module === "custom" && (scene.track ?? 0) === 0).map((scene) => ({ start: Number(scene.start), end: Number(scene.end) }));
   const samples = [];
   for (let t = 0; t < duration - 1e-6; t += k.step) {
     const at = round(t, 2);
+    if (unmeasured.some((entry) => live(entry, at))) continue;
     const plate = Math.max(0, ...plates.filter((entry) => live(entry, at)).map((entry) => entry.footage));
     const active = rects.filter((entry) => FILLING.has(entry.role) && entry.rect && live(entry, at));
     let fill = 0, footage = 0;
@@ -99,7 +102,7 @@ export function visualDensity(story, rects = [], options = {}) {
   const tail = samples.filter((s) => s.t >= from - 1e-6);
   const findings = [];
   // Sparse runs: anywhere over `run` s; in the ending, any at all.
-  let runFrom = null;
+  let runFrom = null, last = null;
   const close = (end) => {
     if (runFrom == null) return;
     const len = round(end - runFrom, 2);
@@ -113,10 +116,13 @@ export function visualDensity(story, rects = [], options = {}) {
     runFrom = null;
   };
   for (const s of samples) {
+    // An unmeasured stretch ends a run: nothing is known about what it shows.
+    if (last !== null && s.t - last > k.step + 1e-6) close(round(last + k.step, 2));
+    last = s.t;
     if (s.fill < k.floor) runFrom ??= s.t;
     else close(s.t);
   }
-  close(duration);
+  close(last === null ? duration : Math.min(duration, round(last + k.step, 2)));
   const sparseShare = samples.length ? round(sparse.length / samples.length) : 0;
   if (sparseShare > k.sparseShare + 1e-9) findings.push({ rule: "sparse-share", severity: "error", at: sparse[0]?.t ?? 0, ids: [], detail: `${Math.round(sparseShare * 100)}% of the video is mostly flat surface (aim for at most ${Math.round(k.sparseShare * 100)}%); give the sparse stretches footage, a picture or full-bleed type` });
   return {

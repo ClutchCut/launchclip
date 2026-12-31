@@ -27,6 +27,13 @@
   `make`: one open question, a cause, a hit and a reaction for each claim,
   layers that land on the same word, and one planned quiet.
 
+### A drawn video is not failed for having no footage
+
+- The `visual_density` gate looks for a short that runs out of footage. It took
+  cut-out props (`set-prop`) for footage and a custom scene, which it cannot
+  measure, for an empty frame, so a finished cartoon was held for being "91%
+  flat". Props no longer count as footage, and a custom scene gets no verdict.
+
 ### Mastering no longer turns a good mix down on FFmpeg 9
 
 - FFmpeg 9 changed its default AAC coder, which can turn one sharp sound into a
