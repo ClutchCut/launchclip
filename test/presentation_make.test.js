@@ -136,3 +136,90 @@ test("rendering rejects overfull content rather than silently clipping it", { sk
   assert.equal(receipt.status, "failed");
   assert.equal(receipt.presentation.checked, false);
 });
+
+test("compact slides support more content while preserving all text", () => {
+  const items = Array.from({ length: 10 }, (_, i) => `Required point ${i + 1}`);
+  const dense = { title: "Detailed plan", theme: "professional", slides: [{ layout: "content", title: "Actions", density: "compact", items }] };
+  const html = renderPresentationHtml(dense);
+  assert.match(html, /class="slide content compact/);
+  assert.match(html, /Required point 10/);
+  assert.throws(() => validatePresentation({ ...dense, slides: [{ ...dense.slides[0], density: "comfortable" }] }), /items/);
+});
+
+test("supplied images are embedded with alt text and the existing style pack fonts", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-image-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  // A real one-pixel PNG; the render integration test exercises a full frame.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDbcAAAAASUVORK5CYII=", "base64");
+  await writeFile(path.join(cwd, "example.png"), png);
+  const slides = [{ layout: "content", title: "Photo evidence", items: ["See the reference image"], image: { src: "example.png", alt: "Reference image", position: "left", fit: "contain" } }];
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify({ title: "Photos", theme: "indie", slides }));
+  const { runPresentation } = await import("../src/make/presentation.js");
+  const report = await runPresentation("Review", { cwd, out: "deck", slidePlan: "slides.json", assets: cwd, style: "minimal-tech", planOnly: true });
+  const html = await readFile(path.join(report.project, report.presentation.files.html), "utf8");
+  assert.match(html, /data:image\/png;base64,/);
+  assert.match(html, /alt="Reference image"/);
+  assert.match(html, /Space Grotesk/);
+  assert.match(html, /data:font\/woff2;base64,/);
+  assert.equal(report.presentation.style, "minimal-tech");
+  assert.equal(report.presentation.images, 1);
+});
+
+test("image sources must stay within the supplied asset directory", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-path-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(path.join(cwd, "assets"));
+  await writeFile(path.join(cwd, "outside.png"), "private");
+  const slides = [{ layout: "visual", title: "Image", image: { src: "../outside.png", alt: "Outside" } }];
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify({ title: "Photos", slides }));
+  const { runPresentation } = await import("../src/make/presentation.js");
+  await assert.rejects(runPresentation("Review", { cwd, slidePlan: "slides.json", assets: "assets", planOnly: true }), /inside|relative/);
+});
+
+test("image generation is opt-in, uses still-only requests and closes the existing generator", async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-generated-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { preparePresentationImages } = await import("../src/make/presentation_assets.js");
+  const photo = path.resolve("examples/story/cinematic-16x9/assets/photos/dawn-ridge.jpg");
+  const plan = { title: "Vision", slides: [{ layout: "visual", title: "Future", image: { prompt: "An original abstract mountain landscape", alt: "Abstract mountains" } }] };
+  const context = { project: cwd, root: cwd, prompt: "A vision deck", adapters: {} };
+  await assert.rejects(preparePresentationImages(plan, { ...context, options: {} }), /opt in/);
+  const preview = await preparePresentationImages(plan, { ...context, options: { planOnly: true } });
+  assert.equal(preview.size, 0);
+  assert.ok(plan.slides[0].image.prompt);
+  const requests = [];
+  let closed = false;
+  const options = { generate: "local", budget: "1usd" };
+  const images = await preparePresentationImages(plan, { ...context, options, adapters: { presentationGenerator: async (ctx) => {
+    assert.equal(ctx.options.budget, "1usd");
+    return { findShot: async (request) => { requests.push(request); return { file: photo }; }, close: async () => { closed = true; } };
+  } } });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].type, "image");
+  assert.equal(requests[0].keyframeOnly, true);
+  assert.equal(closed, true);
+  assert.match(images.get(0), /^data:image\/jpeg;base64,/);
+  assert.match(plan.slides[0].image.src, /^presentation-assets\//);
+  assert.equal(plan.slides[0].image.prompt, undefined);
+});
+
+test("actual themed image slide exports using the bundled typography", { skip: mediaSkip() }, async (t) => {
+  const { recorderAvailability } = await import("../src/demo/record.js");
+  const available = await recorderAvailability();
+  if (!available.chromium || !available.executablePath) return t.skip(available.reasons.join("; "));
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "launchclip-presentation-image-render-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { runPresentation } = await import("../src/make/presentation.js");
+  const assets = path.resolve("examples/story/cinematic-16x9/assets/photos");
+  const slides = [{ layout: "title", title: "Go further, together", body: "A sharper focus", image: { src: "dawn-ridge.jpg", alt: "Illustrated mountains at sunrise", position: "right", size: "half", fit: "cover" } }];
+  await writeFile(path.join(cwd, "slides.json"), JSON.stringify({ title: "Next quarter", theme: "indie", slides }));
+  const report = await runPresentation("Next quarter", { cwd, slidePlan: "slides.json", assets });
+  assert.equal(report.presentation.checked, true);
+  assert.equal(report.presentation.images, 1);
+  assert.equal(report.presentation.style, "paper-collage");
+  assert.ok((await readFile(path.join(report.project, report.presentation.files.stills[0]))).length > 10000);
+  const reexport = await runPresentation("Next quarter", { cwd, slidePlan: path.join(report.project, "PRESENTATION.json"), out: "reexport", planOnly: true });
+  assert.equal(reexport.presentation.images, 1);
+  assert.equal(reexport.presentation.style, "paper-collage");
+});
