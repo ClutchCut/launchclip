@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { EDITOR_CSS, editorMarkup, bootPresentationEditor } from "./presentation_editor.js";
 import { CANVAS_DIRECTION, CANVAS_CSS, validateCanvas, renderCanvas } from "./presentation_canvas.js";
+import { videoKind, MAX_VIDEO_BYTES, MAX_DECK_VIDEO_BYTES } from "./presentation_video.js";
 import { connectorArtwork } from "./presentation_connector.js";
 import { presentationOverflow } from "./presentation_geometry.js";
 import { COMPOSITION_DIRECTION, COMPOSITION_CSS, validateComposition, renderComposition } from "./presentation_composition.js";
@@ -78,7 +79,7 @@ function validateImage(image,label){
   object(image, label+" image");
   const {src,prompt,data,alt,position,fit,size}=image;
   if([src,prompt,data].filter(Boolean).length!==1)throw new Error(label+" image needs exactly one src, prompt or embedded data");
-  if(data!=null&&(typeof data!=="string"||data.length>16*1024*1024+100||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(data)))throw new Error(label+" invalid embedded raster image");
+  if(data!=null&&(typeof data!=="string"||data.length>16*1024*1024+100||!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(data)))throw new Error(label+" invalid embedded raster image");
   text(src,label+" image src",true);text(prompt,label+" image prompt",true);text(alt,label+" image alt");
   if(position!=null&&!["left","right"].includes(position))throw new Error(label+" invalid image position");
   if(size!=null&&!["third","half"].includes(size))throw new Error(label+" invalid image size");
@@ -184,8 +185,8 @@ export function renderPresentationHtml(plan, { images = new Map(), styleCss = ""
     ${cover ? "" : header}<main>${cover ? header : `<div class="slide-copy">${slideContent(slide)}</div>`}${picture}</main><footer><span>${editable(slide.source ?? plan.title,"source")}</span><span>${String(index + 1).padStart(2, "0")} / ${String(plan.slides.length).padStart(2, "0")}</span></footer>
   </section></div>`;
   }).join("\n");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(plan.title)}</title><style>
-*{box-sizing:border-box}html{scroll-snap-type:y mandatory;background:#17202b}body{margin:0;font-family:var(--body-font,Arial),var(--symbols-font,Arial),Helvetica,sans-serif;color:var(--ink)}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(plan.title)}</title><style>
+*{box-sizing:border-box}html{scroll-snap-type:y mandatory;background:#17202b}body{--emoji-font:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";margin:0;font-family:var(--body-font,Arial),var(--symbols-font,Arial),var(--emoji-font),Helvetica,sans-serif;color:var(--ink)}
 body.light{--bg:#f8f7f3;--ink:#182734;--muted:#485965;--accent:#00695d;--panel:#e8efeb;--line:#c2d1ca;--cover:#123f3e;--cover-ink:#fff}
 body.dark{--bg:#182432;--ink:#f5f5f1;--muted:#b6c4cd;--accent:#83dbc4;--panel:#263b49;--line:#58717b;--cover:#173e44;--cover-ink:#fff}
 body.warm{--bg:#f8eee0;--ink:#372820;--muted:#664d44;--accent:#963b27;--panel:#f0ded0;--line:#d2b2a0;--cover:#663521;--cover-ink:#fff}
@@ -193,8 +194,8 @@ body[class]{--design-bg:var(--bg);--design-paper:var(--panel);--design-ink:var(-
 .page{min-height:100vh;display:grid;place-items:center;scroll-snap-align:start}
 .slide{width:${WIDTH}px;height:${HEIGHT}px;flex:none;zoom:var(--scale,1);background:var(--bg);padding:66px 80px 42px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:24px;overflow:hidden;position:relative}
 .slide::before{content:"";position:absolute;top:0;left:80px;width:130px;height:10px;background:var(--accent)}
-h1,h2,p,ul{margin:0}h1{font-family:var(--display-font,Arial),var(--symbols-font,Arial),sans-serif;font-size:76px;line-height:1.06;letter-spacing:-2px;overflow-wrap:anywhere}h2{font-size:42px;line-height:1.2;margin-bottom:24px;overflow-wrap:anywhere}
-.eyebrow{font-family:var(--meta-font,Arial),var(--symbols-font,Arial),sans-serif;font-size:26px;font-weight:700;color:var(--accent);letter-spacing:3px;margin-bottom:20px;text-transform:uppercase;overflow-wrap:anywhere}
+h1,h2,p,ul{margin:0}h1{font-family:var(--display-font,Arial),var(--symbols-font,Arial),var(--emoji-font),sans-serif;font-size:76px;line-height:1.06;letter-spacing:-2px;overflow-wrap:anywhere}h2{font-size:42px;line-height:1.2;margin-bottom:24px;overflow-wrap:anywhere}
+.eyebrow{font-family:var(--meta-font,Arial),var(--symbols-font,Arial),var(--emoji-font),sans-serif;font-size:26px;font-weight:700;color:var(--accent);letter-spacing:3px;margin-bottom:20px;text-transform:uppercase;overflow-wrap:anywhere}
 .body{font-size:38px;line-height:1.28;color:var(--muted);margin-top:22px;overflow-wrap:anywhere}
 main{min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:24px}.slide-copy{min-width:0;min-height:0}.content main,.columns main,.table main{justify-content:flex-start;padding-top:30px}
 ul{padding:0;list-style:none;display:grid;gap:22px}li{font-size:40px;line-height:1.28;padding-left:50px;position:relative;overflow-wrap:anywhere}li::before{content:"";width:14px;height:14px;background:var(--accent);position:absolute;left:10px;top:.48em}
@@ -231,16 +232,16 @@ ${styleCss}
 @page{size:${WIDTH}px ${HEIGHT}px;margin:0}@media print{html,body{background:white;scroll-snap-type:none} .page{display:block;min-height:0;break-after:page}.page:last-child{break-after:auto}.slide{zoom:1;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body class="${plan.theme ?? "light"}"><div id="deck-pages">${slides}</div>${editorMarkup(plan.title,esc)}<script type="application/json" id="source-plan">${sourceJson}</script>
 <script>
-(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT},${resolvePalette.toString()},${connectorArtwork.toString()});
+(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT},${resolvePalette.toString()},${connectorArtwork.toString()},${videoKind.toString()},${MAX_VIDEO_BYTES},${MAX_DECK_VIDEO_BYTES});
 </script></body></html>`;
 }
 
-async function designPresentation(prompt, options, adapters, assets) {
+async function designPresentation(prompt, options, adapters, assets, videos) {
   const env = adapters.env ?? process.env;
   const { createMakeClient, selectMakeModel } = await import("./models.js");
   const model = adapters.client ?? createMakeClient(selectMakeModel(options.model, env).spec);
   adapters.notice?.(`presentation: art direction and layout planning with ${model.provider} ${model.model} (PAID unless local)`);
-  const brief = `${prompt}\nSupplied images: ${assets.length ? JSON.stringify(assets) : "none"}\nImage generation: ${options.generate || options.generateImage ? "explicitly enabled; commission an intentional family of original assets wherever imagery strengthens the message" : "not enabled; use supplied images and precisely art-directed native layers only"}`;
+  const brief = `${prompt}\nSupplied images: ${assets.length ? JSON.stringify(assets) : "none"}\nSupplied videos: ${videos.length ? JSON.stringify(videos) : "none"}\nImage generation: ${options.generate || options.generateImage ? "explicitly enabled; commission an intentional family of original assets wherever imagery strengthens the message" : "not enabled; use supplied images and precisely art-directed native layers only"}`;
   const parse = (raw) => typeof raw === "string" ? JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")) : raw;
   let creative;
   let input = brief;
@@ -274,11 +275,12 @@ export async function runPresentation(prompt, options, adapters = {}) {
   const library = options.library;
   const slug = String(prompt).toLowerCase().match(/[a-z0-9]+/g)?.join("-").slice(0, 50) || "deck";
   const project = path.resolve(options.out || !library ? cwd : library.storage.projects, options.out ?? `launchclip-presentation-${slug}`);
-  const { availablePresentationImages, preparePresentationImages, presentationStyle } = await import("./presentation_assets.js");
+  const { availablePresentationImages, availablePresentationVideos, preparePresentationImages, preparePresentationVideos, presentationStyle } = await import("./presentation_assets.js");
   const planPath = options.slidePlan ? path.resolve(cwd, options.slidePlan) : null;
   const root = options.assets ? path.resolve(cwd, options.assets) : planPath ? path.dirname(planPath) : cwd;
   const assets = options.assets ? await availablePresentationImages(root) : [];
-  const plan = planPath ? validatePresentation(JSON.parse(await readFile(planPath, "utf8"))) : await designPresentation(prompt, options, adapters, assets);
+  const suppliedVideos=options.assets?await availablePresentationVideos(root):[];
+  const plan = planPath ? validatePresentation(JSON.parse(await readFile(planPath, "utf8"))) : await designPresentation(prompt, options, adapters, assets, suppliedVideos);
   const style = await presentationStyle(plan, options, cwd);
   if (library) await checkStorage(project, { minFreeGb: library.storage.min_free_gb, label: options.out ? "--out" : "storage.projects", source: library.file });
   await mkdir(project, { recursive: true });
@@ -289,12 +291,13 @@ export async function runPresentation(prompt, options, adapters = {}) {
   // Keep the authored/model plan available even if a requested image is missing or declined.
   await writeFile(path.join(project, files.plan), `${JSON.stringify(plan, null, 2)}\n`);
   const images = await preparePresentationImages(plan, { project, root, options, adapters, prompt, brand: style.brand });
+  const videos=await preparePresentationVideos(plan,{project,root});
   await writeFile(path.join(project, files.plan), `${JSON.stringify(plan, null, 2)}\n`);
-  await writeFile(path.join(project, files.html), renderPresentationHtml(plan, { images, styleCss: style.css }));
+  await writeFile(path.join(project, files.html), renderPresentationHtml(plan, { images:new Map([...images,...videos]), styleCss: style.css }));
   const report = {
     schema_version: "launchclip.make.v1", project, status: "ready-for-review",
     routing: { lane: PRESENTATION_FORMAT, aspect: "16:9", format: { width: WIDTH, height: HEIGHT }, reasons: ["meeting presentation; no social-video pacing or narration"] },
-    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", ...(plan.designWorld?{design_world:plan.designWorld}:{}), style: style.name, images: images.size, files, checked: false },
+    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", ...(plan.designWorld?{design_world:plan.designWorld}:{}), style: style.name, images: images.size, videos:videos.size, files, checked: false },
     next_steps: [`Review ${path.join(project, files.html)} using arrows or Page Up/Down. N toggles notes; P toggles optional live reveals; E opens in-place text and image editing; save HTML or JSON.`, "Inspect the full contact sheet and each slide, verify the brief and revise PRESENTATION.json before delivery."],
   };
   if (!options.planOnly) {
