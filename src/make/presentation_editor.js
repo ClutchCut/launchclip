@@ -102,6 +102,63 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   const undoStack=[],redoStack=[],assets=new Map(),assetIds=new Map();
   let checkpoint=null,savedId=0,nextId=1,nextAsset=1,restoring=false;
   const MAX_HISTORY=30,EXTRA_IMAGE_BYTES=48*1024*1024;
+  const canvasTools=document.createElement("div");canvasTools.id="canvas-tools";canvasTools.hidden=true;canvasTools.setAttribute("role","toolbar");canvasTools.setAttribute("aria-label","Canvas tools");
+  canvasTools.innerHTML=`<button type="button" id="canvas-add-text" title="Insert a new text box">＋ Text</button><div id="canvas-text-tools" hidden>
+    <select id="canvas-font" aria-label="Text font" title="Theme font"><option value="display">Heading</option><option value="body">Body</option><option value="meta">Caption</option></select>
+    <div class="canvas-size-control"><input id="canvas-font-size" aria-label="Font size" title="Font size (pixels)" type="number" min="22" max="220" step="1"><span>px</span></div>
+    <button type="button" id="canvas-bold" aria-label="Bold" title="Bold" aria-pressed="false"><b>B</b></button>
+    <select id="canvas-align" aria-label="Text alignment" title="Text alignment"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select>
+    <input id="canvas-text-color" type="color" aria-label="Text colour" title="Text colour">
+  </div><div id="canvas-layer-tools" hidden><button type="button" id="canvas-duplicate" title="Duplicate selected box">Duplicate</button><button type="button" id="canvas-delete" title="Delete selected box">Delete</button></div>`;
+  document.querySelector(".editor-shell").append(canvasTools);
+  const canvasToolStyles=document.createElement("style");canvasToolStyles.id="canvas-tool-styles";canvasToolStyles.textContent=`
+    #canvas-tools{display:none}
+    .editing #canvas-tools:not([hidden]){position:fixed;z-index:104;top:var(--editor-top);left:var(--editor-left);right:var(--editor-right);height:52px;display:flex;gap:8px;align-items:center;overflow:auto;scrollbar-width:thin;padding:7px 12px;background:white;border-bottom:1px solid var(--editor-line);box-shadow:0 3px 8px #252a3b0c}
+    #canvas-tools button,#canvas-tools select,#canvas-tools input{font:inherit;flex:none;min-width:0;height:34px;border:1px solid #dedfe5;background:white;border-radius:6px;padding:5px 9px;white-space:nowrap}
+    #canvas-tools button[aria-pressed=true]{background:#e6e2ff;color:#3325c5;border-color:#c8c0ff}
+    #canvas-tools #canvas-add-text{font-weight:650;color:#4938ed}
+    #canvas-tools #canvas-text-tools,#canvas-tools #canvas-layer-tools{display:flex;align-items:center;gap:6px;flex:none;border-left:1px solid var(--editor-line);padding-left:8px}
+    #canvas-tools [hidden]{display:none!important}
+    #canvas-tools .canvas-size-control{position:relative;flex:none}
+    #canvas-tools #canvas-font-size{width:76px;padding-right:22px}
+    #canvas-tools .canvas-size-control span{position:absolute;right:6px;top:8px;pointer-events:none;font-size:11px;color:#656875}
+    #canvas-tools input[type=color]{width:34px;padding:3px;cursor:pointer}
+    #canvas-tools input[type=number]::-webkit-inner-spin-button{appearance:none}
+    body.editing.canvas-tools-active #deck-pages{top:calc(var(--editor-top) + 52px)}
+    @media(max-width:720px){.editing #canvas-tools:not([hidden]){top:calc(var(--editor-top) + 135px)}body.editing.canvas-tools-active #deck-pages{top:calc(var(--editor-top) + 135px + 52px)}}
+  `;document.head.append(canvasToolStyles);
+  function textColor(value){return value?.startsWith("@")?"var(--design-"+value.slice(1)+")":value??"var(--ink)";}
+  function applyTextAppearance(element,data){
+    Object.assign(element.style,{fontFamily:"var(--"+(data.font??"body")+"-font,Arial),var(--symbols-font,Arial),var(--emoji-font),sans-serif",fontSize:data.fontSize+"px",color:textColor(data.color),fontWeight:String(data.weight??400),textAlign:data.align??"left",justifyContent:{top:"flex-start",center:"center",bottom:"flex-end"}[data.valign??"top"],lineHeight:String(data.leading??1.15),letterSpacing:(data.tracking??0)+"px"});
+  }
+  function syncCanvasTools(){
+    const slide=sourcePlan.slides[editorIndex],canvas=editing&&slide?.layout==="canvas",text=canvas&&selectedLayer?.data.type==="text";
+    canvasTools.hidden=!canvas;const was=document.body.classList.contains("canvas-tools-active");document.body.classList.toggle("canvas-tools-active",canvas);
+    $("canvas-text-tools").hidden=!text;$("canvas-layer-tools").hidden=!canvas||!selectedLayer;
+    $("canvas-add-text").disabled=!canvas||slide.elements.length>=36;
+    $("canvas-duplicate").disabled=!selectedLayer||slide.elements?.length>=36;$("canvas-delete").disabled=!selectedLayer||slide.elements?.length<=1;
+    if(text){
+      const d=selectedLayer.data;$("canvas-font").value=d.font??"body";$("canvas-font-size").value=d.fontSize;$("canvas-bold").setAttribute("aria-pressed",String((d.weight??400)>=700));$("canvas-align").value=d.align??"left";
+      const rgb=getComputedStyle(selectedLayer.element).color.match(/\d+/g);
+      if(rgb?.length>=3)$("canvas-text-color").value="#"+rgb.slice(0,3).map(v=>Number(v).toString(16).padStart(2,"0")).join("");
+    }
+    if(was!==canvas&&editing)size();
+  }
+  function changeTextAppearance(next){
+    if(!editing||selectedLayer?.data.type!=="text")return;
+    if(historyTimer)record();Object.assign(selectedLayer.data,next);applyTextAppearance(selectedLayer.element,selectedLayer.data);syncCanvasTools();checkSelection();record();
+  }
+  $("canvas-add-text").addEventListener("click",()=>{
+    if(!editing)return;addLayer("text");const field=selectedLayer?.element.querySelector("[data-field]");if(!field)return;
+    field.focus();const range=document.createRange();range.selectNodeContents(field);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+  });
+  $("canvas-duplicate").addEventListener("click",duplicateLayer);$("canvas-delete").addEventListener("click",deleteLayer);
+  $("canvas-font").addEventListener("change",e=>changeTextAppearance({font:e.target.value}));
+  $("canvas-font-size").addEventListener("change",e=>{if(selectedLayer?.data.type==="text")updateLayer("fontSize",Number(e.target.value));syncCanvasTools();});
+  $("canvas-bold").addEventListener("click",()=>{if(selectedLayer?.data.type==="text")changeTextAppearance({weight:(selectedLayer.data.weight??400)>=700?400:700});});
+  $("canvas-align").addEventListener("change",e=>changeTextAppearance({align:e.target.value}));
+  $("canvas-text-color").addEventListener("change",e=>changeTextAppearance({color:e.target.value}));
+
   function assetKey(src){
     if(assetIds.has(src))return assetIds.get(src);
     const id=String(nextAsset++);assets.set(id,src);assetIds.set(src,id);return id;
@@ -313,7 +370,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     if(data.type==="connector"){layer.innerHTML=connectorArtwork(data);return layer;}
     if(data.type==="shape"){b.background=data.fill;b.borderRadius=(data.radius??0)+"px";return layer;}
     if(data.type==="text"){
-      Object.assign(b,{fontFamily:"var(--body-font,Arial),var(--symbols-font,Arial),var(--emoji-font),sans-serif",fontSize:data.fontSize+"px",color:data.color??"var(--ink)",fontWeight:"400",textAlign:"left",justifyContent:"flex-start",lineHeight:"1.15",letterSpacing:"0px"});
+      applyTextAppearance(layer,data);
       const text=document.createElement("div");text.className="canvas-text";
       const field=document.createElement("span");field.dataset.field=`elements.${index}.text`;field.textContent=data.text;text.append(field);layer.append(text);return layer;
     }
@@ -367,7 +424,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   }
   function refreshLayers(){
     const panel=$("layer-list-panel"),list=$("layer-list");
-    const data=sourcePlan.slides[editorIndex];panel.hidden=!editing||data?.layout!=="canvas";list.replaceChildren();
+    const data=sourcePlan.slides[editorIndex];panel.hidden=!editing||data?.layout!=="canvas";list.replaceChildren();syncCanvasTools();
     if(panel.hidden)return;
     for(let i=data.elements.length-1;i>=0;i--){
       const element=data.elements[i],button=document.createElement("button"),type=document.createElement("small"),name=document.createElement("span");
@@ -592,7 +649,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const plan=exportPlan();if(!plan)return;
     const bad=validateAll();if(bad.length){setStatus("Overflow on slides "+bad.join(", ")+". Adjust the layout or save source JSON.");return;}
     const clone=document.documentElement.cloneNode(true);clone.querySelector("#source-plan").textContent=JSON.stringify(plan).replace(/</g,"\\u003c");
-    clone.querySelector("body").classList.remove("editing");clone.querySelector("#soundtrack-list").replaceChildren();clone.querySelector("#soundtrack-toggle").textContent="Play music";clone.querySelector("#soundtrack-toggle").setAttribute("aria-pressed","false");clone.querySelector("#soundtrack-live").hidden=true;clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#connector-controls").hidden=true;clone.querySelector("#video-controls").hidden=true;clone.querySelector("#connector-points").replaceChildren();clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
+    clone.querySelector("body").classList.remove("editing","canvas-tools-active");clone.querySelector("#canvas-tools")?.remove();clone.querySelector("#canvas-tool-styles")?.remove();clone.querySelector("#soundtrack-list").replaceChildren();clone.querySelector("#soundtrack-toggle").textContent="Play music";clone.querySelector("#soundtrack-toggle").setAttribute("aria-pressed","false");clone.querySelector("#soundtrack-live").hidden=true;clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#connector-controls").hidden=true;clone.querySelector("#video-controls").hidden=true;clone.querySelector("#connector-points").replaceChildren();clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
     clone.querySelector(".image-controls").classList.remove("visible");clone.querySelector(".layer-controls").classList.remove("visible");clone.querySelector(".presenter-note").classList.remove("visible");
     for(const page of clone.querySelectorAll(".editor-active"))page.classList.remove("editor-active");removeEditingMarks(clone);
     download("presentation-edited.html","<!doctype html>"+clone.outerHTML,"text/html");markSaved();setStatus("Saved edited HTML.");
@@ -606,7 +663,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
       catch(error){setStatus(error.message);syncLayerInputs();return;}
     }
     Object.assign(data,next);for(const [key,property] of Object.entries({x:"left",y:"top",w:"width",h:"height",fontSize:"fontSize"}))if(next[key]!=null)element.style[property]=next[key]+"px";
-    syncLayerInputs();checkSelection();
+    syncLayerInputs();syncCanvasTools();checkSelection();
   }
   function updateLayer(key,value){
     if(!selectedLayer||!Number.isFinite(value))return;const {data}=selectedLayer;
@@ -617,12 +674,19 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function dragLayer(event,handle,mode){
     if(!selectedLayer||!editing)return;event.preventDefault();event.stopPropagation();const {data,element}=selectedLayer;
     const scale=element.closest(".slide").getBoundingClientRect().width/width;
-    const start={x:data.x,y:data.y,w:data.w,h:data.h,clientX:event.clientX,clientY:event.clientY};handle.setPointerCapture(event.pointerId);
+    const start={x:data.x,y:data.y,w:data.w,h:data.h,fontSize:data.fontSize,clientX:event.clientX,clientY:event.clientY};handle.setPointerCapture(event.pointerId);
     const move=e=>{
       if(!selectedLayer||selectedLayer.element!==element)return;
       const dx=Math.round((e.clientX-start.clientX)/scale),dy=Math.round((e.clientY-start.clientY)/scale);
       let {x,y,w,h}=start;
       if(mode==="move"){x=Math.max(0,Math.min(width-w,x+dx));y=Math.max(0,Math.min(height-h,y+dy));}
+      else if(e.shiftKey&&data.type==="text"){
+        const west=mode.includes("w"),north=mode.includes("n"),maxW=west?x+w:width-x,maxH=north?y+h:height-y;
+        const ratio=1+((west?-dx:dx)*w+(north?-dy:dy)*h)/(w*w+h*h);
+        const factor=Math.max(Math.max(1/w,1/h,22/start.fontSize),Math.min(maxW/w,maxH/h,220/start.fontSize,ratio));
+        const nw=Math.round(w*factor),nh=Math.round(h*factor);
+        applyGeometry({x:west?x+w-nw:x,y:north?y+h-nh:y,w:nw,h:nh,fontSize:Math.round(start.fontSize*factor)});return;
+      }
       else{if(mode.includes("w")){const newX=Math.max(0,Math.min(x+w-1,x+dx));w+=x-newX;x=newX;}else w=Math.max(1,Math.min(width-x,w+dx));
         if(mode.includes("n")){const newY=Math.max(0,Math.min(y+h-1,y+dy));h+=y-newY;y=newY;}else h=Math.max(1,Math.min(height-y,h+dy));}
       applyGeometry({x,y,w,h});
@@ -633,7 +697,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function addHandles(element){
     selectionOverlay=document.createElement("div");selectionOverlay.className="selection-overlay";
     for(const mode of ["move","nw","ne","sw","se"]){
-      const b=document.createElement("button");b.type="button";b.className=mode==="move"?"move-handle":"handle-"+mode;b.setAttribute("aria-label",mode==="move"?"Drag to move layer":"Drag to resize "+mode);b.title=mode==="move"?"Drag to move":"Drag to resize";if(mode==="move")b.textContent="···";
+      const b=document.createElement("button");b.type="button";b.className=mode==="move"?"move-handle":"handle-"+mode;b.setAttribute("aria-label",mode==="move"?"Drag to move layer":"Drag to resize "+mode);b.title=mode==="move"?"Drag to move":selectedLayer?.data.type==="text"?"Drag to resize box; Shift + drag scales text":"Drag to resize";if(mode==="move")b.textContent="···";
       b.addEventListener("pointerdown",event=>dragLayer(event,b,mode));b.addEventListener("click",event=>event.stopPropagation());selectionOverlay.append(b);
     }
     element.append(selectionOverlay);

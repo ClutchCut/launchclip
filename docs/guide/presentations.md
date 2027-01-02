@@ -473,3 +473,7 @@ the benchmark brief and exact probe set across releases. The full
 [briefs, reference plans, evaluation protocol and rubric](../../eval/presentations/rubric.md)
 live in the repository. Public Gamma/Slidesgo previews are qualitative
 reference points, not matched-input or blinded results.
+
+### Canvas text tools
+
+In Edit deck, the canvas toolbar exposes **+ Text** directly above every canvas slide. Select a text box to change its theme font (Heading, Body, Caption), size, bold, alignment and colour. Use Duplicate or Delete on the selected layer. These controls format a whole text layer, not individual characters. Drag a corner normally to resize the box; hold Shift while dragging a text corner to scale the font and box proportionally. Undo and Save HTML/JSON retain the same semantic layer properties.

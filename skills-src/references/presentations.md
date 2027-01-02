@@ -204,3 +204,7 @@ visual fixes; restrict the authored revision to geometry, palette or
 type styling, or use the editor and inspect
 the fresh export. Never automatically replace images, invent data or
 rewrite meaning from critic advice.
+
+### Canvas text tools
+
+In Edit deck, the canvas toolbar exposes **+ Text** directly above every canvas slide. Select a text box to change its theme font (Heading, Body, Caption), size, bold, alignment and colour. Use Duplicate or Delete on the selected layer. These controls format a whole text layer, not individual characters. Drag a corner normally to resize the box; hold Shift while dragging a text corner to scale the font and box proportionally. Undo and Save HTML/JSON retain the same semantic layer properties.
