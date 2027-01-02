@@ -193,3 +193,62 @@ export async function preparePresentationVideos(plan,{project,root}) {
   }
   return videos;
 }
+
+export async function readPresentationAudio(track,root) {
+  const {audioKind,audioMime,localAudioPath,MAX_TRACK_BYTES}=await import("./presentation_audio.js");
+  let bytes,mime;
+  if(track.data){
+    const match=/^data:(audio\/(?:mpeg|wav|ogg|mp4));base64,([A-Za-z0-9+/]+={0,2})$/.exec(track.data);
+    if(!match||match[2].length>Math.ceil(MAX_TRACK_BYTES/3)*4)throw Error("invalid embedded soundtrack");
+    bytes=Buffer.from(match[2],"base64");mime=match[1];
+  }else{
+    if(!localAudioPath(track.src))throw Error("soundtrack src must be a local MP3, WAV, Ogg or M4A");
+    const file=await readableImage(root,track.src,"soundtrack"),info=await stat(file);
+    if(!info.isFile()||info.size>MAX_TRACK_BYTES)throw Error("soundtrack must be an ordinary file of at most 24 MB");
+    bytes=await readFile(file);mime=audioMime(path.extname(track.src).slice(1).toLowerCase());
+  }
+  const kind=audioKind(bytes);
+  if(!kind||audioMime(kind)!==mime||bytes.length>MAX_TRACK_BYTES)throw Error("soundtrack file type does not match its bytes or exceeds 24 MB");
+  return {bytes,kind,mime};
+}
+export async function preparePresentationAudio(plan,{project,root,options={},adapters={}}) {
+  const {MAX_SOUNDTRACK_BYTES}=await import("./presentation_audio.js");
+  const generated=(plan.soundtracks??[]).filter(t=>t.generate);
+  let provider,receipts=[],paramsFor=t=>({seconds:t.generate.seconds,prompt:t.generate.prompt,presentationPrompt:true,presentationLyrics:t.generate.lyrics});
+  if(generated.length){
+    const env=adapters.env??process.env;
+    const raw=options.maxCostUsd??env.LAUNCHCLIP_MAX_COST_USD;
+    if(!options.slidePlan||String(options.music).toLowerCase()!=="elevenlabs"||typeof raw==="boolean"||raw==null||!Number.isFinite(Number(raw))||Number(raw)<=0)throw Error("generated soundtrack needs an authored --slide-plan, explicit --music elevenlabs and finite --max-cost-usd");
+    if(options.planOnly)throw Error("generated soundtrack is paid; omit --plan-only or supply a local file");
+    const {create}=await import("../music/elevenlabs.js");
+    provider=adapters.presentationMusicProvider??create({env});
+    const quotes=generated.map(t=>provider.cacheStatus({},paramsFor(t)));
+    const estimate=quotes.reduce((sum,q)=>sum+(q.cached?0:q.cost_usd_estimate),0);
+    if(!Number.isFinite(estimate)||estimate>Number(raw))throw Error("soundtrack generation would exceed --max-cost-usd");
+    adapters.notice?.(`presentation: explicitly requested soundtrack generation, estimated US$${estimate.toFixed(2)} (cached tracks free)`);
+  }
+  const supplied=new Map();let total=0;
+  for(const [i,track] of (plan.soundtracks??[]).entries())if(!track.generate){
+    const media=await readPresentationAudio(track,root);total+=media.bytes.length;
+    if(total>MAX_SOUNDTRACK_BYTES)throw Error("soundtracks exceed 64 MB; compress tracks before exporting");
+    supplied.set(i,media);
+  }
+  const audio=new Map();
+  for(const [i,track] of (plan.soundtracks??[]).entries()){
+    const dir=path.join(project,"presentation-assets");await mkdir(dir,{recursive:true});
+    let media=supplied.get(i);
+    if(track.generate){
+      const out=path.join(dir,`soundtrack-${i+1}.mp3`);
+      const receipt=await provider.generate({},paramsFor(track),{outFile:out});
+      receipts.push({track:i+1,provider:"elevenlabs",model:receipt.model,cached:receipt.cached,cost_usd:receipt.cost_usd,generated_seconds:receipt.generated_seconds});
+      media=await readPresentationAudio({src:path.basename(out)},dir);
+      total+=media.bytes.length;
+      if(total>MAX_SOUNDTRACK_BYTES)throw Error("soundtracks exceed 64 MB; compress tracks before exporting");
+    }
+    const relative=`presentation-assets/soundtrack-${i+1}.${media.kind}`;
+    await writeFile(path.join(project,relative),media.bytes);
+    track.src=relative;delete track.data;delete track.generate;
+    audio.set(i,`data:${media.mime};base64,${media.bytes.toString("base64")}`);
+  }
+  return {audio,receipts};
+}

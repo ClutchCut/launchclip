@@ -14,7 +14,7 @@ const icons = {
 };
 const icon = name => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 export function editorMarkup(title,esc){
-  return `<div class="presentation-controls"><button id="start-edit">${icon("select")} Edit deck</button><button id="toggle-notes">Notes</button><button id="toggle-reveals">Reveal mode</button><button id="fullscreen">Fullscreen</button></div>
+  return `<div class="presentation-controls"><button id="start-edit">${icon("select")} Edit deck</button><button id="toggle-notes">Notes</button><button id="toggle-reveals">Reveal mode</button><button id="fullscreen">Fullscreen</button><span id="soundtrack-live" hidden><button id="soundtrack-toggle" aria-pressed="false">Play music</button><label>Music volume <input id="soundtrack-volume" type="range" min="0" max="1" value="1" step=".05"></label></span></div>
   <aside class="presenter-note" aria-live="polite"></aside>
   <div class="editor-shell" aria-label="Presentation editor">
     <header class="editor-header">
@@ -51,7 +51,7 @@ export function editorMarkup(title,esc){
       </div>
       <section id="layer-list-panel" class="layer-list-panel" hidden aria-label="Layer order"><div class="layer-list-header"><h3>Layers</h3><select id="add-layer" aria-label="Add layer"><option value="">+ Add</option><option value="text">Text</option><option value="shape">Shape</option><option value="chart">Chart</option><option value="connector">Connector</option><option value="image">Image…</option><option value="video">Video…</option></select><input id="new-video-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" class="editor-file-input"><input id="new-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="editor-file-input"></div><div id="layer-list"></div><div class="layer-actions"><button id="layer-forward" aria-label="Bring layer forward" title="Bring forward">↑</button><button id="layer-backward" aria-label="Send layer backward" title="Send backward">↓</button><button id="duplicate-layer" aria-label="Duplicate layer" title="Duplicate layer">${icon("duplicate")}</button><button id="delete-layer" aria-label="Delete layer" title="Delete layer">${icon("trash")}</button></div></section>
       <section id="brand-controls" class="brand-controls" hidden><div class="brand-heading"><h3>Brand colours</h3><span id="brand-world"></span></div><div id="brand-swatches" class="brand-swatches"></div><p>Linked colours update across all slides. Hand-picked overrides and images stay unchanged.</p></section>
-      <div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
+      <section class="chart-controls" id="soundtrack-editor"><h3>Soundtracks</h3><p>Music starts only when the presenter clicks Play music. Scope tracks to selected slides; a deck-wide track fills gaps.</p><div id="soundtrack-list"></div><label for="soundtrack-add" class="editor-replace">+ Add soundtrack</label><input id="soundtrack-add" class="editor-file-input" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*"></section><div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
     </aside>
     <dialog id="ai-slide-dialog" class="editor-ai-dialog"><header><div><h2>Create slides with AI</h2><p id="ai-placement"></p></div><button id="close-ai-dialog" aria-label="Close">×</button></header><p>Use your chat agent or LaunchClip's revision command. This offline editor never sends your deck or stores provider credentials.</p><label class="editor-field">What should the new slide say?<textarea id="ai-brief" rows="4" placeholder="Describe the content, audience and visual direction…"></textarea></label><label class="editor-field">Number of slides<select id="ai-count"><option>1</option><option>2</option><option>3</option></select></label><div class="ai-steps"><button id="ai-download" class="editor-primary">1. Save source JSON</button><button id="ai-copy">2. Copy instruction</button></div><textarea id="ai-instruction" aria-label="AI agent instruction" rows="5" readonly></textarea><p id="ai-status" role="status">Give the saved JSON and instruction to your agent. Open the new output HTML to continue editing.</p></dialog>
     <footer class="editor-footer"><div class="editor-zoom" aria-label="Canvas zoom"><button id="zoom-out" aria-label="Zoom out">${icon("minus")}</button><button id="zoom-reset" title="Fit slide to workspace">Fit</button><button id="zoom-in" aria-label="Zoom in">${icon("plus")}</button></div><span id="edit-status" role="status">Select any text or image to edit.</span><span id="editor-save-state">Local deck</span></footer>
@@ -82,12 +82,13 @@ html:has(body.editing){scroll-snap-type:none;overflow:hidden;background:#eceef2}
 .editor-shell .editor-ai-button{width:100%;color:var(--editor-accent);border-color:#d7d0ff;background:#f7f5ff;font-size:12px;font-weight:600;margin:4px 0 8px}.editor-ai-dialog{width:min(540px,calc(100vw - 28px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid #d9dae4;border-radius:14px;padding:24px;background:white;color:#161722;box-shadow:0 24px 68px #12152b38}.editor-ai-dialog::backdrop{background:#1e20336b}.editor-ai-dialog[open]{display:grid;gap:14px}.editor-ai-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px}.editor-ai-dialog header button{padding:4px 10px;font-size:19px}.editor-ai-dialog p{font-size:13px;color:var(--editor-muted)}.editor-ai-dialog textarea,.editor-ai-dialog select{font-size:13px;line-height:1.45;font-family:inherit;color:var(--editor-ink);background:#fff;border:1px solid #d9dae1;border-radius:8px;padding:10px;width:100%;resize:vertical}.editor-ai-dialog #ai-instruction{font-size:12px;color:#515568;background:#f7f8fb}.ai-steps{display:flex;gap:8px}.ai-steps button{flex:1}.editor-ai-dialog #ai-status{font-size:12px}
 @media(max-width:720px){.editor-slides{height:135px;display:flex;flex-direction:column;overflow:hidden}#slide-thumbnails{flex:1;overflow-x:auto;overflow-y:hidden;max-width:100%;padding-bottom:3px}.editor-slide-controls{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}.slide-actions{display:flex;flex:1;max-width:180px;margin:0;padding:3px 0;border:0}.editor-shell .editor-ai-button{width:auto;margin:2px 0 0;padding:4px 8px}.editing #deck-pages{top:calc(var(--editor-top) + 135px)}.ai-steps{flex-direction:column}}
 .connector-point{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 24px;gap:5px;align-items:center;margin:6px 0;font-size:12px}.connector-point input{min-width:0;width:100%;padding:6px;border:1px solid #d9dae1;border-radius:6px}.connector-point button{padding:2px!important;min-width:0!important}.editor-shell #connector-add-point,.editor-shell #connector-reverse{font-size:12px;padding:7px}
+#soundtrack-live{display:inline-flex;align-items:center;gap:8px;color:white}#soundtrack-live[hidden]{display:none}#soundtrack-live label{display:flex;align-items:center;gap:5px;font-size:11px}#soundtrack-volume{width:64px}#soundtrack-list{display:grid;gap:9px}.soundtrack-row{border:1px solid #d9dae1;border-radius:8px;padding:8px;display:grid;gap:6px}.soundtrack-row label{font-size:12px;display:grid;gap:3px}.soundtrack-row input[type=text],.soundtrack-row input[type=number]{min-width:0;width:100%;font:inherit;border:1px solid #d9dae1;padding:5px;border-radius:4px}.soundtrack-row .loop-label{display:flex;align-items:center;gap:4px}.static-media #soundtrack-live{display:none!important}
 @media print{html:has(body.editing),body.editing{overflow:visible!important}.editor-shell,.presentation-controls,.selection-overlay{display:none!important}.editing #deck-pages{position:static!important;display:block!important;padding:0!important;overflow:visible!important;background:white!important}.editing #deck-pages>.page{display:block!important}.editing #deck-pages .slide{box-shadow:none!important;outline:none!important;overflow:hidden!important;zoom:1!important}.editing #deck-pages [data-field],.editing #deck-pages [data-edit-image],.editing #deck-pages .selected-layer{outline:none!important}}
 `;
 
 // Serialized function runs in the generated offline HTML; all dependencies
 // are passed explicitly. User text is always stored as text, never HTML.
-export function bootPresentationEditor(overflowCheck,width,height,resolvePalette,connectorArtwork,videoKind,maxVideoBytes,maxDeckVideoBytes){
+export function bootPresentationEditor(overflowCheck,width,height,resolvePalette,connectorArtwork,videoKind,maxVideoBytes,maxDeckVideoBytes,audioKind,audioMime,validateSoundtracks,remapSoundtracks,MAX_TRACK_BYTES,MAX_SOUNDTRACK_BYTES){
   const $=id=>document.getElementById(id);
   const deck=$("deck-pages"),note=document.querySelector(".presenter-note");
   let pages=[...deck.querySelectorAll(".page")];
@@ -120,8 +121,8 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
       const id=assetKey(src);keys.add(id);media.removeAttribute("src");media.dataset.historyAsset=id;
       const poster=media.getAttribute("poster");if(poster?.startsWith("data:image/")){const posterId=assetKey(poster);keys.add(posterId);media.removeAttribute("poster");media.dataset.historyPoster=posterId;}
     }
-    const plan=JSON.stringify(sourcePlan.slides,(key,value)=>{
-      if(key==="data"&&typeof value==="string"&&/^data:(image|video)\//.test(value)){const id=assetKey(value);keys.add(id);return {historyImage:id};}
+    const plan=JSON.stringify({slides:sourcePlan.slides,soundtracks:sourcePlan.soundtracks},(key,value)=>{
+      if(key==="data"&&typeof value==="string"&&/^data:(image|video|audio)\//.test(value)){const id=assetKey(value);keys.add(id);return {historyImage:id};}
       return value;
     });
     return {id:nextId++,plan,brand:JSON.stringify(sourcePlan.brand??null),html:clone.innerHTML,keys,index:editorIndex};
@@ -152,7 +153,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function restore(state){
     restoring=true;clearTimeout(thumbTimer);clearTimeout(historyTimer);historyTimer=null;
     document.activeElement?.blur();clearSelection();
-    sourcePlan.slides=JSON.parse(state.plan,(key,value)=>key==="data"&&value?.historyImage?assets.get(value.historyImage):value);
+    const restored=JSON.parse(state.plan,(key,value)=>key==="data"&&value?.historyImage?assets.get(value.historyImage):value);sourcePlan.slides=restored.slides;if(restored.soundtracks)sourcePlan.soundtracks=restored.soundtracks;else delete sourcePlan.soundtracks;rebuildSoundtracks();renderSoundtrackEditor();
     const brand=JSON.parse(state.brand);if(brand)sourcePlan.brand=brand;else delete sourcePlan.brand;applyBrand();renderBrandControls();
     // Snapshot strings originate exclusively from this editor's own DOM and
     // escaped, validated rendering; image payloads use bounded internal refs.
@@ -264,6 +265,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   }
   function toggleEdit(){
     for(const video of deck.querySelectorAll("video"))video.pause();
+    stopSoundtrack();
     const i=current();if(editing){document.activeElement?.blur();record();}editing=!editing;document.body.classList.toggle("editing",editing);
     for(const el of fields())el.contentEditable=editing?"plaintext-only":"false";
     if(editing){
@@ -332,7 +334,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   }
   function finalizeStructure(index,message){
     clearTimeout(thumbTimer);pages=[...deck.querySelectorAll(".page")];bindPages();renumberSlides();
-    buildThumbs();goTo(index,false);record();setStatus(message);
+    buildThumbs();goTo(index,false);rebuildSoundtracks();renderSoundtrackEditor();record();setStatus(message);
   }
   function prepareMutation(){document.activeElement?.blur();if(historyTimer)record();clearSelection();}
   function addSlide(){
@@ -340,20 +342,20 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const data={layout:"canvas",title:"New slide",elements:[{type:"text",x:100,y:100,w:1720,h:180,text:"New slide",fontSize:80,font:"body"}]};
     const page=document.createElement("div"),slide=document.createElement("section"),surface=document.createElement("div");
     page.className="page";slide.className="slide canvas";slide.dataset.notes="";surface.className="canvas-surface";surface.style.background="var(--bg)";surface.append(createLayer(data.elements[0],0));slide.append(surface);page.append(slide);
-    sourcePlan.slides.splice(i,0,data);deck.insertBefore(page,pages[i]??null);finalizeStructure(i,"Added a blank canvas slide.");
+    remapTracks(n=>n>i?n+1:n);sourcePlan.slides.splice(i,0,data);deck.insertBefore(page,pages[i]??null);finalizeStructure(i,"Added a blank canvas slide.");
   }
   function duplicateSlide(){
     if(pages.length>=40)return;prepareMutation();const i=editorIndex+1,data=structuredClone(sourcePlan.slides[editorIndex]),page=pages[editorIndex].cloneNode(true);
     removeEditingMarks(page,true);page.classList.remove("editor-active");
-    sourcePlan.slides.splice(i,0,data);deck.insertBefore(page,pages[i]??null);finalizeStructure(i,"Duplicated slide.");
+    remapTracks(n=>n>i?n+1:n,{from:i,to:i+1});sourcePlan.slides.splice(i,0,data);deck.insertBefore(page,pages[i]??null);finalizeStructure(i,"Duplicated slide.");
   }
   function deleteSlide(){
     if(pages.length<=1)return;prepareMutation();const i=editorIndex;
-    sourcePlan.slides.splice(i,1);pages[i].remove();finalizeStructure(Math.min(i,sourcePlan.slides.length-1),"Deleted slide. Undo restores it.");
+    remapTracks(n=>n===i+1?null:n>i+1?n-1:n);sourcePlan.slides.splice(i,1);pages[i].remove();finalizeStructure(Math.min(i,sourcePlan.slides.length-1),"Deleted slide. Undo restores it.");
   }
   function moveSlide(from,to){
     if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>=pages.length||to<0||to>=pages.length||from===to)return;
-    prepareMutation();const page=pages[from];const [data]=sourcePlan.slides.splice(from,1);sourcePlan.slides.splice(to,0,data);
+    prepareMutation();remapTracks(n=>n===from+1?to+1:from<to&&n>from+1&&n<=to+1?n-1:from>to&&n>=to+1&&n<from+1?n+1:n);const page=pages[from];const [data]=sourcePlan.slides.splice(from,1);sourcePlan.slides.splice(to,0,data);
     page.remove();deck.insertBefore(page,[...deck.querySelectorAll(".page")][to]??null);finalizeStructure(to,"Slide reordered.");
   }
   $("add-slide").addEventListener("click",addSlide);$("duplicate-slide").addEventListener("click",duplicateSlide);$("delete-slide").addEventListener("click",deleteSlide);
@@ -527,6 +529,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   function exportPlan(){
     if(fields().some(el=>el.getAttribute("aria-invalid")==="true")){setStatus("Restore empty fields before saving.");return null;}
     const plan=JSON.parse(JSON.stringify(sourcePlan));let total=0;
+    try{validateSoundtracks(plan.soundtracks,plan.slides.length,MAX_TRACK_BYTES,()=>false);if(audioBytes(plan.soundtracks)>MAX_SOUNDTRACK_BYTES)throw Error("Soundtracks exceed 64 MB.");}catch(error){setStatus(error.message);return null;}
     for(const [i,slide] of plan.slides.entries())for(const figure of pages[i].querySelectorAll("[data-edit-image]")){
       const img=figure.querySelector("img");if(!img)continue;const image=fieldPath(slide,figure.dataset.editImage);
       image.data=img.getAttribute("src");delete image.src;delete image.prompt;total+=Math.ceil(image.data.length*3/4);
@@ -589,7 +592,7 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const plan=exportPlan();if(!plan)return;
     const bad=validateAll();if(bad.length){setStatus("Overflow on slides "+bad.join(", ")+". Adjust the layout or save source JSON.");return;}
     const clone=document.documentElement.cloneNode(true);clone.querySelector("#source-plan").textContent=JSON.stringify(plan).replace(/</g,"\\u003c");
-    clone.querySelector("body").classList.remove("editing");clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#connector-controls").hidden=true;clone.querySelector("#video-controls").hidden=true;clone.querySelector("#connector-points").replaceChildren();clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
+    clone.querySelector("body").classList.remove("editing");clone.querySelector("#soundtrack-list").replaceChildren();clone.querySelector("#soundtrack-toggle").textContent="Play music";clone.querySelector("#soundtrack-toggle").setAttribute("aria-pressed","false");clone.querySelector("#soundtrack-live").hidden=true;clone.querySelector("#slide-thumbnails").replaceChildren();clone.querySelector("#image-preview").replaceChildren(document.createTextNode("No image yet"));clone.querySelector("#layer-list").replaceChildren();clone.querySelector("#chart-values").replaceChildren();clone.querySelector("#brand-swatches").replaceChildren();clone.querySelector("#brand-controls").hidden=true;clone.querySelector("#layer-list-panel").hidden=true;clone.querySelector("#chart-controls").hidden=true;clone.querySelector("#table-controls").hidden=true;clone.querySelector("#table-rows").replaceChildren();clone.querySelector("#shape-controls").hidden=true;clone.querySelector("#connector-controls").hidden=true;clone.querySelector("#video-controls").hidden=true;clone.querySelector("#connector-points").replaceChildren();clone.querySelector("#ai-slide-dialog").removeAttribute("open");clone.querySelector("#ai-brief").textContent="";clone.querySelector("#ai-instruction").textContent="";clone.querySelector("#editor-save-state").textContent="Local deck";
     clone.querySelector(".image-controls").classList.remove("visible");clone.querySelector(".layer-controls").classList.remove("visible");clone.querySelector(".presenter-note").classList.remove("visible");
     for(const page of clone.querySelectorAll(".editor-active"))page.classList.remove("editor-active");removeEditingMarks(clone);
     download("presentation-edited.html","<!doctype html>"+clone.outerHTML,"text/html");markSaved();setStatus("Saved edited HTML.");
@@ -792,6 +795,97 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
   $("exit-edit").addEventListener("click",toggleEdit);$("start-edit").addEventListener("click",toggleEdit);
   $("toggle-notes").addEventListener("click",()=>{notes=!notes;update();});$("toggle-reveals").addEventListener("click",()=>{reveals=!reveals;step=0;update();});
   $("fullscreen").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.();});
+
+  // Detached audio elements have no visible stage footprint and never appear
+  // in PDF/PNG or held-still video exports. The sole audio bytes are embedded
+  // in sourcePlan, not duplicated in an audio DOM attribute or history HTML.
+  let audioPlayers=[],soundtrackEnabled=false,masterVolume=1,activeTrack=-1;
+  function audioBytes(tracks){return (tracks??[]).reduce((sum,t)=>sum+(t.data?Math.ceil(t.data.split(",")[1].length*3/4):0),0);}
+  function remapTracks(map,duplicate){if(sourcePlan.soundtracks)sourcePlan.soundtracks=remapSoundtracks(sourcePlan.soundtracks,map,duplicate);}
+  function stopSoundtrack(){
+    soundtrackEnabled=false;activeTrack=-1;audioPlayers.forEach(a=>a.pause());updateSoundtrackButton();
+  }
+  function updateSoundtrackButton(){
+    const title=activeTrack>=0?sourcePlan.soundtracks[activeTrack]?.title:null;
+    $("soundtrack-live").hidden=!(sourcePlan.soundtracks??[]).some(t=>t.data);
+    $("soundtrack-toggle").textContent=soundtrackEnabled?"Pause music":"Play music";
+    $("soundtrack-toggle").setAttribute("aria-pressed",String(soundtrackEnabled));
+    $("soundtrack-toggle").title=title??"Enable music for this presentation";
+  }
+  function rebuildSoundtracks(){
+    stopSoundtrack();audioPlayers.forEach(a=>{a.removeAttribute("src");a.load();});audioPlayers=(sourcePlan.soundtracks??[]).map(t=>{
+      const a=new Audio();a.preload="none";if(t.data)a.src=t.data;a.loop=t.loop!==false;
+      a.volume=(t.volume??.35)*masterVolume;return a;
+    });updateSoundtrackButton();
+  }
+  function syncSoundtrack(index){
+    if(!soundtrackEnabled||editing||document.hidden||document.body.classList.contains("static-media")){audioPlayers.forEach(a=>a.pause());return;}
+    const tracks=sourcePlan.soundtracks??[],scoped=tracks.findIndex(t=>t.slides?.includes(index+1)&&t.data),next=scoped>=0?scoped:tracks.findIndex(t=>!t.slides&&t.data);
+    const videoPlays=[...pages[index].querySelectorAll("video")].some(v=>!v.paused&&!v.ended&&!v.muted&&v.volume>0);
+    activeTrack=next;
+    audioPlayers.forEach((a,i)=>{
+      a.volume=(tracks[i]?.volume??.35)*masterVolume;
+      if(i!==next||videoPlays){if(!a.paused)a.pause();return;}
+      if(a.paused&&!a.ended)a.play().catch(()=>{if(soundtrackEnabled&&activeTrack===i){stopSoundtrack();$("soundtrack-toggle").textContent="Play music (retry)";}});
+    });updateSoundtrackButton();
+  }
+  $("soundtrack-toggle").addEventListener("click",()=>{
+    if(soundtrackEnabled){stopSoundtrack();return;}
+    soundtrackEnabled=true;
+    for(const a of audioPlayers)if(a.ended)a.currentTime=0;
+    syncSoundtrack(current());
+  });
+  $("soundtrack-volume").addEventListener("input",e=>{masterVolume=Number(e.target.value);syncSoundtrack(current());});
+  for(const event of ["play","playing","pause","ended","volumechange"])deck.addEventListener(event,e=>{if(e.target.tagName==="VIDEO")syncSoundtrack(current());},true);
+  function parseTrackScope(raw){
+    if(!raw.trim())return undefined;
+    const nums=new Set();for(const part of raw.split(",")){
+      const m=/^\s*(\d+)(?:\s*-\s*(\d+))?\s*$/.exec(part);
+      if(!m)throw Error("Use slide numbers or ranges, e.g. 2-4, 7; blank means entire deck.");
+      const from=Number(m[1]),to=Number(m[2]??m[1]);if(from<1||to<from||to>sourcePlan.slides.length)throw Error("Soundtrack scope is outside the deck.");
+      for(let n=from;n<=to;n++)nums.add(n);
+    }return [...nums].sort((a,b)=>a-b);
+  }
+  function changeTracks(tracks){
+    try{validateSoundtracks(tracks,sourcePlan.slides.length,MAX_TRACK_BYTES,()=>false);if(audioBytes(tracks)>MAX_SOUNDTRACK_BYTES)throw Error("Soundtracks exceed 64 MB.");}
+    catch(error){setStatus(error.message);renderSoundtrackEditor();return false;}
+    if(historyTimer)record();sourcePlan.soundtracks=tracks;rebuildSoundtracks();renderSoundtrackEditor();record();setStatus("Soundtracks updated.");return true;
+  }
+  function renderSoundtrackEditor(){
+    const list=$("soundtrack-list");list.replaceChildren();
+    for(const [i,t] of (sourcePlan.soundtracks??[]).entries()){
+      const row=document.createElement("div");row.className="soundtrack-row";
+      function field(label,type,value,apply){
+        const l=document.createElement("label"),input=document.createElement("input");l.textContent=label;input.type=type;
+        if(type==="checkbox"){l.className="loop-label";input.checked=value;}else input.value=value;
+        if(type==="number"){input.min="0";input.max="1";input.step=".05";}
+        l.append(input);row.append(l);
+        input.addEventListener("change",()=>{try{
+          const tracks=sourcePlan.soundtracks.slice(),next={...tracks[i]};apply(next,input);tracks[i]=next;changeTracks(tracks);
+        }catch(error){setStatus(error.message);renderSoundtrackEditor();}});
+      }
+      field("Track title","text",t.title,(next,input)=>next.title=input.value.trim());
+      field("Slides (blank = entire deck)","text",t.slides?.join(", ")??"",(next,input)=>{const scope=parseTrackScope(input.value);if(scope)next.slides=scope;else delete next.slides;});
+      field("Track volume","number",t.volume??.35,(next,input)=>next.volume=Number(input.value));
+      field("Loop track","checkbox",t.loop!==false,(next,input)=>next.loop=input.checked);
+      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove soundtrack";remove.addEventListener("click",()=>changeTracks(sourcePlan.soundtracks.filter((_,n)=>n!==i)));row.append(remove);list.append(row);
+    }
+  }
+  $("soundtrack-add").addEventListener("change",async e=>{
+    const file=e.target.files[0];e.target.value="";if(!file||!editing)return;
+    try{
+      if(file.size>MAX_TRACK_BYTES)throw Error("Soundtrack exceeds 24 MB.");
+      const kind=audioKind(new Uint8Array(await file.slice(0,16).arrayBuffer())),mime=audioMime(kind);
+      if(!kind||!file.name.toLowerCase().endsWith("."+kind))throw Error("Choose an MP3, WAV, Ogg or M4A audio file.");
+      const reader=new FileReader(),data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([file],{type:mime}));});
+      if(!editing)return;
+      const tracks=sourcePlan.soundtracks??[],taken=new Set(tracks.flatMap(t=>t.slides??[]));
+      const scope=tracks.some(t=>!t.slides)?[editorIndex+1]:undefined;
+      if(scope&&taken.has(scope[0]))throw Error("This slide already has a scoped soundtrack; change its scope or remove it first.");
+      changeTracks([...tracks,{title:file.name,data,volume:.35,loop:true,...(scope?{slides:scope}:{})}]);
+    }catch(error){setStatus(error.message);}
+  });
+  rebuildSoundtracks();renderSoundtrackEditor();
   $("prev-edit").addEventListener("click",()=>goTo(editorIndex-1));$("next-edit").addEventListener("click",()=>goTo(editorIndex+1));
   for(const [id,delta] of [["zoom-out",-.15],["zoom-in",.15]])$(id).addEventListener("click",()=>{zoom=Math.max(.4,Math.min(2,Math.round((zoom+delta)*100)/100));size();});
   $("zoom-reset").addEventListener("click",()=>{zoom=1;size();});
@@ -811,9 +905,10 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
       for(const el of page.querySelectorAll("[data-reveal]"))el.classList.toggle("reveal-pending",reveals&&page===pages[i]&&Number(el.dataset.reveal)>step);
       for(const video of page.querySelectorAll("video"))if((page!==pages[i]||video.closest(".reveal-pending"))&&!video.paused)video.pause();
     }
+    syncSoundtrack(i);
   }
   bindPages();renderBrandControls();checkpoint=capture();savedId=checkpoint.id;updateHistoryUI();
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)for(const video of deck.querySelectorAll("video"))video.pause();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){for(const video of deck.querySelectorAll("video"))video.pause();stopSoundtrack();}});
   addEventListener("scroll",update,{passive:true});addEventListener("resize",size);size();update();
   addEventListener("keydown",event=>{
     if(aiDialog.open)return;

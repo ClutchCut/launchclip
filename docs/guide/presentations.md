@@ -154,6 +154,83 @@ Emoji are ordinary editable Unicode text. Native platform emoji fonts are
 fallbacks for characters not covered by the authored fonts; glyph appearance
 may vary by platform. Inspect the actual exports before delivery.
 
+### Live presentation soundtracks
+
+Use **Edit deck → Soundtracks → Add soundtrack** to supply a local MP3, WAV,
+Ogg (Vorbis/Opus) or M4A (AAC) track, or add a `soundtracks` array to the
+authored presentation plan. Files must be within the supplied assets directory
+(24 MB each, 64 MB total, at most 12 tracks). Browser codec support varies;
+convert unsupported audio with FFmpeg, for example
+`ffmpeg -i track.flac -vn -c:a libmp3lame -b:a 128k track.mp3`.
+
+```json
+{
+  "title": "A celebration",
+  "soundtracks": [
+    {"title": "Room music", "src": "room.mp3", "volume": 0.25, "loop": true},
+    {"title": "Closing song", "src": "closing.mp3", "slides": [3, 4], "volume": 0.8, "loop": false}
+  ],
+  "slides": [
+    {"layout":"title","title":"Welcome"},
+    {"layout":"section","title":"Our journey"},
+    {"layout":"section","title":"The celebration"},
+    {"layout":"title","title":"Thank you"}
+  ]
+}
+```
+
+Omit `slides` for one deck-wide bed. Lists of 1-based slide numbers select a
+section or individual slide and override the bed. Scoped memberships cannot
+overlap; use the editor's comma-separated range input (e.g. `2-4, 7`). Moving,
+duplicating and deleting slides preserves their music membership, and new blank
+slides use the deck bed. Undo/redo and both Save HTML and Save source JSON preserve
+the tracks. Track volume is 0–1 (default 0.35); loop defaults to true.
+
+In Present mode, click **Play music** to enable sound; nothing autoplays on
+opening the deck. A track continues across consecutive slides in its scope and
+pauses outside it, resuming when re-entered. An audible playing video pauses
+the soundtrack, which resumes when the video stops or the presenter advances.
+Adjust the live master music volume or pause music at any time. Leaving Present
+mode or hiding the browser tab pauses music and asks for a new click. Audio
+is embedded in the self-contained offline HTML; PDF/PNG and `--with-video`
+held-still MP4 exports remain silent.
+
+For custom original songs, you can request ElevenLabs explicitly in an
+**authored plan** by replacing a track's `src` with e.g.:
+
+```json
+{
+  "title": "Our original song",
+  "volume": 0.65,
+  "slides": [3, 4],
+  "loop": false,
+  "generate": {
+    "provider": "elevenlabs",
+    "prompt": "Create an uplifting acoustic song for the closing celebration, warm intimate vocals.",
+    "lyrics": "Here is an original beginning / We are writing it together",
+    "seconds": 45
+  }
+}
+```
+
+Omit `lyrics` for instrumental output. Lyrics are supplied to the music model
+as guidance, not guaranteed verbatim. With the key available in your environment,
+run (explicit paid opt-in and finite music preflight budget required):
+
+```bash
+launchclip make "A celebration" --format presentation --slide-plan deck.json \
+  --assets ./assets --music elevenlabs --max-cost-usd 1 --out celebration
+```
+
+The duration is 3–600 seconds, and the brief plus original lyrics may contain up
+to 3900 characters. No paid generation occurs simply because a key is present;
+`--plan-only` refuses unresolved music generation. LaunchClip preflights its
+configured estimated ElevenLabs price, uses the existing music cache, and
+copies the resulting local track into the output plan. Real provider billing
+may differ; approve an appropriate budget. Review the song before presenting.
+Use only audio you own or have permission to play, and only original briefs
+and lyrics for generation. The offline viewer never contacts a music provider.
+
 For original pictures, an agent can generate them with its available tools
 and reference the actual local image files. Headless generation is opt-in:
 use `image: {"prompt": "an original abstract mountain illustration", "alt":
@@ -178,7 +255,7 @@ scientific diagrams, labels, data and text remain native/editable. LaunchClip's 
 produces stills, not video. `--plan-only` leaves a labelled placeholder for
 an ungenerated image; final export refuses missing images. Do not fabricate
 product images, people, locations or data as evidence. The HTML embeds the
-raster pictures, supplied videos and the registered font files, so assets need no external
+raster pictures, supplied videos, soundtracks and the registered font files, so assets need no external
 network connection at presentation time.
 
 Keep units, caveats and sources on the slide. Use an explicit dash for a blank
@@ -188,7 +265,7 @@ table cell. Split content across slides before sacrificing reading size.
 - `PRESENTATION.json`: editable source plan.
 - `presentation.html`: offline, keyboard-controlled deck.
 - `presentation.pdf`: one 16:9 page per slide, selectable text.
-- `presentation-assets/`: copied slide images and video clips for editing and reuse.
+- `presentation-assets/`: copied slide images, video clips and audio tracks for editing and reuse.
 - `slides/slide-NN.png`: 1920×1080 stills.
 - `presentation.mp4`: optional, silent timed playback.
 - `MAKE.json`: reports the deck and output paths.
@@ -273,7 +350,7 @@ across the deck with undo/redo; save the portable source or edited HTML.
 
 **Save HTML** downloads the updated, offline deck for immediate
 playback. **Save source JSON** in the inspector downloads the editable plan with the current
-raster images and video clips embedded (80 MB aggregate images, 128 MB aggregate videos), so it can be re-rendered:
+raster images, video clips and audio tracks embedded (80 MB aggregate images, 128 MB aggregate videos, 64 MB aggregate soundtracks), so it can be re-rendered:
 ```bash
 launchclip make "A city for walking" --format presentation --slide-plan PRESENTATION-edited.json --out city-deck-v2
 ```
