@@ -106,6 +106,23 @@ work at human-controlled pace and from the back of a meeting room.
    preserves the embedded media. PDF/PNG and `--with-video` remain static:
    GIF first frame and video poster (or descriptive placeholder), not the
    actual clip/audio. Inspect both the static exports and live playback.
+   Only when requested, add local music via top-level
+   `soundtracks:[{title:"Room music",src:"music.mp3",volume:0.25,loop:true},
+   {title:"Closing song",src:"closing.wav",slides:[3,4],volume:0.7,loop:false,startSeconds:75}]`.
+   Omit slides for the only deck-wide bed; explicit 1-based lists override
+   the bed and cannot overlap. Files MP3, WAV, Ogg, M4A (24 MB each, 64 MB
+   deck, max 12 tracks). In the browser, Edit deck → Soundtracks adds files,
+   edits names, slide range (e.g. 2-4,7), volume, start time in seconds (optional `startSeconds`, defaults to 0), and looping; Save HTML/JSON
+   retains bytes. Present mode requires a click on Play music; tracks pause
+   outside scope and under audible video and resume when appropriate. Static
+   exports are silent. For an explicitly requested original ElevenLabs music
+   track only, an authored plan can replace src with
+   `generate:{provider:"elevenlabs",prompt:"Original presentation song",
+   lyrics:"Original lyrics here",seconds:45}`. Omit lyrics for instrumental.
+   Use --music elevenlabs and finite --max-cost-usd; a key alone or
+   --plan-only never authorizes generation. Review results; lyrics are
+   guidance, not guaranteed verbatim. No copyrighted music or lyrics; only
+   locally supplied authorized tracks or permitted original generation.
    Never merge different scientific specimens into one unlabeled organism;
    distinguish illustrative metaphor from anatomical or factual evidence. Use actual supplied product
    photos/screenshots as proof, never generated proof. Headless generation

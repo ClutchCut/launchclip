@@ -9,7 +9,8 @@ import { validatePresentation, renderPresentationHtml } from "./presentation.js"
 import { presentationImageSlots, CANVAS_DIRECTION } from "./presentation_canvas.js";
 import { COMPOSITION_DIRECTION } from "./presentation_composition.js";
 import { presentationVideoSlots, MAX_DECK_VIDEO_BYTES } from "./presentation_video.js";
-import { availablePresentationImages, availablePresentationVideos, presentationStyle, readPresentationImage, readPresentationVideo } from "./presentation_assets.js";
+import { remapSoundtracks, MAX_SOUNDTRACK_BYTES } from "./presentation_audio.js";
+import { availablePresentationImages, availablePresentationVideos, presentationStyle, readPresentationImage, readPresentationVideo, readPresentationAudio } from "./presentation_assets.js";
 
 const SCHEMA_VERSION = "launchclip.presentation-revision.v1";
 const MAX_ASSET_BYTES = 80 * 1024 * 1024;
@@ -71,6 +72,7 @@ export function applyPresentationInsertion(source, insertion, patch) {
   if(!Array.isArray(patch.insert)||patch.insert.length!==insertion.count)throw new Error(`insertion patch must contain exactly ${insertion.count} complete slide object(s)`);
   const result=structuredClone(source);
   result.slides.splice(insertion.after,0,...structuredClone(patch.insert));
+  if(result.soundtracks)result.soundtracks=remapSoundtracks(result.soundtracks,n=>n>insertion.after?n+insertion.count:n);
   return validatePresentation(result);
 }
 
@@ -153,7 +155,8 @@ async function sourceAssets(source) {
 }
 
 function modelSource(source, targets, assets, insertion) {
-  const {slides,...context} = structuredClone(source);
+  const {slides,soundtracks,...context} = structuredClone(source);
+  if(soundtracks)context.soundtracks=soundtracks.map(({title,slides,volume,loop})=>({title,slides,volume,loop}));
   const plan = {...context,slides};
   // Existing browser-exported embedded images can be retained by opaque alias;
   // do not serialize their base64 or send image contents to a text model.
@@ -247,6 +250,15 @@ export async function revisePresentation(sourceArg, options={}, adapters={}) {
   // Map each result index back to the source index (or null for a new slide).
   const sourceIndexFor=i=>!insertion||i<insertion.after?i:i<insertion.after+insertion.count?null:i-insertion.count;
   const originalAssets=await sourceAssets(source);
+  const audio=new Map(),audioFiles=new Map();let audioTotal=0;
+  for(const [i,track] of (source.plan.soundtracks??[]).entries()){
+    if(track.generate)throw Error("resolve the generated soundtrack with make before revising slides");
+    if(track.src&&track.src.split("/")[0].toLowerCase()==="slides")throw Error("soundtrack paths cannot be inside the reserved slides directory");
+    const media=await readPresentationAudio(track,source.root);
+    audioTotal+=media.bytes.length;if(audioTotal>MAX_SOUNDTRACK_BYTES)throw Error("soundtracks exceed 64 MB");
+    audio.set(i,`data:${media.mime};base64,${media.bytes.toString("base64")}`);
+    if(track.src)audioFiles.set(track.src,media.bytes);
+  }
   const newRoot=options.assets!==undefined?await realpath(path.resolve(cwd,scalar(options.assets,"--assets"))):null;
   const approvedAssets=newRoot?[...await availablePresentationImages(newRoot),...await availablePresentationVideos(newRoot)]:[];
   const patch=authored?JSON.parse(await readFile(path.resolve(cwd,scalar(options.patch,"--patch")),"utf8")):
@@ -267,18 +279,19 @@ export async function revisePresentation(sourceArg, options={}, adapters={}) {
   // A custom brand/style is computed using the same rules as make, without
   // writing normalized brand metadata back into the existing source plan.
   const style=await presentationStyle(plan,{},source.root);
+  for(const [file,bytes] of audioFiles){if(resolved.files.has(file)&&!resolved.files.get(file).equals(bytes))throw Error("soundtrack asset conflicts with a slide asset");resolved.files.set(file,bytes);}
   // Exclusive directory creation also prevents a race from overwriting a
   // project created after preflight. Never update the original directory.
   await mkdir(project);
   const files={plan:"PRESENTATION.json",html:"presentation.html",patch:"REVISION-PATCH.json",revision:"REVISION.json"};
   const receipt={schema_version:SCHEMA_VERSION,project,source_plan:source.file,source_sha256:sha(source.raw),plan_sha256:sha(pretty(plan)),mode:authored?"authored":"model",operation:insertion?"insert":"revise",...(insertion?{insert_after:insertion.after,inserted:targets}:{}),source_count:source.plan.slides.length,output_count:plan.slides.length,status:"ready-for-review",checked:false,targets,changed,unchanged,slides:perSlide,assets:[...resolved.files].map(([file,bytes])=>({file,sha256:sha(bytes)})),files,target_previews:[]};
-  const makeReport={schema_version:"launchclip.make.v1",project,status:"ready-for-review",routing:{lane:"presentation",aspect:"16:9",format:{width:1920,height:1080},reasons:["scoped presentation revision"]},presentation:{slides:plan.slides.length,theme:plan.theme??"light",style:style.name,images:presentationImageSlots(plan).length,videos:presentationVideoSlots(plan).length,files,checked:false},revision:{source:source.file,operation:receipt.operation,targets,changed,unchanged,receipt:files.revision},next_steps:["Review changed slides in the HTML and the full contact sheet. The source project was not modified."]};
+  const makeReport={schema_version:"launchclip.make.v1",project,status:"ready-for-review",routing:{lane:"presentation",aspect:"16:9",format:{width:1920,height:1080},reasons:["scoped presentation revision"]},presentation:{slides:plan.slides.length,theme:plan.theme??"light",style:style.name,images:presentationImageSlots(plan).length,videos:presentationVideoSlots(plan).length,soundtracks:audio.size,files,checked:false},revision:{source:source.file,operation:receipt.operation,targets,changed,unchanged,receipt:files.revision},next_steps:["Review changed slides in the HTML and the full contact sheet. The source project was not modified."]};
   async function writeReceipts(){await writeFile(path.join(project,files.revision),pretty(receipt));await writeFile(path.join(project,"MAKE.json"),pretty(makeReport));}
   try{
     for(const [file,bytes] of resolved.files){await mkdir(path.dirname(path.join(project,file)),{recursive:true});await writeFile(path.join(project,file),bytes,{flag:"wx"});}
     await writeFile(path.join(project,files.plan),pretty(plan));
     await writeFile(path.join(project,files.patch),pretty(patch));
-    await writeFile(path.join(project,files.html),renderPresentationHtml(plan,{images:resolved.images,styleCss:style.css}));
+    await writeFile(path.join(project,files.html),renderPresentationHtml(plan,{images:resolved.images,styleCss:style.css,audio}));
     if(!options.planOnly){
       const {exportPresentation}=await import("./presentation_render.js");
       Object.assign(files,await exportPresentation(project,plan,{withVideo:options.withVideo,env:adapters.env}));

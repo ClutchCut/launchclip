@@ -5,6 +5,7 @@ import path from "node:path";
 import { EDITOR_CSS, editorMarkup, bootPresentationEditor } from "./presentation_editor.js";
 import { CANVAS_DIRECTION, CANVAS_CSS, validateCanvas, renderCanvas } from "./presentation_canvas.js";
 import { videoKind, MAX_VIDEO_BYTES, MAX_DECK_VIDEO_BYTES } from "./presentation_video.js";
+import { validateSoundtracks, audioKind, audioMime, remapSoundtracks, MAX_TRACK_BYTES, MAX_SOUNDTRACK_BYTES } from "./presentation_audio.js";
 import { connectorArtwork } from "./presentation_connector.js";
 import { presentationOverflow } from "./presentation_geometry.js";
 import { COMPOSITION_DIRECTION, COMPOSITION_CSS, validateComposition, renderComposition } from "./presentation_composition.js";
@@ -25,7 +26,7 @@ const SCHEMA = {
 };
 
 export const PRESENTATION_DIRECTION = `Design a 16:9 meeting presentation, not a social carousel or video. Return one JSON object in presentation_json with title, theme ("light", "dark", "warm", "professional", "playful", "indie"), and slides. Select one optional designWorld ID for a coherent palette, font pairing, art medium and visual rhythm; this is a flexible design language, not a template. Choose the legacy theme to match the audience; playful is colourful and expressive, indie is editorial and distinctive, professional is precise and restrained. For a tailored art direction, supply brand {colors:{bg,paper,ink,primary,secondary,accent} as #RRGGBB, fonts:{display,body,meta} from bundled families (e.g. Instrument Serif, DM Serif Display, Fraunces, Space Grotesk, Manrope, DM Sans, JetBrains Mono)}. A requested --style pack takes precedence.
-Before choosing layouts, develop a creative direction: audience, objective, desired response, central thesis, narrative approach (e.g. reveal, investigation, teaching, progress review, proposal, celebration), and a coherent art direction (typography, palette, image treatment, rhythm). Record these as direction {audience, objective, response, thesis, narrative, artDirection}. Write the sequence of slide claims first: each earns its place and changes what the audience understands. Open with the right emotional or intellectual question, build a meaningful progression, finish with an earned decision or memorable closing. Not every talk is a pitch; match its purpose. Vary dense evidence slides with quiet or dramatic moments; do not manufacture drama or omit necessary detail. Use informative takeaway titles, consistent hierarchy, restrained editorial typography, and meaningful layout changes. Do not invent facts, statistics, sources, or quotes. Preserve user-supplied detail and exact figures, units, caveats, and ordering if given. Put necessary detail in a table or parallel columns; split crowded sections into consecutive slides rather than removing information or shrinking type. No forced hooks, engagement CTA, captions, narration, music, or rapid visual changes.
+Before choosing layouts, develop a creative direction: audience, objective, desired response, central thesis, narrative approach (e.g. reveal, investigation, teaching, progress review, proposal, celebration), and a coherent art direction (typography, palette, image treatment, rhythm). Record these as direction {audience, objective, response, thesis, narrative, artDirection}. Write the sequence of slide claims first: each earns its place and changes what the audience understands. Open with the right emotional or intellectual question, build a meaningful progression, finish with an earned decision or memorable closing. Not every talk is a pitch; match its purpose. Vary dense evidence slides with quiet or dramatic moments; do not manufacture drama or omit necessary detail. Use informative takeaway titles, consistent hierarchy, restrained editorial typography, and meaningful layout changes. Do not invent facts, statistics, sources, or quotes. Preserve user-supplied detail and exact figures, units, caveats, and ordering if given. Put necessary detail in a table or parallel columns; split crowded sections into consecutive slides rather than removing information or shrinking type. No forced hooks, engagement CTA, captions, narration, music, or rapid visual changes. Do not invent soundtrack references or generate music; an authored plan or editor may supply optional live soundtracks.
 For non-canvas layouts, each slide has layout, title, optional intent (what changes for the audience), notes (speaker cues or explanation, not a substitute for required visible content), moment ("normal", "dark", "quiet" to vary rhythm within the art direction), optional eyebrow, body, source, density ("comfortable" default or "compact" for dense material), image, and seconds (reading time for optional video, 1–120; allow 15–30 seconds for dense slides). Use:
 - title or section: title and optional body.
 - content: items (1–8 strings, 1–12 compact), plus optional body.
@@ -92,6 +93,7 @@ export function validatePresentation(plan) {
   if (plan.direction != null) validateDirection(plan.direction);
   if (plan.designWorld != null && !selectedWorld(plan.designWorld)) throw new Error(`unknown designWorld; choose ${DESIGN_WORLD_NAMES.join(", ")}`);
   list(plan.slides, 1, MAX_SLIDES, "slides");
+  validateSoundtracks(plan.soundtracks,plan.slides.length);
   for (const [index, slide] of plan.slides.entries()) {
     const label = `slide ${index + 1}`;
     object(slide, label);
@@ -171,9 +173,10 @@ function slideContent(slide) {
   }
 }
 
-export function renderPresentationHtml(plan, { images = new Map(), styleCss = "" } = {}) {
+export function renderPresentationHtml(plan, { images = new Map(), styleCss = "", audio = new Map() } = {}) {
   validatePresentation(plan);
-  const sourceJson = JSON.stringify(plan).replace(/</g, "\\u003c");
+  const portable={...plan,...(plan.soundtracks?{soundtracks:plan.soundtracks.map((t,i)=>audio.has(i)?(({src,...rest})=>({...rest,data:audio.get(i)}))(t):t)}:{})};
+  const sourceJson = JSON.stringify(portable).replace(/</g, "\\u003c");
   const slides = plan.slides.map((slide, index) => {
     if(slide.layout==="canvas")return `<div class="page"><section class="slide canvas" data-notes="${esc(slide.notes??"")}" aria-label="Slide ${index+1}: ${esc(slide.title)}">${renderCanvas(slide,index,images,esc,editable)}</section></div>`;
     const picture = slide.image ? `<figure class="picture ${slide.image.fit ?? "contain"}" data-edit-image="image">${images.has(index)
@@ -232,7 +235,7 @@ ${styleCss}
 @page{size:${WIDTH}px ${HEIGHT}px;margin:0}@media print{html,body{background:white;scroll-snap-type:none} .page{display:block;min-height:0;break-after:page}.page:last-child{break-after:auto}.slide{zoom:1;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body class="${plan.theme ?? "light"}"><div id="deck-pages">${slides}</div>${editorMarkup(plan.title,esc)}<script type="application/json" id="source-plan">${sourceJson}</script>
 <script>
-(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT},${resolvePalette.toString()},${connectorArtwork.toString()},${videoKind.toString()},${MAX_VIDEO_BYTES},${MAX_DECK_VIDEO_BYTES});
+(${bootPresentationEditor.toString()})(${presentationOverflow.toString()},${WIDTH},${HEIGHT},${resolvePalette.toString()},${connectorArtwork.toString()},${videoKind.toString()},${MAX_VIDEO_BYTES},${MAX_DECK_VIDEO_BYTES},${audioKind.toString()},${audioMime.toString()},${validateSoundtracks.toString()},${remapSoundtracks.toString()},${MAX_TRACK_BYTES},${MAX_SOUNDTRACK_BYTES});
 </script></body></html>`;
 }
 
@@ -275,7 +278,7 @@ export async function runPresentation(prompt, options, adapters = {}) {
   const library = options.library;
   const slug = String(prompt).toLowerCase().match(/[a-z0-9]+/g)?.join("-").slice(0, 50) || "deck";
   const project = path.resolve(options.out || !library ? cwd : library.storage.projects, options.out ?? `launchclip-presentation-${slug}`);
-  const { availablePresentationImages, availablePresentationVideos, preparePresentationImages, preparePresentationVideos, presentationStyle } = await import("./presentation_assets.js");
+  const { availablePresentationImages, availablePresentationVideos, preparePresentationImages, preparePresentationVideos, preparePresentationAudio, presentationStyle } = await import("./presentation_assets.js");
   const planPath = options.slidePlan ? path.resolve(cwd, options.slidePlan) : null;
   const root = options.assets ? path.resolve(cwd, options.assets) : planPath ? path.dirname(planPath) : cwd;
   const assets = options.assets ? await availablePresentationImages(root) : [];
@@ -292,12 +295,13 @@ export async function runPresentation(prompt, options, adapters = {}) {
   await writeFile(path.join(project, files.plan), `${JSON.stringify(plan, null, 2)}\n`);
   const images = await preparePresentationImages(plan, { project, root, options, adapters, prompt, brand: style.brand });
   const videos=await preparePresentationVideos(plan,{project,root});
+  const {audio,receipts:soundtrackGeneration}=await preparePresentationAudio(plan,{project,root,options,adapters});
   await writeFile(path.join(project, files.plan), `${JSON.stringify(plan, null, 2)}\n`);
-  await writeFile(path.join(project, files.html), renderPresentationHtml(plan, { images:new Map([...images,...videos]), styleCss: style.css }));
+  await writeFile(path.join(project, files.html), renderPresentationHtml(plan, { images:new Map([...images,...videos]), styleCss: style.css, audio }));
   const report = {
     schema_version: "launchclip.make.v1", project, status: "ready-for-review",
     routing: { lane: PRESENTATION_FORMAT, aspect: "16:9", format: { width: WIDTH, height: HEIGHT }, reasons: ["meeting presentation; no social-video pacing or narration"] },
-    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", ...(plan.designWorld?{design_world:plan.designWorld}:{}), style: style.name, images: images.size, videos:videos.size, files, checked: false },
+    presentation: { slides: plan.slides.length, theme: plan.theme ?? "light", ...(plan.designWorld?{design_world:plan.designWorld}:{}), style: style.name, images: images.size, videos:videos.size, soundtracks:audio.size, ...(soundtrackGeneration.length?{soundtrack_generation:soundtrackGeneration}:{}), files, checked: false },
     next_steps: [`Review ${path.join(project, files.html)} using arrows or Page Up/Down. N toggles notes; P toggles optional live reveals; E opens in-place text and image editing; save HTML or JSON.`, "Inspect the full contact sheet and each slide, verify the brief and revise PRESENTATION.json before delivery."],
   };
   if (!options.planOnly) {

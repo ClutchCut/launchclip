@@ -183,9 +183,16 @@ function sectionName(section, index, count) {
  * force_instrumental. seed is only sent with a plan (the API rejects it with
  * a prompt).
  */
-export function buildMusicRequest(story, { seconds, bpm, prompt, model = "music_v1", seed, narrated = false, tailSeconds = MUSIC_TAIL_SECONDS, hints = null } = {}) {
+export function buildMusicRequest(story, { seconds, bpm, prompt, model = "music_v1", seed, narrated = false, tailSeconds = MUSIC_TAIL_SECONDS, hints = null, presentationLyrics, presentationPrompt = false } = {}) {
   const duration = Number(seconds ?? story?.resolved?.duration ?? story?.format?.duration);
   if (!(duration > 0)) throw new Error("buildMusicRequest needs the story duration in seconds");
+  if(presentationPrompt){
+    const length_ms=Math.round(duration*1000),brief=String(prompt??"").trim();
+    if(!brief||length_ms<MUSIC_MIN_MS||length_ms>MUSIC_MAX_MS)throw Error("presentation music requires a brief and 3–600 seconds");
+    const text=presentationLyrics?brief+"\nSing these original lyrics:\n"+presentationLyrics:brief+"\nInstrumental only, no vocals.";
+    if(text.length>4100)throw Error("presentation music brief and lyrics exceed 4100 characters");
+    return {mode:"prompt",body:{prompt:text,music_length_ms:length_ms,model_id:model,force_instrumental:!presentationLyrics},length_ms};
+  }
   const style = normalizeHints(hints);
   let tempo = Math.round(Number(bpm) > 0 ? Number(bpm) : 100);
   if (style.bpmRange) tempo = clamp(tempo, style.bpmRange[0], style.bpmRange[1]);
