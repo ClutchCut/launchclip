@@ -20,7 +20,7 @@ export function validateSoundtracks(tracks,slideCount,maxTrackBytes=MAX_TRACK_BY
   let global=false;const used=new Set();
   for(const [i,track] of tracks.entries()){
     const fail=msg=>{throw Error("soundtrack "+(i+1)+" "+msg);};
-    if(!track||typeof track!=="object"||Array.isArray(track)||Object.keys(track).some(k=>!["src","data","generate","title","slides","volume","loop"].includes(k)))fail("must be an object with src, data or generate, title, optional slides, volume and loop");
+    if(!track||typeof track!=="object"||Array.isArray(track)||Object.keys(track).some(k=>!["src","data","generate","title","slides","volume","loop","startSeconds"].includes(k)))fail("must be an object with src, data or generate, title, optional slides, volume, loop and startSeconds");
     if(typeof track.title!=="string"||!track.title.trim()||track.title.length>200)fail("needs a title of 1–200 characters");
     if([track.src,track.data,track.generate].filter(v=>v!=null).length!==1)fail("needs exactly one local src, embedded data, or explicit generate request");
     if(track.src!=null&&!pathCheck(track.src))fail("src must be a relative MP3, WAV, Ogg or M4A");
@@ -30,6 +30,7 @@ export function validateSoundtracks(tracks,slideCount,maxTrackBytes=MAX_TRACK_BY
       if(!g||typeof g!=="object"||Array.isArray(g)||Object.keys(g).some(k=>!["provider","prompt","lyrics","seconds"].includes(k))||g.provider!=="elevenlabs"||typeof g.prompt!=="string"||!g.prompt.trim()||!Number.isFinite(g.seconds)||g.seconds<3||g.seconds>600||g.lyrics!=null&&(typeof g.lyrics!=="string"||!g.lyrics.trim())||g.prompt.length+(g.lyrics?.length??0)>3900)fail("generate needs provider elevenlabs, brief, seconds (3–600), optional original lyrics (combined maximum 3900 characters)");
     }
     if(track.volume!=null&&(!Number.isFinite(track.volume)||track.volume<0||track.volume>1))fail("volume must be between 0 and 1");
+    if(track.startSeconds!=null&&(!Number.isFinite(track.startSeconds)||track.startSeconds<0))fail("startSeconds must be a finite nonnegative number of seconds");
     if(track.loop!=null&&typeof track.loop!=="boolean")fail("loop must be boolean");
     if(track.slides==null){if(global)fail("only one deck-wide soundtrack is allowed");global=true;continue;}
     if(!Array.isArray(track.slides)||!track.slides.length)fail("slides must be a nonempty array of 1-based slide numbers; omit for entire deck");

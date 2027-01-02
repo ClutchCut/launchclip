@@ -108,11 +108,11 @@ work at human-controlled pace and from the back of a meeting room.
    actual clip/audio. Inspect both the static exports and live playback.
    Only when requested, add local music via top-level
    `soundtracks:[{title:"Room music",src:"music.mp3",volume:0.25,loop:true},
-   {title:"Closing song",src:"closing.wav",slides:[3,4],volume:0.7,loop:false}]`.
+   {title:"Closing song",src:"closing.wav",slides:[3,4],volume:0.7,loop:false,startSeconds:75}]`.
    Omit slides for the only deck-wide bed; explicit 1-based lists override
    the bed and cannot overlap. Files MP3, WAV, Ogg, M4A (24 MB each, 64 MB
    deck, max 12 tracks). In the browser, Edit deck → Soundtracks adds files,
-   edits names, slide range (e.g. 2-4,7), volume and looping; Save HTML/JSON
+   edits names, slide range (e.g. 2-4,7), volume, start time in seconds (optional `startSeconds`, defaults to 0), and looping; Save HTML/JSON
    retains bytes. Present mode requires a click on Play music; tracks pause
    outside scope and under audible video and resume when appropriate. Static
    exports are silent. For an explicitly requested original ElevenLabs music

@@ -168,7 +168,7 @@ convert unsupported audio with FFmpeg, for example
   "title": "A celebration",
   "soundtracks": [
     {"title": "Room music", "src": "room.mp3", "volume": 0.25, "loop": true},
-    {"title": "Closing song", "src": "closing.mp3", "slides": [3, 4], "volume": 0.8, "loop": false}
+    {"title": "Closing song", "src": "closing.mp3", "slides": [3, 4], "volume": 0.8, "loop": false, "startSeconds": 75}
   ],
   "slides": [
     {"layout":"title","title":"Welcome"},
@@ -184,7 +184,7 @@ section or individual slide and override the bed. Scoped memberships cannot
 overlap; use the editor's comma-separated range input (e.g. `2-4, 7`). Moving,
 duplicating and deleting slides preserves their music membership, and new blank
 slides use the deck bed. Undo/redo and both Save HTML and Save source JSON preserve
-the tracks. Track volume is 0–1 (default 0.35); loop defaults to true.
+the tracks. Track volume is 0–1 (default 0.35); loop defaults to true. Set **Start time (seconds)** in the editor, or optional `startSeconds` in the plan (default 0), to start at a cue point such as 75 for 1:15. The value must be nonnegative and earlier than the end of the track. Looping returns to the cue point, and pauses resume without resetting it.
 
 In Present mode, click **Play music** to enable sound; nothing autoplays on
 opening the deck. A track continues across consecutive slides in its scope and

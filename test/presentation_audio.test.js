@@ -19,18 +19,20 @@ const data=()=>`data:audio/wav;base64,${wav().toString("base64")}`;
 const deck=tracks=>({title:"Presentation soundtrack",slides:structuredClone(slides),soundtracks:tracks});
 
 test("soundtracks validate deck fallback, unique scoped membership, local URLs, and explicit generation requests",async()=>{
-  const plan=deck([{title:"Global",data:data()},{title:"Scoped",data:data(),slides:[2,3],volume:.5,loop:false}]);
+  const plan=deck([{title:"Global",data:data()},{title:"Scoped",data:data(),slides:[2,3],volume:.5,loop:false,startSeconds:1.25}]);
   validatePresentation(plan);
   for(const bad of [
     [{title:"Bad",src:"../music.mp3"}],[{title:"Bad",src:"https://example.com/music.mp3"}],
     [{title:"One",data:data()},{title:"Two",data:data()}],
     [{title:"One",data:data(),slides:[2]},{title:"Two",data:data(),slides:[2]}],
     [{title:"Bad",data:data(),slides:[5]}],[{title:"Bad",data:data(),volume:2}],
+    ...[-1,NaN,Infinity,"1"].map(startSeconds=>[{title:"Bad",data:data(),startSeconds}]),
     [{title:"Bad",generate:{provider:"other",seconds:10,prompt:"original"}}]
   ])assert.throws(()=>validatePresentation(deck(bad)),/soundtrack/);
   await assert.rejects(()=>readPresentationAudio({data:"data:audio/mpeg;base64,"+wav().toString("base64")},process.cwd()),/type/);
   const inserted=applyPresentationInsertion(plan,{after:1,count:1},{insert:[{layout:"title",title:"New"}]});
   assert.deepEqual(inserted.soundtracks[1].slides,[3,4]);
+  assert.equal(inserted.soundtracks[1].startSeconds,1.25);
 });
 
 test("generation requires explicit opt-in, budget, and authored plan; lyrics branch is opt-in",async t=>{
@@ -76,7 +78,7 @@ test("live soundtrack allows a user click, continues across slides, pauses under
   const cwd=await mkdtemp(path.join(os.tmpdir(),"launchclip-audio-browser-"));t.after(()=>rm(cwd,{recursive:true,force:true}));
   await writeFile(path.join(cwd,"a.wav"),wav(8));await writeFile(path.join(cwd,"b.wav"),wav(8));
   execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=c=red:s=320x180:r=15:d=3","-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-t","3","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac",path.join(cwd,"film.mp4")]);
-  const plan=deck([{title:"Bed",src:"a.wav"},{title:"Section",src:"b.wav",slides:[3,4],volume:.5}]);
+  const plan=deck([{title:"Bed",src:"a.wav"},{title:"Section",src:"b.wav",slides:[3,4],volume:.5,startSeconds:2}]);
   plan.slides[2]={layout:"canvas",title:"Film",elements:[{type:"video",x:100,y:100,w:900,h:506,video:{src:"film.mp4",alt:"Red panel"}}]};
   await writeFile(path.join(cwd,"deck.json"),JSON.stringify(plan));
   const report=await runPresentation("Audio test",{cwd,slidePlan:"deck.json",out:"rendered",planOnly:true});
@@ -91,15 +93,22 @@ test("live soundtrack allows a user click, continues across slides, pauses under
     await page.waitForFunction(()=>!players[0].paused&&players[0].currentTime>.1);
     const before=await page.evaluate(()=>players[0].currentTime);
     await page.keyboard.press("ArrowRight");await page.waitForFunction(b=>players[0].currentTime>b+.1,before);
-    await page.keyboard.press("ArrowRight");await page.waitForFunction(()=>players[0].paused&&!players[1].paused&&players[1].currentTime>.1);
+    await page.keyboard.press("ArrowRight");await page.waitForFunction(()=>players[0].paused&&!players[1].paused&&players[1].currentTime>2.1);
+    const cueBeforeVideo=await page.evaluate(()=>players[1].currentTime);
     await page.locator(".video-play").click();await page.waitForFunction(()=>!document.querySelector("video").paused&&players[1].paused);
-    await page.keyboard.press("PageDown");await page.waitForFunction(()=>document.querySelector("video").paused&&!players[1].paused);
+    await page.keyboard.press("PageDown");await page.waitForFunction(b=>document.querySelector("video").paused&&!players[1].paused&&players[1].currentTime>b,cueBeforeVideo);
+    // Force a natural end on the current scoped track and verify looping returns to its cue.
+    await page.evaluate(()=>players[1].currentTime=players[1].duration-.15);
+    await page.waitForFunction(()=>players[1].currentTime>=2&&players[1].currentTime<3&&!players[1].paused);
     await page.locator("#start-edit").click();await page.waitForFunction(()=>players.every(a=>a.paused));
     await page.locator("#slide-thumbnails button").nth(1).click();
     await page.locator("#soundtrack-add").setInputFiles(path.join(cwd,"b.wav"));
     await page.waitForFunction(()=>document.querySelectorAll(".soundtrack-row").length===3);
     await page.locator(".soundtrack-row").nth(2).getByLabel("Track title").fill("Imported");
     await page.locator(".soundtrack-row").nth(2).getByLabel("Track title").press("Tab");
+    const cue=page.locator(".soundtrack-row").nth(2).getByLabel("Start time (seconds)");
+    await cue.fill("3.5");await cue.press("Tab");
+    assert.equal(await cue.inputValue(),"3.5");
     await page.locator("#duplicate-slide").click();
     assert.equal(await page.locator(".soundtrack-row").nth(2).getByLabel("Slides (blank = entire deck)").inputValue(),"2, 3");
     await page.locator("#undo-edit").click();
@@ -109,6 +118,8 @@ test("live soundtrack allows a user click, continues across slides, pauses under
     await page.goto(pathToFileURL(file).href);assert.equal(await page.evaluate(()=>players.length),3);
     assert.equal(await page.evaluate(()=>players.every(a=>a.paused)),true);
     await page.locator("#soundtrack-toggle").click();await page.waitForFunction(()=>!players[0].paused);
+    await page.keyboard.press("ArrowRight");await page.waitForFunction(()=>!players[2].paused&&players[2].currentTime>3.5);
+    await page.locator("#start-edit").click();assert.equal(await page.locator(".soundtrack-row").nth(2).getByLabel("Start time (seconds)").inputValue(),"3.5");
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

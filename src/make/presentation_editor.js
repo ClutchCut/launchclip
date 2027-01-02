@@ -51,7 +51,7 @@ export function editorMarkup(title,esc){
       </div>
       <section id="layer-list-panel" class="layer-list-panel" hidden aria-label="Layer order"><div class="layer-list-header"><h3>Layers</h3><select id="add-layer" aria-label="Add layer"><option value="">+ Add</option><option value="text">Text</option><option value="shape">Shape</option><option value="chart">Chart</option><option value="connector">Connector</option><option value="image">Image…</option><option value="video">Video…</option></select><input id="new-video-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" class="editor-file-input"><input id="new-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="editor-file-input"></div><div id="layer-list"></div><div class="layer-actions"><button id="layer-forward" aria-label="Bring layer forward" title="Bring forward">↑</button><button id="layer-backward" aria-label="Send layer backward" title="Send backward">↓</button><button id="duplicate-layer" aria-label="Duplicate layer" title="Duplicate layer">${icon("duplicate")}</button><button id="delete-layer" aria-label="Delete layer" title="Delete layer">${icon("trash")}</button></div></section>
       <section id="brand-controls" class="brand-controls" hidden><div class="brand-heading"><h3>Brand colours</h3><span id="brand-world"></span></div><div id="brand-swatches" class="brand-swatches"></div><p>Linked colours update across all slides. Hand-picked overrides and images stay unchanged.</p></section>
-      <section class="chart-controls" id="soundtrack-editor"><h3>Soundtracks</h3><p>Music starts only when the presenter clicks Play music. Scope tracks to selected slides; a deck-wide track fills gaps.</p><div id="soundtrack-list"></div><label for="soundtrack-add" class="editor-replace">+ Add soundtrack</label><input id="soundtrack-add" class="editor-file-input" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*"></section><div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
+      <section class="chart-controls" id="soundtrack-editor"><h3>Soundtracks</h3><p>Music starts only when the presenter clicks Play music. Scope tracks to selected slides; a deck-wide track fills gaps. Start time is in seconds (e.g. 75 = 1:15).</p><div id="soundtrack-list"></div><label for="soundtrack-add" class="editor-replace">+ Add soundtrack</label><input id="soundtrack-add" class="editor-file-input" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*"></section><div class="editor-inspector-footer"><button id="download-plan">${icon("download")} Save source JSON</button><p>Use the source to regenerate PDF, PNG or video with LaunchClip.</p></div>
     </aside>
     <dialog id="ai-slide-dialog" class="editor-ai-dialog"><header><div><h2>Create slides with AI</h2><p id="ai-placement"></p></div><button id="close-ai-dialog" aria-label="Close">×</button></header><p>Use your chat agent or LaunchClip's revision command. This offline editor never sends your deck or stores provider credentials.</p><label class="editor-field">What should the new slide say?<textarea id="ai-brief" rows="4" placeholder="Describe the content, audience and visual direction…"></textarea></label><label class="editor-field">Number of slides<select id="ai-count"><option>1</option><option>2</option><option>3</option></select></label><div class="ai-steps"><button id="ai-download" class="editor-primary">1. Save source JSON</button><button id="ai-copy">2. Copy instruction</button></div><textarea id="ai-instruction" aria-label="AI agent instruction" rows="5" readonly></textarea><p id="ai-status" role="status">Give the saved JSON and instruction to your agent. Open the new output HTML to continue editing.</p></dialog>
     <footer class="editor-footer"><div class="editor-zoom" aria-label="Canvas zoom"><button id="zoom-out" aria-label="Zoom out">${icon("minus")}</button><button id="zoom-reset" title="Fit slide to workspace">Fit</button><button id="zoom-in" aria-label="Zoom in">${icon("plus")}</button></div><span id="edit-status" role="status">Select any text or image to edit.</span><span id="editor-save-state">Local deck</span></footer>
@@ -812,9 +812,27 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     $("soundtrack-toggle").setAttribute("aria-pressed",String(soundtrackEnabled));
     $("soundtrack-toggle").title=title??"Enable music for this presentation";
   }
+  function invalidCue(a,t){
+    return Number.isFinite(a.duration)&&(t.startSeconds??0)>0&&t.startSeconds>=a.duration;
+  }
+  function showCueError(){
+    stopSoundtrack();$("soundtrack-toggle").textContent="Start time past track end";
+    $("soundtrack-toggle").title="Edit the soundtrack start time to be earlier than the end of the track.";
+  }
   function rebuildSoundtracks(){
-    stopSoundtrack();audioPlayers.forEach(a=>{a.removeAttribute("src");a.load();});audioPlayers=(sourcePlan.soundtracks??[]).map(t=>{
-      const a=new Audio();a.preload="none";if(t.data)a.src=t.data;a.loop=t.loop!==false;
+    stopSoundtrack();audioPlayers.forEach(a=>{a.removeAttribute("src");a.load();});audioPlayers=(sourcePlan.soundtracks??[]).map((t,i)=>{
+      const a=new Audio(),start=t.startSeconds??0;a.preload="none";if(t.data)a.src=t.data;
+      // Setting currentTime before metadata sets the default playback position
+      // and preserves the user's click gesture for starting playback.
+      if(start>0&&t.data)a.currentTime=start;
+      a.loop=t.loop!==false&&start===0;
+      a.addEventListener("loadedmetadata",()=>{
+        if(audioPlayers[i]===a&&invalidCue(a,t)&&soundtrackEnabled&&activeTrack===i)showCueError();
+      });
+      if(start>0&&t.loop!==false)a.addEventListener("ended",()=>{
+        if(audioPlayers[i]!==a||!soundtrackEnabled||activeTrack!==i||invalidCue(a,t))return;
+        a.currentTime=start;syncSoundtrack(current());
+      });
       a.volume=(t.volume??.35)*masterVolume;return a;
     });updateSoundtrackButton();
   }
@@ -826,13 +844,14 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     audioPlayers.forEach((a,i)=>{
       a.volume=(tracks[i]?.volume??.35)*masterVolume;
       if(i!==next||videoPlays){if(!a.paused)a.pause();return;}
+      if(invalidCue(a,tracks[i])){showCueError();return;}
       if(a.paused&&!a.ended)a.play().catch(()=>{if(soundtrackEnabled&&activeTrack===i){stopSoundtrack();$("soundtrack-toggle").textContent="Play music (retry)";}});
-    });updateSoundtrackButton();
+    });if(soundtrackEnabled)updateSoundtrackButton();
   }
   $("soundtrack-toggle").addEventListener("click",()=>{
     if(soundtrackEnabled){stopSoundtrack();return;}
     soundtrackEnabled=true;
-    for(const a of audioPlayers)if(a.ended)a.currentTime=0;
+    for(const [i,a] of audioPlayers.entries())if(a.ended&&!invalidCue(a,sourcePlan.soundtracks[i]))a.currentTime=sourcePlan.soundtracks[i].startSeconds??0;
     syncSoundtrack(current());
   });
   $("soundtrack-volume").addEventListener("input",e=>{masterVolume=Number(e.target.value);syncSoundtrack(current());});
@@ -855,10 +874,10 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
     const list=$("soundtrack-list");list.replaceChildren();
     for(const [i,t] of (sourcePlan.soundtracks??[]).entries()){
       const row=document.createElement("div");row.className="soundtrack-row";
-      function field(label,type,value,apply){
+      function field(label,type,value,apply,numeric={}){
         const l=document.createElement("label"),input=document.createElement("input");l.textContent=label;input.type=type;
         if(type==="checkbox"){l.className="loop-label";input.checked=value;}else input.value=value;
-        if(type==="number"){input.min="0";input.max="1";input.step=".05";}
+        if(type==="number"){input.min="0";input.step=numeric.step??".05";if(numeric.max!=null)input.max=numeric.max;}
         l.append(input);row.append(l);
         input.addEventListener("change",()=>{try{
           const tracks=sourcePlan.soundtracks.slice(),next={...tracks[i]};apply(next,input);tracks[i]=next;changeTracks(tracks);
@@ -866,7 +885,8 @@ export function bootPresentationEditor(overflowCheck,width,height,resolvePalette
       }
       field("Track title","text",t.title,(next,input)=>next.title=input.value.trim());
       field("Slides (blank = entire deck)","text",t.slides?.join(", ")??"",(next,input)=>{const scope=parseTrackScope(input.value);if(scope)next.slides=scope;else delete next.slides;});
-      field("Track volume","number",t.volume??.35,(next,input)=>next.volume=Number(input.value));
+      field("Track volume","number",t.volume??.35,(next,input)=>next.volume=Number(input.value),{max:1});
+      field("Start time (seconds)","number",t.startSeconds??0,(next,input)=>next.startSeconds=Number(input.value),{step:".1"});
       field("Loop track","checkbox",t.loop!==false,(next,input)=>next.loop=input.checked);
       const remove=document.createElement("button");remove.type="button";remove.textContent="Remove soundtrack";remove.addEventListener("click",()=>changeTracks(sourcePlan.soundtracks.filter((_,n)=>n!==i)));row.append(remove);list.append(row);
     }
