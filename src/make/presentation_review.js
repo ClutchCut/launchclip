@@ -33,7 +33,7 @@ function findingSchema(categories) {
 }
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const inputImage = bytes => ({ url: `data:image/png;base64,${bytes.toString("base64")}`, detail: "high" });
-const omitPixels = (key, value) => typeof value === "string" && value.startsWith("data:image/") ? "[embedded image; inspect pixels]" : value;
+const omitPixels = (key, value) => typeof value === "string" && /^data:(image|video)\//.test(value) ? "[embedded media; inspect static preview]" : value;
 const validFinding = (entry, categories) => categories.includes(entry?.category) && SEVERITY.includes(entry?.severity) && typeof entry?.observation === "string" && entry.observation.trim() && typeof entry?.repair === "string" && entry.repair.trim();
 function checkedResults(value, expected) {
   if (!Array.isArray(value?.slides) || value.slides.length !== expected.length) throw new Error("critic did not return exactly one result for each reviewed slide");

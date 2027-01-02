@@ -98,7 +98,7 @@ Any slide may use a supplied image:
   "image": {"src": "dashboard.png", "alt": "Analytics dashboard", "position": "right", "size": "half", "fit": "contain"}
 }
 ```
-Use `--assets ./pictures` for local PNG, JPEG, WebP files. The source path
+Use `--assets ./pictures` for local PNG, JPEG, WebP, and GIF files. The source path
 must be relative to that directory (or the authored plan's directory when
 `--assets` is omitted). The planner sees the available filenames and may
 use them when relevant. `position` is left or right, `size` is third or
@@ -106,6 +106,53 @@ half, and `fit` is contain (the default; preserve diagrams and screenshots)
 or cover (crop a photographic illustration). A `visual` slide gives a
 picture the full content region. Assets are copied into the deck and embedded
 in the offline HTML.
+
+### Animated and playable media
+
+Use GIFs directly as image layers or slide images; they animate in the offline
+HTML. A canvas can also contain a playable movie, including a full-slide film:
+
+```json
+{
+  "layout": "canvas", "title": "Demonstration",
+  "background": "#101820",
+  "elements": [
+    {"type": "video", "x": 0, "y": 0, "w": 1920, "h": 1080,
+     "video": {"src": "demo.mp4", "alt": "Recorded demonstration", "fit": "contain",
+               "poster": {"src": "demo-poster.png", "alt": "Demonstration preview"}}}
+  ]
+}
+```
+
+Use supplied local MP4 (prefer H.264 video/AAC audio) or WebM (e.g. VP8/VP9
+and Opus) files, up to 64 MB each and 128 MB per deck. Browser codec support
+varies. Convert MOV, AVI, MKV or an unsupported codec to a browser-compatible
+MP4 first, for example using FFmpeg:
+
+```bash
+ffmpeg -i input.mov -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart demo.mp4
+ffmpeg -ss 0 -i demo.mp4 -frames:v 1 demo-poster.png
+```
+
+Videos are copied into the presentation project and embedded in the HTML.
+Click the centered Play video button or native player controls while presenting to play (with sound,
+if the supplied clip has audio), pause or seek. Leaving the slide pauses
+playback; playback is not automatic. Use Page Up/Down or Home/End to navigate
+when the player has keyboard focus. In canvas edit mode, use **Layers → Add →
+Video…** or select an existing video to replace it, set its description,
+change fit, choose a poster, move, resize, and undo. Replacing a clip clears
+its old poster; choose a new one if needed.
+
+The optional poster is a local raster image. Omit it to use a descriptive
+placeholder in editor previews, PNG/PDF, and the silent `--with-video`
+slideshow export. Static exports use the poster for video and the first
+frame for GIF; they do not play or include the inserted movie/audio. Present
+the HTML to play actual media. Save HTML and source JSON preserve both the
+movie and poster for offline reuse.
+
+Emoji are ordinary editable Unicode text. Native platform emoji fonts are
+fallbacks for characters not covered by the authored fonts; glyph appearance
+may vary by platform. Inspect the actual exports before delivery.
 
 For original pictures, an agent can generate them with its available tools
 and reference the actual local image files. Headless generation is opt-in:
@@ -131,7 +178,7 @@ scientific diagrams, labels, data and text remain native/editable. LaunchClip's 
 produces stills, not video. `--plan-only` leaves a labelled placeholder for
 an ungenerated image; final export refuses missing images. Do not fabricate
 product images, people, locations or data as evidence. The HTML embeds the
-raster pictures and the registered font files, so assets need no external
+raster pictures, supplied videos and the registered font files, so assets need no external
 network connection at presentation time.
 
 Keep units, caveats and sources on the slide. Use an explicit dash for a blank
@@ -141,7 +188,7 @@ table cell. Split content across slides before sacrificing reading size.
 - `PRESENTATION.json`: editable source plan.
 - `presentation.html`: offline, keyboard-controlled deck.
 - `presentation.pdf`: one 16:9 page per slide, selectable text.
-- `presentation-assets/`: copied slide images for editing and reuse.
+- `presentation-assets/`: copied slide images and video clips for editing and reuse.
 - `slides/slide-NN.png`: 1920×1080 stills.
 - `presentation.mp4`: optional, silent timed playback.
 - `MAKE.json`: reports the deck and output paths.
@@ -219,14 +266,14 @@ or evidence without separate user permission.
 Open the self-contained `presentation.html` in a modern browser. No
 server, network connection or editor installation is required. Select
 **Edit deck** (E) to open the workspace with slide thumbnails, fit/zoom controls, a large slide canvas and contextual inspector. Select a thumbnail or use Previous/Next; click text to change it. For an existing image, click
-the picture to replace with a local PNG, JPEG or WebP (12 MB max), choose
+the picture to replace with a local PNG, JPEG, WebP or GIF (12 MB max), choose
 contain or crop, and edit its alternative text. Choose Present to leave the editor and view the clean deck. Numeric chart values and canvas layers can be edited with the inspector.
 When a brand is present, the **Brand colours** section updates linked roles
 across the deck with undo/redo; save the portable source or edited HTML.
 
 **Save HTML** downloads the updated, offline deck for immediate
 playback. **Save source JSON** in the inspector downloads the editable plan with the current
-raster images embedded (80 MB aggregate limit), so it can be re-rendered:
+raster images and video clips embedded (80 MB aggregate images, 128 MB aggregate videos), so it can be re-rendered:
 ```bash
 launchclip make "A city for walking" --format presentation --slide-plan PRESENTATION-edited.json --out city-deck-v2
 ```

@@ -93,6 +93,19 @@ work at human-controlled pace and from the back of a meeting room.
    diagrams, facts, labels and charts native. Art-direct for the audience:
    children benefit from expressive, coherent illustrations of a concrete
    mechanism; technical and executive audiences need precise evidence.
+   For supplied movies, use canvas layers
+   `{type:"video",x:0,y:0,w:1920,h:1080,video:{src:"demo.mp4",alt:"Demonstration",fit:"contain",poster:{src:"poster.png",alt:"Preview"}}}`.
+   Local MP4/H.264 or WebM/VP8/VP9 are recommended (64 MB per clip, 128 MB
+   deck total); convert other containers/codecs first. Use GIF files in
+   ordinary image slots for animation, and literal emoji in editable text
+   (native fallback appearance varies by browser). The artwork and poster
+   must be supplied local assets; don't invent filenames.
+   In Present mode click the centered Play video button or player controls to play the clip/audio, pause
+   or seek; navigating away pauses. Select or add video layers in Edit deck,
+   replace video or poster, set fit/description and resize. Save HTML/JSON
+   preserves the embedded media. PDF/PNG and `--with-video` remain static:
+   GIF first frame and video poster (or descriptive placeholder), not the
+   actual clip/audio. Inspect both the static exports and live playback.
    Never merge different scientific specimens into one unlabeled organism;
    distinguish illustrative metaphor from anatomical or factual evidence. Use actual supplied product
    photos/screenshots as proof, never generated proof. Headless generation

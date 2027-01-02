@@ -1,17 +1,18 @@
 // The static deck shares LaunchClip's style-pack palette, font registry and
-// generation budget path. Rendered HTML only embeds validated raster bytes.
+// generation budget path. Rendered HTML embeds validated local raster and video bytes.
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { registeredFamily, registryFontFaces, fontFaceRule, FONT_ROLE_DEFAULTS, SYMBOL_FALLBACK } from "@launchclip/core/fonts.mjs";
 import { resolveStyleV2 } from "../style_store.js";
+import { MAX_VIDEO_BYTES, MAX_DECK_VIDEO_BYTES, VIDEO_EXTENSION, localVideoPath, presentationVideoSlots, videoKind } from "./presentation_video.js";
 import { presentationImageSlots } from "./presentation_canvas.js";
 import { makeGenerator } from "./generate.js";
 import { paletteCSS, resolvePalette, selectedWorld, worldBrand, validHex } from "./presentation_theme.js";
 
 const require = createRequire(import.meta.url);
-const IMAGE = /\.(png|jpe?g|webp)$/i;
+const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const STYLE_FOR_THEME = { professional: "minimal-tech", playful: "comic-print", indie: "paper-collage" };
 
@@ -36,7 +37,7 @@ export async function presentationStyle(plan, options, cwd) {
   return { name, brand, css: `${fontCss}\nbody[class]{${typeCss};${paletteCss}}` };
 }
 
-export async function availablePresentationImages(root) {
+async function availablePresentationAssets(root,extension) {
   if (!root) return [];
   const files=[];
   async function visit(dir,prefix,depth) {
@@ -44,7 +45,7 @@ export async function availablePresentationImages(root) {
     for(const entry of entries) {
       if(files.length>=200)return;
       const relative=prefix?prefix+"/"+entry.name:entry.name;
-      if(entry.isFile()&&IMAGE.test(entry.name))files.push(relative);
+      if(entry.isFile()&&extension.test(entry.name))files.push(relative);
       else if(entry.isDirectory()&&!entry.name.startsWith(".")&&depth<3)await visit(path.join(dir,entry.name),relative,depth+1);
     }
   }
@@ -52,18 +53,21 @@ export async function availablePresentationImages(root) {
   return files;
 }
 
-async function readableImage(root, src) {
-  if (path.isAbsolute(src) || path.win32.isAbsolute(src) || src.includes("\\") || src.split("/").some(part => part === ".." || part === ".")) throw new Error("slide image src must be a relative file inside the supplied assets directory");
+export const availablePresentationImages = root => availablePresentationAssets(root,IMAGE);
+export const availablePresentationVideos = root => availablePresentationAssets(root,VIDEO_EXTENSION);
+
+async function readableImage(root, src, type="image") {
+  if (path.isAbsolute(src) || path.win32.isAbsolute(src) || src.includes("\\") || src.split("/").some(part => part === ".." || part === ".")) throw new Error(`slide ${type} src must be a relative file inside the supplied assets directory`);
   const base = await realpath(root);
   const file = await realpath(path.resolve(base, src));
   const relative = path.relative(base, file);
-  if (!relative || relative.startsWith(".."+path.sep) || relative === ".." || path.isAbsolute(relative)) throw new Error("slide image must stay inside the supplied assets directory");
+  if (!relative || relative.startsWith(".."+path.sep) || relative === ".." || path.isAbsolute(relative)) throw new Error(`slide ${type} must stay inside the supplied assets directory`);
   return file;
 }
 
 async function imageBytes(file) {
   const info = await stat(file);
-  if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error("slide images must be ordinary PNG, JPEG or WebP files of at most 12 MB");
+  if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error("slide images must be ordinary PNG, JPEG, WebP or GIF files of at most 12 MB");
   const bytes = await readFile(file);
   if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
   return validatedRaster(bytes);
@@ -72,8 +76,9 @@ function validatedRaster(bytes) {
   if (bytes.length > MAX_IMAGE_BYTES) throw new Error("slide image exceeds 12 MB");
   const kind = bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ? "png"
     : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? "jpeg"
-      : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
-  if (!kind) throw new Error("slide image is not a PNG, JPEG or WebP file");
+      : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp"
+        : /^(GIF87a|GIF89a)$/.test(bytes.toString("ascii",0,6))?"gif":null;
+  if (!kind) throw new Error("slide image is not a PNG, JPEG, WebP or GIF file");
   return { bytes, kind };
 }
 
@@ -81,7 +86,7 @@ function validatedRaster(bytes) {
 // or writing any files. Paths are bounded to the caller's supplied root.
 export async function readPresentationImage(image, root) {
   if (image.data) {
-    const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(image.data);
+    const match = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(image.data);
     if (!match || match[2].length > Math.ceil(MAX_IMAGE_BYTES*4/3)) throw new Error("invalid embedded raster image");
     const raster = validatedRaster(Buffer.from(match[2], "base64"));
     if (raster.kind !== match[1]) throw new Error("embedded image type does not match its bytes");
@@ -157,4 +162,34 @@ export async function preparePresentationImages(plan, { project, root, options, 
     images.set(slot.key, `data:image/${kind};base64,${bytes.toString("base64")}`);
   }
   return images;
+}
+
+// Verify bounded, local bytes before they are embedded under a media-only CSP.
+export async function readPresentationVideo(video,root) {
+  let bytes,kind;
+  if(video.data){
+    const match=/^data:video\/(mp4|webm);base64,([A-Za-z0-9+/]+={0,2})$/.exec(video.data);
+    if(!match||match[2].length>Math.ceil(MAX_VIDEO_BYTES/3)*4)throw Error("invalid embedded video");
+    bytes=Buffer.from(match[2],"base64");kind=match[1];
+  }else{
+    if(!localVideoPath(video.src))throw Error("video src must be a relative MP4 or WebM");
+    const file=await readableImage(root,video.src,"video"),info=await stat(file);
+    if(!info.isFile()||info.size>MAX_VIDEO_BYTES)throw Error("slide video must be a local MP4 or WebM at most 64 MB");
+    bytes=await readFile(file);kind=path.extname(video.src).slice(1).toLowerCase();
+  }
+  if(bytes.length>MAX_VIDEO_BYTES||videoKind(bytes)!==kind)throw Error("video file type does not match its bytes or exceeds 64 MB");
+  return {bytes,kind};
+}
+export async function preparePresentationVideos(plan,{project,root}) {
+  const videos=new Map();let total=0;
+  for(const slot of presentationVideoSlots(plan)){
+    const {bytes,kind}=await readPresentationVideo(slot.video,root);
+    total+=bytes.length;if(total>MAX_DECK_VIDEO_BYTES)throw Error("presentation videos exceed 128 MB; compress them before exporting");
+    const relative=`presentation-assets/${slot.name}.${kind}`;
+    await mkdir(path.join(project,"presentation-assets"),{recursive:true});
+    await writeFile(path.join(project,relative),bytes);
+    slot.video.src=relative;delete slot.video.data;
+    videos.set(slot.key,`data:video/${kind};base64,${bytes.toString("base64")}`);
+  }
+  return videos;
 }

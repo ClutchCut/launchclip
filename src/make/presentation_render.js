@@ -16,7 +16,13 @@ export async function exportPresentation(project, plan, { withVideo, env } = {})
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
       await page.goto(pathToFileURL(path.join(project, "presentation.html")).href);
       await page.addStyleTag({ content: ".presentation-controls{display:none!important}" });
-      await page.evaluate(async () => { document.querySelector(".presentation-controls")?.setAttribute("hidden",""); await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
+      await page.evaluate(async () => { document.querySelector(".presentation-controls")?.setAttribute("hidden",""); document.body.classList.add("static-media"); await document.fonts.ready; await Promise.all([...document.images].map(async image => {
+        await image.decode();
+        if(image.src.startsWith("data:image/gif;")){
+          const still=document.createElement("canvas");still.width=image.naturalWidth;still.height=image.naturalHeight;
+          still.getContext("2d").drawImage(image,0,0);image.src=still.toDataURL("image/png");await image.decode();
+        }
+      })); });
       const issues = await page.locator(".slide").evaluateAll(presentationOverflow, true);
       if (issues.length) {
         const overflow=[...new Set(issues.map(issue=>issue.slide))];
